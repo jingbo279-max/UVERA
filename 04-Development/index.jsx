@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
+import { supabase } from './src/lib/supabase';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
 import { useMediaQuery } from './src/hooks/useMediaQuery';
@@ -15,6 +16,9 @@ import StudioPage        from './src/components/StudioPage';
 import SearchResults     from './src/components/SearchResults';
 import SubscriptionPage  from './src/pages/SubscriptionPage';
 import AuthPage          from './src/pages/AuthPage';
+import AdminLogin        from './src/pages/admin/AdminLogin';
+import AdminDashboard    from './src/pages/admin/AdminDashboard';
+import { checkAdminAuth } from './src/api/adminService';
 import SegmentedControl  from './src/design-system/composites/SegmentedControl';
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 
@@ -65,16 +69,38 @@ const findChannelForItem = (item) =>
     ? (Object.entries(CHANNELS).find(([, ch]) => ch.types.includes(item.type))?.[0] ?? null)
     : null;
 
+/* ── Admin portal — state-based navigation (no react-router-dom) ── */
+function AdminPortal() {
+  const [adminView, setAdminView] = useState(checkAdminAuth() ? 'dashboard' : 'login');
+  return adminView === 'dashboard'
+    ? <AdminDashboard onLogout={() => setAdminView('login')} />
+    : <AdminLogin     onLogin={() => setAdminView('dashboard')} />;
+}
+
 /* ── Auth gate wrapper — keeps all hooks inside IndexPage unconditional ── */
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => localStorage.getItem('uvera_auth') === 'true'
-  );
-  const handleLogin = () => {
-    localStorage.setItem('uvera_auth', 'true');
-    setIsAuthenticated(true);
-  };
-  if (!isAuthenticated) return <AuthPage onLogin={handleLogin} />;
+  /* Admin portal: accessible at /admin or /admin/dashboard */
+  if (window.location.pathname.startsWith('/admin')) return <AdminPortal />;
+
+  const [authChecked,    setAuthChecked]    = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  useEffect(() => {
+    /* onAuthStateChange fires immediately with the current session (INITIAL_SESSION),
+     * so no separate getSession() call is needed.
+     * It also handles OAuth redirects: Supabase processes the URL hash and fires
+     * SIGNED_IN automatically, so Google/Apple logins are detected without extra code. */
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(!!session);
+      setAuthChecked(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  /* Blank dark screen while checking session — matches AuthPage background */
+  if (!authChecked) return <div className="fixed inset-0" style={{ background: '#0c0c1d' }} />;
+
+  if (!isAuthenticated) return <AuthPage onLogin={() => setIsAuthenticated(true)} />;
   return <IndexPage />;
 }
 
