@@ -3,7 +3,7 @@ import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
 import { useMediaQuery } from './src/hooks/useMediaQuery';
-import { mediaItems } from './src/data/mediaItems';
+import { fetchRecommendedContent } from './src/api/adminService';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
 
 import Header         from './src/components/Header';
@@ -199,7 +199,15 @@ function IndexPage() {
   const scrollContainerCallback = useCallback((el) => setScrollContainer(el), []);
 
   /* ── Shuffle once on mount ── */
-  const [shuffledMediaItems] = useState(() => shuffleArray(mediaItems));
+  const [shuffledMediaItems, setShuffledMediaItems] = useState([]);
+  
+  useEffect(() => {
+    fetchRecommendedContent().then(feed => {
+      if (feed && feed.length > 0) {
+        setShuffledMediaItems(shuffleArray(feed));
+      }
+    });
+  }, []);
 
   /* ── Channel: resolve config for current section (null on home / studio) ── */
   const channel = CHANNELS[activeSection] ?? null;
