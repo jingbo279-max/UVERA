@@ -7,6 +7,7 @@ import {
   Eye,
   EyeSlash,
 } from '@phosphor-icons/react';
+import { supabase } from '../api/supabaseClient';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  Constants                                                   */
@@ -215,13 +216,74 @@ export default function AuthPage({ onLogin }) {
   const [subscribe,       setSubscribe]      = useState(true);
   const [lang,            setLang]           = useState('en');
   const [videoError,      setVideoError]     = useState(false);
+  const [errorMsg,        setErrorMsg]       = useState('');
+  const [loading,         setLoading]        = useState(false);
 
   const isSignup = view === 'signup';
   const isForm   = view === 'login' || view === 'signup';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onLogin?.();
+    if (!email || !password) {
+      setErrorMsg('Please enter email and password.');
+      return;
+    }
+    
+    // Basic validation for signup
+    if (isSignup && password !== confirmPassword) {
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
+
+    setErrorMsg('');
+    setLoading(true);
+
+    try {
+      if (isSignup) {
+        // 1. Sign up with Supabase
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+        });
+
+        if (error) throw error;
+        
+        // Check if session exists right away (auto-confirm is ON)
+        if (data?.session || data?.user) {
+          // 2. Insert into public.users if sign up succeeded
+          const { error: dbError } = await supabase.from('users').insert([{
+            id: data.user.id,
+            contact: email,
+            type: 'PERSONAL',
+            status: 'ACTIVE'
+          }]);
+          
+          if (dbError && dbError.code !== '23505') { // ignore unique constraints if already exists
+            console.error('Error syncing user profile:', dbError);
+          }
+          
+          onLogin?.();
+        } else {
+          setErrorMsg('Signup successful! Please check your email to confirm.');
+        }
+      } else {
+        // Log In
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) throw error;
+
+        if (data?.session) {
+          onLogin?.();
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   /* ── Background layers (shared across all views) ── */
@@ -414,6 +476,12 @@ export default function AuthPage({ onLogin }) {
 
           {/* ── Form ── */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          
+            {errorMsg && (
+              <div className="bg-red-500/10 border border-red-500/20 text-red-500 text-sm p-3 rounded-xl mb-2">
+                {errorMsg}
+              </div>
+            )}
 
             {/* Username — signup only */}
             {isSignup && (
@@ -488,8 +556,8 @@ export default function AuthPage({ onLogin }) {
             {isSignup && <TurnstilePlaceholder />}
 
             {/* Submit CTA — reuses btn-primary from design system tokens */}
-            <button type="submit" className="btn-primary mt-1">
-              {isSignup ? 'Continue' : 'Login'}
+            <button type="submit" disabled={loading} className="btn-primary mt-1 disabled:opacity-50 disabled:cursor-not-allowed">
+              {loading ? 'Processing...' : (isSignup ? 'Continue' : 'Login')}
             </button>
           </form>
 
