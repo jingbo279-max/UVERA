@@ -61,8 +61,8 @@ export default function CreateCharacterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white p-6 pb-24 md:p-12 overflow-y-auto">
-      <div className="max-w-3xl mx-auto">
+    <div className="min-h-screen bg-black text-white p-6 pb-24 md:p-12 overflow-y-auto w-full">
+      <div className="max-w-4xl mx-auto w-full">
         {/* Header */}
         <div className="flex items-center gap-4 mb-10">
           <button 
