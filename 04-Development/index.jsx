@@ -419,7 +419,7 @@ function IndexPage() {
           sidebar={effectiveSidebar}
           activeSection={activeSection}
           setActiveSection={setActiveSection}
-          overDarkBg={!lightboxItem && (activeSection === 'explore' || !!channel)}
+          overDarkBg={!lightboxItem && !!channel}
         />
 
         {/* ── Main area: flex-col, main itself never scrolls.
@@ -443,7 +443,7 @@ function IndexPage() {
               setDarkMode={setDarkMode}
               setActiveSection={setActiveSection}
               onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('explore'); }}
-              overDarkBg={!lightboxItem && (activeSection === 'explore' || !!channel)}
+              overDarkBg={!lightboxItem && !!channel}
             />
           </div>
 
@@ -572,10 +572,11 @@ function IndexPage() {
           ) : (
             /* ── Explore / Channel grid view ───────────────────────────── */
             <>
-            {/* Fixed hero backgrounds — outside scroll container */}
-            {(activeSection === 'explore' || channel) && (
+            {/* Fixed hero backgrounds — channel pages only.
+             * Explore home uses the page light/dark background instead. */}
+            {channel && (
               <HeroBackdrop
-                hero={channel?.hero}
+                hero={channel.hero}
                 activeSlide={heroSlide}
                 scrollContainer={scrollContainer}
               />
@@ -612,10 +613,10 @@ function IndexPage() {
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-none"
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              {/* Hero content: transparent window over fixed backgrounds */}
-              {(activeSection === 'explore' || channel) && (
+              {/* Hero content — channel pages only. Explore home skips it. */}
+              {channel && (
                 <HeroContent
-                  hero={channel?.hero}
+                  hero={channel.hero}
                   sidebarMode={sidebar.mode}
                   scrollContainer={scrollContainer}
                   activeSlide={heroSlide}
@@ -634,26 +635,30 @@ function IndexPage() {
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={(activeSection === 'explore' || channel) ? {
-                  paddingTop: isSmallScreen ? '48px' : '72px',
-                  backgroundImage: `linear-gradient(to bottom,
-                    rgba(0,0,0,1) 0%,
-                    rgba(0,0,0,0.738) 19%,
-                    rgba(0,0,0,0.541) 34%,
-                    rgba(0,0,0,0.382) 47%,
-                    rgba(0,0,0,0.278) 56.5%,
-                    rgba(0,0,0,0.194) 65%,
-                    rgba(0,0,0,0.126) 73%,
-                    rgba(0,0,0,0.075) 80.2%,
-                    rgba(0,0,0,0.042) 86.1%,
-                    rgba(0,0,0,0.021) 91%,
-                    rgba(0,0,0,0.008) 95.2%,
-                    rgba(0,0,0,0.002) 98.2%,
-                    rgba(0,0,0,0) 100%
-                  )`,
-                  backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
-                  backgroundRepeat: 'no-repeat',
-                } : undefined}
+                style={
+                  channel ? {
+                    paddingTop: isSmallScreen ? '48px' : '72px',
+                    backgroundImage: `linear-gradient(to bottom,
+                      rgba(0,0,0,1) 0%,
+                      rgba(0,0,0,0.738) 19%,
+                      rgba(0,0,0,0.541) 34%,
+                      rgba(0,0,0,0.382) 47%,
+                      rgba(0,0,0,0.278) 56.5%,
+                      rgba(0,0,0,0.194) 65%,
+                      rgba(0,0,0,0.126) 73%,
+                      rgba(0,0,0,0.075) 80.2%,
+                      rgba(0,0,0,0.042) 86.1%,
+                      rgba(0,0,0,0.021) 91%,
+                      rgba(0,0,0,0.008) 95.2%,
+                      rgba(0,0,0,0.002) 98.2%,
+                      rgba(0,0,0,0) 100%
+                    )`,
+                    backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
+                    backgroundRepeat: 'no-repeat',
+                  } : activeSection === 'explore' ? {
+                    paddingTop: isSmallScreen ? '88px' : '88px',
+                  } : undefined
+                }
               >
                 {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1
                  * Switching to 关注 or 发现 triggers the same auto-scroll
@@ -671,7 +676,7 @@ function IndexPage() {
                         setExploreTab(next);
                         if (next !== 'spark') setScrollToTabsPending(true);
                       }}
-                      overDarkBg={activeSection === 'explore' || !!channel}
+                      overDarkBg={!!channel}
                       className="w-[300px]"
                     />
                   </div>
@@ -698,7 +703,7 @@ function IndexPage() {
                     setActiveFilter={setActiveFilter}
                     chips={chips}
                     title={channel?.label ?? 'Explore'}
-                    overDarkBg={activeSection === 'explore' || !!channel}
+                    overDarkBg={!!channel}
                     isMuted={isMuted}
                     likedItems={likedItems}
                     toggleLike={toggleLike}
