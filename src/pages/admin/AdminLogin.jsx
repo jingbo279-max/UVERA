@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, ArrowRight } from 'lucide-react';
+import { LockKey, ArrowRight } from '@phosphor-icons/react';
 import { adminLogin, checkAdminAuth } from '../../api/adminService';
 
 export default function AdminLogin() {
@@ -31,10 +31,10 @@ export default function AdminLogin() {
 
   return (
     <div className="w-screen h-screen flex items-center justify-center bg-zinc-950 text-white font-sans overflow-hidden">
-      <div className="w-full max-w-sm p-8 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl">
+      <div className="w-full max-w-[384px] p-8 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl">
         <div className="flex justify-center mb-6">
           <div className="w-12 h-12 rounded-full bg-blue-600/20 text-blue-500 flex items-center justify-center">
-            <Lock size={24} />
+            <LockKey size={24} />
           </div>
         </div>
         <h2 className="text-2xl font-bold text-center mb-2">Admin Portal</h2>
@@ -42,13 +42,16 @@ export default function AdminLogin() {
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <input
-              type="password"
-              placeholder="Password"
-              className="w-full px-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white outline-none focus:border-blue-500 transition-colors"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="relative">
+              <LockKey size={18} className="text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                placeholder="Password"
+                className="w-full pl-10 pr-4 py-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white outline-none focus:border-blue-500 transition-colors"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
           </div>
           {error && <p className="text-red-400 text-sm text-center">{error}</p>}
           <button

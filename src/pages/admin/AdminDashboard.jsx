@@ -227,7 +227,7 @@ const ConfigView = ({ items, setItems }) => {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-[448px] overflow-hidden">
             <div className="flex justify-between items-center p-6 border-b border-zinc-800">
               <h3 className="text-lg font-medium text-white">Add New Content</h3>
               <button 
@@ -422,7 +422,7 @@ const SystemSettingsView = () => {
   };
 
   return (
-    <div className="w-full max-w-2xl space-y-6">
+    <div className="w-full max-w-[672px] space-y-6">
       {/* Title Card */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 w-full">
         <h3 className="text-lg font-medium text-white">NeoDomain Global Access Token</h3>
