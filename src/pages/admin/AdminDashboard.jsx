@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Users, Settings, Database, CreditCard, PlayCircle, Trash2, Plus, X } from 'lucide-react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X } from '@phosphor-icons/react';
 import { 
   checkAdminAuth, logoutAdmin, 
   fetchRegisteredUsers, fetchPaymentOrders, 
@@ -63,7 +63,7 @@ const UsersView = ({ users, setUsers }) => {
                   className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
                   title="Delete user"
                 >
-                  <Trash2 size={16} />
+                  <Trash size={16} />
                 </button>
               </td>
             </tr>
@@ -116,7 +116,7 @@ const OrdersView = ({ orders, setOrders }) => {
                   className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
                   title="Delete order"
                 >
-                  <Trash2 size={16} />
+                  <Trash size={16} />
                 </button>
               </td>
             </tr>
@@ -217,7 +217,7 @@ const ConfigView = ({ items, setItems }) => {
                   className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
                   title="Remove from feed"
                 >
-                  <Trash2 size={16} />
+                  <Trash size={16} />
                 </button>
               </div>
             </div>
@@ -227,7 +227,7 @@ const ConfigView = ({ items, setItems }) => {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-[448px] overflow-hidden">
             <div className="flex justify-between items-center p-6 border-b border-zinc-800">
               <h3 className="text-lg font-medium text-white">Add New Content</h3>
               <button 
@@ -340,7 +340,7 @@ const SystemSettingsView = () => {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-[672px]">
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
           <h3 className="text-lg font-medium text-white">Neodomain Global Access Token</h3>
@@ -429,7 +429,7 @@ export default function AdminDashboard() {
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
     { id: 'config', label: 'Homepage Feed', icon: Database },
-    { id: 'system', label: 'System Settings', icon: Settings },
+    { id: 'system', label: 'System Settings', icon: GearSix },
   ];
 
   if (loading) {
@@ -468,7 +468,7 @@ export default function AdminDashboard() {
             onClick={handleLogout}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-400 hover:bg-red-400/10 transition-colors"
           >
-            <LogOut size={18} />
+            <SignOut size={18} />
             Sign Out
           </button>
         </div>

@@ -78,9 +78,8 @@
   --font-size-caption2:    0.6875rem;  /* 11px */
 
   /* ── Spacing (8pt Grid) ────────────────────────────────────────────── */
-  --spacing-xs:  4px;   --spacing-sm:  8px;   --spacing-md:  12px;
-  --spacing-lg:  16px;  --spacing-xl:  20px;  --spacing-2xl: 24px;
-  --spacing-3xl: 32px;  --spacing-4xl: 40px;  --spacing-5xl: 48px;
+  /* NOTE: 不放在 @theme 里，避免被 Tailwind v4 映射为 max-w-sm/w-sm 等工具类
+     实际值见下方 :root 块，通过 var(--spacing-sm) 访问 */
 
   /* ── Radius ────────────────────────────────────────────────────────── */
   --radius-sm: 8px;   --radius-md: 12px;  --radius-lg: 16px;
@@ -89,6 +88,13 @@
 
   /* ── Touch Target ──────────────────────────────────────────────────── */
   --spacing-touch-target: 44px;
+}
+
+/* ── Spacing Tokens (8pt Grid) — 放在 :root 避免污染 Tailwind v4 namespace ── */
+:root {
+  --spacing-xs:  4px;   --spacing-sm:  8px;   --spacing-md:  12px;
+  --spacing-lg:  16px;  --spacing-xl:  20px;  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;  --spacing-4xl: 40px;  --spacing-5xl: 48px;
 }
 
 /* ── Dark Mode Semantic Overrides ────────────────────────────────────── */

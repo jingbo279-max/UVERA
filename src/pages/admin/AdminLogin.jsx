@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, ArrowRight } from 'lucide-react';
+import { Lock, ArrowRight } from '@phosphor-icons/react';
 import { adminLogin, checkAdminAuth } from '../../api/adminService';
 
 export default function AdminLogin() {
@@ -10,7 +10,6 @@ export default function AdminLogin() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // If already logged in, redirect to dashboard
     if (checkAdminAuth()) {
       navigate('/admin/dashboard');
     }
@@ -30,8 +29,8 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950 text-white font-sans">
-      <div className="w-full max-w-sm p-8 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl">
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-950 text-white px-4">
+      <div className="w-full max-w-[384px] p-8 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl">
         <div className="flex justify-center mb-6">
           <div className="w-12 h-12 rounded-full bg-blue-600/20 text-blue-500 flex items-center justify-center">
             <Lock size={24} />
