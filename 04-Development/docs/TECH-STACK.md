@@ -1,6 +1,6 @@
 # Tech Stack（技术栈）
 
-> **项目**：longvv — 智能音乐流媒体与内容生产系统
+> **项目**：Uvera — 智能音乐流媒体与内容生产系统
 > **最后更新**：2026-03-02
 
 ---
@@ -125,7 +125,7 @@
 
 ```bash
 # 进入开发目录
-cd /Users/sunjingbo/longvv/04-Development
+cd /Users/sunjingbo/Uvera/04-Development
 
 # 安装依赖
 npm install

@@ -17,7 +17,7 @@ Source of Truth：**Code-first**，Figma 为可视化镜像 + 精调补充。
 
 | 文件名称 | 链接 | 描述 | 状态 |
 |---------|------|------|------|
-| Uvera Design | [打开](https://www.figma.com/design/lKatfXIfgAii0NHTXenM71/longvv-Design)（⚠️ Figma 文件名 `longvv-Design` 待在 Figma 内改为 `Uvera-Design`）| 组件库 + Materials + 设计参考 | 进行中 |
+| Uvera Design | [打开](https://www.figma.com/design/lKatfXIfgAii0NHTXenM71/Uvera-Design)（⚠️ Figma 文件名 `Uvera-Design` 待在 Figma 内改为 `Uvera-Design`）| 组件库 + Materials + 设计参考 | 进行中 |
 | Apple visionOS 26 | `4KdM2K516UKmQ5gHzANdqz` | Buttons, Keyboards, Materials 参考 | 参考源 |
 | Apple iOS/iPadOS 26 | `R40wm64QBSdzQToL31fyjE` | Segmented Controls, Toggle, Navigation 参考 | 参考源 |
 

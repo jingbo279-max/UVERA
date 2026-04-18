@@ -21,7 +21,7 @@
 **Notion 记录**：https://www.notion.so/2026-04-18-UVERA-Header-345bdcea5b3681c395c2d74074f714dc
 
 **总结**：
-将产品品牌从 longvv 全面更名为 UVERA，替换 Logo 图标（uvera-logo.png），并修复语言切换下拉位置、Globe 图标隐藏 bug、UPGRADE 按钮高度统一为 32px，以及 Back-to-Top FAB 滚动检测去除 rAF 改为同步计算。
+将产品品牌从 Uvera 全面更名为 UVERA，替换 Logo 图标（uvera-logo.png），并修复语言切换下拉位置、Globe 图标隐藏 bug、UPGRADE 按钮高度统一为 32px，以及 Back-to-Top FAB 滚动检测去除 rAF 改为同步计算。
 
 **主要变更**：
 

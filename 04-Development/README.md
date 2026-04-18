@@ -1,276 +1,108 @@
-# longvv
+# Uvera — Frontend
 
-智能音乐流媒体与内容生产系统。
-
-## 频道分类
-
-| ID | 频道名 | 图标 (Phosphor) | 包含内容类型 | 说明 |
-|----|--------|----------------|-------------|------|
-| `clip-flow` | **Clips** | Lightning | `clip` | 短视频 · Meme 文化 · AI 生成 |
-| `story` | **Story** | FilmSlate | `story` | AI 故事 · 短剧 · 漫画连载 |
-| `sound` | **Sound** | MusicNotes | `single`, `album`, `mv` | AI 辅助音乐创作（单曲 / 专辑 / MV） |
-| `create` | **Create** | Sparkle | — | AI 创作工具入口（非内容频道） |
-| `live` | **Live** | Broadcast | `live` | 直播演出 · 数字偶像 · 音乐对战 |
-
-### 导航顺序（Sidebar）
-
-```
-Home（首页，House 图标）
-─────────────
-1. Clips
-2. Story
-3. Sound
-4. Create
-5. Live
-```
-
-### 首页 Filter Chips
-
-```
-All | Clips | Story | Single | Album | MV | Live
-```
-
-### 搜索 Filter 分类（Header）
-
-```
-All | Clips | Sound | Live | Story
-```
+AI-powered music streaming & content production platform · Frontend codebase.
 
 ---
 
-## 设计系统
+## Tech Stack
 
-### 品牌色
-
-- Primary: Indigo-600 (#4F46E5) — 品牌主色
-- Interactive: Indigo-500 (#6366F1) — CTA / 交互色
-- Gradient: Indigo-600 to Indigo-500
-
-### 频道识别色
-
-| 频道 | Tailwind 色系 | Active BG | Hover BG | Active Text | Hero 渐变 | 备注 |
-|------|-------------|-----------|----------|-------------|-----------|------|
-| Home | stone | `bg-stone-100` | `hover:bg-stone-100` | `text-stone-900` | — | |
-| Clips | amber | `bg-amber-100` | `hover:bg-amber-50` | `text-amber-600` | `#F59E0B → #D97706 → #92400E` | |
-| Story | slate | `bg-slate-100` | `hover:bg-slate-50` | `text-slate-600` | `#64748B → #475569 → #1E293B` | |
-| Sound | violet | `bg-violet-100` | `hover:bg-violet-50` | `text-violet-600` | `#7C3AED → #9333EA → #4338CA` | ※ 频道识别色，非品牌主色 |
-| Create | cyan | `bg-cyan-100` | `hover:bg-cyan-50` | `text-cyan-600` | — | |
-| Live | pink | `bg-pink-100` | `hover:bg-pink-50` | `text-pink-600` | `#EF4444 → #DC2626 → #7F1D1D` | |
-
-### Hero 区域色彩详情
-
-| 频道 | gradient (135deg) | shadowColor | overlayColor |
-|------|-------------------|-------------|--------------|
-| Clips | `#F59E0B 0%, #D97706 50%, #92400E 100%` | `rgba(245,158,11,0.22)` | `rgba(251,191,36,0.45)` |
-| Story | `#64748B 0%, #475569 50%, #1E293B 100%` | `rgba(71,85,105,0.28)` | `rgba(148,163,184,0.4)` |
-| Sound | `#7C3AED 0%, #9333EA 50%, #4338CA 100%` | `rgba(139,92,246,0.22)` | `rgba(167,139,250,0.45)` |
-| Live | `#EF4444 0%, #DC2626 50%, #7F1D1D 100%` | `rgba(239,68,68,0.22)` | `rgba(252,165,165,0.4)` |
-
-### 媒体卡片 Badge 色值
-
-| Tailwind BG | Badge Hex | 渐变范围 |
-|-------------|-----------|---------|
-| `bg-orange-100` | `#FB923C` | `from-orange-100 to-orange-300` |
-| `bg-emerald-100` | `#34D399` | `from-emerald-100 to-emerald-300` |
-| `bg-neutral-100` | `#A3A3A3` | `from-neutral-100 to-neutral-300` |
-| `bg-slate-100` | `#94A3B8` | `from-slate-100 to-slate-300` |
-| `bg-cyan-100` | `#22D3EE` | `from-cyan-100 to-cyan-300` |
-| `bg-red-100` | `#F87171` | `from-red-100 to-red-300` |
-| `bg-pink-100` | `#F472B6` | `from-pink-100 to-pink-300` |
-| `bg-stone-100` | `#A8A29E` | `from-stone-100 to-stone-300` |
-
-### Tailwind 100 色阶 → Hex 对照
-
-```
-Slate:   #F1F5F9   Gray:    #F3F4F6   Zinc:    #F4F4F5
-Neutral: #F5F5F5   Stone:   #F5F5F4   Red:     #FEE2E2
-Orange:  #FFEDD5   Amber:   #FEF3C7   Yellow:  #FEF9C3
-Lime:    #ECFCCB   Green:   #DCFCE7   Emerald: #D1FAE5
-Teal:    #CCFBF1   Cyan:    #CFFAFE   Sky:     #E0F2FE
-Blue:    #DBEAFE   Indigo:  #E0E7FF   Violet:  #EDE9FE
-Purple:  #F3E8FF   Fuchsia: #FAE8FF   Pink:    #FCE7F3
-Rose:    #FFE4E6
-```
-
-### 颜色规则
-
-- 背景色：Tailwind 100 色阶（柔和）
-- Badge 色：Tailwind 400 色阶（确保白色图标可见）
-- 渐变：100 → 300 色阶
-
-### Liquid Glass UI 系统
-
-6 个 CSS 类，遵循 Apple 液态玻璃规格：
-
-| 类名 | 用途 |
-|------|------|
-| `liquid-glass` | 基础玻璃效果（按钮 / Tab / 图标） |
-| `liquid-glass-clear` | 透明度更高的变体 |
-| `liquid-glass-dark` | 暗色变体 |
-| `liquid-glass-tinted` | 带色调的变体 |
-| `liquid-glass-prominent` | 更强调的玻璃（搜索框展开态 / 弹窗） |
-| `liquid-glass-morphing` | 带动态变形效果 |
-
-组件：`<GlassSurface>` — 4 层 Apple 规格多层叠加（backdrop-blur + mix-blend-hard-light + mix-blend-screen）
-
-### 字体
-
-- **标题**: Crimson Pro (serif)
-- **正文**: Work Sans (sans-serif)
+| | |
+|---|---|
+| Framework | React 19 + Vite 7 |
+| Styling | Tailwind CSS 4 |
+| Icons | Phosphor Icons (`@phosphor-icons/react`) |
+| Typography | Inter + Noto Sans SC/TC |
+| Design System | Custom token system — `src/design-system/` |
+| Planned migration | Next.js (SSR/SSG) |
 
 ---
 
-## 内容类型
-
-| 类型 | 说明 | 宽高比 | 所属频道 |
-|------|------|--------|---------|
-| **Single** | 单曲 | 1:1, 4:3 | Sound |
-| **Album** | 专辑 | 1:1, 16:9 | Sound |
-| **MV** | 音乐视频 | 9:16, 16:9 | Sound |
-| **Clip** | 短视频 | 9:16 | Clips |
-| **Story** | 故事 | 混合 | Story |
-| **Live** | 直播 | 混合 | Live |
-
----
-
-## 技术栈
-
-- **React 19** — UI 框架
-- **Vite 7** — 构建工具
-- **Tailwind CSS 4** — 样式
-- **Phosphor Icons** — 图标库（`@phosphor-icons/react`）
-- **FFmpeg** — 视频处理
-- **计划迁移**：Next.js（SSR/SSG）
-
----
-
-## 项目结构
-
-```
-04-Development/
-├── public/
-│   └── assets/
-│       ├── covers/        # 封面图片
-│       └── media/         # 媒体文件
-├── src/
-│   ├── components/        # UI 组件
-│   │   ├── Header.jsx
-│   │   ├── Sidebar.jsx
-│   │   ├── MasonryGrid.jsx
-│   │   ├── Hero.jsx
-│   │   ├── GridPlayer.jsx
-│   │   ├── LightboxPlayer.jsx
-│   │   ├── GlassSurface.jsx
-│   │   ├── StudioPage.jsx
-│   │   ├── CreateMusicPage.jsx
-│   │   └── ...
-│   ├── data/
-│   │   ├── mediaItems.js  # 媒体配置
-│   │   └── channels.js    # 频道定义
-│   ├── hooks/
-│   │   ├── useSidebarState.js
-│   │   └── useMediaQuery.js
-│   └── utils/
-│       └── mediaParser.js # 文件名解析工具
-├── scripts/
-│   ├── generateMediaConfig.js
-│   └── sync-notion.js     # Notion 同步
-├── deploy/
-│   └── deploy.sh          # 部署脚本
-├── docs/
-│   ├── MEDIA_SETUP.md
-│   └── MEDIA_FILE_NAMING.md
-└── index.jsx              # 主入口
-```
-
----
-
-## 快速开始
-
-### 环境要求
-
-- Node.js 16+
-- FFmpeg 8.0+
-
-### 安装与运行
+## Quick Start
 
 ```bash
 npm install
-npm run dev      # 开发服务器 → http://127.0.0.1:5176
-npm run preview  # 预览服务器 → http://127.0.0.1:4173
-npm run build    # 生产构建
+npm run dev      # Dev server → http://127.0.0.1:5176
+npm run build    # Production build
+npm run preview  # Preview build → http://127.0.0.1:4173
 ```
 
-### 端口配置（永久固定）
-
-| 用途 | 端口 | 说明 |
-|------|------|------|
-| Dev | 5176 | `npm run dev`，strictPort，禁止修改 |
-| Preview | 4173 | `npm run preview`，strictPort，禁止修改 |
+> **Ports are permanently fixed** (5176 / 4173, `strictPort: true`). Do not modify `vite.config.js`.
 
 ---
 
-## 添加新媒体
+## Project Structure
 
-### 方法 1：手动添加
-
-1. **准备文件** — 按格式命名：`Title-Artist.ext`
-2. **提取封面**
-   ```bash
-   ffmpeg -i "video.mp4" -ss 00:00:03 -vframes 1 \
-     -vf "scale=800:-1" "public/assets/covers/{type}/{title}.jpg"
-   ```
-3. **压缩视频**（可选）
-   ```bash
-   ffmpeg -i "input.mp4" -vf "scale=720:-2" \
-     -c:v libx264 -crf 28 -preset fast \
-     -c:a aac -b:a 128k "output.mp4"
-   ```
-4. **添加配置** — 编辑 `src/data/mediaItems.js`
-
-### 方法 2：自动批量处理
-
-```bash
-node scripts/generateMediaConfig.js
+```
+04-Development/
+├── src/
+│   ├── components/          # Page-level UI components
+│   ├── pages/               # Auth, Studio, Subscription pages
+│   ├── design-system/
+│   │   ├── tokens/          # CSS tokens (index.css, glass.css, buttons.css…)
+│   │   ├── primitives/      # GlassSurface, GlassButton, Toggle, TextField…
+│   │   └── composites/      # NavigationBar, TabBar, BottomTabBar, SearchField…
+│   ├── data/
+│   │   ├── mediaItems.js    # Media content config (placeholder, to be replaced by API)
+│   │   └── channels.js      # Channel definitions
+│   ├── hooks/               # useMediaQuery, useSidebarState
+│   └── utils/               # colorExtractor, mediaParser
+├── public/
+│   ├── brand/               # Logo assets
+│   └── assets/              # Media & covers (gitignored — managed by backend)
+├── deploy/                  # Nginx config + deploy scripts
+├── scripts/                 # Notion sync, token export, color tools
+└── index.jsx                # App entry point
 ```
 
 ---
 
-## 文件大小建议
+## Design System
 
-| 用途 | 分辨率 | 预期大小 |
-|------|--------|----------|
-| **Demo** | 720p | 10-20 MB |
-| **预览** | 480p | 5-10 MB |
-| **生产** | 1080p | 30-50 MB |
-| **封面** | 800px | < 100 KB |
+Three-layer token architecture: **Primitive → Semantic → Component**
 
----
+- Tokens defined in `src/design-system/tokens/index.css` (`@theme` block)
+- Dark mode via `.dark` class — zero JS overhead
+- Glass system: `liquid-glass`, `liquid-glass-clear`, `liquid-glass-dark`, etc.
+- **Rule**: no raw Tailwind colors in components — semantic tokens only
 
-## 相关链接
+### Breakpoints
 
-### 开发环境
-- **本地开发**: http://127.0.0.1:5176
-- **本地预览**: http://127.0.0.1:4173
-
-### 生产环境
-- **longvv 站点**: https://u.mutao.xyz
-- **域名首页**: https://mutao.xyz
-
-### 设计与协作
-- **Notion Wiki**: https://www.notion.so/U-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
+| Name | Width | Sidebar Mode |
+|---|---|---|
+| Phone | < 792px | Overlay + BottomTabBar |
+| Tablet | 792–1311px | Mini |
+| Desktop | ≥ 1312px | Full |
 
 ---
 
-## 文档
+## Channels
 
-| 主题 | 文档 |
-|------|------|
-| 环境配置 | [MEDIA_SETUP.md](./docs/MEDIA_SETUP.md) |
-| 文件命名 | [MEDIA_FILE_NAMING.md](./docs/MEDIA_FILE_NAMING.md) |
-| 工具 API | [mediaParser.js](./src/utils/mediaParser.js) |
-| 批量处理 | [generateMediaConfig.js](./scripts/generateMediaConfig.js) |
+| ID | Name | Content Types |
+|----|------|--------------|
+| `clip-flow` | Clips | Short video, AI-generated clips |
+| `story` | Story | AI stories, short dramas |
+| `sound` | Sound | Single, Album, MV |
+| `live` | Live | Live performance, digital concerts |
 
 ---
 
-MIT License
+## Branch Strategy
+
+| Branch | Purpose |
+|--------|---------|
+| `main` | Production — PR only |
+| `dev` | Active development |
+| `feature/*` | Feature branches → PR to `dev` |
+
+---
+
+## Links
+
+- **Production**: https://u.mutao.xyz
+- **Local dev**: http://127.0.0.1:5176
+- **Figma**: https://www.figma.com/design/lKatfXIfgAii0NHTXenM71/UVERA.ai
+- **Backend handoff**: [`../09-Documentation/Backend-Technical-Handoff.md`](../09-Documentation/Backend-Technical-Handoff.md)
+
+---
+
+*Last updated: 2026-04-18*

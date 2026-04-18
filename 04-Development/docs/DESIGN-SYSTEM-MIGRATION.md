@@ -12,7 +12,7 @@
 
 ### 执行记录
 
-- **2026-04-17 Phase 1**：`_Phosphor Icons` 全部 12 variants 的 VECTOR path fill 已绑定到 `color/label`（longvv/Design Tokens 集合 `VariableCollectionId:226:171` / `VariableID:226:176`）。Light 模式 ≈ #1C1917 / Dark 模式 ≈ #FAFAF9。
+- **2026-04-17 Phase 1**：`_Phosphor Icons` 全部 12 variants 的 VECTOR path fill 已绑定到 `color/label`（Uvera/Design Tokens 集合 `VariableCollectionId:226:171` / `VariableID:226:176`）。Light 模式 ≈ #1C1917 / Dark 模式 ≈ #FAFAF9。
   - 副作用：Mode=Dark 和 Mode=Light 两组 variant 现在渲染同色（都跟随主题）。Mode axis 在视觉上已失效。
   - 待修复：`Button - Phosphor` 的 `State=Selected` 原本依赖 `Mode=Light` 反色，Phase 1 后反色丢失。需 Phase 2 用变量 scope override 修复。
 
@@ -35,9 +35,9 @@
 
 ### 目标架构（修正后：复用已存在的 Semantic token）
 
-**原方案 B 提到虚构的 `--color-icon-*` token 名，实际检查 Figma 发现 `longvv/Design Tokens` collection (226:171) 已经具备双模式 (Light/Dark) 的 `color/label`**。直接复用，无需新增命名空间。
+**原方案 B 提到虚构的 `--color-icon-*` token 名，实际检查 Figma 发现 `Uvera/Design Tokens` collection (226:171) 已经具备双模式 (Light/Dark) 的 `color/label`**。直接复用，无需新增命名空间。
 
-1. **复用现有 Semantic token**（`longvv/Design Tokens` collection）：
+1. **复用现有 Semantic token**（`Uvera/Design Tokens` collection）：
    - `color/label` — 通用前景色（图标、主要文字）→ Icon primary 用途
    - `color/label-secondary / tertiary / quaternary` — 次级层次
    - `color/background` — Icon 反色（用于 Selected state 反色）
@@ -60,7 +60,7 @@
 
 ### Phase 3 执行步骤（待 Disabled 语义化时）
 
-1. 在 `longvv/Design Tokens` collection 添加 `color/label-disabled` 变量（Light=rgba(0,0,0,0.35) / Dark=rgba(255,255,255,0.35) 或类似）
+1. 在 `Uvera/Design Tokens` collection 添加 `color/label-disabled` 变量（Light=rgba(0,0,0,0.35) / Dark=rgba(255,255,255,0.35) 或类似）
 2. `src/design-system/tokens/index.css` 同步添加 `--color-label-disabled`
 3. `Button - Phosphor` 的 5 个 `State=Disabled` variant 上，用 variable scope override 把 Icon 的 `color/label` → `color/label-disabled`
 4. 删除 Icon instance 的 `opacity: 0.35`

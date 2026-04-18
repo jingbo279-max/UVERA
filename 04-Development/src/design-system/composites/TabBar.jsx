@@ -70,7 +70,7 @@ function GlassOverlay({ visible }) {
   );
 }
 
-export default function Sidebar({ sidebar, activeSection, setActiveSection, overDarkBg = false }) {
+export default function Sidebar({ sidebar, activeSection, setActiveSection }) {
   /* Profile pill — pure hover-driven expand (matches nav pill pattern above).
    * Earlier click-to-expand state caused a layout bug: hover ended → pill
    * width collapsed to 68px via CSS, but content stayed expanded because
@@ -80,10 +80,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
 
   const isOverlay = sidebar.mode === SIDEBAR_MODE.OVERLAY;
 
-  /* Adaptive inactive text: when over dark bg in light mode, use light text */
-  const inactiveText = overDarkBg
-    ? 'text-white/50 hover:text-white/80'
-    : 'text-label-secondary hover:text-label';
+  const inactiveText = 'text-label-secondary hover:text-label';
 
   /* Slide-in/out for mobile overlay mode */
   const slideCls = isOverlay

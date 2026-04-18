@@ -12,7 +12,7 @@
 
 | Token 类别 | Figma 节点 | 代码位置 | 状态 | 备注 |
 |-----------|-----------|---------|------|------|
-| Semantic color tokens | `longvv/Design Tokens` collection（⚠️ Figma 内 collection 名待改为 `Uvera/Design Tokens`）| `tokens/index.css` @theme | 🟡 | Light/Dark 双模式已同步；`color/label-disabled` 待补 |
+| Semantic color tokens | `Uvera/Design Tokens` collection（⚠️ Figma 内 collection 名待改为 `Uvera/Design Tokens`）| `tokens/index.css` @theme | 🟡 | Light/Dark 双模式已同步；`color/label-disabled` 待补 |
 | Glass variants | — | `tokens/glass.css` | ⬜ | 代码已有，Figma 中尚无对应 Token 集 |
 | Button tokens | — | `tokens/buttons.css` | ⬜ | 同上 |
 | Animation tokens | — | `tokens/animations.css` | ⬜ | 同上 |

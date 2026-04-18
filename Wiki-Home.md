@@ -1,6 +1,6 @@
-# Welcome to longvv
+# Welcome to Uvera
 
-longvv 是一个智能音乐流媒体与内容生产系统。
+Uvera 是一个智能音乐流媒体与内容生产系统。
 
 ---
 
@@ -8,7 +8,7 @@ longvv 是一个智能音乐流媒体与内容生产系统。
 
 - **生产环境**：https://u.mutao.xyz
 - **本地开发**：http://localhost:5173
-- **Notion Wiki**：https://www.notion.so/longvv-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
+- **Notion Wiki**：https://www.notion.so/Uvera-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
 
 ---
 

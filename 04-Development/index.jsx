@@ -419,7 +419,6 @@ function IndexPage() {
           sidebar={effectiveSidebar}
           activeSection={activeSection}
           setActiveSection={setActiveSection}
-          overDarkBg={!lightboxItem && !!channel}
         />
 
         {/* ── Main area: flex-col, main itself never scrolls.
