@@ -1,485 +1,307 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
-import { MusicNotes, Sparkle, MagnifyingGlass, ArrowCounterClockwise, Plus, CircleNotch, ArrowLeft, ArrowElbowRight, X, FloppyDisk, Check } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera } from '@phosphor-icons/react';
 
-const DRAFTS_KEY = 'uvera_create_drafts';
+const STYLES = [
+  { id: 'cinematic-photorealistic', name: 'Cinematic Realism', category: '写实/电影感', color: 'from-blue-500/20 to-indigo-500/20', border: 'border-blue-500/30' },
+  { id: 'wes-anderson', name: 'Wes Anderson', category: '写实/电影感', color: 'from-orange-500/20 to-yellow-500/20', border: 'border-orange-500/30' },
+  { id: 'anime', name: 'Anime / Cell', category: '动画/插画', color: 'from-pink-500/20 to-rose-500/20', border: 'border-pink-500/30' },
+  { id: 'cyberpunk', name: 'Cyberpunk Neon', category: '数字艺术', color: 'from-purple-500/20 to-fuchsia-500/20', border: 'border-purple-500/30' },
+  { id: 'chinese-ink', name: '水墨丹青', category: '中国传统工艺', color: 'from-slate-500/20 to-gray-500/20', border: 'border-slate-500/30' },
+];
 
-/* ── Static data ──────────────────────────────────────────────────────────── */
-const INSPIRATION_TAGS = ['Cyberpunk', 'Sci-Fi', 'Romance', 'Thriller', 'Fantasy', 'Action', 'Mystery', 'Horror', 'Drama', 'Comedy'];
-const STYLE_TAGS       = ['Cinematic', 'Anime', 'Photorealistic', '3D Render', 'Comic Book', 'Watercolor', 'Pixel Art', 'Vintage', 'Neon', 'Abstract'];
+const VIDEO_TYPES = [
+  { id: 'trailer', name: 'Trailer (电影预告片)' },
+  { id: 'vlog', name: 'Vlog (生活记录)' },
+  { id: 'mv', name: 'MV (音乐录影带)' },
+  { id: 'short-drama', name: 'Short Drama (短剧)' },
+];
 
-/* ── Shared mini-components ───────────────────────────────────────────────── */
-function Toggle({ on, onToggle }) {
-  return (
-    <button
-      onClick={onToggle}
-      className={`relative w-9 h-5 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-background-tertiary'}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${on ? 'translate-x-4' : ''}`}
-      />
-    </button>
-  );
-}
+/* ── MOCK SCRIPT RESPONSE ── */
+const MOCK_SCRIPT = {
+  summary: "A solitary hacker in a neon-drenched metropolis uncovers a digital conspiracy that threatens the world.",
+  shots: [
+    { number: 1, duration: 3, action: "Wide shot of neon city skyline. Rain pouring.", camera: "Slow Pan Right" },
+    { number: 2, duration: 4, action: "Close up of protagonist's eyes reflecting computer code.", camera: "Static, Shallow DOF" },
+    { number: 3, duration: 5, action: "Protagonist walking through crowded cyberpunk alleyway.", camera: "Tracking Shot" }
+  ]
+};
 
-function TagButton({ tag, selected, onToggle }) {
-  return (
-    <button
-      onClick={onToggle}
-      className={selected ? 'btn-tag-active' : 'btn-tag'}
-    >
-      {selected ? tag : `+ ${tag}`}
-    </button>
-  );
-}
+export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
+  const [step, setStep] = useState(1);
+  const [transcript, setTranscript] = useState('');
+  const [videoType, setVideoType] = useState('trailer');
+  const [selectedStyle, setSelectedStyle] = useState('');
+  
+  // Script state
+  const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+  const [generatedScript, setGeneratedScript] = useState(null);
 
-function PillButton({ children, onClick }) {
-  return (
-    <button onClick={onClick} className="btn-pill">
-      {children}
-    </button>
-  );
-}
+  // Render station state
+  const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 2 = review, 3 = video, 4 = done
 
-/* ── Main component ───────────────────────────────────────────────────────── */
-export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource = null, clearChain }) {
-  const [mode,          setMode]          = useState('Basic');
-  const [prompt,        setPrompt]        = useState('');
-  const [lyrics,        setLyrics]        = useState('');
-  const [style,         setStyle]         = useState('');
-  const [songTitle,     setSongTitle]     = useState('');
-  const [instrumental,  setInstrumental]  = useState(false);
-  const [vocal,         setVocal]         = useState('standard');
-  const [selectedTags,  setSelectedTags]  = useState(new Set());
-  const [isCreating,    setIsCreating]    = useState(false);
-  const [history,       setHistory]       = useState([]);
-  const [historySearch, setHistorySearch] = useState('');
-  const [drafts,        setDrafts]        = useState(() => {
-    try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]'); } catch { return []; }
-  });
-  const [draftSaved,    setDraftSaved]    = useState(false); // brief ✓ feedback
-
-  const toggleTag = (tag) =>
-    setSelectedTags(prev => {
-      const next = new Set(prev);
-      next.has(tag) ? next.delete(tag) : next.add(tag);
-      return next;
-    });
-
-  const canCreate = mode === 'Basic' ? prompt.trim().length > 0 : true;
-
-  const saveDraft = () => {
-    const draft = {
-      id: `draft_${Date.now()}`,
-      savedAt: new Date().toISOString(),
-      isDraft: true,
-      mode,
-      prompt,
-      lyrics,
-      style,
-      songTitle: songTitle || (prompt.trim().slice(0, 40) || 'Untitled Draft'),
-      instrumental,
-      vocal,
-      selectedTags: [...selectedTags],
-      chainSourceTitle: chainSource?.title || null,
-    };
-    const next = [draft, ...drafts].slice(0, 20); // keep latest 20
-    setDrafts(next);
-    localStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
-    setDraftSaved(true);
-    setTimeout(() => setDraftSaved(false), 2000);
+  /* ── STEP PROGRESSIONS ── */
+  const handleNextToStyle = () => {
+    if (!transcript.trim()) return;
+    setStep(2);
   };
 
-  const loadDraft = (draft) => {
-    setMode(draft.mode);
-    setPrompt(draft.prompt || '');
-    setLyrics(draft.lyrics || '');
-    setStyle(draft.style || '');
-    setSongTitle(draft.songTitle || '');
-    setInstrumental(draft.instrumental || false);
-    setVocal(draft.vocal || 'standard');
-    setSelectedTags(new Set(draft.selectedTags || []));
+  const handleNextToScript = () => {
+    if (!selectedStyle) return;
+    setStep(3);
+    // Simulate AI Screenwriter delay
+    setIsGeneratingScript(true);
+    setTimeout(() => {
+      setGeneratedScript(MOCK_SCRIPT);
+      setIsGeneratingScript(false);
+    }, 2500);
   };
 
-  const deleteDraft = (id) => {
-    const next = drafts.filter(d => d.id !== id);
-    setDrafts(next);
-    localStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
+  const handleNextToRender = () => {
+    setStep(4);
+    // Mock sequential loading
+    setRenderProgress(1); // Concept art
+    setTimeout(() => {
+      setRenderProgress(2); // Review
+      setTimeout(() => {
+        setRenderProgress(3); // Video Render
+        setTimeout(() => {
+          setRenderProgress(4); // Done
+        }, 4000);
+      }, 2000);
+    }, 3000);
   };
-
-  const handleCreate = async () => {
-    if (!canCreate || isCreating) return;
-    setIsCreating(true);
-
-    try {
-      // 1. Fetch Global Neodomain Credentials from Supabase configurations
-      const { data: configData, error } = await supabase
-        .from('system_configs')
-        .select('value')
-        .eq('key', 'neodomain_account')
-        .single();
-
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error fetching global Neodomain config:', error);
-      }
-
-      const proxyAccount = configData?.value;
-      if (!proxyAccount || !proxyAccount.email) {
-        console.warn('No Global Neodomain Account configured! Please configure it in Admin Dashboard.');
-        alert('Missing Neodomain Global Account. Please contact Admin.');
-        setIsCreating(false);
-        return;
-      }
-
-      // 2. [TODO] Call Neodomain Auth endpoint using proxyAccount.email & proxyAccount.password to get Token
-      console.log(`[Proxy] Authenticating with Neodomain as ${proxyAccount.email}...`);
-
-      // 3. [TODO] Call Neodomain Generation API with the token and user's prompt string
-      console.log(`[Proxy] Calling Generation API with prompt: "${prompt}"`);
-
-      // Mock completion
-      setTimeout(() => setIsCreating(false), 2000);
-      
-    } catch (err) {
-      console.error(err);
-      setIsCreating(false);
-    }
-  };
-
-  const filteredHistory = history.filter(s =>
-    !historySearch || s.title.toLowerCase().includes(historySearch.toLowerCase())
-  );
-  const filteredDrafts = drafts.filter(d =>
-    !historySearch || (d.songTitle || '').toLowerCase().includes(historySearch.toLowerCase())
-  );
 
   return (
-    <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6'}`}>
-
-      {/* ── Left: Creation Form ──────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col gap-4 min-w-0 max-w-[512px]">
-
-        {/* Mode toggle row — back button + Basic/Custom segmented control */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            title="Back to Sound"
-            className="btn-icon-ghost"
-          >
-            <ArrowLeft size={20} className="text-label-secondary" />
-          </button>
-
-          <div className="flex items-center gap-1 p-1 bg-background-secondary rounded-xl">
-            {['Basic', 'Custom'].map(m => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={mode === m ? 'btn-segment-active' : 'btn-segment'}
-            >
-              {m}
+    <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
+      <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
+        
+        {/* Wizard Header / Breadcrumbs */}
+        <div className="flex items-center justify-between mb-2">
+          {step > 1 && step < 4 && (
+            <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
+              <ArrowLeft size={20} />
             </button>
-          ))}
+          )}
+          <h1 className="text-xl font-semibold text-label">
+            {step === 1 && "Step 1/3: 描绘你的故事 (Story Idea)"}
+            {step === 2 && "Step 2/3: 确定视觉风格 (Visual Style)"}
+            {step === 3 && "Step 3/3: 确认剧本分镜 (Review Script)"}
+            {step === 4 && "NeoAI 渲染总控 (Render Station)"}
+          </h1>
+          <div className="flex gap-2">
+            {[1,2,3,4].map(s => (
+              <div key={s} className={`h-1.5 w-8 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
+            ))}
           </div>
         </div>
 
-        {/* ── 接龙 banner — shown when arriving via "然后呢？" ── */}
-        {chainSource && (
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-2xl border border-accent/20 bg-accent/5">
-            {/* Source cover */}
-            {chainSource.cover && (
-              <img
-                src={chainSource.cover}
-                alt={chainSource.title}
-                className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
-              />
-            )}
-            {/* Label + source info */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <ArrowElbowRight size={12} weight="bold" className="text-accent flex-shrink-0" />
-                <span className="text-[11px] font-semibold text-accent uppercase tracking-wider">Chaining from</span>
-              </div>
-              <p className="text-[13px] font-medium text-label truncate">{chainSource.title}</p>
-              {chainSource.artist && (
-                <p className="text-[11px] text-label-secondary truncate">{chainSource.artist}</p>
-              )}
-            </div>
-            {/* Dismiss */}
-            <button
-              onClick={clearChain}
-              className="flex-shrink-0 p-1.5 rounded-full hover:bg-background-secondary transition-colors cursor-pointer"
-              title="Clear chain source"
-            >
-              <X size={14} className="text-label-secondary" />
-            </button>
-          </div>
-        )}
-
-        {/* Form card */}
-        <div className="bg-white rounded-2xl border border-background-tertiary shadow-sm p-5 flex flex-col gap-4">
-
-          {/* Attachment row */}
-          <div className="flex gap-2 flex-wrap">
-            <PillButton><Plus size={12} />Source Character</PillButton>
-            <PillButton><Plus size={12} />Reference Image</PillButton>
-            {mode === 'Custom' && (
-              <PillButton><Plus size={12} />Reference Video</PillButton>
-            )}
-          </div>
-
-          {/* ── Basic mode ── */}
-          {mode === 'Basic' ? (
-            <>
-              {/* Describe */}
+        {/* ── STEP 1: TRANSCRIPT ── */}
+        {step === 1 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">一句话 · 创宇宙</h2>
+            <p className="text-sm text-label-secondary mb-8">NeoAI 需要您的基础概念来召唤我们的编剧大模型。</p>
+            
+            <div className="space-y-6">
               <div>
-                <label className="block text-xs font-medium text-label-tertiary mb-1.5">
-                  Describe your story or script
-                </label>
+                <label className="block text-sm font-medium text-label mb-2">故事描述 (Transcript)</label>
                 <textarea
-                  value={prompt}
-                  onChange={e => setPrompt(e.target.value)}
-                  placeholder="e.g. A neon-drenched cyberpunk city where the protagonist discovers a hidden conspiracy..."
+                  value={transcript}
+                  onChange={e => setTranscript(e.target.value)}
+                  placeholder="例如: 一个咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑..."
                   rows={4}
-                  className="w-full resize-none rounded-xl border border-background-tertiary bg-background px-4 py-3 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
+                  className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
               </div>
 
-              {/* Instrumental */}
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-label-secondary">Mute Audio / Visuals Only</span>
-                <Toggle on={instrumental} onToggle={() => setInstrumental(v => !v)} />
-              </div>
-
-              {/* Inspiration tags */}
               <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-medium text-label-tertiary">Inspiration</span>
-                  <button
-                    onClick={() => setSelectedTags(new Set())}
-                    className="text-label-quaternary hover:text-label-secondary transition"
-                    title="Clear tags"
-                  >
-                    <ArrowCounterClockwise size={12} />
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {INSPIRATION_TAGS.map(tag => (
-                    <TagButton
-                      key={tag}
-                      tag={tag}
-                      selected={selectedTags.has(tag)}
-                      onToggle={() => toggleTag(tag)}
-                    />
-                  ))}
-                </div>
-              </div>
-            </>
-
-          /* ── Custom mode ── */
-          ) : (
-            <>
-              {/* Script */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-label-tertiary">Dialogue / Detailed Script</label>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-label-tertiary">Mute Audio</span>
-                    <Toggle on={instrumental} onToggle={() => setInstrumental(v => !v)} />
-                  </div>
-                </div>
-                <textarea
-                  value={lyrics}
-                  onChange={e => setLyrics(e.target.value)}
-                  placeholder="Enter specific dialogue or actions..."
-                  rows={5}
-                  className="w-full resize-none rounded-xl border border-background-tertiary bg-background px-4 py-3 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
-                />
-                <div className="flex gap-1 mt-1.5">
-                  <button className="btn-ai">
-                    <Sparkle size={12} /> Optimize Script
-                  </button>
-                  <button className="btn-ai">
-                    <Sparkle size={12} /> Generate Script
-                  </button>
-                </div>
-              </div>
-
-              {/* Style */}
-              <div>
-                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Style</label>
-                <textarea
-                  value={style}
-                  onChange={e => setStyle(e.target.value)}
-                  placeholder="Describe the genre, camera angles, color palette..."
-                  rows={2}
-                  className="w-full resize-none rounded-xl border border-background-tertiary bg-background px-4 py-3 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
-                />
-                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                  <button
-                    onClick={() => setSelectedTags(new Set())}
-                    className="text-label-quaternary hover:text-label-secondary transition"
-                    title="Clear tags"
-                  >
-                    <ArrowCounterClockwise size={12} />
-                  </button>
-                  {STYLE_TAGS.map(tag => (
-                    <TagButton
-                      key={tag}
-                      tag={tag}
-                      selected={selectedTags.has(tag)}
-                      onToggle={() => toggleTag(tag)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Visual aspect */}
-              <div>
-                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Aspect Ratio</label>
-                <div className="flex gap-2">
-                  {['Standard', 'Cinematic', 'Vertical'].map(v => (
+                <label className="block text-sm font-medium text-label mb-2">成片类型 (Video Type)</label>
+                <div className="grid grid-cols-2 gap-3">
+                  {VIDEO_TYPES.map(vt => (
                     <button
-                      key={v}
-                      onClick={() => setVocal(v.toLowerCase())}
-                      className={vocal === v.toLowerCase() ? 'btn-choice-active' : 'btn-choice'}
+                      key={vt.id}
+                      onClick={() => setVideoType(vt.id)}
+                      className={`p-3 rounded-xl border text-left transition-all ${videoType === vt.id ? 'bg-accent/5 text-accent border-accent/50 ring-1 ring-accent/20' : 'bg-background border-background-tertiary text-label-secondary hover:border-accent/30 hover:bg-background-secondary'}`}
                     >
-                      {v}
+                      <span className="text-sm font-medium">{vt.name}</span>
                     </button>
                   ))}
                 </div>
               </div>
-
-              {/* Story title */}
-              <div>
-                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Story Title</label>
-                <div className="relative">
-                  <input
-                    value={songTitle}
-                    onChange={e => setSongTitle(e.target.value.slice(0, 50))}
-                    placeholder="Project Name"
-                    className="w-full rounded-xl border border-background-tertiary bg-background px-4 py-2.5 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all pr-14"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-label-quaternary">
-                    {songTitle.length}/50
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Action buttons row */}
-        <div className="flex gap-2">
-          {/* Save Draft */}
-          <button
-            onClick={saveDraft}
-            className="btn-secondary flex items-center gap-1.5 flex-shrink-0"
-            title="Save current form as draft"
-          >
-            {draftSaved
-              ? <><Check size={15} className="text-green-500" /> Saved</>
-              : <><FloppyDisk size={15} /> Save Draft</>
-            }
-          </button>
-          {/* Create */}
-          <button
-            onClick={handleCreate}
-            disabled={isCreating || !canCreate}
-            className="btn-primary flex-1"
-          >
-            {isCreating
-              ? <><CircleNotch size={16} className="animate-spin" /> Generating…</>
-              : <><Sparkle size={16} /> Generate Story</>
-            }
-          </button>
-        </div>
-        <p className="text-center text-xs text-label-quaternary">✦ AI-generated content</p>
-      </div>
-
-      {/* ── Right: History Panel ─────────────────────────────────────────── */}
-      <div className={`flex flex-col gap-3 flex-shrink-0 ${isSmallScreen ? 'w-full' : 'w-72'}`}>
-
-        {/* Search */}
-        <div className="relative">
-          <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-label-quaternary" />
-          <input
-            value={historySearch}
-            onChange={e => setHistorySearch(e.target.value)}
-            placeholder="Search stories…"
-            className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-background-tertiary bg-white text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
-          />
-        </div>
-
-        {/* Empty state — shown only when no history AND no drafts */}
-        {filteredHistory.length === 0 && filteredDrafts.length === 0 && (
-          <div className="flex flex-col items-center justify-center gap-3 py-16 text-label-quaternary">
-            <div className="w-14 h-14 rounded-full bg-background-secondary flex items-center justify-center">
-              <Sparkle size={24} />
             </div>
-            <p className="text-sm">No stories yet</p>
-            <p className="text-xs text-center leading-relaxed">
-              Your generated stories<br />and drafts will appear here
-            </p>
+
+            <div className="mt-10 flex justify-end flex-wrap gap-4">
+              <button
+                onClick={handleNextToStyle}
+                disabled={!transcript.trim()}
+                className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                下一步: 选择风格 <ArrowRight size={18} />
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Drafts section */}
-        {filteredDrafts.length > 0 && (
-          <>
-            <p className="text-[11px] font-semibold text-label-tertiary uppercase tracking-wider px-1">
-              Drafts · {filteredDrafts.length}
-            </p>
-            {filteredDrafts.map(draft => (
-              <div
-                key={draft.id}
-                className="group/draft flex gap-3 p-3 rounded-xl bg-background-secondary border border-background-tertiary hover:border-accent/30 transition-all cursor-pointer"
-                onClick={() => loadDraft(draft)}
-                title="Click to load this draft"
+        {/* ── STEP 2: STYLE ── */}
+        {step === 2 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">选择视觉语言</h2>
+            <p className="text-sm text-label-secondary mb-8">我们将以此风格为您生成角色概念图及最终成片。(部分写实风格将触发真人合规审核)</p>
+            
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              {STYLES.map(style => (
+                <button
+                  key={style.id}
+                  onClick={() => setSelectedStyle(style.id)}
+                  className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all bg-gradient-to-br ${style.color} ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02] bg-white' : `${style.border} hover:border-label-tertiary opacity-80 hover:opacity-100`}`}
+                >
+                  {selectedStyle === style.id && (
+                    <div className="absolute top-3 right-3 text-accent"><CheckCircle weight="fill" size={20} /></div>
+                  )}
+                  <ImageIcon size={32} weight={selectedStyle === style.id ? 'duotone' : 'light'} className={selectedStyle === style.id ? 'text-accent' : 'text-label-tertiary'} />
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-label">{style.name}</p>
+                    <p className="text-[11px] text-label-secondary mt-1">{style.category}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-10 flex justify-end flex-wrap gap-4">
+              <button
+                onClick={handleNextToScript}
+                disabled={!selectedStyle}
+                className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20 rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
               >
-                <div className="w-10 h-10 rounded-lg bg-background-tertiary flex items-center justify-center flex-shrink-0">
-                  <FloppyDisk size={18} className="text-label-tertiary" />
+                唤醒 AI 编剧 <Sparkle size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 3: SCREENWRITER ── */}
+        {step === 3 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            
+            {isGeneratingScript ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center space-y-6">
+                <div className="relative">
+                  <div className="absolute inset-0 bg-accent/20 rounded-full blur-xl animate-pulse" />
+                  <Sparkle size={48} className="text-accent animate-spin-slow relative z-10" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-label truncate">{draft.songTitle || 'Untitled Draft'}</p>
-                  <p className="text-xs text-label-tertiary truncate">
-                    {new Date(draft.savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    {draft.chainSourceTitle && ` · ↱ ${draft.chainSourceTitle}`}
+                <div>
+                  <h3 className="text-lg font-medium text-label mb-2">NeoAI 编剧模型正在生成剧本...</h3>
+                  <p className="text-sm text-label-secondary">正在将您的一句话扩展为专业分镜、镜头运动和合成提示词。</p>
+                </div>
+              </div>
+            ) : generatedScript ? (
+              <div className="space-y-6">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs font-semibold uppercase tracking-wider rounded-full mb-3">
+                     <CheckCircle size={14} /> 剧本生成成功
+                  </div>
+                  <h2 className="text-xl font-bold text-label mb-2">剧情摘要</h2>
+                  <p className="text-sm text-label-secondary leading-relaxed p-4 bg-background-secondary rounded-xl border border-background-tertiary">
+                    {generatedScript.summary}
                   </p>
                 </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); deleteDraft(draft.id); }}
-                  className="opacity-0 group-hover/draft:opacity-100 p-1 rounded-full hover:bg-background-tertiary transition-all cursor-pointer flex-shrink-0 self-center"
-                  title="Delete draft"
-                >
-                  <X size={13} className="text-label-quaternary" />
-                </button>
-              </div>
-            ))}
-          </>
-        )}
 
-        {/* Generated history section */}
-        {filteredHistory.length > 0 && (
-          <>
-            <p className="text-[11px] font-semibold text-label-tertiary uppercase tracking-wider px-1 mt-1">
-              Generated
-            </p>
-            {filteredHistory.map(song => (
-              <div
-                key={song.id}
-                className="flex gap-3 p-3 rounded-xl bg-white border border-background-secondary hover:border-background-tertiary transition-all cursor-pointer"
-              >
-                <img src={song.cover} alt={song.title} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-label truncate">{song.title}</p>
-                  <p className="text-xs text-label-tertiary truncate">{song.style || 'Generated'}</p>
+                <div>
+                  <h2 className="text-lg font-bold text-label mb-4">生成的分镜拆解 (Shots)</h2>
+                  <div className="space-y-3">
+                    {generatedScript.shots.map(shot => (
+                      <div key={shot.number} className="flex gap-4 p-4 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors">
+                         <div className="w-8 h-8 rounded-full bg-background-tertiary flex items-center justify-center font-bold text-xs text-label-secondary flex-shrink-0">
+                           {shot.number}
+                         </div>
+                         <div>
+                           <p className="text-sm font-medium text-label mb-1">
+                             <FilmStrip size={14} className="inline mr-1 text-label-tertiary align-text-bottom" />
+                             {shot.camera} ({shot.duration}s)
+                           </p>
+                           <p className="text-xs text-label-secondary">{shot.action}</p>
+                         </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-8 flex justify-end flex-wrap gap-4">
+                  <button onClick={() => setStep(2)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition">
+                    重新调整
+                  </button>
+                  <button
+                    onClick={handleNextToRender}
+                    className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 transition"
+                  >
+                    确认，进入渲染总控 <VideoCamera size={18} />
+                  </button>
                 </div>
               </div>
-            ))}
-          </>
+            ) : null}
+          </div>
         )}
-      </div>
 
+        {/* ── STEP 4: RENDER STATION ── */}
+        {step === 4 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">影片渲染站</h2>
+            <p className="text-sm text-label-secondary mb-10">Neo-Video 2.0 引擎正在接管任务，请耐心等待。</p>
+
+            <div className="space-y-8 max-w-md mx-auto">
+              
+              {/* Concept Generation Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 1 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 1 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 1 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>1. 角色设定图生成</h4>
+                  <p className="text-xs text-label-secondary mt-1">融合 Source Character 与 {selectedStyle} 风格。</p>
+                </div>
+              </div>
+
+              {/* Review Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 2 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 2 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 2 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 2 ? 'text-label' : 'text-label-tertiary'}`}>2. 真人合规审核</h4>
+                  <p className="text-xs text-label-secondary mt-1">提交至 Ark 平台核验图片合规性。</p>
+                </div>
+              </div>
+
+              {/* Video Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 3 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 3 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 3 ? 'text-label' : 'text-label-tertiary'}`}>3. 渲染终端成片</h4>
+                  <p className="text-xs text-label-secondary mt-1">调用视频大模型将分镜合成为完整影片。</p>
+                </div>
+              </div>
+
+              {renderProgress === 4 && (
+                <div className="mt-10 pt-8 border-t border-background-secondary animate-fade-in text-center">
+                   <div className="inline-flex w-16 h-16 bg-green-500/10 text-green-500 rounded-full items-center justify-center mb-4">
+                     <CheckCircle size={32} weight="fill" />
+                   </div>
+                   <h3 className="text-lg font-bold text-label mb-2">生成完毕！</h3>
+                   <p className="text-sm text-label-secondary mb-6">您的视频已自动叠加 NeoAI 水印并保存至图库。</p>
+                   
+                   <button onClick={() => window.location.reload()} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
+                     开始下一个创作
+                   </button>
+                </div>
+              )}
+
+            </div>
+          </div>
+        )}
+
+      </div>
     </div>
   );
 }
