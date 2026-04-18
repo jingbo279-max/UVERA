@@ -1,10 +1,25 @@
-import { supabaseAnonKey } from './supabaseClient';
+import { supabaseAnonKey, supabase } from './supabaseClient';
 
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
 // Upload Worker URL (Cloudflare Worker with R2 binding — no CORS issues)
 const UPLOAD_WORKER_URL = "https://uvera-upload.longvv-dev.workers.dev/upload";
 const CUSTOM_DOMAIN = "https://asset.uvera.ai";
+
+/**
+ * Reads the NeoAI Access Token from system_configs table in Supabase.
+ */
+const getNeoAIAccessToken = async () => {
+  const { data, error } = await supabase
+    .from('system_configs')
+    .select('value')
+    .eq('key', 'neodomain_account')
+    .single();
+  if (error || !data?.value?.accessToken) {
+    throw new Error('NeoAI Access Token is not configured. Please set it in Admin > System Settings.');
+  }
+  return data.value.accessToken;
+};
 
 /**
  * Uploads a file via the Cloudflare Worker proxy to R2.
@@ -37,6 +52,9 @@ export const uploadToSecureOSS = async (file) => {
 export const saveCharacterToDB = async (payload) => {
   const { user_id, photo_url } = payload;
 
+  // Load the configured NeoAI access token from admin settings
+  const accessToken = await getNeoAIAccessToken();
+
   const response = await fetch(`${MEMFIRE_FN_BASE}/userauth`, {
     method: 'POST',
     headers: {
@@ -48,12 +66,14 @@ export const saveCharacterToDB = async (payload) => {
       action: "createCharacter",
       userId: user_id,
       name: "Default Character",
-      photoUrl: photo_url
+      photoUrl: photo_url,
+      accessToken: accessToken   // Pass the global NeoAI token
     })
   });
 
   if (!response.ok) {
-    throw new Error(`Edge Function Failed: ${response.status}`);
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Edge Function Failed: ${response.status} ${errText}`);
   }
 
   const result = await response.json();
