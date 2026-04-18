@@ -124,16 +124,9 @@ export default function CreateCharacterPage() {
       
       setStatus('saving');
       
-      // Get real user ID from Supabase auth session
+      // Get real user ID from Supabase auth session, or fallback to test ID
       const { data: { session } } = await supabase.auth.getSession();
-      const userId = session?.user?.id;
-      
-      if (!userId) {
-        // Not logged in — skip DB save, show success with upload URL only
-        setCreatedCharacter({ photoUrl: secureOssUrl, characterId: '(not saved — login required)' });
-        setStatus('success');
-        return;
-      }
+      const userId = session?.user?.id || `temp_user_${Date.now()}`;
       
       const dbCharacter = await saveCharacterToDB({
         user_id: userId,
