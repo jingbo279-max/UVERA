@@ -1,0 +1,548 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight } from '@phosphor-icons/react';
+import GlassSurface from './GlassSurface';
+
+/* ─── Chips row with inline search ─── */
+function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmallScreen, onSearch, allItems }) {
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [selectedIdx, setSelectedIdx] = useState(-1);
+  const [hoveredChip, setHoveredChip] = useState(null);
+  const inputRef = useRef(null);
+  const wrapperRef = useRef(null);
+
+  /* Generate suggestions from allItems based on query */
+  useEffect(() => {
+    if (!searchQuery.trim()) { setSuggestions([]); setSelectedIdx(-1); return; }
+    const q = searchQuery.toLowerCase();
+    const matches = allItems
+      .filter(item =>
+        item.title?.toLowerCase().includes(q) ||
+        item.artist?.toLowerCase().includes(q) ||
+        item.type?.toLowerCase().includes(q)
+      )
+      .slice(0, 6)
+      .map(item => ({ id: item.id, text: item.title, sub: item.artist || item.type, item }));
+    setSuggestions(matches);
+    setSelectedIdx(-1);
+  }, [searchQuery, allItems]);
+
+  /* Close on outside click */
+  useEffect(() => {
+    if (!searchExpanded) return;
+    const handler = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setSearchExpanded(false);
+        setSearchQuery('');
+        setSuggestions([]);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [searchExpanded]);
+
+  const submitSearch = (query) => {
+    const q = query || searchQuery;
+    if (!q.trim()) return;
+    onSearch?.(q.trim());
+    setSearchExpanded(false);
+    setSearchQuery('');
+    setSuggestions([]);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIdx(prev => Math.min(prev + 1, suggestions.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIdx(prev => Math.max(prev - 1, -1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (selectedIdx >= 0 && suggestions[selectedIdx]) {
+        submitSearch(suggestions[selectedIdx].text);
+      } else {
+        submitSearch();
+      }
+    } else if (e.key === 'Escape') {
+      setSearchExpanded(false);
+      setSearchQuery('');
+      setSuggestions([]);
+    }
+  };
+
+  return (
+    <div className={`${isSmallScreen ? 'mb-4' : 'py-3'}`}>
+      {/* Chips + Search in one row */}
+      <div className="flex items-center gap-2 flex-nowrap">
+        {chips.map((chip, i) => {
+          const isFirst  = i === 0;
+          const isActive = isFirst ? activeFilter === null : activeFilter === chip;
+          const isHovered = hoveredChip === chip && !isActive;
+          return (
+            <button
+              key={chip}
+              onClick={() => setActiveFilter(isFirst ? null : isActive ? null : chip)}
+              onMouseEnter={() => setHoveredChip(chip)}
+              onMouseLeave={() => setHoveredChip(null)}
+              className="relative overflow-clip rounded-[10px] cursor-pointer whitespace-nowrap flex items-center justify-center transition-all duration-200"
+              style={{
+                height: '32px',
+                padding: '0 12px',
+                fontSize: '15px',
+                fontWeight: 600,
+                lineHeight: '20px',
+                border: 'none',
+                color: isActive
+                  ? (isDark ? '#000' : '#fff')
+                  : (isDark ? 'rgba(255,255,255,0.96)' : 'rgba(0,0,0,0.65)'),
+              }}
+            >
+              {/* visionOS Button glass background */}
+              <span className="absolute inset-0 pointer-events-none rounded-[10px]" aria-hidden="true">
+                {isActive ? (
+                  /* Selected: solid platter */
+                  <span className="absolute inset-0 rounded-[10px]" style={{
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.96)' : 'rgba(0,0,0,0.85)',
+                  }} />
+                ) : (
+                  /* Idle (Platter): two-layer glass */
+                  <>
+                    <span className="absolute inset-0 rounded-[10px]" style={{
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)',
+                      mixBlendMode: isDark ? 'lighten' : 'normal',
+                    }} />
+                    <span className="absolute inset-0 rounded-[10px]" style={{
+                      backgroundColor: isDark ? 'rgba(94,94,94,0.18)' : 'rgba(0,0,0,0.04)',
+                      mixBlendMode: isDark ? 'color-dodge' : 'normal',
+                    }} />
+                    {/* Hover: radial gradient highlight from bottom-center (visionOS spec) */}
+                    {isHovered && (
+                      <>
+                        <span className="absolute inset-0 rounded-[10px]" style={{
+                          backgroundImage: isDark
+                            ? 'radial-gradient(ellipse at 50% 100%, rgba(255,255,255,0.07) 0%, transparent 55.6%)'
+                            : 'radial-gradient(ellipse at 50% 100%, rgba(0,0,0,0.04) 0%, transparent 55.6%)',
+                          mixBlendMode: isDark ? 'lighten' : 'normal',
+                        }} />
+                        <span className="absolute inset-0 rounded-[10px]" style={{
+                          backgroundImage: isDark
+                            ? 'radial-gradient(ellipse at 50% 100%, rgba(94,94,94,0.14) 0%, transparent 73.8%)'
+                            : 'radial-gradient(ellipse at 50% 100%, rgba(0,0,0,0.06) 0%, transparent 73.8%)',
+                          mixBlendMode: isDark ? 'color-dodge' : 'normal',
+                        }} />
+                      </>
+                    )}
+                  </>
+                )}
+              </span>
+              <span className="relative">{chip}</span>
+            </button>
+          );
+        })}
+
+        {/* Search pill — visionOS Search Field style (Pill shape) */}
+        <div ref={wrapperRef} className="relative flex-shrink-0" style={{ zIndex: 30 }}>
+        <div
+          className="flex items-center rounded-full relative"
+          style={{
+            width: searchExpanded ? '305px' : '40px',
+            height: '40px',
+            padding: '0 6px',
+            overflow: 'clip',
+            cursor: searchExpanded ? 'text' : 'pointer',
+            transition: 'width 0.4s cubic-bezier(0.26, 1, 0.48, 1)',
+          }}
+          onClick={() => { if (!searchExpanded) { setSearchExpanded(true); setTimeout(() => inputRef.current?.focus(), 100); } }}
+        >
+          {/* visionOS glass background layers */}
+          <div className="absolute inset-0 pointer-events-none rounded-full" aria-hidden="true">
+            <div className="absolute inset-0 rounded-full" style={{
+              backgroundColor: isDark ? 'rgba(80,80,80,0.45)' : 'rgba(208,208,208,0.5)',
+              mixBlendMode: 'color-burn',
+            }} />
+            <div className="absolute inset-0 rounded-full" style={{
+              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.1)',
+              mixBlendMode: 'luminosity',
+            }} />
+          </div>
+          {/* Inner shadow overlay */}
+          <div className="absolute inset-0 pointer-events-none rounded-full" aria-hidden="true" style={{
+            boxShadow: 'inset 0px -0.5px 1px rgba(255,255,255,0.3), inset 0px -0.5px 1px rgba(255,255,255,0.25), inset 1px 1.5px 4px rgba(0,0,0,0.08), inset 1px 1.5px 4px rgba(0,0,0,0.1)',
+          }} />
+
+          {/* Search icon — 28×28 container */}
+          <div className="flex items-center justify-center flex-shrink-0 rounded-full relative" style={{ width: '28px', height: '28px' }}>
+            <MagnifyingGlass
+              size={17}
+              weight="bold"
+              style={{ color: isDark ? 'rgba(255,255,255,0.55)' : '#545454' }}
+            />
+          </div>
+
+          {/* Placeholder or Input */}
+          {!searchExpanded ? (
+            /* Collapsed: no text shown, icon only */
+            null
+          ) : (
+            <div className="flex flex-1 items-center min-w-0 h-full relative" style={{ gap: '4px' }}>
+              <input
+                ref={inputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                className="flex-1 bg-transparent outline-none border-none"
+                style={{
+                  fontFamily: "'Inter', -apple-system, sans-serif",
+                  fontSize: '17px',
+                  fontWeight: 500,
+                  color: searchQuery
+                    ? (isDark ? 'rgba(255,255,255,0.96)' : 'rgba(0,0,0,0.85)')
+                    : (isDark ? 'rgba(255,255,255,0.55)' : '#545454'),
+                  caretColor: '#0091ff',
+                  padding: 0,
+                  minWidth: 0,
+                  lineHeight: '22px',
+                }}
+                placeholder="Search"
+              />
+              {/* Clear button — shown when there's text */}
+              {searchQuery && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setSearchQuery(''); inputRef.current?.focus(); }}
+                  className="flex items-center justify-center flex-shrink-0 rounded-full cursor-pointer"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    border: 'none',
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
+                    color: isDark ? 'rgba(255,255,255,0.96)' : 'rgba(0,0,0,0.45)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}
+                  aria-label="Clear search"
+                >✕</button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Suggestions dropdown */}
+        {searchExpanded && suggestions.length > 0 && (
+          <div
+            className="absolute left-0 mt-2"
+            style={{
+              width: '305px',
+              borderRadius: '22px',
+              padding: '6px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '2px',
+              backgroundColor: isDark ? 'rgba(40,40,40,0.85)' : 'rgba(255,255,255,0.85)',
+              backdropFilter: 'blur(48px) saturate(1.6)',
+              WebkitBackdropFilter: 'blur(48px) saturate(1.6)',
+              boxShadow: isDark
+                ? '0 8px 32px rgba(0,0,0,0.50), inset 0 -0.5px 1px rgba(255,255,255,0.15), inset 0 0.5px 0 rgba(255,255,255,0.08)'
+                : '0 8px 32px rgba(0,0,0,0.12), inset 0 -0.5px 1px rgba(255,255,255,0.5), inset 0 0.5px 0 rgba(255,255,255,0.3)',
+              border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid rgba(0,0,0,0.06)',
+            }}
+          >
+            {suggestions.map((s, i) => (
+              <button
+                key={s.id}
+                className="flex items-center gap-3 w-full text-left cursor-pointer"
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  backgroundColor: i === selectedIdx
+                    ? (isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)')
+                    : 'transparent',
+                  transition: 'background-color 0.15s',
+                }}
+                onMouseEnter={() => setSelectedIdx(i)}
+                onClick={() => submitSearch(s.text)}
+              >
+                <MagnifyingGlass size={14} style={{ color: isDark ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.35)', flexShrink: 0 }} />
+                <div className="min-w-0 flex-1">
+                  <div style={{ fontSize: '13px', fontWeight: 500, color: isDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {s.text}
+                  </div>
+                  {s.sub && (
+                    <div style={{ fontSize: '11px', color: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {s.sub}
+                    </div>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>{/* end search wrapper */}
+      </div>{/* end flex-nowrap row */}
+    </div>
+  );
+}
+
+function TypeIcon({ type }) {
+  switch (type) {
+    case 'clip':     return <Lightning         size={16} weight="fill" className="text-white" />;
+    case 'single':   return <MusicNote    size={16} className="text-white" />;
+    case 'album':    return <Disc         size={16} className="text-white" />;
+    case 'mv':       return <PlayCircle   size={16} className="text-white" />;
+    case 'live':     return <Broadcast    size={16} weight="fill" className="text-white" />;
+    case 'story':    return <FilmSlate    size={16} weight="fill" className="text-white" />;
+    case 'film':     return <FilmStrip    size={16} className="text-white" />;
+    case 'parallel': return <Globe        size={16} className="text-white" />;
+    default:         return <Broadcast       size={16} weight="fill" className="text-white" />;
+  }
+}
+
+export default function MasonryGrid({
+  isSmallScreen,
+  filteredMediaItems,
+  activeFilter,
+  setActiveFilter,
+  chips = ['All'],
+  title = 'Explore',
+  isMuted,
+  likedItems,
+  toggleLike,
+  savedItems,
+  toggleSave,
+  onPlay = () => {},
+  onCardHover,        /* optional (item) => void — called on card mouseEnter for GridPlayer */
+  cardRefs,
+  videoRefs,
+  audioRefs,
+  hoveredCard,
+  setHoveredCard,
+  visibleCards,
+  onSearch,            /* (query: string) => void — navigate to search results page */
+  allItems = [],       /* all media items for generating suggestions */
+  overDarkBg = false,  /* true when rendered below Hero (dark gradient bg regardless of theme) */
+  onChain,             /* (item) => void — "然后呢？" chain/sequel CTA */
+}) {
+  /* ── Dark-mode awareness ── */
+  const [systemDark, setSystemDark] = useState(false);
+  useEffect(() => {
+    const sync = () => setSystemDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+  const isDark = overDarkBg || systemDark;
+
+  return (
+    <section className={`${isSmallScreen ? 'px-4 pt-6 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
+
+      {/* Filter chips + Search (hidden when chips is empty, e.g. search results page) */}
+      {chips.length > 0 && (
+        <ChipsWithSearch
+          chips={chips}
+          activeFilter={activeFilter}
+          setActiveFilter={setActiveFilter}
+          isDark={isDark}
+          isSmallScreen={isSmallScreen}
+          onSearch={onSearch}
+          allItems={allItems}
+        />
+      )}
+
+      {/* Masonry grid — manual column distribution for guaranteed column count */}
+      <div className={`flex gap-2 ${isSmallScreen ? '' : 'pt-2'}`}>
+        {(() => {
+          const colCount = isSmallScreen ? 2 : 5;
+          const cols = Array.from({ length: colCount }, () => []);
+          filteredMediaItems.forEach((item, i) => cols[i % colCount].push({ item, index: i }));
+          return cols.map((col, colIdx) => (
+            <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2">
+              {col.map(({ item, index }) => (
+          <div
+            key={item.id}
+            ref={el => { cardRefs.current[item.id] = el; }}
+            data-card-id={item.id}
+            className="group cursor-pointer transition-all duration-300"
+            style={{ animationDelay: `${index * 50}ms` }}
+            onClick={() => onPlay(item)}
+          >
+            <div
+              className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
+              onMouseEnter={() => {
+                setHoveredCard(item.id);
+                onCardHover?.(item);
+                if (item.video && videoRefs.current[item.id]) {
+                  const video = videoRefs.current[item.id];
+                  video.currentTime = 0;
+                  video.play();
+                }
+                if (item.audio && audioRefs.current[item.id]) {
+                  const audio = audioRefs.current[item.id];
+                  audio.currentTime = 0;
+                  audio.play();
+                }
+              }}
+              onMouseLeave={() => {
+                setHoveredCard(null);
+                if (item.video && videoRefs.current[item.id]) {
+                  const video = videoRefs.current[item.id];
+                  video.pause();
+                  video.currentTime = 0;
+                }
+                if (item.audio && audioRefs.current[item.id]) {
+                  const audio = audioRefs.current[item.id];
+                  audio.pause();
+                  audio.currentTime = 0;
+                }
+              }}
+            >
+              {/* Media area */}
+              <div
+                className="bg-gradient-to-br flex items-center justify-center relative overflow-hidden"
+                style={{ aspectRatio: item.aspectRatio }}
+              >
+                {/* Cover image */}
+                {item.cover && (
+                  <img
+                    src={item.cover}
+                    alt={item.title}
+                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                      hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  />
+                )}
+
+                {/* Video (rendered lazily when card enters viewport) */}
+                {item.video && visibleCards.has(item.id) && (
+                  <video
+                    ref={el => {
+                      videoRefs.current[item.id] = el;
+                      if (el) el.muted = isMuted;
+                    }}
+                    src={item.video}
+                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                      hoveredCard === item.id ? 'opacity-100' : 'opacity-0'
+                    }`}
+                    loop
+                    playsInline
+                    preload="auto"
+                    muted={isMuted}
+                  />
+                )}
+
+                {/* Hidden audio element */}
+                {item.audio && visibleCards.has(item.id) && (
+                  <audio
+                    ref={el => { audioRefs.current[item.id] = el; }}
+                    src={item.audio}
+                    preload="auto"
+                  />
+                )}
+
+                {/* Gradient fallback when no media */}
+                {!item.cover && !item.video && !item.audio && (
+                  <div className={`absolute inset-0 bg-gradient-to-br ${item.color}`} />
+                )}
+
+                {/* Hover overlay + Play FAB */}
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-300 flex items-center justify-center">
+                  <GlassSurface
+                    variant="clear"
+                    onClick={(e) => { e.stopPropagation(); onPlay(item); }}
+                    className="opacity-0 group-hover:opacity-100 scale-75 group-hover:scale-100 transition-all duration-300 cursor-pointer flex items-center justify-center rounded-full"
+                    style={{
+                      width:  isSmallScreen ? '40px' : '48px',
+                      height: isSmallScreen ? '40px' : '48px',
+                    }}
+                    title="Play"
+                  >
+                    <Monitor size={isSmallScreen ? 16 : 20} color="white" />
+                  </GlassSurface>
+                </div>
+
+                {/* Category label — top-left */}
+                <div className="absolute top-2 left-2">
+                  <span className="px-2 py-1 rounded-lg glass-chip text-xs font-medium text-white">
+                    {item.category}
+                  </span>
+                </div>
+
+                {/* Like + Save buttons — top-right */}
+                <div className="absolute top-2 right-2 flex flex-col gap-1">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
+                    className="p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/like"
+                  >
+                    <Heart
+                      size={16}
+                      weight={likedItems.has(item.id) ? 'fill' : 'regular'}
+                      className={`transition-transform ${
+                        likedItems.has(item.id)
+                          ? 'text-red-500 animate-heartbeat'
+                          : 'text-white group-hover/like:scale-110'
+                      }`}
+                    />
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); toggleSave?.(item.id); }}
+                    className="p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/save"
+                  >
+                    <BookmarkSimple
+                      size={16}
+                      weight={savedItems?.has(item.id) ? 'fill' : 'regular'}
+                      className={`transition-transform ${
+                        savedItems?.has(item.id)
+                          ? 'text-amber-400'
+                          : 'text-white group-hover/save:scale-110'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Title / artist overlay — slides up on hover */}
+              <div className="absolute bottom-0 left-0 right-0 px-3 pt-6 pb-3 bg-gradient-to-t from-black/60 via-black/25 to-transparent text-white transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                <div className="flex items-end justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="media-card-title font-medium text-sm mb-0.5 tracking-wide truncate">{item.title}</h4>
+                    <p className="media-card-artist text-xs opacity-75 truncate">{item.artist}</p>
+                  </div>
+                  {/* What's next? — chain/sequel CTA, only for narrative types */}
+                  {onChain && ['clip', 'story', 'film', 'parallel'].includes(item.type) && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onChain(item); }}
+                      className="opacity-0 group-hover:opacity-100 flex items-center gap-1 flex-shrink-0 cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95"
+                      style={{
+                        padding: '4px 10px 4px 8px',
+                        borderRadius: '20px',
+                        background: 'rgba(255,255,255,0.15)',
+                        border: '1px solid rgba(255,255,255,0.28)',
+                        backdropFilter: 'blur(12px)',
+                        WebkitBackdropFilter: 'blur(12px)',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: 'rgba(255,255,255,0.92)',
+                        whiteSpace: 'nowrap',
+                        lineHeight: '1',
+                      }}
+                      title="What's next? Create a sequel"
+                    >
+                      <ArrowElbowRight size={12} weight="bold" />
+                      What's next?
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+              ))}
+            </div>
+          ));
+        })()}
+      </div>
+    </section>
+  );
+}

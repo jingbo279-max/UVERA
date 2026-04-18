@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Design System Tokens — @theme definitions
+   ───────────────────────────────────────────────────────────────────────────
+   Tier 1: Primitive (internal reference only — components use Semantic)
+   Tier 2: Semantic  (components use these)
+   Typography, Spacing, Radius
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Global Base — apply font stack to entire document ───────────────────── */
+@layer base {
+  html, body {
+    font-family: var(--font-family-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* iOS Safari: font-size < 16px on inputs triggers auto-zoom on focus.
+     Force 16px minimum to disable zoom while preserving visual size. */
+  input, select, textarea {
+    font-size: max(16px, 1em);
+  }
+
+  /* Remove iOS tap highlight on all interactive elements */
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@theme {
+  /* ── Primitive Colors (internal reference) ──────────────────────────── */
+  --color-raw-stone-50:    #fafaf9;
+  --color-raw-stone-900:   #1c1917;
+  --color-raw-violet-600:  #7c3aed;
+  --color-raw-violet-400:  #a78bfa;
+
+  /* ── Semantic Colors (components use these) ─────────────────────────── */
+  --color-label:              var(--color-raw-stone-900);
+  --color-label-secondary:    #78716c;
+  --color-label-tertiary:     #a8a29e;
+  --color-label-quaternary:   #d6d3d1;
+  --color-background:         var(--color-raw-stone-50);
+  --color-background-secondary: #f5f5f4;
+  --color-background-tertiary:  #e7e5e4;
+  --color-separator:          rgba(0,0,0,0.08);
+  --color-accent:             var(--color-raw-violet-600);
+  --color-accent-bg:          #f5f3ff;
+  --color-destructive:        #ef4444;
+
+  /* ── Channel Accent Colors ─────────────────────────────────────────── */
+  --color-channel-home:   #78716c;
+  --color-channel-clips:  #f59e0b;
+  --color-channel-story:  #64748b;
+  --color-channel-sound:  #7c3aed;
+  --color-channel-create: #06b6d4;
+  --color-channel-live:   #ec4899;
+
+  /* ── Typography (Uvera Type Scale) ─────────────────────────────────── */
+  --font-family-sans:
+    "Inter",           /* Latin, numbers, symbols */
+    "Noto Sans SC",    /* 简体中文 */
+    "Noto Sans TC",    /* 繁體中文 */
+    "PingFang SC",     /* Apple 设备系统兜底 */
+    "Microsoft YaHei", /* Windows 兜底 */
+    -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --font-size-large-title: 2.125rem;   /* 34px */
+  --font-size-title1:      1.75rem;    /* 28px */
+  --font-size-title2:      1.375rem;   /* 22px */
+  --font-size-title3:      1.25rem;    /* 20px */
+  --font-size-headline:    1.0625rem;  /* 17px — semibold */
+  --font-size-body:        1.0625rem;  /* 17px */
+  --font-size-callout:     1rem;       /* 16px */
+  --font-size-subheadline: 0.9375rem;  /* 15px */
+  --font-size-footnote:    0.8125rem;  /* 13px */
+  --font-size-caption1:    0.75rem;    /* 12px */
+  --font-size-caption2:    0.6875rem;  /* 11px */
+
+  /* ── Spacing (8pt Grid) ────────────────────────────────────────────── */
+  --spacing-xs:  4px;   --spacing-sm:  8px;   --spacing-md:  12px;
+  --spacing-lg:  16px;  --spacing-xl:  20px;  --spacing-2xl: 24px;
+  --spacing-3xl: 32px;  --spacing-4xl: 40px;  --spacing-5xl: 48px;
+
+  /* ── Radius ────────────────────────────────────────────────────────── */
+  --radius-sm: 8px;   --radius-md: 12px;  --radius-lg: 16px;
+  --radius-xl: 20px;  --radius-2xl: 24px; --radius-pill: 9999px;
+  --radius-glass: 32px;
+
+  /* ── Touch Target ──────────────────────────────────────────────────── */
+  --spacing-touch-target: 44px;
+}
+
+/* ── Dark Mode Semantic Overrides ────────────────────────────────────── */
+.dark {
+  --color-label:              var(--color-raw-stone-50);
+  --color-label-secondary:    #a8a29e;
+  --color-label-tertiary:     #78716c;
+  --color-label-quaternary:   #44403c;
+  --color-background:         var(--color-raw-stone-900);
+  --color-background-secondary: #292524;
+  --color-background-tertiary:  #44403c;
+  --color-separator:          rgba(255,255,255,0.08);
+  --color-accent:             var(--color-raw-violet-400);
+  --color-accent-bg:          rgba(124,58,237,0.15);
+}
+
+/* ── Module Imports ──────────────────────────────────────────────────── */
+@import "./glass.css";
+@import "./buttons.css";
+@import "./animations.css";
+@import "./backgrounds.css";

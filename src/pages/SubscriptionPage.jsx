@@ -1,0 +1,321 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft, Crown, RocketLaunch, Lightning, Star, UsersThree,
+  Check, ArrowSquareOut, CaretRight,
+} from '@phosphor-icons/react';
+
+/* ─── Pricing data ─── */
+const PRICES = {
+  monthly: { starter: { price: 24, save: null }, creator: { price: 59, save: null }, studio: { price: 129, save: null } },
+  yearly:  { starter: { price: 19, save: '$60/yr' }, creator: { price: 47, save: '$144/yr' }, studio: { price: 103, save: '$312/yr' } },
+};
+
+const PLANS = [
+  {
+    id: 'free',
+    name: 'Free',
+    icon: Star,
+    color: 'text-label-secondary',
+    accent: 'stone',
+    isFree: true,
+    credits: null,
+    gen: null,
+    desc: 'Free access to basic features',
+    features: ['Basic creation features', '200 credits on sign-up (one-time)'],
+  },
+  {
+    id: 'starter',
+    name: 'Starter',
+    icon: Lightning,
+    color: 'text-blue-600 dark:text-blue-400',
+    accent: 'blue',
+    isFree: false,
+    credits: '500 credits / day',
+    gen: '~796 images / 119 videos per month',
+    desc: null,
+    features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+  },
+  {
+    id: 'creator',
+    name: 'Creator',
+    icon: RocketLaunch,
+    color: 'text-violet-600 dark:text-violet-400',
+    accent: 'violet',
+    isFree: false,
+    credits: '1,000 credits / day',
+    gen: '~1,896 images / 284 videos per month',
+    desc: null,
+    popular: true,
+    features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+  },
+  {
+    id: 'studio',
+    name: 'Studio',
+    icon: Crown,
+    color: 'text-amber-600 dark:text-amber-400',
+    accent: 'amber',
+    isFree: false,
+    credits: '2,000 credits / day',
+    gen: '~4,096 images / 614 videos per month',
+    desc: null,
+    features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+  },
+  {
+    id: 'business',
+    name: 'Business',
+    icon: UsersThree,
+    color: 'text-amber-600 dark:text-amber-500',
+    accent: 'amber',
+    isFree: false,
+    isEnterprise: true,
+    credits: null,
+    gen: null,
+    desc: 'Dedicated account manager + custom service',
+    features: ['All member features', 'Multi-user management', 'Online training courses', 'Short drama practical course', 'Regular internal sharing', 'Exclusive TA community', 'Team training support'],
+  },
+];
+
+const CTA_COPY = {
+  free:     { label: "You're on the free plan",  heading: 'Unlock daily credits with a paid plan',                   desc: 'Free gives you 200 one-time welcome credits. Upgrade to Starter or above for daily credits, watermark-free exports, and advanced AI tools.', btn: 'Explore plans →', disabled: true },
+  starter:  { label: 'Upgrade to Starter',        heading: '500 fresh credits every day. $24/mo.',                    desc: 'Get 500 daily credits — enough for ~796 images or 119 videos per month. Watermark removal, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
+  creator:  { label: 'Upgrade to Creator',         heading: '1,000 credits daily. No watermark. Pro models.',          desc: 'Upgrade to Creator for 1,000 fresh credits every day — enough to generate ~1,896 images or 284 videos per month, with watermark-free export and advanced voice tools.', btn: 'Upgrade to Creator →', disabled: false },
+  studio:   { label: 'Upgrade to Studio',          heading: '2,000 credits daily. Maximum output.',                    desc: '2,000 daily credits supports ~4,096 images or 614 videos per month — full feature access with the highest generation limits available at $129/mo.', btn: 'Upgrade to Studio →', disabled: false },
+  business: { label: 'Enterprise plan',            heading: 'Custom pricing for your studio or team.',                 desc: 'Dedicated account management, multi-user access, exclusive training content, and a private TA community. Contact us to build a plan tailored to your team.', btn: 'Contact sales →', disabled: false },
+};
+
+/* ─── Component ─── */
+export default function SubscriptionPage({ isSmallScreen, onBack, currentTier = 'free' }) {
+  const [billing, setBilling] = useState('monthly');
+  const [selectedPlan, setSelectedPlan] = useState('creator');
+  const cta = CTA_COPY[selectedPlan];
+
+  const px = isSmallScreen ? 'px-4' : 'px-8';
+
+  return (
+    <div className="pb-16">
+
+      {/* ── Page header ── */}
+      <div className={`${px} pt-6 pb-8`}>
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors mb-4 cursor-pointer"
+          >
+            <ArrowLeft size={16} />
+            <span>Back</span>
+          </button>
+        )}
+        <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Account</p>
+        <h2
+          className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
+          style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+        >
+          Subscription
+        </h2>
+        <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
+          Manage your plan and credits
+        </p>
+      </div>
+
+      {/* ── Credits status ── */}
+      <div className={`${px} mb-8`}>
+        <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-xs text-label-secondary mb-1">
+                Credits remaining
+                <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                  One-time gift
+                </span>
+              </div>
+              <div className="text-2xl font-medium text-accent">
+                200 <span className="text-sm font-normal text-label-secondary">/ 200</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary">
+                Basic plan
+              </span>
+              <div className="text-xs text-label-secondary mt-1.5">Free access</div>
+            </div>
+          </div>
+
+          {/* Progress bar */}
+          <div className="h-[5px] bg-background-tertiary rounded-full overflow-hidden">
+            <div className="h-full bg-accent rounded-full" style={{ width: '100%' }} />
+          </div>
+          <p className="text-xs text-label-tertiary mt-2">
+            Welcome gift · credits do not reset — upgrade for daily credits
+          </p>
+        </div>
+      </div>
+
+      {/* ── Billing toggle ── */}
+      <div className={`${px} mb-5`}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-label-secondary uppercase tracking-wider">Choose a plan</span>
+          <div className="flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
+            <button
+              onClick={() => setBilling('monthly')}
+              className={`px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer ${
+                billing === 'monthly'
+                  ? 'bg-background text-label font-medium shadow-sm'
+                  : 'text-label-secondary hover:text-label'
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              onClick={() => setBilling('yearly')}
+              className={`px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
+                billing === 'yearly'
+                  ? 'bg-background text-label font-medium shadow-sm'
+                  : 'text-label-secondary hover:text-label'
+              }`}
+            >
+              Yearly
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
+                Save up to 21%
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Plans grid ── */}
+      <div className={`${px} mb-8`}>
+        <div className={`grid ${isSmallScreen ? 'grid-cols-2 gap-2' : 'grid-cols-5 gap-2'}`}>
+          {PLANS.map((plan) => {
+            const isSelected = selectedPlan === plan.id;
+            const isCurrent = currentTier === plan.id;
+            const priceData = !plan.isFree && !plan.isEnterprise ? PRICES[billing][plan.id] : null;
+
+            return (
+              <button
+                key={plan.id}
+                onClick={() => setSelectedPlan(plan.id)}
+                className={`relative flex flex-col text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'border-accent bg-accent-bg/30 shadow-sm'
+                    : isCurrent
+                    ? 'border-label-quaternary bg-background-secondary'
+                    : 'border-background-tertiary bg-background hover:border-label-quaternary'
+                }`}
+              >
+                {/* Popular tag */}
+                {plan.popular && (
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white whitespace-nowrap">
+                    Popular
+                  </span>
+                )}
+
+                {/* Plan name */}
+                <div className={`text-[11px] font-medium uppercase tracking-wider mb-2 ${plan.isEnterprise ? plan.color : 'text-label-secondary'}`}>
+                  {plan.name}
+                </div>
+
+                {/* Price */}
+                {plan.isFree ? (
+                  <div className="text-xl font-medium text-label-secondary mb-1">Free</div>
+                ) : plan.isEnterprise ? (
+                  <div className={`text-lg font-medium ${plan.color} mb-1`}>Enterprise</div>
+                ) : (
+                  <>
+                    <div className="text-xl font-medium text-label mb-0.5">
+                      <span className="text-sm">$</span>{priceData.price}<span className="text-sm font-normal">/mo</span>
+                    </div>
+                    <div className="text-[11px] text-label-tertiary">
+                      {billing === 'yearly' ? 'Billed annually' : 'Billed monthly'}
+                    </div>
+                    {billing === 'yearly' && priceData.save && (
+                      <span className="inline-block mt-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
+                        {priceData.save}
+                      </span>
+                    )}
+                  </>
+                )}
+
+                {/* Credits */}
+                {plan.credits && (
+                  <div className="text-[11px] font-medium text-accent mt-2 mb-0.5">{plan.credits}</div>
+                )}
+                {plan.gen && (
+                  <div className="text-[10px] text-label-quaternary mb-2 leading-relaxed">{plan.gen}</div>
+                )}
+                {plan.desc && (
+                  <div className="text-[11px] text-label-secondary mt-1 mb-2 leading-relaxed">{plan.desc}</div>
+                )}
+
+                {/* Divider */}
+                <div className="h-px bg-background-tertiary my-2" />
+
+                {/* Features */}
+                <ul className="flex flex-col gap-1.5 mt-auto">
+                  {plan.features.map((f, i) => (
+                    <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
+                      <span
+                        className={`w-1 h-1 rounded-full mt-[5px] flex-shrink-0 ${
+                          isSelected ? 'bg-accent' : 'bg-label-quaternary'
+                        }`}
+                      />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Divider ── */}
+      <div className={`${px}`}>
+        <div className="h-px bg-background-tertiary my-6" />
+      </div>
+
+      {/* ── CTA Block ── */}
+      <div className={`${px}`}>
+        <div className="rounded-2xl border border-background-tertiary overflow-hidden">
+          {/* Main CTA */}
+          <div className="p-6 bg-background-secondary">
+            <div className={`flex ${isSmallScreen ? 'flex-col gap-4' : 'items-start justify-between gap-6'}`}>
+              <div className="min-w-0">
+                <div className="text-[10px] font-medium uppercase tracking-widest text-accent mb-2">
+                  {cta.label}
+                </div>
+                <h3 className="text-[15px] font-medium text-label mb-1.5 leading-snug">
+                  {cta.heading}
+                </h3>
+                <p className="text-xs text-label-secondary leading-relaxed max-w-[360px]">
+                  {cta.desc}
+                </p>
+              </div>
+              <div className={`flex ${isSmallScreen ? 'flex-row' : 'flex-col'} gap-2 flex-shrink-0`}>
+                <button
+                  disabled={cta.disabled}
+                  className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
+                >
+                  {cta.btn}
+                </button>
+                <button className="px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center gap-1.5">
+                  Compare all plans
+                  <ArrowSquareOut size={12} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Footnote */}
+          <div className="px-6 py-3 border-t border-background-tertiary flex items-center gap-4 flex-wrap">
+            {['Cancel anytime', 'No hidden fees', 'Instant activation', 'Daily credits reset at midnight'].map((note, i) => (
+              <span key={i} className="flex items-center gap-1.5 text-[11px] text-label-tertiary">
+                <span className="w-1 h-1 rounded-full bg-label-quaternary" />
+                {note}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

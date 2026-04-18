@@ -1,0 +1,220 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Background System — channel-aware mesh gradients with dark mode
+   data-channel on root container: explore | clips | story | sound | create | live
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Structural Layer Classes ─────────────────────────────────────────── */
+.bg-base {
+  position: fixed; inset: 0;
+  transition: background 0.6s ease;
+}
+.bg-mesh {
+  position: fixed; inset: 0;
+  animation: bgBreathe 22s ease-in-out infinite alternate;
+  will-change: transform;
+  transition: background 0.6s ease;
+}
+.bg-vignette {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  transition: background 0.6s ease;
+}
+:not(.dark) .bg-vignette {
+  background: radial-gradient(ellipse 88% 82% at 50% 50%,
+    transparent 36%, rgba(15,10,30,0.06) 100%);
+}
+.dark .bg-vignette {
+  background: radial-gradient(ellipse 88% 82% at 50% 50%,
+    transparent 28%, rgba(0,0,0,0.45) 100%);
+}
+.bg-grain {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* ── --page-bg: exposed for Hero fade bridge gradient endpoint ───────── */
+[data-channel="explore"]   { --page-bg: #fafaf9; }
+.dark [data-channel="explore"]   { --page-bg: #1c1917; }
+[data-channel="clips"]  { --page-bg: #fffbeb; }
+.dark [data-channel="clips"]  { --page-bg: #451a03; }
+[data-channel="story"]  { --page-bg: #f8fafc; }
+.dark [data-channel="story"]  { --page-bg: #0f172a; }
+[data-channel="sound"]  { --page-bg: #f5f3ff; }
+.dark [data-channel="sound"]  { --page-bg: #2e1065; }
+[data-channel="create"] { --page-bg: #ecfeff; }
+.dark [data-channel="create"] { --page-bg: #083344; }
+[data-channel="live"]   { --page-bg: #fdf2f8; }
+.dark [data-channel="live"]   { --page-bg: #500724; }
+
+/* ── Explore page · stone-50 / stone-800 · 5-channel mixed orbs ──────── */
+[data-channel="explore"] > .bg-base { background: #fafaf9; }
+.dark [data-channel="explore"] > .bg-base { background: #1c1917; }
+
+/* Explore light: Violet dominant on left (Sidebar zone), other channels at edges */
+[data-channel="explore"] > .bg-mesh {
+  background:
+    /* Sound·Violet — 左侧垂直中心主角 */
+    radial-gradient(ellipse 70% 75% at -5% 50%,  rgba(124,58,237, 0.52) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 50% at  8% 50%,  rgba(139,92,246, 0.34) 0%, transparent 55%),
+    /* Spark·Amber — 左下角 */
+    radial-gradient(ellipse 72% 55% at -8% 105%, rgba(245,158,11, 0.42) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 36% at  6%  78%, rgba(217,119,6,  0.28) 0%, transparent 54%),
+    /* Story·Slate — 左上角 */
+    radial-gradient(ellipse 60% 50% at -6%  -4%, rgba(100,116,139,0.36) 0%, transparent 60%),
+    radial-gradient(ellipse 34% 32% at  7%  18%, rgba(71,85,105,  0.24) 0%, transparent 52%),
+    /* Create·Cyan — 右上角 */
+    radial-gradient(ellipse 58% 50% at 112%  -2%, rgba(6,182,212, 0.30) 0%, transparent 62%),
+    radial-gradient(ellipse 34% 30% at  86%  12%, rgba(14,116,144,0.20) 0%, transparent 52%),
+    /* Live·Pink — 右下角 */
+    radial-gradient(ellipse 55% 58% at 114% 105%, rgba(236,72,153,0.32) 0%, transparent 62%),
+    radial-gradient(ellipse 34% 38% at  90%  78%, rgba(190,24,93, 0.20) 0%, transparent 52%),
+    /* 中心焦点 — 右移，留出左侧色彩空间 */
+    radial-gradient(ellipse 30% 36% at 65% 50%,  rgba(255,255,255,0.38) 0%, transparent 58%);
+}
+.dark [data-channel="explore"] > .bg-mesh {
+  background:
+    /* Sound·Violet — 左侧垂直中心 */
+    radial-gradient(ellipse 70% 75% at -5% 50%,  rgba(139,92,246, 0.55) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 50% at  8% 50%,  rgba(109,40,217, 0.38) 0%, transparent 55%),
+    /* Spark·Amber — 左下 */
+    radial-gradient(ellipse 72% 55% at -8% 105%, rgba(245,158,11, 0.48) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 36% at  6%  78%, rgba(146,64,14,  0.34) 0%, transparent 54%),
+    /* Story·Slate — 左上 */
+    radial-gradient(ellipse 60% 50% at -6%  -4%, rgba(100,116,139,0.42) 0%, transparent 60%),
+    radial-gradient(ellipse 34% 32% at  7%  18%, rgba(30,41,59,   0.38) 0%, transparent 52%),
+    /* Create·Cyan — 右上 */
+    radial-gradient(ellipse 58% 50% at 112%  -2%, rgba(6,182,212, 0.34) 0%, transparent 62%),
+    radial-gradient(ellipse 34% 30% at  86%  12%, rgba(14,116,144,0.28) 0%, transparent 52%),
+    /* Live·Pink — 右下 */
+    radial-gradient(ellipse 55% 58% at 114% 105%, rgba(236,72,153,0.38) 0%, transparent 62%),
+    radial-gradient(ellipse 34% 38% at  90%  78%, rgba(190,24,93, 0.26) 0%, transparent 52%),
+    /* 中心焦点暗色 */
+    radial-gradient(ellipse 50% 60% at 65% 50%,  rgba(15,10,30,  0.50) 0%, transparent 68%);
+}
+
+/* ── Clips · amber-50 / amber-950 ────────────────────────────────────── */
+[data-channel="clips"] > .bg-base { background: #fffbeb; }
+.dark [data-channel="clips"] > .bg-base { background: #451a03; }
+
+[data-channel="clips"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 15% 90%,  rgba(245,158,11,0.32) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 85% 80%,  rgba(217,119,6, 0.24) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 45% at 50% -5%,  rgba(251,191,36,0.20) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 90% 15%,  rgba(146,64,14, 0.14) 0%, transparent 58%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(255,255,255,0.58) 0%, transparent 70%);
+}
+.dark [data-channel="clips"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 15% 90%,  rgba(245,158,11,0.40) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 85% 80%,  rgba(217,119,6, 0.35) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 45% at 50% -5%,  rgba(251,191,36,0.25) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 90% 15%,  rgba(146,64,14, 0.30) 0%, transparent 58%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
+}
+
+/* ── Story · slate-50 / slate-900 ────────────────────────────────────── */
+[data-channel="story"] > .bg-base { background: #f8fafc; }
+.dark [data-channel="story"] > .bg-base { background: #0f172a; }
+
+[data-channel="story"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 10% 85%,  rgba(100,116,139,0.26) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 88% 75%,  rgba(71,85,105,  0.20) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 48% at 48% -6%,  rgba(148,163,184,0.18) 0%, transparent 62%),
+    radial-gradient(ellipse 42% 38% at 92% 12%,  rgba(30,41,59,   0.14) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(255,255,255,0.58) 0%, transparent 70%);
+}
+.dark [data-channel="story"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 10% 85%,  rgba(100,116,139,0.38) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 88% 75%,  rgba(71,85,105,  0.32) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 48% at 48% -6%,  rgba(148,163,184,0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 42% 38% at 92% 12%,  rgba(30,41,59,   0.40) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
+}
+
+/* ── Sound · violet-50 / violet-950 ──────────────────────────────────── */
+[data-channel="sound"] > .bg-base { background: #f5f3ff; }
+.dark [data-channel="sound"] > .bg-base { background: #2e1065; }
+
+[data-channel="sound"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 12% 88%,  rgba(124,58,237, 0.28) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 52% at 86% 78%,  rgba(167,139,250,0.22) 0%, transparent 65%),
+    radial-gradient(ellipse 62% 46% at 50% -5%,  rgba(139,92,246, 0.20) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 40% at 90% 14%,  rgba(67,56,202,  0.15) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(255,255,255,0.58) 0%, transparent 70%);
+}
+.dark [data-channel="sound"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 12% 88%,  rgba(167,139,250,0.42) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 52% at 86% 78%,  rgba(124,58,237, 0.35) 0%, transparent 65%),
+    radial-gradient(ellipse 62% 46% at 50% -5%,  rgba(196,181,253,0.25) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 40% at 90% 14%,  rgba(67,56,202,  0.32) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
+}
+
+/* ── Create · cyan-50 / cyan-950 ─────────────────────────────────────── */
+[data-channel="create"] > .bg-base { background: #ecfeff; }
+.dark [data-channel="create"] > .bg-base { background: #083344; }
+
+[data-channel="create"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 14% 86%,  rgba(6,182,212,  0.26) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 87% 76%,  rgba(14,116,144, 0.20) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 46% at 50% -5%,  rgba(103,232,249,0.18) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 38% at 92% 13%,  rgba(8,145,178,  0.15) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(255,255,255,0.58) 0%, transparent 70%);
+}
+.dark [data-channel="create"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 14% 86%,  rgba(6,182,212,  0.40) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 87% 76%,  rgba(14,116,144, 0.35) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 46% at 50% -5%,  rgba(103,232,249,0.25) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 38% at 92% 13%,  rgba(8,145,178,  0.30) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
+}
+
+/* ── Live · pink-50 / pink-950 ───────────────────────────────────────── */
+[data-channel="live"] > .bg-base { background: #fdf2f8; }
+.dark [data-channel="live"] > .bg-base { background: #500724; }
+
+[data-channel="live"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 13% 87%,  rgba(236,72,153, 0.28) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 87% 77%,  rgba(244,114,182,0.22) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 46% at 50% -5%,  rgba(249,168,212,0.20) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 38% at 90% 13%,  rgba(190,24,93,  0.16) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(255,255,255,0.58) 0%, transparent 70%);
+}
+.dark [data-channel="live"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 70% 60% at 13% 87%,  rgba(236,72,153, 0.42) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 87% 77%,  rgba(244,114,182,0.35) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 46% at 50% -5%,  rgba(249,168,212,0.25) 0%, transparent 62%),
+    radial-gradient(ellipse 40% 38% at 90% 13%,  rgba(190,24,93,  0.32) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
+}
+
+/* ── Breathe Animation ────────────────────────────────────────────────── */
+@keyframes bgBreathe {
+  0%   { transform: scale(1)    translate(0,     0); }
+  33%  { transform: scale(1.02) translate(-0.5%, 0.4%); }
+  66%  { transform: scale(1.03) translate( 0.4%, -0.4%); }
+  100% { transform: scale(1.02) translate(-0.3%,  0.5%); }
+}
+
+/* ── Spline watermark/toolbar hide ────────────────────────────────────
+ * @splinetool/react-spline injects its own bottom-right toolbar (logo +
+ * fullscreen control). We render our own UI over the 3D scene, so the
+ * third-party chrome is purely visual noise. Hide it globally. */
+[class*="styles-module__toolbar"],
+[class*="styles-module__toolbarContainer"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

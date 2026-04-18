@@ -1,0 +1,344 @@
+# 部署变更记录
+
+**说明**：记录每次部署的变更内容，用于同步到 Notion 发布记录 Database
+**Notion Database**: https://www.notion.so/U-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
+
+---
+
+## 📝 待部署
+
+（暂无）
+
+---
+
+## ✅ 已部署
+
+### 2026-04-18 - 品牌更名 UVERA + Header 交互优化
+
+**部署时间**：2026-04-18 CST
+**部署链接**：https://u.mutao.xyz
+**负责人**：Leon + Claude
+**Notion 记录**：https://www.notion.so/2026-04-18-UVERA-Header-345bdcea5b3681c395c2d74074f714dc
+
+**总结**：
+将产品品牌从 longvv 全面更名为 UVERA，替换 Logo 图标（uvera-logo.png），并修复语言切换下拉位置、Globe 图标隐藏 bug、UPGRADE 按钮高度统一为 32px，以及 Back-to-Top FAB 滚动检测去除 rAF 改为同步计算。
+
+**主要变更**：
+
+- [x] `index.html` — `<title>` 改为 UVERA
+- [x] `package.json` — `name` 改为 uvera
+- [x] `public/brand/uvera-logo.png` — 新增 UVERA Logo 图标
+- [x] `src/design-system/composites/NavigationBar.jsx`
+  - Logo src 改为 `/brand/uvera-logo.png`，alt 改为 UVERA
+  - 语言下拉菜单改为正下方（`top: calc(100% + 4px)`，居中），修复 Globe 图标 open 时消失的 bug
+  - UPGRADE Plan 按钮高度统一为 32px
+- [x] `src/pages/StudioPage.jsx` — "UVERA platform"
+- [x] `index.jsx` — Back-to-Top FAB 滚动检测同步化（移除 rAF）
+
+**影响范围**：全局品牌、NavigationBar、Back-to-Top FAB
+
+---
+
+### 2026-04-18 - Explore IA-v2 重构 + Hero 轮播 + Spark 模式 + Library + Profile 菜单升级
+
+**部署时间**：2026-04-18 CST
+**部署链接**：https://u.mutao.xyz
+**负责人**：Leon + Claude
+**Notion 记录**：https://www.notion.so/Explore-IA-v2-Hero-Spark-Library-Profile-345bdcea5b3681729c80c4c21cb19b9b
+
+**总结**：
+完成 Explore 页面 IA-v2 完整重构，包含 Follow/Discover/Spark 三标签、Hero 三屏轮播背景（Spline + 视频 + 渐变）+ Page Control、全屏 Spark 视频浏览模式、Library 页面骨架；同时升级 Profile 菜单布局，修复所有中英文字符串，并新增 Back-to-Top FAB 及 Spline 工具栏隐藏。
+
+**主要变更**：
+
+- [x] `index.jsx`
+  - Explore 三标签：Follow / Discover / Spark，切换时自动对齐 SegmentedControl 到 Header CTA 中心
+  - SegmentedControl 点击穿透修复（Header wrapper `pointerEvents: none`）
+  - Hero 轮播 state (`heroSlide`)，section 切换重置到 slide 0
+  - Back-to-Top FAB：`ArrowLineUp 18px`，32px 圆形按钮，滚动超过 pivot+viewport 后出现，点击复用 scrollToTabs 管道
+  - `ArrowLineUp` 按钮样式与 PageControl 下方 chevron 一致（`rgba(255,255,255,0.1)` + border）
+- [x] `src/components/Hero.jsx`
+  - `HeroBackdrop`：三 slide 背景层（Spline / 视频 / 渐变）固定在 scroll container 外，随滚动淡出
+  - `HeroContent`：透明 69vh 窗口保留文字视差淡出，含 `PageControl` 组件（Figma 51:5275 规格）
+  - 自动轮播 8 秒，点击 dot 重置计时器
+- [x] `src/components/SparkMode.jsx`（新建）
+  - 全屏沉浸式视频浏览，6:4 左右分栏，视频 + 作者/标题/标签/CTA/交互按钮
+  - 所有文案英文化（Cast Me / Remix / Like / Save / Share / Follow 等）
+- [x] `src/components/LibraryPage.jsx`（新建）
+  - IA-v2 §3.2 四标签骨架：Avatars / Works / Appearances / Drafts
+  - SegmentedControl 内标签，空态占位
+- [x] `src/design-system/composites/TabBar.jsx`
+  - Profile 菜单重构：头像 + 姓名/handle 横排，Token + Pro Plan 合并胶囊行
+  - Sign Out 移至底部右对齐独立胶囊，默认透明，hover 显背景
+  - 分隔线换用 Figma `Separators/Separator`（white/7 lighten + #5E5E5E/15 color-dodge）
+  - 菜单 bottom avatar 区 hover 时折叠为 0 高度消除空白
+  - 菜单文案全英文化
+- [x] `src/components/LibraryPage.jsx`
+  - 标签及描述文案全英文化
+- [x] `src/components/SparkMode.jsx`
+  - 所有可见文案英文化
+- [x] `src/design-system/tokens/backgrounds.css`
+  - 隐藏 Spline 第三方工具栏水印（`[class*="styles-module__toolbar"]`）
+
+**影响范围**：Explore 页、Library 页、Spark 模式、Profile 菜单、Hero 区域
+
+---
+
+## ✅ 已部署
+
+### 2026-03-28 - Sidebar visionOS 升级 + Subscription 页面 + 频道更名 + 瀑布流 5 列
+
+**部署时间**：2026-03-28 00:37 CST
+**部署链接**：https://u.mutao.xyz
+**负责人**：Leon + Claude
+**Notion 记录**：https://www.notion.so/Sidebar-visionOS-Subscription-5-330bdcea5b368173a55cc64062ca489b
+
+**总结**：
+Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向发光 hover）；新增 Subscription 定价页面（Free/Starter/Creator/Studio/Business 五档），从 Header UPGRADE 按钮直达；频道 Clips 更名为 Spark，Hero 标题更新为 "Universal Gateway"；MasonryGrid 统一改为 5 列布局。
+
+**主要变更**：
+
+- [x] `src/components/Sidebar.jsx`
+  - 按 Figma 139:14646 规格重构：h-11 (44px) 按钮、w-[68px] pill、gap-3 (12px)、text-[19px] 标签
+  - 去除分割线
+  - GlassOverlay 组件：2 层玻璃叠加（white/7 + gray/18 color-dodge）
+  - Hover 底部径向发光：white/6 + gray/16 mix-blend-color-dodge，精确匹配 Figma SVG data URI 参数
+  - Light/Dark Mode 自适应：液态玻璃 `liquid-glass` 变体 + semantic text tokens
+  - Explore 选中态使用 `violet-600` 品牌色
+- [x] `src/pages/SubscriptionPage.jsx`（新建）
+  - 5 档定价：Free / Starter ($24) / Creator ($59) / Studio ($129) / Business (Enterprise)
+  - 月付/年付切换（年付约 20% 折扣）
+  - Credits 状态卡、Plan 选择网格、动态 CTA 区域
+  - 全部使用 semantic tokens + Phosphor Icons，Dark Mode 自适应
+- [x] `src/design-system/composites/NavigationBar.jsx`
+  - UPGRADE_LABEL 更新：Free/Starter/Creator/Studio/Business 对应文案
+- [x] `index.jsx`
+  - 新增 `subscription` 路由分支
+  - GridPlayer 排除 subscription 页面
+- [x] `src/components/Hero.jsx`
+  - 标题 "U MAKES THE WORLD" → "Universal Gateway"
+- [x] `src/data/channels.js` + 多组件
+  - "Clips" 频道全局更名为 "Spark"
+- [x] `src/components/MasonryGrid.jsx`
+  - 桌面端列数统一为 5 列（flex 手动分列，替代 CSS columns）
+  - 间距 gap-2 统一
+- [x] `src/design-system/tokens/backgrounds.css`
+  - 新增频道色渐变背景系统（Violet 左侧主导）
+
+**影响范围**：Sidebar、Header、Hero、MasonryGrid、Subscription 页面、频道数据层、背景系统
+**类型**：功能新增 + UI 升级
+
+### 2026-03-10 - Liquid Glass 视觉系统升级 + Header 自适应 + 局域网开发支持
+
+**总结**：
+基于 Apple Liquid Glass 设计规范，全面升级玻璃效果系统：Clear 变体实现 80px 高斯模糊 + 饱和度增强近似 Luminance Mask；Header 圆形按钮和下拉菜单均实现 `overDarkBg` 自适应——深色 Hero 区域自动切换 Prominent 变体和白色图标/文字，滚动至浅色区域平滑过渡回 Clear 变体。同时开放 Vite 局域网监听，支持 iPad 等设备实时预览。
+
+**主要变更**：
+
+- [x] `src/index.css`
+  - 所有 6 个 `liquid-glass-*` 变体添加共享 `transition: background 0.5s ease, box-shadow 0.5s ease, border-color 0.5s ease`（实现滚动时玻璃效果平滑过渡）
+  - `liquid-glass-clear`：blur 40→80px，新增 `saturate(2.0) brightness(1.05)`（近似 Apple Luminance Mask），背景色调整为冷灰中性 `rgba(245,245,250,0.08)`，新增 `0.5px rgba(0,0,0,0.04)` 细描边
+  - `liquid-glass`（Regular）：背景 alpha 0.14→0.18
+  - Dark mode `liquid-glass-clear`：blur 40→80px，新增 `saturate(1.6) brightness(0.85)`
+  - Dark mode `liquid-glass`：背景 alpha 0.06→0.08
+- [x] `src/components/Header.jsx`
+  - 新增 `glassBtn` 自适应：`overDarkBg → liquid-glass-prominent`（白色 28%，深色背景上清晰可见）/ 默认 `liquid-glass-clear`
+  - 新增 `btnIcon` 颜色：`overDarkBg || isDark → rgba(255,255,255,0.70)` / 默认 `rgba(0,0,0,0.40)`，应用于搜索、主题、静音共 6 个图标
+  - 新增 `dc`（dropdown colors）颜色组：使用 `dd = overDarkBg || isDark` 判断，解决 light 模式深色 Hero 上方下拉菜单内容不可见问题
+  - 主题下拉菜单（Sun/Moon/CircleHalf）：activeBg / hoverBg / 图标颜色全部改用 `dc.*`
+  - 搜索筛选下拉菜单（All/Clips/Sound/Live/Story）：文字颜色 / chipBg / hoverBg / radio 按钮全部改用 `dc.*`
+  - Filter 下拉和 Theme 下拉容器：硬编码 `backgroundColor`/`backdropFilter` → 统一使用 `liquid-glass` CSS 类
+- [x] `src/components/Sidebar.jsx`
+  - 导航激活 pill：`liquid-glass` → `liquid-glass-clear`（Apple Clear 规格，更通透）
+  - `pt-2` → `pt-3`（左/右/上间距统一为 12px）
+- [x] `vite.config.js`
+  - `host: '127.0.0.1'` → `host: '0.0.0.0'`（server + preview），开放局域网访问
+  - iPad 等局域网设备可通过 `http://192.168.31.113:5176/` 访问开发服务器
+
+**影响范围**：UI 组件 | 视觉设计 | 开发环境
+**类型**：✨ 优化
+**部署时间**：2026-03-10
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：https://www.notion.so/2026-03-10-Liquid-Glass-Header-Dropdown-31fbdcea5b3681368101c8a0401cb1c8
+
+---
+
+### 2026-03-09 - 交互细节优化 II：主题图标状态 / 导航修复 / 收藏功能 / 弹簧动画
+
+**总结**：
+本次以交互品质为核心，完成五项独立优化：主题切换图标激活态视觉统一（参照 Apple 规范）；修复 LightboxPlayer 页面 Brand Logo 无法返回首页及 Back 按钮被 Header 遮挡的问题；为媒体卡片新增书签收藏（Save）功能；为 Sidebar 频道图标添加 CSS 弹簧回弹（Spring Bounce）动画，提升点击反馈质感。
+
+**主要变更**：
+
+- [x] `src/components/Header.jsx`
+  - 主题菜单触发按钮：Moon / Sun / CircleHalf 统一使用 `weight="fill"`（collapsed 状态下填充图标更易辨识）
+  - 主题菜单展开项：Moon / Sun 使用 `weight="regular"`（颜色变化作为激活态指示，更接近参考设计），CircleHalf 保持 `weight="fill"`
+  - 新增 `onLogoClick` prop：Logo 点击时除跳回首页外，同时清除 `lightboxItem` 与 `isPlaying` 状态（原 `setActiveSection('home')` 无法关闭 Lightbox）
+- [x] `index.jsx`
+  - `onLogoClick` 回调：`() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('home'); }`
+  - 新增 `savedItems`（`useState(new Set())`）及 `toggleSave` 函数（与 `toggleLike` 同模式，不可变 Set 操作）
+  - `MasonryGrid` 新增 `savedItems` / `toggleSave` props 传入
+- [x] `src/components/LightboxPlayer.jsx`
+  - Back 按钮由 `top-4`（16px）下移至 `top: 80px`（清过 72px Header），`left: 29px`（水平中心 49px 与 Brand Logo 对齐）
+  - 改为 `style` 内联定位，移除 responsive Tailwind 类
+- [x] `src/components/MasonryGrid.jsx`
+  - 新增 `BookmarkSimple` import（`@phosphor-icons/react`）
+  - 新增 `savedItems` / `toggleSave` props
+  - 媒体卡片右上角 Like 与 Save 按钮排布为垂直 `flex-col gap-1`
+  - Save 按钮：已收藏 `weight="fill"` + `text-amber-400`，未收藏 `weight="regular"` + `text-white`
+- [x] `src/index.css`
+  - 新增 `@keyframes navIconSpring`（多段 scale 模拟弹簧物理：1 → 1.32 → 0.88 → 1.16 → 0.97 → 1）
+  - 新增 `.animate-nav-spring { animation: navIconSpring 0.45s ease-out forwards; }`
+- [x] `src/components/Sidebar.jsx`
+  - 新增 `bouncingId` state（`useState(null)`）
+  - 导航按钮 `onMouseEnter` 时设置 `bouncingId(item.id)`，图标 `<span>` 挂载 `animate-nav-spring` 类
+  - `onAnimationEnd` 重置 `bouncingId(null)`，确保下次 hover 可重新触发
+  - 非动画态通过 `style` prop 维持激活 `scale(1.1)` / 默认 `scale(1)` 状态
+
+**影响范围**：UI 组件 | 交互 | 视觉设计
+**类型**：✨ 优化 + 🐛 修复
+**部署时间**：2026-03-10
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：https://www.notion.so/2026-03-09-II-31ebdcea5b368198932ede1ea932503e
+
+---
+
+### 2026-03-09 - 图标库全量迁移 Lucide → Phosphor + UI 细节优化
+
+**总结**：
+将项目中所有 `lucide-react` 图标全量替换为 `@phosphor-icons/react`，统一图标语言，修复 Heart 图标 fill 动画失效问题。同步完成 Sidebar 导航按钮 Liquid Glass 视觉升级、Profile Pill 形状修正、品牌 Logo 链接至首页、及 Chips 过滤器顺序调整等 UI 细节优化。
+
+**主要变更**：
+
+- [x] `src/components/Hero.jsx`：`Play` 从 `lucide-react` → `@phosphor-icons/react`，使用 `weight="fill"` + `color="white"` 替代 SVG fill 属性
+- [x] `src/components/MasonryGrid.jsx`：合并 Phosphor import，TypeIcon 函数全量更新（`Music2→MusicNote`, `Disc3→Disc`, `CirclePlay→PlayCircle`, `Film→FilmStrip`），Play FAB 改用 `MonitorPlay`
+- [x] `src/components/Sidebar.jsx`：图标全量替换（`Settings→GearSix`, `HelpCircle→Question`, `LogOut→SignOut`, `ChevronRight→CaretRight`）；Sidebar 导航活跃 pill 改用 `liquid-glass` CSS 类，升级为 Apple 规格 Liquid Glass 质感
+- [x] `src/components/GridPlayer.jsx`：全量替换（`LayoutGrid→SquaresFour`, `TvMinimal→MonitorPlay`, `ListMusic→Queue`, `Volume2→SpeakerHigh`, `VolumeX→SpeakerSlash`, `Share2→ShareNetwork`, `MoreVertical→DotsThreeVertical`）
+- [x] `src/components/LightboxPlayer.jsx`：同 GridPlayer，视图切换按钮图标对调（Lightbox 为当前激活视图时 MonitorPlay 高亮，SquaresFour 半透明）
+- [x] `src/components/Remote.jsx`：全量替换，同步为 Phosphor 统一标准
+- [x] `src/components/CreateMusicPage.jsx`：全量替换（`Search→MagnifyingGlass`, `RefreshCw→ArrowCounterClockwise`, `Loader2→CircleNotch`），动画 spin 保留
+- [x] `src/components/StudioPage.jsx`：合并 Phosphor import，ICON_GROUPS 数据层全量更新，颜色提取器 JSX 更新
+- [x] `src/components/MediaUploader.jsx`：全量替换（`Upload→UploadSimple`, `Loader→CircleNotch`, `Film→FilmStrip`, `Image` 同名保留）
+- [x] `src/components/Header.jsx`：Profile Pill 垂直内边距 `py-2` → `py-[13px]`，修正胶囊形状为正圆端帽；品牌 Logo 点击跳转至 `/`（首页）；搜索过滤 chips 包含 `Clips`（与频道命名一致）
+- [x] `src/data/channels.js`：`CHANNELS['clip-flow'].label` 由 `'Clip Flow'` → `'Clips'`；`TYPE_LABEL.clip` 同步更新为 `'Clips'`
+- [x] `src/data/mediaItems.js`：全部 `"category": "Clip Flow"` → `"category": "Clips"`（共 6 条，修复卡片标签显示不一致问题）
+- [x] `index.jsx`（项目根）：`HOME_CHIPS` 已包含 `'Clips'`（替代旧 `'Clip Flow'`），当前值为 `['All', 'Clips', 'Story', 'Single', 'Album', 'MV', 'Live']`
+- [x] **Heart 图标 fill 修复**：Lucide `fill-red-500` 因 SVG presentation attribute 优先级问题无法级联；Phosphor `weight="fill"` 正确控制路径填充，心型图标点赞动画恢复正常
+
+**影响范围**：UI 组件 | 视觉设计 | 交互
+**类型**：🔧 重构 + ✨ 优化
+**部署时间**：2026-03-10
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：https://www.notion.so/2026-03-09-Lucide-Phosphor-UI-31dbdcea5b368116a9c3fb4d4e335cf4
+
+---
+
+### 2026-02-22 - 按钮设计系统 + Create Music 页 + Lightbox Sidebar 修复
+
+**总结**：
+建立全站按钮设计 Token 体系，新增 AI 辅助音乐创作页（CreateMusicPage），修复 Lightbox 与 Create Music 页面中 Sidebar 无法通过汉堡包以 Overlay 模式打开的问题。
+
+**主要变更**：
+- [x] `src/index.css`：新增 `@layer components` 按钮 Token 类（`btn-icon-ghost` / `btn-pill` / `btn-tag` / `btn-tag-active` / `btn-segment` / `btn-segment-active` / `btn-choice` / `btn-choice-active` / `btn-ai` / `btn-primary`），统一全站按钮 Layout 与样式
+- [x] `src/components/CreateMusicPage.jsx`（新文件）：AI 辅助音乐创作页，Basic / Custom 双模式，历史记录面板，全部按钮使用 Token 类名
+- [x] `src/components/Hero.jsx`：新增 `onCtaClick` 回调，Sound 频道 CTA 跳转至 Create Music 页
+- [x] `src/components/LightboxPlayer.jsx`：`Make Yours` 按钮仅对 `type === 'single'` 显示，新增 `onMakeYours` 回调
+- [x] `src/components/GridPlayer.jsx`：移除 Make Yours 按钮
+- [x] `index.jsx`：新增 Create Music 路由；`effectiveSidebar` 引入独立 `forcedOverlayOpen` 状态，修复桌面端 Lightbox / Create Music 页汉堡包点击后 Sidebar 无法以 Overlay 模式打开的问题（根因：`useSidebarState` 在非移动端自动重置 `isOpen`）
+- [x] `src/data/channels.js`：Sound 频道 CTA 改为内部导航；新增 Film、Parallel World Hero 文案（B方案）；所有频道 description 精简至 ≤2 行
+
+**影响范围**：UI 组件 | 音乐创作 | 交互修复
+**类型**：✨ 新功能 + 🐛 修复
+**部署时间**：2026-02-22
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：https://www.notion.so/Create-Music-Lightbox-Sidebar-30fbdcea5b368160a2bcdc483a93a26a
+
+### 2026-02-21 - Claude Code 自动化测试
+
+**总结**：
+测试 Claude Code 与 Notion 的自动化集成，验证从 changes.md 到 Notion Database 的完整工作流。
+
+**主要变更**：
+- [x] 连接 Claude Code 到 Notion
+- [x] 读取 Notion 页面和 Database
+- [x] 自动创建 Notion 记录
+- [x] 自动更新 changes.md
+
+**影响范围**：文档 | 开发
+**类型**：🔧 重构
+**部署时间**：2026-02-21 01:30
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：https://www.notion.so/2026-02-21-Claude-Code-30dbdcea5b36813280a7c9ec1c579e53
+
+### 2026-02-21 - Notion 工作流测试
+
+**总结**：
+测试 changes.md 到 Notion 发布记录 Database 的同步流程，验证工作流程完整性。
+
+**主要变更**：
+- [x] 验证文档链接可访问性
+- [x] 测试 Notion 同步流程
+- [x] 确认工作流程完整性
+
+**影响范围**：文档
+**类型**：📝 文档
+**部署时间**：2026-02-21 00:30
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：[https://www.notion.so/2026-02-21-Notion-30dbdcea5b3680deaaffe8f17780f60d?source=copy_link]
+
+### 2026-02-20 - 项目重组与首次部署
+
+**总结**：
+完成项目从 UWorld 到 U 的重组，建立8级目录结构，创建完整的品牌、设计、开发文档体系，首次部署到生产环境，建立 Notion 协作中心。
+
+**主要变更**：
+- [x] 品牌重命名（UWorld → U）
+- [x] 目录重组（8个逻辑分类）
+- [x] 品牌体系建立（10个文档）
+- [x] Figma 集成（5个文件）
+- [x] 模板系统（9个模板）
+- [x] 术语标准化（Voice/Tone/调性）
+- [x] Notion 工作区建立
+- [x] 发布记录 Database 创建
+- [x] 部署脚本优化
+- [x] 生产环境部署
+
+**影响范围**：品牌 | 设计 | 产品 | 开发 | 文档
+**类型**：✨ 功能
+**部署时间**：2026-02-20 23:30
+**部署链接**：https://u.mutao.xyz
+**负责人**：Sun Jingbo
+**Notion 记录**：https://www.notion.so/U-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
+
+---
+
+## 📋 使用说明
+
+### 部署前
+1. 在"待部署"部分创建新记录
+2. 填写总结和变更清单
+3. 完成开发和测试
+
+### 部署中
+```bash
+cd "$U_PATH/04-Development"
+npm run build
+./deploy/deploy.sh
+```
+
+### 部署后
+1. 验证网站：https://u.mutao.xyz
+2. 将记录从"待部署"移到"已部署"
+3. 勾选所有完成的变更
+4. 添加部署时间和链接
+5. 同步到 Notion 发布记录 Database
+
+---
+
+**最后更新**：2026-03-10（3 批变更合并部署完成）
