@@ -4,7 +4,7 @@ export const fetchRecommendedContent = async () => {
   const { data, error } = await supabase
     .from('recommended_content')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('createdAt', { ascending: false });
     
   if (error) {
     console.error('Fetch recommended_content error:', error);
@@ -42,7 +42,7 @@ export const fetchRegisteredUsers = async () => {
   const { data, error } = await supabase
     .from('users')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('createdAt', { ascending: false });
     
   if (error) {
     console.error('Fetch users error:', error);
@@ -68,7 +68,7 @@ export const fetchPaymentOrders = async () => {
   const { data, error } = await supabase
     .from('orders')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('createdAt', { ascending: false });
     
   if (error) {
     console.error('Fetch orders error:', error);
