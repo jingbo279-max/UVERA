@@ -307,78 +307,258 @@ const ConfigView = ({ items, setItems }) => {
   );
 };
 
-const SystemSettingsView = () => {
-  const [formData, setFormData] = useState({ accessToken: '' });
-  const [isSaving, setIsSaving] = useState(false);
-  const [message, setMessage] = useState('');
+const NEODOMAIN_BASE = 'https://story.neodomain.cn';
 
+const SystemSettingsView = () => {
+  // Step: 'contact' | 'code' | 'identity' | 'done'
+  const [step, setStep] = useState('contact');
+  const [contact, setContact] = useState('');
+  const [code, setCode] = useState('');
+  const [identities, setIdentities] = useState([]);
+  const [savedToken, setSavedToken] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState({ text: '', type: '' });
+
+  // Load existing token on mount
   useEffect(() => {
-    const loadConfig = async () => {
-      const account = await getSystemConfig('neodomain_account');
-      if (account && account.accessToken) {
-        setFormData({ accessToken: account.accessToken });
-      } else if (account && account.email) {
-        // Migration from v2 email/pass context
-        setFormData({ accessToken: '' });
+    getSystemConfig('neodomain_account').then(account => {
+      if (account?.accessToken) {
+        setSavedToken(account.accessToken);
+        setStep('done');
       }
-    };
-    loadConfig();
+    });
   }, []);
 
-  const handleSave = async (e) => {
+  const showMsg = (text, type = 'error') => setMessage({ text, type });
+  const clearMsg = () => setMessage({ text: '', type: '' });
+
+  // Step 1: Send verification code
+  const handleSendCode = async (e) => {
     e.preventDefault();
-    setIsSaving(true);
-    setMessage('');
+    setLoading(true);
+    clearMsg();
     try {
-      await setSystemConfig('neodomain_account', formData);
-      setMessage('Settings saved successfully!');
+      const res = await fetch(`${NEODOMAIN_BASE}/user/login/send-unified-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Failed to send code');
+      showMsg('Verification code sent!', 'success');
+      setStep('code');
     } catch (err) {
-      setMessage('Failed to save settings.');
+      showMsg(err.message);
     } finally {
-      setIsSaving(false);
+      setLoading(false);
     }
   };
 
+  // Step 2: Verify code → get identities
+  const handleVerifyCode = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    clearMsg();
+    try {
+      const res = await fetch(`${NEODOMAIN_BASE}/user/login/unified-login/identity`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact, code }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Invalid code');
+
+      const list = data.data?.identities || [];
+      if (list.length === 0) throw new Error('No identities found for this account');
+
+      if (list.length === 1) {
+        // Single identity — auto select
+        await handleSelectIdentity(list[0].userId);
+      } else {
+        setIdentities(list);
+        setStep('identity');
+      }
+    } catch (err) {
+      showMsg(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Step 3: Select identity → get final token
+  const handleSelectIdentity = async (userId) => {
+    setLoading(true);
+    clearMsg();
+    try {
+      const res = await fetch(`${NEODOMAIN_BASE}/user/login/select-identity`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, contact }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Identity selection failed');
+
+      const token = data.data?.authorization;
+      if (!token) throw new Error('No authorization token in response');
+
+      // Save to Supabase system_configs
+      await setSystemConfig('neodomain_account', { accessToken: token, userId, contact });
+      setSavedToken(token);
+      setStep('done');
+      showMsg('Access token saved successfully!', 'success');
+    } catch (err) {
+      showMsg(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = () => {
+    setStep('contact');
+    setContact('');
+    setCode('');
+    setIdentities([]);
+    clearMsg();
+  };
+
   return (
-    <div className="max-w-2xl">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-zinc-800">
-          <h3 className="text-lg font-medium text-white">Neodomain Global Access Token</h3>
-          <p className="text-sm text-zinc-400 mt-1">
-            Configure the master accessToken. All user creations will proxy through this token instantly, bypassing the need for end-users to login to Neodomain.
-          </p>
-        </div>
-        <form onSubmit={handleSave} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">Access Token</label>
-            <textarea 
-              required
-              rows={4}
-              value={formData.accessToken}
-              onChange={e => setFormData(p => ({ ...p, accessToken: e.target.value }))}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm"
-              placeholder="eyJh..."
-            />
+    <div className="max-w-2xl space-y-6">
+      {/* Title Card */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
+        <h3 className="text-lg font-medium text-white">NeoDomain Global Access Token</h3>
+        <p className="text-sm text-zinc-400 mt-1">
+          Login with your NeoDomain admin account to obtain and store the access token.
+          All user requests will automatically use this token.
+        </p>
+      </div>
+
+      {/* Current Token Status */}
+      {savedToken && (
+        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 flex items-start gap-3">
+          <div className="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-emerald-400">Token Active</p>
+            <p className="text-xs text-zinc-500 font-mono mt-1 truncate">{savedToken.substring(0, 60)}...</p>
           </div>
-          {message && (
-            <div className={`p-3 rounded-lg text-sm ${message.includes('success') ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
-              {message}
+          <button onClick={handleReset} className="text-xs text-zinc-500 hover:text-white transition-colors shrink-0">
+            Re-login
+          </button>
+        </div>
+      )}
+
+      {/* Step: Contact */}
+      {step === 'contact' && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="px-6 pt-6 pb-4 border-b border-zinc-800">
+            <p className="text-sm font-medium text-zinc-300">Step 1 — Enter contact</p>
+          </div>
+          <form onSubmit={handleSendCode} className="p-6 space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-zinc-400 mb-1">Phone or Email</label>
+              <input
+                type="text"
+                required
+                value={contact}
+                onChange={e => setContact(e.target.value)}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                placeholder="138xxxxxxxx or user@example.com"
+              />
             </div>
-          )}
-          <div className="pt-4 flex">
+            {message.text && (
+              <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+                {message.text}
+              </div>
+            )}
             <button
               type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
+              disabled={loading || !contact}
+              className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50 w-full"
             >
-              {isSaving ? 'Saving...' : 'Save Token'}
+              {loading ? 'Sending...' : 'Send Verification Code'}
             </button>
+          </form>
+        </div>
+      )}
+
+      {/* Step: Code */}
+      {step === 'code' && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="px-6 pt-6 pb-4 border-b border-zinc-800 flex items-center justify-between">
+            <p className="text-sm font-medium text-zinc-300">Step 2 — Enter verification code</p>
+            <button onClick={() => setStep('contact')} className="text-xs text-zinc-500 hover:text-white">← Back</button>
           </div>
-        </form>
-      </div>
+          <form onSubmit={handleVerifyCode} className="p-6 space-y-4">
+            <p className="text-sm text-zinc-500">Code sent to: <span className="text-zinc-300">{contact}</span></p>
+            <div>
+              <label className="block text-sm font-medium text-zinc-400 mb-1">Verification Code</label>
+              <input
+                type="text"
+                required
+                maxLength={6}
+                value={code}
+                onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 tracking-widest text-center text-xl font-mono"
+                placeholder="123456"
+              />
+            </div>
+            {message.text && (
+              <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+                {message.text}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={loading || code.length < 4}
+              className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50 w-full"
+            >
+              {loading ? 'Verifying...' : 'Verify & Get Token'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Step: Select Identity */}
+      {step === 'identity' && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="px-6 pt-6 pb-4 border-b border-zinc-800">
+            <p className="text-sm font-medium text-zinc-300">Step 3 — Select identity</p>
+            <p className="text-xs text-zinc-500 mt-1">Multiple accounts found. Select which one to use as the global token.</p>
+          </div>
+          <div className="p-4 space-y-3">
+            {identities.map(id => (
+              <button
+                key={id.userId}
+                onClick={() => handleSelectIdentity(id.userId)}
+                disabled={loading}
+                className="w-full flex items-center gap-4 p-4 bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-blue-500/40 rounded-xl transition-all text-left"
+              >
+                <img src={id.avatar || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(id.nickname || 'U')} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-white text-sm font-medium">{id.nickname || id.userId}</p>
+                  <p className="text-zinc-500 text-xs mt-0.5">{id.userType === 'ENTERPRISE' ? `${id.enterpriseName} · ${id.role}` : 'Personal'}</p>
+                </div>
+                <span className={`text-xs px-2 py-1 rounded-full ${id.userType === 'ENTERPRISE' ? 'bg-purple-500/10 text-purple-400' : 'bg-blue-500/10 text-blue-400'}`}>
+                  {id.userType}
+                </span>
+              </button>
+            ))}
+            {message.text && (
+              <div className="p-3 rounded-lg text-sm bg-red-500/10 text-red-400">{message.text}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Step: Done */}
+      {step === 'done' && message.text && (
+        <div className={`p-4 rounded-xl text-sm ${message.type === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+          {message.text}
+        </div>
+      )}
     </div>
   );
 };
+
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
