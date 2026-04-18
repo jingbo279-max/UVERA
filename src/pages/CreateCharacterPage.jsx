@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, UploadSimple, Image as ImageIcon, Sparkle, CheckCircle, WarningCircle, Code, Camera, Images, ArrowClockwise } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, UploadSimple, Image as ImageIcon, Sparkle, CheckCircle, WarningCircle, Code, Camera, Images, ArrowClockwise } from '@phosphor-icons/react';
 import { uploadToSecureOSS, saveCharacterToDB } from '../api/neoaiService';
 import { supabase } from '../api/supabaseClient';
 
@@ -188,16 +188,24 @@ export default function CreateCharacterPage() {
               <div className="mt-2 text-emerald-500/70">✔ Ready for screenwriter & video tasks</div>
             </div>
 
-            <button 
-              onClick={() => {
-                setSelectedFile(null);
-                setPreviewUrl(null);
-                setStatus('idle');
-              }}
-              className="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-xl font-medium transition-colors"
-            >
-              Create Another
-            </button>
+            <div className="flex gap-4 items-center justify-center pt-4">
+              <button 
+                onClick={() => {
+                  setSelectedFile(null);
+                  setPreviewUrl(null);
+                  setStatus('idle');
+                }}
+                className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl font-medium transition-colors"
+              >
+                Create Another
+              </button>
+              <button 
+                onClick={() => navigate('/')}
+                className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-xl font-medium shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2"
+              >
+                Start Creating <ArrowRight size={18} />
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
