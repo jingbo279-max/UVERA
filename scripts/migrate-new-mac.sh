@@ -130,7 +130,7 @@ else
   echo "    新机权限: chmod 700 ~/.ssh && chmod 600 ~/.ssh/id_ed25519"
   echo ""
   echo "  或者生成新密钥（需要添加到服务器 authorized_keys）："
-  echo "    ssh-keygen -t ed25519 -C \"mutao-deploy\""
+  echo "    ssh-keygen -t ed25519 -C \"uvera-deploy\""
   echo "    ssh-copy-id root@47.102.201.142"
   echo ""
   read -p "  处理完成后按 Enter 继续..."
@@ -302,7 +302,7 @@ if [ "$CHECK_PASS" -eq "$CHECK_TOTAL" ]; then
   echo -e "${GREEN}  🎉 新机环境就绪！${NC}"
   echo ""
   echo "  本地开发: http://127.0.0.1:5176"
-  echo "  生产环境: https://uvera.pages.dev"
+  echo "  生产环境: https://uvera.ai"
   echo ""
 else
   echo ""

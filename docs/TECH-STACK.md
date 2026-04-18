@@ -12,7 +12,7 @@
 | 前端框架 | React 19 + Vite 7 | SPA，原型阶段使用 |
 | 样式 | Tailwind CSS 4 | Utility-first CSS |
 | 部署 | Cloudflare Pages | 基于 GitHub 主干自动构建部署 |
-| 域名 | uvera.pages.dev | Cloudflare 分配的独立子域名 |
+| 域名 | uvera.ai | Cloudflare 分配的独立子域名 |
 | 数据 | 静态 JSON（`src/data/`） | 无后端，无数据库 |
 
 ---

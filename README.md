@@ -255,7 +255,7 @@ node scripts/generateMediaConfig.js
 
 ### 生产环境
 - **Cloudflare Pages**: 自动绑定至 GitHub 主干部署
-- **生产预览**: https://uvera.pages.dev (自动分发域)
+- **生产预览**: https://uvera.ai (自动分发域)
 
 ### 设计与协作
 - **Notion Wiki**: https://www.notion.so/U-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
