@@ -422,9 +422,9 @@ const SystemSettingsView = () => {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="w-full max-w-2xl space-y-6">
       {/* Title Card */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 w-full">
         <h3 className="text-lg font-medium text-white">NeoDomain Global Access Token</h3>
         <p className="text-sm text-zinc-400 mt-1">
           Login with your NeoDomain admin account to obtain and store the access token.
@@ -655,12 +655,12 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col overflow-hidden relative">
+      <main className="flex-1 min-w-0 flex flex-col overflow-hidden relative">
         <header className="h-20 border-b border-zinc-900 bg-zinc-950/50 backdrop-blur flex items-center px-8 shrink-0">
           <h2 className="text-lg font-medium">{menuItems.find(i => i.id === activeTab)?.label}</h2>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-8 relative">
+        <div className="flex-1 min-w-0 overflow-y-auto p-8 relative">
           {/* Top Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <StatCard title="Total Users" value={users.length} icon={Users} color="blue" />
