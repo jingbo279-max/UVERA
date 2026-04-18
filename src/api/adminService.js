@@ -10,7 +10,26 @@ export const fetchRecommendedContent = async () => {
     console.error('Fetch recommended_content error:', error);
     return [];
   }
-  return data;
+
+  const visualPool = [
+    { color: 'from-orange-100 to-orange-300', badgeHex: '#FB923C', aspectRatio: '9/16' },
+    { color: 'from-cyan-100 to-blue-200',     badgeHex: '#3B82F6', aspectRatio: '1/1' },
+    { color: 'from-fuchsia-100 to-purple-300',badgeHex: '#C026D3', aspectRatio: '3/4' },
+    { color: 'from-emerald-100 to-teal-200',  badgeHex: '#10B981', aspectRatio: '16/9' },
+    { color: 'from-rose-100 to-pink-200',     badgeHex: '#F43F5E', aspectRatio: '9/16' },
+  ];
+
+  return data.map((item, idx) => {
+    const visual = visualPool[idx % visualPool.length];
+    return {
+      ...item,
+      aspectRatio: visual.aspectRatio,
+      color: visual.color,
+      badgeHex: visual.badgeHex,
+      bgColor: `bg-${visual.color.split('-')[1]}-100`,
+      category: item.type.charAt(0).toUpperCase() + item.type.slice(1)
+    };
+  });
 };
 
 export const addRecommendedContent = async (newItem) => {
