@@ -27,7 +27,7 @@ import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 const GridPlayer = lazy(() => import('./src/components/GridPlayer'));
 
 /* CreateMusicPage is lazy-loaded */
-const CreateMusicPage = lazy(() => import('./src/components/CreateMusicPage'));
+const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPage'));
 
 /* Library + Spark — new pages per IA-v2 (2026-04-17) */
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
@@ -105,7 +105,7 @@ export default function App() {
 function IndexPage() {
   const location = useLocation();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
-  const defaultSection = ['explore', 'create', 'create-music', 'library', 'studio', 'spark'].includes(pathSection) 
+  const defaultSection = ['explore', 'create', 'create-story', 'library', 'studio', 'spark'].includes(pathSection) 
     ? pathSection 
     : 'explore';
 
@@ -127,7 +127,7 @@ function IndexPage() {
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
 
   /* ── Clear player when navigating to non-playback pages ── */
-  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-music', 'create', 'profile']);
+  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile']);
   useEffect(() => {
     if (NO_PLAYER_SECTIONS.has(activeSection) && lightboxItem) {
       setLightboxItem(null);
@@ -536,14 +536,14 @@ function IndexPage() {
               />
             </Suspense>
 
-          ) : activeSection === 'create-music' || activeSection === 'create' ? (
-            /* ── Create Music page ──────────────────────────────────── */
+          ) : activeSection === 'create-story' || activeSection === 'create' ? (
+            /* ── Story Generator page ──────────────────────────────────── */
             <div
               className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none pt-20 ${getMainPaddingLeft(effectiveSidebar.mode)}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <Suspense fallback={null}>
-                <CreateMusicPage
+                <StoryGeneratorPage
                   isSmallScreen={isSmallScreen}
                   onBack={() => { setChainSource(null); setActiveSection('sound'); }}
                   chainSource={chainSource}

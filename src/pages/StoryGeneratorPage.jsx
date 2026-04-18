@@ -5,8 +5,8 @@ import { MusicNotes, Sparkle, MagnifyingGlass, ArrowCounterClockwise, Plus, Circ
 const DRAFTS_KEY = 'uvera_create_drafts';
 
 /* ── Static data ──────────────────────────────────────────────────────────── */
-const INSPIRATION_TAGS = ['Lead Synth', 'R&B', 'Pluck Synth', 'Moody', 'Ambient', 'Lo-fi', 'Jazz', 'Pop', 'Dreamy', 'Cinematic'];
-const STYLE_TAGS       = ['Calm', 'Hopeful', 'Hi-Hats', 'Sad', 'Energetic', 'Dreamy', 'Dark', 'Upbeat', 'Acoustic', 'Electronic'];
+const INSPIRATION_TAGS = ['Cyberpunk', 'Sci-Fi', 'Romance', 'Thriller', 'Fantasy', 'Action', 'Mystery', 'Horror', 'Drama', 'Comedy'];
+const STYLE_TAGS       = ['Cinematic', 'Anime', 'Photorealistic', '3D Render', 'Comic Book', 'Watercolor', 'Pixel Art', 'Vintage', 'Neon', 'Abstract'];
 
 /* ── Shared mini-components ───────────────────────────────────────────────── */
 function Toggle({ on, onToggle }) {
@@ -42,7 +42,7 @@ function PillButton({ children, onClick }) {
 }
 
 /* ── Main component ───────────────────────────────────────────────────────── */
-export default function CreateMusicPage({ isSmallScreen, onBack, chainSource = null, clearChain }) {
+export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource = null, clearChain }) {
   const [mode,          setMode]          = useState('Basic');
   const [prompt,        setPrompt]        = useState('');
   const [lyrics,        setLyrics]        = useState('');
@@ -220,10 +220,10 @@ export default function CreateMusicPage({ isSmallScreen, onBack, chainSource = n
 
           {/* Attachment row */}
           <div className="flex gap-2 flex-wrap">
-            <PillButton><Plus size={12} />Reference Song</PillButton>
-            <PillButton><Plus size={12} />Custom Artist</PillButton>
+            <PillButton><Plus size={12} />Source Character</PillButton>
+            <PillButton><Plus size={12} />Reference Image</PillButton>
             {mode === 'Custom' && (
-              <PillButton><Plus size={12} />Hum a Melody</PillButton>
+              <PillButton><Plus size={12} />Reference Video</PillButton>
             )}
           </div>
 
@@ -233,12 +233,12 @@ export default function CreateMusicPage({ isSmallScreen, onBack, chainSource = n
               {/* Describe */}
               <div>
                 <label className="block text-xs font-medium text-label-tertiary mb-1.5">
-                  Describe your song
+                  Describe your story or script
                 </label>
                 <textarea
                   value={prompt}
                   onChange={e => setPrompt(e.target.value)}
-                  placeholder="e.g. Melancholic R&B for late nights when the pillow runs cold…"
+                  placeholder="e.g. A neon-drenched cyberpunk city where the protagonist discovers a hidden conspiracy..."
                   rows={4}
                   className="w-full resize-none rounded-xl border border-background-tertiary bg-background px-4 py-3 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
@@ -246,7 +246,7 @@ export default function CreateMusicPage({ isSmallScreen, onBack, chainSource = n
 
               {/* Instrumental */}
               <div className="flex items-center justify-between">
-                <span className="text-sm text-label-secondary">Instrumental</span>
+                <span className="text-sm text-label-secondary">Mute Audio / Visuals Only</span>
                 <Toggle on={instrumental} onToggle={() => setInstrumental(v => !v)} />
               </div>
 
