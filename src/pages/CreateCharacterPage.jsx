@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UploadSimple, Image as ImageIcon, Sparkle, CheckCircle, WarningCircle, Code, Camera, Images, ArrowClockwise } from '@phosphor-icons/react';
 import { uploadToSecureOSS, saveCharacterToDB } from '../api/neoaiService';
+import { supabase } from '../api/supabaseClient';
 
 export default function CreateCharacterPage() {
   const navigate = useNavigate();
@@ -122,8 +123,20 @@ export default function CreateCharacterPage() {
       const secureOssUrl = await uploadToSecureOSS(selectedFile);
       
       setStatus('saving');
+      
+      // Get real user ID from Supabase auth session
+      const { data: { session } } = await supabase.auth.getSession();
+      const userId = session?.user?.id;
+      
+      if (!userId) {
+        // Not logged in — skip DB save, show success with upload URL only
+        setCreatedCharacter({ photoUrl: secureOssUrl, characterId: '(not saved — login required)' });
+        setStatus('success');
+        return;
+      }
+      
       const dbCharacter = await saveCharacterToDB({
-        user_id: 'u-123',
+        user_id: userId,
         photo_url: secureOssUrl
       });
       
