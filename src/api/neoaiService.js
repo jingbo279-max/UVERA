@@ -1,5 +1,6 @@
 import { supabaseAnonKey } from './supabaseClient';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
@@ -13,6 +14,7 @@ const CUSTOM_DOMAIN = "https://asset.uvera.ai";
 
 /**
  * Uploads a file directly to Cloudflare R2 Object Storage.
+ * Uses Pre-signed URL and native fetch to bypass AWS SDK stream polyfill bugs in Vite.
  */
 export const uploadToSecureOSS = async (file) => {
   const client = new S3Client({
@@ -22,19 +24,35 @@ export const uploadToSecureOSS = async (file) => {
       accessKeyId: R2_ACCESS_KEY_ID,
       secretAccessKey: R2_SECRET_ACCESS_KEY,
     },
+    // Disable CRC32 checksum — R2 CORS preflight rejects these extra headers
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
 
   const fileExt = file.name.split('.').pop() || 'jpg';
   const objectName = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
 
+  // Generate a native signed URL to bypass browser body serialization
   const command = new PutObjectCommand({
     Bucket: R2_BUCKET,
     Key: objectName,
-    Body: file,
     ContentType: file.type || 'image/jpeg',
   });
 
-  await client.send(command);
+  const signedUrl = await getSignedUrl(client, command, { expiresIn: 3600 });
+
+  // Use standard native fetch (Browser perfectly supports File arrays/streams)
+  const uploadRes = await fetch(signedUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type || 'image/jpeg'
+    },
+    body: file
+  });
+
+  if (!uploadRes.ok) {
+    throw new Error('Failed to upload file to R2');
+  }
   
   return `${CUSTOM_DOMAIN}/${objectName}`;
 };

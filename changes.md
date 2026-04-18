@@ -16,7 +16,7 @@
 ### 2026-04-18 - 品牌更名 UVERA + Header 交互优化
 
 **部署时间**：2026-04-18 CST
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Leon + Claude
 **Notion 记录**：https://www.notion.so/2026-04-18-UVERA-Header-345bdcea5b3681c395c2d74074f714dc
 
@@ -42,7 +42,7 @@
 ### 2026-04-18 - Explore IA-v2 重构 + Hero 轮播 + Spark 模式 + Library + Profile 菜单升级
 
 **部署时间**：2026-04-18 CST
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Leon + Claude
 **Notion 记录**：https://www.notion.so/Explore-IA-v2-Hero-Spark-Library-Profile-345bdcea5b3681729c80c4c21cb19b9b
 
@@ -89,7 +89,7 @@
 ### 2026-03-28 - Sidebar visionOS 升级 + Subscription 页面 + 频道更名 + 瀑布流 5 列
 
 **部署时间**：2026-03-28 00:37 CST
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Leon + Claude
 **Notion 记录**：https://www.notion.so/Sidebar-visionOS-Subscription-5-330bdcea5b368173a55cc64062ca489b
 
@@ -158,7 +158,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：UI 组件 | 视觉设计 | 开发环境
 **类型**：✨ 优化
 **部署时间**：2026-03-10
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：https://www.notion.so/2026-03-10-Liquid-Glass-Header-Dropdown-31fbdcea5b3681368101c8a0401cb1c8
 
@@ -199,7 +199,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：UI 组件 | 交互 | 视觉设计
 **类型**：✨ 优化 + 🐛 修复
 **部署时间**：2026-03-10
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：https://www.notion.so/2026-03-09-II-31ebdcea5b368198932ede1ea932503e
 
@@ -230,7 +230,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：UI 组件 | 视觉设计 | 交互
 **类型**：🔧 重构 + ✨ 优化
 **部署时间**：2026-03-10
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：https://www.notion.so/2026-03-09-Lucide-Phosphor-UI-31dbdcea5b368116a9c3fb4d4e335cf4
 
@@ -253,7 +253,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：UI 组件 | 音乐创作 | 交互修复
 **类型**：✨ 新功能 + 🐛 修复
 **部署时间**：2026-02-22
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：https://www.notion.so/Create-Music-Lightbox-Sidebar-30fbdcea5b368160a2bcdc483a93a26a
 
@@ -271,7 +271,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：文档 | 开发
 **类型**：🔧 重构
 **部署时间**：2026-02-21 01:30
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：https://www.notion.so/2026-02-21-Claude-Code-30dbdcea5b36813280a7c9ec1c579e53
 
@@ -288,7 +288,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：文档
 **类型**：📝 文档
 **部署时间**：2026-02-21 00:30
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：[https://www.notion.so/2026-02-21-Notion-30dbdcea5b3680deaaffe8f17780f60d?source=copy_link]
 
@@ -312,7 +312,7 @@ Sidebar 全面应用 Figma visionOS Tab Bar 规格（44px 按钮、底部径向�
 **影响范围**：品牌 | 设计 | 产品 | 开发 | 文档
 **类型**：✨ 功能
 **部署时间**：2026-02-20 23:30
-**部署链接**：https://u.mutao.xyz
+**部署链接**：https://uvera.ai
 **负责人**：Sun Jingbo
 **Notion 记录**：https://www.notion.so/U-Wiki-30dbdcea5b3680deb681c7c81a1b72b4
 
@@ -333,7 +333,7 @@ npm run build
 ```
 
 ### 部署后
-1. 验证网站：https://u.mutao.xyz
+1. 验证网站：https://uvera.ai
 2. 将记录从"待部署"移到"已部署"
 3. 勾选所有完成的变更
 4. 添加部署时间和链接
