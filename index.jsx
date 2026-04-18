@@ -6,8 +6,9 @@ import { useMediaQuery } from './src/hooks/useMediaQuery';
 import { supabase } from './src/api/supabaseClient';
 import AdminLogin        from './src/pages/admin/AdminLogin';
 import AdminDashboard    from './src/pages/admin/AdminDashboard';
-import { checkAdminAuth } from './src/api/adminService';
+import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
+import { mediaItems as localMediaItems } from './src/data/mediaItems';
 
 import Header         from './src/components/Header';
 import Sidebar        from './src/components/Sidebar';
@@ -79,10 +80,15 @@ function AdminPortal() {
 export default function App() {
   if (window.location.pathname.startsWith('/admin')) return <AdminPortal />;
 
-  const [authChecked,     setAuthChecked]    = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  /* DEV-only bypass: http://127.0.0.1:5176/?preview — skipped in production build */
+  const devPreview = import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).has('preview');
+
+  const [authChecked,     setAuthChecked]    = useState(devPreview);
+  const [isAuthenticated, setIsAuthenticated] = useState(devPreview);
 
   useEffect(() => {
+    if (devPreview) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAuthenticated(!!session);
       setAuthChecked(true);
@@ -220,9 +226,8 @@ function IndexPage() {
   
   useEffect(() => {
     fetchRecommendedContent().then(feed => {
-      if (feed && feed.length > 0) {
-        setShuffledMediaItems(shuffleArray(feed));
-      }
+      /* Use Supabase data when available, fallback to local static data */
+      setShuffledMediaItems(shuffleArray(feed?.length > 0 ? feed : localMediaItems));
     });
   }, []);
 
