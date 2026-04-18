@@ -52,34 +52,23 @@ export const uploadToSecureOSS = async (file) => {
 export const saveCharacterToDB = async (payload) => {
   const { user_id, photo_url } = payload;
 
-  // Load the configured NeoAI access token from admin settings
-  const accessToken = await getNeoAIAccessToken();
+  const { data, error } = await supabase
+    .from('characters')
+    .insert([
+      {
+        user_id,
+        photo_url,
+        identity_features: JSON.stringify({ style: "default", createdVia: "upload" }),
+        status: 'success'
+      }
+    ])
+    .select()
+    .single();
 
-  const response = await fetch(`${MEMFIRE_FN_BASE}/userauth`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${supabaseAnonKey}`,
-      'apikey': supabaseAnonKey
-    },
-    body: JSON.stringify({
-      action: "createCharacter",
-      userId: user_id,
-      name: "Default Character",
-      photoUrl: photo_url,
-      accessToken: accessToken   // Pass the global NeoAI token
-    })
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Edge Function Failed: ${response.status} ${errText}`);
+  if (error) {
+    console.error('Error saving character to DB:', error);
+    throw error;
   }
 
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(result.errMessage || 'Failed to save character to DB');
-  }
-
-  return result.data;
+  return data;
 };
