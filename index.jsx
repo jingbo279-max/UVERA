@@ -474,6 +474,12 @@ function IndexPage() {
               setActiveSection={setActiveSection}
               onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('explore'); }}
               overDarkBg={!lightboxItem && (activeSection === 'explore' || !!channel)}
+              /* Mobile-only props */
+              activeSection={activeSection}
+              exploreTab={exploreTab}
+              setExploreTab={setExploreTab}
+              exploreSegments={EXPLORE_TABS}
+              onMobileSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
             />
           </div>
 
@@ -685,14 +691,15 @@ function IndexPage() {
                   backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
                   backgroundRepeat: 'no-repeat',
                 } : activeSection === 'explore' ? {
-                  paddingTop: '88px',
+                  paddingTop: isSmallScreen ? '60px' : '88px',
                 } : undefined}
               >
                 {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1
                  * Switching to 关注 or 发现 triggers the same auto-scroll
                  * behaviour as returning from Spark, so the tabs always land
                  * at the Header CTA vertical centre.                        */}
-                {activeSection === 'explore' && (
+                {/* SegmentedControl — desktop only (mobile version lives in Header) */}
+                {activeSection === 'explore' && !isSmallScreen && (
                   /* No pt-* here: the wrapper's top = SegmentedControl's top,
                    * so the scroll-to-tabs math (offset − 14) lands the pill's
                    * y-centre exactly on the Header CTA's y-centre (y = 36). */
@@ -724,6 +731,37 @@ function IndexPage() {
                     </p>
                   </div>
                 ) : (
+                  <>
+                  {/* ── Mini Upgrade Hero — mobile Explore only ── */}
+                  {isSmallScreen && activeSection === 'explore' && (
+                    <div style={{ padding: '0 16px 12px' }}>
+                      <button
+                        onClick={() => setActiveSection('subscription')}
+                        className="w-full flex items-center gap-3 rounded-2xl cursor-pointer"
+                        style={{
+                          height: '60px',
+                          padding: '0 16px',
+                          background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.12) 100%)',
+                          border: '1px solid rgba(99,102,241,0.22)',
+                          backdropFilter: 'blur(12px)',
+                          WebkitBackdropFilter: 'blur(12px)',
+                        }}
+                      >
+                        <div
+                          className="flex items-center justify-center flex-shrink-0 rounded-full"
+                          style={{ width: '32px', height: '32px', background: 'rgba(99,102,241,0.2)' }}
+                        >
+                          <ArrowLineUp size={16} weight="bold" style={{ color: '#818cf8' }} />
+                        </div>
+                        <div style={{ flex: 1, textAlign: 'left' }}>
+                          <div style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(0,0,0,0.85)' }}>Upgrade Plan</div>
+                          <div style={{ fontSize: '12px', color: 'rgba(0,0,0,0.45)', marginTop: '1px' }}>Unlock unlimited AI generation</div>
+                        </div>
+                        <span style={{ fontSize: '18px', color: 'rgba(0,0,0,0.25)', flexShrink: 0 }}>›</span>
+                      </button>
+                    </div>
+                  )}
+
                   <MasonryGrid
                     isSmallScreen={isSmallScreen}
                     filteredMediaItems={activeSection === 'explore' ? exploreFilteredItems : filteredMediaItems}
@@ -748,7 +786,9 @@ function IndexPage() {
                     visibleCards={visibleCards}
                     onSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
                     allItems={shuffledMediaItems}
+                    hideSearch={isSmallScreen}
                   />
+                  </>
                 )}
               </div>
             </div>

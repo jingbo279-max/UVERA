@@ -113,6 +113,13 @@
 
 /* ── Module Imports ──────────────────────────────────────────────────── */
 @import "./glass.css";
+
+/* ── Utility: hide scrollbar (cross-browser) ─────────────────────────── */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; }
+}
 @import "./buttons.css";
 @import "./animations.css";
 @import "./backgrounds.css";

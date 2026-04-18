@@ -3,7 +3,7 @@ import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicN
 import GlassSurface from './GlassSurface';
 
 /* ─── Chips row with inline search ─── */
-function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmallScreen, onSearch, allItems }) {
+function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmallScreen, onSearch, allItems, hideSearch }) {
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -73,9 +73,12 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
   };
 
   return (
-    <div className={`${isSmallScreen ? 'mb-4' : 'py-3'}`}>
-      {/* Chips + Search in one row */}
-      <div className="flex items-center gap-2 flex-nowrap">
+    <div className={`${isSmallScreen ? 'mb-3' : 'py-3'}`}>
+      {/* Chips + Search in one row — mobile: overflow-x scroll, no scrollbar */}
+      <div
+        className={`flex items-center gap-2 flex-nowrap ${isSmallScreen ? 'scrollbar-none overflow-x-auto' : ''}`}
+        style={isSmallScreen ? { WebkitOverflowScrolling: 'touch', paddingBottom: '2px' } : undefined}
+      >
         {chips.map((chip, i) => {
           const isFirst  = i === 0;
           const isActive = isFirst ? activeFilter === null : activeFilter === chip;
@@ -142,8 +145,8 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
           );
         })}
 
-        {/* Search pill — visionOS Search Field style (Pill shape) */}
-        <div ref={wrapperRef} className="relative flex-shrink-0" style={{ zIndex: 30 }}>
+        {/* Search pill — hidden on mobile (moved to Header) */}
+        {!hideSearch && <div ref={wrapperRef} className="relative flex-shrink-0" style={{ zIndex: 30 }}>
         <div
           className="flex items-center rounded-full relative"
           style={{
@@ -280,7 +283,7 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
             ))}
           </div>
         )}
-      </div>{/* end search wrapper */}
+      </div>}{/* end search wrapper */}
       </div>{/* end flex-nowrap row */}
     </div>
   );
@@ -324,6 +327,7 @@ export default function MasonryGrid({
   allItems = [],       /* all media items for generating suggestions */
   overDarkBg = false,  /* true when rendered below Hero (dark gradient bg regardless of theme) */
   onChain,             /* (item) => void — "然后呢？" chain/sequel CTA */
+  hideSearch = false,  /* hide search pill from chips row (mobile: search lives in Header) */
 }) {
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
@@ -349,6 +353,7 @@ export default function MasonryGrid({
           isSmallScreen={isSmallScreen}
           onSearch={onSearch}
           allItems={allItems}
+          hideSearch={hideSearch}
         />
       )}
 

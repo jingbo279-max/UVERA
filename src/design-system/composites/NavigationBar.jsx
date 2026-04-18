@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft } from '@phosphor-icons/react';
+import SegmentedControl from './SegmentedControl';
 
 const LANGUAGES = [
   { value: 'en',    label: 'English' },
@@ -9,48 +10,50 @@ const LANGUAGES = [
 
 const UPGRADE_LABEL = { free: 'UPGRADE Plan', starter: 'Go Creator', creator: 'Go Studio', studio: 'Go Business' };
 
-export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, darkMode, setDarkMode, setActiveSection, onLogoClick, overDarkBg, subscriptionTier = 'free' }) {
-  /* Search removed from header — now lives in MasonryGrid chips row */
+export default function Header({
+  sidebar, isSmallScreen, isMuted, setIsMuted, darkMode, setDarkMode,
+  setActiveSection, onLogoClick, overDarkBg, subscriptionTier = 'free',
+  /* Mobile-only props */
+  activeSection, exploreTab, setExploreTab, exploreSegments, onMobileSearch,
+}) {
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const [language, setLanguage] = useState('en');
+  const [langMenuOpen,  setLangMenuOpen]  = useState(false);
+  const [language,      setLanguage]      = useState('en');
 
-  /* ── CTA adaptive color ──
-     Uses scroll position relative to the Hero section to determine
-     if the CTA is over dark (Hero) or light (post-Hero content).
-     The Hero is always dark (Spline 3D / gradient / video / image with dark overlays).
-     Once scrolled past the Hero, the page background is light (in light mode). */
+  /* Mobile search state */
+  const [mobileSearchOpen,  setMobileSearchOpen]  = useState(false);
+  const [mobileSearchQuery, setMobileSearchQuery] = useState('');
+  const mobileSearchInputRef = useRef(null);
+
+  /* Reset mobile search on section change */
+  useEffect(() => {
+    setMobileSearchOpen(false);
+    setMobileSearchQuery('');
+  }, [activeSection]);
+
+  /* ── CTA adaptive color ── */
   const ctaRef = useRef(null);
   const [ctaOverDark, setCtaOverDark] = useState(overDarkBg ?? true);
-
   useEffect(() => {
-    /* Find the scroll container (closest scrollable ancestor of the header) */
     const header = ctaRef.current?.closest('header');
     if (!header) return;
     const main = header.closest('[style*="position"]')?.parentElement;
     const scroller = main?.querySelector('.overflow-y-auto');
     if (!scroller) return;
-
     const check = () => {
       const hero = scroller.querySelector('section.group');
-      if (!hero) {
-        /* No Hero visible (e.g. lightbox/studio) — follow overDarkBg */
-        setCtaOverDark(overDarkBg ?? false);
-        return;
-      }
+      if (!hero) { setCtaOverDark(overDarkBg ?? false); return; }
       const heroBottom = hero.getBoundingClientRect().bottom;
       const headerBottom = header.getBoundingClientRect().bottom;
-      /* Dark mode → always dark bg; light mode → dark only while over Hero */
       const dark = document.documentElement.classList.contains('dark');
       setCtaOverDark(dark || heroBottom > headerBottom);
     };
-
     scroller.addEventListener('scroll', check, { passive: true });
     check();
     return () => scroller.removeEventListener('scroll', check);
   }, [overDarkBg]);
 
-  /* ── Dark-mode aware color tokens ── */
+  /* ── Dark-mode awareness ── */
   const [isDark, setIsDark] = useState(false);
   useEffect(() => {
     const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
@@ -60,93 +63,182 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
     return () => obs.disconnect();
   }, []);
 
-  /* Over dark Hero → Prominent (white tint 28%, clearly visible on dark bg);
-     Over light bg  → Clear (ultra-transparent, luminance-adaptive).
-     The shared transition 0.5s on all glass variants makes this smooth. */
-  const glassBtn = overDarkBg ? 'liquid-glass-prominent' : 'liquid-glass-clear';
+  const glassBtn  = overDarkBg ? 'liquid-glass-prominent' : 'liquid-glass-clear';
+  const onDarkBg  = overDarkBg || isDark;
+  const btnIcon   = onDarkBg ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.40)';
+  const ctaColor  = ctaOverDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
 
-  /* Button icon colors: over dark Hero → force white tints regardless of theme.
-     Dropdown / input colors still follow isDark (they sit on their own glass bg). */
-  const onDarkBg = overDarkBg || isDark;
-  const btnIcon  = onDarkBg ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.40)';
-  /* CTA adapts to actual background luminance (sampled in real time) */
-  const ctaColor = ctaOverDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
-
-  /* Dropdown content — glass picks up Hero darkness in light mode,
-     so icons / text must adapt to the visual background, not just the theme. */
   const dd = overDarkBg || isDark;
   const dc = {
     text:        dd ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)',
     textFaint:   dd ? 'rgba(255,255,255,0.30)' : 'rgba(0,0,0,0.30)',
-    chipBg:      dd ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
     activeBg:    dd ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)',
     hoverBg:     dd ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-    hoverBgSoft: dd ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
-    radioBorder: dd ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)',
-    radioDot:    dd ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)',
   };
-
   const c = {
     text:        isDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)',
     textMuted:   isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)',
-    textSubtle:  isDark ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.40)',
-    textFaint:   isDark ? 'rgba(255,255,255,0.30)' : 'rgba(0,0,0,0.30)',
-    chipBg:      isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
-    hoverBg:     isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
-    activeBg:    isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)',
     dropBg:      isDark ? 'rgba(30,28,35,0.96)'    : 'rgba(255,255,255,0.96)',
     dropBorder:  isDark ? 'rgba(255,255,255,0.10)'  : 'rgba(0,0,0,0.08)',
-    themeBg:     isDark ? 'rgba(30,28,35,0.85)'     : 'rgba(255,255,255,0.72)',
-    pillBg:      isDark ? 'rgba(255,255,255,0.10)'  : 'rgba(255,255,255,0.28)',
-    pillBorder:  isDark ? 'rgba(255,255,255,0.18)'  : 'rgba(255,255,255,0.55)',
-    pillShadow:  isDark
-      ? '0 8px 32px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -1px 0 rgba(0,0,0,0.18)'
-      : '0 8px 32px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.70), inset 0 -1px 0 rgba(0,0,0,0.06)',
-    radioBorder: isDark ? 'rgba(255,255,255,0.35)'  : 'rgba(0,0,0,0.35)',
-    radioDot:    isDark ? 'rgba(255,255,255,0.85)'  : 'rgba(0,0,0,0.85)',
+    activeBg:    isDark ? 'rgba(255,255,255,0.10)'  : 'rgba(0,0,0,0.06)',
+    hoverBg:     isDark ? 'rgba(255,255,255,0.08)'  : 'rgba(0,0,0,0.06)',
     hoverGlass:  isDark ? 'rgba(255,255,255,0.12)'  : 'rgba(255,255,255,0.28)',
   };
 
-
-
-  // Close kebab menu on outside click
+  /* Close menus on outside click */
   useEffect(() => {
     if (!kebabMenuOpen) return;
-    const handler = (e) => {
-      if (!e.target.closest('.kebab-menu-area')) setKebabMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const h = (e) => { if (!e.target.closest('.kebab-menu-area')) setKebabMenuOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
   }, [kebabMenuOpen]);
-
-  // Close language menu on outside click
   useEffect(() => {
     if (!langMenuOpen) return;
-    const handler = (e) => {
-      if (!e.target.closest('.lang-menu-area')) setLangMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const h = (e) => { if (!e.target.closest('.lang-menu-area')) setLangMenuOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
   }, [langMenuOpen]);
 
+  const submitMobileSearch = () => {
+    if (!mobileSearchQuery.trim()) return;
+    onMobileSearch?.(mobileSearchQuery.trim());
+    setMobileSearchOpen(false);
+    setMobileSearchQuery('');
+  };
 
+  /* ─────────────────────────────────────────────────────────────────────
+     MOBILE HEADER
+     Layout: [SegmentedControl] [flex-1] [🔍]
+     When searching: [←] [input] [→]
+     ───────────────────────────────────────────────────────────────────── */
+  if (isSmallScreen) {
+    const showSeg = activeSection === 'explore' && exploreTab !== 'spark' && !!exploreSegments;
+
+    return (
+      <header
+        className="z-40 flex items-center"
+        style={{
+          height: '52px',
+          flexShrink: 0,
+          paddingLeft: '12px',
+          paddingRight: '12px',
+          backgroundColor: 'transparent',
+          pointerEvents: 'none',
+          overflow: 'visible',
+          gap: '8px',
+        }}
+      >
+        {mobileSearchOpen ? (
+          /* ── Search mode ── */
+          <>
+            <button
+              onClick={() => { setMobileSearchOpen(false); setMobileSearchQuery(''); }}
+              className="flex items-center justify-center flex-shrink-0 rounded-full"
+              style={{ width: '36px', height: '36px', pointerEvents: 'auto', background: 'none', border: 'none', cursor: 'pointer' }}
+            >
+              <ArrowLeft size={20} style={{ color: btnIcon }} />
+            </button>
+
+            <div
+              className="flex flex-1 items-center rounded-full overflow-hidden"
+              style={{
+                height: '36px',
+                backgroundColor: onDarkBg ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
+                padding: '0 12px',
+                pointerEvents: 'auto',
+                gap: '8px',
+              }}
+            >
+              <input
+                ref={mobileSearchInputRef}
+                autoFocus
+                type="text"
+                value={mobileSearchQuery}
+                onChange={e => setMobileSearchQuery(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') submitMobileSearch();
+                  if (e.key === 'Escape') { setMobileSearchOpen(false); setMobileSearchQuery(''); }
+                }}
+                placeholder="Search"
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  outline: 'none',
+                  fontSize: '15px',
+                  fontWeight: 500,
+                  color: onDarkBg ? 'rgba(255,255,255,0.90)' : 'rgba(0,0,0,0.85)',
+                  minWidth: 0,
+                }}
+              />
+              {mobileSearchQuery && (
+                <button
+                  onClick={() => setMobileSearchQuery('')}
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}
+                >
+                  <span style={{ fontSize: '13px', lineHeight: 1, color: onDarkBg ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.35)' }}>✕</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              onClick={submitMobileSearch}
+              className="flex items-center justify-center flex-shrink-0 rounded-full"
+              style={{ width: '36px', height: '36px', pointerEvents: 'auto', backgroundColor: 'rgba(99,102,241,0.85)', border: 'none', cursor: 'pointer' }}
+            >
+              <MagnifyingGlass size={16} weight="bold" style={{ color: 'white' }} />
+            </button>
+          </>
+        ) : (
+          /* ── Normal mode ── */
+          <>
+            {showSeg && (
+              <div style={{ pointerEvents: 'auto', flexShrink: 0 }}>
+                <SegmentedControl
+                  segments={exploreSegments}
+                  value={exploreTab}
+                  onChange={val => setExploreTab?.(val)}
+                  overDarkBg={overDarkBg}
+                  className="w-[216px]"
+                />
+              </div>
+            )}
+
+            <div style={{ flex: 1 }} />
+
+            {/* Search — only on explore */}
+            {activeSection === 'explore' && exploreTab !== 'spark' && (
+              <button
+                onClick={() => setMobileSearchOpen(true)}
+                className={`flex items-center justify-center cursor-pointer ${glassBtn} rounded-full`}
+                style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none', flexShrink: 0 }}
+              >
+                <MagnifyingGlass size={18} style={{ color: btnIcon }} />
+              </button>
+            )}
+          </>
+        )}
+      </header>
+    );
+  }
+
+  /* ─────────────────────────────────────────────────────────────────────
+     DESKTOP HEADER (unchanged)
+     ───────────────────────────────────────────────────────────────────── */
   return (
     <header
       className="z-40 grid items-center"
       style={{
         height: '72px',
         flexShrink: 0,
-        paddingRight: isSmallScreen ? '12px' : '24px',
+        paddingRight: '24px',
         gridTemplateColumns: '1fr auto 1fr',
         backgroundColor: 'transparent',
         pointerEvents: 'none',
         overflow: 'visible',
       }}
     >
-      {/* Left: Logo — pointer-events: none on container (which spans the 1fr
-       * grid track), pointer-events: auto only on the button itself. This
-       * prevents the left column from swallowing clicks meant for overlaid
-       * elements below (e.g. Explore SegmentedControl when scrolled up).    */}
+      {/* Left: Logo */}
       <div className="relative z-10 flex items-center" style={{ pointerEvents: 'none', paddingLeft: '24px' }}>
         <button
           onClick={() => onLogoClick ? onLogoClick() : setActiveSection?.('explore')}
@@ -164,13 +256,12 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
         </button>
       </div>
 
-
-      {/* Right: Upgrade → Language → Theme → Mute (matches Figma Header/Controls) */}
+      {/* Right: Upgrade → Language → Theme → Mute */}
       <div
         className="justify-self-end flex items-center"
         style={{ pointerEvents: 'auto', alignSelf: 'center', position: 'relative', zIndex: 20, gridColumn: '3', gap: '8px' }}
       >
-        {/* ── Upgrade CTA ────────────────────────────────────────────── */}
+        {/* Upgrade CTA */}
         {UPGRADE_LABEL[subscriptionTier] && (
           <button
             ref={ctaRef}
@@ -187,7 +278,7 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
           </button>
         )}
 
-        {/* ── Language Toggle ─────────────────────────────────────────── */}
+        {/* Language */}
         <div className="lang-menu-area" style={{ position: 'relative' }}>
           <button
             onClick={() => setLangMenuOpen(o => !o)}
@@ -203,16 +294,8 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
             <div
               className="liquid-glass"
               style={{
-                position: 'absolute',
-                top: 'calc(100% + 4px)',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                borderRadius: '16px',
-                padding: '6px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '2px',
-                minWidth: '148px',
+                position: 'absolute', top: 'calc(100% + 4px)', left: '50%', transform: 'translateX(-50%)',
+                borderRadius: '16px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '148px',
               }}
             >
               {LANGUAGES.map(({ value, label }) => (
@@ -221,18 +304,12 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
                   onClick={() => { setLanguage(value); setLangMenuOpen(false); }}
                   className="flex items-center cursor-pointer"
                   style={{
-                    height: '36px',
-                    padding: '0 14px',
-                    borderRadius: '10px',
+                    height: '36px', padding: '0 14px', borderRadius: '10px',
                     backgroundColor: language === value ? dc.activeBg : 'transparent',
-                    border: 'none',
-                    transition: 'background-color 0.2s',
-                    fontSize: '13px',
-                    fontWeight: language === value ? 600 : 500,
+                    border: 'none', transition: 'background-color 0.2s',
+                    fontSize: '13px', fontWeight: language === value ? 600 : 500,
                     color: language === value ? dc.text : dc.textFaint,
-                    whiteSpace: 'nowrap',
-                    textAlign: 'left',
-                    width: '100%',
+                    whiteSpace: 'nowrap', textAlign: 'left', width: '100%',
                   }}
                   onMouseEnter={(e) => { if (language !== value) e.currentTarget.style.backgroundColor = dc.hoverBg; }}
                   onMouseLeave={(e) => { if (language !== value) e.currentTarget.style.backgroundColor = 'transparent'; }}
@@ -244,7 +321,7 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
           )}
         </div>
 
-        {/* ── Theme Toggle ─────────────────────────────────────────────── */}
+        {/* Theme */}
         <div className="kebab-menu-area" style={{ position: 'relative' }}>
           <button
             onClick={() => setKebabMenuOpen(o => !o)}
@@ -268,7 +345,11 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
                   key={label}
                   onClick={() => { setDarkMode(value); setKebabMenuOpen(false); }}
                   className="flex items-center justify-center cursor-pointer"
-                  style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: darkMode === value ? dc.activeBg : 'transparent', border: 'none', transition: 'background-color 0.2s' }}
+                  style={{
+                    width: '32px', height: '32px', borderRadius: '50%',
+                    backgroundColor: darkMode === value ? dc.activeBg : 'transparent',
+                    border: 'none', transition: 'background-color 0.2s',
+                  }}
                   onMouseEnter={(e) => { if (darkMode !== value) e.currentTarget.style.backgroundColor = dc.hoverBg; }}
                   onMouseLeave={(e) => { if (darkMode !== value) e.currentTarget.style.backgroundColor = 'transparent'; }}
                   title={label}
@@ -280,7 +361,7 @@ export default function Header({ sidebar, isSmallScreen, isMuted, setIsMuted, da
           )}
         </div>
 
-        {/* ── Mute ─────────────────────────────────────────────────────── */}
+        {/* Mute */}
         <button
           onClick={() => setIsMuted(!isMuted)}
           className={`flex items-center justify-center cursor-pointer ${glassBtn} rounded-full transition-all duration-300`}
