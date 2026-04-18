@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus } from '../api/neoaiService';
+import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera } from '@phosphor-icons/react';
 
 const STYLES = [
@@ -35,6 +36,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [characters, setCharacters] = useState([]);
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState('');
+  const [isAddingCharacter, setIsAddingCharacter] = useState(false);
   
   const [transcript, setTranscript] = useState('');
   const [videoType, setVideoType] = useState('trailer');
@@ -186,7 +188,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <h2 className="text-2xl font-bold text-label mb-2">选择参演角色</h2>
             <p className="text-sm text-label-secondary mb-8">我们将提取该角色的核心身份特征用于故事演绎。</p>
             
-            {isLoadingCharacters ? (
+            {isAddingCharacter ? (
+              <InlineCharacterCreator 
+                onCancel={() => setIsAddingCharacter(false)} 
+                onSuccess={(newChar) => {
+                  setCharacters(prev => [newChar, ...prev]);
+                  setSelectedCharacterId(newChar.id);
+                  setIsAddingCharacter(false);
+                }} 
+              />
+            ) : isLoadingCharacters ? (
               <div className="py-20 flex justify-center"><CircleNotch size={32} className="animate-spin text-accent" /></div>
             ) : characters.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
@@ -194,10 +205,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <h3 className="text-lg font-medium text-label mb-2">尚无角色</h3>
                 <p className="text-sm text-label-secondary mb-6 max-w-sm">您需要先通过拍摄照片建立一个角色，才能开始生成故事。</p>
                 <button 
-                  onClick={() => navigate('/create-character')} 
+                  onClick={() => setIsAddingCharacter(true)} 
                   className="px-6 py-3 bg-label text-background rounded-full font-medium"
                 >
-                  去拍摄并创建角色
+                  打开摄像头建立角色
                 </button>
               </div>
             ) : (
@@ -219,7 +230,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   ))}
                   
                   <button
-                    onClick={() => navigate('/create-character')}
+                    onClick={() => setIsAddingCharacter(true)}
                     className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary transition-colors text-label-secondary hover:text-accent"
                   >
                     <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
