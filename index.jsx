@@ -3,7 +3,10 @@ import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
 import { useMediaQuery } from './src/hooks/useMediaQuery';
-import { fetchRecommendedContent } from './src/api/adminService';
+import { supabase } from './src/api/supabaseClient';
+import AdminLogin        from './src/pages/admin/AdminLogin';
+import AdminDashboard    from './src/pages/admin/AdminDashboard';
+import { checkAdminAuth } from './src/api/adminService';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
 
 import Header         from './src/components/Header';
@@ -66,15 +69,29 @@ const findChannelForItem = (item) =>
     : null;
 
 /* ── Auth gate wrapper — keeps all hooks inside IndexPage unconditional ── */
+function AdminPortal() {
+  const [adminView, setAdminView] = useState(checkAdminAuth() ? 'dashboard' : 'login');
+  return adminView === 'dashboard'
+    ? <AdminDashboard onLogout={() => setAdminView('login')} />
+    : <AdminLogin     onLogin={() => setAdminView('dashboard')} />;
+}
+
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => localStorage.getItem('uvera_auth') === 'true'
-  );
-  const handleLogin = () => {
-    localStorage.setItem('uvera_auth', 'true');
-    setIsAuthenticated(true);
-  };
-  if (!isAuthenticated) return <AuthPage onLogin={handleLogin} />;
+  if (window.location.pathname.startsWith('/admin')) return <AdminPortal />;
+
+  const [authChecked,     setAuthChecked]    = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(!!session);
+      setAuthChecked(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (!authChecked) return <div className="fixed inset-0" style={{ background: '#0c0c1d' }} />;
+  if (!isAuthenticated) return <AuthPage onLogin={() => setIsAuthenticated(true)} />;
   return <IndexPage />;
 }
 
