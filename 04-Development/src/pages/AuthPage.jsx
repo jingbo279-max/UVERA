@@ -9,6 +9,7 @@ import {
   PaperPlaneTilt,
   ArrowLeft,
 } from '@phosphor-icons/react';
+import { supabase } from '../lib/supabase';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  Constants                                                   */
@@ -218,6 +219,8 @@ export default function AuthPage({ onLogin }) {
   const [lang,            setLang]           = useState('en');
   const [videoError,      setVideoError]     = useState(false);
   const [resendCooldown,  setResendCooldown] = useState(0);
+  const [authError,       setAuthError]      = useState('');
+  const [loading,         setLoading]        = useState(false);
 
   const isSignup = view === 'signup';
   const isForm   = view === 'login' || view === 'signup';
@@ -229,21 +232,48 @@ export default function AuthPage({ onLogin }) {
     return () => clearInterval(t);
   }, [resendCooldown]);
 
-  const handleSubmit = (e) => {
+  /* ── Email / Password submit ── */
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSignup) {
-      /* Email signup → show verify-email screen */
-      setView('verify-email');
-      setResendCooldown(60);
-    } else {
-      onLogin?.();
+    setAuthError('');
+    setLoading(true);
+    try {
+      if (isSignup) {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { username } },
+        });
+        if (error) throw error;
+        setView('verify-email');
+        setResendCooldown(60);
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        onLogin?.();
+      }
+    } catch (err) {
+      setAuthError(err.message ?? 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleResend = () => {
+  /* ── OAuth (Google / Apple) — skip email verification ── */
+  const handleOAuth = async (provider) => {
+    setAuthError('');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) setAuthError(error.message);
+  };
+
+  /* ── Resend verification email ── */
+  const handleResend = async () => {
     if (resendCooldown > 0) return;
     setResendCooldown(60);
-    /* TODO: call POST /api/auth/resend-verification */
+    await supabase.auth.resend({ type: 'signup', email });
   };
 
   /* ── Background layers (shared across all views) ── */
@@ -477,7 +507,7 @@ export default function AuthPage({ onLogin }) {
           <div className="flex flex-col gap-3 w-full mx-auto" style={{ maxWidth: '400px' }}>
             <button
               type="button"
-              onClick={() => onLogin?.()}
+              onClick={() => handleOAuth('google')}
               className="w-full flex items-center justify-center gap-2.5
                          liquid-glass text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
@@ -488,7 +518,7 @@ export default function AuthPage({ onLogin }) {
             </button>
             <button
               type="button"
-              onClick={() => onLogin?.()}
+              onClick={() => handleOAuth('apple')}
               className="w-full flex items-center justify-center gap-2.5
                          liquid-glass text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
@@ -508,6 +538,12 @@ export default function AuthPage({ onLogin }) {
 
           {/* ── Form ── */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            {/* Error message */}
+            {authError && (
+              <div className="rounded-xl px-4 py-3 text-sm text-red-300 bg-red-500/10 border border-red-500/20">
+                {authError}
+              </div>
+            )}
 
             {/* Username — signup only */}
             {isSignup && (
@@ -581,9 +617,9 @@ export default function AuthPage({ onLogin }) {
             {/* Turnstile — signup only */}
             {isSignup && <TurnstilePlaceholder />}
 
-            {/* Submit CTA — reuses btn-primary from design system tokens */}
-            <button type="submit" className="btn-primary mt-1">
-              {isSignup ? 'Continue' : 'Login'}
+            {/* Submit CTA */}
+            <button type="submit" disabled={loading} className="btn-primary mt-1 disabled:opacity-50 disabled:cursor-not-allowed">
+              {loading ? (isSignup ? 'Creating account…' : 'Logging in…') : (isSignup ? 'Continue' : 'Login')}
             </button>
           </form>
 
