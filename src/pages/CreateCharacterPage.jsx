@@ -141,16 +141,16 @@ export default function CreateCharacterPage() {
     <div className="min-h-screen bg-black text-white p-6 pb-24 md:p-12 overflow-y-auto w-full">
       <div className="max-w-4xl mx-auto w-full">
         {/* Header */}
-        <div className="flex items-center gap-4 mb-10">
+        <div className="flex items-center gap-6 mb-12">
           <button 
             onClick={() => navigate(-1)}
-            className="p-2 rounded-full hover:bg-zinc-900 transition-colors"
+            className="p-3 rounded-full hover:bg-zinc-900 transition-colors border border-transparent hover:border-zinc-800"
           >
-            <ArrowLeft size={24} className="text-zinc-400" />
+            <ArrowLeft size={28} className="text-zinc-400" />
           </button>
           <div>
-            <h1 className="text-3xl font-medium" style={{ fontFamily: "'Crimson Pro', serif" }}>Create Identity</h1>
-            <p className="text-sm text-zinc-500 mt-1">Extract semantic features safely without retaining personal images.</p>
+            <h1 className="text-5xl md:text-6xl font-semibold tracking-tight" style={{ fontFamily: "'Crimson Pro', serif" }}>Create Identity</h1>
+            <p className="text-base text-zinc-400 mt-2 font-medium">Extract semantic features safely without retaining personal images.</p>
           </div>
         </div>
 
