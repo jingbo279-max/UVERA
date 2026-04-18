@@ -1,0 +1,260 @@
+{
+  "_meta": {
+    "wiki_page_id": "30dbdcea-5b36-80de-b681-c7c81a1b72b4",
+    "last_synced": "2026-03-21T23:46:41.849Z",
+    "total_files": 39,
+    "version": "2.0",
+    "quick_links_merged": true,
+    "preserved_block_ids": [],
+    "note": "Rebuilt 2026-03-02 for team development phase. Section pages pre-created via API."
+  },
+  "section_pages": {
+    "requirements": "316bdcea-5b36-81ec-a771-f753176d774e",
+    "brand": "316bdcea-5b36-81b5-ae3c-d84a2c9b5637",
+    "brand/identity": "316bdcea-5b36-8151-907a-ef0855d1c292",
+    "brand/voice": "316bdcea-5b36-8139-b4e1-e867337c46b4",
+    "brand/design-system": "316bdcea-5b36-8106-bcfc-d5a6820e185c",
+    "engineering": "316bdcea-5b36-8192-8f64-e4f4076ff2ec",
+    "engineering/deployment": "316bdcea-5b36-81b0-81c7-ef740636a072",
+    "meetings": "316bdcea-5b36-81c4-8d8d-ebd1930da4e0",
+    "research": "316bdcea-5b36-81e2-ad44-cd90210b9e15",
+    "decisions": "316bdcea-5b36-81ee-8f6e-d61123691b74",
+    "templates": "316bdcea-5b36-8153-8936-dd41fd14ff00"
+  },
+  "files": {
+    "03-Product/Requirements/SRS.md": {
+      "notion_page_id": "316bdcea-5b36-81a8-bf55-c5eb98d9862b",
+      "title": "SRS — 系统需求规格说明书",
+      "section": "requirements",
+      "last_synced": "2026-03-21T23:07:25.399Z"
+    },
+    "03-Product/Requirements/WBS.md": {
+      "notion_page_id": "316bdcea-5b36-811c-8a79-e00d3157cec5",
+      "title": "WBS — 工作分解结构",
+      "section": "requirements",
+      "last_synced": "2026-03-21T23:09:03.394Z"
+    },
+    "03-Product/Requirements/Milestones.md": {
+      "notion_page_id": "316bdcea-5b36-817c-a852-e78afbe13d9d",
+      "title": "Milestones — 16 周里程碑",
+      "section": "requirements",
+      "last_synced": "2026-03-21T23:10:54.542Z"
+    },
+    "04-Development/System-Arch-TODO.md": {
+      "notion_page_id": "316bdcea-5b36-81bf-b024-f85fc3e71daf",
+      "title": "Architecture — 系统架构 TODO",
+      "section": "engineering",
+      "last_synced": "2026-03-21T23:24:44.977Z"
+    },
+    "04-Development/docs/TECH-STACK.md": {
+      "notion_page_id": "316bdcea-5b36-8108-80e3-d5ec69216118",
+      "title": "Tech Stack — 技术栈",
+      "section": "engineering",
+      "last_synced": "2026-03-21T23:26:29.632Z"
+    },
+    "01-Brand/Brand-Terminology.md": {
+      "notion_page_id": "316bdcea-5b36-8136-bde9-eebc6ba091cf",
+      "title": "Brand Terminology — 术语表",
+      "section": "brand",
+      "last_synced": "2026-03-21T23:13:15.619Z"
+    },
+    "05-Research/Channel-Naming-Parallel.md": {
+      "notion_page_id": "316bdcea-5b36-8163-83cf-d3074a202818",
+      "title": "频道命名研究",
+      "section": "research",
+      "last_synced": "2026-03-21T23:36:58.118Z"
+    },
+    "Wiki-Home.md": {
+      "notion_page_id": "30dbdcea-5b36-80de-b681-c7c81a1b72b4",
+      "title": "longvv Wiki 首页",
+      "section": "__wiki_root__",
+      "last_synced": "2026-03-21T23:05:35.636Z"
+    },
+    "03-Product/Requirements/Feature-Backlog.md": {
+      "notion_page_id": "316bdcea-5b36-81b5-b949-e21b0ef7cb50",
+      "title": "Feature Backlog — 功能清单",
+      "section": "requirements",
+      "last_synced": "2026-03-21T23:12:37.943Z"
+    },
+    "01-Brand/Identity/Brand-Definition.md": {
+      "notion_page_id": "316bdcea-5b36-810e-b095-ef76c23ec2e5",
+      "title": "品牌定义",
+      "section": "brand/identity",
+      "last_synced": "2026-03-21T23:13:46.367Z"
+    },
+    "01-Brand/Identity/Brand-Story.md": {
+      "notion_page_id": "316bdcea-5b36-81bb-a05e-ec7f27d49b36",
+      "title": "品牌故事",
+      "section": "brand/identity",
+      "last_synced": "2026-03-21T23:14:16.014Z"
+    },
+    "01-Brand/Identity/Mission-Vision-Values.md": {
+      "notion_page_id": "316bdcea-5b36-813e-989b-f5fdaa05931d",
+      "title": "使命愿景价值观",
+      "section": "brand/identity",
+      "last_synced": "2026-03-21T23:14:52.194Z"
+    },
+    "01-Brand/Voice-Tone/Copywriting-Guide.md": {
+      "notion_page_id": "316bdcea-5b36-8105-912f-f9325386defe",
+      "title": "文案写作指南",
+      "section": "brand/voice",
+      "last_synced": "2026-03-21T23:15:43.375Z"
+    },
+    "01-Brand/Voice-Tone/Messaging-Framework.md": {
+      "notion_page_id": "316bdcea-5b36-817e-bd58-cbd8f4f0d918",
+      "title": "传播框架",
+      "section": "brand/voice",
+      "last_synced": "2026-03-21T23:16:26.791Z"
+    },
+    "01-Brand/Voice-Tone/Tone-Guidelines.md": {
+      "notion_page_id": "316bdcea-5b36-81c6-975b-cc5bd4cd5984",
+      "title": "调性指南",
+      "section": "brand/voice",
+      "last_synced": "2026-03-21T23:17:43.493Z"
+    },
+    "02-Design-System/Color-System.md": {
+      "notion_page_id": "316bdcea-5b36-815e-8b46-fa932c7c0459",
+      "title": "颜色系统",
+      "section": "brand/design-system",
+      "last_synced": "2026-03-21T23:18:29.589Z"
+    },
+    "02-Design-System/Typography.md": {
+      "notion_page_id": "316bdcea-5b36-811a-956f-e7b0ccd27478",
+      "title": "字体排印",
+      "section": "brand/design-system",
+      "last_synced": "2026-03-21T23:19:05.152Z"
+    },
+    "02-Design-System/Spacing-Grid.md": {
+      "notion_page_id": "316bdcea-5b36-810b-9f19-d7294bfa361e",
+      "title": "间距与网格",
+      "section": "brand/design-system",
+      "last_synced": "2026-03-21T23:19:48.751Z"
+    },
+    "02-Design-System/Design-Tokens.md": {
+      "notion_page_id": "316bdcea-5b36-8197-bcc7-c6864e1f0974",
+      "title": "设计 Token",
+      "section": "brand/design-system",
+      "last_synced": "2026-03-21T23:20:33.695Z"
+    },
+    "02-Design-System/Component-Library.md": {
+      "notion_page_id": "316bdcea-5b36-8152-9f1f-e85dd8564b1d",
+      "title": "组件库",
+      "section": "brand/design-system",
+      "last_synced": "2026-03-21T23:22:00.011Z"
+    },
+    "02-Design-System/Animation-Guidelines.md": {
+      "notion_page_id": "316bdcea-5b36-81ce-bd0f-d6bb08f54ca9",
+      "title": "动效指南",
+      "section": "brand/design-system",
+      "last_synced": "2026-03-21T23:22:42.063Z"
+    },
+    "04-Development/docs/NOTION-SYNC.md": {
+      "notion_page_id": "316bdcea-5b36-8199-96f9-f8fd01763358",
+      "title": "Notion 同步说明",
+      "section": "engineering",
+      "last_synced": "2026-03-21T23:27:32.917Z"
+    },
+    "04-Development/docs/COLOR-SYSTEM.md": {
+      "notion_page_id": "316bdcea-5b36-8133-9107-eac15be51893",
+      "title": "Color System — 颜色提取",
+      "section": "engineering",
+      "last_synced": "2026-03-21T23:28:39.991Z"
+    },
+    "04-Development/deploy/CHECKLIST.md": {
+      "notion_page_id": "316bdcea-5b36-81a1-9c9f-ea688f560c7c",
+      "title": "部署检查清单",
+      "section": "engineering/deployment",
+      "last_synced": "2026-03-21T23:30:44.589Z"
+    },
+    "04-Development/deploy/MANUAL_DEPLOY.md": {
+      "notion_page_id": "316bdcea-5b36-8138-b71a-f56a37dad64d",
+      "title": "手动部署指南",
+      "section": "engineering/deployment",
+      "last_synced": "2026-03-21T23:31:33.866Z"
+    },
+    "04-Development/deploy/QUICK_START.md": {
+      "notion_page_id": "316bdcea-5b36-81c9-ba80-da7e99229bc4",
+      "title": "快速开始",
+      "section": "engineering/deployment",
+      "last_synced": "2026-03-21T23:32:42.371Z"
+    },
+    "04-Development/deploy/README.md": {
+      "notion_page_id": "316bdcea-5b36-81a4-9f81-e116f36ac527",
+      "title": "部署文档总览",
+      "section": "engineering/deployment",
+      "last_synced": "2026-03-21T23:34:43.447Z"
+    },
+    "04-Development/docs/DEPLOYMENT.md": {
+      "notion_page_id": "316bdcea-5b36-81c9-8383-f39e6fbb3e4b",
+      "title": "部署配置指南",
+      "section": "engineering/deployment",
+      "last_synced": "2026-03-21T23:36:16.328Z"
+    },
+    "07-Decisions/2026-02-10-project-reorganization.md": {
+      "notion_page_id": "316bdcea-5b36-81de-a339-f3c933a6c946",
+      "title": "2026-02-10 项目重组",
+      "section": "decisions",
+      "last_synced": "2026-03-21T23:38:32.441Z"
+    },
+    "07-Decisions/Brand-Standard-V1.md": {
+      "notion_page_id": "316bdcea-5b36-8176-ae49-cc0f6a5454fd",
+      "title": "品牌标准 V1",
+      "section": "decisions",
+      "last_synced": "2026-03-21T23:39:29.722Z"
+    },
+    "00-Templates/Document-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81bf-8804-c0c49b2f474d",
+      "title": "通用文档模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:40:27.420Z"
+    },
+    "00-Templates/Component-Spec-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81be-976e-c9a588a0198a",
+      "title": "组件规格模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:40:48.183Z"
+    },
+    "00-Templates/Decision-Record-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81a0-aadf-ce322956a78b",
+      "title": "决策记录模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:42:11.347Z"
+    },
+    "00-Templates/Design-Token-Template.md": {
+      "notion_page_id": "316bdcea-5b36-813a-a991-d8d8648e944f",
+      "title": "设计 Token 模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:42:30.321Z"
+    },
+    "00-Templates/Feature-Request-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81bc-9233-f2a293990a02",
+      "title": "功能请求模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:42:49.871Z"
+    },
+    "00-Templates/Figma-Link-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81e2-a321-cfc73a4562dd",
+      "title": "Figma 链接模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:43:20.409Z"
+    },
+    "00-Templates/Meeting-Notes-Template.md": {
+      "notion_page_id": "316bdcea-5b36-8148-a1e6-cb60ced80168",
+      "title": "会议记录模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:44:24.230Z"
+    },
+    "00-Templates/PRD-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81f3-b138-ea84832eadc5",
+      "title": "PRD 模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:46:20.107Z"
+    },
+    "00-Templates/Weekly-Sync-Template.md": {
+      "notion_page_id": "316bdcea-5b36-81c7-9989-f8bd859d11cb",
+      "title": "周会同步模版",
+      "section": "templates",
+      "last_synced": "2026-03-21T23:46:41.448Z"
+    }
+  }
+}

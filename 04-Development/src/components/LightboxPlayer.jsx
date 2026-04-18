@@ -1,0 +1,515 @@
+import React, { useRef, useEffect, useState } from 'react';
+import {
+  Play, Pause, SkipForward, SkipBack,
+  SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
+  Monitor, SquaresFour,
+} from '@phosphor-icons/react';
+
+/* Shared style for glass control buttons */
+const ctrlBtn = {
+  width: '40px',
+  height: '40px',
+  borderRadius: '50%',
+  backgroundColor: 'rgba(255,255,255,0.10)',
+  border: 'none',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  transition: 'background 0.2s linear',
+  flexShrink: 0,
+};
+const hi  = (e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.28)'; };
+const lo  = (e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.10)'; };
+
+/*
+ * mediaStyle(arStr, fallback?)
+ * Returns CSS dimensions for a media element given its actual aspect ratio.
+ *
+ * Rules (per design spec):
+ *   landscape (W > H) — 16:9, 4:3 → width fills container
+ *   portrait  (W < H) — 9:16, 3:4 → height fills container (width follows AR)
+ *   square    (W = H) — 1:1        → height fills container (same as portrait)
+ *
+ * arStr:   "W/H" string e.g. "1920/1080", or null while media is loading.
+ * fallback: AR string used while arStr is null.
+ */
+const mediaStyle = (arStr, fallback) => {
+  const ar = arStr ?? fallback ?? null;
+  if (!ar) return { maxWidth: '100%', maxHeight: '100%' };
+  const [w, h] = ar.split('/').map(Number);
+  return w > h
+    ? { aspectRatio: ar, width: '100%',  maxHeight: '100%' }   // landscape → fills width
+    : { aspectRatio: ar, height: '100%'                    };   // portrait/square → fills height
+};
+
+export default function LightboxPlayer({
+  item,
+  onClose,
+  onPrev,
+  onNext,
+  isPlaying,
+  setIsPlaying,
+  isMuted,
+  setIsMuted,
+  isSmallScreen,
+  likedItems,
+  toggleLike,
+  onSwitchToGrid, /* () => void — switches to Grid View, navigates to item's channel */
+  onMakeYours,    /* () => void — navigates to Create Music page (Single only) */
+}) {
+  const videoRef = useRef(null);
+  const audioRef = useRef(null);
+
+  /* Runtime aspect ratios — detected from actual media pixels, not item.aspectRatio.
+     Both reset to null on item change so stale values never bleed through.           */
+  const [videoAR, setVideoAR] = useState(null);  // set by <video> onLoadedMetadata
+  const [coverAR, setCoverAR] = useState(null);  // set by <img>  onLoad
+
+  /* Playback state */
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration,    setDuration]    = useState(0);
+  const [volume,      setVolume]      = useState(0.8);
+
+  /* Bar refs for drag-to-seek / drag-to-volume */
+  const progressRef  = useRef(null);
+  const volumeBarRef = useRef(null);
+
+  /* Auto-play when item mounts; reset all transient playback state */
+  useEffect(() => {
+    setIsPlaying(true);
+    setVideoAR(null);
+    setCoverAR(null);
+    setCurrentTime(0);
+    setDuration(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id]);
+
+  /* Sync play / pause.
+     item?.id is included so that when the user navigates to a new track while
+     already playing, the effect re-fires on the freshly-mounted element.
+     Without it, setIsPlaying(true) is a no-op (value unchanged) and the new
+     element never receives .play().                                           */
+  useEffect(() => {
+    const el = videoRef.current || audioRef.current;
+    if (!el) return;
+    if (isPlaying) el.play().catch(() => {});
+    else           el.pause();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, item?.id]);
+
+  /* Sync volume + mute */
+  useEffect(() => {
+    const sync = (el) => { if (el) { el.volume = volume; el.muted = isMuted; } };
+    sync(videoRef.current);
+    sync(audioRef.current);
+  }, [volume, isMuted]);
+
+  /* Track playback time; also seeds volume/mute on freshly-mounted elements */
+  useEffect(() => {
+    const el = videoRef.current || audioRef.current;
+    if (!el) return;
+    el.volume = volume;
+    el.muted  = isMuted;
+    const onTime = () => setCurrentTime(el.currentTime);
+    const onMeta = () => setDuration(el.duration);
+    el.addEventListener('timeupdate',     onTime);
+    el.addEventListener('loadedmetadata', onMeta);
+    return () => {
+      el.removeEventListener('timeupdate',     onTime);
+      el.removeEventListener('loadedmetadata', onMeta);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id]);
+
+  /* Keyboard navigation: ← prev · → next · Space play/pause */
+  const onPrevRef = useRef(onPrev);
+  const onNextRef = useRef(onNext);
+  onPrevRef.current = onPrev;
+  onNextRef.current = onNext;
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft')  { e.preventDefault(); onPrevRef.current?.(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); onNextRef.current?.(); }
+      if (e.key === ' ')          { e.preventDefault(); setIsPlaying(p => !p);  }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Pause on unmount */
+  useEffect(() => () => {
+    videoRef.current?.pause();
+    audioRef.current?.pause();
+  }, []);
+
+  const isLiked = likedItems.has(item.id);
+
+  /* Format seconds → "M:SS" */
+  const fmt = (s) =>
+    !isFinite(s) || s < 0
+      ? '─:──'
+      : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+  /* Seek to a 0-1 fraction of total duration */
+  const seek = (pct) => {
+    if (!duration) return;
+    const t = pct * duration;
+    const el = videoRef.current || audioRef.current;
+    if (el) el.currentTime = t;
+    setCurrentTime(t);
+  };
+
+  /* Set volume (0-1); auto-unmutes above 0, auto-mutes at 0 */
+  const changeVolume = (pct) => {
+    setVolume(pct);
+    if (pct > 0 && isMuted) setIsMuted(false);
+    if (pct === 0)           setIsMuted(true);
+  };
+
+  /* Drag factory — fires cb(0..1) on mousedown then on every mousemove */
+  const makeDrag = (ref, cb) => (e) => {
+    e.preventDefault();
+    const pct = (ev) => {
+      const r = ref.current.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    };
+    cb(pct(e));
+    const mv = (ev) => cb(pct(ev));
+    const up = () => {
+      document.removeEventListener('mousemove', mv);
+      document.removeEventListener('mouseup',   up);
+    };
+    document.addEventListener('mousemove', mv);
+    document.addEventListener('mouseup',   up);
+  };
+
+  /* Derived display values */
+  const progress = duration ? Math.min(1, currentTime / duration) : 0;
+  const volPct   = isMuted ? 0 : volume;
+
+  /* Skip button style — dimmed + non-interactive when at boundary */
+  const skipBtn = (enabled) => ({
+    ...ctrlBtn,
+    opacity: enabled ? 1 : 0.3,
+    cursor:  enabled ? 'pointer' : 'default',
+  });
+
+  return (
+    <div className="flex flex-col h-full">
+
+      {/* ══════════════════════════════════════════
+          Media display area  (flex-1, fills space)
+          pt-4  → clears header's 88px blur zone
+          px-6/4 → same horizontal margin as controls
+         ══════════════════════════════════════════ */}
+      <div className={`flex-1 min-h-0 relative flex items-center justify-center overflow-hidden pt-4 ${isSmallScreen ? 'px-4' : 'px-6'}`}>
+
+        {/* Close button — top-4/left-6 mirrors container padding so it
+            sits flush with the media edge at sidebar-top height         */}
+        <button
+          onClick={onClose}
+          className="absolute z-20 w-10 h-10 rounded-full glass-icon-ghost flex items-center justify-center transition-all duration-200 cursor-pointer"
+          style={{ top: '80px', left: '24px' }}
+          title="Back"
+        >
+          <ArrowLeft size={20} className="text-label-secondary" />
+        </button>
+
+        {/* ── Media ── sizing via mediaStyle():
+            landscape (W>H)  16:9 / 4:3  → width  fills container
+            portrait  (W<H)  9:16 / 3:4  → height fills container
+            square    (W=H)  1:1          → height fills container
+            AR is measured from actual pixel dims, not item.aspectRatio
+            (which is the masonry card display crop, not the file's ratio). */}
+
+        {item.video ? (
+          /* ── Video (clip / MV / story / film / live / parallel) ──
+             Defaults to 16:9 wrapper while metadata is in flight;
+             snaps to true AR the moment the browser reads the header.  */
+          <div
+            className="rounded-2xl shadow-2xl overflow-hidden flex-shrink-0"
+            style={mediaStyle(videoAR, '16/9')}
+          >
+            <video
+              ref={videoRef}
+              src={item.video}
+              loop
+              playsInline
+              muted={isMuted}
+              style={{ width: '100%', height: '100%', display: 'block' }}
+              onLoadedMetadata={(e) => {
+                const { videoWidth: w, videoHeight: h } = e.target;
+                if (w && h) setVideoAR(`${w}/${h}`);
+              }}
+            />
+          </div>
+
+        ) : item.audio ? (
+          /* ── Audio-only: hidden player + cover art ──
+             Cover uses mediaStyle() — same landscape/portrait/square rules
+             as video; AR detected from natural pixel dims via onLoad.     */
+          <>
+            <audio ref={audioRef} src={item.audio} loop muted={isMuted} />
+            {item.cover ? (
+              <img
+                src={item.cover}
+                alt={item.title}
+                className="rounded-2xl shadow-2xl flex-shrink-0"
+                style={mediaStyle(coverAR)}
+                onLoad={(e) => {
+                  const { naturalWidth: w, naturalHeight: h } = e.target;
+                  if (w && h) setCoverAR(`${w}/${h}`);
+                }}
+              />
+            ) : (
+              /* Fallback: no cover art */
+              <div
+                className={`rounded-2xl shadow-2xl bg-gradient-to-br ${item.color} flex-shrink-0`}
+                style={{ width: isSmallScreen ? '200px' : '280px', height: isSmallScreen ? '200px' : '280px' }}
+              />
+            )}
+          </>
+
+        ) : item.cover ? (
+          /* ── Image only (no audio, no video) — same mediaStyle rules ── */
+          <img
+            src={item.cover}
+            alt={item.title}
+            className="rounded-2xl shadow-2xl flex-shrink-0"
+            style={mediaStyle(coverAR)}
+            onLoad={(e) => {
+              const { naturalWidth: w, naturalHeight: h } = e.target;
+              if (w && h) setCoverAR(`${w}/${h}`);
+            }}
+          />
+
+        ) : (
+          /* ── Colour gradient fallback ── */
+          <div
+            className={`rounded-2xl shadow-2xl bg-gradient-to-br ${item.color} flex-shrink-0`}
+            style={{ width: isSmallScreen ? '200px' : '280px', height: isSmallScreen ? '200px' : '280px' }}
+          />
+        )}
+      </div>
+
+      {/* ══════════════════════════════════════════
+          Embedded Remote controls  (fixed height)
+         ══════════════════════════════════════════ */}
+      <div className={`flex-shrink-0 ${isSmallScreen ? 'px-4 pb-4 pt-2' : 'px-6 pb-6 pt-2'}`}>
+        <div
+          className={`glass-overlay ${
+            isSmallScreen ? 'rounded-2xl' : 'rounded-3xl'
+          } shadow-2xl overflow-hidden`}
+        >
+          <div className={isSmallScreen ? 'px-4 py-3' : 'px-6 py-4'}>
+
+            {/* Row 1 — Now Playing */}
+            <div className={`flex items-center justify-between ${isSmallScreen ? 'mb-3' : 'mb-4'}`}>
+              {/* Thumbnail + track info */}
+              <div className={`flex items-center ${isSmallScreen ? 'gap-3' : 'gap-4'} min-w-0 flex-1`}>
+                {item.cover ? (
+                  <img
+                    src={item.cover}
+                    alt={item.title}
+                    className={`${isSmallScreen ? 'w-10 h-10' : 'w-12 h-12'} rounded-xl object-cover flex-shrink-0 shadow-lg`}
+                  />
+                ) : (
+                  <div
+                    className={`${isSmallScreen ? 'w-10 h-10' : 'w-12 h-12'} rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex-shrink-0 shadow-lg`}
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <h4
+                    className="font-semibold text-white text-sm truncate"
+                    style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+                  >
+                    {item.title}
+                  </h4>
+                  <p className="text-xs text-white/60 truncate">{item.artist}</p>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className={`flex items-center gap-2 flex-shrink-0 ${isSmallScreen ? 'ml-2' : 'ml-4'}`}>
+                {/* CTA — Make Yours (Single only) */}
+                {item.type === 'single' && (
+                  <button
+                    onClick={() => onMakeYours?.()}
+                    className="px-3 h-8 rounded-full bg-white/90 hover:bg-white text-stone-800 text-xs font-semibold transition-all duration-200 cursor-pointer flex-shrink-0 whitespace-nowrap shadow-sm"
+                  >
+                    Make Yours
+                  </button>
+                )}
+                <button
+                  onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
+                  className="w-9 h-9 rounded-full glass-icon-muted flex items-center justify-center transition-all duration-300 cursor-pointer"
+                >
+                  <Heart
+                    size={16}
+                    weight={isLiked ? 'fill' : 'regular'}
+                    className={`transition-transform ${
+                      isLiked ? 'text-red-400 scale-110' : 'text-white'
+                    }`}
+                  />
+                </button>
+                {!isSmallScreen && (
+                  <>
+                    <button className="w-9 h-9 rounded-full glass-icon-muted flex items-center justify-center transition-all duration-300 cursor-pointer">
+                      <ShareNetwork size={16} className="text-white" />
+                    </button>
+                    <button className="w-9 h-9 rounded-full glass-icon-muted flex items-center justify-center transition-all duration-300 cursor-pointer">
+                      <DotsThreeVertical size={16} className="text-white" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2 — Progress bar */}
+            <div className={isSmallScreen ? 'mb-3' : 'mb-4'}>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-white/50 font-medium tabular-nums flex-shrink-0 w-8 text-right">
+                  {fmt(currentTime)}
+                </span>
+                <div
+                  ref={progressRef}
+                  className="flex-1 h-1 bg-white/10 rounded-full relative cursor-pointer group"
+                  onMouseDown={makeDrag(progressRef, seek)}
+                >
+                  {/* Filled track */}
+                  <div
+                    className="h-full bg-white/80 group-hover:bg-white rounded-full transition-colors pointer-events-none"
+                    style={{ width: `${progress * 100}%` }}
+                  />
+                  {/* Scrub thumb */}
+                  <div
+                    className="absolute top-1/2 w-3 h-3 bg-white rounded-full shadow-lg pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                    style={{ left: `${progress * 100}%`, transform: 'translate(-50%, -50%)' }}
+                  />
+                </div>
+                <span className="text-xs text-white/50 font-medium tabular-nums flex-shrink-0 w-8">
+                  {fmt(duration)}
+                </span>
+              </div>
+            </div>
+
+            {/* Row 3 — Playback controls */}
+            <div className="flex items-center justify-between">
+
+              {/* Volume */}
+              <div className="flex items-center gap-3 flex-shrink-0">
+                <button
+                  onClick={() => setIsMuted(!isMuted)}
+                  style={ctrlBtn}
+                  onMouseEnter={hi}
+                  onMouseLeave={lo}
+                >
+                  {isMuted
+                    ? <SpeakerSlash size={20} className="text-white" />
+                    : <SpeakerHigh  size={20} className="text-white" />}
+                </button>
+                {!isSmallScreen && (
+                  <div
+                    ref={volumeBarRef}
+                    className="w-20 h-1 bg-white/10 rounded-full relative cursor-pointer group"
+                    onMouseDown={makeDrag(volumeBarRef, changeVolume)}
+                  >
+                    {/* Filled track */}
+                    <div
+                      className="h-full bg-white/60 group-hover:bg-white/80 rounded-full transition-colors pointer-events-none"
+                      style={{ width: `${volPct * 100}%` }}
+                    />
+                    {/* Scrub thumb */}
+                    <div
+                      className="absolute top-1/2 w-3 h-3 bg-white rounded-full shadow-lg pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                      style={{ left: `${volPct * 100}%`, transform: 'translate(-50%, -50%)' }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Skip / Play / Skip */}
+              <div className="flex items-center gap-3">
+                <button
+                  style={skipBtn(!!onPrev)}
+                  onMouseEnter={onPrev ? hi : undefined}
+                  onMouseLeave={onPrev ? lo : undefined}
+                  onClick={onPrev || undefined}
+                >
+                  <SkipBack size={20} weight="fill" className="text-white" />
+                </button>
+                <button
+                  onClick={() => setIsPlaying(!isPlaying)}
+                  style={ctrlBtn}
+                  onMouseEnter={hi}
+                  onMouseLeave={lo}
+                >
+                  {isPlaying
+                    ? <Pause size={20} weight="fill" className="text-white" />
+                    : <Play  size={20} weight="fill" className="text-white ml-0.5" />}
+                </button>
+                <button
+                  style={skipBtn(!!onNext)}
+                  onMouseEnter={onNext ? hi : undefined}
+                  onMouseLeave={onNext ? lo : undefined}
+                  onClick={onNext || undefined}
+                >
+                  <SkipForward size={20} weight="fill" className="text-white" />
+                </button>
+              </div>
+
+              {/* Right section: View Toggle (视图切换) + Playlist */}
+              <div className={`${isSmallScreen ? 'w-10' : 'w-[120px]'} flex-shrink-0 flex items-center justify-end gap-2`}>
+                {/* Horizontal segmented View Toggle
+                    Left  = Grid View   (click to switch)
+                    Right = Lightbox View (current, active/highlighted) */}
+                <div
+                  className="flex items-center gap-0.5 p-1 rounded-lg"
+                  style={{ background: 'rgba(255,255,255,0.08)' }}
+                >
+                  {/* Grid View — click to switch */}
+                  <button
+                    title="Grid View"
+                    onClick={onSwitchToGrid}
+                    style={{
+                      ...ctrlBtn,
+                      width: '30px', height: '30px',
+                      backgroundColor: 'transparent',
+                      borderRadius: '6px',
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.12)'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  >
+                    <SquaresFour size={16} className="text-white/50" />
+                  </button>
+                  {/* Lightbox View — active (current mode) */}
+                  <button
+                    title="Lightbox View"
+                    style={{
+                      ...ctrlBtn,
+                      width: '30px', height: '30px',
+                      backgroundColor: 'rgba(255,255,255,0.20)',
+                      borderRadius: '6px',
+                    }}
+                  >
+                    <Monitor size={16} className="text-white" />
+                  </button>
+                </div>
+                {!isSmallScreen && (
+                  <button style={ctrlBtn} onMouseEnter={hi} onMouseLeave={lo} title="播放列表">
+                    <Queue size={20} className="text-white" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

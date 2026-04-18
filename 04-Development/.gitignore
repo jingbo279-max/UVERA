@@ -1,0 +1,17 @@
+.vercel
+dist/
+node_modules/
+.env
+.env.local
+.env*.local
+.claude/
+
+# SSL certs
+cert.pem
+key.pem
+mutao.xyz.*
+u.mutao.xyz.*
+
+# Media (managed separately)
+public/assets/media/
+public/assets/covers/

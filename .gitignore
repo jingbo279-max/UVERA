@@ -1,0 +1,41 @@
+# ── Sensitive / Secrets ────────────────────────────────────────────────────
+CLAUDE.md
+.mcp.json
+.claude/
+04-Development/cert.pem
+04-Development/key.pem
+04-Development/mutao.xyz.*
+04-Development/u.mutao.xyz.*
+04-Development/.env
+04-Development/.env.local
+04-Development/.env*.local
+
+# ── Media files (push separately / serve from CDN) ─────────────────────────
+04-Development/public/assets/media/
+# Cover images — large JPGs
+04-Development/public/assets/covers/
+
+# ── Node.js ────────────────────────────────────────────────────────────────
+04-Development/node_modules/
+04-Development/dist/
+04-Development/.claude/
+
+# ── Google Drive sync artifacts ────────────────────────────────────────────
+.tmp.driveupload
+.tmp.drivedownload
+~$*
+Icon?
+
+# ── macOS ──────────────────────────────────────────────────────────────────
+.DS_Store
+**/.DS_Store
+*.DS_Store
+._*
+
+# ── IDE ────────────────────────────────────────────────────────────────────
+.vscode/settings.json
+*.code-workspace
+
+# ── Misc ───────────────────────────────────────────────────────────────────
+*.log
+*.tmp

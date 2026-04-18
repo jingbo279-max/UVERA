@@ -1,0 +1,262 @@
+import React, { useState } from 'react';
+import { SquaresFour, CardsThree, MagicWand, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
+import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
+
+/* Figma Separators/Separator (node 139:23903) — visionOS two-layer blend divider.
+ * Layer 1: white 7% lighten · Layer 2: #5E5E5E 15% color-dodge.
+ * mx prop controls horizontal inset (default 20px to match pill padding). */
+function Separator({ mx = 20 }) {
+  return (
+    <div className="relative h-px overflow-hidden my-1" style={{ marginLeft: mx, marginRight: mx }}>
+      <div className="absolute inset-0 bg-white/[0.07] mix-blend-lighten" />
+      <div className="absolute inset-0 bg-[rgba(94,94,94,0.15)] mix-blend-color-dodge" />
+    </div>
+  );
+}
+
+/* New IA (2026-04-17) — functional navigation (3 items)
+ * Per docs/longvv-IA-v2.md §2 and sidebar-refactor-for-claudecode_4.17.md §1 */
+const navItems = [
+  { id: 'explore', icon: SquaresFour, label: 'Explore', activeText: 'text-label'  },
+  { id: 'library', icon: CardsThree,  label: 'Library', activeText: 'text-label'  },
+  { id: 'create',  icon: MagicWand,   label: 'Create',  activeText: 'text-label'  },
+];
+
+/* Profile Popover menu — Sign Out is rendered separately as a pill at bottom-right */
+const userMenuItems = [
+  { Icon: Wallet,     label: 'Wallet & Credits', id: 'wallet'      },
+  { Icon: GearSix,    label: 'Account Settings', id: 'settings'    },
+  { Icon: Palette,    label: 'Preferences',      id: 'preferences' },
+  { type: 'divider' },
+  { Icon: Question,   label: 'Help',             id: 'help'        },
+  { Icon: FileText,   label: 'Terms & Legal',    id: 'legal'       },
+];
+
+/* Pill base — rounded-[34px] per Figma Tab Bar spec
+ * Uses `liquid-glass` (default, more opaque) instead of `liquid-glass-clear`
+ * so the glass provides consistent contrast for theme-aware text colors
+ * regardless of whether the background behind is dark or light. */
+const PILL = 'fixed left-3 z-[60] liquid-glass rounded-[34px] transition-all duration-500 ease-in-out';
+
+/*
+ * visionOS glass overlay for tab buttons (selected / hover).
+ * Light mode: subtle darkening (black 4%)
+ * Dark mode:  white 7% + gray 18% color-dodge (Figma spec)
+ */
+function GlassOverlay({ visible }) {
+  return (
+    <div aria-hidden="true" className="absolute inset-0 pointer-events-none rounded-full">
+      {/* Base glass — visible when active or on hover */}
+      <div className={`absolute inset-0 rounded-full transition-opacity duration-200 ${
+        visible ? 'opacity-100' : 'opacity-0 group-hover/btn:opacity-100'
+      }`}>
+        {/* Light mode — subtle darkening */}
+        <div className="absolute bg-black/[0.04] dark:bg-transparent inset-0 rounded-full" />
+        {/* Dark mode — visionOS specular highlight */}
+        <div className="absolute bg-transparent dark:bg-white/[0.07] inset-0 rounded-full" />
+        <div className="absolute bg-transparent dark:bg-[rgba(94,94,94,0.18)] inset-0 dark:mix-blend-color-dodge rounded-full" />
+      </div>
+
+      {/* Hover glow — visionOS radial gradient from bottom center, Figma spec */}
+      <div className="absolute inset-0 rounded-full opacity-0 group-hover/btn:opacity-100 transition-opacity duration-200 overflow-hidden">
+        {/* Radial 1: FFFFFF 6% → 0%, ellipse 100%×50% at bottom center */}
+        <div className="absolute inset-0 rounded-full"
+          style={{ background: 'radial-gradient(ellipse 100% 50% at 50% 100%, rgba(255,255,255,0.06) 0%, transparent 100%)' }} />
+        {/* Radial 2: 5E5E5E 16% → 0%, same shape, color-dodge */}
+        <div className="absolute inset-0 rounded-full mix-blend-color-dodge"
+          style={{ background: 'radial-gradient(ellipse 100% 50% at 50% 100%, rgba(94,94,94,0.16) 0%, transparent 100%)' }} />
+      </div>
+    </div>
+  );
+}
+
+export default function Sidebar({ sidebar, activeSection, setActiveSection, overDarkBg = false }) {
+  /* Profile pill — pure hover-driven expand (matches nav pill pattern above).
+   * Earlier click-to-expand state caused a layout bug: hover ended → pill
+   * width collapsed to 68px via CSS, but content stayed expanded because
+   * userMenuExpanded was still true → menu text squished on top of avatar.
+   * Pure hover keeps width + content in lockstep.                           */
+  const [bouncingId, setBouncingId] = useState(null);
+
+  const isOverlay = sidebar.mode === SIDEBAR_MODE.OVERLAY;
+
+  /* Adaptive inactive text: when over dark bg in light mode, use light text */
+  const inactiveText = overDarkBg
+    ? 'text-white/50 hover:text-white/80'
+    : 'text-label-secondary hover:text-label';
+
+  /* Slide-in/out for mobile overlay mode */
+  const slideCls = isOverlay
+    ? (sidebar.isOpen ? 'translate-x-0' : '-translate-x-[calc(100%+12px)]')
+    : 'translate-x-0';
+
+  return (
+    <>
+      {/* Overlay backdrop (mobile) */}
+      {isOverlay && sidebar.isOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"
+          onClick={sidebar.close}
+          aria-label="Close sidebar"
+        />
+      )}
+
+      {/* ── Nav pill — Collapsed 68px, Expanded on hover ─────────── */}
+      {/* p-3 (12px) + 44px button = 68px collapsed width */}
+      <aside className={`${PILL} group top-1/2 -translate-y-1/2 w-[68px] hover:w-48 ${slideCls}`}>
+        <nav className="flex flex-col gap-3 p-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveSection(item.id)}
+                onMouseEnter={() => setBouncingId(item.id)}
+                className={`group/btn relative flex items-center transition-all duration-500 overflow-hidden cursor-pointer h-11 w-full rounded-full ${
+                  isActive ? item.activeText : inactiveText
+                }`}
+              >
+                <GlassOverlay visible={isActive} />
+
+                {/* Icon zone — 44×44px */}
+                <span
+                  className={`absolute left-0 top-0 bottom-0 w-11 flex items-center justify-center flex-shrink-0 [&>svg]:block ${bouncingId === item.id ? 'animate-nav-spring' : ''}`}
+                  style={bouncingId !== item.id ? { transform: isActive ? 'scale(1.1)' : 'scale(1)', transition: 'transform 0.3s ease' } : {}}
+                  onAnimationEnd={() => setBouncingId(null)}
+                >
+                  <Icon
+                    size={20}
+                    weight={isActive ? 'fill' : 'regular'}
+                    className="transition-colors duration-300"
+                  />
+                </span>
+
+                {/* Label — text-[19px] per Figma, pr-7 (28px) matches Figma pr-[28px] */}
+                <span className="font-medium text-[19px] leading-6 whitespace-nowrap overflow-hidden text-ellipsis pl-11 pr-7 opacity-0 group-hover:opacity-100 transition-opacity duration-200 delay-150">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* ── Profile pill — collapsed 68px, expands to 280px on hover ───── */}
+      <div className={`${PILL} group bottom-4 overflow-hidden w-[68px] hover:w-[280px] ${slideCls}`}>
+
+        {/* Expandable user info + menu — opens/closes with pill hover */}
+        <div className="transition-all duration-300 ease-in-out overflow-hidden max-h-0 opacity-0 group-hover:max-h-[520px] group-hover:opacity-100">
+          {/* ── User identity block ── */}
+          <div className="pt-3 px-3">
+            {/* Avatar + name row */}
+            <div className="flex items-center gap-3 px-2 py-2">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
+                <UserCircle size={22} weight="fill" className="text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
+                  Sun Jingbo
+                </p>
+                <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
+                  @leonsuen
+                </p>
+              </div>
+            </div>
+
+            {/* Token + Pro Plan — combined pill row */}
+            <button
+              onClick={() => setActiveSection('token-detail')}
+              className="w-full flex items-center justify-between px-3 py-[9px] rounded-full cursor-pointer transition-opacity duration-200 hover:opacity-80"
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                border: '1px solid rgba(255,255,255,0.18)',
+              }}
+            >
+              <span className="flex items-center gap-[6px]">
+                <SparkleToken size={15} weight="fill" style={{ color: 'rgb(99,102,241)' }} />
+                <span className="text-[14px] font-semibold text-label whitespace-nowrap">2,450 Token</span>
+              </span>
+              <span
+                className="text-[12px] font-semibold text-white whitespace-nowrap rounded-full px-3 py-[3px]"
+                style={{ background: 'rgb(99,102,241)' }}
+              >
+                Pro Plan
+              </span>
+            </button>
+          </div>
+
+          {/* ── Menu items ── */}
+          <div className="pt-1 flex flex-col gap-0 px-3">
+            {userMenuItems.map((mi, idx) => {
+              if (mi.type === 'divider') {
+                return <Separator key={`div-${idx}`} mx={8} />;
+              }
+              const { Icon, label, id } = mi;
+              const isActive = id && activeSection === id;
+              return (
+                <button
+                  key={label}
+                  onClick={() => { if (id) setActiveSection(id); }}
+                  className={`group/btn relative flex items-center rounded-full transition-all duration-300 overflow-hidden cursor-pointer h-11 w-full ${
+                    isActive ? 'text-accent' : inactiveText
+                  }`}
+                >
+                  <GlassOverlay visible={isActive} />
+                  <span className="absolute left-0 top-0 bottom-0 w-11 flex items-center justify-center">
+                    <Icon className={`w-5 h-5 transition-all duration-300 ${isActive ? 'scale-110' : ''}`} />
+                  </span>
+                  <span className="font-medium text-[15px] leading-5 pl-11 pr-4 whitespace-nowrap overflow-hidden text-ellipsis">
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+
+          </div>
+
+          {/* Sign Out — own row at very bottom of expandable section.
+           * Sits inside the pill with px-3 pb-3 = same as pill's rounding
+           * inset (34px outer − 12px pad = 22px inner radius = perfect corner).
+           * Default: transparent bg (content-only). Hover: bg fades in.      */}
+          <Separator mx={20} />
+          <div className="px-3 pb-3 pt-[6px] flex justify-end">
+            <button
+              onClick={() => setActiveSection('logout')}
+              className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
+              style={{
+                background: 'transparent',
+                border: '1px solid transparent',
+                borderRadius: '22px',
+                transition: 'background 0.2s ease, border-color 0.2s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.14)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.borderColor = 'transparent';
+              }}
+            >
+              <SignOut size={15} className="text-label-secondary" />
+              <span className="text-[13px] font-medium text-label-secondary whitespace-nowrap">Sign Out</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Profile avatar — collapsed-only anchor.
+         * Collapses to zero height when the pill is expanded so Sign Out
+         * sits flush at the pill's bottom edge with no dead space.        */}
+        <div className="overflow-hidden transition-all duration-300 ease-in-out max-h-[68px] group-hover:max-h-0">
+          <div className="p-3">
+            <div className="w-11 h-11 flex items-center justify-center">
+              <UserCircle size={24} weight="regular" className="text-indigo-600" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

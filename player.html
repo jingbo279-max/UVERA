@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>longvv — Now Playing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:           #0a0a0c;
+  --surface:      #111114;
+  --surface-hi:   #18181c;
+  --border:       rgba(255,255,255,0.055);
+  --border-hi:    rgba(255,255,255,0.10);
+  --text-1:       #ede8df;
+  --text-2:       #7a7468;
+  --text-3:       #3e3b35;
+  --accent:       #c8892a;
+  --accent-soft:  rgba(200,137,42,0.12);
+  --accent-glow:  rgba(200,137,42,0.06);
+  --vinyl-bg:     #141416;
+  --vinyl-groove: #0d0d0f;
+  --vinyl-ridge:  #1d1d20;
+  --vinyl-shine:  rgba(255,255,255,0.025);
+  --radius:       4px;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg);
+  color: var(--text-1);
+  font-family: 'JetBrains Mono', monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Grain overlay ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  background-size: 300px;
+  pointer-events: none;
+  z-index: 9999;
+  mix-blend-mode: overlay;
+}
+
+/* ── Ambient glow behind record ── */
+.glow-orb {
+  position: fixed;
+  width: 520px; height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 65%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: glowPulse 5s ease-in-out infinite alternate;
+}
+@keyframes glowPulse {
+  from { opacity: 0.7; transform: translate(-50%, -50%) scale(0.96); }
+  to   { opacity: 1.0; transform: translate(-50%, -50%) scale(1.04); }
+}
+
+/* ── Player shell ── */
+.player {
+  position: relative; z-index: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  width: 800px;
+  max-width: 96vw;
+  box-shadow:
+    0 2px 0 rgba(255,255,255,0.04) inset,
+    0 40px 120px rgba(0,0,0,0.8),
+    0 0 0 1px rgba(0,0,0,0.5);
+  display: grid;
+  grid-template-rows: auto auto;
+  overflow: hidden;
+  animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(30px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0)   scale(1); }
+}
+
+/* ── Top half: vinyl + info ── */
+.top-section {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 300px;
+}
+
+/* ── Vinyl side ── */
+.vinyl-side {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* subtle radial vignette */
+.vinyl-side::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,0.4) 100%);
+  pointer-events: none;
+}
+
+.vinyl-outer {
+  position: relative;
+  width: 188px; height: 188px;
+}
+
+/* shadow beneath the record */
+.vinyl-shadow {
+  position: absolute;
+  bottom: -18px; left: 50%;
+  transform: translateX(-50%);
+  width: 160px; height: 18px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.7) 0%, transparent 70%);
+}
+
+.vinyl-disc {
+  width: 188px; height: 188px;
+  border-radius: 50%;
+  position: relative;
+  /* The record groove pattern */
+  background:
+    /* Center spindle hole */
+    radial-gradient(circle at 50% 50%, #08080a 0%, #08080a 3.5%, transparent 3.6%),
+    /* Label circle */
+    radial-gradient(circle at 50% 50%, #1f1508 0%, #2c1e0b 17%, transparent 17.1%),
+    /* Vinyl grooves: alternating dark/slightly lighter rings */
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      var(--vinyl-groove)  0px,
+      var(--vinyl-groove)  1.2px,
+      var(--vinyl-ridge)   1.2px,
+      var(--vinyl-ridge)   2.8px,
+      var(--vinyl-bg)      2.8px,
+      var(--vinyl-bg)      3.4px
+    );
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,0.03),
+    0 0 0 2px rgba(0,0,0,0.5),
+    0 16px 48px rgba(0,0,0,0.85),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+  animation: spin 5s linear infinite;
+  animation-play-state: running;
+  transform-origin: center;
+}
+
+/* Vinyl highlight gloss */
+.vinyl-disc::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.05) 0%,
+    transparent 40%,
+    rgba(255,255,255,0.02) 60%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.vinyl-disc.paused { animation-play-state: paused; }
+
+/* Label in the center of the vinyl */
+.vinyl-label {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #1c1005 0%, #2e1e08 55%, #1c1208 100%);
+  border: 1px solid rgba(200,137,42,0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  z-index: 2;
+  pointer-events: none;
+  /* counter-rotate so label stays upright while disc spins */
+  animation: counterSpin 5s linear infinite;
+  animation-play-state: running;
+}
+.vinyl-label.paused { animation-play-state: paused; }
+
+@keyframes counterSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(-360deg); }
+}
+
+.label-name {
+  font-size: 7px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 400;
+  line-height: 1;
+}
+.label-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.65;
+}
+
+/* ── Info side ── */
+.info-side {
+  padding: 32px 32px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  justify-content: space-between;
+}
+
+.track-header {
+  animation: slideIn 0.6s 0.25s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.track-meta {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.track-meta::before {
+  content: '';
+  display: inline-block;
+  width: 16px; height: 1px;
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+.track-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 46px;
+  font-weight: 300;
+  font-style: italic;
+  line-height: 1.0;
+  color: var(--text-1);
+  letter-spacing: -0.02em;
+  margin-bottom: 7px;
+  transition: opacity 0.3s ease;
+}
+
+.track-artist {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+
+/* ── EQ bars ── */
+.eq-wrap {
+  animation: slideIn 0.6s 0.38s cubic-bezier(0.16,1,0.3,1) both;
+}
+.eq-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 32px;
+}
+.eq-bar {
+  flex: 1;
+  border-radius: 1px 1px 0 0;
+  background: var(--accent);
+  opacity: 0.55;
+  transform-origin: bottom;
+  animation: eqPulse var(--d, 0.55s) ease-in-out infinite alternate;
+  animation-delay: var(--delay, 0s);
+}
+
+/* individual bar heights & timing */
+.eq-bar:nth-child(1)  { height: 28%; --d: 0.52s; --delay: 0.00s; }
+.eq-bar:nth-child(2)  { height: 62%; --d: 0.61s; --delay: 0.07s; }
+.eq-bar:nth-child(3)  { height: 82%; --d: 0.44s; --delay: 0.13s; }
+.eq-bar:nth-child(4)  { height: 45%; --d: 0.58s; --delay: 0.04s; }
+.eq-bar:nth-child(5)  { height: 94%; --d: 0.49s; --delay: 0.18s; }
+.eq-bar:nth-child(6)  { height: 52%; --d: 0.66s; --delay: 0.09s; }
+.eq-bar:nth-child(7)  { height: 72%; --d: 0.41s; --delay: 0.15s; }
+.eq-bar:nth-child(8)  { height: 38%; --d: 0.55s; --delay: 0.22s; }
+.eq-bar:nth-child(9)  { height: 88%; --d: 0.63s; --delay: 0.06s; }
+.eq-bar:nth-child(10) { height: 60%; --d: 0.47s; --delay: 0.19s; }
+.eq-bar:nth-child(11) { height: 33%; --d: 0.57s; --delay: 0.11s; }
+.eq-bar:nth-child(12) { height: 76%; --d: 0.43s; --delay: 0.24s; }
+.eq-bar:nth-child(13) { height: 50%; --d: 0.68s; --delay: 0.02s; }
+.eq-bar:nth-child(14) { height: 90%; --d: 0.51s; --delay: 0.16s; }
+.eq-bar:nth-child(15) { height: 40%; --d: 0.46s; --delay: 0.21s; }
+.eq-bar:nth-child(16) { height: 66%; --d: 0.60s; --delay: 0.08s; }
+.eq-bar:nth-child(17) { height: 56%; --d: 0.54s; --delay: 0.14s; }
+.eq-bar:nth-child(18) { height: 84%; --d: 0.39s; --delay: 0.20s; }
+.eq-bar:nth-child(19) { height: 44%; --d: 0.65s; --delay: 0.05s; }
+.eq-bar:nth-child(20) { height: 70%; --d: 0.48s; --delay: 0.17s; }
+.eq-bar:nth-child(21) { height: 30%; --d: 0.53s; --delay: 0.23s; }
+.eq-bar:nth-child(22) { height: 78%; --d: 0.42s; --delay: 0.10s; }
+
+@keyframes eqPulse {
+  from { transform: scaleY(0.15); }
+  to   { transform: scaleY(1); }
+}
+.eq-bars.paused .eq-bar { animation-play-state: paused; }
+
+/* ── Progress ── */
+.progress-wrap {
+  animation: slideIn 0.6s 0.48s cubic-bezier(0.16,1,0.3,1) both;
+}
+.time-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--text-2);
+  margin-bottom: 7px;
+}
+.progress-rail {
+  height: 2px;
+  background: var(--border-hi);
+  border-radius: 2px;
+  cursor: pointer;
+  position: relative;
+}
+.progress-rail:hover { height: 3px; }
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(to right, var(--accent), #e8a93c);
+  border-radius: 2px;
+  width: 34%;
+  transition: width 0.25s linear;
+  position: relative;
+}
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  right: -5px; top: 50%;
+  transform: translateY(-50%) scale(0);
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(200,137,42,0.5);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.progress-rail:hover .progress-fill::after { transform: translateY(-50%) scale(1); }
+
+/* ── Controls ── */
+.controls-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: slideIn 0.6s 0.56s cubic-bezier(0.16,1,0.3,1) both;
+}
+
+.ctrl {
+  background: none;
+  border: none;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 7px;
+  border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  transition: color 0.18s, background 0.18s, transform 0.15s;
+  line-height: 0;
+}
+.ctrl:hover {
+  color: var(--text-1);
+  background: var(--surface-hi);
+  transform: scale(1.08);
+}
+.ctrl.active { color: var(--accent); }
+
+.ctrl-play {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(200,137,42,0.45) !important;
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  margin: 0 4px;
+}
+.ctrl-play:hover {
+  background: rgba(200,137,42,0.22) !important;
+  box-shadow: 0 0 24px rgba(200,137,42,0.18);
+  transform: scale(1.07) !important;
+}
+
+.volume-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+.vol-icon { color: var(--text-2); flex-shrink: 0; }
+.vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 68px;
+  height: 2px;
+  background: linear-gradient(to right, var(--accent) 70%, var(--border-hi) 70%);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+.vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 0; height: 0;
+}
+
+/* ── Track list ── */
+.tracklist {
+  border-top: 1px solid var(--border);
+  animation: slideIn 0.6s 0.68s cubic-bezier(0.16,1,0.3,1) both;
+}
+
+.tracklist-header {
+  display: grid;
+  grid-template-columns: 36px 1fr 100px 52px;
+  padding: 8px 20px;
+  font-size: 8px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 100px 52px;
+  align-items: center;
+  padding: 11px 20px;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+  position: relative;
+}
+.track-row::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.track-row:hover { background: rgba(255,255,255,0.02); border-bottom-color: var(--border); }
+.track-row:hover::before { opacity: 0.5; }
+.track-row.active { background: var(--accent-soft); border-bottom-color: rgba(200,137,42,0.12); }
+.track-row.active::before { opacity: 1; }
+
+.t-num {
+  font-size: 10px;
+  color: var(--text-2);
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+.track-row.active .t-num { color: var(--accent); }
+
+.t-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--text-1);
+  letter-spacing: 0.01em;
+  transition: color 0.15s;
+}
+.track-row.active .t-title {
+  font-style: italic;
+  color: var(--accent);
+}
+.track-row:hover .t-title { color: var(--text-1); }
+
+.t-album {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.t-dur {
+  font-size: 10px;
+  color: var(--text-2);
+  letter-spacing: 0.05em;
+  text-align: right;
+}
+
+/* ── Responsive ── */
+@media (max-width: 620px) {
+  .top-section { grid-template-columns: 1fr; }
+  .vinyl-side { border-right: none; border-bottom: 1px solid var(--border); padding: 28px; }
+  .track-title { font-size: 34px; }
+  .tracklist-header, .track-row { grid-template-columns: 28px 1fr 44px; }
+  .t-album { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="glow-orb"></div>
+
+<div class="player" role="main" aria-label="Music Player">
+
+  <!-- ── TOP: vinyl + info ── -->
+  <div class="top-section">
+
+    <div class="vinyl-side">
+      <div class="vinyl-outer">
+        <div class="vinyl-disc" id="vinyl">
+          <div class="vinyl-label" id="vinyl-label">
+            <span class="label-name">longvv</span>
+            <div class="label-dot"></div>
+            <span class="label-name" id="track-side">A‑01</span>
+          </div>
+        </div>
+        <div class="vinyl-shadow"></div>
+      </div>
+    </div>
+
+    <div class="info-side">
+
+      <div class="track-header">
+        <div class="track-meta" id="track-meta">Track 01 · 2025 · Electronic</div>
+        <div class="track-title" id="track-title">Neon Drift</div>
+        <div class="track-artist" id="track-artist">longvv</div>
+      </div>
+
+      <div class="eq-wrap">
+        <div class="eq-bars" id="eq-bars">
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+          <div class="eq-bar"></div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="time-row">
+          <span id="cur-time">1:47</span>
+          <span id="tot-time">5:12</span>
+        </div>
+        <div class="progress-rail" id="progress-rail" role="slider" aria-label="Seek">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="controls-wrap">
+        <!-- Shuffle -->
+        <button class="ctrl" id="btn-shuffle" title="Shuffle" onclick="toggleShuffle()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/>
+          </svg>
+        </button>
+
+        <!-- Prev -->
+        <button class="ctrl" title="Previous" onclick="prev()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 6h2v12H6V6zm3.5 6l8.5 6V6l-8.5 6z"/>
+          </svg>
+        </button>
+
+        <!-- Play/Pause -->
+        <button class="ctrl ctrl-play" id="btn-play" title="Play/Pause" onclick="togglePlay()">
+          <svg id="play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+        </button>
+
+        <!-- Next -->
+        <button class="ctrl" title="Next" onclick="next()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 18l8.5-6L6 6v12zm2-8.14L11.03 12 8 14.14V9.86zM16 6h2v12h-2V6z"/>
+          </svg>
+        </button>
+
+        <!-- Repeat -->
+        <button class="ctrl" id="btn-repeat" title="Repeat" onclick="toggleRepeat()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
+          </svg>
+        </button>
+
+        <!-- Volume -->
+        <div class="volume-group">
+          <svg class="vol-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+          </svg>
+          <input type="range" class="vol-slider" id="vol-slider" min="0" max="100" value="70"
+            oninput="updateVol(this)" aria-label="Volume">
+        </div>
+      </div>
+
+    </div><!-- /info-side -->
+  </div><!-- /top-section -->
+
+  <!-- ── TRACK LIST ── -->
+  <div class="tracklist" id="tracklist">
+    <div class="tracklist-header">
+      <span>#</span>
+      <span>Title</span>
+      <span>Album</span>
+      <span style="text-align:right">Duration</span>
+    </div>
+    <!-- populated by JS -->
+  </div>
+
+</div><!-- /player -->
+
+<script>
+const tracks = [
+  { num:'01', title:'Neon Drift',     artist:'longvv', album:'Signals', dur:'5:12', secs:312 },
+  { num:'02', title:'Glass Horizon',  artist:'longvv', album:'Signals', dur:'4:38', secs:278 },
+  { num:'03', title:'Slow Dissolve',  artist:'longvv', album:'Signals', dur:'6:01', secs:361 },
+  { num:'04', title:'Meridian',       artist:'longvv', album:'Signals', dur:'3:54', secs:234 },
+  { num:'05', title:'Amber Circuit',  artist:'longvv', album:'Signals', dur:'7:23', secs:443 },
+  { num:'06', title:'The Long Walk',  artist:'longvv', album:'Signals', dur:'4:17', secs:257 },
+];
+
+let cur = 0, playing = true, shuffle = false, repeat = false;
+let elapsed = 107; // start at 1:47 for track 0
+let ticker;
+
+/* ── Build tracklist ── */
+const tl = document.getElementById('tracklist');
+tracks.forEach((t, i) => {
+  const row = document.createElement('div');
+  row.className = 'track-row' + (i === 0 ? ' active' : '');
+  row.dataset.i = i;
+  row.innerHTML = `
+    <span class="t-num">${t.num}</span>
+    <span class="t-title">${t.title}</span>
+    <span class="t-album">${t.album}</span>
+    <span class="t-dur">${t.dur}</span>
+  `;
+  row.addEventListener('click', () => selectTrack(i));
+  tl.appendChild(row);
+});
+
+/* ── Helpers ── */
+const pad = n => String(n).padStart(2,'0');
+const fmt = s => `${Math.floor(s/60)}:${pad(s%60)}`;
+
+function updateUI(trackIdx, positionSecs) {
+  const t = tracks[trackIdx];
+  document.getElementById('track-title').textContent  = t.title;
+  document.getElementById('track-artist').textContent = t.artist;
+  document.getElementById('track-meta').textContent   = `Track ${t.num} · 2025 · Electronic`;
+  document.getElementById('track-side').textContent   = `A‑${t.num}`;
+  document.getElementById('tot-time').textContent     = t.dur;
+  document.getElementById('cur-time').textContent     = fmt(positionSecs);
+  document.getElementById('progress-fill').style.width = ((positionSecs / t.secs) * 100) + '%';
+
+  document.querySelectorAll('.track-row').forEach((r, i) => {
+    r.classList.toggle('active', i === trackIdx);
+  });
+}
+
+function setPlaying(state) {
+  playing = state;
+  const vinyl = document.getElementById('vinyl');
+  const label = document.getElementById('vinyl-label');
+  const eq    = document.getElementById('eq-bars');
+  const icon  = document.getElementById('play-icon');
+
+  if (playing) {
+    vinyl.classList.remove('paused');
+    label.classList.remove('paused');
+    eq.classList.remove('paused');
+    icon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+  } else {
+    vinyl.classList.add('paused');
+    label.classList.add('paused');
+    eq.classList.add('paused');
+    icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+  }
+}
+
+function startTick() {
+  clearInterval(ticker);
+  ticker = setInterval(() => {
+    if (!playing) return;
+    elapsed++;
+    const t = tracks[cur];
+    if (elapsed >= t.secs) {
+      if (repeat) { elapsed = 0; }
+      else { next(); return; }
+    }
+    document.getElementById('cur-time').textContent = fmt(elapsed);
+    document.getElementById('progress-fill').style.width = ((elapsed / t.secs) * 100) + '%';
+  }, 1000);
+}
+
+function selectTrack(idx) {
+  cur = idx; elapsed = 0;
+  updateUI(cur, 0);
+  if (!playing) setPlaying(true);
+  startTick();
+}
+
+function togglePlay() {
+  setPlaying(!playing);
+  if (playing) startTick(); else clearInterval(ticker);
+}
+
+function next() {
+  let idx = shuffle
+    ? Math.floor(Math.random() * tracks.length)
+    : (cur + 1) % tracks.length;
+  selectTrack(idx);
+}
+
+function prev() {
+  if (elapsed > 3) { elapsed = 0; updateUI(cur, 0); return; }
+  let idx = shuffle
+    ? Math.floor(Math.random() * tracks.length)
+    : (cur - 1 + tracks.length) % tracks.length;
+  selectTrack(idx);
+}
+
+function toggleShuffle() {
+  shuffle = !shuffle;
+  document.getElementById('btn-shuffle').classList.toggle('active', shuffle);
+}
+
+function toggleRepeat() {
+  repeat = !repeat;
+  document.getElementById('btn-repeat').classList.toggle('active', repeat);
+}
+
+function updateVol(el) {
+  const v = el.value;
+  el.style.background = `linear-gradient(to right, var(--accent) ${v}%, var(--border-hi) ${v}%)`;
+}
+
+/* ── Seek on progress click ── */
+document.getElementById('progress-rail').addEventListener('click', e => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct  = (e.clientX - rect.left) / rect.width;
+  elapsed = Math.floor(pct * tracks[cur].secs);
+  updateUI(cur, elapsed);
+});
+
+/* ── Init ── */
+updateUI(0, elapsed);
+startTick();
+updateVol(document.getElementById('vol-slider'));
+</script>
+
+</body>
+</html>
