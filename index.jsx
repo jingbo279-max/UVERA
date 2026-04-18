@@ -8,7 +8,7 @@ import AdminLogin        from './src/pages/admin/AdminLogin';
 import AdminDashboard    from './src/pages/admin/AdminDashboard';
 import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
-import { mediaItems as localMediaItems } from './src/data/mediaItems';
+
 
 import Header         from './src/components/Header';
 import Sidebar        from './src/components/Sidebar';
@@ -226,8 +226,9 @@ function IndexPage() {
   
   useEffect(() => {
     fetchRecommendedContent().then(feed => {
-      /* Use Supabase data when available, fallback to local static data */
-      setShuffledMediaItems(shuffleArray(feed?.length > 0 ? feed : localMediaItems));
+      /* Only use Supabase data, filtering out items without covers */
+      const validFeed = (feed || []).filter(item => item.cover);
+      setShuffledMediaItems(shuffleArray(validFeed));
     });
   }, []);
 
