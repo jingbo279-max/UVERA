@@ -1,65 +1,46 @@
 import { supabaseAnonKey } from './supabaseClient';
-import { getSystemConfig } from './adminService';
-import OSS from 'ali-oss';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
-const API_BASE = "https://story.neodomain.cn";
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
+// R2 Configuration
+const R2_ACCOUNT_ID = "d2acf946d8f80f382be77437a71c4832";
+const R2_ACCESS_KEY_ID = "b40c46bb55d9f2b706731739763d5471";
+const R2_SECRET_ACCESS_KEY = "ef1442fab909bd257c5b3d3dcb82b92d2acaffb30bca7251d05e9b8b07dd9a6d";
+const R2_ENDPOINT = `https://${R2_ACCOUNT_ID}.eu.r2.cloudflarestorage.com`;
+const R2_BUCKET = "uvrera";
+const CUSTOM_DOMAIN = "https://asset.uvera.ai";
+
 /**
- * Uploads a file directly to Aliyun OSS using dual-signature STS.
- * Relies on the global Neodomain proxy accessToken.
+ * Uploads a file directly to Cloudflare R2 Object Storage.
  */
 export const uploadToSecureOSS = async (file) => {
-  // 1. Fetch Global Proxy Access Token
-  const accountConfig = await getSystemConfig('neodomain_account');
-  const accessToken = accountConfig?.accessToken;
-
-  if (!accessToken) {
-    throw new Error('MISSING_GLOBAL_PROXY_ACCOUNT');
-  }
-
-  // 2. Query STS Credentials from Backend
-  const stsResponse = await fetch(`${API_BASE}/agent/sts/credentials`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'accessToken': accessToken
+  const client = new S3Client({
+    region: "auto",
+    endpoint: R2_ENDPOINT,
+    credentials: {
+      accessKeyId: R2_ACCESS_KEY_ID,
+      secretAccessKey: R2_SECRET_ACCESS_KEY,
     },
-    body: JSON.stringify({})
   });
 
-  const stsResult = await stsResponse.json();
-  if (!stsResult.success) {
-    throw new Error(stsResult.errMessage || 'Failed to fetch STS credentials');
-  }
-
-  const stsData = stsResult.data;
-
-  // 3. Setup ali-oss Client
-  const client = new OSS({
-    region: stsData.region,
-    accessKeyId: stsData.accessKeyId,
-    accessKeySecret: stsData.accessKeySecret,
-    stsToken: stsData.securityToken,
-    bucket: stsData.bucket,
-    secure: true
-  });
-
-  // 4. PUT direct to edge
-  const fileExt = file.name.split('.').pop();
+  const fileExt = file.name.split('.').pop() || 'jpg';
   const objectName = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
 
-  const result = await client.put(objectName, file);
-  return result.url;
+  const command = new PutObjectCommand({
+    Bucket: R2_BUCKET,
+    Key: objectName,
+    Body: file,
+    ContentType: file.type || 'image/jpeg',
+  });
+
+  await client.send(command);
+  
+  return `${CUSTOM_DOMAIN}/${objectName}`;
 };
 
 /**
- * Removed extractIdentityFeatures because according to v3 document, 
- * this is performed automatically by the ai-screenwriter Edge function later in the flow.
- */
-
-/**
- * 3. Hit the Edge Function `userauth` to register the new character.
+ * Hit the Edge Function `userauth` to register the new character.
  */
 export const saveCharacterToDB = async (payload) => {
   const { user_id, photo_url } = payload;

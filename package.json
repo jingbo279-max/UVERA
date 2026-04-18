@@ -11,10 +11,10 @@
     "preview:cloud": "npx wrangler pages dev dist"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1032.0",
     "@phosphor-icons/react": "^2.1.10",
     "@splinetool/react-spline": "^4.1.0",
     "@supabase/supabase-js": "^2.45.6",
-    "ali-oss": "^6.23.0",
     "liquid-glass-react": "^1.1.1",
     "lucide-react": "^0.563.0",
     "react": "^19.2.4",

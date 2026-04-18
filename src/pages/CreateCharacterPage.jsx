@@ -54,9 +54,7 @@ export default function CreateCharacterPage() {
     } catch (err) {
       console.error(err);
       setStatus('error');
-      setErrorMsg(err.message === 'MISSING_GLOBAL_PROXY_ACCOUNT' 
-        ? 'NeoDomain Global Access Token is missing. Please configure in Admin Settings.' 
-        : err.message || 'Failed to create character. Please try again.');
+      setErrorMsg(err.message || 'Failed to create character. Please try again.');
     }
   };
 
