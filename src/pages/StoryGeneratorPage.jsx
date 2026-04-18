@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
+import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus } from '../api/neoaiService';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera } from '@phosphor-icons/react';
 
 const STYLES = [
@@ -32,6 +33,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [transcript, setTranscript] = useState('');
   const [videoType, setVideoType] = useState('trailer');
   const [selectedStyle, setSelectedStyle] = useState('');
+  const [styleName, setSelectedStyleName] = useState('');
   
   // Script state
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
@@ -46,30 +48,77 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setStep(2);
   };
 
-  const handleNextToScript = () => {
+  const handleNextToScript = async () => {
     if (!selectedStyle) return;
     setStep(3);
-    // Simulate AI Screenwriter delay
     setIsGeneratingScript(true);
-    setTimeout(() => {
-      setGeneratedScript(MOCK_SCRIPT);
+    
+    try {
+      const result = await generateNeoAIScript({
+        style: selectedStyle,
+        styleName,
+        transcript,
+        videoType,
+        hasPhoto: true, 
+        photoData: "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg", // TODO: real character image
+      });
+      setGeneratedScript(result);
+    } catch (err) {
+      console.error(err);
+      alert('Script generation failed: ' + err.message);
+      setStep(2); // fallback
+    } finally {
       setIsGeneratingScript(false);
-    }, 2500);
+    }
   };
 
-  const handleNextToRender = () => {
+  const handleNextToRender = async () => {
     setStep(4);
-    // Mock sequential loading
-    setRenderProgress(1); // Concept art
-    setTimeout(() => {
-      setRenderProgress(2); // Review
-      setTimeout(() => {
-        setRenderProgress(3); // Video Render
-        setTimeout(() => {
-          setRenderProgress(4); // Done
-        }, 4000);
-      }, 2000);
-    }, 3000);
+    
+    try {
+      // 1. Concept Art
+      setRenderProgress(1);
+      const conceptRes = await generateConceptDesign({
+        styleId: selectedStyle,
+        styleName,
+        summary: generatedScript.summary,
+        characterId: 'c-mock123'
+      });
+      const generatedConceptUrl = conceptRes?.image_urls?.[0] || 'mock-image-url';
+
+      // 2. Review Phase
+      setRenderProgress(2);
+      await new Promise(r => setTimeout(r, 2000)); // Mocking the Ark review for now
+      
+      // 3. Video Render
+      setRenderProgress(3);
+      const taskId = await generateNeoAIVideo({
+        prompt: generatedScript.videoPrompt || generatedScript.summary,
+        characterImageUrl: generatedConceptUrl,
+        duration: generatedScript.totalDuration || 10,
+        model: 'seedance2.0'
+      });
+
+      // Poll Task Status
+      let isDone = false;
+      while(!isDone) {
+        await new Promise(r => setTimeout(r, 5000));
+        const statusData = await pollNeoAIVideoStatus(taskId);
+        if (statusData.status === 'SUCCESS' || statusData.status === 'succeeded') {
+          isDone = true;
+          // output VideoUrl: statusData.ossVideoUrl
+        } else if (statusData.status === 'FAILED' || statusData.status === 'failed') {
+          throw new Error('Video generation failed at API level');
+        }
+      }
+
+      setRenderProgress(4); // Done
+    } catch (err) {
+      console.error('Render pipeline error:', err);
+      alert('Render pipeline encountered an error: ' + err.message);
+      setRenderProgress(0);
+      setStep(3); // Go back on error
+    }
   };
 
   return (
@@ -152,7 +201,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {STYLES.map(style => (
                 <button
                   key={style.id}
-                  onClick={() => setSelectedStyle(style.id)}
+                  onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
                   className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all bg-gradient-to-br ${style.color} ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02] bg-white' : `${style.border} hover:border-label-tertiary opacity-80 hover:opacity-100`}`}
                 >
                   {selectedStyle === style.id && (

@@ -72,3 +72,93 @@ export const saveCharacterToDB = async (payload) => {
 
   return data;
 };
+
+/**
+ * Call the AI Screenwriter Edge Function
+ */
+export const generateNeoAIScript = async (payload) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/aiscreenwriter`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      ...payload,
+      apiBase: "https://story.neodomain.cn",
+      accessToken: token
+    }),
+  });
+  const data = await res.json();
+  if (!data?.success) throw new Error(data?.errMessage || 'Screenwriter failed');
+  return data.data;
+};
+
+/**
+ * Call the Concept Design Edge Function
+ */
+export const generateConceptDesign = async (payload) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/conceptdesign`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      ...payload,
+      apiBase: "https://story.neodomain.cn",
+      accessToken: token
+    }),
+  });
+  const data = await res.json();
+  if (!data?.success) throw new Error(data?.errMessage || 'Concept design failed');
+  return data.data; // returns { task_code, image_urls }
+};
+
+/**
+ * Call the Video Generate Edge Function (Submit Task)
+ */
+export const generateNeoAIVideo = async (payload) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/videogenerate`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      action: 'create',
+      ...payload,
+      accessToken: token,
+      apiBase: "https://story.neodomain.cn"
+    }),
+  });
+  const data = await res.json();
+  if (!data?.taskId && !data?.data?.taskId) throw new Error('Video generation failed');
+  return data.taskId || data.data.taskId;
+};
+
+/**
+ * Poll Video Generate Edge Function (Check Status)
+ */
+export const pollNeoAIVideoStatus = async (taskId) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/videogenerate`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      action: 'poll',
+      taskId,
+      accessToken: token,
+      apiBase: "https://story.neodomain.cn"
+    }),
+  });
+  const data = await res.json();
+  return data.data; // returns { status, ossVideoUrl, thumbnailUrl, errorCode, errorMessage }
+};
+
