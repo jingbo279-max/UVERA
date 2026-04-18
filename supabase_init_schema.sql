@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS public.recommended_content (
   "createdAt" timestamp with time zone DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.system_configs (
+  "key" text PRIMARY KEY,
+  "value" jsonb NOT NULL,
+  "createdAt" timestamp with time zone DEFAULT now()
+);
+
 -- Enable RLS (Row Level Security) and add open policies for testing
 -- WARNING: These policies allow anonymous SELECT, INSERT, UPDATE, DELETE for prototyping.
 -- In production, you must restrict this either through server-side functions or authenticated RLS!
@@ -33,7 +39,9 @@ CREATE TABLE IF NOT EXISTS public.recommended_content (
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.recommended_content ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_configs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow public all access to users" ON public.users FOR ALL USING (true);
 CREATE POLICY "Allow public all access to orders" ON public.orders FOR ALL USING (true);
 CREATE POLICY "Allow public all access to recommended_content" ON public.recommended_content FOR ALL USING (true);
+CREATE POLICY "Allow public all access to system_configs" ON public.system_configs FOR ALL USING (true);

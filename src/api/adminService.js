@@ -95,6 +95,30 @@ export const fetchUserWorks = async () => {
   return await fetchRecommendedContent();
 };
 
+export const getSystemConfig = async (key) => {
+  const { data, error } = await supabase
+    .from('system_configs')
+    .select('value')
+    .eq('key', key)
+    .single();
+  if (error && error.code !== 'PGRST116') {
+    console.error(`Get config ${key} error:`, error);
+    return null;
+  }
+  return data ? data.value : null;
+};
+
+export const setSystemConfig = async (key, value) => {
+  const { error } = await supabase
+    .from('system_configs')
+    .upsert({ key, value, createdAt: new Date().toISOString() });
+  if (error) {
+    console.error(`Set config ${key} error:`, error);
+    throw error;
+  }
+  return true;
+};
+
 // Authentication (Retaining pseudo-login per plan)
 export const adminLogin = async (password) => {
   await new Promise(r => setTimeout(r, 500));

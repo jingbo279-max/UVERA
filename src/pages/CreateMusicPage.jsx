@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { supabase } from '../api/supabaseClient';
 import { MusicNotes, Sparkle, MagnifyingGlass, ArrowCounterClockwise, Plus, CircleNotch, ArrowLeft, ArrowElbowRight, X, FloppyDisk, Check } from '@phosphor-icons/react';
 
 const DRAFTS_KEY = 'uvera_create_drafts';
@@ -106,11 +107,43 @@ export default function CreateMusicPage({ isSmallScreen, onBack, chainSource = n
     localStorage.setItem(DRAFTS_KEY, JSON.stringify(next));
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!canCreate || isCreating) return;
     setIsCreating(true);
-    // Placeholder — wire up Mureka API here
-    setTimeout(() => setIsCreating(false), 2000);
+
+    try {
+      // 1. Fetch Global Neodomain Credentials from Supabase configurations
+      const { data: configData, error } = await supabase
+        .from('system_configs')
+        .select('value')
+        .eq('key', 'neodomain_account')
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error fetching global Neodomain config:', error);
+      }
+
+      const proxyAccount = configData?.value;
+      if (!proxyAccount || !proxyAccount.email) {
+        console.warn('No Global Neodomain Account configured! Please configure it in Admin Dashboard.');
+        alert('Missing Neodomain Global Account. Please contact Admin.');
+        setIsCreating(false);
+        return;
+      }
+
+      // 2. [TODO] Call Neodomain Auth endpoint using proxyAccount.email & proxyAccount.password to get Token
+      console.log(`[Proxy] Authenticating with Neodomain as ${proxyAccount.email}...`);
+
+      // 3. [TODO] Call Neodomain Generation API with the token and user's prompt string
+      console.log(`[Proxy] Calling Generation API with prompt: "${prompt}"`);
+
+      // Mock completion
+      setTimeout(() => setIsCreating(false), 2000);
+      
+    } catch (err) {
+      console.error(err);
+      setIsCreating(false);
+    }
   };
 
   const filteredHistory = history.filter(s =>

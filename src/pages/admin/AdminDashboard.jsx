@@ -6,7 +6,8 @@ import {
   fetchRegisteredUsers, fetchPaymentOrders, 
   fetchUserWorks, fetchRecommendedContent, 
   updateRecommendedContentList, deleteRegisteredUser, 
-  deletePaymentOrder, addRecommendedContent 
+  deletePaymentOrder, addRecommendedContent,
+  getSystemConfig, setSystemConfig
 } from '../../api/adminService';
 
 // Reusable components
@@ -306,6 +307,87 @@ const ConfigView = ({ items, setItems }) => {
   );
 };
 
+const SystemSettingsView = () => {
+  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const loadConfig = async () => {
+      const account = await getSystemConfig('neodomain_account');
+      if (account) {
+        setFormData(account);
+      }
+    };
+    loadConfig();
+  }, []);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setMessage('');
+    try {
+      await setSystemConfig('neodomain_account', formData);
+      setMessage('Settings saved successfully!');
+    } catch (err) {
+      setMessage('Failed to save settings.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="max-w-2xl">
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+        <div className="p-6 border-b border-zinc-800">
+          <h3 className="text-lg font-medium text-white">Neodomain Proxy Account</h3>
+          <p className="text-sm text-zinc-400 mt-1">
+            Global account used to proxy all AI generation requests for ordinary users.
+          </p>
+        </div>
+        <form onSubmit={handleSave} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Neodomain Email</label>
+            <input 
+              type="text" 
+              required
+              value={formData.email}
+              onChange={e => setFormData(p => ({ ...p, email: e.target.value }))}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+              placeholder="e.g. admin@neodomain.cn"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Password</label>
+            <input 
+              type="password" 
+              required
+              value={formData.password}
+              onChange={e => setFormData(p => ({ ...p, password: e.target.value }))}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+              placeholder="••••••••"
+            />
+          </div>
+          {message && (
+            <div className={`p-3 rounded-lg text-sm ${message.includes('success') ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+              {message}
+            </div>
+          )}
+          <div className="pt-4 flex">
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
+            >
+              {isSaving ? 'Saving...' : 'Save Settings'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('users');
@@ -354,7 +436,8 @@ export default function AdminDashboard() {
     { id: 'users', label: 'Users', icon: Users },
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
-    { id: 'config', label: 'Homepage Feed', icon: Settings },
+    { id: 'config', label: 'Homepage Feed', icon: Database },
+    { id: 'system', label: 'System Settings', icon: Settings },
   ];
 
   if (loading) {
@@ -419,6 +502,7 @@ export default function AdminDashboard() {
           {activeTab === 'orders' && <OrdersView orders={orders} setOrders={setOrders} />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && <WorksView works={works} />}
+          {activeTab === 'system' && <SystemSettingsView />}
         </div>
       </main>
     </div>
