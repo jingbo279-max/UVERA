@@ -49,7 +49,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
   const [style,         setStyle]         = useState('');
   const [songTitle,     setSongTitle]     = useState('');
   const [instrumental,  setInstrumental]  = useState(false);
-  const [vocal,         setVocal]         = useState('female');
+  const [vocal,         setVocal]         = useState('standard');
   const [selectedTags,  setSelectedTags]  = useState(new Set());
   const [isCreating,    setIsCreating]    = useState(false);
   const [history,       setHistory]       = useState([]);
@@ -97,7 +97,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
     setStyle(draft.style || '');
     setSongTitle(draft.songTitle || '');
     setInstrumental(draft.instrumental || false);
-    setVocal(draft.vocal || 'female');
+    setVocal(draft.vocal || 'standard');
     setSelectedTags(new Set(draft.selectedTags || []));
   };
 
@@ -278,28 +278,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
           /* ── Custom mode ── */
           ) : (
             <>
-              {/* Lyrics */}
+              {/* Script */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-label-tertiary">Lyrics</label>
+                  <label className="text-xs font-medium text-label-tertiary">Dialogue / Detailed Script</label>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-label-tertiary">Instrumental</span>
+                    <span className="text-xs text-label-tertiary">Mute Audio</span>
                     <Toggle on={instrumental} onToggle={() => setInstrumental(v => !v)} />
                   </div>
                 </div>
                 <textarea
                   value={lyrics}
                   onChange={e => setLyrics(e.target.value)}
-                  placeholder="Enter your lyrics here…"
+                  placeholder="Enter specific dialogue or actions..."
                   rows={5}
                   className="w-full resize-none rounded-xl border border-background-tertiary bg-background px-4 py-3 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
                 <div className="flex gap-1 mt-1.5">
                   <button className="btn-ai">
-                    <Sparkle size={12} /> Optimize
+                    <Sparkle size={12} /> Optimize Script
                   </button>
                   <button className="btn-ai">
-                    <Sparkle size={12} /> Generate Lyrics
+                    <Sparkle size={12} /> Generate Script
                   </button>
                 </div>
               </div>
@@ -310,7 +310,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
                 <textarea
                   value={style}
                   onChange={e => setStyle(e.target.value)}
-                  placeholder="Describe the genre, mood, instruments…"
+                  placeholder="Describe the genre, camera angles, color palette..."
                   rows={2}
                   className="w-full resize-none rounded-xl border border-background-tertiary bg-background px-4 py-3 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
@@ -333,11 +333,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
                 </div>
               </div>
 
-              {/* Vocal gender */}
+              {/* Visual aspect */}
               <div>
-                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Vocal</label>
+                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Aspect Ratio</label>
                 <div className="flex gap-2">
-                  {['Female', 'Male'].map(v => (
+                  {['Standard', 'Cinematic', 'Vertical'].map(v => (
                     <button
                       key={v}
                       onClick={() => setVocal(v.toLowerCase())}
@@ -349,14 +349,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
                 </div>
               </div>
 
-              {/* Song title */}
+              {/* Story title */}
               <div>
-                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Song Title</label>
+                <label className="block text-xs font-medium text-label-tertiary mb-1.5">Story Title</label>
                 <div className="relative">
                   <input
                     value={songTitle}
                     onChange={e => setSongTitle(e.target.value.slice(0, 50))}
-                    placeholder="Song title"
+                    placeholder="Project Name"
                     className="w-full rounded-xl border border-background-tertiary bg-background px-4 py-2.5 text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all pr-14"
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-label-quaternary">
@@ -388,8 +388,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
             className="btn-primary flex-1"
           >
             {isCreating
-              ? <><CircleNotch size={16} className="animate-spin" /> Creating…</>
-              : <><MusicNotes size={16} /> Create</>
+              ? <><CircleNotch size={16} className="animate-spin" /> Generating…</>
+              : <><Sparkle size={16} /> Generate Story</>
             }
           </button>
         </div>
@@ -405,7 +405,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
           <input
             value={historySearch}
             onChange={e => setHistorySearch(e.target.value)}
-            placeholder="Search songs…"
+            placeholder="Search stories…"
             className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-background-tertiary bg-white text-sm text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
           />
         </div>
@@ -414,11 +414,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack, chainSource 
         {filteredHistory.length === 0 && filteredDrafts.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-label-quaternary">
             <div className="w-14 h-14 rounded-full bg-background-secondary flex items-center justify-center">
-              <MusicNotes size={24} />
+              <Sparkle size={24} />
             </div>
-            <p className="text-sm">No songs yet</p>
+            <p className="text-sm">No stories yet</p>
             <p className="text-xs text-center leading-relaxed">
-              Your created songs<br />and drafts will appear here
+              Your generated stories<br />and drafts will appear here
             </p>
           </div>
         )}
