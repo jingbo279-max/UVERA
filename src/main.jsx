@@ -13,9 +13,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<IndexPage />} />
+        <Route path="/create" element={<IndexPage />} />
+        <Route path="/explore" element={<IndexPage />} />
+        <Route path="/library" element={<IndexPage />} />
         <Route path="/admin" element={<AdminLogin />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/create-character" element={<CreateCharacterPage />} />
+        <Route path="*" element={<IndexPage />} />
       </Routes>
     </BrowserRouter>
     {import.meta.env.DEV && <Agentation />}

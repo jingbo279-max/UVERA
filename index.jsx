@@ -104,9 +104,14 @@ export default function App() {
 
 function IndexPage() {
   const location = useLocation();
+  const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
+  const defaultSection = ['explore', 'create', 'create-music', 'library', 'studio', 'spark'].includes(pathSection) 
+    ? pathSection 
+    : 'explore';
+
   /* ── Shared UI state ── */
   const [isPlaying,      setIsPlaying]     = useState(false);
-  const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || 'explore');
+  const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || defaultSection);
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
   const [hoveredCard,    setHoveredCard]   = useState(null);
