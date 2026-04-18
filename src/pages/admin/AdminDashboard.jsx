@@ -308,15 +308,18 @@ const ConfigView = ({ items, setItems }) => {
 };
 
 const SystemSettingsView = () => {
-  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [formData, setFormData] = useState({ accessToken: '' });
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
     const loadConfig = async () => {
       const account = await getSystemConfig('neodomain_account');
-      if (account) {
-        setFormData(account);
+      if (account && account.accessToken) {
+        setFormData({ accessToken: account.accessToken });
+      } else if (account && account.email) {
+        // Migration from v2 email/pass context
+        setFormData({ accessToken: '' });
       }
     };
     loadConfig();
@@ -340,32 +343,21 @@ const SystemSettingsView = () => {
     <div className="max-w-2xl">
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
-          <h3 className="text-lg font-medium text-white">Neodomain Proxy Account</h3>
+          <h3 className="text-lg font-medium text-white">Neodomain Global Access Token</h3>
           <p className="text-sm text-zinc-400 mt-1">
-            Global account used to proxy all AI generation requests for ordinary users.
+            Configure the master accessToken. All user creations will proxy through this token instantly, bypassing the need for end-users to login to Neodomain.
           </p>
         </div>
         <form onSubmit={handleSave} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">Neodomain Email</label>
-            <input 
-              type="text" 
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Access Token</label>
+            <textarea 
               required
-              value={formData.email}
-              onChange={e => setFormData(p => ({ ...p, email: e.target.value }))}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
-              placeholder="e.g. admin@neodomain.cn"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">Password</label>
-            <input 
-              type="password" 
-              required
-              value={formData.password}
-              onChange={e => setFormData(p => ({ ...p, password: e.target.value }))}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
-              placeholder="••••••••"
+              rows={4}
+              value={formData.accessToken}
+              onChange={e => setFormData(p => ({ ...p, accessToken: e.target.value }))}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm"
+              placeholder="eyJh..."
             />
           </div>
           {message && (
@@ -379,7 +371,7 @@ const SystemSettingsView = () => {
               disabled={isSaving}
               className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
             >
-              {isSaving ? 'Saving...' : 'Save Settings'}
+              {isSaving ? 'Saving...' : 'Save Token'}
             </button>
           </div>
         </form>

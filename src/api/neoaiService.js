@@ -1,71 +1,92 @@
-import { supabase } from './supabaseClient';
+import { supabaseAnonKey } from './supabaseClient';
 import { getSystemConfig } from './adminService';
+import OSS from 'ali-oss';
+
+const API_BASE = "https://story.neodomain.cn";
+const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
 /**
- * 1. Mock OSS double-signature upload.
- * In a real scenario, this would request an STS token from our backend and directly PUT to Aliyun OSS.
+ * Uploads a file directly to Aliyun OSS using dual-signature STS.
+ * Relies on the global Neodomain proxy accessToken.
  */
 export const uploadToSecureOSS = async (file) => {
-  // Simulate network delay for upload
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  
-  // Return a mock secure OSS URL
-  const mockId = Math.random().toString(36).substring(7);
-  return `https://neoai-secure-internal-oss.aliyuncs.com/characters/raw_${mockId}.jpg`;
-};
+  // 1. Fetch Global Proxy Access Token
+  const accountConfig = await getSystemConfig('neodomain_account');
+  const accessToken = accountConfig?.accessToken;
 
-/**
- * 2. Mock AI Feature Extraction.
- * This proxy call fetches the unified global Neodomain account from our system configs,
- * uses it to authenticate, and extracts semantic textual identity features from the uploaded image.
- */
-export const extractIdentityFeatures = async (photoUrl) => {
-  // Try to load the global Neodomain proxy configuration to act on behalf of the user
-  const account = await getSystemConfig('neodomain_account');
-  if (!account || !account.email) {
+  if (!accessToken) {
     throw new Error('MISSING_GLOBAL_PROXY_ACCOUNT');
   }
 
-  console.log(`[NeoAI] Proxying request to extract features using master account: ${account.email}`);
+  // 2. Query STS Credentials from Backend
+  const stsResponse = await fetch(`${API_BASE}/agent/sts/credentials`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'accessToken': accessToken
+    },
+    body: JSON.stringify({})
+  });
 
-  // Simulate AI extraction processing time (~3 seconds)
-  await new Promise((resolve) => setTimeout(resolve, 3000));
+  const stsResult = await stsResponse.json();
+  if (!stsResult.success) {
+    throw new Error(stsResult.errMessage || 'Failed to fetch STS credentials');
+  }
 
-  // [TODO] Actual fetch payload to dev.neodomain.cn should be placed here
-  
-  // Mock extracted features returned by the AI
-  return [
-    "clear facial contour",
-    "gentle deep eyes",
-    "slightly high nose bridge",
-    "natural light skin tone",
-    "short dark hair"
-  ];
+  const stsData = stsResult.data;
+
+  // 3. Setup ali-oss Client
+  const client = new OSS({
+    region: stsData.region,
+    accessKeyId: stsData.accessKeyId,
+    accessKeySecret: stsData.accessKeySecret,
+    stsToken: stsData.securityToken,
+    bucket: stsData.bucket,
+    secure: true
+  });
+
+  // 4. PUT direct to edge
+  const fileExt = file.name.split('.').pop();
+  const objectName = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+  const result = await client.put(objectName, file);
+  return result.url;
 };
 
 /**
- * 3. Save purely semantic character definition to database.
+ * Removed extractIdentityFeatures because according to v3 document, 
+ * this is performed automatically by the ai-screenwriter Edge function later in the flow.
+ */
+
+/**
+ * 3. Hit the Edge Function `userauth` to register the new character.
  */
 export const saveCharacterToDB = async (payload) => {
-  const { user_id, photo_url, identity_features } = payload;
+  const { user_id, photo_url } = payload;
 
-  const { data, error } = await supabase
-    .from('characters')
-    .insert([
-      {
-        user_id,
-        photo_url,
-        identity_features,
-        status: 'success'
-      }
-    ])
-    .select()
-    .single();
+  const response = await fetch(`${MEMFIRE_FN_BASE}/userauth`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'apikey': supabaseAnonKey
+    },
+    body: JSON.stringify({
+      action: "createCharacter",
+      userId: user_id,
+      name: "Default Character",
+      photoUrl: photo_url
+    })
+  });
 
-  if (error) {
-    console.error('Error saving character to DB:', error);
-    throw error;
+  if (!response.ok) {
+    throw new Error(`Edge Function Failed: ${response.status}`);
   }
 
-  return data;
+  const result = await response.json();
+  if (!result.success) {
+    throw new Error(result.errMessage || 'Failed to save character to DB');
+  }
+
+  return result.data;
 };

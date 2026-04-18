@@ -13,12 +13,13 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@splinetool/react-spline": "^4.1.0",
+    "@supabase/supabase-js": "^2.45.6",
+    "ali-oss": "^6.23.0",
     "liquid-glass-react": "^1.1.1",
     "lucide-react": "^0.563.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-router-dom": "^7.14.1",
-    "@supabase/supabase-js": "^2.45.6"
+    "react-router-dom": "^7.14.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.18",

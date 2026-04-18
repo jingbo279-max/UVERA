@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UploadSimple, Image as ImageIcon, Sparkle, CheckCircle, WarningCircle, Code } from '@phosphor-icons/react';
-import { uploadToSecureOSS, extractIdentityFeatures, saveCharacterToDB } from '../api/neoaiService';
+import { uploadToSecureOSS, saveCharacterToDB } from '../api/neoaiService';
 
 export default function CreateCharacterPage() {
   const navigate = useNavigate();
@@ -10,7 +10,7 @@ export default function CreateCharacterPage() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   
-  const [status, setStatus] = useState('idle'); // idle | uploading | extracting | success | error
+  const [status, setStatus] = useState('idle'); // idle | uploading | saving | success | error
   const [errorMsg, setErrorMsg] = useState('');
   
   const [createdCharacter, setCreatedCharacter] = useState(null);
@@ -38,19 +38,14 @@ export default function CreateCharacterPage() {
       setErrorMsg('');
       setStatus('uploading');
       
-      // 1. Upload to Isolated Secure OSS (No public face access)
+      // 1. Upload to Isolated Secure OSS (Uses STS & ali-oss internally)
       const secureOssUrl = await uploadToSecureOSS(selectedFile);
       
-      setStatus('extracting');
-      // 2. Extract semantic features via NeoDomain AI Proxy
-      const identityFeatures = await extractIdentityFeatures(secureOssUrl);
-      
       setStatus('saving');
-      // 3. Save purely semantic JSON to database
+      // 2. Hit the Edge Function `/userauth` to register the new character
       const dbCharacter = await saveCharacterToDB({
-        user_id: 'temp_user_token_123', // In final version, read from Auth context
-        photo_url: secureOssUrl,
-        identity_features: identityFeatures
+        user_id: 'u-123', // In final version, read from actual Auth context
+        photo_url: secureOssUrl
       });
       
       setCreatedCharacter(dbCharacter);
@@ -60,8 +55,8 @@ export default function CreateCharacterPage() {
       console.error(err);
       setStatus('error');
       setErrorMsg(err.message === 'MISSING_GLOBAL_PROXY_ACCOUNT' 
-        ? 'NeoDomain System Proxy Account is missing. Please contact admin.' 
-        : 'Failed to create character. Please try again.');
+        ? 'NeoDomain Global Access Token is missing. Please configure in Admin Settings.' 
+        : err.message || 'Failed to create character. Please try again.');
     }
   };
 
@@ -97,13 +92,10 @@ export default function CreateCharacterPage() {
               <div className="flex items-center gap-2 mb-3 text-zinc-500 pb-2 border-b border-zinc-800">
                 <Code size={16} /> Data Snapshot
               </div>
-              <div><span className="text-blue-400">ID:</span> {createdCharacter?.id}</div>
-              <div className="mt-2"><span className="text-amber-400">Features:</span></div>
-              <ul className="list-disc leading-relaxed pl-5 mt-1">
-                {createdCharacter?.identity_features.map((f, i) => (
-                  <li key={i}>{f}</li>
-                ))}
-              </ul>
+              <div><span className="text-blue-400">ID:</span> {createdCharacter?.characterId || createdCharacter?.id}</div>
+              <div className="mt-2"><span className="text-amber-400">Photo URL:</span></div>
+              <div className="truncate text-zinc-400 max-w-xs">{createdCharacter?.photoUrl || createdCharacter?.photo_url}</div>
+              <div className="mt-2 text-emerald-500/70">✔ Ready for screenwriter & video tasks</div>
             </div>
 
             <button 
@@ -175,9 +167,9 @@ export default function CreateCharacterPage() {
                     <Sparkle size={20} />
                   </div>
                   <div>
-                    <h4 className="text-sm font-medium text-zinc-200">AI Logic Extraction</h4>
+                    <h4 className="text-sm font-medium text-zinc-200">Seamless Backend Handover</h4>
                     <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                      NeoAI scans and breaks down visual identifiers into pure text semantics (e.g. "dark hair", "slender face").
+                      NeoAI processes your identity securely via Edge functions.
                     </p>
                   </div>
                 </div>
@@ -195,10 +187,9 @@ export default function CreateCharacterPage() {
                 disabled={!selectedFile || status !== 'idle'}
                 className="w-full h-14 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-lg shadow-lg flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
               >
-                {status === 'idle' && 'Extract Identity'}
+                {status === 'idle' && 'Upload & Create Character'}
                 {status === 'uploading' && 'Secure Upload...'}
-                {status === 'extracting' && 'AI Extraction...'}
-                {status === 'saving' && 'Finalizing...'}
+                {status === 'saving' && 'Syncing Edge Function...'}
               </button>
             </div>
           </div>
