@@ -193,7 +193,7 @@ export default function CreateCharacterPage() {
                 Create Another
               </button>
               <button 
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/', { state: { activeSection: 'create' } })}
                 className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white rounded-xl font-medium shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2"
               >
                 Start Creating <ArrowRight size={18} />

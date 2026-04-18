@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
@@ -102,9 +103,10 @@ export default function App() {
 }
 
 function IndexPage() {
+  const location = useLocation();
   /* ── Shared UI state ── */
   const [isPlaying,      setIsPlaying]     = useState(false);
-  const [activeSection,  setActiveSection]  = useState('explore');
+  const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || 'explore');
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
   const [hoveredCard,    setHoveredCard]   = useState(null);
