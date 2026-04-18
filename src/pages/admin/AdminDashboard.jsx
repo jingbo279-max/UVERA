@@ -655,12 +655,12 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 flex flex-col overflow-hidden relative">
+      <main className="flex-1 w-full min-w-0 flex flex-col overflow-hidden relative">
         <header className="h-20 border-b border-zinc-900 bg-zinc-950/50 backdrop-blur flex items-center px-8 shrink-0">
           <h2 className="text-lg font-medium">{menuItems.find(i => i.id === activeTab)?.label}</h2>
         </header>
 
-        <div className="flex-1 min-w-0 overflow-y-auto p-8 relative">
+        <div className="flex-1 w-full min-w-0 overflow-y-auto p-8 relative">
           {/* Top Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <StatCard title="Total Users" value={users.length} icon={Users} color="blue" />
