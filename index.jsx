@@ -611,10 +611,10 @@ function IndexPage() {
             /* ── Explore / Channel grid view ───────────────────────────── */
             <>
             {/* Fixed hero backgrounds — channel pages only.
-             * Explore home uses the page light/dark background instead. */}
-            {channel && (
+             * Explore home uses the default carousel background instead. */}
+            {(channel || activeSection === 'explore') && (
               <HeroBackdrop
-                hero={channel.hero}
+                hero={channel?.hero}
                 activeSlide={heroSlide}
                 scrollContainer={scrollContainer}
               />
@@ -651,10 +651,10 @@ function IndexPage() {
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-none"
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              {/* Hero content — channel pages only. Explore home skips it. */}
-              {channel && (
+              {/* Hero content — channel pages only. Explore home uses default carousel. */}
+              {(channel || activeSection === 'explore') && (
                 <HeroContent
-                  hero={channel.hero}
+                  hero={channel?.hero}
                   sidebarMode={sidebar.mode}
                   scrollContainer={scrollContainer}
                   activeSlide={heroSlide}
@@ -673,7 +673,7 @@ function IndexPage() {
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={channel ? {
+                style={(channel || activeSection === 'explore') ? {
                   paddingTop: isSmallScreen ? '48px' : '72px',
                   backgroundImage: `linear-gradient(to bottom,
                     rgba(0,0,0,1) 0%,
@@ -692,8 +692,6 @@ function IndexPage() {
                   )`,
                   backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
                   backgroundRepeat: 'no-repeat',
-                } : activeSection === 'explore' ? {
-                  paddingTop: '88px',
                 } : undefined}
               >
                 {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1

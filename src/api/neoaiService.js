@@ -91,8 +91,11 @@ export const generateNeoAIScript = async (payload) => {
     }),
   });
   const data = await res.json();
-  if (!data?.success) throw new Error(data?.errMessage || 'Screenwriter failed');
-  return data.data;
+  // Edge function returns the JSON payload directly or an error object if it failed
+  if (data?.errMessage || data?.error) {
+    throw new Error(data.errMessage || data.error || 'Screenwriter failed');
+  }
+  return data;
 };
 
 /**
@@ -113,8 +116,10 @@ export const generateConceptDesign = async (payload) => {
     }),
   });
   const data = await res.json();
-  if (!data?.success) throw new Error(data?.errMessage || 'Concept design failed');
-  return data.data; // returns { task_code, image_urls }
+  if (data?.errMessage || data?.error) {
+    throw new Error(data.errMessage || data.error || 'Concept design failed');
+  }
+  return data; // returns { task_code, image_urls }
 };
 
 /**
@@ -136,7 +141,10 @@ export const generateNeoAIVideo = async (payload) => {
     }),
   });
   const data = await res.json();
-  if (!data?.taskId && !data?.data?.taskId) throw new Error('Video generation failed');
+  if (data?.errMessage || data?.error) {
+    throw new Error(data.errMessage || data.error || 'Video generation failed');
+  }
+  if (!data?.taskId && !data?.data?.taskId) throw new Error('Video generation failed: no taskId returned');
   return data.taskId || data.data.taskId;
 };
 

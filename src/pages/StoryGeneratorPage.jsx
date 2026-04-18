@@ -11,6 +11,10 @@ const STYLES = [
   { id: 'anime', name: 'Anime / Cell', category: '动画/插画', color: 'from-pink-500/20 to-rose-500/20', border: 'border-pink-500/30' },
   { id: 'cyberpunk', name: 'Cyberpunk Neon', category: '数字艺术', color: 'from-purple-500/20 to-fuchsia-500/20', border: 'border-purple-500/30' },
   { id: 'chinese-ink', name: '水墨丹青', category: '中国传统工艺', color: 'from-slate-500/20 to-gray-500/20', border: 'border-slate-500/30' },
+  { id: 'ghibli', name: 'Studio Ghibli', category: '动画/插画', color: 'from-green-500/20 to-emerald-500/20', border: 'border-green-500/30' },
+  { id: 'claymation', name: 'Claymation (定格粘土)', category: '动画/定格', color: 'from-amber-500/20 to-orange-500/20', border: 'border-amber-500/30' },
+  { id: 'vintage-film', name: 'Vintage 16mm Film', category: '写实/复古电影', color: 'from-yellow-900/20 to-amber-900/20', border: 'border-yellow-900/30' },
+  { id: 'watercolor', name: 'Watercolor Art (水彩画)', category: '插画/手绘', color: 'from-teal-500/20 to-cyan-500/20', border: 'border-teal-500/30' },
 ];
 
 const VIDEO_TYPES = [
