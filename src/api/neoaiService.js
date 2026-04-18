@@ -24,6 +24,9 @@ export const uploadToSecureOSS = async (file) => {
       accessKeyId: R2_ACCESS_KEY_ID,
       secretAccessKey: R2_SECRET_ACCESS_KEY,
     },
+    // Disable CRC32 checksum — R2 CORS preflight rejects these extra headers
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
 
   const fileExt = file.name.split('.').pop() || 'jpg';
