@@ -302,7 +302,7 @@ if [ "$CHECK_PASS" -eq "$CHECK_TOTAL" ]; then
   echo -e "${GREEN}  🎉 新机环境就绪！${NC}"
   echo ""
   echo "  本地开发: http://127.0.0.1:5176"
-  echo "  生产环境: https://u.mutao.xyz"
+  echo "  生产环境: https://uvera.pages.dev"
   echo ""
 else
   echo ""

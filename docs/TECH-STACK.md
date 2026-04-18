@@ -11,8 +11,8 @@
 |------|------|------|
 | 前端框架 | React 19 + Vite 7 | SPA，原型阶段使用 |
 | 样式 | Tailwind CSS 4 | Utility-first CSS |
-| 部署 | 阿里云 ECS（47.102.201.142）| Nginx 静态托管 |
-| 域名 | u.mutao.xyz / mutao.xyz | SSL 有效期至 2026-05-13 |
+| 部署 | Cloudflare Pages | 基于 GitHub 主干自动构建部署 |
+| 域名 | uvera.pages.dev | Cloudflare 分配的独立子域名 |
 | 数据 | 静态 JSON（`src/data/`） | 无后端，无数据库 |
 
 ---
@@ -100,12 +100,12 @@
 
 | 层级 | 目标方案 | 当前方案（迁移前） |
 |------|---------|-----------------|
-| 前端托管 | Cloudflare Pages | 阿里云 ECS + Nginx |
+| 前端托管 | Cloudflare Pages | Cloudflare Pages |
 | API | Cloudflare Workers | 无（静态） |
 | 存储 | Cloudflare R2 + Stream | 本地 public/ 目录 |
-| 域名 | mutao.xyz（Cloudflare DNS） | 阿里云 DNS |
+| 域名 | Cloudflare 分发域 | Cloudflare 分发域 |
 
-> 域名不变（mutao.xyz），迁移至 Cloudflare 统一管理。
+> 完全切换为基于 GitHub Commit 的 Cloudflare 生态系统部署。
 
 ---
 
@@ -135,9 +135,6 @@ npm run dev        # → http://localhost:5173
 
 # 构建 & 预览
 npm run build && npm run preview   # → http://localhost:4173
-
-# 部署到阿里云（当前）
-./deploy/deploy.sh
 ```
 
 ---
@@ -151,5 +148,4 @@ npm run build && npm run preview   # → http://localhost:4173
 | 里程碑 | `03-Product/Requirements/Milestones.md` |
 | 功能清单 | `03-Product/Requirements/Feature-Backlog.md` |
 | 系统架构 TODO | `04-Development/System-Arch-TODO.md` |
-| 部署指南 | `04-Development/docs/DEPLOYMENT.md` |
 | Notion 同步说明 | `04-Development/docs/NOTION-SYNC.md` |
