@@ -12,7 +12,6 @@ export default function CreateCharacterPage() {
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   
-  const [inputMode, setInputMode] = useState('upload'); // 'upload' | 'camera'
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   
@@ -78,7 +77,7 @@ export default function CreateCharacterPage() {
   };
 
   useEffect(() => {
-    if (inputMode === 'camera' && !previewUrl && status === 'idle') {
+    if (!previewUrl && status === 'idle') {
       startCamera();
     } else {
       stopCamera();
@@ -88,23 +87,8 @@ export default function CreateCharacterPage() {
     return () => {
       stopCamera();
     };
-  }, [inputMode, previewUrl, status]);
+  }, [previewUrl, status]);
   // === End Camera Logic ===
-
-  const handleFileSelect = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    
-    if (file.size > 10 * 1024 * 1024) {
-      setErrorMsg('Image size must be less than 10MB.');
-      return;
-    }
-    
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(file));
-    setErrorMsg('');
-    setStatus('idle');
-  };
 
   const handleRetake = (e) => {
     e.stopPropagation();
@@ -205,44 +189,16 @@ export default function CreateCharacterPage() {
             {/* Left: Source */}
             <div className="flex flex-col min-w-0 w-full">
               <h3 className="text-lg font-medium text-zinc-200 mb-4">Portrait Source</h3>
-              
-              {/* Segmented Controls */}
-              <div className="flex bg-zinc-900 rounded-xl p-1 mb-4 border border-zinc-800">
-                <button 
-                  onClick={() => { setInputMode('upload'); handleRetake(new Event('click')); }}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-lg transition-colors ${inputMode === 'upload' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  <Images size={18} /> Upload Image
-                </button>
-                <button 
-                  onClick={() => { setInputMode('camera'); handleRetake(new Event('click')); }}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-lg transition-colors ${inputMode === 'camera' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  <Camera size={18} /> Take Photo
-                </button>
-              </div>
 
               {/* Viewport */}
               <div 
-                onClick={() => {
-                  if (inputMode === 'upload' && !previewUrl) {
-                    fileInputRef.current?.click();
-                  }
-                }}
-                className={`aspect-[3/4] rounded-3xl flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden relative ${
-                  previewUrl || inputMode === 'camera' ? 'border-zinc-700 bg-zinc-900 border-0' : 'border-2 border-dashed border-zinc-800 bg-zinc-950 hover:border-blue-500/50 hover:bg-blue-500/5'
-                }`}
+                className={`aspect-[3/4] rounded-3xl flex flex-col items-center justify-center transition-all overflow-hidden relative border-zinc-700 bg-zinc-900 border-0`}
               >
-                {/* 1. Preview State (Both Modes) */}
+                {/* 1. Preview State */}
                 {previewUrl && (
                   <>
                     <img src={previewUrl} alt="Preview" className="w-full h-full object-cover opacity-80" />
                     
-                    {inputMode === 'upload' ? (
-                      <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                        <span className="px-4 py-2 bg-white text-black text-sm font-medium rounded-full">Change Image</span>
-                      </div>
-                    ) : (
                       <div className="absolute bottom-6 inset-x-0 flex justify-center">
                         <button 
                           onClick={handleRetake}
@@ -251,21 +207,11 @@ export default function CreateCharacterPage() {
                           <ArrowClockwise size={18} /> Retake Photo
                         </button>
                       </div>
-                    )}
                   </>
                 )}
 
-                {/* 2. Upload Idle State */}
-                {!previewUrl && inputMode === 'upload' && (
-                  <div className="text-center p-6 text-zinc-500">
-                    <UploadSimple size={48} className="mx-auto mb-4 opacity-50" />
-                    <p className="font-medium text-zinc-300">Click to browse library</p>
-                    <p className="text-xs mt-2">JPG, PNG up to 10MB</p>
-                  </div>
-                )}
-
-                {/* 3. Camera Live State */}
-                {!previewUrl && inputMode === 'camera' && (
+                {/* 2. Camera Live State */}
+                {!previewUrl && (
                   <>
                     <video 
                       ref={videoRef} 
@@ -293,12 +239,6 @@ export default function CreateCharacterPage() {
                   </>
                 )}
 
-                <input 
-                  ref={fileInputRef}
-                  type="file" 
-                  accept="image/jpeg, image/png, image/webp" 
-                  className="hidden" 
-                  onChange={handleFileSelect}
                 />
                 <canvas ref={canvasRef} className="hidden" />
               </div>

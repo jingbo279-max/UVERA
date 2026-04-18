@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus } from '../api/neoaiService';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera } from '@phosphor-icons/react';
@@ -29,7 +30,12 @@ const MOCK_SCRIPT = {
 };
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
-  const [step, setStep] = useState(1);
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0); // Step 0 = Character Select
+  const [characters, setCharacters] = useState([]);
+  const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
+  const [selectedCharacterId, setSelectedCharacterId] = useState('');
+  
   const [transcript, setTranscript] = useState('');
   const [videoType, setVideoType] = useState('trailer');
   const [selectedStyle, setSelectedStyle] = useState('');
@@ -42,7 +48,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Render station state
   const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 2 = review, 3 = video, 4 = done
 
+  // Fetch Characters on Mount
+  useEffect(() => {
+    async function fetchCharacters() {
+      setIsLoadingCharacters(true);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          // fallback to public load if testing without auth
+          const { data } = await supabase.from('characters').select('*').order('created_at', { ascending: false });
+          setCharacters(data || []);
+        } else {
+          const { data } = await supabase.from('characters').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false });
+          setCharacters(data || []);
+        }
+      } catch (err) {
+        console.error('Error fetching characters:', err);
+      } finally {
+        setIsLoadingCharacters(false);
+      }
+    }
+    fetchCharacters();
+  }, []);
+
   /* ── STEP PROGRESSIONS ── */
+  const handleNextToIdea = () => {
+    if (!selectedCharacterId) return;
+    setStep(1);
+  };
+
   const handleNextToStyle = () => {
     if (!transcript.trim()) return;
     setStep(2);
@@ -60,7 +94,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         transcript,
         videoType,
         hasPhoto: true, 
-        photoData: "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg", // TODO: real character image
+        photoData: characters.find(c => c.id === selectedCharacterId)?.photo_url || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg",
       });
       setGeneratedScript(result);
     } catch (err) {
@@ -82,7 +116,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         styleId: selectedStyle,
         styleName,
         summary: generatedScript.summary,
-        characterId: 'c-mock123'
+        characterId: selectedCharacterId
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0] || 'mock-image-url';
 
@@ -127,23 +161,87 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         
         {/* Wizard Header / Breadcrumbs */}
         <div className="flex items-center justify-between mb-2">
-          {step > 1 && step < 4 && (
+          {step > 0 && step < 4 && (
             <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
               <ArrowLeft size={20} />
             </button>
           )}
           <h1 className="text-xl font-semibold text-label">
-            {step === 1 && "Step 1/3: 描绘你的故事 (Story Idea)"}
-            {step === 2 && "Step 2/3: 确定视觉风格 (Visual Style)"}
-            {step === 3 && "Step 3/3: 确认剧本分镜 (Review Script)"}
+            {step === 0 && "Step 1/4: 选择角色 (Select Character)"}
+            {step === 1 && "Step 2/4: 描绘你的故事 (Story Idea)"}
+            {step === 2 && "Step 3/4: 确定视觉风格 (Visual Style)"}
+            {step === 3 && "Step 4/4: 确认剧本分镜 (Review Script)"}
             {step === 4 && "NeoAI 渲染总控 (Render Station)"}
           </h1>
           <div className="flex gap-2">
-            {[1,2,3,4].map(s => (
-              <div key={s} className={`h-1.5 w-8 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
+            {[0,1,2,3,4].map(s => (
+              <div key={s} className={`h-1.5 w-6 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
             ))}
           </div>
         </div>
+
+        {/* ── STEP 0: SELECT CHARACTER ── */}
+        {step === 0 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">选择参演角色</h2>
+            <p className="text-sm text-label-secondary mb-8">我们将提取该角色的核心身份特征用于故事演绎。</p>
+            
+            {isLoadingCharacters ? (
+              <div className="py-20 flex justify-center"><CircleNotch size={32} className="animate-spin text-accent" /></div>
+            ) : characters.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
+                <ImageIcon size={48} className="text-label-quaternary mb-4" />
+                <h3 className="text-lg font-medium text-label mb-2">尚无角色</h3>
+                <p className="text-sm text-label-secondary mb-6 max-w-sm">您需要先通过拍摄照片建立一个角色，才能开始生成故事。</p>
+                <button 
+                  onClick={() => navigate('/create-character')} 
+                  className="px-6 py-3 bg-label text-background rounded-full font-medium"
+                >
+                  去拍摄并创建角色
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {characters.map(char => (
+                    <button
+                      key={char.id}
+                      onClick={() => setSelectedCharacterId(char.id)}
+                      className={`relative aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all ${selectedCharacterId === char.id ? 'border-accent ring-4 ring-accent/20' : 'border-transparent hover:border-accent/50'}`}
+                    >
+                      <img src={char.photo_url} alt="Character" className="w-full h-full object-cover" />
+                      {selectedCharacterId === char.id && (
+                        <div className="absolute top-2 right-2 bg-accent text-white rounded-full p-1 shadow-md">
+                          <CheckCircle weight="fill" size={20} />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                  
+                  <button
+                    onClick={() => navigate('/create-character')}
+                    className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary transition-colors text-label-secondary hover:text-accent"
+                  >
+                    <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
+                      <span className="text-xl leading-none font-medium">+</span>
+                    </div>
+                    <span className="text-sm font-medium">新建角色</span>
+                  </button>
+                </div>
+
+                <div className="mt-8 flex justify-end">
+                  <button
+                    onClick={handleNextToIdea}
+                    disabled={!selectedCharacterId}
+                    className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+                  >
+                    下一步: 构思剧情 <ArrowRight size={18} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ── STEP 1: TRANSCRIPT ── */}
         {step === 1 && (
