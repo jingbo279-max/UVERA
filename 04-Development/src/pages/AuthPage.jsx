@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   GlobeSimple,
   User,
@@ -6,6 +6,8 @@ import {
   LockSimple,
   Eye,
   EyeSlash,
+  PaperPlaneTilt,
+  ArrowLeft,
 } from '@phosphor-icons/react';
 
 /* ─────────────────────────────────────────────────────────── */
@@ -215,13 +217,33 @@ export default function AuthPage({ onLogin }) {
   const [subscribe,       setSubscribe]      = useState(true);
   const [lang,            setLang]           = useState('en');
   const [videoError,      setVideoError]     = useState(false);
+  const [resendCooldown,  setResendCooldown] = useState(0);
 
   const isSignup = view === 'signup';
   const isForm   = view === 'login' || view === 'signup';
 
+  /* Resend cooldown countdown */
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setInterval(() => setResendCooldown(v => (v <= 1 ? (clearInterval(t), 0) : v - 1)), 1000);
+    return () => clearInterval(t);
+  }, [resendCooldown]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    onLogin?.();
+    if (isSignup) {
+      /* Email signup → show verify-email screen */
+      setView('verify-email');
+      setResendCooldown(60);
+    } else {
+      onLogin?.();
+    }
+  };
+
+  const handleResend = () => {
+    if (resendCooldown > 0) return;
+    setResendCooldown(60);
+    /* TODO: call POST /api/auth/resend-verification */
   };
 
   /* ── Background layers (shared across all views) ── */
@@ -320,6 +342,76 @@ export default function AuthPage({ onLogin }) {
   }
 
   /* ═══════════════════════════════════════════════════════ */
+  /*  VERIFY EMAIL VIEW                                      */
+  /* ═══════════════════════════════════════════════════════ */
+  if (view === 'verify-email') {
+    return (
+      <div className="dark fixed inset-0 z-[100] overflow-y-auto" style={{ background: '#0c0c1d' }}>
+        {Background}
+
+        <div className="fixed top-4 right-4 z-[110]">
+          <LangMenu lang={lang} setLang={setLang} />
+        </div>
+
+        <div className="relative z-10 min-h-full flex items-center justify-center px-6 py-16">
+          <div
+            className="w-full max-w-[400px] flex flex-col items-center gap-6 text-center"
+            style={{ animation: 'authFadeIn 0.3s ease-out' }}
+          >
+            {/* Icon */}
+            <div
+              className="w-[72px] h-[72px] rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.18)', boxShadow: '0 0 0 1px rgba(99,102,241,0.3)' }}
+            >
+              <PaperPlaneTilt size={32} weight="fill" style={{ color: 'rgb(99,102,241)' }} />
+            </div>
+
+            {/* Title + body */}
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl font-bold text-white">Check your email</h1>
+              <p className="text-sm text-white/55 leading-relaxed">
+                We sent a verification link to
+              </p>
+              <p className="text-sm font-semibold text-white/90">{email}</p>
+              <p className="text-sm text-white/40 mt-1">
+                Click the link to activate your account. Check your spam folder if you don't see it.
+              </p>
+            </div>
+
+            {/* Resend */}
+            <div className="flex flex-col items-center gap-2 w-full">
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resendCooldown > 0}
+                className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend email'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setView('signup'); setResendCooldown(0); }}
+                className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors cursor-pointer mt-1"
+              >
+                <ArrowLeft size={14} />
+                Wrong email? Go back
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <style>{`
+          @keyframes authFadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0);   }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════ */
   /*  AUTH FORM VIEW (login / signup)                        */
   /* ═══════════════════════════════════════════════════════ */
   return (
@@ -385,6 +477,7 @@ export default function AuthPage({ onLogin }) {
           <div className="flex flex-col gap-3 w-full mx-auto" style={{ maxWidth: '400px' }}>
             <button
               type="button"
+              onClick={() => onLogin?.()}
               className="w-full flex items-center justify-center gap-2.5
                          liquid-glass text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
@@ -395,6 +488,7 @@ export default function AuthPage({ onLogin }) {
             </button>
             <button
               type="button"
+              onClick={() => onLogin?.()}
               className="w-full flex items-center justify-center gap-2.5
                          liquid-glass text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
