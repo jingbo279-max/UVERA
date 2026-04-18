@@ -3,8 +3,12 @@ import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
 import { useMediaQuery } from './src/hooks/useMediaQuery';
-import { fetchRecommendedContent } from './src/api/adminService';
+import { supabase } from './src/api/supabaseClient';
+import AdminLogin        from './src/pages/admin/AdminLogin';
+import AdminDashboard    from './src/pages/admin/AdminDashboard';
+import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
+import { mediaItems as localMediaItems } from './src/data/mediaItems';
 
 import Header         from './src/components/Header';
 import Sidebar        from './src/components/Sidebar';
@@ -66,15 +70,34 @@ const findChannelForItem = (item) =>
     : null;
 
 /* ── Auth gate wrapper — keeps all hooks inside IndexPage unconditional ── */
+function AdminPortal() {
+  const [adminView, setAdminView] = useState(checkAdminAuth() ? 'dashboard' : 'login');
+  return adminView === 'dashboard'
+    ? <AdminDashboard onLogout={() => setAdminView('login')} />
+    : <AdminLogin     onLogin={() => setAdminView('dashboard')} />;
+}
+
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => localStorage.getItem('uvera_auth') === 'true'
-  );
-  const handleLogin = () => {
-    localStorage.setItem('uvera_auth', 'true');
-    setIsAuthenticated(true);
-  };
-  if (!isAuthenticated) return <AuthPage onLogin={handleLogin} />;
+  if (window.location.pathname.startsWith('/admin')) return <AdminPortal />;
+
+  /* DEV-only bypass: http://127.0.0.1:5176/?preview — skipped in production build */
+  const devPreview = import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).has('preview');
+
+  const [authChecked,     setAuthChecked]    = useState(devPreview);
+  const [isAuthenticated, setIsAuthenticated] = useState(devPreview);
+
+  useEffect(() => {
+    if (devPreview) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(!!session);
+      setAuthChecked(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (!authChecked) return <div className="fixed inset-0" style={{ background: '#0c0c1d' }} />;
+  if (!isAuthenticated) return <AuthPage onLogin={() => setIsAuthenticated(true)} />;
   return <IndexPage />;
 }
 
@@ -203,9 +226,8 @@ function IndexPage() {
   
   useEffect(() => {
     fetchRecommendedContent().then(feed => {
-      if (feed && feed.length > 0) {
-        setShuffledMediaItems(shuffleArray(feed));
-      }
+      /* Use Supabase data when available, fallback to local static data */
+      setShuffledMediaItems(shuffleArray(feed?.length > 0 ? feed : localMediaItems));
     });
   }, []);
 
@@ -580,10 +602,11 @@ function IndexPage() {
           ) : (
             /* ── Explore / Channel grid view ───────────────────────────── */
             <>
-            {/* Fixed hero backgrounds — outside scroll container */}
-            {(activeSection === 'explore' || channel) && (
+            {/* Fixed hero backgrounds — channel pages only.
+             * Explore home uses the page light/dark background instead. */}
+            {channel && (
               <HeroBackdrop
-                hero={channel?.hero}
+                hero={channel.hero}
                 activeSlide={heroSlide}
                 scrollContainer={scrollContainer}
               />
@@ -620,10 +643,10 @@ function IndexPage() {
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-none"
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              {/* Hero content: transparent window over fixed backgrounds */}
-              {(activeSection === 'explore' || channel) && (
+              {/* Hero content — channel pages only. Explore home skips it. */}
+              {channel && (
                 <HeroContent
-                  hero={channel?.hero}
+                  hero={channel.hero}
                   sidebarMode={sidebar.mode}
                   scrollContainer={scrollContainer}
                   activeSlide={heroSlide}
@@ -642,7 +665,7 @@ function IndexPage() {
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={(activeSection === 'explore' || channel) ? {
+                style={channel ? {
                   paddingTop: isSmallScreen ? '48px' : '72px',
                   backgroundImage: `linear-gradient(to bottom,
                     rgba(0,0,0,1) 0%,
@@ -661,6 +684,8 @@ function IndexPage() {
                   )`,
                   backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
                   backgroundRepeat: 'no-repeat',
+                } : activeSection === 'explore' ? {
+                  paddingTop: '88px',
                 } : undefined}
               >
                 {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1

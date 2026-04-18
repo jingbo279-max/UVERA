@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   GlobeSimple,
   User,
@@ -6,6 +6,8 @@ import {
   LockSimple,
   Eye,
   EyeSlash,
+  PaperPlaneTilt,
+  ArrowLeft,
 } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
@@ -216,74 +218,97 @@ export default function AuthPage({ onLogin }) {
   const [subscribe,       setSubscribe]      = useState(true);
   const [lang,            setLang]           = useState('en');
   const [videoError,      setVideoError]     = useState(false);
-  const [errorMsg,        setErrorMsg]       = useState('');
+  const [resendCooldown,  setResendCooldown] = useState(0);
+  const [authError,       setAuthError]      = useState('');
   const [loading,         setLoading]        = useState(false);
 
   const isSignup = view === 'signup';
   const isForm   = view === 'login' || view === 'signup';
 
+  /* Resend cooldown countdown */
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setInterval(() => setResendCooldown(v => (v <= 1 ? (clearInterval(t), 0) : v - 1)), 1000);
+    return () => clearInterval(t);
+  }, [resendCooldown]);
+
+  /* ── Email / Password submit ── */
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
-      setErrorMsg('Please enter email and password.');
-      return;
-    }
-    
-    // Basic validation for signup
-    if (isSignup && password !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
-      return;
+    setAuthError('');
+
+    /* Client-side validation — fast feedback before hitting the network */
+    if (isSignup) {
+      if (!username.trim())     return setAuthError('Please enter a username.');
+      if (!email.trim())        return setAuthError('Please enter your email.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+                                return setAuthError('Please enter a valid email address.');
+      if (password.length < 8)  return setAuthError('Password must be at least 8 characters.');
+      if (password !== confirmPassword) return setAuthError('Passwords do not match.');
+    } else {
+      if (!email.trim())  return setAuthError('Please enter your email.');
+      if (!password)      return setAuthError('Please enter your password.');
     }
 
-    setErrorMsg('');
     setLoading(true);
-
     try {
       if (isSignup) {
-        // 1. Sign up with Supabase
-        const { data, error } = await supabase.auth.signUp({
-          email,
+        const { error } = await supabase.auth.signUp({
+          email:    email.trim(),
           password,
+          options:  { data: { username: username.trim() } },
         });
-
         if (error) throw error;
-        
-        // Check if session exists right away (auto-confirm is ON)
-        if (data?.session || data?.user) {
-          // 2. Insert into public.users if sign up succeeded
-          const { error: dbError } = await supabase.from('users').insert([{
-            id: data.user.id,
-            contact: email,
-            type: 'PERSONAL',
-            status: 'ACTIVE'
-          }]);
-          
-          if (dbError && dbError.code !== '23505') { // ignore unique constraints if already exists
-            console.error('Error syncing user profile:', dbError);
-          }
-          
-          onLogin?.();
-        } else {
-          setErrorMsg('Signup successful! Please check your email to confirm.');
-        }
+        setView('verify-email');
+        setResendCooldown(60);
       } else {
-        // Log In
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-
-        if (data?.session) {
-          onLogin?.();
-        }
+        onLogin?.(); /* explicit fallback — App also detects session via onAuthStateChange */
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Authentication failed');
+      setAuthError(err.message ?? 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  /* ── Forgot password: send reset link ── */
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (!email.trim()) return setAuthError('Please enter your email address.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+      return setAuthError('Please enter a valid email address.');
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      });
+      if (error) throw error;
+      setView('reset-sent');
+    } catch (err) {
+      setAuthError(err.message ?? 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* ── OAuth (Google / Apple) — skip email verification ── */
+  const handleOAuth = async (provider) => {
+    setAuthError('');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) setAuthError(error.message);
+  };
+
+  /* ── Resend verification email ── */
+  const handleResend = async () => {
+    if (resendCooldown > 0) return;
+    setResendCooldown(60);
+    await supabase.auth.resend({ type: 'signup', email });
   };
 
   /* ── Background layers (shared across all views) ── */
@@ -382,6 +407,76 @@ export default function AuthPage({ onLogin }) {
   }
 
   /* ═══════════════════════════════════════════════════════ */
+  /*  VERIFY EMAIL VIEW                                      */
+  /* ═══════════════════════════════════════════════════════ */
+  if (view === 'verify-email') {
+    return (
+      <div className="dark fixed inset-0 z-[100] overflow-y-auto" style={{ background: '#0c0c1d' }}>
+        {Background}
+
+        <div className="fixed top-4 right-4 z-[110]">
+          <LangMenu lang={lang} setLang={setLang} />
+        </div>
+
+        <div className="relative z-10 min-h-full flex items-center justify-center px-6 py-16">
+          <div
+            className="w-full max-w-[400px] flex flex-col items-center gap-6 text-center"
+            style={{ animation: 'authFadeIn 0.3s ease-out' }}
+          >
+            {/* Icon */}
+            <div
+              className="w-[72px] h-[72px] rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.18)', boxShadow: '0 0 0 1px rgba(99,102,241,0.3)' }}
+            >
+              <PaperPlaneTilt size={32} weight="fill" style={{ color: 'rgb(99,102,241)' }} />
+            </div>
+
+            {/* Title + body */}
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl font-bold text-white">Check your email</h1>
+              <p className="text-sm text-white/55 leading-relaxed">
+                We sent a verification link to
+              </p>
+              <p className="text-sm font-semibold text-white/90">{email}</p>
+              <p className="text-sm text-white/40 mt-1">
+                Click the link to activate your account. Check your spam folder if you don't see it.
+              </p>
+            </div>
+
+            {/* Resend */}
+            <div className="flex flex-col items-center gap-2 w-full">
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resendCooldown > 0}
+                className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend email'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setView('signup'); setResendCooldown(0); }}
+                className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors cursor-pointer mt-1"
+              >
+                <ArrowLeft size={14} />
+                Wrong email? Go back
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <style>{`
+          @keyframes authFadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0);   }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════ */
   /*  AUTH FORM VIEW (login / signup)                        */
   /* ═══════════════════════════════════════════════════════ */
   return (
@@ -447,6 +542,7 @@ export default function AuthPage({ onLogin }) {
           <div className="flex flex-col gap-3 w-full mx-auto" style={{ maxWidth: '400px' }}>
             <button
               type="button"
+              onClick={() => handleOAuth('google')}
               className="w-full flex items-center justify-center gap-2.5
                          liquid-glass text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
@@ -457,6 +553,7 @@ export default function AuthPage({ onLogin }) {
             </button>
             <button
               type="button"
+              onClick={() => handleOAuth('apple')}
               className="w-full flex items-center justify-center gap-2.5
                          liquid-glass text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
@@ -476,10 +573,10 @@ export default function AuthPage({ onLogin }) {
 
           {/* ── Form ── */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          
-            {errorMsg && (
-              <div className="bg-red-500/10 border border-red-500/20 text-red-500 text-sm p-3 rounded-xl mb-2">
-                {errorMsg}
+            {/* Error message */}
+            {authError && (
+              <div className="rounded-xl px-4 py-3 text-sm text-red-300 bg-red-500/10 border border-red-500/20">
+                {authError}
               </div>
             )}
 
@@ -555,9 +652,9 @@ export default function AuthPage({ onLogin }) {
             {/* Turnstile — signup only */}
             {isSignup && <TurnstilePlaceholder />}
 
-            {/* Submit CTA — reuses btn-primary from design system tokens */}
+            {/* Submit CTA */}
             <button type="submit" disabled={loading} className="btn-primary mt-1 disabled:opacity-50 disabled:cursor-not-allowed">
-              {loading ? 'Processing...' : (isSignup ? 'Continue' : 'Login')}
+              {loading ? (isSignup ? 'Creating account…' : 'Logging in…') : (isSignup ? 'Continue' : 'Login')}
             </button>
           </form>
 
