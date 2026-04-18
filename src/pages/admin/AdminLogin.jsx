@@ -30,7 +30,7 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950 text-white font-sans">
+    <div className="w-screen h-screen flex items-center justify-center bg-zinc-950 text-white font-sans overflow-hidden">
       <div className="w-full max-w-sm p-8 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl">
         <div className="flex justify-center mb-6">
           <div className="w-12 h-12 rounded-full bg-blue-600/20 text-blue-500 flex items-center justify-center">

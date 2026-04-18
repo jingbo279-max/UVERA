@@ -617,7 +617,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="flex h-screen bg-black text-white font-sans overflow-hidden">
+    <div className="w-screen h-screen flex bg-black text-white font-sans overflow-hidden">
       {/* Sidebar */}
       <aside className="w-64 border-r border-zinc-900 bg-zinc-950 flex flex-col">
         <div className="p-6">
