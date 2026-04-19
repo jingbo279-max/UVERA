@@ -8,7 +8,7 @@ import {
   fetchUserWorks, fetchRecommendedContent, 
   updateRecommendedContentList, deleteRegisteredUser, 
   updateRecommendedContent, deleteRecommendedContent,
-  getSystemConfig, setSystemConfig
+  getSystemConfig, setSystemConfig, deleteUserWork
 } from '../../api/adminService';
 
 // Reusable components
@@ -270,7 +270,7 @@ const CloudflareStreamUploader = () => {
   );
 };
 
-const WorksView = ({ works }) => (
+const WorksView = ({ works, onDelete }) => (
   <div>
     <CloudflareStreamUploader />
     
@@ -284,9 +284,20 @@ const WorksView = ({ works }) => (
           </div>
         </div>
         <div className="p-4 flex flex-col justify-between">
-          <div>
-            <h4 className="text-white font-medium truncate mb-1">{item.title || 'Untitled Work'}</h4>
-            <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
+          <div className="flex justify-between items-start gap-2">
+            <div className="min-w-0">
+              <h4 className="text-white font-medium truncate mb-1">{item.title || 'Untitled Work'}</h4>
+              <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
+            </div>
+            {onDelete && (
+              <button 
+                onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}
+                className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors flex-shrink-0"
+                title="Delete Character/Work"
+              >
+                <Trash size={16} />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -1379,7 +1390,21 @@ export default function AdminDashboard() {
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} />}
           {activeTab === 'orders' && <OrdersView orders={orders} setOrders={setOrders} />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
-          {activeTab === 'works' && <WorksView works={works} />}
+          {activeTab === 'works' && (
+            <WorksView 
+              works={works} 
+              onDelete={async (id) => {
+                if (window.confirm("Are you sure you want to completely delete this character/work? This cannot be undone.")) {
+                  try {
+                    const nextWorks = await deleteUserWork(id);
+                    setWorks(nextWorks);
+                  } catch(e) {
+                    alert('Failed to delete character: ' + e.message);
+                  }
+                }
+              }}
+            />
+          )}
           {activeTab === 'system' && <SystemSettingsView />}
         </div>
       </main>
