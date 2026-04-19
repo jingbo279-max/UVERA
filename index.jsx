@@ -644,10 +644,12 @@ function IndexPage() {
             /* ── Explore / Channel grid view ───────────────────────────── */
             <>
             {/* Fixed hero backgrounds — channel pages only.
-             * Explore home uses the default carousel background instead. */}
-            {(channel || activeSection === 'explore') && (
+             * Explore home intentionally skips the Spline/Hero animation and
+             * uses the default page background (per product direction, the
+             * carousel-hero-block is the follow-up iteration). */}
+            {channel && (
               <HeroBackdrop
-                hero={channel?.hero}
+                hero={channel.hero}
                 activeSlide={heroSlide}
                 scrollContainer={scrollContainer}
               />
@@ -684,10 +686,10 @@ function IndexPage() {
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-none"
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              {/* Hero content — channel pages only. Explore home uses default carousel. */}
-              {(channel || activeSection === 'explore') && (
+              {/* Hero content — channel pages only. Explore home skips it. */}
+              {channel && (
                 <HeroContent
-                  hero={channel?.hero}
+                  hero={channel.hero}
                   sidebarMode={sidebar.mode}
                   scrollContainer={scrollContainer}
                   activeSlide={heroSlide}
@@ -706,7 +708,7 @@ function IndexPage() {
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={(channel || activeSection === 'explore') ? {
+                style={channel ? {
                   paddingTop: isSmallScreen ? '48px' : '72px',
                   backgroundImage: `linear-gradient(to bottom,
                     rgba(0,0,0,1) 0%,
