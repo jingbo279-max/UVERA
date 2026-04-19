@@ -404,7 +404,7 @@ const ConfigView = ({ items, setItems }) => {
     setVideoProgress(10);
     try {
       const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://asset.uvera.ai';
-      const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, { method: 'POST' });
+      const ticketRes = await fetch(`${workerDomain}/upload/stream_ticket`, { method: 'POST' });
       const ticketData = await ticketRes.json();
       if (!ticketData.success) throw new Error('Could not get upload ticket');
       
