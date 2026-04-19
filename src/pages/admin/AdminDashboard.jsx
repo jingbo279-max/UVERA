@@ -437,7 +437,10 @@ const ConfigView = ({ items, setItems }) => {
       });
       
       const hlsUrl = `https://iframe.videodelivery.net/${uid}`;
-      setFormData(prev => ({ ...prev, video: hlsUrl }));
+      setFormData(prev => {
+        const newCover = prev.cover ? prev.cover : `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg?time=0s`;
+        return { ...prev, video: hlsUrl, cover: newCover };
+      });
     } catch (err) {
       alert("Video upload failed: " + err.message);
     } finally {
@@ -557,6 +560,32 @@ const ConfigView = ({ items, setItems }) => {
                   className="w-full mt-2 bg-black border border-zinc-800 rounded-lg px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
                   placeholder="Or paste Direct Image URL..."
                 />
+                
+                {/* Cloudflare Stream Video Frame Extractor Helper */}
+                {formData.cover && formData.cover.includes('videodelivery.net') && (
+                  <div className="flex items-center gap-2 mt-3 p-2 bg-black/30 rounded-lg border border-zinc-800/80">
+                     <span className="text-xs text-zinc-400 whitespace-nowrap">Extract Frame at:</span>
+                     <input 
+                       type="number"
+                       min="0"
+                       step="0.1"
+                       value={formData.cover.match(/time=([0-9.]+)s/)?.[1] || "0"}
+                       onChange={(e) => {
+                         const t = e.target.value;
+                         if (t || t === '0') {
+                           setFormData(p => ({ 
+                             ...p, 
+                             cover: p.cover.includes('time=') 
+                               ? p.cover.replace(/time=[0-9.]+s/, `time=${t}s`)
+                               : `${p.cover}${p.cover.includes('?') ? '&' : '?'}time=${t}s` 
+                           }));
+                         }
+                       }}
+                       className="bg-transparent border-b border-zinc-700 text-white text-xs w-16 text-center focus:outline-none focus:border-blue-500"
+                     />
+                     <span className="text-xs text-zinc-500">seconds</span>
+                  </div>
+                )}
               </div>
 
               {/* Video Media Uploader */}
