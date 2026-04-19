@@ -9,23 +9,27 @@ import { getMainPaddingLeft } from '../hooks/useSidebarState';
 /*
  * SparkMode — IA-v2 §4.1 "火花"
  *
- * Desktop layout (6:4 split):
- *   ┌──────────────────────────┬───────────────────────────┐
- *   │                          │  author row (avatar + 关注) │
- *   │     (video 60%)          │  title · description       │
- *   │  [<] navigate [>]        │  #tags                     │
- *   │                          │  [出镜 ✂️]   [接龙 🎬]       │
- *   │                          │  Like · Save · Share · …   │
- *   └──────────────────────────┴───────────────────────────┘
+ * Desktop: 6:4 split layout.
  *
- * Mobile layout (TikTok-style):
- *   - Video fills the entire screen (position:fixed, object-fit:cover)
- *   - Overlays: author+title+tags (bottom-left), actions (right column)
- *   - Swipe up/down to navigate; action overlays clear the BottomTabBar
- *   - Tap video → play/pause; fullscreen button → hide Header + BottomTabBar
+ * Mobile TikTok-style:
+ *   - 3-slot vertical track (prev / current / next) follows finger in real-time
+ *   - Release past 28% screen height → snap to next/prev with easing
+ *   - Release below threshold → elastic snap-back
+ *   - Boundary rubber-band (20% resistance when no more items)
+ *   - Swipe LEFT on video → navigate to author profile (onAuthorProfile prop)
+ *   - Tap video → play/pause
+ *   - Fullscreen button → hide Header + BottomTabBar (onFullscreenChange prop)
  *
- * Controlled via `allItems` prop (parent passes shuffled media feed).
+ * touch-action:none on the container handles scroll conflict at the browser level;
+ * no e.preventDefault() needed.
  */
+
+const SNAP_EASING = 'transform 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+const V_THRESHOLD_RATIO = 0.28; // 28% of screen height to trigger snap
+const H_THRESHOLD       = 60;   // px horizontal to trigger author profile
+const AXIS_LOCK_PX      = 10;   // px of movement before axis is locked
+const RUBBER_COEFF      = 0.18; // resistance coefficient at boundaries
+
 export default function SparkMode({
   allItems = [],
   sidebarMode,
@@ -37,11 +41,10 @@ export default function SparkMode({
   isMuted,
   setIsMuted,
   onBack,
-  onFullscreenChange,   // (isFullscreen: boolean) => void  — mobile only
+  onFullscreenChange,  // (bool) => void — mobile fullscreen toggle
+  onAuthorProfile,     // (item) => void — left-swipe navigate to author
 }) {
-  /* Feed: any video, prioritise 9:16 vertical but fall back to horizontal
-   * when vertical pool is exhausted. object-contain + bg-black keeps all
-   * aspect ratios visually acceptable.                                    */
+  /* ── Feed ─────────────────────────────────────────────────────────────── */
   const feed = useMemo(() => {
     const videos = allItems.filter((i) => i.video);
     const vertical = videos.filter((i) => i.aspectRatio === '9/16');
@@ -49,53 +52,190 @@ export default function SparkMode({
     return [...vertical, ...others].slice(0, 20);
   }, [allItems]);
 
-  const [index, setIndex]         = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  /* ── Shared state ─────────────────────────────────────────────────────── */
+  const [index,       setIndex]       = useState(0);
+  const [isPlaying,   setIsPlaying]   = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);  // mobile-only fullscreen toggle
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  /* ── Desktop video ref ────────────────────────────────────────────────── */
   const videoRef = useRef(null);
 
-  /* Touch-swipe state (mobile navigation) */
-  const touchStartY = useRef(null);
+  /* ── Mobile swipe state (all refs — no re-render during drag) ─────────── */
+  const screenH        = useRef(typeof window !== 'undefined' ? window.innerHeight : 812);
+  const [trackY,       setTrackY]         = useState(() => -(typeof window !== 'undefined' ? window.innerHeight : 812));
+  const [trackTrans,   setTrackTrans]      = useState('none');
+  const isSnapping     = useRef(false);
+  const dragAxis       = useRef(null);    // 'v' | 'h' | null — locked on first move
+  const touchStart     = useRef({ x: 0, y: 0 });
+  const touchCurr      = useRef({ x: 0, y: 0 });
+  const dragStartTrack = useRef(0);
 
-  const item = feed[index] ?? null;
-
-  /* Notify parent when fullscreen changes (so it can hide Header/BottomTabBar) */
-  useEffect(() => {
-    onFullscreenChange?.(isFullscreen);
-  }, [isFullscreen, onFullscreenChange]);
-
-  /* Clear fullscreen on unmount (navigating away from Spark) */
-  useEffect(() => {
-    return () => { onFullscreenChange?.(false); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /* Auto-play on item change */
-  useEffect(() => {
-    if (!videoRef.current) return;
-    videoRef.current.currentTime = 0;
-    if (isPlaying) {
-      videoRef.current.play().catch(() => {});
-    } else {
-      videoRef.current.pause();
-    }
-  }, [index, isPlaying, item?.id]);
-
+  const item    = feed[index] ?? null;
   const canPrev = index > 0;
   const canNext = index < feed.length - 1;
-
-  const goPrev = useCallback(() => canPrev && setIndex((i) => i - 1), [canPrev]);
-  const goNext = useCallback(() => canNext && setIndex((i) => i + 1), [canNext]);
-  const togglePlay = useCallback(() => setIsPlaying((v) => !v), []);
 
   const isLiked = item && likedItems?.has(item.id);
   const isSaved = item && savedItems?.has(item.id);
 
-  /* Mock tags and description (will be driven by data later) */
   const mockTags = ['#Trailer', '#AI-Generated', '#SciFi'];
   const mockDesc = 'An AI-generated film trailer — three minutes through space and time.';
 
+  /* ── Fullscreen notify ────────────────────────────────────────────────── */
+  useEffect(() => { onFullscreenChange?.(isFullscreen); }, [isFullscreen, onFullscreenChange]);
+  useEffect(() => () => { onFullscreenChange?.(false); }, []); // eslint-disable-line
+
+  /* ── Desktop: autoplay on index/isPlaying change ─────────────────────── */
+  useEffect(() => {
+    if (isSmallScreen || !videoRef.current) return;
+    videoRef.current.currentTime = 0;
+    if (isPlaying) videoRef.current.play().catch(() => {});
+    else videoRef.current.pause();
+  }, [index, isPlaying, item?.id, isSmallScreen]);
+
+  /* ── Mobile: autoplay — triggered after snap settles (trackY = -SH) ──── */
+  const mobileVideoRef = useRef(null);
+  useEffect(() => {
+    if (!isSmallScreen || !mobileVideoRef.current) return;
+    mobileVideoRef.current.currentTime = 0;
+    if (isPlaying) mobileVideoRef.current.play().catch(() => {});
+    else mobileVideoRef.current.pause();
+  }, [index, isPlaying, item?.id, isSmallScreen]);
+
+  /* ── Re-center track when screenH changes (orientation flip) ──────────── */
+  useEffect(() => {
+    if (!isSmallScreen) return;
+    screenH.current = window.innerHeight;
+    setTrackY(-screenH.current);
+    setTrackTrans('none');
+  }, [isSmallScreen]);
+
+  /* ── Navigation helpers ───────────────────────────────────────────────── */
+  const togglePlay  = useCallback(() => setIsPlaying((v) => !v), []);
+  const goPrev = useCallback(() => canPrev && setIndex((i) => i - 1), [canPrev]);
+  const goNext = useCallback(() => canNext && setIndex((i) => i + 1), [canNext]);
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MOBILE TOUCH HANDLERS
+     ══════════════════════════════════════════════════════════════════════ */
+
+  const handleTouchStart = useCallback((e) => {
+    if (isSnapping.current) return;
+    screenH.current = window.innerHeight;
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+    touchCurr.current  = { x: t.clientX, y: t.clientY };
+    dragAxis.current   = null;
+    dragStartTrack.current = trackY; // capture current track position
+    setTrackTrans('none');           // disable transition during drag
+  }, [trackY]);
+
+  const handleTouchMove = useCallback((e) => {
+    if (isSnapping.current) return;
+    const t = e.touches[0];
+    touchCurr.current = { x: t.clientX, y: t.clientY };
+
+    const dx = t.clientX - touchStart.current.x;
+    const dy = t.clientY - touchStart.current.y;
+
+    /* Lock axis after AXIS_LOCK_PX px of movement */
+    if (!dragAxis.current) {
+      if (Math.abs(dx) > AXIS_LOCK_PX || Math.abs(dy) > AXIS_LOCK_PX) {
+        dragAxis.current = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+      }
+      return;
+    }
+
+    if (dragAxis.current === 'v') {
+      const SH = screenH.current;
+      let newY = dragStartTrack.current + dy;
+
+      /* Rubber-band at top boundary (no prev) */
+      if (newY > -SH) {
+        const over = newY - (-SH);
+        newY = -SH + over * (canPrev ? 1 : RUBBER_COEFF);
+        if (!canPrev) newY = Math.min(newY, -SH + SH * 0.3);
+      }
+      /* Rubber-band at bottom boundary (no next) */
+      if (newY < -SH) {
+        const under = newY - (-SH);
+        newY = -SH + under * (canNext ? 1 : RUBBER_COEFF);
+        if (!canNext) newY = Math.max(newY, -SH - SH * 0.3);
+      }
+      setTrackY(newY);
+    }
+    /* Horizontal drag: no visual feedback needed (just detected on release) */
+  }, [canPrev, canNext]);
+
+  const handleTouchEnd = useCallback(() => {
+    if (isSnapping.current) return;
+
+    const SH = screenH.current;
+    const axis = dragAxis.current;
+    dragAxis.current = null;
+
+    if (axis === 'h') {
+      const dx = touchCurr.current.x - touchStart.current.x;
+      const dy = Math.abs(touchCurr.current.y - touchStart.current.y);
+      /* Only trigger if horizontal is dominant and left-swipe */
+      if (dx < -H_THRESHOLD && Math.abs(dx) > dy) {
+        onAuthorProfile?.(item);
+      }
+      return;
+    }
+
+    if (axis === 'v') {
+      const delta = trackY - dragStartTrack.current;
+
+      if (delta < -(SH * V_THRESHOLD_RATIO) && canNext) {
+        /* ─ Snap to NEXT ─ */
+        isSnapping.current = true;
+        setTrackTrans(SNAP_EASING);
+        setTrackY(-2 * SH);
+        setTimeout(() => {
+          setIndex((i) => i + 1);
+          setTrackTrans('none');
+          setTrackY(-SH);
+          isSnapping.current = false;
+        }, 330);
+
+      } else if (delta > SH * V_THRESHOLD_RATIO && canPrev) {
+        /* ─ Snap to PREV ─ */
+        isSnapping.current = true;
+        setTrackTrans(SNAP_EASING);
+        setTrackY(0);
+        setTimeout(() => {
+          setIndex((i) => i - 1);
+          setTrackTrans('none');
+          setTrackY(-SH);
+          isSnapping.current = false;
+        }, 330);
+
+      } else {
+        /* ─ Snap back ─ */
+        setTrackTrans(SNAP_EASING);
+        setTrackY(-SH);
+      }
+    }
+
+    /* If axis was never locked (pure tap) — toggle play */
+    if (axis === null) {
+      const dx = Math.abs(touchCurr.current.x - touchStart.current.x);
+      const dy = Math.abs(touchCurr.current.y - touchStart.current.y);
+      if (dx < 8 && dy < 8) togglePlay();
+    }
+  }, [trackY, canPrev, canNext, item, onAuthorProfile, togglePlay]);
+
+  const handleTouchCancel = useCallback(() => {
+    if (isSnapping.current) return;
+    dragAxis.current = null;
+    setTrackTrans(SNAP_EASING);
+    setTrackY(-screenH.current);
+  }, []);
+
+  /* ══════════════════════════════════════════════════════════════════════
+     EMPTY STATE
+     ══════════════════════════════════════════════════════════════════════ */
   if (!item) {
     return (
       <div className={`flex-1 min-h-0 flex items-center justify-center text-label-secondary ${getMainPaddingLeft(sidebarMode)}`}>
@@ -104,74 +244,117 @@ export default function SparkMode({
     );
   }
 
-  /* ════════════════════════════════════════════════════════════════════════
-     MOBILE  — TikTok-style full-screen overlay
-     ════════════════════════════════════════════════════════════════════════ */
+  /* ══════════════════════════════════════════════════════════════════════
+     MOBILE — TikTok-style 3-slot track
+     ══════════════════════════════════════════════════════════════════════ */
   if (isSmallScreen) {
-    /* Bottom padding so overlays don't overlap the BottomTabBar.
-     * BottomTabBar: pt-[10px] + minHeight-50 + pb-max(safe-area,10px) ≈ 80px.
-     * Add extra 8px breathing room → 88px + safe-area.                   */
-    const OVERLAY_BOTTOM = 'calc(88px + env(safe-area-inset-bottom, 0px))';
+    const SH = screenH.current;
+    const BOTTOM_PAD = 'calc(88px + env(safe-area-inset-bottom, 0px))';
 
-    const handleTouchStart = (e) => {
-      touchStartY.current = e.touches[0].clientY;
-    };
-    const handleTouchEnd = (e) => {
-      if (touchStartY.current === null) return;
-      const delta = touchStartY.current - e.changedTouches[0].clientY;
-      touchStartY.current = null;
-      if (delta > 60) goNext();
-      else if (delta < -60) goPrev();
-    };
+    /* Three feed items to render as slots: [prev, current, next] */
+    const slotItems = [
+      index > 0              ? feed[index - 1] : null,
+      item,
+      index < feed.length - 1 ? feed[index + 1] : null,
+    ];
 
     return (
       <div
         style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 30,
-          background: '#000',
-          overflow: 'hidden',
+          position: 'fixed', inset: 0, zIndex: 30,
+          background: '#000', overflow: 'hidden',
+          touchAction: 'none',        /* let JS handle all gestures */
+          userSelect: 'none',
         }}
         onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
       >
-        {/* ── Full-screen video ─────────────────────────────────────── */}
-        <video
-          ref={videoRef}
-          key={item.id}
-          src={item.video}
-          poster={item.cover}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-          loop
-          muted={isMuted}
-          playsInline
-          onClick={togglePlay}
-        />
+        {/* ── Video track: 3 slots stacked vertically ─────────────────
+         *  Normal position: translateY(-SH) shows middle slot = current.
+         *  Drag shifts the whole track; snap animation settles at 0, -SH,
+         *  or -2*SH then index updates + track resets to -SH instantly. */}
+        <div
+          style={{
+            position: 'absolute',
+            top: 0, left: 0, right: 0,
+            height: 3 * SH,
+            transform: `translateY(${trackY}px)`,
+            transition: trackTrans,
+            willChange: 'transform',
+          }}
+        >
+          {slotItems.map((slotItem, pos) => {
+            const isActive = pos === 1;
+            /* Key by feed index so React reuses DOM nodes when scrolling */
+            const feedIdx = index - 1 + pos;
+            return (
+              <div
+                key={feedIdx}
+                style={{ position: 'relative', height: SH, background: '#111', overflow: 'hidden' }}
+              >
+                {slotItem ? (
+                  <>
+                    {/* Gradient fallback (always visible as base layer) */}
+                    <div style={{
+                      position: 'absolute', inset: 0,
+                      background: `linear-gradient(135deg, ${(slotItem.color || 'from-violet-900').replace(/^from-/, '#').replace(/-\d+$/, '')} 0%, #0c0c1d 100%)`,
+                    }} />
 
-        {/* ── Gradient vignette ─────────────────────────────────────── */}
+                    {/* Poster image */}
+                    {slotItem.cover && (
+                      <img
+                        src={slotItem.cover}
+                        alt=""
+                        draggable={false}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    )}
+
+                    {/* Video — only for active middle slot */}
+                    {isActive && slotItem.video && (
+                      <video
+                        ref={mobileVideoRef}
+                        key={`vid-${slotItem.id}`}
+                        src={slotItem.video}
+                        poster={slotItem.cover}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        loop
+                        muted={isMuted}
+                        playsInline
+                      />
+                    )}
+                  </>
+                ) : (
+                  /* Empty slot at boundary */
+                  <div style={{ position: 'absolute', inset: 0, background: '#000' }} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ── Gradient vignette (over track, not affected by drag) ─────── */}
         <div
           aria-hidden
           style={{
-            position: 'absolute',
-            inset: 0,
-            background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.25) 35%, transparent 60%)',
+            position: 'absolute', inset: 0, zIndex: 1,
+            background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.18) 30%, transparent 55%)',
             pointerEvents: 'none',
           }}
         />
 
-        {/* ── Play/Pause center indicator (when paused) ─────────────── */}
+        {/* ── Play / Pause center indicator ────────────────────────────── */}
         {!isPlaying && (
-          <div
-            style={{
-              position: 'absolute', inset: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
-          >
+          <div style={{
+            position: 'absolute', inset: 0, zIndex: 2,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            pointerEvents: 'none',
+          }}>
             <div style={{
               width: 64, height: 64, borderRadius: '50%',
-              background: 'rgba(0,0,0,0.50)', backdropFilter: 'blur(8px)',
+              background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               <Play size={28} weight="fill" style={{ color: 'white', marginLeft: 3 }} />
@@ -179,18 +362,15 @@ export default function SparkMode({
           </div>
         )}
 
-        {/* ── Overlay UI (hidden in true fullscreen) ─────────────────── */}
+        {/* ── Overlay UI (hidden when fullscreen) ──────────────────────── */}
         {!isFullscreen && (
-          <>
+          <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
+
             {/* ─ Bottom-left: author + title + tags ──────────────────── */}
             <div style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 76,          // leave room for right action column
-              paddingLeft: 16,
-              paddingRight: 8,
-              paddingBottom: OVERLAY_BOTTOM,
+              position: 'absolute', bottom: 0, left: 0, right: 72,
+              paddingLeft: 16, paddingRight: 8,
+              paddingBottom: BOTTOM_PAD,
               pointerEvents: 'auto',
             }}>
               {/* Author row */}
@@ -202,7 +382,11 @@ export default function SparkMode({
                 }}>
                   <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
                 </div>
-                <span style={{ color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{
+                  color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600,
+                  flexShrink: 0, maxWidth: 130,
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                }}>
                   {item.artist ?? 'Creator'}
                 </span>
                 <button
@@ -223,27 +407,23 @@ export default function SparkMode({
                 {item.title}
               </p>
 
-              {/* Tags */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {/* Tags — hint: swipe ← for author profile */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                 {mockTags.map((tag) => (
-                  <span key={tag} style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: 500 }}>{tag}</span>
+                  <span key={tag} style={{ color: 'rgba(255,255,255,0.70)', fontSize: 13, fontWeight: 500 }}>
+                    {tag}
+                  </span>
                 ))}
               </div>
             </div>
 
             {/* ─ Right action column ─────────────────────────────────── */}
             <div style={{
-              position: 'absolute',
-              right: 12,
-              bottom: 0,
-              paddingBottom: OVERLAY_BOTTOM,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 20,
+              position: 'absolute', right: 12, bottom: 0,
+              paddingBottom: BOTTOM_PAD,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
               pointerEvents: 'auto',
             }}>
-              {/* Mute */}
               <MobileActionBtn
                 onClick={() => setIsMuted?.(!isMuted)}
                 icon={
@@ -253,34 +433,24 @@ export default function SparkMode({
                 }
                 label={isMuted ? 'Muted' : 'Sound'}
               />
-
-              {/* Like */}
               <MobileActionBtn
                 onClick={() => toggleLike?.(item.id)}
                 icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
                 label={isLiked ? 'Liked' : 'Like'}
               />
-
-              {/* Save */}
               <MobileActionBtn
                 onClick={() => toggleSave?.(item.id)}
                 icon={<BookmarkSimple size={26} weight={isSaved ? 'fill' : 'regular'} style={{ color: isSaved ? '#fbbf24' : 'white' }} />}
                 label={isSaved ? 'Saved' : 'Save'}
               />
-
-              {/* Share */}
               <MobileActionBtn
                 icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Share"
               />
-
-              {/* More */}
               <MobileActionBtn
                 icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
                 label="More"
               />
-
-              {/* Enter fullscreen */}
               <MobileActionBtn
                 onClick={() => setIsFullscreen(true)}
                 icon={<CornersOut size={22} weight="bold" style={{ color: 'white' }} />}
@@ -288,47 +458,41 @@ export default function SparkMode({
               />
             </div>
 
-            {/* ─ Item counter ────────────────────────────────────────── */}
+            {/* ─ Item counter (top-right, below header) ──────────────── */}
             <div style={{
-              position: 'absolute',
-              top: 60,       // below Header (≈52px)
-              right: 16,
-              color: 'rgba(255,255,255,0.55)',
-              fontSize: 12, fontWeight: 500,
+              position: 'absolute', top: 60, right: 16,
+              color: 'rgba(255,255,255,0.50)', fontSize: 12, fontWeight: 500,
               pointerEvents: 'none',
             }}>
               {index + 1} / {feed.length}
             </div>
 
-            {/* ─ Swipe-up hint (bottom-centre, just above BottomTabBar) ── */}
+            {/* ─ Swipe-up hint ───────────────────────────────────────── */}
             {canNext && (
               <div style={{
                 position: 'absolute',
                 bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                pointerEvents: 'none',
-                opacity: 0.38,
+                left: '50%', transform: 'translateX(-50%)',
+                opacity: 0.35, pointerEvents: 'none',
               }}>
                 <ArrowUp size={16} weight="bold" style={{ color: 'white' }} />
               </div>
             )}
-          </>
+          </div>
         )}
 
-        {/* ── Fullscreen: exit button ────────────────────────────────── */}
+        {/* ── Fullscreen: exit button ───────────────────────────────────── */}
         {isFullscreen && (
           <button
             onClick={() => setIsFullscreen(false)}
             style={{
               position: 'absolute',
               top: 'max(env(safe-area-inset-top, 0px), 16px)',
-              right: 16,
+              right: 16, zIndex: 3,
               width: 36, height: 36, borderRadius: '50%',
               background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)',
               border: 'none', cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              zIndex: 31,
             }}
           >
             <CornersIn size={20} weight="bold" style={{ color: 'white' }} />
@@ -338,15 +502,13 @@ export default function SparkMode({
     );
   }
 
-  /* ════════════════════════════════════════════════════════════════════════
-     DESKTOP  — 6:4 split layout (unchanged)
-     ════════════════════════════════════════════════════════════════════════ */
+  /* ══════════════════════════════════════════════════════════════════════
+     DESKTOP — 6:4 split layout (unchanged)
+     ══════════════════════════════════════════════════════════════════════ */
   return (
     <div className={`flex-1 min-h-0 overflow-hidden ${getMainPaddingLeft(sidebarMode)} pt-20 pb-6`}>
       <div className="h-full w-full flex gap-4 px-4">
-        {/* ── Left: Video pane (60%) ───────────────────────────────
-         * object-contain + bg-black lets any aspect ratio display
-         * fully (no crop), with dark letterbox bars for immersion. */}
+        {/* ── Left: Video pane (60%) ────────────────────────────────── */}
         <div className="flex-[6] relative rounded-2xl overflow-hidden bg-black">
           <video
             ref={videoRef}
@@ -360,7 +522,6 @@ export default function SparkMode({
             onClick={togglePlay}
           />
 
-          {/* Close button — top-left circular icon, exits Spark → 发现 Tab */}
           {onBack && (
             <button
               onClick={onBack}
@@ -371,14 +532,12 @@ export default function SparkMode({
             </button>
           )}
 
-          {/* Gradient vignette at bottom for controls readability */}
           <div
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-40 pointer-events-none"
             style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.6), transparent)' }}
           />
 
-          {/* Play/Pause center overlay when paused */}
           {!isPlaying && (
             <button
               onClick={togglePlay}
@@ -391,9 +550,8 @@ export default function SparkMode({
             </button>
           )}
 
-          {/* Prev/Next arrows */}
           <button
-            onClick={goPrev}
+            onClick={() => canPrev && setIndex((i) => i - 1)}
             disabled={!canPrev}
             className={`absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
               canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
@@ -403,7 +561,7 @@ export default function SparkMode({
             <CaretLeft size={20} weight="bold" className="text-white" />
           </button>
           <button
-            onClick={goNext}
+            onClick={() => canNext && setIndex((i) => i + 1)}
             disabled={!canNext}
             className={`absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
               canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
@@ -413,29 +571,24 @@ export default function SparkMode({
             <CaretRight size={20} weight="bold" className="text-white" />
           </button>
 
-          {/* Bottom controls: play/pause + mute + progress index */}
           <div className="absolute left-4 right-4 bottom-4 flex items-center gap-3">
             <button
               onClick={togglePlay}
               className="w-10 h-10 rounded-full liquid-glass-prominent flex items-center justify-center cursor-pointer"
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
-              {isPlaying ? (
-                <Pause size={18} weight="fill" className="text-white" />
-              ) : (
-                <Play size={18} weight="fill" className="text-white ml-0.5" />
-              )}
+              {isPlaying
+                ? <Pause size={18} weight="fill" className="text-white" />
+                : <Play  size={18} weight="fill" className="text-white ml-0.5" />}
             </button>
             <button
               onClick={() => setIsMuted?.(!isMuted)}
               className="w-10 h-10 rounded-full liquid-glass-prominent flex items-center justify-center cursor-pointer"
               aria-label={isMuted ? 'Unmute' : 'Mute'}
             >
-              {isMuted ? (
-                <SpeakerSlash size={18} weight="regular" className="text-white" />
-              ) : (
-                <SpeakerHigh size={18} weight="regular" className="text-white" />
-              )}
+              {isMuted
+                ? <SpeakerSlash size={18} weight="regular" className="text-white" />
+                : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
             </button>
             <div className="flex-1" />
             <span className="text-xs font-medium text-white/80 tabular-nums">
@@ -444,9 +597,8 @@ export default function SparkMode({
           </div>
         </div>
 
-        {/* ── Right: Info / Actions pane (40%) ─────────────────── */}
+        {/* ── Right: Info / Actions pane (40%) ─────────────────────── */}
         <aside className="flex-[4] flex flex-col min-w-0 overflow-y-auto rounded-2xl liquid-glass p-6">
-          {/* Author row */}
           <div className="flex items-center gap-3 mb-5">
             <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
               <UserCircle size={28} weight="fill" className="text-white" />
@@ -471,68 +623,34 @@ export default function SparkMode({
             </button>
           </div>
 
-          {/* Title */}
-          <h2 className="text-2xl font-semibold text-label mb-2 leading-tight">
-            {item.title}
-          </h2>
+          <h2 className="text-2xl font-semibold text-label mb-2 leading-tight">{item.title}</h2>
+          <p className="text-sm text-label-secondary leading-relaxed mb-4">{mockDesc}</p>
 
-          {/* Description */}
-          <p className="text-sm text-label-secondary leading-relaxed mb-4">
-            {mockDesc}
-          </p>
-
-          {/* Tags */}
           <div className="flex flex-wrap gap-2 mb-8">
             {mockTags.map((tag) => (
-              <span
-                key={tag}
-                className="h-7 px-3 rounded-full bg-background-secondary text-label-secondary text-xs font-medium flex items-center"
-              >
+              <span key={tag} className="h-7 px-3 rounded-full bg-background-secondary text-label-secondary text-xs font-medium flex items-center">
                 {tag}
               </span>
             ))}
           </div>
 
-          {/* Primary CTAs — Cast-Me / Remix */}
           <div className="grid grid-cols-2 gap-3 mb-6">
-            <button
-              className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
-            >
-              <Scissors size={18} weight="bold" />
-              Cast Me
+            <button className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+              <Scissors size={18} weight="bold" /> Cast Me
             </button>
-            <button
-              className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <FilmStrip size={18} weight="bold" />
-              Remix
+            <button className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer">
+              <FilmStrip size={18} weight="bold" /> Remix
             </button>
           </div>
 
-          {/* Secondary actions row */}
           <div className="flex items-center justify-around py-3 border-t border-background-tertiary">
-            <ActionButton
-              Icon={Heart}
-              active={isLiked}
-              activeColor="text-red-500"
-              label={isLiked ? 'Liked' : 'Like'}
-              onClick={() => toggleLike?.(item.id)}
-            />
-            <ActionButton
-              Icon={BookmarkSimple}
-              active={isSaved}
-              activeColor="text-amber-400"
-              label={isSaved ? 'Saved' : 'Save'}
-              onClick={() => toggleSave?.(item.id)}
-            />
-            <ActionButton Icon={ShareNetwork} label="Share" />
-            <ActionButton Icon={DotsThreeVertical} label="More" />
+            <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={isLiked ? 'Liked' : 'Like'}   onClick={() => toggleLike?.(item.id)} />
+            <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={isSaved ? 'Saved' : 'Save'}   onClick={() => toggleSave?.(item.id)} />
+            <DesktopActionBtn Icon={ShareNetwork}   label="Share" />
+            <DesktopActionBtn Icon={DotsThreeVertical} label="More" />
           </div>
 
-          {/* Spacer */}
           <div className="flex-1" />
-
-          {/* Bottom hint */}
           <p className="text-xs text-label-tertiary text-center mt-4">
             Arrow keys to switch · Click video to play/pause
           </p>
@@ -543,18 +661,12 @@ export default function SparkMode({
 }
 
 /* ── Desktop secondary action button ───────────────────────────────────── */
-function ActionButton({ Icon, active = false, activeColor = 'text-label', label, onClick }) {
+function DesktopActionBtn({ Icon, active = false, activeColor = 'text-label', label, onClick }) {
   return (
-    <button
-      onClick={onClick}
-      className="flex flex-col items-center gap-1 px-3 py-1 cursor-pointer group"
-    >
+    <button onClick={onClick} className="flex flex-col items-center gap-1 px-3 py-1 cursor-pointer group">
       <div className="w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-background-secondary transition-colors">
-        <Icon
-          size={22}
-          weight={active ? 'fill' : 'regular'}
-          className={active ? activeColor : 'text-label-secondary group-hover:text-label'}
-        />
+        <Icon size={22} weight={active ? 'fill' : 'regular'}
+          className={active ? activeColor : 'text-label-secondary group-hover:text-label'} />
       </div>
       <span className="text-[11px] text-label-tertiary">{label}</span>
     </button>
