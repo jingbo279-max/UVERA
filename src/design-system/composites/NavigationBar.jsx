@@ -215,14 +215,14 @@ export default function Header({
               )}
             </div>
 
-            {/* Right: Search button */}
+            {/* Right: Search button — always liquid-glass-prominent for contrast on any bg */}
             {activeSection === 'explore' && exploreTab !== 'spark' ? (
               <button
                 onClick={() => setMobileSearchOpen(true)}
-                className={`flex items-center justify-center cursor-pointer ${glassBtn} rounded-full`}
+                className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
                 style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
               >
-                <MagnifyingGlass size={18} style={{ color: btnIcon }} />
+                <MagnifyingGlass size={18} style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
               </button>
             ) : (
               <div />
