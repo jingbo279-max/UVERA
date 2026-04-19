@@ -101,72 +101,131 @@ export const generateNeoAIScript = async (payload) => {
 /**
  * Call the Concept Design Edge Function
  */
+/**
+ * Call the Concept Design direct via Neodomain API
+ */
 export const generateConceptDesign = async (payload) => {
   const token = await getNeoAIAccessToken();
-  const res = await fetch(`${MEMFIRE_FN_BASE}/conceptdesign`, {
+  const prompt = `A highly detailed concept design for a cinematic character based on: ${payload.summary || "beautiful cinematic portrait, masterpiece"}. 
+  Visual Style: ${payload.styleName || "cinematic"}. 
+  Ensure it captures the essence of the source character while matching the requested art direction.`;
+  
+  // 1. Submit task
+  const submitRes = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${supabaseAnonKey}`,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'accesstoken': token,
+      'Authorization': token
     },
     body: JSON.stringify({
-      ...payload,
-      apiBase: "https://dev.neodomain.cn",
-      accessToken: token
-    }),
+      prompt: prompt,
+      modelName: "nano-banana-2",
+      aspectRatio: "16:9",
+      size: "2K",
+      numImages: "1",
+      syncMode: false
+    })
   });
-  const data = await res.json();
-  if (data?.errMessage || data?.error) {
-    throw new Error(data.errMessage || data.error || 'Concept design failed');
+  
+  const submitData = await submitRes.json();
+  if (!submitData.success) {
+    throw new Error(submitData.errMessage || 'Concept image submission failed');
   }
-  return data; // returns { task_code, image_urls }
+  
+  const taskCode = submitData.data?.task_code;
+  if (!taskCode) throw new Error('Image generation task submitted but no task_code was returned.');
+
+  // 2. Poll for results 
+  let attempts = 0;
+  while (attempts < 40) {
+    attempts++;
+    await new Promise(r => setTimeout(r, 3000));
+    
+    const pollRes = await fetch(`/neodomain-api/agent/ai-image-generation/result/${taskCode}`, {
+       headers: {
+         'accesstoken': token,
+         'Authorization': token
+       }
+    });
+    
+    const pollData = await pollRes.json();
+    if (!pollData.success) throw new Error(pollData.errMessage || 'Image generation polling failed');
+    
+    if (pollData.data?.status === 'SUCCESS') {
+      return { image_urls: pollData.data.image_urls, task_code: taskCode };
+    } else if (pollData.data?.status === 'FAILED') {
+      throw new Error(pollData.data.failure_reason || 'Image generation failed');
+    }
+  }
+  
+  throw new Error('Image generation timed out');
 };
 
 /**
- * Call the Video Generate Edge Function (Submit Task)
+ * Call the Video Generate direct via Neodomain API
  */
 export const generateNeoAIVideo = async (payload) => {
   const token = await getNeoAIAccessToken();
-  const res = await fetch(`${MEMFIRE_FN_BASE}/videogenerate`, {
+  
+  const submitRes = await fetch('/neodomain-api/agent/user/video/generate', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${supabaseAnonKey}`,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'accesstoken': token,
+      'Authorization': token
     },
     body: JSON.stringify({
-      action: 'create',
-      ...payload,
-      accessToken: token,
-      apiBase: "https://dev.neodomain.cn"
+      prompt: payload.prompt,
+      modelName: "kling-v3-omni",
+      generationType: "U2V",
+      imageUrls: [payload.characterImageUrl],
+      duration: String(payload.duration || 5),
+      aspectRatio: "16:9",
+      resolution: "1080p",
+      generateAudio: false,
+      draft: false
     }),
   });
-  const data = await res.json();
-  if (data?.errMessage || data?.error) {
-    throw new Error(data.errMessage || data.error || 'Video generation failed');
+  
+  const data = await submitRes.json();
+  if (!data.success) {
+    throw new Error(data.errMessage || 'Video generation failed');
   }
-  if (!data?.taskId && !data?.data?.taskId) throw new Error('Video generation failed: no taskId returned');
-  return data.taskId || data.data.taskId;
+  
+  const taskId = data.data?.generationRecordId || data.data?.taskCode;
+  if (!taskId) throw new Error('Video generation failed: no task ID returned');
+  
+  return taskId;
 };
 
 /**
- * Poll Video Generate Edge Function (Check Status)
+ * Poll Video Generate direct via Neodomain API
  */
 export const pollNeoAIVideoStatus = async (taskId) => {
   const token = await getNeoAIAccessToken();
-  const res = await fetch(`${MEMFIRE_FN_BASE}/videogenerate`, {
-    method: 'POST',
+  const res = await fetch(`/neodomain-api/agent/user/video/status/${taskId}`, {
+    method: 'GET',
     headers: {
-      'Authorization': `Bearer ${supabaseAnonKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      action: 'poll',
-      taskId,
-      accessToken: token,
-      apiBase: "https://dev.neodomain.cn"
-    }),
+      'accesstoken': token,
+      'Authorization': token
+    }
   });
+
   const data = await res.json();
-  return data.data; // returns { status, ossVideoUrl, thumbnailUrl, errorCode, errorMessage }
+  if (!data.success) {
+     throw new Error(data.errMessage || 'Video polling request failed');
+  }
+  
+  // Format to match old expectations: { status: 'SUCCESS', ossVideoUrl: ... }
+  // Endpoint returns status: "SUCCESS" | "FAILED" | "PENDING" | "PROCESSING"
+  return {
+    status: data.data?.status === 'SUCCESS' ? 'SUCCESS' : 
+            data.data?.status === 'FAILED' ? 'FAILED' : 'PENDING',
+    ossVideoUrl: data.data?.ossVideoUrl,
+    thumbnailUrl: data.data?.thumbnailUrl,
+    errorCode: data.data?.errorCode,
+    errorMessage: data.data?.errorMessage || data.data?.statusDesc
+  };
 };
 

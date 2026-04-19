@@ -54,6 +54,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Render station state
   const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 2 = review, 3 = video, 4 = done
+  const [finalVideoUrl, setFinalVideoUrl] = useState(null);
 
   // Fetch Characters on Mount
   useEffect(() => {
@@ -160,17 +161,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       // Poll Task Status
       let isDone = false;
+      let outVideoUrl = '';
       while(!isDone) {
-        await new Promise(r => setTimeout(r, 5000));
+        await new Promise(r => setTimeout(r, 6000));
         const statusData = await pollNeoAIVideoStatus(taskId);
         if (statusData.status === 'SUCCESS' || statusData.status === 'succeeded') {
           isDone = true;
-          // output VideoUrl: statusData.ossVideoUrl
+          outVideoUrl = statusData.ossVideoUrl;
         } else if (statusData.status === 'FAILED' || statusData.status === 'failed') {
-          throw new Error('Video generation failed at API level');
+          throw new Error('Video generation failed at API level: ' + (statusData.errorMessage || 'Unknown Error'));
         }
       }
 
+      setFinalVideoUrl(outVideoUrl);
       setRenderProgress(4); // Done
     } catch (err) {
       console.error('Render pipeline error:', err);
@@ -490,7 +493,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      <CheckCircle size={32} weight="fill" />
                    </div>
                    <h3 className="text-lg font-bold text-label mb-2">生成完毕！</h3>
-                   <p className="text-sm text-label-secondary mb-6">您的视频已自动叠加 NeoAI 水印并保存至图库。</p>
+                   <p className="text-sm text-label-secondary mb-6">您的视频已由 Neodomain API 自动生成并存储至 OSS 媒体库。</p>
+                   
+                   {finalVideoUrl && (
+                     <div className="my-6 aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
+                       <video src={finalVideoUrl} controls autoPlay loop className="w-full h-full object-contain" />
+                     </div>
+                   )}
                    
                    <button onClick={() => window.location.reload()} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
                      开始下一个创作
