@@ -63,7 +63,6 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
               poster={HERO_POSTER}
               onError={() => setVideoError(true)}
               className="absolute inset-0 w-full h-full object-cover"
-              style={{ opacity: 0.55 }}
               src={HERO_VIDEO}
               aria-hidden
             />
