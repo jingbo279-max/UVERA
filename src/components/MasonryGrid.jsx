@@ -74,10 +74,21 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
 
   return (
     <div className={`${isSmallScreen ? 'mb-3' : 'py-3'}`}>
-      {/* Chips + Search in one row — mobile: overflow-x scroll, no scrollbar */}
+      {/* Chips + Search in one row
+          Mobile: negative margin breaks out of section px-4 so chips reach screen edge;
+          overflow-x:scroll + touch-action:pan-x fixes iOS Safari horizontal swipe     */}
       <div
-        className={`flex items-center gap-2 flex-nowrap ${isSmallScreen ? 'scrollbar-none overflow-x-auto' : ''}`}
-        style={isSmallScreen ? { WebkitOverflowScrolling: 'touch', paddingBottom: '2px' } : undefined}
+        className={`flex items-center gap-2 flex-nowrap scrollbar-none`}
+        style={isSmallScreen ? {
+          overflowX: 'scroll',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-x',
+          marginLeft: '-16px',
+          marginRight: '-16px',
+          paddingLeft: '16px',
+          paddingRight: '16px',
+          paddingBottom: '2px',
+        } : undefined}
       >
         {chips.map((chip, i) => {
           const isFirst  = i === 0;
@@ -91,12 +102,13 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
               onMouseLeave={() => setHoveredChip(null)}
               className="relative overflow-clip rounded-[10px] cursor-pointer whitespace-nowrap flex items-center justify-center transition-all duration-200"
               style={{
-                height: '32px',
-                padding: '0 12px',
-                fontSize: '15px',
+                height: '28px',
+                padding: '0 10px',
+                fontSize: '14px',
                 fontWeight: 600,
-                lineHeight: '20px',
+                lineHeight: '18px',
                 border: 'none',
+                flexShrink: 0,
                 color: isActive
                   ? (isDark ? '#000' : '#fff')
                   : (isDark ? 'rgba(255,255,255,0.96)' : 'rgba(0,0,0,0.65)'),
