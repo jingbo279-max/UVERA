@@ -54,8 +54,53 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [generatedScript, setGeneratedScript] = useState(null);
 
   // Render station state
-  const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 2 = review, 3 = video, 4 = done
+  const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 1.5 = concept preview, 2 = review, 3 = video, 4 = done
   const [finalVideoUrl, setFinalVideoUrl] = useState(null);
+  const [finalConceptUrl, setFinalConceptUrl] = useState(null);
+
+  // Auto-restore Draft on Mount
+  useEffect(() => {
+    try {
+      const draftStr = localStorage.getItem('uvera_story_draft');
+      if (draftStr) {
+        const draft = JSON.parse(draftStr);
+        // Only restore if the draft isn't fully completed
+        if (draft.renderProgress !== 4) {
+          if (draft.step !== undefined) setStep(draft.step);
+          if (draft.selectedCharacterId) setSelectedCharacterId(draft.selectedCharacterId);
+          if (draft.transcript) setTranscript(draft.transcript);
+          if (draft.videoType) setVideoType(draft.videoType);
+          if (draft.selectedStyle) setSelectedStyle(draft.selectedStyle);
+          if (draft.styleName) setSelectedStyleName(draft.styleName);
+          if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
+          if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
+          if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
+        }
+      }
+    } catch(e) {
+      console.warn("Failed to restore draft:", e);
+    }
+  }, []);
+
+  // Auto-save Draft on State Changes
+  useEffect(() => {
+    // Only save if the user has actually started setting up
+    if (step === 0 && !selectedCharacterId) return;
+    if (renderProgress === 4) return; // Don't save completed runs
+    
+    const draft = {
+      step,
+      selectedCharacterId,
+      transcript,
+      videoType,
+      selectedStyle,
+      styleName,
+      generatedScript,
+      renderProgress,
+      finalConceptUrl
+    };
+    localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
+  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl]);
 
   // Fetch Characters on Mount
   useEffect(() => {
@@ -128,7 +173,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         summary: generatedScript.summary,
         characterId: selectedCharacterId
       });
-      const generatedConceptUrl = conceptRes?.image_urls?.[0] || 'mock-image-url';
+      const generatedConceptUrl = conceptRes?.image_urls?.[0];
+      if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
+      
+      setFinalConceptUrl(generatedConceptUrl);
 
       // 1.5 Save Generated Concept to Database (so it appears in Library Avatars)
       if (generatedConceptUrl && generatedConceptUrl.startsWith('http')) {
@@ -147,6 +195,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
       }
 
+      // Pause here for user to review the image
+      setRenderProgress(1.5);
+    } catch (err) {
+      console.error('Render pipeline error:', err);
+      alert('Render pipeline encountered an error: ' + err.message);
+      setRenderProgress(0);
+      setStep(3); // Go back on error
+    }
+  };
+
+  const handleGenerateVideo = async () => {
+    try {
       // 2. Review Phase
       setRenderProgress(2);
       await new Promise(r => setTimeout(r, 2000)); // Mocking the Ark review for now
@@ -155,9 +215,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setRenderProgress(3);
       const taskId = await generateNeoAIVideo({
         prompt: generatedScript.videoPrompt || generatedScript.summary,
-        characterImageUrl: generatedConceptUrl,
-        duration: generatedScript.totalDuration || 10,
-        model: 'seedance2.0'
+        characterImageUrl: finalConceptUrl,
+        duration: generatedScript.totalDuration || 5,
+        model: 'neo-video-2-0'
       });
 
       // Poll Task Status
@@ -181,10 +241,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setFinalVideoUrl(streamUid); // save the stream UID here instead of OSS URL
       setRenderProgress(4); // Done
     } catch (err) {
-      console.error('Render pipeline error:', err);
-      alert('Render pipeline encountered an error: ' + err.message);
-      setRenderProgress(0);
-      setStep(3); // Go back on error
+      console.error('Video rendering error:', err);
+      alert('Video rendering encountered an error: ' + err.message);
+      setRenderProgress(1.5); // Go back to concept image review
     }
   };
 
@@ -470,6 +529,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
               </div>
 
+              {/* Concept Review Step UI */}
+              {renderProgress === 1.5 && finalConceptUrl && (
+                <div className="mt-8 pt-8 border-t border-background-secondary animate-fade-in text-center">
+                   <div className="inline-flex w-12 h-12 bg-blue-500/10 text-blue-500 rounded-full items-center justify-center mb-4">
+                     <CheckCircle size={24} weight="fill" />
+                   </div>
+                   <h3 className="text-lg font-bold text-label mb-2">图片生成完毕</h3>
+                   <p className="text-sm text-label-secondary mb-6">请预览并确认首帧参考图，无误后启动全自动视频渲染流水线。</p>
+                   
+                   <div className="my-6">
+                     <img src={finalConceptUrl} alt="Concept Art" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                   </div>
+                   
+                   <button onClick={handleGenerateVideo} className="px-8 py-3.5 mt-2 bg-label text-background rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition">
+                     确认图片，合成视频 <VideoCamera size={18} />
+                   </button>
+                </div>
+              )}
+
               {/* Review Step */}
               <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 2 ? 'opacity-100' : 'opacity-30'}`}>
                 <div className="mt-0.5">
@@ -522,7 +600,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
                    
-                   <button onClick={() => window.location.reload()} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
+                   <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
                      开始下一个创作
                    </button>
                 </div>

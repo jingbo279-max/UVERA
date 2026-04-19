@@ -120,7 +120,7 @@ export const generateConceptDesign = async (payload) => {
     },
     body: JSON.stringify({
       prompt: prompt,
-      modelName: "nano-banana-2",
+      modelName: "gemini-3.1-flash-image-preview",
       aspectRatio: "16:9",
       size: "2K",
       numImages: "1",

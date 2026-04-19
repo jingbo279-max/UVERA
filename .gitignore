@@ -42,3 +42,8 @@ wrangler.log
 
 # vite cache
 .vite/
+
+# Local debug scripts
+debug_*.js
+query_*.js
+test_*.js
