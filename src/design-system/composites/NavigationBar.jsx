@@ -267,6 +267,18 @@ export default function Header({
         </button>
       </div>
 
+      {/* Centre: SegmentedControl — explore only, desktop */}
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto' }}>
+        {activeSection === 'explore' && exploreTab !== 'spark' && !!exploreSegments && (
+          <SegmentedControl
+            segments={exploreSegments}
+            value={exploreTab}
+            onChange={val => setExploreTab?.(val)}
+            className="w-[300px]"
+          />
+        )}
+      </div>
+
       {/* Right: Upgrade → Language → Theme → Mute */}
       <div
         className="justify-self-end flex items-center"

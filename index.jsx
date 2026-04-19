@@ -19,7 +19,7 @@ import StudioPage        from './src/components/StudioPage';
 import SearchResults     from './src/components/SearchResults';
 import SubscriptionPage  from './src/pages/SubscriptionPage';
 import AuthPage          from './src/pages/AuthPage';
-import SegmentedControl  from './src/design-system/composites/SegmentedControl';
+// SegmentedControl now rendered inside NavigationBar (Header) for both mobile & desktop
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 
 /* GridPlayer is lazy-loaded: not needed on the home landing page */
@@ -698,24 +698,9 @@ function IndexPage() {
                  * Switching to 关注 or 发现 triggers the same auto-scroll
                  * behaviour as returning from Spark, so the tabs always land
                  * at the Header CTA vertical centre.                        */}
-                {/* SegmentedControl — desktop only (mobile version lives in Header) */}
-                {activeSection === 'explore' && !isSmallScreen && (
-                  /* No pt-* here: the wrapper's top = SegmentedControl's top,
-                   * so the scroll-to-tabs math (offset − 14) lands the pill's
-                   * y-centre exactly on the Header CTA's y-centre (y = 36). */
-                  <div className="flex justify-center mb-4" data-explore-tabs>
-                    <SegmentedControl
-                      segments={EXPLORE_TABS}
-                      value={exploreTab}
-                      onChange={(next) => {
-                        setExploreTab(next);
-                        if (next !== 'spark') setScrollToTabsPending(true);
-                      }}
-                      overDarkBg={activeSection === 'explore' || !!channel}
-                      className="w-[300px]"
-                    />
-                  </div>
-                )}
+                {/* SegmentedControl now lives in the Header (both mobile + desktop).
+                    Anchor for scroll-to-tabs kept here as a zero-height marker.   */}
+                {activeSection === 'explore' && <div data-explore-tabs style={{ height: 0 }} />}
 
                 {activeSection === 'explore' && exploreTab === 'follow' && exploreFilteredItems.length === 0 ? (
                   /* "关注" empty state — no follow data yet.
