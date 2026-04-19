@@ -124,7 +124,8 @@ export const generateConceptDesign = async (payload) => {
       aspectRatio: "16:9",
       size: "2K",
       numImages: "1",
-      syncMode: false
+      syncMode: false,
+      imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
     })
   });
   
@@ -177,7 +178,7 @@ export const generateNeoAIVideo = async (payload) => {
     },
     body: JSON.stringify({
       prompt: payload.prompt,
-      modelName: "neo-video-2-0",
+      modelName: "kling-v3-omni",
       generationType: "U2V",
       imageUrls: [payload.characterImageUrl],
       duration: String(payload.duration || 5),

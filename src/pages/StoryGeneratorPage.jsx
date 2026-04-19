@@ -167,11 +167,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       // 1. Concept Art
       setRenderProgress(1);
+      const activeChar = characters.find(c => c.id === selectedCharacterId);
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
         styleName,
         summary: generatedScript.summary,
-        characterId: selectedCharacterId
+        characterId: selectedCharacterId,
+        sourceImageUrl: activeChar?.photo_url
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0];
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
