@@ -375,21 +375,9 @@ function IndexPage() {
     const doScroll = () => {
       if (done) return;
       done = true;
-      const el = scrollContainer.querySelector('[data-explore-tabs]');
-      if (el) {
-        const containerRect = scrollContainer.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
-        const offsetFromContainer = elRect.top - containerRect.top + scrollContainer.scrollTop;
-        /* 14px = (72px Header height − 44px SegmentedControl height) / 2, so
-         * the tab's vertical centre aligns with the Header CTA centre. */
-        /* behavior:'auto' (instant) — smooth scroll is unreliable when the
-         * tab loses focus mid-animation (Chrome throttles rAF). Instant also
-         * feels more responsive for a tab-switch gesture. */
-        scrollContainer.scrollTo({ top: Math.max(0, offsetFromContainer - 14), behavior: 'auto' });
-      }
-      /* We just jumped to the tab-aligned position — always below the
-       * back-to-top FAB threshold — so hide the FAB immediately without
-       * waiting on the scroll-event-driven recomputation. */
+      /* SegmentedControl now lives in the Header (not scroll content),
+       * so "scroll to tabs" simply means scroll to top of content.    */
+      scrollContainer.scrollTo({ top: 0, behavior: 'auto' });
       setBackToTopVisible(false);
       setScrollToTabsPending(false);
     };
@@ -418,14 +406,9 @@ function IndexPage() {
      * testing. The work here is ~3 DOM reads + one setState per scroll
      * event; React batches identical state, so cost stays flat. */
     const onScroll = () => {
-      const el = scrollContainer.querySelector('[data-explore-tabs]');
-      let pivot = 595; /* fallback: known tab-aligned scrollTop */
-      if (el) {
-        const cRect = scrollContainer.getBoundingClientRect();
-        const eRect = el.getBoundingClientRect();
-        pivot = Math.max(0, eRect.top - cRect.top + scrollContainer.scrollTop - 14);
-      }
-      const threshold = pivot + window.innerHeight;
+      /* SegmentedControl is in the Header; pivot = top of content (scrollTop 0).
+       * Show FAB once user scrolls more than one viewport past the top.          */
+      const threshold = window.innerHeight;
       setBackToTopVisible(scrollContainer.scrollTop > threshold);
     };
     scrollContainer.addEventListener('scroll', onScroll, { passive: true });
