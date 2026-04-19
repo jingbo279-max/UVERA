@@ -5,7 +5,6 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import IndexPage from '../index.jsx'
 import AdminLogin from './pages/admin/AdminLogin.jsx'
 import AdminDashboard from './pages/admin/AdminDashboard.jsx'
-import CreateCharacterPage from './pages/CreateCharacterPage.jsx'
 import './design-system/tokens/index.css'
 import { Agentation } from 'agentation'
 
@@ -21,7 +20,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/studio" element={<IndexPage />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/create-character" element={<CreateCharacterPage />} />
           <Route path="*" element={<IndexPage />} />
         </Routes>
       </BrowserRouter>

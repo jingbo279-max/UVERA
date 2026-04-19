@@ -22,6 +22,8 @@ import SubscriptionPage  from './src/pages/SubscriptionPage';
 import AuthPage          from './src/pages/AuthPage';
 import SegmentedControl  from './src/design-system/composites/SegmentedControl';
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
+import SettingsPage      from './src/pages/SettingsPage';
+import VersionUpdater    from './src/components/VersionUpdater';
 
 /* GridPlayer is lazy-loaded: not needed on the home landing page */
 const GridPlayer = lazy(() => import('./src/components/GridPlayer'));
@@ -127,7 +129,7 @@ function IndexPage() {
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
 
   /* ── Clear player when navigating to non-playback pages ── */
-  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile']);
+  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal']);
   useEffect(() => {
     if (NO_PLAYER_SECTIONS.has(activeSection) && lightboxItem) {
       setLightboxItem(null);
@@ -452,6 +454,8 @@ function IndexPage() {
         <div className="bg-vignette" />
         <div className="bg-grain" />
 
+        <VersionUpdater />
+
         {/* ── Sidebar (includes overlay backdrop for mobile) ── */}
         <Sidebar
           sidebar={effectiveSidebar}
@@ -495,6 +499,24 @@ function IndexPage() {
                 isSmallScreen={isSmallScreen}
                 onBack={() => setActiveSection('explore')}
                 currentTier="free"
+              />
+            </div>
+
+          ) : ['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) ? (
+            /* ── Settings and User Functionality ───────────────────────── */
+            <div
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
+              style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
+            >
+              <SettingsPage
+                isSmallScreen={isSmallScreen}
+                activeTab={activeSection}
+                onTabChange={setActiveSection}
+                onBack={() => setActiveSection('explore')}
+                darkMode={darkMode}
+                setDarkMode={setDarkMode}
+                isMuted={isMuted}
+                setIsMuted={setIsMuted}
               />
             </div>
 
@@ -763,7 +785,7 @@ function IndexPage() {
         </main>
 
         {/* ── GridPlayer (Mini Player): shown on channel pages only, not explore / studio / lightbox ── */}
-        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'explore' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && (
+        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'explore' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && !['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) && (
           <Suspense fallback={null}>
             <GridPlayer
               isSmallScreen={isSmallScreen}
