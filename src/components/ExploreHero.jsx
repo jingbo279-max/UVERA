@@ -16,6 +16,7 @@ import { getMainPaddingLeft } from '../hooks/useSidebarState';
  *   - Primary CTA: iOS .filled (violet gradient)
  *   - Secondary CTA: iOS .bordered capsule (glass over hero)
  *   - Layout padding mirrors MasonryGrid.section (pl 92 / pr 56 desktop, px 16 mobile)
+ *   - Content is center-aligned (block axis + text-align)
  *
  * @param {string} sidebarMode - Sidebar state for padding calculation
  * @param {boolean} isSmallScreen - Mobile breakpoint flag
@@ -50,14 +51,14 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
             background: 'var(--gradient-hero-explore)',
           }}
         >
-          {/* ── Content ── */}
+          {/* ── Content — center-aligned (block + text) ── */}
           <div
-            className="h-full flex items-center"
+            className="h-full flex flex-col items-center justify-center text-center"
             style={{
               padding: isSmallScreen ? '24px' : '40px 48px',
             }}
           >
-            <div className="max-w-xl">
+            <div className="max-w-xl mx-auto">
               <p
                 className="uppercase mb-2 text-label-secondary"
                 style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.2em' }}
@@ -83,7 +84,7 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
                 Your ideas. Your music. Your story — fully produced by AI.
               </p>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 justify-center">
                 {/* Primary CTA — iOS .filled */}
                 <button
                   type="button"
