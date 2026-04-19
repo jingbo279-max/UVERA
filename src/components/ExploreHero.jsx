@@ -83,7 +83,7 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
           <div
             className="relative h-full flex flex-col items-center justify-center text-center"
             style={{
-              padding: isSmallScreen ? '24px' : '40px 48px',
+              padding: isSmallScreen ? '20px 16px' : '40px 48px',
             }}
           >
             <div className="max-w-xl mx-auto">
@@ -96,40 +96,40 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
                   color: 'rgba(255,255,255,0.75)',
                 }}
               >
-                AI-native music &amp; video platform
+                AI-native worldbuilding
               </p>
               <h1
                 className="font-semibold leading-[1.05] mb-2"
                 style={{
-                  fontSize: isSmallScreen ? '1.75rem' : '2.25rem',
+                  fontSize: isSmallScreen ? '1.5rem' : '2.25rem',
                   letterSpacing: '-0.02em',
                   color: '#fff',
                   textShadow: '0 2px 16px rgba(0,0,0,0.35)',
                 }}
               >
-                Create without limits
+                Live a Second Life Across Parallel Worlds
               </h1>
               <p
                 className="mb-4"
                 style={{
-                  fontSize: isSmallScreen ? '0.875rem' : '0.9375rem',
+                  fontSize: isSmallScreen ? '0.8125rem' : '0.9375rem',
                   lineHeight: 1.45,
                   color: 'rgba(255,255,255,0.85)',
                   textShadow: '0 1px 8px rgba(0,0,0,0.3)',
                 }}
               >
-                Your ideas. Your music. Your story — fully produced by AI.
+                New worlds. New stories. New selves — crafted by AI, lived by you.
               </p>
 
-              <div className="flex flex-wrap gap-2 justify-center">
+              <div className="flex flex-nowrap gap-2 justify-center">
                 {/* Primary CTA — iOS .filled */}
                 <button
                   type="button"
                   onClick={() => onCtaClick?.('explore-spark')}
-                  className="flex items-center gap-2 rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                  className="flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap shrink-0 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
                   style={{
-                    padding: '10px 18px',
-                    fontSize: '14px',
+                    padding: isSmallScreen ? '9px 14px' : '10px 18px',
+                    fontSize: isSmallScreen ? '13px' : '14px',
                     fontWeight: 600,
                     color: '#fff',
                     background:
@@ -146,10 +146,10 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
                 <button
                   type="button"
                   onClick={() => onCtaClick?.('start-creating')}
-                  className="liquid-glass-prominent flex items-center gap-2 rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                  className="liquid-glass-prominent flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap shrink-0 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
                   style={{
-                    padding: '10px 18px',
-                    fontSize: '14px',
+                    padding: isSmallScreen ? '9px 14px' : '10px 18px',
+                    fontSize: isSmallScreen ? '13px' : '14px',
                     fontWeight: 600,
                     color: '#fff',
                   }}
