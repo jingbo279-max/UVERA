@@ -101,13 +101,13 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
               <h1
                 className="font-semibold leading-[1.05] mb-2"
                 style={{
-                  fontSize: isSmallScreen ? '1.5rem' : '2.25rem',
+                  fontSize: isSmallScreen ? '1.75rem' : '2.5rem',
                   letterSpacing: '-0.02em',
                   color: '#fff',
                   textShadow: '0 2px 16px rgba(0,0,0,0.35)',
                 }}
               >
-                Live a Second Life Across Parallel Worlds
+                Parallel Worlds, Second Life
               </h1>
               <p
                 className="mb-4"
