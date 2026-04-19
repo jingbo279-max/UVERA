@@ -4,6 +4,7 @@ import {
   SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
   Monitor, SquaresFour,
 } from '@phosphor-icons/react';
+import { Stream } from '@cloudflare/stream-react';
 
 /* Shared style for glass control buttons */
 const ctrlBtn = {
@@ -232,20 +233,41 @@ export default function LightboxPlayer({
              snaps to true AR the moment the browser reads the header.  */
           <div
             className="rounded-2xl shadow-2xl overflow-hidden flex-shrink-0"
-            style={mediaStyle(videoAR, '16/9')}
+            style={mediaStyle(videoAR || item.aspectRatio, '16/9')}
           >
-            <video
-              ref={videoRef}
-              src={item.video}
-              loop
-              playsInline
-              muted={isMuted}
-              style={{ width: '100%', height: '100%', display: 'block' }}
-              onLoadedMetadata={(e) => {
-                const { videoWidth: w, videoHeight: h } = e.target;
-                if (w && h) setVideoAR(`${w}/${h}`);
-              }}
-            />
+            {(() => {
+              const isCF = item.video.includes('videodelivery.net');
+              const cfUid = isCF ? item.video.split('/').pop() : null;
+              const className = "w-full h-full object-cover";
+
+              if (isCF) {
+                return (
+                  <Stream
+                    streamRef={videoRef}
+                    src={cfUid}
+                    className={className}
+                    loop
+                    controls={false}
+                    muted={isMuted}
+                    preload="auto"
+                  />
+                );
+              }
+
+              return (
+                <video
+                  ref={videoRef}
+                  src={item.video}
+                  loop
+                  playsInline
+                  muted={isMuted}
+                  className={className}
+                  onLoadedMetadata={(e) => {
+                    setVideoAR(`${e.target.videoWidth}/${e.target.videoHeight}`);
+                  }}
+                />
+              );
+            })()}
           </div>
 
         ) : item.audio ? (
