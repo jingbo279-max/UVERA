@@ -698,6 +698,24 @@ const SystemSettingsView = () => {
   const [testMode, setTestMode] = useState('image'); // 'image' or 'video'
   const [testModels, setTestModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('');
+  
+  // Basic JWT Decoder to show currently active user info
+  const activeTokenInfo = React.useMemo(() => {
+    if (!formData.accessToken) return null;
+    try {
+      const parts = formData.accessToken.split('.');
+      if (parts.length !== 3) return null;
+      const payload = JSON.parse(atob(parts[1]));
+      return {
+        contact: payload.email || 'Unknown',
+        type: payload.userType || 'UNKNOWN',
+        expiresAt: payload.exp ? new Date(payload.exp * 1000).toLocaleString() : 'Unknown'
+      };
+    } catch {
+      return null;
+    }
+  }, [formData.accessToken]);
+
   const [testPrompt, setTestPrompt] = useState('A futuristic city in the clouds, cyberpunk style');
   
   // Advanced Parameters
@@ -1075,9 +1093,30 @@ const SystemSettingsView = () => {
           </div>
         )}
 
+          {/* Active Token Profile Info */}
+          {activeTokenInfo && !showLogin && (
+            <div className="px-6 py-4 bg-zinc-950/50 border-b border-zinc-800 flex items-center gap-4">
+               <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold relative">
+                 {activeTokenInfo.contact.slice(0, 2).toUpperCase()}
+                 <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-zinc-900 rounded-full"></div>
+               </div>
+               <div className="flex flex-col">
+                 <div className="flex items-center gap-2">
+                   <h4 className="text-white font-medium text-sm">{activeTokenInfo.contact}</h4>
+                   <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded ${
+                     activeTokenInfo.type === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'
+                   }`}>
+                     {activeTokenInfo.type === 'ENTERPRISE' ? 'Enterprise' : 'Personal'}
+                   </span>
+                 </div>
+                 <p className="text-xs text-zinc-500 mt-0.5">Token active until {activeTokenInfo.expiresAt}</p>
+               </div>
+            </div>
+          )}
+
           {/* Token Management Section */}
-          <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">Manual Token Entry</label>
+          <div className="p-6">
+            <label className="block text-sm font-medium text-zinc-400 mb-2">Raw Access Token</label>
             <textarea 
               required
               rows={4}
