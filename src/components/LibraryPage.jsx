@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple } from '@phosphor-icons/react';
+import React, { useState, useEffect } from 'react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
+import { supabase } from '../api/supabaseClient';
 
 /*
  * LibraryPage — IA-v2 §3.2
@@ -23,9 +24,35 @@ const TABS = [
 ];
 
 export default function LibraryPage({ sidebarMode, isSmallScreen }) {
-  const [tab, setTab] = useState('works');
+  const [tab, setTab] = useState('avatars');
   const current = TABS.find((t) => t.value === tab) ?? TABS[0];
   const Icon = current.icon ?? CardsThree;
+
+  // Avatars State
+  const [avatars, setAvatars] = useState([]);
+  const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'avatars') return;
+    
+    async function fetchAvatars() {
+      setIsLoadingAvatars(true);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        let query = supabase.from('characters').select('*').order('createdAt', { ascending: false });
+        if (session) query = query.eq('user_id', session.user.id);
+        
+        const { data } = await query;
+        setAvatars(data || []);
+      } catch (err) {
+        console.error('Error fetching avatars:', err);
+      } finally {
+        setIsLoadingAvatars(false);
+      }
+    }
+    
+    fetchAvatars();
+  }, [tab]);
 
   return (
     <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebarMode)} pt-20`}>
@@ -48,18 +75,63 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           />
         </div>
 
-        {/* Empty state placeholder */}
-        <div className="min-h-[60vh] flex flex-col items-center justify-center text-center">
-          <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6">
-            <Icon size={36} weight="regular" className="text-label-secondary" />
+        {/* Content Area */}
+        {tab === 'avatars' ? (
+          <div className="animate-fade-in">
+            {isLoadingAvatars ? (
+              <div className="min-h-[50vh] flex justify-center items-center">
+                <CircleNotch size={32} className="animate-spin text-accent" />
+              </div>
+            ) : avatars.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <Smiley size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">尚无数字人形象</p>
+                <p className="text-sm text-label-tertiary max-w-xs mb-6">
+                  您需要先在创建故事中拍摄照片建立角色。
+                </p>
+                <button 
+                  onClick={() => window.location.href='/story'}
+                  className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
+                >
+                  去创建剧情与角色
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {avatars.map(char => (
+                  <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-shadow">
+                    <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
+                      <p className="text-white text-sm font-medium">Avatar #{char.id.substring(0, 4)}</p>
+                    </div>
+                  </div>
+                ))}
+                
+                <button 
+                  onClick={() => window.location.href='/story'}
+                  className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all"
+                >
+                  <Plus size={24} className="mb-2" />
+                  <span className="text-sm font-medium">新建形象</span>
+                </button>
+              </div>
+            )}
           </div>
-          <p className="text-xl font-medium text-label mb-2">
-            {current.label}
-          </p>
-          <p className="text-sm text-label-tertiary max-w-xs">
-            Coming soon. Your {current.label} will show up here.
-          </p>
-        </div>
+        ) : (
+          <div className="min-h-[60vh] flex flex-col items-center justify-center text-center animate-fade-in">
+            <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6">
+              <Icon size={36} weight="regular" className="text-label-secondary" />
+            </div>
+            <p className="text-xl font-medium text-label mb-2">
+              {current.label}
+            </p>
+            <p className="text-sm text-label-tertiary max-w-xs">
+              Coming soon. Your {current.label} will show up here.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
