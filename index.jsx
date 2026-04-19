@@ -471,7 +471,12 @@ function IndexPage() {
               activeSection={activeSection}
               exploreTab={exploreTab}
               setExploreTab={setExploreTab}
-              exploreSegments={EXPLORE_TABS}
+              exploreSegments={
+                /* On mobile Spark view, hide the redundant "Spark" tab */
+                isSmallScreen && exploreTab === 'spark'
+                  ? EXPLORE_TABS.filter((t) => t.value !== 'spark')
+                  : EXPLORE_TABS
+              }
               onMobileSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
             />
           </div>
