@@ -114,7 +114,9 @@ function IndexPage() {
   const [isMuted,        setIsMuted]       = useState(false);
   const [searchQuery,    setSearchQuery]   = useState(null);   // null = not searching, string = active search
   const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Explore home)
-  const [exploreTab,     setExploreTab]   = useState('discover'); // 'follow' | 'discover' | 'spark'
+  const [exploreTab,     setExploreTab]   = useState(() =>
+    window.innerWidth <= 791 ? 'spark' : 'discover'
+  ); // mobile defaults to Spark; desktop defaults to Discover
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Explore grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
