@@ -1194,15 +1194,17 @@ const SystemSettingsView = () => {
 
               {verifyMediaUrls.length > 0 && (
                 <div className="grid grid-cols-2 gap-4 mt-4">
-                  {verifyMediaUrls.map((url, i) => (
+                  {verifyMediaUrls.map((rawUrl, i) => {
+                    const safeUrl = (rawUrl || '').replace('http://', 'https://');
+                    return (
                     <div key={i} className="rounded-xl overflow-hidden bg-black aspect-square md:aspect-video flex items-center justify-center border border-zinc-800">
                        {testMode === 'video' ? (
-                          <video src={url} controls className="w-full h-full object-cover" />
+                          <video src={safeUrl} controls crossOrigin="anonymous" className="w-full h-full object-cover" />
                        ) : (
-                          <img src={url} alt={`Generated visual ${i}`} className="w-full h-full object-cover" />
+                          <img src={safeUrl} alt={`Generated visual ${i}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                        )}
                     </div>
-                  ))}
+                  )})}
                 </div>
               )}
             </div>
