@@ -311,6 +311,14 @@ const SystemSettingsView = () => {
   const [formData, setFormData] = useState({ accessToken: '' });
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState('');
+  
+  // Login flow states
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginPhone, setLoginPhone] = useState('');
+  const [loginCode, setLoginCode] = useState('');
+  const [isSendingCode, setIsSendingCode] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [loginMessage, setLoginMessage] = useState('');
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -318,7 +326,6 @@ const SystemSettingsView = () => {
       if (account && account.accessToken) {
         setFormData({ accessToken: account.accessToken });
       } else if (account && account.email) {
-        // Migration from v2 email/pass context
         setFormData({ accessToken: '' });
       }
     };
@@ -339,36 +346,167 @@ const SystemSettingsView = () => {
     }
   };
 
+  const handleSendCode = async () => {
+    if (!loginPhone) return;
+    setIsSendingCode(true);
+    setLoginMessage('');
+    try {
+      const res = await fetch('https://dev.neodomain.cn/user/login/send-unified-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact: loginPhone, userSource: "SELF" })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLoginMessage('Verification code sent successfully.');
+      } else {
+        setLoginMessage(data.errMessage || 'Failed to send code.');
+      }
+    } catch (e) {
+      setLoginMessage('Network error.');
+    } finally {
+      setIsSendingCode(false);
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!loginPhone || !loginCode) return;
+    setIsLoggingIn(true);
+    setLoginMessage('');
+    try {
+      // Step 1: Verify Code & Get Identities
+      const idRes = await fetch('https://dev.neodomain.cn/user/login/unified-login/identity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact: loginPhone, code: loginCode, userSource: "SELF" })
+      });
+      const idData = await idRes.json();
+      if (!idData.success) throw new Error(idData.errMessage || 'Authentication failed. Incorrect code?');
+      
+      const identities = idData.data?.identities;
+      if (!identities || identities.length === 0) throw new Error('No identities found for this account.');
+      
+      // Auto-select the first identity available
+      const selectedId = identities[0].userId;
+
+      // Step 2: Select Identity & Get Token
+      const tokenRes = await fetch('https://dev.neodomain.cn/user/login/select-identity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: selectedId, contact: loginPhone })
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenData.success) throw new Error(tokenData.errMessage || 'Identity selection failed');
+      
+      const newToken = tokenData.data?.authorization;
+      if (!newToken) throw new Error('Authorization token missing in response');
+
+      setFormData(prev => ({ ...prev, accessToken: newToken }));
+      setLoginMessage('Login successful! New token populated.');
+      setTimeout(() => setShowLogin(false), 2000);
+      
+      // Auto save
+      await setSystemConfig('neodomain_account', { accessToken: newToken });
+      setMessage('Settings automatically saved with new token!');
+    } catch (err) {
+      setLoginMessage(err.message || 'Login process failed.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
   return (
     <div className="max-w-[672px]">
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-zinc-800">
-          <h3 className="text-lg font-medium text-white">Neodomain Global Access Token</h3>
-          <p className="text-sm text-zinc-400 mt-1">
-            Configure the master accessToken. All user creations will proxy through this token instantly, bypassing the need for end-users to login to Neodomain.
-          </p>
+        <div className="p-6 border-b border-zinc-800 flex justify-between items-start">
+          <div>
+            <h3 className="text-lg font-medium text-white">Neodomain Global Access Token</h3>
+            <p className="text-sm text-zinc-400 mt-1 max-w-[400px]">
+              Configure the master accessToken. All user creations will proxy through this token instantly, bypassing the need for end-users to login to Neodomain.
+            </p>
+          </div>
+          <button
+            onClick={() => setShowLogin(!showLogin)}
+            className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium rounded-lg transition-colors border border-zinc-700"
+          >
+            {showLogin ? 'Cancel Login' : 'Relogin & Fetch Token'}
+          </button>
         </div>
+
+        {/* Inline Login Form */}
+        {showLogin && (
+          <div className="bg-zinc-950 p-6 border-b border-zinc-800">
+            <h4 className="text-sm font-medium text-white mb-4">Relogin through Neodomain</h4>
+            <div className="flex flex-col gap-4 max-w-[400px]">
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">Phone / Email</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={loginPhone}
+                    onChange={e => setLoginPhone(e.target.value)}
+                    placeholder="Enter phone or email"
+                    className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSendCode}
+                    disabled={isSendingCode || !loginPhone}
+                    className="px-4 py-2 bg-zinc-800 text-white rounded-lg text-sm hover:bg-zinc-700 transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {isSendingCode ? 'Sending...' : 'Send Code'}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1">Verification Code</label>
+                <input
+                  type="text"
+                  value={loginCode}
+                  onChange={e => setLoginCode(e.target.value)}
+                  placeholder="Enter 6-digit code"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500 text-sm tracking-widest"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleLogin}
+                disabled={isLoggingIn || !loginCode || !loginPhone}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-lg transition-colors mt-2 disabled:opacity-50"
+              >
+                {isLoggingIn ? 'Verifying...' : 'Login & Apply Token'}
+              </button>
+              
+              {loginMessage && (
+                <div className={`p-3 rounded-lg text-xs border ${loginMessage.includes('successful') || loginMessage.includes('sent successfully') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+                  {loginMessage}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSave} className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">Access Token</label>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Manual Token Entry (Optional)</label>
             <textarea 
               required
-              rows={4}
+              rows={5}
               value={formData.accessToken}
               onChange={e => setFormData(p => ({ ...p, accessToken: e.target.value }))}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm"
-              placeholder="eyJh..."
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm leading-relaxed"
+              placeholder="eyJhbGciOi..."
             />
           </div>
           {message && (
-            <div className={`p-3 rounded-lg text-sm ${message.includes('success') ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+            <div className={`p-3 rounded-lg text-sm ${message.includes('success') ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
               {message}
             </div>
           )}
-          <div className="pt-4 flex">
+          <div className="pt-2 flex">
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || showLogin}
               className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
             >
               {isSaving ? 'Saving...' : 'Save Token'}

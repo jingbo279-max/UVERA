@@ -43,7 +43,7 @@ export const fetchRecommendedContent = async () => {
   const { data, error } = await supabase
     .from('recommended_content')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('createdAt', { ascending: false });
 
   if (error) {
     console.error('Fetch recommended_content error:', error);
@@ -81,7 +81,7 @@ export const fetchRegisteredUsers = async () => {
   const { data, error } = await supabase
     .from('users')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('createdAt', { ascending: false });
     
   if (error) {
     console.error('Fetch users error:', error);
@@ -107,7 +107,7 @@ export const fetchPaymentOrders = async () => {
   const { data, error } = await supabase
     .from('orders')
     .select('*')
-    .order('created_at', { ascending: false });
+    .order('createdAt', { ascending: false });
     
   if (error) {
     console.error('Fetch orders error:', error);
@@ -129,9 +129,39 @@ export const deletePaymentOrder = async (orderNo) => {
   return await fetchPaymentOrders();
 };
 
-// Return works (using media content for works)
+// Return user generated characters for the 'works' tab
 export const fetchUserWorks = async () => {
-  return await fetchRecommendedContent();
+  const { data, error } = await supabase
+    .from('characters')
+    .select('*')
+    .order('createdAt', { ascending: false });
+    
+  if (error) {
+    console.error('Fetch characters error:', error);
+    return [];
+  }
+  
+  // Map characters to match what WorksView expects (title, cover, artist, type)
+  return data.map(char => {
+    // Parse identity features to infer a type/title if needed
+    let features;
+    try {
+      features = typeof char.identity_features === 'string' 
+        ? JSON.parse(char.identity_features) 
+        : (char.identity_features || {});
+    } catch {
+      features = {};
+    }
+    
+    return {
+      id: char.id,
+      title: 'Identity: ' + (features.style || 'Custom Profile'),
+      artist: 'User: ' + char.user_id.substring(0, 8),
+      cover: char.photo_url,
+      type: 'character',
+      status: char.status
+    };
+  });
 };
 
 export const getSystemConfig = async (key) => {

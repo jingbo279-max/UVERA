@@ -1,60 +1,49 @@
-import { supabaseAnonKey } from './supabaseClient';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { supabaseAnonKey, supabase } from './supabaseClient';
 
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
-// R2 Configuration
-const R2_ACCOUNT_ID = "d2acf946d8f80f382be77437a71c4832";
-const R2_ACCESS_KEY_ID = "b40c46bb55d9f2b706731739763d5471";
-const R2_SECRET_ACCESS_KEY = "ef1442fab909bd257c5b3d3dcb82b92d2acaffb30bca7251d05e9b8b07dd9a6d";
-const R2_ENDPOINT = `https://${R2_ACCOUNT_ID}.eu.r2.cloudflarestorage.com`;
-const R2_BUCKET = "uvrera";
+// Upload Worker URL (Cloudflare Worker with R2 binding — no CORS issues)
+const UPLOAD_WORKER_URL = "https://uvera-upload.longvv-dev.workers.dev/upload";
 const CUSTOM_DOMAIN = "https://asset.uvera.ai";
 
 /**
- * Uploads a file directly to Cloudflare R2 Object Storage.
- * Uses Pre-signed URL and native fetch to bypass AWS SDK stream polyfill bugs in Vite.
+ * Reads the NeoAI Access Token from system_configs table in Supabase.
+ */
+const getNeoAIAccessToken = async () => {
+  const { data, error } = await supabase
+    .from('system_configs')
+    .select('value')
+    .eq('key', 'neodomain_account')
+    .single();
+  if (error || !data?.value?.accessToken) {
+    throw new Error('NeoAI Access Token is not configured. Please set it in Admin > System Settings.');
+  }
+  return data.value.accessToken;
+};
+
+/**
+ * Uploads a file via the Cloudflare Worker proxy to R2.
+ * Worker has a native R2 binding — no CORS restrictions.
  */
 export const uploadToSecureOSS = async (file) => {
-  const client = new S3Client({
-    region: "auto",
-    endpoint: R2_ENDPOINT,
-    credentials: {
-      accessKeyId: R2_ACCESS_KEY_ID,
-      secretAccessKey: R2_SECRET_ACCESS_KEY,
-    },
-    // Disable CRC32 checksum — R2 CORS preflight rejects these extra headers
-    requestChecksumCalculation: "WHEN_REQUIRED",
-    responseChecksumValidation: "WHEN_REQUIRED",
-  });
-
   const fileExt = file.name.split('.').pop() || 'jpg';
-  const objectName = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
+  const objectKey = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
 
-  // Generate a native signed URL to bypass browser body serialization
-  const command = new PutObjectCommand({
-    Bucket: R2_BUCKET,
-    Key: objectName,
-    ContentType: file.type || 'image/jpeg',
-  });
-
-  const signedUrl = await getSignedUrl(client, command, { expiresIn: 3600 });
-
-  // Use standard native fetch (Browser perfectly supports File arrays/streams)
-  const uploadRes = await fetch(signedUrl, {
+  const res = await fetch(`${UPLOAD_WORKER_URL}/${objectKey}`, {
     method: 'PUT',
     headers: {
-      'Content-Type': file.type || 'image/jpeg'
+      'Content-Type': file.type || 'image/jpeg',
     },
-    body: file
+    body: file,
   });
 
-  if (!uploadRes.ok) {
-    throw new Error('Failed to upload file to R2');
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Upload failed: ${res.status} ${text}`);
   }
-  
-  return `${CUSTOM_DOMAIN}/${objectName}`;
+
+  const { url } = await res.json();
+  return url || `${CUSTOM_DOMAIN}/${objectKey}`;
 };
 
 /**
@@ -63,29 +52,121 @@ export const uploadToSecureOSS = async (file) => {
 export const saveCharacterToDB = async (payload) => {
   const { user_id, photo_url } = payload;
 
-  const response = await fetch(`${MEMFIRE_FN_BASE}/userauth`, {
+  const { data, error } = await supabase
+    .from('characters')
+    .insert([
+      {
+        user_id,
+        photo_url,
+        identity_features: JSON.stringify({ style: "default", createdVia: "upload" }),
+        status: 'success'
+      }
+    ])
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Error saving character to DB:', error);
+    throw error;
+  }
+
+  return data;
+};
+
+/**
+ * Call the AI Screenwriter Edge Function
+ */
+export const generateNeoAIScript = async (payload) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/aiscreenwriter`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
       'Authorization': `Bearer ${supabaseAnonKey}`,
-      'apikey': supabaseAnonKey
+      'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      action: "createCharacter",
-      userId: user_id,
-      name: "Default Character",
-      photoUrl: photo_url
-    })
+      ...payload,
+      apiBase: "https://story.neodomain.cn",
+      accessToken: token
+    }),
   });
-
-  if (!response.ok) {
-    throw new Error(`Edge Function Failed: ${response.status}`);
+  const data = await res.json();
+  // Edge function returns the JSON payload directly or an error object if it failed
+  if (data?.errMessage || data?.error) {
+    throw new Error(data.errMessage || data.error || 'Screenwriter failed');
   }
-
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(result.errMessage || 'Failed to save character to DB');
-  }
-
-  return result.data;
+  return data;
 };
+
+/**
+ * Call the Concept Design Edge Function
+ */
+export const generateConceptDesign = async (payload) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/conceptdesign`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      ...payload,
+      apiBase: "https://story.neodomain.cn",
+      accessToken: token
+    }),
+  });
+  const data = await res.json();
+  if (data?.errMessage || data?.error) {
+    throw new Error(data.errMessage || data.error || 'Concept design failed');
+  }
+  return data; // returns { task_code, image_urls }
+};
+
+/**
+ * Call the Video Generate Edge Function (Submit Task)
+ */
+export const generateNeoAIVideo = async (payload) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/videogenerate`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      action: 'create',
+      ...payload,
+      accessToken: token,
+      apiBase: "https://story.neodomain.cn"
+    }),
+  });
+  const data = await res.json();
+  if (data?.errMessage || data?.error) {
+    throw new Error(data.errMessage || data.error || 'Video generation failed');
+  }
+  if (!data?.taskId && !data?.data?.taskId) throw new Error('Video generation failed: no taskId returned');
+  return data.taskId || data.data.taskId;
+};
+
+/**
+ * Poll Video Generate Edge Function (Check Status)
+ */
+export const pollNeoAIVideoStatus = async (taskId) => {
+  const token = await getNeoAIAccessToken();
+  const res = await fetch(`${MEMFIRE_FN_BASE}/videogenerate`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      action: 'poll',
+      taskId,
+      accessToken: token,
+      apiBase: "https://story.neodomain.cn"
+    }),
+  });
+  const data = await res.json();
+  return data.data; // returns { status, ossVideoUrl, thumbnailUrl, errorCode, errorMessage }
+};
+

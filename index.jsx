@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
@@ -8,7 +9,7 @@ import AdminLogin        from './src/pages/admin/AdminLogin';
 import AdminDashboard    from './src/pages/admin/AdminDashboard';
 import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
-import { mediaItems as localMediaItems } from './src/data/mediaItems';
+
 
 import Header         from './src/components/Header';
 import Sidebar        from './src/components/Sidebar';
@@ -26,7 +27,7 @@ import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 const GridPlayer = lazy(() => import('./src/components/GridPlayer'));
 
 /* CreateMusicPage is lazy-loaded */
-const CreateMusicPage = lazy(() => import('./src/components/CreateMusicPage'));
+const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPage'));
 
 /* Library + Spark — new pages per IA-v2 (2026-04-17) */
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
@@ -102,9 +103,15 @@ export default function App() {
 }
 
 function IndexPage() {
+  const location = useLocation();
+  const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
+  const defaultSection = ['explore', 'create', 'create-story', 'library', 'studio', 'spark'].includes(pathSection) 
+    ? pathSection 
+    : 'explore';
+
   /* ── Shared UI state ── */
   const [isPlaying,      setIsPlaying]     = useState(false);
-  const [activeSection,  setActiveSection]  = useState('explore');
+  const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || defaultSection);
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
   const [hoveredCard,    setHoveredCard]   = useState(null);
@@ -123,7 +130,7 @@ function IndexPage() {
   const [sparkFullscreen,     setSparkFullscreen]     = useState(false); // mobile Spark true-fullscreen (hides Header+TabBar)
 
   /* ── Clear player when navigating to non-playback pages ── */
-  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-music', 'create', 'profile']);
+  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile']);
   useEffect(() => {
     if (NO_PLAYER_SECTIONS.has(activeSection) && lightboxItem) {
       setLightboxItem(null);
@@ -234,8 +241,9 @@ function IndexPage() {
   
   useEffect(() => {
     fetchRecommendedContent().then(feed => {
-      /* Use Supabase data when available, fallback to local static data */
-      setShuffledMediaItems(shuffleArray(feed?.length > 0 ? feed : localMediaItems));
+      /* Only use Supabase data, filtering out items without covers */
+      const validFeed = (feed || []).filter(item => item.cover);
+      setShuffledMediaItems(shuffleArray(validFeed));
     });
   }, []);
 
@@ -533,14 +541,14 @@ function IndexPage() {
               />
             </Suspense>
 
-          ) : activeSection === 'create-music' || activeSection === 'create' ? (
-            /* ── Create Music page ──────────────────────────────────── */
+          ) : activeSection === 'create-story' || activeSection === 'create' ? (
+            /* ── Story Generator page ──────────────────────────────────── */
             <div
               className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none pt-20 ${getMainPaddingLeft(effectiveSidebar.mode)}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <Suspense fallback={null}>
-                <CreateMusicPage
+                <StoryGeneratorPage
                   isSmallScreen={isSmallScreen}
                   onBack={() => { setChainSource(null); setActiveSection('sound'); }}
                   chainSource={chainSource}
@@ -610,10 +618,10 @@ function IndexPage() {
             /* ── Explore / Channel grid view ───────────────────────────── */
             <>
             {/* Fixed hero backgrounds — channel pages only.
-             * Explore home uses the page light/dark background instead. */}
-            {channel && (
+             * Explore home uses the default carousel background instead. */}
+            {(channel || activeSection === 'explore') && (
               <HeroBackdrop
-                hero={channel.hero}
+                hero={channel?.hero}
                 activeSlide={heroSlide}
                 scrollContainer={scrollContainer}
               />
@@ -650,10 +658,10 @@ function IndexPage() {
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-none"
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              {/* Hero content — channel pages only. Explore home skips it. */}
-              {channel && (
+              {/* Hero content — channel pages only. Explore home uses default carousel. */}
+              {(channel || activeSection === 'explore') && (
                 <HeroContent
-                  hero={channel.hero}
+                  hero={channel?.hero}
                   sidebarMode={sidebar.mode}
                   scrollContainer={scrollContainer}
                   activeSlide={heroSlide}
@@ -672,7 +680,7 @@ function IndexPage() {
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={channel ? {
+                style={(channel || activeSection === 'explore') ? {
                   paddingTop: isSmallScreen ? '48px' : '72px',
                   backgroundImage: `linear-gradient(to bottom,
                     rgba(0,0,0,1) 0%,

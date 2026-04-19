@@ -1,0 +1,469 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../api/supabaseClient';
+import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus } from '../api/neoaiService';
+import InlineCharacterCreator from '../components/InlineCharacterCreator';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera } from '@phosphor-icons/react';
+
+const STYLES = [
+  { id: 'cinematic-photorealistic', name: 'Cinematic Realism', category: '写实/电影感', color: 'from-blue-500/20 to-indigo-500/20', border: 'border-blue-500/30' },
+  { id: 'wes-anderson', name: 'Wes Anderson', category: '写实/电影感', color: 'from-orange-500/20 to-yellow-500/20', border: 'border-orange-500/30' },
+  { id: 'anime', name: 'Anime / Cell', category: '动画/插画', color: 'from-pink-500/20 to-rose-500/20', border: 'border-pink-500/30' },
+  { id: 'cyberpunk', name: 'Cyberpunk Neon', category: '数字艺术', color: 'from-purple-500/20 to-fuchsia-500/20', border: 'border-purple-500/30' },
+  { id: 'chinese-ink', name: '水墨丹青', category: '中国传统工艺', color: 'from-slate-500/20 to-gray-500/20', border: 'border-slate-500/30' },
+  { id: 'ghibli', name: 'Studio Ghibli', category: '动画/插画', color: 'from-green-500/20 to-emerald-500/20', border: 'border-green-500/30' },
+  { id: 'claymation', name: 'Claymation (定格粘土)', category: '动画/定格', color: 'from-amber-500/20 to-orange-500/20', border: 'border-amber-500/30' },
+  { id: 'vintage-film', name: 'Vintage 16mm Film', category: '写实/复古电影', color: 'from-yellow-900/20 to-amber-900/20', border: 'border-yellow-900/30' },
+  { id: 'watercolor', name: 'Watercolor Art (水彩画)', category: '插画/手绘', color: 'from-teal-500/20 to-cyan-500/20', border: 'border-teal-500/30' },
+];
+
+const VIDEO_TYPES = [
+  { id: 'trailer', name: 'Trailer (电影预告片)' },
+  { id: 'vlog', name: 'Vlog (生活记录)' },
+  { id: 'mv', name: 'MV (音乐录影带)' },
+  { id: 'short-drama', name: 'Short Drama (短剧)' },
+];
+
+/* ── MOCK SCRIPT RESPONSE ── */
+const MOCK_SCRIPT = {
+  summary: "A solitary hacker in a neon-drenched metropolis uncovers a digital conspiracy that threatens the world.",
+  shots: [
+    { number: 1, duration: 3, action: "Wide shot of neon city skyline. Rain pouring.", camera: "Slow Pan Right" },
+    { number: 2, duration: 4, action: "Close up of protagonist's eyes reflecting computer code.", camera: "Static, Shallow DOF" },
+    { number: 3, duration: 5, action: "Protagonist walking through crowded cyberpunk alleyway.", camera: "Tracking Shot" }
+  ]
+};
+
+export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0); // Step 0 = Character Select
+  const [characters, setCharacters] = useState([]);
+  const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
+  const [selectedCharacterId, setSelectedCharacterId] = useState('');
+  const [isAddingCharacter, setIsAddingCharacter] = useState(false);
+  
+  const [transcript, setTranscript] = useState('');
+  const [videoType, setVideoType] = useState('trailer');
+  const [selectedStyle, setSelectedStyle] = useState('');
+  const [styleName, setSelectedStyleName] = useState('');
+  
+  // Script state
+  const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+  const [generatedScript, setGeneratedScript] = useState(null);
+
+  // Render station state
+  const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 2 = review, 3 = video, 4 = done
+
+  // Fetch Characters on Mount
+  useEffect(() => {
+    async function fetchCharacters() {
+      setIsLoadingCharacters(true);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          // fallback to public load if testing without auth
+          const { data } = await supabase.from('characters').select('*').order('createdAt', { ascending: false });
+          setCharacters(data || []);
+        } else {
+          const { data } = await supabase.from('characters').select('*').eq('user_id', session.user.id).order('createdAt', { ascending: false });
+          setCharacters(data || []);
+        }
+      } catch (err) {
+        console.error('Error fetching characters:', err);
+      } finally {
+        setIsLoadingCharacters(false);
+      }
+    }
+    fetchCharacters();
+  }, []);
+
+  /* ── STEP PROGRESSIONS ── */
+  const handleNextToIdea = () => {
+    if (!selectedCharacterId) return;
+    setStep(1);
+  };
+
+  const handleNextToStyle = () => {
+    if (!transcript.trim()) return;
+    setStep(2);
+  };
+
+  const handleNextToScript = async () => {
+    if (!selectedStyle) return;
+    setStep(3);
+    setIsGeneratingScript(true);
+    
+    try {
+      const result = await generateNeoAIScript({
+        style: selectedStyle,
+        styleName,
+        transcript,
+        videoType,
+        hasPhoto: true, 
+        photoData: characters.find(c => c.id === selectedCharacterId)?.photo_url || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg",
+      });
+      setGeneratedScript(result);
+    } catch (err) {
+      console.error(err);
+      alert('Script generation failed: ' + err.message);
+      setStep(2); // fallback
+    } finally {
+      setIsGeneratingScript(false);
+    }
+  };
+
+  const handleNextToRender = async () => {
+    setStep(4);
+    
+    try {
+      // 1. Concept Art
+      setRenderProgress(1);
+      const conceptRes = await generateConceptDesign({
+        styleId: selectedStyle,
+        styleName,
+        summary: generatedScript.summary,
+        characterId: selectedCharacterId
+      });
+      const generatedConceptUrl = conceptRes?.image_urls?.[0] || 'mock-image-url';
+
+      // 2. Review Phase
+      setRenderProgress(2);
+      await new Promise(r => setTimeout(r, 2000)); // Mocking the Ark review for now
+      
+      // 3. Video Render
+      setRenderProgress(3);
+      const taskId = await generateNeoAIVideo({
+        prompt: generatedScript.videoPrompt || generatedScript.summary,
+        characterImageUrl: generatedConceptUrl,
+        duration: generatedScript.totalDuration || 10,
+        model: 'seedance2.0'
+      });
+
+      // Poll Task Status
+      let isDone = false;
+      while(!isDone) {
+        await new Promise(r => setTimeout(r, 5000));
+        const statusData = await pollNeoAIVideoStatus(taskId);
+        if (statusData.status === 'SUCCESS' || statusData.status === 'succeeded') {
+          isDone = true;
+          // output VideoUrl: statusData.ossVideoUrl
+        } else if (statusData.status === 'FAILED' || statusData.status === 'failed') {
+          throw new Error('Video generation failed at API level');
+        }
+      }
+
+      setRenderProgress(4); // Done
+    } catch (err) {
+      console.error('Render pipeline error:', err);
+      alert('Render pipeline encountered an error: ' + err.message);
+      setRenderProgress(0);
+      setStep(3); // Go back on error
+    }
+  };
+
+  return (
+    <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
+      <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
+        
+        {/* Wizard Header / Breadcrumbs */}
+        <div className="flex items-center justify-between mb-2">
+          {step > 0 && step < 4 && (
+            <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
+              <ArrowLeft size={20} />
+            </button>
+          )}
+          <h1 className="text-xl font-semibold text-label">
+            {step === 0 && "Step 1/4: 选择角色 (Select Character)"}
+            {step === 1 && "Step 2/4: 描绘你的故事 (Story Idea)"}
+            {step === 2 && "Step 3/4: 确定视觉风格 (Visual Style)"}
+            {step === 3 && "Step 4/4: 确认剧本分镜 (Review Script)"}
+            {step === 4 && "NeoAI 渲染总控 (Render Station)"}
+          </h1>
+          <div className="flex gap-2">
+            {[0,1,2,3,4].map(s => (
+              <div key={s} className={`h-1.5 w-6 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
+            ))}
+          </div>
+        </div>
+
+        {/* ── STEP 0: SELECT CHARACTER ── */}
+        {step === 0 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">选择参演角色</h2>
+            <p className="text-sm text-label-secondary mb-8">我们将提取该角色的核心身份特征用于故事演绎。</p>
+            
+            {isAddingCharacter ? (
+              <InlineCharacterCreator 
+                onCancel={() => setIsAddingCharacter(false)} 
+                onSuccess={(newChar) => {
+                  setCharacters(prev => [newChar, ...prev]);
+                  setSelectedCharacterId(newChar.id);
+                  setIsAddingCharacter(false);
+                }} 
+              />
+            ) : isLoadingCharacters ? (
+              <div className="py-20 flex justify-center"><CircleNotch size={32} className="animate-spin text-accent" /></div>
+            ) : characters.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
+                <ImageIcon size={48} className="text-label-quaternary mb-4" />
+                <h3 className="text-lg font-medium text-label mb-2">尚无角色</h3>
+                <p className="text-sm text-label-secondary mb-6 max-w-sm">您需要先通过拍摄照片建立一个角色，才能开始生成故事。</p>
+                <button 
+                  onClick={() => setIsAddingCharacter(true)} 
+                  className="px-6 py-3 bg-label text-background rounded-full font-medium"
+                >
+                  打开摄像头建立角色
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {characters.map(char => (
+                    <button
+                      key={char.id}
+                      onClick={() => setSelectedCharacterId(char.id)}
+                      className={`relative aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all ${selectedCharacterId === char.id ? 'border-accent ring-4 ring-accent/20' : 'border-transparent hover:border-accent/50'}`}
+                    >
+                      <img src={char.photo_url} alt="Character" className="w-full h-full object-cover" />
+                      {selectedCharacterId === char.id && (
+                        <div className="absolute top-2 right-2 bg-accent text-white rounded-full p-1 shadow-md">
+                          <CheckCircle weight="fill" size={20} />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                  
+                  <button
+                    onClick={() => setIsAddingCharacter(true)}
+                    className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary transition-colors text-label-secondary hover:text-accent"
+                  >
+                    <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
+                      <span className="text-xl leading-none font-medium">+</span>
+                    </div>
+                    <span className="text-sm font-medium">新建角色</span>
+                  </button>
+                </div>
+
+                <div className="mt-8 flex justify-end">
+                  <button
+                    onClick={handleNextToIdea}
+                    disabled={!selectedCharacterId}
+                    className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+                  >
+                    下一步: 构思剧情 <ArrowRight size={18} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── STEP 1: TRANSCRIPT ── */}
+        {step === 1 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">一句话 · 创宇宙</h2>
+            <p className="text-sm text-label-secondary mb-8">NeoAI 需要您的基础概念来召唤我们的编剧大模型。</p>
+            
+            <div className="space-y-6">
+              <div>
+                <label className="block text-sm font-medium text-label mb-2">故事描述 (Transcript)</label>
+                <textarea
+                  value={transcript}
+                  onChange={e => setTranscript(e.target.value)}
+                  placeholder="例如: 一个咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑..."
+                  rows={4}
+                  className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-label mb-2">成片类型 (Video Type)</label>
+                <div className="grid grid-cols-2 gap-3">
+                  {VIDEO_TYPES.map(vt => (
+                    <button
+                      key={vt.id}
+                      onClick={() => setVideoType(vt.id)}
+                      className={`p-3 rounded-xl border text-left transition-all ${videoType === vt.id ? 'bg-accent/5 text-accent border-accent/50 ring-1 ring-accent/20' : 'bg-background border-background-tertiary text-label-secondary hover:border-accent/30 hover:bg-background-secondary'}`}
+                    >
+                      <span className="text-sm font-medium">{vt.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-10 flex justify-end flex-wrap gap-4">
+              <button
+                onClick={handleNextToStyle}
+                disabled={!transcript.trim()}
+                className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                下一步: 选择风格 <ArrowRight size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 2: STYLE ── */}
+        {step === 2 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">选择视觉语言</h2>
+            <p className="text-sm text-label-secondary mb-8">我们将以此风格为您生成角色概念图及最终成片。(部分写实风格将触发真人合规审核)</p>
+            
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              {STYLES.map(style => (
+                <button
+                  key={style.id}
+                  onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
+                  className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all bg-gradient-to-br ${style.color} ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02] bg-white' : `${style.border} hover:border-label-tertiary opacity-80 hover:opacity-100`}`}
+                >
+                  {selectedStyle === style.id && (
+                    <div className="absolute top-3 right-3 text-accent"><CheckCircle weight="fill" size={20} /></div>
+                  )}
+                  <ImageIcon size={32} weight={selectedStyle === style.id ? 'duotone' : 'light'} className={selectedStyle === style.id ? 'text-accent' : 'text-label-tertiary'} />
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-label">{style.name}</p>
+                    <p className="text-[11px] text-label-secondary mt-1">{style.category}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-10 flex justify-end flex-wrap gap-4">
+              <button
+                onClick={handleNextToScript}
+                disabled={!selectedStyle}
+                className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20 rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                唤醒 AI 编剧 <Sparkle size={18} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── STEP 3: SCREENWRITER ── */}
+        {step === 3 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            
+            {isGeneratingScript ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center space-y-6">
+                <div className="relative">
+                  <div className="absolute inset-0 bg-accent/20 rounded-full blur-xl animate-pulse" />
+                  <Sparkle size={48} className="text-accent animate-spin-slow relative z-10" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-medium text-label mb-2">NeoAI 编剧模型正在生成剧本...</h3>
+                  <p className="text-sm text-label-secondary">正在将您的一句话扩展为专业分镜、镜头运动和合成提示词。</p>
+                </div>
+              </div>
+            ) : generatedScript ? (
+              <div className="space-y-6">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs font-semibold uppercase tracking-wider rounded-full mb-3">
+                     <CheckCircle size={14} /> 剧本生成成功
+                  </div>
+                  <h2 className="text-xl font-bold text-label mb-2">剧情摘要</h2>
+                  <p className="text-sm text-label-secondary leading-relaxed p-4 bg-background-secondary rounded-xl border border-background-tertiary">
+                    {generatedScript.summary}
+                  </p>
+                </div>
+
+                <div>
+                  <h2 className="text-lg font-bold text-label mb-4">生成的分镜拆解 (Shots)</h2>
+                  <div className="space-y-3">
+                    {generatedScript.shots.map(shot => (
+                      <div key={shot.number} className="flex gap-4 p-4 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors">
+                         <div className="w-8 h-8 rounded-full bg-background-tertiary flex items-center justify-center font-bold text-xs text-label-secondary flex-shrink-0">
+                           {shot.number}
+                         </div>
+                         <div>
+                           <p className="text-sm font-medium text-label mb-1">
+                             <FilmStrip size={14} className="inline mr-1 text-label-tertiary align-text-bottom" />
+                             {shot.camera} ({shot.duration}s)
+                           </p>
+                           <p className="text-xs text-label-secondary">{shot.action}</p>
+                         </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-8 flex justify-end flex-wrap gap-4">
+                  <button onClick={() => setStep(2)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition">
+                    重新调整
+                  </button>
+                  <button
+                    onClick={handleNextToRender}
+                    className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 transition"
+                  >
+                    确认，进入渲染总控 <VideoCamera size={18} />
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {/* ── STEP 4: RENDER STATION ── */}
+        {step === 4 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+            <h2 className="text-2xl font-bold text-label mb-2">影片渲染站</h2>
+            <p className="text-sm text-label-secondary mb-10">Neo-Video 2.0 引擎正在接管任务，请耐心等待。</p>
+
+            <div className="space-y-8 max-w-md mx-auto">
+              
+              {/* Concept Generation Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 1 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 1 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 1 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>1. 角色设定图生成</h4>
+                  <p className="text-xs text-label-secondary mt-1">融合 Source Character 与 {selectedStyle} 风格。</p>
+                </div>
+              </div>
+
+              {/* Review Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 2 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 2 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 2 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 2 ? 'text-label' : 'text-label-tertiary'}`}>2. 真人合规审核</h4>
+                  <p className="text-xs text-label-secondary mt-1">提交至 Ark 平台核验图片合规性。</p>
+                </div>
+              </div>
+
+              {/* Video Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 3 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 3 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 3 ? 'text-label' : 'text-label-tertiary'}`}>3. 渲染终端成片</h4>
+                  <p className="text-xs text-label-secondary mt-1">调用视频大模型将分镜合成为完整影片。</p>
+                </div>
+              </div>
+
+              {renderProgress === 4 && (
+                <div className="mt-10 pt-8 border-t border-background-secondary animate-fade-in text-center">
+                   <div className="inline-flex w-16 h-16 bg-green-500/10 text-green-500 rounded-full items-center justify-center mb-4">
+                     <CheckCircle size={32} weight="fill" />
+                   </div>
+                   <h3 className="text-lg font-bold text-label mb-2">生成完毕！</h3>
+                   <p className="text-sm text-label-secondary mb-6">您的视频已自动叠加 NeoAI 水印并保存至图库。</p>
+                   
+                   <button onClick={() => window.location.reload()} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
+                     开始下一个创作
+                   </button>
+                </div>
+              )}
+
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
