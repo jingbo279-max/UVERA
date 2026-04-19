@@ -18,6 +18,9 @@ u.mutao.xyz.*
 *.mp4
 *.mp3
 
+# Exception: UI chrome static videos (hero backgrounds etc.) — tracked in repo
+!public/videos/*.mp4
+
 # OS / editor
 .DS_Store
 .mcp.json

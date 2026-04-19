@@ -1,14 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Sparkle, Play } from '@phosphor-icons/react';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
+
+/* Same compressed hero background as AuthPage (public/videos/hero-bg.mp4) */
+const HERO_VIDEO  = '/videos/hero-bg.mp4';
+const HERO_POSTER = '/videos/hero-bg-poster.jpg';
 
 /**
  * ExploreHero V1 — Explore home landing hero
  * Figma: TODO (Uvera Design System → Hero → ExploreHero-V1)
  *
- * Bounded gradient card sized to match the MasonryGrid content width.
- * No carousel, no autoplay, no video — Cloudflare Stream hero (V2) will
- * be a separate iteration once assets land.
+ * Bounded card sized to match the MasonryGrid content width.
+ * Plays the shared /videos/hero-bg.mp4 (same asset as AuthPage) as an
+ * ambient background, with a gradient fallback if the video fails.
  *
  * iOS 26 alignment:
  *   - Gradient uses --gradient-hero-explore (token, auto light/dark)
@@ -27,6 +31,7 @@ const HERO_HEIGHT_MOBILE  = 220;
 
 export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) {
   const height = isSmallScreen ? HERO_HEIGHT_MOBILE : HERO_HEIGHT_DESKTOP;
+  const [videoError, setVideoError] = useState(false);
 
   return (
     /* Outer wrapper inherits the sidebar offset so left edge aligns with MasonryGrid.
@@ -51,34 +56,66 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
             background: 'var(--gradient-hero-explore)',
           }}
         >
-          {/* ── Content — center-aligned (block + text) ── */}
+          {/* ── Ambient video background (muted, looping, falls back to gradient on error) ── */}
+          {!videoError && (
+            <video
+              autoPlay loop muted playsInline
+              poster={HERO_POSTER}
+              onError={() => setVideoError(true)}
+              className="absolute inset-0 w-full h-full object-cover"
+              style={{ opacity: 0.55 }}
+              src={HERO_VIDEO}
+              aria-hidden
+            />
+          )}
+
+          {/* Readability scrim — dark overlay so center-aligned text stays legible */}
           <div
-            className="h-full flex flex-col items-center justify-center text-center"
+            aria-hidden
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.35) 100%)',
+            }}
+          />
+
+          {/* ── Content — center-aligned, white text on video + scrim ── */}
+          <div
+            className="relative h-full flex flex-col items-center justify-center text-center"
             style={{
               padding: isSmallScreen ? '24px' : '40px 48px',
             }}
           >
             <div className="max-w-xl mx-auto">
               <p
-                className="uppercase mb-2 text-label-secondary"
-                style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.2em' }}
+                className="uppercase mb-2"
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  letterSpacing: '0.2em',
+                  color: 'rgba(255,255,255,0.75)',
+                }}
               >
                 AI-native music &amp; video platform
               </p>
               <h1
-                className="font-semibold text-label leading-[1.05] mb-2"
+                className="font-semibold leading-[1.05] mb-2"
                 style={{
                   fontSize: isSmallScreen ? '1.75rem' : '2.25rem',
                   letterSpacing: '-0.02em',
+                  color: '#fff',
+                  textShadow: '0 2px 16px rgba(0,0,0,0.35)',
                 }}
               >
                 Create without limits
               </h1>
               <p
-                className="text-label-secondary mb-4"
+                className="mb-4"
                 style={{
                   fontSize: isSmallScreen ? '0.875rem' : '0.9375rem',
                   lineHeight: 1.45,
+                  color: 'rgba(255,255,255,0.85)',
+                  textShadow: '0 1px 8px rgba(0,0,0,0.3)',
                 }}
               >
                 Your ideas. Your music. Your story — fully produced by AI.
@@ -105,16 +142,16 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
                   Explore Spark
                 </button>
 
-                {/* Secondary CTA — iOS .bordered capsule w/ glass */}
+                {/* Secondary CTA — iOS .bordered capsule w/ glass (over-dark chrome) */}
                 <button
                   type="button"
                   onClick={() => onCtaClick?.('start-creating')}
-                  className="liquid-glass-clear flex items-center gap-2 rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                  className="liquid-glass-prominent flex items-center gap-2 rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
                   style={{
                     padding: '10px 18px',
                     fontSize: '14px',
                     fontWeight: 600,
-                    color: 'var(--color-label)',
+                    color: '#fff',
                   }}
                 >
                   <Play size={14} weight="fill" />

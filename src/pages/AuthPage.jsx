@@ -15,8 +15,9 @@ import { supabase } from '../api/supabaseClient';
 /*  Constants                                                   */
 /* ─────────────────────────────────────────────────────────── */
 
-const SEKO_VIDEO =
-  'https://seko-resource.sensetime.com/STS/animo/dev/resource/publicVideo/videos/landing_video.mov';
+/* Local compressed hero background (1280p H.264, no audio, faststart, ~3MB) */
+const HERO_VIDEO  = '/videos/hero-bg.mp4';
+const HERO_POSTER = '/videos/hero-bg-poster.jpg';
 
 const BG_GRADIENT =
   'linear-gradient(135deg, #0c0c1d 0%, #1b1b3a 50%, #2d1b69 100%)';
@@ -317,13 +318,16 @@ export default function AuthPage({ onLogin }) {
       {/* Base gradient — always shown */}
       <div className="absolute inset-0" style={{ background: BG_GRADIENT }} />
 
-      {/* Ambient video (muted, looping, falls back silently on error) */}
+      {/* Ambient video (muted, looping, falls back silently on error).
+       * poster shows instantly while the mp4 buffers, giving us a clean
+       * first-paint without a black flash. */}
       {!videoError && (
         <video
           autoPlay loop muted playsInline
+          poster={HERO_POSTER}
           onError={() => setVideoError(true)}
           className="absolute inset-0 w-full h-full object-cover opacity-50"
-          src={SEKO_VIDEO}
+          src={HERO_VIDEO}
         />
       )}
 
