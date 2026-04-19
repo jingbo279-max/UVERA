@@ -44,9 +44,16 @@
   --color-background-secondary: #f5f5f4;
   --color-background-tertiary:  #e7e5e4;
   --color-separator:          rgba(0,0,0,0.08);
+  --color-separator-opaque:   #c6c6c8;                    /* iOS UIColor.opaqueSeparator */
   --color-accent:             var(--color-raw-violet-600);
   --color-accent-bg:          #f5f3ff;
-  --color-destructive:        #ef4444;
+  --color-destructive:        #ef4444;                    /* iOS systemRed (light) */
+
+  /* iOS systemFill family — neutral decorative fills (buttons, input backgrounds, chips) */
+  --color-fill:               rgba(0, 0, 0, 0.05);        /* .systemFill */
+  --color-fill-secondary:     rgba(0, 0, 0, 0.08);        /* .secondarySystemFill */
+  --color-fill-tertiary:      rgba(0, 0, 0, 0.12);        /* .tertiarySystemFill */
+  --color-fill-quaternary:    rgba(0, 0, 0, 0.18);        /* .quaternarySystemFill */
 
   /* ── Channel Accent Colors ─────────────────────────────────────────── */
   --color-channel-home:   #78716c;
@@ -87,7 +94,16 @@
   --radius-glass: 32px;
 
   /* ── Touch Target ──────────────────────────────────────────────────── */
-  --spacing-touch-target: 44px;
+  --spacing-touch-target:             44px;   /* HIG legal minimum */
+  --spacing-touch-target-comfortable: 50px;   /* iOS 26 default comfortable */
+
+  /* ── Hero Gradient (Explore home V1) ───────────────────────────────── */
+  --gradient-hero-explore: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 12%, var(--color-background)) 0%,
+    color-mix(in srgb, var(--color-accent) 6%, var(--color-background-secondary)) 50%,
+    var(--color-background) 100%
+  );
 }
 
 /* ── Spacing Tokens (8pt Grid) — 放在 :root 避免污染 Tailwind v4 namespace ── */
@@ -107,8 +123,22 @@
   --color-background-secondary: #292524;
   --color-background-tertiary:  #44403c;
   --color-separator:          rgba(255,255,255,0.08);
+  --color-separator-opaque:   #38383a;                      /* iOS opaqueSeparator (dark) */
   --color-accent:             var(--color-raw-violet-400);
   --color-accent-bg:          rgba(124,58,237,0.15);
+  --color-destructive:        #ff453a;                      /* iOS systemRed (dark) */
+
+  --color-fill:               rgba(255, 255, 255, 0.08);
+  --color-fill-secondary:     rgba(255, 255, 255, 0.12);
+  --color-fill-tertiary:      rgba(255, 255, 255, 0.18);
+  --color-fill-quaternary:    rgba(255, 255, 255, 0.26);
+
+  --gradient-hero-explore: linear-gradient(
+    135deg,
+    #1a1230 0%,
+    #2d1b69 50%,
+    #0c1e3a 100%
+  );
 }
 
 /* ── Module Imports ──────────────────────────────────────────────────── */

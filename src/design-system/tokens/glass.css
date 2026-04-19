@@ -7,18 +7,20 @@
    box-shadow kept inline (complex multi-value, not practical to variablize).
 
    Base variants:
-     .liquid-glass            Regular · adaptive white tint · general purpose
-     .liquid-glass-clear      Clear   · ultra-transparent · media-rich bg
-     .liquid-glass-dark       Dark    · black tint · dark panels / overlays
+     .liquid-glass            Regular    · adaptive white tint · general purpose      (iOS .regularMaterial)
+     .liquid-glass-clear      Clear      · ultra-transparent   · media-rich bg        (iOS .thinMaterial)
+     .liquid-glass-ultra-thin UltraThin  · faintest wash       · over tinted surfaces (iOS .ultraThinMaterial)
+     .liquid-glass-dark       Dark       · black tint          · dark panels/overlays
    Modifiers:
-     .liquid-glass-tinted     Tinted   · brand/violet tint · CTAs
-     .liquid-glass-prominent  Prominent· higher opacity · primary actions
-     .liquid-glass-morphing   Morphing · heaviest blur · expanded states
+     .liquid-glass-tinted     Tinted    · brand/violet tint   · CTAs
+     .liquid-glass-prominent  Prominent · higher opacity       · primary actions      (iOS .thickMaterial)
+     .liquid-glass-morphing   Morphing  · heaviest blur        · expanded states
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Shared transition ── */
 .liquid-glass,
 .liquid-glass-clear,
+.liquid-glass-ultra-thin,
 .liquid-glass-dark,
 .liquid-glass-tinted,
 .liquid-glass-prominent,
@@ -69,6 +71,24 @@
     0 0  0 0.5px rgba(0, 0, 0, 0.04),
     inset 0  1px 0 rgba(255, 255, 255, 0.24),
     inset 0 -1px 0 rgba(0,   0,   0,   0.06);
+}
+
+/* ── Ultra Thin — iOS .ultraThinMaterial (faintest wash over tinted surfaces) ─ */
+.liquid-glass-ultra-thin {
+  --_glass-bg:         rgba(255, 255, 255, 0.04);
+  --_glass-blur:       100px;
+  --_glass-saturate:   2.2;
+  --_glass-brightness: 1.04;
+  --_glass-border:     rgba(255, 255, 255, 0.10);
+
+  background:              var(--_glass-bg);
+  backdrop-filter:         blur(var(--_glass-blur)) saturate(var(--_glass-saturate)) brightness(var(--_glass-brightness));
+  -webkit-backdrop-filter: blur(var(--_glass-blur)) saturate(var(--_glass-saturate)) brightness(var(--_glass-brightness));
+  border:                  1px solid var(--_glass-border);
+  box-shadow:
+    0 1px 12px rgba(0, 0, 0, 0.08),
+    inset 0  1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0,   0,   0,   0.04);
 }
 
 /* ── Dark — black tint ───────────────────────────────────────────────────── */
@@ -165,6 +185,17 @@
     0 2px 16px rgba(0, 0, 0, 0.35),
     inset 0  1px 0 rgba(255, 255, 255, 0.08),
     inset 0 -1px 0 rgba(0,   0,   0,   0.15);
+}
+
+.dark .liquid-glass-ultra-thin {
+  --_glass-bg:         rgba(255, 255, 255, 0.03);
+  --_glass-saturate:   1.5;
+  --_glass-brightness: 0.82;
+  --_glass-border:     rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 1px 12px rgba(0, 0, 0, 0.30),
+    inset 0  1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(0,   0,   0,   0.12);
 }
 
 .dark .liquid-glass-dark {
@@ -411,6 +442,8 @@
   .dark .liquid-glass           { --_glass-blur: 12px; }
   .liquid-glass-clear,
   .dark .liquid-glass-clear     { --_glass-blur: 12px; }
+  .liquid-glass-ultra-thin,
+  .dark .liquid-glass-ultra-thin { --_glass-blur: 12px; }
   .liquid-glass-dark,
   .dark .liquid-glass-dark      { --_glass-blur: 12px; }
   .liquid-glass-tinted,
@@ -438,6 +471,7 @@
 @media (prefers-reduced-transparency) {
   .liquid-glass          { background: rgba(242, 242, 247, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .liquid-glass-clear    { background: rgba(242, 242, 247, 0.88); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .liquid-glass-ultra-thin { background: rgba(242, 242, 247, 0.80); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .liquid-glass-dark     { background: rgba(28,  28,  30,  0.90); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .liquid-glass-tinted   { background: rgba(124, 58,  237, 0.85); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .liquid-glass-prominent{ background: rgba(242, 242, 247, 0.96); backdrop-filter: none; -webkit-backdrop-filter: none; }
