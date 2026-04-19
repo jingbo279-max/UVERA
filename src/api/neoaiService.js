@@ -120,7 +120,7 @@ export const generateConceptDesign = async (payload) => {
     },
     body: JSON.stringify({
       prompt: prompt,
-      modelName: "doubao-seedream-4-0",
+      modelName: "nano-banana-2",
       aspectRatio: "16:9",
       size: "2K",
       numImages: "1",
