@@ -351,7 +351,7 @@ const SystemSettingsView = () => {
     setIsSendingCode(true);
     setLoginMessage('');
     try {
-      const res = await fetch('https://dev.neodomain.cn/user/login/send-unified-code', {
+      const res = await fetch('/neodomain-api/user/login/send-unified-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contact: loginPhone, userSource: "SELF" })
@@ -375,7 +375,7 @@ const SystemSettingsView = () => {
     setLoginMessage('');
     try {
       // Step 1: Verify Code & Get Identities
-      const idRes = await fetch('https://dev.neodomain.cn/user/login/unified-login/identity', {
+      const idRes = await fetch('/neodomain-api/user/login/unified-login/identity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contact: loginPhone, code: loginCode, userSource: "SELF" })
@@ -390,7 +390,7 @@ const SystemSettingsView = () => {
       const selectedId = identities[0].userId;
 
       // Step 2: Select Identity & Get Token
-      const tokenRes = await fetch('https://dev.neodomain.cn/user/login/select-identity', {
+      const tokenRes = await fetch('/neodomain-api/user/login/select-identity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: selectedId, contact: loginPhone })
