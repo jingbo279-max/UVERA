@@ -38,10 +38,12 @@ export default function Menu({
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  const textColor = overDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
-  const faintColor = overDark ? 'rgba(255,255,255,0.30)' : 'rgba(0,0,0,0.30)';
-  const activeBg = overDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)';
-  const hoverBg = overDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
+  /* iOS 26 tokenized: overDark=true forces white-on-dark-content regardless of theme;
+     overDark=false uses semantic tokens that auto-switch with .dark class. */
+  const textColor  = overDark ? 'rgba(255,255,255,0.85)' : 'var(--color-label)';
+  const faintColor = overDark ? 'rgba(255,255,255,0.30)' : 'var(--color-label-tertiary)';
+  const activeBg   = overDark ? 'rgba(255,255,255,0.10)' : 'var(--color-fill-secondary)';
+  const hoverBg    = overDark ? 'rgba(255,255,255,0.06)' : 'var(--color-fill)';
 
   if (layout === 'pill') {
     return (

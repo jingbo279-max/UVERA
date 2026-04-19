@@ -246,8 +246,8 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                 transition: 'background 0.2s ease, border-color 0.2s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.14)';
+                e.currentTarget.style.background = 'var(--color-fill)';
+                e.currentTarget.style.borderColor = 'var(--color-separator)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.background = 'transparent';
