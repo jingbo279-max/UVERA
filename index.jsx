@@ -682,19 +682,15 @@ function IndexPage() {
                 type="button"
                 onClick={() => setScrollToTabsPending(true)}
                 aria-label="Back to top"
-                className="absolute bottom-6 right-6 z-50 rounded-full flex items-center justify-center cursor-pointer"
+                className="liquid-glass absolute bottom-6 right-6 z-50 rounded-full flex items-center justify-center cursor-pointer"
                 style={{
                   width: 32, height: 32,
-                  backgroundColor: 'rgba(255,255,255,0.1)',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  transition: 'opacity 0.2s ease, background-color 0.25s ease',
+                  transition: 'opacity 0.2s ease',
                   opacity: backToTopVisible ? 1 : 0,
                   pointerEvents: backToTopVisible ? 'auto' : 'none',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.2)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)'; }}
               >
-                <ArrowLineUp size={18} weight="bold" color="rgba(255,255,255,0.7)" />
+                <ArrowLineUp size={18} weight="bold" className="text-label-secondary" />
               </button>
             )}
 
@@ -808,7 +804,7 @@ function IndexPage() {
                     setActiveFilter={setActiveFilter}
                     chips={chips}
                     title={channel?.label ?? 'Explore'}
-                    overDarkBg={activeSection === 'explore' || !!channel}
+                    overDarkBg={!!channel}
                     isMuted={isMuted}
                     likedItems={likedItems}
                     toggleLike={toggleLike}

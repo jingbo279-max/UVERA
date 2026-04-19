@@ -179,13 +179,13 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
               </div>
             </div>
 
-            {/* Token + Pro Plan — combined pill row */}
+            {/* Token + Pro Plan — combined pill row (iOS .systemFill bg) */}
             <button
               onClick={() => setActiveSection('token-detail')}
               className="w-full flex items-center justify-between px-3 py-[9px] rounded-full cursor-pointer transition-opacity duration-200 hover:opacity-80"
               style={{
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.18)',
+                background: 'var(--color-fill)',
+                border: '1px solid var(--color-separator)',
               }}
             >
               <span className="flex items-center gap-[6px]">
