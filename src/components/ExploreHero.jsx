@@ -26,8 +26,8 @@ const HERO_POSTER = '/videos/hero-bg-poster.jpg';
  * @param {boolean} isSmallScreen - Mobile breakpoint flag
  * @param {(label: 'explore-spark' | 'start-creating') => void} onCtaClick
  */
-const HERO_HEIGHT_DESKTOP = 240;
-const HERO_HEIGHT_MOBILE  = 220;
+const HERO_HEIGHT_DESKTOP = 320;
+const HERO_HEIGHT_MOBILE  = 280;
 
 export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) {
   const height = isSmallScreen ? HERO_HEIGHT_MOBILE : HERO_HEIGHT_DESKTOP;
@@ -63,6 +63,7 @@ export default function ExploreHero({ sidebarMode, isSmallScreen, onCtaClick }) 
               poster={HERO_POSTER}
               onError={() => setVideoError(true)}
               className="absolute inset-0 w-full h-full object-cover"
+              style={{ objectPosition: 'center 30%' }}
               src={HERO_VIDEO}
               aria-hidden
             />
