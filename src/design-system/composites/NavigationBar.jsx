@@ -1,3 +1,8 @@
+/**
+ * NavigationBar (aka Header) — iOS 26 HIG aligned
+ * Figma: TODO (Uvera Design System → Navigation → NavigationBar)
+ * iOS mapping: UINavigationBar + glass buttons (.thinMaterial / .thickMaterial)
+ */
 import React, { useState, useEffect, useRef } from 'react';
 import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
@@ -63,7 +68,8 @@ export default function Header({
     return () => obs.disconnect();
   }, []);
 
-  const glassBtn  = overDarkBg ? 'liquid-glass-prominent' : 'liquid-glass-clear';
+  /* iOS 26: .thickMaterial only for dark-on-dark, otherwise .thinMaterial */
+  const glassBtn  = (overDarkBg && isDark) ? 'liquid-glass-prominent' : 'liquid-glass-clear';
   const onDarkBg  = overDarkBg || isDark;
   const btnIcon   = onDarkBg ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.40)';
   const ctaColor  = ctaOverDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
@@ -144,10 +150,9 @@ export default function Header({
             </button>
 
             <div
-              className="flex flex-1 items-center rounded-full overflow-hidden"
+              className="liquid-glass-clear flex flex-1 items-center rounded-full overflow-hidden"
               style={{
                 height: '36px',
-                backgroundColor: onDarkBg ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
                 padding: '0 12px',
                 pointerEvents: 'auto',
                 gap: '8px',

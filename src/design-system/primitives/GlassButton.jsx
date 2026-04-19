@@ -1,7 +1,9 @@
 import React from 'react';
 
 /**
- * GlassButton — visionOS-style glass icon button
+ * GlassButton — iOS 26 HIG + visionOS-style glass icon button
+ * Figma: TODO (Uvera Design System → Button → GlassButton)
+ * iOS mapping: UIButtonConfiguration.filled / .bordered / .plain with glass material
  *
  * Wraps a single icon in a circular glass surface with hover feedback.
  * Maps to visionOS "Button - Symbol" (Mini/Small/Regular/Large/XL).

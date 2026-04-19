@@ -2,7 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 
 /**
- * SearchField — visionOS-style expandable search pill
+ * SearchField — iOS 26 HIG aligned (UISearchBar + glass pill)
+ * Figma: TODO (Uvera Design System → Search → SearchField)
+ * iOS mapping: UISearchBar with .thinMaterial (clear) / .thickMaterial (prominent)
  *
  * Collapsed: a glass circle with a search icon.
  * Expanded: a glass pill with text input, category filter, and clear button.
@@ -29,6 +31,16 @@ export default function SearchField({
   const [filterOpen, setFilterOpen] = useState(false);
   const inputRef = useRef(null);
 
+  /* ── Dark-mode awareness (iOS 26: pick .thinMaterial in light, .thickMaterial only on dark-in-dark) ── */
+  const [isDark, setIsDark] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
   useEffect(() => {
     if (expanded && inputRef.current) inputRef.current.focus();
   }, [expanded]);
@@ -49,10 +61,16 @@ export default function SearchField({
     setFilterOpen(false);
   };
 
-  const textColor = overDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
-  const mutedColor = overDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)';
-  const subtleColor = overDark ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.40)';
-  const chipBg = overDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
+  /* iOS 26 tokenized: when overDark=true we're over a dark hero so white overrides,
+     otherwise use semantic tokens that auto-switch with theme. */
+  const textColor   = overDark ? 'rgba(255,255,255,0.85)' : 'var(--color-label)';
+  const mutedColor  = overDark ? 'rgba(255,255,255,0.55)' : 'var(--color-label-secondary)';
+  const subtleColor = overDark ? 'rgba(255,255,255,0.40)' : 'var(--color-label-tertiary)';
+  const chipBg      = overDark ? 'rgba(255,255,255,0.08)' : 'var(--color-fill-secondary)';
+
+  /* iOS 26 Material pick: .thickMaterial only for dark-on-dark contexts */
+  const collapsedVariant = (variant === 'prominent' && !(overDark || isDark)) ? 'clear' : variant;
+  const expandedMaterial = (overDark && isDark) ? 'liquid-glass-prominent' : 'liquid-glass-clear';
 
   return (
     <div className={`relative ${className}`} style={{ width: '40px', height: '40px', flexShrink: 0 }}>
@@ -60,7 +78,7 @@ export default function SearchField({
       {!expanded && (
         <button
           onClick={() => setExpanded(true)}
-          className={`liquid-glass-${variant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
+          className={`liquid-glass-${collapsedVariant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
         >
           <MagnifyingGlass size={20} style={{ color: textColor }} />
         </button>
@@ -69,7 +87,7 @@ export default function SearchField({
       {/* Expanded pill */}
       {expanded && (
         <div
-          className="liquid-glass-prominent"
+          className={expandedMaterial}
           style={{
             position: 'absolute',
             right: 0,
