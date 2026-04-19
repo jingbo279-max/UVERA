@@ -444,28 +444,23 @@ const SystemSettingsView = () => {
       return;
     }
     setIsVerifying(true);
-    setVerifyResult('Requesting generation task...');
+    setVerifyResult('Verifying token authorization with AI Vision engine...');
     try {
-      // Create image task directly with implicit model selection (modelName: null delegates to backend default)
-      const res = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
-        method: 'POST',
+      const res = await fetch('/neodomain-api/agent/ai-image-generation/models/by-scenario?scenarioType=4', {
+        method: 'GET',
         headers: {
           'Content-Type': 'application/json',
           'accesstoken': formData.accessToken,
           'Authorization': formData.accessToken
-        },
-        body: JSON.stringify({
-          prompt: "A futuristic city in the clouds, cyberpunk style",
-          modelName: null,
-          height: 1024,
-          width: 1024
-        })
+        }
       });
       const data = await res.json();
-      if (!data.success && !data.data?.taskCode) {
+      if (!data.success) {
          throw new Error(data.errMessage || JSON.stringify(data));
       }
-      setVerifyResult(`✅ Token verified successfully!\nImage generation task created (Task Code: ` + (data.data?.taskCode || data.data || 'Success') + ').');
+      
+      const availableModels = (data.data || []).map(m => m.modelCode || m.modelName || m).join(', ');
+      setVerifyResult(`✅ Token verified successfully!\nAI Vision connection established. Authorized Models:\n[${availableModels || 'System Default'}]`);
     } catch (err) {
       setVerifyResult('❌ Verification failed: ' + err.message);
     } finally {
