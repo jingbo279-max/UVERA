@@ -512,8 +512,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    <p className="text-sm text-label-secondary mb-6">您的视频已由 Neodomain API 生成并成功托管至全球边缘 CDN。</p>
                    
                    {finalVideoUrl && (
-                     <div className="my-6 aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
-                       <Stream src={finalVideoUrl} controls autoPlay loop style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                     <div className="my-6">
+                       <div className="aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
+                         <Stream src={finalVideoUrl} controls autoPlay loop style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                       </div>
+                       <p className="mt-3 text-xs text-yellow-500/80">
+                         提示：若您在控制台看到 424 报错，表示 Cloudflare 正在后台转码 HLS 播放流，属正常现象，稍等片刻即可自动播放。
+                       </p>
                      </div>
                    )}
                    
