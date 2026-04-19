@@ -349,7 +349,14 @@ function IndexPage() {
     // 1. Optimistic UI update
     setLikedItems(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      const isLiking = !next.has(id);
+      isLiking ? next.add(id) : next.delete(id);
+      
+      // Update global feed items optimistically
+      setMediaItems(items => items.map(item => 
+        item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (isLiking ? 1 : -1)) } : item
+      ));
+
       return next;
     });
     // 2. Background sync
@@ -360,7 +367,14 @@ function IndexPage() {
       // Revert if network failed
       setLikedItems(prev => {
         const next = new Set(prev);
-        likedItems.has(id) ? next.add(id) : next.delete(id);
+        const wasLiked = likedItems.has(id);
+        wasLiked ? next.add(id) : next.delete(id);
+        
+        // Revert global feed optimistic count increment
+        setMediaItems(items => items.map(item => 
+          item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (wasLiked ? 1 : -1)) } : item
+        ));
+
         return next;
       });
     }
@@ -370,7 +384,14 @@ function IndexPage() {
     // 1. Optimistic UI update
     setSavedItems(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      const isSaving = !next.has(id);
+      isSaving ? next.add(id) : next.delete(id);
+
+      // Update global feed items optimistically
+      setMediaItems(items => items.map(item => 
+        item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (isSaving ? 1 : -1)) } : item
+      ));
+
       return next;
     });
     // 2. Background sync
@@ -380,7 +401,14 @@ function IndexPage() {
     } catch (e) {
       setSavedItems(prev => {
         const next = new Set(prev);
-        savedItems.has(id) ? next.add(id) : next.delete(id);
+        const wasSaved = savedItems.has(id);
+        wasSaved ? next.add(id) : next.delete(id);
+
+        // Revert global feed optimistic count increment
+        setMediaItems(items => items.map(item => 
+          item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (wasSaved ? 1 : -1)) } : item
+        ));
+
         return next;
       });
     }

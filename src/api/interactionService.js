@@ -43,10 +43,12 @@ export const toggleLikeStatus = async (contentId, isCurrentlyLiked) => {
   try {
     const userId = await requireAuth();
     if (isCurrentlyLiked) {
-      await supabase.from('user_likes').delete().match({ user_id: userId, content_id: contentId });
+      const { error } = await supabase.from('user_likes').delete().match({ user_id: userId, content_id: contentId });
+      if (error) throw error;
       return false;
     } else {
-      await supabase.from('user_likes').insert({ user_id: userId, content_id: contentId });
+      const { error } = await supabase.from('user_likes').insert({ user_id: userId, content_id: contentId });
+      if (error) throw error;
       return true;
     }
   } catch (err) {
@@ -63,10 +65,12 @@ export const toggleSaveStatus = async (contentId, isCurrentlySaved) => {
   try {
     const userId = await requireAuth();
     if (isCurrentlySaved) {
-      await supabase.from('user_saves').delete().match({ user_id: userId, content_id: contentId });
+      const { error } = await supabase.from('user_saves').delete().match({ user_id: userId, content_id: contentId });
+      if (error) throw error;
       return false;
     } else {
-      await supabase.from('user_saves').insert({ user_id: userId, content_id: contentId });
+      const { error } = await supabase.from('user_saves').insert({ user_id: userId, content_id: contentId });
+      if (error) throw error;
       return true;
     }
   } catch (err) {
