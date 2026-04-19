@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle } from '@phosphor-icons/react';
+import { Stream } from '@cloudflare/stream-react';
 import { 
   checkAdminAuth, logoutAdmin, 
   fetchRegisteredUsers, fetchPaymentOrders, 
@@ -127,8 +128,153 @@ const OrdersView = ({ orders, setOrders }) => {
   );
 };
 
+const CloudflareStreamUploader = () => {
+  const [file, setFile] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [uploadResult, setUploadResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  const startUpload = async () => {
+    if (!file) return;
+    setIsUploading(true);
+    setProgress(10); // Requesting ticket
+    setError(null);
+    setUploadResult(null);
+
+    try {
+      // Step 1: Request Direct Creator Upload URL from our secure worker proxy
+      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://asset.uvera.ai';
+      const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, {
+        method: 'POST',
+      });
+      
+      const ticketData = await ticketRes.json();
+      if (!ticketData.success || !ticketData.result || !ticketData.result.uploadURL) {
+        throw new Error('Failed to obtain secure Stream upload ticket');
+      }
+
+      const { uploadURL, uid } = ticketData.result;
+      setProgress(30);
+
+      // Step 2: Push the raw file to Cloudflare directly via XMLHttpRequest for progress events
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const percentComplete = 30 + Math.round((event.loaded / event.total) * 60);
+            setProgress(percentComplete);
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setProgress(100);
+            setUploadResult(uid);
+            resolve();
+          } else {
+            reject(new Error(`Upload failed with status: ${xhr.status}`));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error('Network error during upload'));
+
+        xhr.open('POST', uploadURL, true);
+        const formData = new FormData();
+        formData.append('file', file);
+        xhr.send(formData);
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsUploading(false);
+      setFile(null); // reset file input visually
+    }
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 mb-8 text-white relative overflow-hidden">
+      <div className="absolute top-0 left-0 w-full h-1 bg-zinc-800">
+        <div className="h-full bg-blue-500 transition-all duration-300" style={{ width: `${progress}%` }}></div>
+      </div>
+      
+      <div className="flex items-center gap-4 mb-4">
+        <div className="p-3 bg-blue-500/10 text-blue-400 rounded-lg">
+          <UploadSimple size={24} weight="bold" />
+        </div>
+        <div>
+          <h3 className="text-lg font-semibold">Upload to Cloudflare Stream</h3>
+          <p className="text-sm text-zinc-400">Directly bypass server limits for large video files</p>
+        </div>
+      </div>
+
+      <div className="flex items-end gap-4 mt-6">
+        <div className="flex-1">
+          <label className="block text-xs font-medium text-zinc-400 mb-2">Select Video (.mp4, .mov)</label>
+          <input
+            type="file"
+            accept="video/*"
+            onChange={e => setFile(e.target.files[0])}
+            disabled={isUploading}
+            className="block w-full text-sm text-zinc-400
+              file:mr-4 file:py-2.5 file:px-4
+              file:rounded-lg file:border-0
+              file:text-sm file:font-semibold
+              file:bg-zinc-800 file:text-white
+              hover:file:bg-zinc-700
+              focus:outline-none cursor-pointer"
+          />
+        </div>
+        <button
+          onClick={startUpload}
+          disabled={!file || isUploading}
+          className="px-6 py-2.5 h-[42px] bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm rounded-lg transition-colors flex items-center justify-center min-w-[120px] disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isUploading ? 'Uploading...' : 'Start Upload'}
+        </button>
+      </div>
+
+      {error && (
+        <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg flex items-center gap-2">
+          <WarningCircle size={16} />
+          {error}
+        </div>
+      )}
+      
+      {uploadResult && (
+        <div className="mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-emerald-400 font-semibold text-sm flex items-center gap-2">
+              <CheckCircle size={16} weight="fill" /> Upload Successful
+            </span>
+          </div>
+          <div className="flex flex-col gap-2 font-mono text-xs">
+            <div className="flex justify-between items-center bg-black/30 p-2 rounded">
+              <span className="text-zinc-500">Stream UID</span>
+              <span className="text-white select-all">{uploadResult}</span>
+            </div>
+            <div className="flex justify-between items-center bg-black/30 p-2 rounded">
+              <span className="text-zinc-500">Iframe HLS URL</span>
+              <span className="text-white select-all text-right max-w-full overflow-hidden text-ellipsis truncate ml-4">
+                https://iframe.videodelivery.net/{uploadResult}
+              </span>
+            </div>
+          </div>
+          <div className="mt-4 rounded-xl overflow-hidden aspect-video bg-black max-w-lg mx-auto border border-zinc-800">
+            <Stream controls src={uploadResult} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const WorksView = ({ works }) => (
-  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+  <div>
+    <CloudflareStreamUploader />
+    
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
     {works.map((item, idx) => (
       <div key={item.id || idx} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
         <div className="aspect-video bg-zinc-800 relative">
@@ -150,6 +296,7 @@ const WorksView = ({ works }) => (
         No works found.
       </div>
     )}
+  </div>
   </div>
 );
 
@@ -337,6 +484,7 @@ const SystemSettingsView = () => {
 
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState('');
+  const [verifyMediaUrls, setVerifyMediaUrls] = useState([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
 
   // Load models dynamically when token or testMode changes
@@ -540,12 +688,69 @@ const SystemSettingsView = () => {
       }
       
       const taskCode = data.data?.task_code || data.data?.generationRecordId || data.data?.taskCode || JSON.stringify(data.data);
-      setVerifyResult(`✅ API Request Successful!\nTask Code / Record ID:\n${taskCode}`);
+      
+      // Auto-poll the results!
+      pollTaskResult(taskCode, testMode);
+
     } catch (err) {
       setVerifyResult('❌ Verification failed: ' + err.message);
-    } finally {
       setIsVerifying(false);
     }
+  };
+
+  const pollTaskResult = async (code, type) => {
+    setVerifyResult(`Task [${code}] submitted!\n⏳ Polling for generation results...`);
+    
+    let attempts = 0;
+    const maxAttempts = 60; // 3 minutes total
+    
+    const interval = setInterval(async () => {
+      attempts++;
+      const endpoint = type === 'image' 
+         ? `/neodomain-api/agent/ai-image-generation/result/${code}`
+         : `/neodomain-api/agent/user/video/status/${code}`;
+
+      try {
+        const res = await fetch(endpoint, {
+          headers: {
+            'accesstoken': formData.accessToken,
+            'Authorization': formData.accessToken
+          }
+        });
+        const data = await res.json();
+        
+        if (!data.success) {
+          clearInterval(interval);
+          setVerifyResult(`❌ Polling API Error: ${data.errMessage}`);
+          setIsVerifying(false);
+          return;
+        }
+
+        const status = data.data?.status;
+
+        if (status === 'SUCCESS') {
+          clearInterval(interval);
+          const urls = type === 'image' ? data.data?.image_urls : [data.data?.ossVideoUrl];
+          setVerifyResult('');
+          setVerifyMediaUrls(urls.filter(Boolean));
+          setIsVerifying(false);
+        } else if (status === 'FAILED') {
+          clearInterval(interval);
+          const failReason = type === 'image' ? data.data?.failure_reason : data.data?.errorMessage;
+          setVerifyResult(`❌ Generation Failed: ${failReason}`);
+          setIsVerifying(false);
+        } else {
+          setVerifyResult(`Task [${code}] is ${status || 'PROCESSING'}... (Attempt ${attempts}/${maxAttempts})`);
+          if (attempts >= maxAttempts) {
+             clearInterval(interval);
+             setVerifyResult(`❌ Polling timed out. Task [${code}] still ${status}.`);
+             setIsVerifying(false);
+          }
+        }
+      } catch (err) {
+         console.warn("Polling error:", err);
+      }
+    }, 3000);
   };
 
   return (
@@ -813,12 +1018,26 @@ const SystemSettingsView = () => {
                 disabled={isVerifying || !selectedModel}
                 className="w-full flex justify-center py-2.5 bg-zinc-800 text-white text-sm font-medium rounded-lg hover:bg-zinc-700 transition-colors disabled:opacity-50"
               >
-                {isVerifying ? 'Generating...' : `Test ${testMode === 'image' ? 'Image' : 'Video'} API Endpoint`}
+                {isVerifying ? 'Generating & Polling...' : `Test ${testMode === 'image' ? 'Image' : 'Video'} API Endpoint`}
               </button>
               
               {verifyResult && (
-                <div className={`p-4 rounded-lg text-xs border font-mono whitespace-pre-wrap ${verifyResult.includes('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+                <div className={`p-4 rounded-lg text-xs border font-mono whitespace-pre-wrap ${verifyResult.includes('❌') ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'}`}>
                   {verifyResult}
+                </div>
+              )}
+
+              {verifyMediaUrls.length > 0 && (
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  {verifyMediaUrls.map((url, i) => (
+                    <div key={i} className="rounded-xl overflow-hidden bg-black aspect-square md:aspect-video flex items-center justify-center border border-zinc-800">
+                       {testMode === 'video' ? (
+                          <video src={url} controls className="w-full h-full object-cover" />
+                       ) : (
+                          <img src={url} alt={`Generated visual ${i}`} className="w-full h-full object-cover" />
+                       )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
