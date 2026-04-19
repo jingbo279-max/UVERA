@@ -62,10 +62,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) {
           // fallback to public load if testing without auth
-          const { data } = await supabase.from('characters').select('*').order('created_at', { ascending: false });
+          const { data } = await supabase.from('characters').select('*').order('createdAt', { ascending: false });
           setCharacters(data || []);
         } else {
-          const { data } = await supabase.from('characters').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false });
+          const { data } = await supabase.from('characters').select('*').eq('user_id', session.user.id).order('createdAt', { ascending: false });
           setCharacters(data || []);
         }
       } catch (err) {
