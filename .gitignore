@@ -15,3 +15,9 @@ u.mutao.xyz.*
 # Media (managed separately)
 public/assets/media/
 public/assets/covers/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
