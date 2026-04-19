@@ -4,6 +4,7 @@ import {
   DotsThreeVertical, Scissors, FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp,
 } from '@phosphor-icons/react';
+import { Stream } from '@cloudflare/stream-react';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 
 /*
@@ -312,19 +313,40 @@ export default function SparkMode({
                       />
                     )}
 
-                    {/* Video — only for active middle slot */}
-                    {isActive && slotItem.video && (
-                      <video
-                        ref={mobileVideoRef}
-                        key={`vid-${slotItem.id}`}
-                        src={slotItem.video}
-                        poster={slotItem.cover}
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                        loop
-                        muted={isMuted}
-                        playsInline
-                      />
-                    )}
+                    {isActive && slotItem.video && (() => {
+                      const isCF = slotItem.video.includes('videodelivery.net');
+                      const cfUid = isCF ? slotItem.video.split('/').pop() : null;
+                      const commonProps = {
+                        style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
+                        loop: true,
+                        muted: isMuted,
+                      };
+                      if (isCF) {
+                        return (
+                          <Stream
+                            streamRef={mobileVideoRef}
+                            key={`vid-${slotItem.id}`}
+                            src={cfUid}
+                            poster={slotItem.cover}
+                            controls={false}
+                            preload="auto"
+                            autoplay={isPlaying}
+                            {...commonProps}
+                          />
+                        );
+                      }
+                      return (
+                        <video
+                          ref={mobileVideoRef}
+                          key={`vid-${slotItem.id}`}
+                          src={slotItem.video}
+                          poster={slotItem.cover}
+                          playsInline
+                          autoPlay={isPlaying}
+                          {...commonProps}
+                        />
+                      );
+                    })()}
                   </>
                 ) : (
                   /* Empty slot at boundary */
@@ -510,17 +532,43 @@ export default function SparkMode({
       <div className="h-full w-full flex gap-4 px-4">
         {/* ── Left: Video pane (60%) ────────────────────────────────── */}
         <div className="flex-[6] relative rounded-2xl overflow-hidden bg-black">
-          <video
-            ref={videoRef}
-            key={item.id}
-            src={item.video}
-            poster={item.cover}
-            className="absolute inset-0 w-full h-full object-contain"
-            loop
-            muted={isMuted}
-            playsInline
-            onClick={togglePlay}
-          />
+          {(() => {
+            const isCF = item.video.includes('videodelivery.net');
+            const cfUid = isCF ? item.video.split('/').pop() : null;
+            const commonProps = {
+              className: "absolute inset-0 w-full h-full object-contain",
+              loop: true,
+              muted: isMuted,
+            };
+            if (isCF) {
+              return (
+                <div onClick={togglePlay} className="absolute inset-0 z-0">
+                  <Stream
+                    streamRef={videoRef}
+                    key={item.id}
+                    src={cfUid}
+                    poster={item.cover}
+                    controls={false}
+                    preload="auto"
+                    autoplay={isPlaying}
+                    {...commonProps}
+                  />
+                </div>
+              );
+            }
+            return (
+              <video
+                ref={videoRef}
+                key={item.id}
+                src={item.video}
+                poster={item.cover}
+                playsInline
+                autoPlay={isPlaying}
+                onClick={togglePlay}
+                {...commonProps}
+              />
+            );
+          })()}
 
           {onBack && (
             <button

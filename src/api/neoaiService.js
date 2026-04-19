@@ -3,7 +3,7 @@ import { supabaseAnonKey, supabase } from './supabaseClient';
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
 // Upload Worker URL (Cloudflare Worker with R2 binding — no CORS issues)
-const UPLOAD_WORKER_URL = "https://uvera-upload.longvv-dev.workers.dev/upload";
+const UPLOAD_WORKER_URL = window.location.hostname === 'localhost' ? "http://localhost:8787/upload" : "/api/upload";
 const CUSTOM_DOMAIN = "https://asset.uvera.ai";
 
 /**

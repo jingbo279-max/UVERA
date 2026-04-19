@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight } from '@phosphor-icons/react';
+import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 
 /* ─── Chips row with inline search ─── */
@@ -392,9 +393,11 @@ export default function MasonryGrid({
                 setHoveredCard(item.id);
                 onCardHover?.(item);
                 if (item.video && videoRefs.current[item.id]) {
-                  const video = videoRefs.current[item.id];
-                  video.currentTime = 0;
-                  video.play();
+                  try {
+                    const video = videoRefs.current[item.id];
+                    if (typeof video.currentTime !== 'undefined') video.currentTime = 0;
+                    if (typeof video.play === 'function') video.play()?.catch?.(() => {});
+                  } catch(e) {}
                 }
                 if (item.audio && audioRefs.current[item.id]) {
                   const audio = audioRefs.current[item.id];
@@ -405,9 +408,11 @@ export default function MasonryGrid({
               onMouseLeave={() => {
                 setHoveredCard(null);
                 if (item.video && videoRefs.current[item.id]) {
-                  const video = videoRefs.current[item.id];
-                  video.pause();
-                  video.currentTime = 0;
+                  try {
+                    const video = videoRefs.current[item.id];
+                    if (typeof video.pause === 'function') video.pause();
+                    if (typeof video.currentTime !== 'undefined') video.currentTime = 0;
+                  } catch(e) {}
                 }
                 if (item.audio && audioRefs.current[item.id]) {
                   const audio = audioRefs.current[item.id];
@@ -453,22 +458,46 @@ export default function MasonryGrid({
                 )}
 
                 {/* Video (rendered lazily when card enters viewport) */}
-                {item.video && visibleCards.has(item.id) && (
-                  <video
-                    ref={el => {
-                      videoRefs.current[item.id] = el;
-                      if (el) el.muted = isMuted;
-                    }}
-                    src={item.video}
-                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                {item.video && visibleCards.has(item.id) && (() => {
+                  const isCF = item.video.includes('videodelivery.net');
+                  const cfUid = isCF ? item.video.split('/').pop() : null;
+                  const className = `absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id ? 'opacity-100' : 'opacity-0'
-                    }`}
-                    loop
-                    playsInline
-                    preload="auto"
-                    muted={isMuted}
-                  />
-                )}
+                  }`;
+                  
+                  if (isCF) {
+                    return (
+                      <Stream
+                        streamRef={el => {
+                          videoRefs.current[item.id] = el;
+                          if (el) el.muted = isMuted;
+                        }}
+                        src={cfUid}
+                        className={className}
+                        loop
+                        muted={isMuted}
+                        controls={false}
+                        preload="auto"
+                        autoplay={hoveredCard === item.id}
+                      />
+                    );
+                  }
+
+                  return (
+                    <video
+                      ref={el => {
+                        videoRefs.current[item.id] = el;
+                        if (el) el.muted = isMuted;
+                      }}
+                      src={item.video}
+                      className={className}
+                      loop
+                      playsInline
+                      preload="auto"
+                      muted={isMuted}
+                    />
+                  );
+                })()}
 
                 {/* Hidden audio element */}
                 {item.audio && visibleCards.has(item.id) && (
