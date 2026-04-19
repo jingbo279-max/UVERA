@@ -1,27 +1,28 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   DotsThreeVertical, Scissors, FilmStrip, SpeakerHigh, SpeakerSlash,
-  Play, Pause, UserCircle, X,
+  Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp,
 } from '@phosphor-icons/react';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
  *
- * First-pass desktop prototype (mobile deferred).
- *
- * Layout (6:4 split):
+ * Desktop layout (6:4 split):
  *   ┌──────────────────────────┬───────────────────────────┐
  *   │                          │  author row (avatar + 关注) │
- *   │                          │                            │
- *   │     (video 60%)          │  title · description        │
- *   │                          │  #tags                      │
- *   │  [<] navigate [>]        │                            │
- *   │                          │  [出镜 ✂️]   [接龙 🎬]        │
- *   │                          │                            │
- *   │                          │  Like · Save · Share · …    │
+ *   │     (video 60%)          │  title · description       │
+ *   │  [<] navigate [>]        │  #tags                     │
+ *   │                          │  [出镜 ✂️]   [接龙 🎬]       │
+ *   │                          │  Like · Save · Share · …   │
  *   └──────────────────────────┴───────────────────────────┘
+ *
+ * Mobile layout (TikTok-style):
+ *   - Video fills the entire screen (position:fixed, object-fit:cover)
+ *   - Overlays: author+title+tags (bottom-left), actions (right column)
+ *   - Swipe up/down to navigate; action overlays clear the BottomTabBar
+ *   - Tap video → play/pause; fullscreen button → hide Header + BottomTabBar
  *
  * Controlled via `allItems` prop (parent passes shuffled media feed).
  */
@@ -36,6 +37,7 @@ export default function SparkMode({
   isMuted,
   setIsMuted,
   onBack,
+  onFullscreenChange,   // (isFullscreen: boolean) => void  — mobile only
 }) {
   /* Feed: any video, prioritise 9:16 vertical but fall back to horizontal
    * when vertical pool is exhausted. object-contain + bg-black keeps all
@@ -47,12 +49,27 @@ export default function SparkMode({
     return [...vertical, ...others].slice(0, 20);
   }, [allItems]);
 
-  const [index, setIndex] = useState(0);
+  const [index, setIndex]         = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);  // mobile-only fullscreen toggle
   const videoRef = useRef(null);
 
+  /* Touch-swipe state (mobile navigation) */
+  const touchStartY = useRef(null);
+
   const item = feed[index] ?? null;
+
+  /* Notify parent when fullscreen changes (so it can hide Header/BottomTabBar) */
+  useEffect(() => {
+    onFullscreenChange?.(isFullscreen);
+  }, [isFullscreen, onFullscreenChange]);
+
+  /* Clear fullscreen on unmount (navigating away from Spark) */
+  useEffect(() => {
+    return () => { onFullscreenChange?.(false); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* Auto-play on item change */
   useEffect(() => {
@@ -68,9 +85,9 @@ export default function SparkMode({
   const canPrev = index > 0;
   const canNext = index < feed.length - 1;
 
-  const goPrev = () => canPrev && setIndex((i) => i - 1);
-  const goNext = () => canNext && setIndex((i) => i + 1);
-  const togglePlay = () => setIsPlaying((v) => !v);
+  const goPrev = useCallback(() => canPrev && setIndex((i) => i - 1), [canPrev]);
+  const goNext = useCallback(() => canNext && setIndex((i) => i + 1), [canNext]);
+  const togglePlay = useCallback(() => setIsPlaying((v) => !v), []);
 
   const isLiked = item && likedItems?.has(item.id);
   const isSaved = item && savedItems?.has(item.id);
@@ -87,6 +104,243 @@ export default function SparkMode({
     );
   }
 
+  /* ════════════════════════════════════════════════════════════════════════
+     MOBILE  — TikTok-style full-screen overlay
+     ════════════════════════════════════════════════════════════════════════ */
+  if (isSmallScreen) {
+    /* Bottom padding so overlays don't overlap the BottomTabBar.
+     * BottomTabBar: pt-[10px] + minHeight-50 + pb-max(safe-area,10px) ≈ 80px.
+     * Add extra 8px breathing room → 88px + safe-area.                   */
+    const OVERLAY_BOTTOM = 'calc(88px + env(safe-area-inset-bottom, 0px))';
+
+    const handleTouchStart = (e) => {
+      touchStartY.current = e.touches[0].clientY;
+    };
+    const handleTouchEnd = (e) => {
+      if (touchStartY.current === null) return;
+      const delta = touchStartY.current - e.changedTouches[0].clientY;
+      touchStartY.current = null;
+      if (delta > 60) goNext();
+      else if (delta < -60) goPrev();
+    };
+
+    return (
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 30,
+          background: '#000',
+          overflow: 'hidden',
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* ── Full-screen video ─────────────────────────────────────── */}
+        <video
+          ref={videoRef}
+          key={item.id}
+          src={item.video}
+          poster={item.cover}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          loop
+          muted={isMuted}
+          playsInline
+          onClick={togglePlay}
+        />
+
+        {/* ── Gradient vignette ─────────────────────────────────────── */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.25) 35%, transparent 60%)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        {/* ── Play/Pause center indicator (when paused) ─────────────── */}
+        {!isPlaying && (
+          <div
+            style={{
+              position: 'absolute', inset: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            <div style={{
+              width: 64, height: 64, borderRadius: '50%',
+              background: 'rgba(0,0,0,0.50)', backdropFilter: 'blur(8px)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Play size={28} weight="fill" style={{ color: 'white', marginLeft: 3 }} />
+            </div>
+          </div>
+        )}
+
+        {/* ── Overlay UI (hidden in true fullscreen) ─────────────────── */}
+        {!isFullscreen && (
+          <>
+            {/* ─ Bottom-left: author + title + tags ──────────────────── */}
+            <div style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 76,          // leave room for right action column
+              paddingLeft: 16,
+              paddingRight: 8,
+              paddingBottom: OVERLAY_BOTTOM,
+              pointerEvents: 'auto',
+            }}>
+              {/* Author row */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <div style={{
+                  width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                  background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
+                </div>
+                <span style={{ color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600, flexShrink: 0, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {item.artist ?? 'Creator'}
+                </span>
+                <button
+                  onClick={() => setIsFollowing((v) => !v)}
+                  style={{
+                    height: 24, padding: '0 10px', borderRadius: 12, border: 'none',
+                    background: isFollowing ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.88)',
+                    color: isFollowing ? 'white' : '#111',
+                    fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
+                  }}
+                >
+                  {isFollowing ? 'Following' : '+ Follow'}
+                </button>
+              </div>
+
+              {/* Title */}
+              <p style={{ color: 'white', fontSize: 15, fontWeight: 600, marginBottom: 6, lineHeight: 1.35 }}>
+                {item.title}
+              </p>
+
+              {/* Tags */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {mockTags.map((tag) => (
+                  <span key={tag} style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: 500 }}>{tag}</span>
+                ))}
+              </div>
+            </div>
+
+            {/* ─ Right action column ─────────────────────────────────── */}
+            <div style={{
+              position: 'absolute',
+              right: 12,
+              bottom: 0,
+              paddingBottom: OVERLAY_BOTTOM,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 20,
+              pointerEvents: 'auto',
+            }}>
+              {/* Mute */}
+              <MobileActionBtn
+                onClick={() => setIsMuted?.(!isMuted)}
+                icon={
+                  isMuted
+                    ? <SpeakerSlash size={26} weight="fill" style={{ color: 'white' }} />
+                    : <SpeakerHigh  size={26} weight="fill" style={{ color: 'white' }} />
+                }
+                label={isMuted ? 'Muted' : 'Sound'}
+              />
+
+              {/* Like */}
+              <MobileActionBtn
+                onClick={() => toggleLike?.(item.id)}
+                icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
+                label={isLiked ? 'Liked' : 'Like'}
+              />
+
+              {/* Save */}
+              <MobileActionBtn
+                onClick={() => toggleSave?.(item.id)}
+                icon={<BookmarkSimple size={26} weight={isSaved ? 'fill' : 'regular'} style={{ color: isSaved ? '#fbbf24' : 'white' }} />}
+                label={isSaved ? 'Saved' : 'Save'}
+              />
+
+              {/* Share */}
+              <MobileActionBtn
+                icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
+                label="Share"
+              />
+
+              {/* More */}
+              <MobileActionBtn
+                icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
+                label="More"
+              />
+
+              {/* Enter fullscreen */}
+              <MobileActionBtn
+                onClick={() => setIsFullscreen(true)}
+                icon={<CornersOut size={22} weight="bold" style={{ color: 'white' }} />}
+                label="Full"
+              />
+            </div>
+
+            {/* ─ Item counter ────────────────────────────────────────── */}
+            <div style={{
+              position: 'absolute',
+              top: 60,       // below Header (≈52px)
+              right: 16,
+              color: 'rgba(255,255,255,0.55)',
+              fontSize: 12, fontWeight: 500,
+              pointerEvents: 'none',
+            }}>
+              {index + 1} / {feed.length}
+            </div>
+
+            {/* ─ Swipe-up hint (bottom-centre, just above BottomTabBar) ── */}
+            {canNext && (
+              <div style={{
+                position: 'absolute',
+                bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                pointerEvents: 'none',
+                opacity: 0.38,
+              }}>
+                <ArrowUp size={16} weight="bold" style={{ color: 'white' }} />
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ── Fullscreen: exit button ────────────────────────────────── */}
+        {isFullscreen && (
+          <button
+            onClick={() => setIsFullscreen(false)}
+            style={{
+              position: 'absolute',
+              top: 'max(env(safe-area-inset-top, 0px), 16px)',
+              right: 16,
+              width: 36, height: 36, borderRadius: '50%',
+              background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)',
+              border: 'none', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              zIndex: 31,
+            }}
+          >
+            <CornersIn size={20} weight="bold" style={{ color: 'white' }} />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     DESKTOP  — 6:4 split layout (unchanged)
+     ════════════════════════════════════════════════════════════════════════ */
   return (
     <div className={`flex-1 min-h-0 overflow-hidden ${getMainPaddingLeft(sidebarMode)} pt-20 pb-6`}>
       <div className="h-full w-full flex gap-4 px-4">
@@ -106,10 +360,7 @@ export default function SparkMode({
             onClick={togglePlay}
           />
 
-          {/* Close button — top-left circular icon, exits Spark → 发现 Tab
-           * Dim by default (opacity 40%) to avoid stealing focus from video;
-           * brightens on hover. Uses X (not CaretLeft) to avoid clash with
-           * the prev arrow on the left middle.                              */}
+          {/* Close button — top-left circular icon, exits Spark → 发现 Tab */}
           {onBack && (
             <button
               onClick={onBack}
@@ -291,6 +542,7 @@ export default function SparkMode({
   );
 }
 
+/* ── Desktop secondary action button ───────────────────────────────────── */
 function ActionButton({ Icon, active = false, activeColor = 'text-label', label, onClick }) {
   return (
     <button
@@ -305,6 +557,26 @@ function ActionButton({ Icon, active = false, activeColor = 'text-label', label,
         />
       </div>
       <span className="text-[11px] text-label-tertiary">{label}</span>
+    </button>
+  );
+}
+
+/* ── Mobile TikTok-style action button ─────────────────────────────────── */
+function MobileActionBtn({ icon, label, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+        background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px',
+      }}
+    >
+      {icon}
+      {label && (
+        <span style={{ color: 'rgba(255,255,255,0.82)', fontSize: 11, fontWeight: 500, lineHeight: 1 }}>
+          {label}
+        </span>
+      )}
     </button>
   );
 }

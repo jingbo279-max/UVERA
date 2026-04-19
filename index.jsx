@@ -118,6 +118,7 @@ function IndexPage() {
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Explore grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
+  const [sparkFullscreen,     setSparkFullscreen]     = useState(false); // mobile Spark true-fullscreen (hides Header+TabBar)
 
   /* ── Clear player when navigating to non-playback pages ── */
   const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-music', 'create', 'profile']);
@@ -127,6 +128,11 @@ function IndexPage() {
       setIsPlaying(false);
     }
   }, [activeSection]);
+
+  /* ── Reset Spark fullscreen when leaving Spark tab ── */
+  useEffect(() => {
+    if (exploreTab !== 'spark') setSparkFullscreen(false);
+  }, [exploreTab]);
 
   /* ── Dark mode: sync .dark class on <html> ── */
   useEffect(() => {
@@ -444,7 +450,9 @@ function IndexPage() {
            * pointerEvents:'none' on this wrapper lets clicks pass through to
            * the scroll content below (e.g. SegmentedControl docked at y=14).
            * Header's own interactive children (CTA, language, theme, mute
-           * buttons) re-enable pointer events locally. */}
+           * buttons) re-enable pointer events locally.
+           * Hidden on mobile when Spark fullscreen is active.             */}
+          {!(isSmallScreen && sparkFullscreen) && (
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 40, pointerEvents: 'none' }}>
             <Header
               sidebar={effectiveSidebar}
@@ -465,6 +473,7 @@ function IndexPage() {
               onMobileSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
             />
           </div>
+          )}
 
           {activeSection === 'subscription' ? (
             /* ── Subscription page (no player) ──────────────────────── */
@@ -571,8 +580,9 @@ function IndexPage() {
 
           ) : activeSection === 'explore' && exploreTab === 'spark' ? (
             /* ── Explore · 火花 mode — full-screen immersive single video ─────
-             * SegmentedControl is intentionally hidden here for immersion.
-             * Exit is via the back button rendered inside SparkMode.        */
+             * Mobile: TikTok-style fixed overlay, swipe navigation.
+             * Desktop: 6:4 split layout.
+             * Exit is via the back button (desktop) or switching SegmentedControl tab. */
             <Suspense fallback={null}>
               <SparkMode
                 allItems={shuffledMediaItems}
@@ -585,6 +595,7 @@ function IndexPage() {
                 isMuted={isMuted}
                 setIsMuted={setIsMuted}
                 onBack={() => { setExploreTab('discover'); setScrollToTabsPending(true); }}
+                onFullscreenChange={isSmallScreen ? setSparkFullscreen : undefined}
               />
             </Suspense>
 
@@ -788,8 +799,9 @@ function IndexPage() {
         {/* ── Bottom Tab Bar (mobile only — 方案B) ─────────────────────────
          * Renders as a floating glass pill above the screen bottom edge.
          * Hidden on tablet/desktop where the sidebar handles navigation.
-         * Hidden during Lightbox (full-screen immersive playback).        */}
-        {isSmallScreen && !lightboxItem && (
+         * Hidden during Lightbox (full-screen immersive playback).
+         * Hidden during Spark true-fullscreen mode.                       */}
+        {isSmallScreen && !lightboxItem && !sparkFullscreen && (
           <BottomTabBar
             activeTab={activeBottomTab}
             onTabChange={handleBottomTab}

@@ -112,7 +112,11 @@ export default function Header({
      When searching: [←] [input] [→]
      ───────────────────────────────────────────────────────────────────── */
   if (isSmallScreen) {
-    const showSeg = activeSection === 'explore' && exploreTab !== 'spark' && !!exploreSegments;
+    /* Show SegmentedControl for all Explore sub-tabs (including Spark), so
+     * the user can switch between Follow / Discover / Spark while watching.
+     * The fullscreen overlay hides the Header entirely (via parent), so no
+     * sparkFullscreen guard is needed here.                                 */
+    const showSeg = activeSection === 'explore' && !!exploreSegments;
 
     return (
       <header
