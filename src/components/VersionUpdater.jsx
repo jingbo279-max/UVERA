@@ -1,11 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { DownloadSimple, X } from '@phosphor-icons/react';
 
+// Simulated server verison for demonstration
+const SIMULATED_LATEST_VERSION = '1.0.5';
+const LOCAL_STORAGE_KEY_UPDATED = 'uvera_current_version';
+const LOCAL_STORAGE_KEY_DISMISSED = 'uvera_dismissed_version';
+
 export default function VersionUpdater() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    // Simulate a version update check showing up after 4 seconds
+    // Check if the user is already on the latest version or dismissed this specific version
+    const currentVersion = localStorage.getItem(LOCAL_STORAGE_KEY_UPDATED) || '1.0.0';
+    const dismissedVersion = localStorage.getItem(LOCAL_STORAGE_KEY_DISMISSED);
+
+    if (currentVersion === SIMULATED_LATEST_VERSION || dismissedVersion === SIMULATED_LATEST_VERSION) {
+      return; 
+    }
+
+    // Simulate checking for a version update 4 seconds after app launch
     const timer = setTimeout(() => {
       setShow(true);
     }, 4000);
@@ -15,9 +28,19 @@ export default function VersionUpdater() {
   if (!show) return null;
 
   const handleUpdate = () => {
+    // Mark the new version as installed
+    localStorage.setItem(LOCAL_STORAGE_KEY_UPDATED, SIMULATED_LATEST_VERSION);
+    localStorage.removeItem(LOCAL_STORAGE_KEY_DISMISSED);
+    
     // In a real PWA context, this would trigger the service worker's skipWaiting
     // followed by a reload. Here we simulate it with a hard reload.
     window.location.reload(true);
+  };
+
+  const handleDismiss = () => {
+    // Dismiss the prompt for this specific version so it doesn't repeatedly annoy the user
+    localStorage.setItem(LOCAL_STORAGE_KEY_DISMISSED, SIMULATED_LATEST_VERSION);
+    setShow(false);
   };
 
   return (
@@ -33,7 +56,7 @@ export default function VersionUpdater() {
           <div>
             <h4 className="text-sm font-medium text-label mb-1">New Version Available</h4>
             <p className="text-xs text-label-secondary mb-3">
-              A new update has been downloaded. Restart the app to apply the latest features and fixes.
+              Version {SIMULATED_LATEST_VERSION} is ready. Restart the app to apply the latest features and fixes.
             </p>
             <button
               onClick={handleUpdate}
@@ -46,7 +69,7 @@ export default function VersionUpdater() {
 
         {/* Close Button */}
         <button
-          onClick={() => setShow(false)}
+          onClick={handleDismiss}
           className="absolute top-3 right-3 p-1.5 text-label-tertiary hover:text-label hover:bg-background-tertiary transition-colors rounded-full cursor-pointer z-10"
           aria-label="Dismiss update"
         >

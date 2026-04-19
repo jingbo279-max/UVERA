@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Wallet, GearSix, Palette, Question, FileText, ArrowLeft,
   UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken
 } from '@phosphor-icons/react';
+
+import { supabase } from '../api/supabaseClient';
 
 // Pricing data from SubscriptionPage to reuse in Wallet
 const PRICES = {
@@ -31,9 +33,19 @@ export default function SettingsPage({
   // Mobile layout uses full screens and back buttons, desktop uses sidebar navigation.
   const px = isSmallScreen ? 'px-4' : 'px-8';
   
-  // Handlers for mocked updates
-  const [username, setUsername] = useState('Sun Jingbo');
-  const [email, setEmail] = useState('sunjingbo@neodomain.cn');
+  // Handlers for dynamic user data
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data?.user;
+      if (u) {
+         setUsername(u.user_metadata?.username || u.email?.split('@')[0] || '');
+         setEmail(u.email || '');
+      }
+    });
+  }, []);
 
   const renderTabContent = () => {
     switch (activeTab) {
