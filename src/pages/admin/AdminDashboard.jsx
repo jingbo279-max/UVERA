@@ -545,11 +545,11 @@ const SystemSettingsView = () => {
                         className="w-full flex items-center justify-between p-3 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 hover:border-blue-500/50 transition-all text-left"
                       >
                         <div>
-                          <p className="text-sm text-white font-medium">{idObj.userName || 'Unnamed User'}</p>
-                          <p className="text-xs text-zinc-500 mt-1">Tenant ID: {idObj.tenantId || 'Personal'}</p>
+                          <p className="text-sm text-white font-medium">{idObj.nickname || 'Unnamed User'}</p>
+                          <p className="text-xs text-zinc-500 mt-1">Tenant: {idObj.enterpriseName || idObj.enterpriseId || 'Personal'}</p>
                         </div>
-                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded ${idObj.tenantType === 1 ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
-                          {idObj.tenantType === 1 ? 'Enterprise' : 'Personal'}
+                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded ${idObj.userType === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                          {idObj.userType === 'ENTERPRISE' ? 'Enterprise' : 'Personal'}
                         </span>
                       </button>
                     ))}
