@@ -126,6 +126,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0] || 'mock-image-url';
 
+      // 1.5 Save Generated Concept to Database (so it appears in Library Avatars)
+      if (generatedConceptUrl && generatedConceptUrl.startsWith('http')) {
+        const { data: authData } = await supabase.auth.getSession();
+        if (authData?.session) {
+          try {
+            await supabase.from('characters').insert([{
+              user_id: authData.session.user.id,
+              photo_url: generatedConceptUrl,
+              identity_features: JSON.stringify({ style: selectedStyle, createdVia: "generated_concept", source_character_id: selectedCharacterId }),
+              status: 'success'
+            }]);
+          } catch(e) {
+            console.error("Failed to save concept character:", e);
+          }
+        }
+      }
+
       // 2. Review Phase
       setRenderProgress(2);
       await new Promise(r => setTimeout(r, 2000)); // Mocking the Ark review for now

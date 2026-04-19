@@ -100,14 +100,36 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {avatars.map(char => (
-                  <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-shadow">
-                    <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
-                      <p className="text-white text-sm font-medium">Avatar #{char.id.substring(0, 4)}</p>
+                {avatars.map(char => {
+                  let parsedFeatures = {};
+                  try {
+                    parsedFeatures = typeof char.identity_features === 'string' 
+                      ? JSON.parse(char.identity_features) 
+                      : char.identity_features || {};
+                  } catch(e) {}
+                  
+                  const isGenerated = parsedFeatures.createdVia === 'generated_concept';
+
+                  return (
+                    <div key={char.id} className={`group relative aspect-[3/4] rounded-2xl overflow-hidden border ${isGenerated ? 'border-purple-500/30 bg-purple-900/10' : 'border-background-secondary bg-background-secondary'} shadow-sm hover:shadow-md transition-all`}>
+                      <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
+                        <div className="flex justify-end">
+                          {isGenerated ? (
+                             <span className="px-2 py-1 bg-purple-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                               AI 生成 ({parsedFeatures.style || 'Concept'})
+                             </span>
+                          ) : (
+                             <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                               上传底模
+                             </span>
+                          )}
+                        </div>
+                        <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 
                 <button 
                   onClick={() => window.location.href='/story'}
