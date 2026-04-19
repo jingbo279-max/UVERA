@@ -235,7 +235,7 @@ export const pollNeoAIVideoStatus = async (taskId) => {
  */
 export const uploadUrlToCloudflareStream = async (videoUrl) => {
   // Step 1: Request Direct Creator Upload URL from our secure worker proxy
-  const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : '/api';
+  const workerDomain = '/api';
   const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, {
     method: 'POST',
   });
