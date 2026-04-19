@@ -841,6 +841,15 @@ const SystemSettingsView = () => {
       
       const availableIdentities = idData.data?.identities;
       if (!availableIdentities || availableIdentities.length === 0) {
+          if (idData.data?.authorization) {
+              // The backend bypassed identity selection and directly authenticated the user
+              const newToken = idData.data.authorization;
+              setFormData(prev => ({ ...prev, accessToken: newToken }));
+              setLoginMessage('Login successful! New token populated.');
+              setTimeout(() => setShowLogin(false), 2000);
+              await setSystemConfig('neodomain_account', { accessToken: newToken });
+              return;
+          }
           throw new Error('No identities found for this account.');
       }
       
