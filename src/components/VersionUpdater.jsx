@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { DownloadSimple, X } from '@phosphor-icons/react';
 
 // Simulated server verison for demonstration
-const SIMULATED_LATEST_VERSION = '1.0.5';
+const SIMULATED_LATEST_VERSION = '1.0.6';
 const LOCAL_STORAGE_KEY_UPDATED = 'uvera_current_version';
 const LOCAL_STORAGE_KEY_DISMISSED = 'uvera_dismissed_version';
 
