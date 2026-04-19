@@ -88,6 +88,9 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
           paddingLeft: '16px',
           paddingRight: '16px',
           paddingBottom: '2px',
+          /* Fade mask: left edge 8px (subtle), right edge 32px (signals more content) */
+          WebkitMaskImage: 'linear-gradient(to right, transparent 0px, black 8px, black calc(100% - 32px), transparent 100%)',
+          maskImage:        'linear-gradient(to right, transparent 0px, black 8px, black calc(100% - 32px), transparent 100%)',
         } : undefined}
       >
         {chips.map((chip, i) => {
