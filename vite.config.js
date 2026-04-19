@@ -20,7 +20,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/neodomain-api/, '')
       },
       '/api': {
-        target: 'https://uvera-upload.longvv-dev.workers.dev',
+        target: 'https://upload.neodomain.cn',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\//, '')
       }
