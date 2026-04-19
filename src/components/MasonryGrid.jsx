@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
+import { formatCompactNumber } from '../utils/formatNumber';
 
 /* ─── Chips row with inline search ─── */
 function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmallScreen, onSearch, allItems, hideSearch }) {
@@ -535,31 +536,37 @@ export default function MasonryGrid({
                 <div className="absolute top-2 right-2 flex flex-col gap-1">
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
-                    className="p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/like"
+                    className="flex items-center gap-1.5 p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/like"
                   >
                     <Heart
                       size={16}
                       weight={likedItems.has(item.id) ? 'fill' : 'regular'}
-                      className={`transition-transform ${
+                      className={`transition-transform flex-shrink-0 ${
                         likedItems.has(item.id)
                           ? 'text-red-500 animate-heartbeat'
                           : 'text-white group-hover/like:scale-110'
                       }`}
                     />
+                    {item.likesCount > 0 && (
+                      <span className="text-[11px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.likesCount)}</span>
+                    )}
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleSave?.(item.id); }}
-                    className="p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/save"
+                    className="flex items-center gap-1.5 p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/save"
                   >
                     <BookmarkSimple
                       size={16}
                       weight={savedItems?.has(item.id) ? 'fill' : 'regular'}
-                      className={`transition-transform ${
+                      className={`transition-transform flex-shrink-0 ${
                         savedItems?.has(item.id)
                           ? 'text-amber-400'
                           : 'text-white group-hover/save:scale-110'
                       }`}
                     />
+                    {item.savesCount > 0 && (
+                      <span className="text-[11px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.savesCount)}</span>
+                    )}
                   </button>
                 </div>
               </div>

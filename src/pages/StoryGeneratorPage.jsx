@@ -41,6 +41,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState('');
   const [isAddingCharacter, setIsAddingCharacter] = useState(false);
+  const [userTier, setUserTier] = useState('free');
   
   const [transcript, setTranscript] = useState('');
   const [videoType, setVideoType] = useState('trailer');
@@ -65,6 +66,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           const { data } = await supabase.from('characters').select('*').order('createdAt', { ascending: false });
           setCharacters(data || []);
         } else {
+          setUserTier(session.user?.user_metadata?.tier || 'free');
           const { data } = await supabase.from('characters').select('*').eq('user_id', session.user.id).order('createdAt', { ascending: false });
           setCharacters(data || []);
         }
@@ -250,15 +252,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </button>
                   ))}
                   
-                  <button
-                    onClick={() => setIsAddingCharacter(true)}
-                    className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary transition-colors text-label-secondary hover:text-accent"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
-                      <span className="text-xl leading-none font-medium">+</span>
-                    </div>
-                    <span className="text-sm font-medium">新建角色</span>
-                  </button>
+                  {(() => {
+                    const maxCharacters = (userTier === 'studio' || userTier === 'creator') ? 9 : (userTier === 'starter' ? 3 : 1);
+                    const canAddMore = characters.length < maxCharacters;
+                    
+                    return (
+                      <button
+                        onClick={() => {
+                          if (canAddMore) {
+                            setIsAddingCharacter(true);
+                          } else {
+                            window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'character_slots' } }));
+                            alert(`订阅限制: 您的 ${userTier.toUpperCase()} 套餐最多只能创建 ${maxCharacters} 个角色。请升级获取更多角色槽位！`);
+                          }
+                        }}
+                        className={`flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed transition-colors ${
+                          canAddMore
+                            ? 'border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer'
+                            : 'border-background-tertiary/50 bg-background-secondary/30 text-label-quaternary cursor-not-allowed opacity-60'
+                        }`}
+                        title={!canAddMore ? '已达您的订阅套餐上限' : '创建新角色'}
+                      >
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-1 ${canAddMore ? 'bg-background-tertiary' : 'bg-background-tertiary/30'}`}>
+                          <span className="text-xl leading-none font-medium">+</span>
+                        </div>
+                        <span className="text-sm font-medium">新建角色</span>
+                        <span className="text-[10px] opacity-70 block mt-1">({characters.length}/{maxCharacters})</span>
+                      </button>
+                    );
+                  })()}
                 </div>
 
                 <div className="mt-8 flex justify-end">

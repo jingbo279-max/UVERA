@@ -5,6 +5,7 @@ import {
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
+import { formatCompactNumber } from '../utils/formatNumber';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 
 /*
@@ -458,12 +459,12 @@ export default function SparkMode({
               <MobileActionBtn
                 onClick={() => toggleLike?.(item.id)}
                 icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
-                label={isLiked ? 'Liked' : 'Like'}
+                label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}
               />
               <MobileActionBtn
                 onClick={() => toggleSave?.(item.id)}
                 icon={<BookmarkSimple size={26} weight={isSaved ? 'fill' : 'regular'} style={{ color: isSaved ? '#fbbf24' : 'white' }} />}
-                label={isSaved ? 'Saved' : 'Save'}
+                label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}
               />
               <MobileActionBtn
                 icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
@@ -692,8 +693,8 @@ export default function SparkMode({
           </div>
 
           <div className="flex items-center justify-around py-3 border-t border-background-tertiary">
-            <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={isLiked ? 'Liked' : 'Like'}   onClick={() => toggleLike?.(item.id)} />
-            <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={isSaved ? 'Saved' : 'Save'}   onClick={() => toggleSave?.(item.id)} />
+            <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}   onClick={() => toggleLike?.(item.id)} />
+            <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}   onClick={() => toggleSave?.(item.id)} />
             <DesktopActionBtn Icon={ShareNetwork}   label="Share" />
             <DesktopActionBtn Icon={DotsThreeVertical} label="More" />
           </div>

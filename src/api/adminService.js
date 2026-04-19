@@ -42,6 +42,7 @@ export const addRecommendedContent = async (newItem) => {
       video: newItem.video || null,
       audio: newItem.audio || null,
       type: newItem.type,
+      aspect_ratio: newItem.aspect_ratio || null,
       // mapping id manually or letting DB generate it
     }])
     .select();

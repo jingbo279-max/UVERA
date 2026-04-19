@@ -13,6 +13,7 @@ import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
 
 
 import Header         from './src/components/Header';
+import { fetchUserInteractions, toggleLikeStatus, toggleSaveStatus } from './src/api/interactionService';
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
 import ExploreHero    from './src/components/ExploreHero';
@@ -118,6 +119,15 @@ function IndexPage() {
   const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || defaultSection);
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
+
+  /* ── Load persistent user interactions eagerly ── */
+  useEffect(() => {
+    fetchUserInteractions().then(({ likedItems: initialLikes, savedItems: initialSaves }) => {
+      setLikedItems(initialLikes);
+      setSavedItems(initialSaves);
+    }).catch(console.warn);
+  }, []);
+
   const [hoveredCard,    setHoveredCard]   = useState(null);
   const [visibleCards,   setVisibleCards]  = useState(new Set());
   const [activeFilter,   setActiveFilter]  = useState(null);
@@ -335,20 +345,73 @@ function IndexPage() {
   const nextGridItem     = gpTypeIndex < gpSameTypeItems.length - 1 ? gpSameTypeItems[gpTypeIndex + 1] : null;
 
   /* ── Helpers ── */
-  const toggleLike = (id) => {
+  const toggleLike = async (id) => {
+    // 1. Optimistic UI update
     setLikedItems(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      const isLiking = !next.has(id);
+      isLiking ? next.add(id) : next.delete(id);
+      
+      // Update global feed items optimistically
+      setMediaItems(items => items.map(item => 
+        item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (isLiking ? 1 : -1)) } : item
+      ));
+
       return next;
     });
+    // 2. Background sync
+    try {
+      const isCurrentlyLiked = likedItems.has(id);
+      await toggleLikeStatus(id, isCurrentlyLiked);
+    } catch (e) {
+      // Revert if network failed
+      setLikedItems(prev => {
+        const next = new Set(prev);
+        const wasLiked = likedItems.has(id);
+        wasLiked ? next.add(id) : next.delete(id);
+        
+        // Revert global feed optimistic count increment
+        setMediaItems(items => items.map(item => 
+          item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (wasLiked ? 1 : -1)) } : item
+        ));
+
+        return next;
+      });
+    }
   };
 
-  const toggleSave = (id) => {
+  const toggleSave = async (id) => {
+    // 1. Optimistic UI update
     setSavedItems(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      const isSaving = !next.has(id);
+      isSaving ? next.add(id) : next.delete(id);
+
+      // Update global feed items optimistically
+      setMediaItems(items => items.map(item => 
+        item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (isSaving ? 1 : -1)) } : item
+      ));
+
       return next;
     });
+    // 2. Background sync
+    try {
+      const isCurrentlySaved = savedItems.has(id);
+      await toggleSaveStatus(id, isCurrentlySaved);
+    } catch (e) {
+      setSavedItems(prev => {
+        const next = new Set(prev);
+        const wasSaved = savedItems.has(id);
+        wasSaved ? next.add(id) : next.delete(id);
+
+        // Revert global feed optimistic count increment
+        setMediaItems(items => items.map(item => 
+          item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (wasSaved ? 1 : -1)) } : item
+        ));
+
+        return next;
+      });
+    }
   };
 
   /* ── View Toggle: Lightbox → Grid ──

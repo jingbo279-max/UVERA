@@ -5,6 +5,7 @@ import {
   Monitor, SquaresFour,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
+import { formatCompactNumber } from '../utils/formatNumber';
 
 /* Shared style for glass control buttons */
 const ctrlBtn = {
@@ -372,15 +373,18 @@ export default function LightboxPlayer({
                 )}
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
-                  className="w-9 h-9 rounded-full glass-icon-muted flex items-center justify-center transition-all duration-300 cursor-pointer"
+                  className="h-9 px-3 rounded-full glass-icon-muted flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer"
                 >
                   <Heart
                     size={16}
                     weight={isLiked ? 'fill' : 'regular'}
-                    className={`transition-transform ${
+                    className={`transition-transform flex-shrink-0 ${
                       isLiked ? 'text-red-400 scale-110' : 'text-white'
                     }`}
                   />
+                  {item.likesCount > 0 && (
+                    <span className="text-[12px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.likesCount)}</span>
+                  )}
                 </button>
                 {!isSmallScreen && (
                   <>
