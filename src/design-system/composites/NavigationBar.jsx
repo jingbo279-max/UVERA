@@ -190,32 +190,44 @@ export default function Header({
             </button>
           </>
         ) : (
-          /* ── Normal mode ── */
-          <>
-            {showSeg && (
-              <div style={{ pointerEvents: 'auto', flexShrink: 0 }}>
+          /* ── Normal mode — 3-col grid so SegmentedControl is centred on screen ── */
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '36px 1fr 36px',
+              gap: '8px',
+              alignItems: 'center',
+              width: '100%',
+            }}
+          >
+            {/* Left spacer — mirrors search button width so centre col is truly centred */}
+            <div />
+
+            {/* Centre: SegmentedControl */}
+            <div style={{ display: 'flex', justifyContent: 'center', pointerEvents: showSeg ? 'auto' : 'none' }}>
+              {showSeg && (
                 <SegmentedControl
                   segments={exploreSegments}
                   value={exploreTab}
                   onChange={val => setExploreTab?.(val)}
-                  className="w-[290px]"
+                  className="w-full"
                 />
-              </div>
-            )}
+              )}
+            </div>
 
-            <div style={{ flex: 1 }} />
-
-            {/* Search — only on explore */}
-            {activeSection === 'explore' && exploreTab !== 'spark' && (
+            {/* Right: Search button */}
+            {activeSection === 'explore' && exploreTab !== 'spark' ? (
               <button
                 onClick={() => setMobileSearchOpen(true)}
                 className={`flex items-center justify-center cursor-pointer ${glassBtn} rounded-full`}
-                style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none', flexShrink: 0 }}
+                style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
               >
                 <MagnifyingGlass size={18} style={{ color: btnIcon }} />
               </button>
+            ) : (
+              <div />
             )}
-          </>
+          </div>
         )}
       </header>
     );
