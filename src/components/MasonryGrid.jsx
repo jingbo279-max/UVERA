@@ -393,9 +393,11 @@ export default function MasonryGrid({
                 setHoveredCard(item.id);
                 onCardHover?.(item);
                 if (item.video && videoRefs.current[item.id]) {
-                  const video = videoRefs.current[item.id];
-                  video.currentTime = 0;
-                  video.play();
+                  try {
+                    const video = videoRefs.current[item.id];
+                    if (typeof video.currentTime !== 'undefined') video.currentTime = 0;
+                    if (typeof video.play === 'function') video.play()?.catch?.(() => {});
+                  } catch(e) {}
                 }
                 if (item.audio && audioRefs.current[item.id]) {
                   const audio = audioRefs.current[item.id];
@@ -406,9 +408,11 @@ export default function MasonryGrid({
               onMouseLeave={() => {
                 setHoveredCard(null);
                 if (item.video && videoRefs.current[item.id]) {
-                  const video = videoRefs.current[item.id];
-                  video.pause();
-                  video.currentTime = 0;
+                  try {
+                    const video = videoRefs.current[item.id];
+                    if (typeof video.pause === 'function') video.pause();
+                    if (typeof video.currentTime !== 'undefined') video.currentTime = 0;
+                  } catch(e) {}
                 }
                 if (item.audio && audioRefs.current[item.id]) {
                   const audio = audioRefs.current[item.id];
@@ -474,6 +478,7 @@ export default function MasonryGrid({
                         muted={isMuted}
                         controls={false}
                         preload="auto"
+                        autoplay={hoveredCard === item.id}
                       />
                     );
                   }
