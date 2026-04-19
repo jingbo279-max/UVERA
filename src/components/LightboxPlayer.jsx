@@ -223,7 +223,7 @@ export default function LightboxPlayer({
             {(() => {
               const isCF = item.video.includes('videodelivery.net');
               const cfUid = isCF ? item.video.split('/').pop() : null;
-              const className = "w-full h-full object-cover";
+              const className = "w-full h-full object-contain";
 
               if (isCF) {
                 return (
