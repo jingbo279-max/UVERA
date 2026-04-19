@@ -289,17 +289,18 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
   );
 }
 
-function TypeIcon({ type }) {
+function TypeIcon({ type, size = 16 }) {
+  const props = { size, className: 'text-white' };
   switch (type) {
-    case 'clip':     return <Lightning         size={16} weight="fill" className="text-white" />;
-    case 'single':   return <MusicNote    size={16} className="text-white" />;
-    case 'album':    return <Disc         size={16} className="text-white" />;
-    case 'mv':       return <PlayCircle   size={16} className="text-white" />;
-    case 'live':     return <Broadcast    size={16} weight="fill" className="text-white" />;
-    case 'story':    return <FilmSlate    size={16} weight="fill" className="text-white" />;
-    case 'film':     return <FilmStrip    size={16} className="text-white" />;
-    case 'parallel': return <Globe        size={16} className="text-white" />;
-    default:         return <Broadcast       size={16} weight="fill" className="text-white" />;
+    case 'clip':     return <Lightning  {...props} weight="fill" />;
+    case 'single':   return <MusicNote  {...props} />;
+    case 'album':    return <Disc       {...props} />;
+    case 'mv':       return <PlayCircle {...props} />;
+    case 'live':     return <Broadcast  {...props} weight="fill" />;
+    case 'story':    return <FilmSlate  {...props} weight="fill" />;
+    case 'film':     return <FilmStrip  {...props} />;
+    case 'parallel': return <Globe      {...props} />;
+    default:         return <Broadcast  {...props} weight="fill" />;
   }
 }
 
@@ -407,13 +408,33 @@ export default function MasonryGrid({
               {/* Media area */}
               <div
                 className="bg-gradient-to-br flex items-center justify-center relative overflow-hidden"
-                style={{ aspectRatio: item.aspectRatio }}
+                style={{ aspectRatio: item.aspectRatio || '3/4' }}
               >
-                {/* Cover image */}
+                {/* ── Placeholder — always rendered as the bottom layer ──
+                    Visible when cover/video missing or fails to load.       */}
+                <div
+                  className={`absolute inset-0 bg-gradient-to-br ${item.color || 'from-violet-900 to-indigo-900'} flex items-center justify-center`}
+                >
+                  {/* Large semi-transparent type icon */}
+                  <div style={{ opacity: 0.18 }}>
+                    <TypeIcon type={item.type} size={isSmallScreen ? 40 : 52} />
+                  </div>
+                  {/* Subtle radial glow at center */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.12) 0%, transparent 65%)',
+                    }}
+                  />
+                </div>
+
+                {/* Cover image — alt="" prevents double-title on load error;
+                    onError hides the broken-image element, revealing placeholder */}
                 {item.cover && (
                   <img
                     src={item.cover}
-                    alt={item.title}
+                    alt=""
+                    onError={e => { e.currentTarget.style.display = 'none'; }}
                     className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
                     }`}
@@ -445,11 +466,6 @@ export default function MasonryGrid({
                     src={item.audio}
                     preload="auto"
                   />
-                )}
-
-                {/* Gradient fallback when no media */}
-                {!item.cover && !item.video && !item.audio && (
-                  <div className={`absolute inset-0 bg-gradient-to-br ${item.color}`} />
                 )}
 
                 {/* Hover overlay + Play FAB */}
