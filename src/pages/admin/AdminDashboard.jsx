@@ -444,29 +444,9 @@ const SystemSettingsView = () => {
       return;
     }
     setIsVerifying(true);
-    setVerifyResult('Fetching available models...');
+    setVerifyResult('Requesting generation task...');
     try {
-      // Step 1: Fetch allowed model
-      const modelRes = await fetch('/neodomain-api/agent/ai-image-generation/models/by-scenario?scenarioType=4', {
-        headers: {
-          'accesstoken': formData.accessToken,
-          'Authorization': formData.accessToken
-        }
-      });
-      const modelData = await modelRes.json();
-      if (!modelData.success) {
-         throw new Error('Failed to query available models: ' + (modelData.errMessage || JSON.stringify(modelData)));
-      }
-      
-      const availableModels = modelData.data || [];
-      if (availableModels.length === 0) {
-        throw new Error('Account does not have any authorized image models under scenario=4. Contact Neodomain support.');
-      }
-      
-      const selectedModelCode = availableModels[0].modelCode || availableModels[0].modelName || availableModels[0];
-      setVerifyResult(`Discovered model: ${selectedModelCode}. Starting generation task...`);
-
-      // Step 2: Test image generation
+      // Create image task directly with implicit model selection (modelName: null delegates to backend default)
       const res = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
         method: 'POST',
         headers: {
@@ -476,7 +456,7 @@ const SystemSettingsView = () => {
         },
         body: JSON.stringify({
           prompt: "A futuristic city in the clouds, cyberpunk style",
-          modelName: selectedModelCode,
+          modelName: null,
           height: 1024,
           width: 1024
         })
@@ -485,7 +465,7 @@ const SystemSettingsView = () => {
       if (!data.success && !data.data?.taskCode) {
          throw new Error(data.errMessage || JSON.stringify(data));
       }
-      setVerifyResult(`✅ Token verified successfully! Used Model: ${selectedModelCode}\nImage generation task created (Task Code: ` + (data.data?.taskCode || data.data || 'Success') + ').');
+      setVerifyResult(`✅ Token verified successfully!\nImage generation task created (Task Code: ` + (data.data?.taskCode || data.data || 'Success') + ').');
     } catch (err) {
       setVerifyResult('❌ Verification failed: ' + err.message);
     } finally {
