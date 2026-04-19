@@ -319,13 +319,22 @@ const SystemSettingsView = () => {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
-  const [identities, setIdentities] = useState([]);
-  
   // Verification states
   const [testMode, setTestMode] = useState('image'); // 'image' or 'video'
   const [testModels, setTestModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('');
   const [testPrompt, setTestPrompt] = useState('A futuristic city in the clouds, cyberpunk style');
+  
+  // Advanced Parameters
+  const [aspectRatio, setAspectRatio] = useState('16:9');
+  // Image specific
+  const [imageSize, setImageSize] = useState('2K');
+  const [numImages, setNumImages] = useState('1');
+  // Video specific
+  const [generationType, setGenerationType] = useState('T2V');
+  const [firstFrameUrl, setFirstFrameUrl] = useState('');
+  const [videoDuration, setVideoDuration] = useState('5s');
+
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState('');
   const [isFetchingModels, setIsFetchingModels] = useState(false);
@@ -503,11 +512,16 @@ const SystemSettingsView = () => {
       const payload = testMode === 'image' ? {
         prompt: testPrompt,
         modelName: selectedModel,
-        numImages: "1"
+        aspectRatio: aspectRatio,
+        size: imageSize,
+        numImages: numImages
       } : {
         prompt: testPrompt,
         modelName: selectedModel,
-        generationType: "T2V"
+        generationType: generationType,
+        aspectRatio: aspectRatio,
+        duration: videoDuration,
+        ...(generationType !== 'T2V' && firstFrameUrl ? { firstFrameImageUrl: firstFrameUrl } : {})
       };
 
       const res = await fetch(endpoint, {
@@ -680,32 +694,117 @@ const SystemSettingsView = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
+                <div className="col-span-2 md:col-span-1">
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Target Model</label>
                   <select 
                     value={selectedModel}
                     onChange={e => setSelectedModel(e.target.value)}
                     disabled={isFetchingModels || testModels.length === 0}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 text-sm"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
                   >
                     {isFetchingModels ? (
                       <option value="">Fetching...</option>
                     ) : testModels.length === 0 ? (
                       <option value="">No models available</option>
                     ) : (
-                      testModels.map(m => <option key={m.id} value={m.id}>{m.name} ({m.id})</option>)
+                      testModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)
                     )}
                   </select>
                 </div>
-                <div>
+                
+                <div className="col-span-2 md:col-span-1">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">Aspect Ratio</label>
+                  <select 
+                    value={aspectRatio}
+                    onChange={e => setAspectRatio(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
+                  >
+                    <option value="16:9">16:9 (Landscape)</option>
+                    <option value="9:16">9:16 (Portrait)</option>
+                    <option value="1:1">1:1 (Square)</option>
+                    {testMode === 'image' && <option value="4:3">4:3</option>}
+                  </select>
+                </div>
+
+                <div className="col-span-2">
                   <label className="block text-xs font-medium text-zinc-400 mb-1">Generate Prompt</label>
                   <input
                     type="text"
                     value={testPrompt}
                     onChange={e => setTestPrompt(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm outline-none focus:border-blue-500"
                   />
                 </div>
+
+                {/* Conditional Image Parameters */}
+                {testMode === 'image' && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-400 mb-1">Resolution Size</label>
+                      <select 
+                        value={imageSize}
+                        onChange={e => setImageSize(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
+                      >
+                        <option value="1K">1K</option>
+                        <option value="2K">2K</option>
+                        <option value="4K">4K</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-400 mb-1">Number of Images</label>
+                      <select 
+                        value={numImages}
+                        onChange={e => setNumImages(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
+                      >
+                        <option value="1">1 Image</option>
+                        <option value="4">4 Images</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                {/* Conditional Video Parameters */}
+                {testMode === 'video' && (
+                  <>
+                    <div className="col-span-2 md:col-span-1">
+                      <label className="block text-xs font-medium text-zinc-400 mb-1">Generation Type</label>
+                      <select 
+                        value={generationType}
+                        onChange={e => setGenerationType(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
+                      >
+                        <option value="T2V">Text to Video (T2V)</option>
+                        <option value="I2V">Image to Video (I2V)</option>
+                        <option value="U2V">Universal (U2V)</option>
+                      </select>
+                    </div>
+                    <div className="col-span-2 md:col-span-1">
+                      <label className="block text-xs font-medium text-zinc-400 mb-1">Video Duration</label>
+                      <select 
+                        value={videoDuration}
+                        onChange={e => setVideoDuration(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
+                      >
+                        <option value="5s">5s</option>
+                        <option value="10s">10s</option>
+                      </select>
+                    </div>
+                    {generationType !== 'T2V' && (
+                      <div className="col-span-2">
+                        <label className="block text-xs font-medium text-zinc-400 mb-1">First Frame Image URL (Required for I2V)</label>
+                        <input
+                          type="url"
+                          placeholder="https://..."
+                          value={firstFrameUrl}
+                          onChange={e => setFirstFrameUrl(e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               <button
