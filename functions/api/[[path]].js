@@ -3,7 +3,7 @@ export async function onRequest(context) {
   const path = params.path.join('/');
   
   // Proxy all /api/... requests seamlessly to the secure worker domain
-  const targetUrl = new URL(`https://uvera-upload.longvv-dev.workers.dev/${path}`);
+  const targetUrl = new URL(`https://upload.neodomain.cn/${path}`);
   targetUrl.search = new URL(request.url).search;
 
   const init = {

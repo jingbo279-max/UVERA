@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp } from '@phosphor-icons/react';
+import { Stream } from '@cloudflare/stream-react';
 
 const STYLES = [
   { id: 'cinematic-photorealistic', name: 'Cinematic Realism', category: '写实/电影感', color: 'from-blue-500/20 to-indigo-500/20', border: 'border-blue-500/30' },
@@ -173,7 +174,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
       }
 
-      setFinalVideoUrl(outVideoUrl);
+      // 3.5 Stream Sync
+      setRenderProgress(3.5);
+      const streamUid = await uploadUrlToCloudflareStream(outVideoUrl);
+
+      setFinalVideoUrl(streamUid); // save the stream UID here instead of OSS URL
       setRenderProgress(4); // Done
     } catch (err) {
       console.error('Render pipeline error:', err);
@@ -487,17 +492,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
               </div>
 
+              {/* Cloudflare Stream Step */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 3.5 ? 'opacity-100' : 'opacity-30'}`}>
+                <div className="mt-0.5">
+                  {renderProgress > 3.5 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3.5 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                </div>
+                <div>
+                  <h4 className={`text-base font-medium ${renderProgress >= 3.5 ? 'text-label' : 'text-label-tertiary'}`}>4. 自动化全球 CDN 部署</h4>
+                  <p className="text-xs text-label-secondary mt-1">同步最终成片到 Cloudflare Stream 加速网络。</p>
+                </div>
+              </div>
+
               {renderProgress === 4 && (
                 <div className="mt-10 pt-8 border-t border-background-secondary animate-fade-in text-center">
                    <div className="inline-flex w-16 h-16 bg-green-500/10 text-green-500 rounded-full items-center justify-center mb-4">
                      <CheckCircle size={32} weight="fill" />
                    </div>
                    <h3 className="text-lg font-bold text-label mb-2">生成完毕！</h3>
-                   <p className="text-sm text-label-secondary mb-6">您的视频已由 Neodomain API 自动生成并存储至 OSS 媒体库。</p>
+                   <p className="text-sm text-label-secondary mb-6">您的视频已由 Neodomain API 生成并成功托管至全球边缘 CDN。</p>
                    
                    {finalVideoUrl && (
-                     <div className="my-6 aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
-                       <video src={finalVideoUrl} controls autoPlay loop className="w-full h-full object-contain" />
+                     <div className="my-6">
+                       <div className="aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
+                         <Stream src={finalVideoUrl} controls autoPlay loop style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                       </div>
+                       <p className="mt-3 text-xs text-yellow-500/80">
+                         提示：若您在控制台看到 424 报错，表示 Cloudflare 正在后台转码 HLS 播放流，属正常现象，稍等片刻即可自动播放。
+                       </p>
                      </div>
                    )}
                    

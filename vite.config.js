@@ -18,6 +18,11 @@ export default defineConfig({
         target: 'https://dev.neodomain.cn',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/neodomain-api/, '')
+      },
+      '/api': {
+        target: 'https://upload.neodomain.cn',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\//, '')
       }
     }
   },

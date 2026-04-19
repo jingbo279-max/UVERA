@@ -177,7 +177,7 @@ export const generateNeoAIVideo = async (payload) => {
     },
     body: JSON.stringify({
       prompt: payload.prompt,
-      modelName: "kling-v3-omni",
+      modelName: "seedance2.0",
       generationType: "U2V",
       imageUrls: [payload.characterImageUrl],
       duration: String(payload.duration || 5),
@@ -227,5 +227,44 @@ export const pollNeoAIVideoStatus = async (taskId) => {
     errorCode: data.data?.errorCode,
     errorMessage: data.data?.errorMessage || data.data?.statusDesc
   };
+};
+
+/**
+ * Downloads a video from a given URL and uploads it to Cloudflare Stream 
+ * utilizing the Direct Upload Ticket mechanism.
+ */
+export const uploadUrlToCloudflareStream = async (videoUrl) => {
+  // Step 1: Request Direct Creator Upload URL from our secure worker proxy
+  const workerDomain = '/api';
+  const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, {
+    method: 'POST',
+  });
+  
+  const ticketData = await ticketRes.json();
+  if (!ticketData.success || !ticketData.result || !ticketData.result.uploadURL) {
+    throw new Error('Failed to obtain secure Stream upload ticket for mirroring.');
+  }
+
+  const { uploadURL, uid } = ticketData.result;
+
+  // Step 2: Fetch the video as Blob (assuming standard CORS on source bucket)
+  const videoRes = await fetch(videoUrl);
+  if (!videoRes.ok) throw new Error('Failed to download generated video from Neodomain OSS. Ensure CORS is enabled on the bucket.');
+  const fileBlob = await videoRes.blob();
+
+  // Step 3: Push the raw file to Cloudflare directly via FormData
+  const formData = new FormData();
+  formData.append('file', fileBlob, `generated_video_${Date.now()}.mp4`);
+  
+  const uploadRes = await fetch(uploadURL, {
+    method: 'POST',
+    body: formData
+  });
+
+  if (!uploadRes.ok) {
+    throw new Error(`Upload to Cloudflare Stream failed with status: ${uploadRes.status}`);
+  }
+
+  return uid;
 };
 
