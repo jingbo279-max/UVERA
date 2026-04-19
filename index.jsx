@@ -120,7 +120,17 @@ function IndexPage() {
   const [hoveredCard,    setHoveredCard]   = useState(null);
   const [visibleCards,   setVisibleCards]  = useState(new Set());
   const [activeFilter,   setActiveFilter]  = useState(null);
-  const [darkMode,       setDarkMode]      = useState('system'); // 'system' | false | true
+  const [darkMode,       setDarkMode]      = useState(() => {
+    /* Theme preference persistence — restore from localStorage on mount.
+       Key: 'uvera-theme-preference'   Values: 'true' | 'false' | 'system' */
+    try {
+      const stored = localStorage.getItem('uvera-theme-preference');
+      if (stored === 'true')   return true;
+      if (stored === 'false')  return false;
+      if (stored === 'system') return 'system';
+    } catch {}
+    return 'system';
+  }); // 'system' | false | true
   const [isMuted,        setIsMuted]       = useState(false);
   const [searchQuery,    setSearchQuery]   = useState(null);   // null = not searching, string = active search
   const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Explore home)
@@ -157,6 +167,13 @@ function IndexPage() {
     const handler = (e) => apply(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
+  }, [darkMode]);
+
+  /* ── Persist theme preference to localStorage ── */
+  useEffect(() => {
+    try {
+      localStorage.setItem('uvera-theme-preference', String(darkMode));
+    } catch {}
   }, [darkMode]);
 
   /* null = grid/channel view, mediaItem = Lightbox view */
