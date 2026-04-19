@@ -139,6 +139,19 @@ export const deletePaymentOrder = async (orderNo) => {
   return await fetchPaymentOrders();
 };
 
+// Delete a character work completely
+export const deleteUserWork = async (id) => {
+  const { error } = await supabase
+    .from('characters')
+    .delete()
+    .eq('id', id);
+  if (error) {
+    console.error('Delete character error:', error);
+    throw error;
+  }
+  return await fetchUserWorks();
+};
+
 // Return user generated characters for the 'works' tab
 export const fetchUserWorks = async () => {
   const { data, error } = await supabase
