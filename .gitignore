@@ -12,6 +12,18 @@ key.pem
 mutao.xyz.*
 u.mutao.xyz.*
 
-# Media (managed separately)
-public/assets/media/
-public/assets/covers/
+# Media (managed separately — any subdirectory)
+**/public/assets/media/
+**/public/assets/covers/
+*.mp4
+*.mp3
+
+# OS / editor
+.DS_Store
+.mcp.json
+longvv.code-workspace
+
+# Project config (not for repo)
+CLAUDE.md
+03-Product/
+04-Development/

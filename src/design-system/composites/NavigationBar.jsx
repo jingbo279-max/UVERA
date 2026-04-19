@@ -199,7 +199,7 @@ export default function Header({
                   value={exploreTab}
                   onChange={val => setExploreTab?.(val)}
                   overDarkBg={overDarkBg}
-                  className="w-[216px]"
+                  className="w-[252px]"
                 />
               </div>
             )}

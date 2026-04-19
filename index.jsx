@@ -754,10 +754,10 @@ function IndexPage() {
                           <ArrowLineUp size={16} weight="bold" style={{ color: '#818cf8' }} />
                         </div>
                         <div style={{ flex: 1, textAlign: 'left' }}>
-                          <div style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(0,0,0,0.85)' }}>Upgrade Plan</div>
-                          <div style={{ fontSize: '12px', color: 'rgba(0,0,0,0.45)', marginTop: '1px' }}>Unlock unlimited AI generation</div>
+                          <div className="text-label" style={{ fontSize: '14px', fontWeight: 600 }}>Upgrade Plan</div>
+                          <div className="text-label-secondary" style={{ fontSize: '12px', marginTop: '1px' }}>Unlock unlimited AI generation</div>
                         </div>
-                        <span style={{ fontSize: '18px', color: 'rgba(0,0,0,0.25)', flexShrink: 0 }}>›</span>
+                        <span className="text-label-quaternary" style={{ fontSize: '18px', flexShrink: 0 }}>›</span>
                       </button>
                     </div>
                   )}
