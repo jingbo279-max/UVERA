@@ -180,7 +180,6 @@ export const generateNeoAIVideo = async (payload) => {
       modelName: "kling-v3-omni",
       generationType: "U2V",
       imageUrls: [payload.characterImageUrl],
-      firstFrameImageUrl: payload.characterImageUrl,
       duration: String(payload.duration || 5),
       aspectRatio: "16:9",
       resolution: "1080p",
