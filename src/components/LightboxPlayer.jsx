@@ -86,16 +86,15 @@ export default function LightboxPlayer({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
-  /* Sync play / pause.
-     item?.id is included so that when the user navigates to a new track while
-     already playing, the effect re-fires on the freshly-mounted element.
-     Without it, setIsPlaying(true) is a no-op (value unchanged) and the new
-     element never receives .play().                                           */
+  /* Sync play / pause declaratively for native elements if needed, but we now prefer autoPlay props.
+     We still keep this to handle pause/play button toggles safely. */
   useEffect(() => {
     const el = videoRef.current || audioRef.current;
     if (!el) return;
-    if (isPlaying) el.play().catch(() => {});
-    else           el.pause();
+    try {
+      if (isPlaying) { if (typeof el.play === 'function') el.play().catch(() => {}); }
+      else           { if (typeof el.pause === 'function') el.pause(); }
+    } catch(e) {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, item?.id]);
 
@@ -106,22 +105,7 @@ export default function LightboxPlayer({
     sync(audioRef.current);
   }, [volume, isMuted]);
 
-  /* Track playback time; also seeds volume/mute on freshly-mounted elements */
-  useEffect(() => {
-    const el = videoRef.current || audioRef.current;
-    if (!el) return;
-    el.volume = volume;
-    el.muted  = isMuted;
-    const onTime = () => setCurrentTime(el.currentTime);
-    const onMeta = () => setDuration(el.duration);
-    el.addEventListener('timeupdate',     onTime);
-    el.addEventListener('loadedmetadata', onMeta);
-    return () => {
-      el.removeEventListener('timeupdate',     onTime);
-      el.removeEventListener('loadedmetadata', onMeta);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.id]);
+  /* Track playback time natively via component props rather than manual DOM listeners */
 
   /* Keyboard navigation: ← prev · → next · Space play/pause */
   const onPrevRef = useRef(onPrev);
@@ -160,7 +144,7 @@ export default function LightboxPlayer({
     if (!duration) return;
     const t = pct * duration;
     const el = videoRef.current || audioRef.current;
-    if (el) el.currentTime = t;
+    try { if (el) el.currentTime = t; } catch(e) {}
     setCurrentTime(t);
   };
 
@@ -250,21 +234,33 @@ export default function LightboxPlayer({
                     controls={false}
                     muted={isMuted}
                     preload="auto"
+                    autoplay={isPlaying}
+                    onTimeUpdate={() => {
+                      if (videoRef.current && typeof videoRef.current.currentTime === 'number') {
+                        setCurrentTime(videoRef.current.currentTime);
+                        if (typeof videoRef.current.duration === 'number' && videoRef.current.duration > 0 && videoRef.current.duration !== duration) {
+                          setDuration(videoRef.current.duration);
+                        }
+                      }
+                    }}
                   />
                 );
               }
 
               return (
-                <video
+                  <video
                   ref={videoRef}
                   src={item.video}
                   loop
                   playsInline
+                  autoPlay={isPlaying}
                   muted={isMuted}
                   className={className}
                   onLoadedMetadata={(e) => {
                     setVideoAR(`${e.target.videoWidth}/${e.target.videoHeight}`);
+                    setDuration(e.target.duration);
                   }}
+                  onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
                 />
               );
             })()}
@@ -275,7 +271,15 @@ export default function LightboxPlayer({
              Cover uses mediaStyle() — same landscape/portrait/square rules
              as video; AR detected from natural pixel dims via onLoad.     */
           <>
-            <audio ref={audioRef} src={item.audio} loop muted={isMuted} />
+            <audio 
+              ref={audioRef} 
+              src={item.audio} 
+              loop 
+              muted={isMuted} 
+              autoPlay={isPlaying}
+              onLoadedMetadata={(e) => setDuration(e.target.duration)}
+              onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
+            />
             {item.cover ? (
               <img
                 src={item.cover}
