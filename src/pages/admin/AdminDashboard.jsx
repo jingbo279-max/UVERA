@@ -314,13 +314,13 @@ const ConfigView = ({ items, setItems }) => {
 
   const resetForm = () => {
     setEditingId(null);
-    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO' });
+    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO', aspect_ratio: '' });
     setShowModal(false);
   };
 
   const handleAddNew = () => {
     setEditingId(null);
-    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO' });
+    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO', aspect_ratio: '' });
     setShowModal(true);
   };
 
@@ -331,7 +331,8 @@ const ConfigView = ({ items, setItems }) => {
       artist: item.artist || '', 
       cover: item.cover || '', 
       video: item.video || '', 
-      type: item.type || 'VIDEO' 
+      type: item.type || 'VIDEO',
+      aspect_ratio: item.aspect_ratio || ''
     });
     setShowModal(true);
   };
@@ -634,6 +635,22 @@ const ConfigView = ({ items, setItems }) => {
                   <option value="DESIGN">Design (MV)</option>
                   <option value="LIVE">Live Stream</option>
                   <option value="STORY">Story</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-zinc-400 mb-1">Display AR (Optional override)</label>
+                <select 
+                  value={formData.aspect_ratio}
+                  onChange={e => setFormData(p => ({ ...p, aspect_ratio: e.target.value }))}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
+                >
+                  <option value="">Default (Type Match)</option>
+                  <option value="16/9">16:9 Horizontal (PC/TV)</option>
+                  <option value="9/16">9:16 Vertical (Mobile)</option>
+                  <option value="1/1">1:1 Square (Posts)</option>
+                  <option value="3/4">3:4 Portrait</option>
+                  <option value="4/3">4:3 Desktop</option>
                 </select>
               </div>
               

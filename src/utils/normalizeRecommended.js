@@ -51,6 +51,8 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     savesCount:  dbItem.saves_count ?? 0,
     color:       FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
     ...meta,
+    // Override aspect ratio if explicitly provided by DB
+    aspectRatio: dbItem.aspect_ratio || meta.aspectRatio,
   };
 }
 

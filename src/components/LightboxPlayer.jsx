@@ -214,13 +214,16 @@ export default function LightboxPlayer({
 
         {item.video ? (
           /* ── Video (clip / MV / story / film / live / parallel) ──
-             Utilizes native max-w-full max-h-full logic instead of forced JS aspect calculation.
-             This allows Cloudflare Stream / HTML5 pure AR preservation automatically. */
-          <div className="w-full h-full flex items-center justify-center relative">
+             Defaults to 16:9 wrapper while metadata is in flight;
+             snaps to true AR the moment the browser reads the header.  */
+          <div
+            className="rounded-2xl shadow-2xl overflow-hidden flex-shrink-0"
+            style={mediaStyle(videoAR || item.aspectRatio, '16/9')}
+          >
             {(() => {
               const isCF = item.video.includes('videodelivery.net');
               const cfUid = isCF ? item.video.split('/').pop() : null;
-              const className = "max-w-full max-h-full rounded-2xl shadow-2xl object-contain bg-black";
+              const className = "w-full h-full object-cover";
 
               if (isCF) {
                 return (
@@ -246,20 +249,19 @@ export default function LightboxPlayer({
               }
 
               return (
-                <video
+                  <video
                   ref={videoRef}
                   src={item.video}
-                  poster={item.cover}
-                  autoPlay={isPlaying}
                   loop
                   playsInline
+                  autoPlay={isPlaying}
                   muted={isMuted}
                   className={className}
-                  onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
                   onLoadedMetadata={(e) => {
                     setVideoAR(`${e.target.videoWidth}/${e.target.videoHeight}`);
                     setDuration(e.target.duration);
                   }}
+                  onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
                 />
               );
             })()}
