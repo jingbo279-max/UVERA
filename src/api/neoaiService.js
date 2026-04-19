@@ -86,7 +86,7 @@ export const generateNeoAIScript = async (payload) => {
     },
     body: JSON.stringify({
       ...payload,
-      apiBase: "https://story.neodomain.cn",
+      apiBase: "https://dev.neodomain.cn",
       accessToken: token
     }),
   });
@@ -111,7 +111,7 @@ export const generateConceptDesign = async (payload) => {
     },
     body: JSON.stringify({
       ...payload,
-      apiBase: "https://story.neodomain.cn",
+      apiBase: "https://dev.neodomain.cn",
       accessToken: token
     }),
   });
@@ -137,7 +137,7 @@ export const generateNeoAIVideo = async (payload) => {
       action: 'create',
       ...payload,
       accessToken: token,
-      apiBase: "https://story.neodomain.cn"
+      apiBase: "https://dev.neodomain.cn"
     }),
   });
   const data = await res.json();
@@ -163,7 +163,7 @@ export const pollNeoAIVideoStatus = async (taskId) => {
       action: 'poll',
       taskId,
       accessToken: token,
-      apiBase: "https://story.neodomain.cn"
+      apiBase: "https://dev.neodomain.cn"
     }),
   });
   const data = await res.json();
