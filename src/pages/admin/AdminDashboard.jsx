@@ -319,6 +319,7 @@ const SystemSettingsView = () => {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
+  const [identities, setIdentities] = useState([]);
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -383,36 +384,54 @@ const SystemSettingsView = () => {
       const idData = await idRes.json();
       if (!idData.success) throw new Error(idData.errMessage || 'Authentication failed. Incorrect code?');
       
-      const identities = idData.data?.identities;
-      if (!identities || identities.length === 0) throw new Error('No identities found for this account.');
+      const availableIdentities = idData.data?.identities;
+      if (!availableIdentities || availableIdentities.length === 0) {
+          throw new Error('No identities found for this account.');
+      }
       
-      // Auto-select the first identity available
-      const selectedId = identities[0].userId;
-
-      // Step 2: Select Identity & Get Token
-      const tokenRes = await fetch('/neodomain-api/user/login/select-identity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: selectedId, contact: loginPhone })
-      });
-      const tokenData = await tokenRes.json();
-      if (!tokenData.success) throw new Error(tokenData.errMessage || 'Identity selection failed');
-      
-      const newToken = tokenData.data?.authorization;
-      if (!newToken) throw new Error('Authorization token missing in response');
-
-      setFormData(prev => ({ ...prev, accessToken: newToken }));
-      setLoginMessage('Login successful! New token populated.');
-      setTimeout(() => setShowLogin(false), 2000);
-      
-      // Auto save
-      await setSystemConfig('neodomain_account', { accessToken: newToken });
-      setMessage('Settings automatically saved with new token!');
+      if (availableIdentities.length === 1) {
+          // Auto select if there is only one
+          await proceedWithIdentity(availableIdentities[0].userId);
+      } else {
+          // Show selection UI
+          setIdentities(availableIdentities);
+          setLoginMessage('Please select an identity to continue.');
+      }
     } catch (err) {
       setLoginMessage(err.message || 'Login process failed.');
     } finally {
       setIsLoggingIn(false);
     }
+  };
+
+  const proceedWithIdentity = async (selectedId) => {
+      setIsLoggingIn(true);
+      setLoginMessage('Fetching token...');
+      try {
+        // Step 2: Select Identity & Get Token
+        const tokenRes = await fetch('/neodomain-api/user/login/select-identity', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: selectedId, contact: loginPhone })
+        });
+        const tokenData = await tokenRes.json();
+        if (!tokenData.success) throw new Error(tokenData.errMessage || 'Identity selection failed');
+        
+        const newToken = tokenData.data?.authorization;
+        if (!newToken) throw new Error('Authorization token missing in response');
+
+        setFormData(prev => ({ ...prev, accessToken: newToken }));
+        setLoginMessage('Login successful! New token populated.');
+        setTimeout(() => setShowLogin(false), 2000);
+        
+        // Auto save
+        await setSystemConfig('neodomain_account', { accessToken: newToken });
+        setMessage('Settings automatically saved with new token!');
+      } catch (err) {
+        setLoginMessage(err.message || 'Failed to select identity.');
+      } finally {
+        setIsLoggingIn(false);
+      }
   };
 
   return (
@@ -476,9 +495,32 @@ const SystemSettingsView = () => {
               >
                 {isLoggingIn ? 'Verifying...' : 'Login & Apply Token'}
               </button>
-              
+              {identities.length > 1 && (
+                <div className="mt-4 pt-4 border-t border-zinc-800">
+                  <h5 className="text-sm font-medium text-zinc-300 mb-3">Select Identity</h5>
+                  <div className="space-y-2">
+                    {identities.map((idObj) => (
+                      <button
+                        key={idObj.userId}
+                        type="button"
+                        onClick={() => proceedWithIdentity(idObj.userId)}
+                        className="w-full flex items-center justify-between p-3 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 hover:border-blue-500/50 transition-all text-left"
+                      >
+                        <div>
+                          <p className="text-sm text-white font-medium">{idObj.userName || 'Unnamed User'}</p>
+                          <p className="text-xs text-zinc-500 mt-1">Tenant ID: {idObj.tenantId || 'Personal'}</p>
+                        </div>
+                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded ${idObj.tenantType === 1 ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                          {idObj.tenantType === 1 ? 'Enterprise' : 'Personal'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {loginMessage && (
-                <div className={`p-3 rounded-lg text-xs border ${loginMessage.includes('successful') || loginMessage.includes('sent successfully') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+                <div className={`p-3 rounded-lg text-xs border ${loginMessage.includes('successful') || loginMessage.includes('sent successfully') || loginMessage.includes('Please select') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
                   {loginMessage}
                 </div>
               )}
