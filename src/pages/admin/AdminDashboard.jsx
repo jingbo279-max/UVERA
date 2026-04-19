@@ -318,6 +318,12 @@ const ConfigView = ({ items, setItems }) => {
     setShowModal(false);
   };
 
+  const handleAddNew = () => {
+    setEditingId(null);
+    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO' });
+    setShowModal(true);
+  };
+
   const handleEdit = (item) => {
     setEditingId(item.id);
     setFormData({ 
@@ -444,7 +450,7 @@ const ConfigView = ({ items, setItems }) => {
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-medium text-white">Frontend Feed Content ({items.length})</h3>
         <button 
-          onClick={resetForm}
+          onClick={handleAddNew}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer z-10 relative"
           style={{pointerEvents: 'auto'}}
         >
