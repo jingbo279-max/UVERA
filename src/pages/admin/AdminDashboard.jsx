@@ -320,6 +320,10 @@ const SystemSettingsView = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
   const [identities, setIdentities] = useState([]);
+  
+  // Verification states
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState('');
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -434,6 +438,61 @@ const SystemSettingsView = () => {
       }
   };
 
+  const handleVerifyToken = async () => {
+    if (!formData.accessToken) {
+      setVerifyResult('Please fetch or enter a token first.');
+      return;
+    }
+    setIsVerifying(true);
+    setVerifyResult('Fetching available models...');
+    try {
+      // Step 1: Fetch allowed model
+      const modelRes = await fetch('/neodomain-api/agent/ai-image-generation/models/by-scenario?scenarioType=4', {
+        headers: {
+          'accesstoken': formData.accessToken,
+          'Authorization': formData.accessToken
+        }
+      });
+      const modelData = await modelRes.json();
+      if (!modelData.success) {
+         throw new Error('Failed to query available models: ' + (modelData.errMessage || JSON.stringify(modelData)));
+      }
+      
+      const availableModels = modelData.data || [];
+      if (availableModels.length === 0) {
+        throw new Error('Account does not have any authorized image models under scenario=4. Contact Neodomain support.');
+      }
+      
+      const selectedModelCode = availableModels[0].modelCode || availableModels[0].modelName || availableModels[0];
+      setVerifyResult(`Discovered model: ${selectedModelCode}. Starting generation task...`);
+
+      // Step 2: Test image generation
+      const res = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'accesstoken': formData.accessToken,
+          'Authorization': formData.accessToken
+        },
+        body: JSON.stringify({
+          prompt: "A futuristic city in the clouds, cyberpunk style",
+          modelName: selectedModelCode,
+          height: 1024,
+          width: 1024
+        })
+      });
+      const data = await res.json();
+      if (!data.success && !data.data?.taskCode) {
+         throw new Error(data.errMessage || JSON.stringify(data));
+      }
+      setVerifyResult(`✅ Token verified successfully! Used Model: ${selectedModelCode}\nImage generation task created (Task Code: ` + (data.data?.taskCode || data.data || 'Success') + ').');
+    } catch (err) {
+      setVerifyResult('❌ Verification failed: ' + err.message);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
   return (
     <div className="max-w-[672px]">
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
@@ -507,11 +566,11 @@ const SystemSettingsView = () => {
                         className="w-full flex items-center justify-between p-3 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 hover:border-blue-500/50 transition-all text-left"
                       >
                         <div>
-                          <p className="text-sm text-white font-medium">{idObj.userName || 'Unnamed User'}</p>
-                          <p className="text-xs text-zinc-500 mt-1">Tenant ID: {idObj.tenantId || 'Personal'}</p>
+                          <p className="text-sm text-white font-medium">{idObj.nickname || 'Unnamed User'}</p>
+                          <p className="text-xs text-zinc-500 mt-1">Tenant: {idObj.enterpriseName || idObj.enterpriseId || 'Personal'}</p>
                         </div>
-                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded ${idObj.tenantType === 1 ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
-                          {idObj.tenantType === 1 ? 'Enterprise' : 'Personal'}
+                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded ${idObj.userType === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                          {idObj.userType === 'ENTERPRISE' ? 'Enterprise' : 'Personal'}
                         </span>
                       </button>
                     ))}
@@ -545,7 +604,7 @@ const SystemSettingsView = () => {
               {message}
             </div>
           )}
-          <div className="pt-2 flex">
+          <div className="pt-2 flex gap-4">
             <button
               type="submit"
               disabled={isSaving || showLogin}
@@ -553,7 +612,20 @@ const SystemSettingsView = () => {
             >
               {isSaving ? 'Saving...' : 'Save Token'}
             </button>
+            <button
+              type="button"
+              onClick={handleVerifyToken}
+              disabled={isVerifying || !formData.accessToken}
+              className="px-6 py-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 hover:bg-zinc-700 transition-colors disabled:opacity-50"
+            >
+              {isVerifying ? 'Verifying...' : 'Verify Token (Test AI Vision)'}
+            </button>
           </div>
+          {verifyResult && (
+            <div className={`p-3 rounded-lg text-xs border ${verifyResult.includes('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+              <pre className="whitespace-pre-wrap font-sans">{verifyResult}</pre>
+            </div>
+          )}
         </form>
       </div>
     </div>
