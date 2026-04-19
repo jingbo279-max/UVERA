@@ -154,11 +154,20 @@ function IndexPage() {
   const [sparkFullscreen,     setSparkFullscreen]     = useState(false); // mobile Spark true-fullscreen (hides Header+TabBar)
 
   /* ── Clear player when navigating to non-playback pages ── */
-  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal']);
+  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
   useEffect(() => {
     if (NO_PLAYER_SECTIONS.has(activeSection) && lightboxItem) {
       setLightboxItem(null);
       setIsPlaying(false);
+    }
+  }, [activeSection]);
+
+  /* ── Perform Supabase Auth Logout ── */
+  useEffect(() => {
+    if (activeSection === 'logout') {
+      supabase.auth.signOut().then(() => {
+        window.location.reload();
+      }).catch(console.error);
     }
   }, [activeSection]);
 

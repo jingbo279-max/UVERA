@@ -177,7 +177,7 @@ export const generateNeoAIVideo = async (payload) => {
     },
     body: JSON.stringify({
       prompt: payload.prompt,
-      modelName: "seedance2.0",
+      modelName: "neo-video-2-0",
       generationType: "U2V",
       imageUrls: [payload.characterImageUrl],
       duration: String(payload.duration || 5),

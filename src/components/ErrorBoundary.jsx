@@ -11,6 +11,17 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    // Automatically catch Vite dynamic import failures (caused by server deployments) and trigger a hard reload
+    if (error && (error.name === 'ChunkLoadError' || (error.message && error.message.includes('fetch dynamically imported module')))) {
+       // Preventing infinite reload loops using sessionStorage
+       if (!sessionStorage.getItem('chunk_reload_attempted')) {
+         sessionStorage.setItem('chunk_reload_attempted', 'true');
+         console.warn("Vite ChunkLoadError: Deploy detected. Forcing clean window reload...");
+         window.location.reload(true);
+         return;
+       }
+    }
+
     console.error("ErrorBoundary caught an error:", error, errorInfo);
     this.setState({ errorInfo });
   }
