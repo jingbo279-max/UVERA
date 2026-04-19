@@ -168,6 +168,21 @@ export const generateConceptDesign = async (payload) => {
 export const generateNeoAIVideo = async (payload) => {
   const token = await getNeoAIAccessToken();
   
+  // Dynamically resolve the correct U2V model to avoid hardcoded disabled models
+  let activeU2VModel = payload.model || "kling-v3-omni";
+  try {
+    const modelRes = await fetch('/neodomain-api/agent/user/video/models/universal/byLogin', {
+      method: 'GET',
+      headers: { 'accesstoken': token, 'Authorization': token }
+    });
+    const modelData = await modelRes.json();
+    if (modelData.success && modelData.data && modelData.data.length > 0) {
+      activeU2VModel = modelData.data[0].value;
+    }
+  } catch (err) {
+    console.warn("Failed to dynamically fetch U2V models, falling back to default.", err);
+  }
+
   const submitRes = await fetch('/neodomain-api/agent/user/video/generate', {
     method: 'POST',
     headers: {
@@ -177,7 +192,7 @@ export const generateNeoAIVideo = async (payload) => {
     },
     body: JSON.stringify({
       prompt: payload.prompt,
-      modelName: "kling-v3-omni",
+      modelName: activeU2VModel,
       generationType: "U2V",
       imageUrls: [payload.characterImageUrl],
       duration: String(payload.duration || 5),
