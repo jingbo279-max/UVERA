@@ -47,6 +47,8 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     cover:       dbItem.cover   || null,
     video:       dbItem.video   || null,
     audio:       dbItem.audio   || null,
+    likesCount:  dbItem.likes_count ?? 0,
+    savesCount:  dbItem.saves_count ?? 0,
     color:       FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
     ...meta,
   };
