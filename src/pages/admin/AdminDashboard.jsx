@@ -7,7 +7,7 @@ import {
   fetchRegisteredUsers, fetchPaymentOrders, 
   fetchUserWorks, fetchRecommendedContent, 
   updateRecommendedContentList, deleteRegisteredUser, 
-  deletePaymentOrder, addRecommendedContent,
+  updateRecommendedContent, deleteRecommendedContent,
   getSystemConfig, setSystemConfig
 } from '../../api/adminService';
 
@@ -302,32 +302,140 @@ const WorksView = ({ works }) => (
 
 const ConfigView = ({ items, setItems }) => {
   const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({ title: '', artist: '', cover: '', type: 'video' });
+  const [editingId, setEditingId] = useState(null);
+  const [formData, setFormData] = useState({ title: '', artist: '', cover: '', video: '', type: 'VIDEO' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Media upload states
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [coverProgress, setCoverProgress] = useState(0);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Remove this item from the frontend feed?')) return;
-    const next = items.filter(i => i.id !== id);
-    setItems(next);
-    await updateRecommendedContentList(next);
+  const resetForm = () => {
+    setEditingId(null);
+    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO' });
+    setShowModal(false);
   };
 
-  const handleAddSubmit = async (e) => {
+  const handleEdit = (item) => {
+    setEditingId(item.id);
+    setFormData({ 
+      title: item.title || '', 
+      artist: item.artist || '', 
+      cover: item.cover || '', 
+      video: item.video || '', 
+      type: item.type || 'VIDEO' 
+    });
+    setShowModal(true);
+  };
+
+  const handleDelete = async (id, e) => {
+    e.stopPropagation();
+    if (!window.confirm('Delete this item completely from the database?')) return;
+    try {
+      const next = await deleteRecommendedContent(id);
+      setItems(next);
+    } catch(err) {
+      alert("Failed to delete: " + err.message);
+    }
+  };
+
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const newItem = {
-        id: 'mock_' + Date.now().toString(36),
-        ...formData
-      };
-      const nextList = await addRecommendedContent(newItem);
-      setItems(nextList);
-      setShowModal(false);
-      setFormData({ title: '', artist: '', cover: '', type: 'video' });
+      if (editingId) {
+        const nextList = await updateRecommendedContent(editingId, formData);
+        setItems(nextList);
+      } else {
+        const nextList = await addRecommendedContent(formData);
+        setItems(nextList);
+      }
+      resetForm();
     } catch (err) {
-      console.error(err);
+      alert("Failed to save: " + err.message);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setIsUploadingCover(true);
+    setCoverProgress(10);
+    try {
+      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://asset.uvera.ai';
+      const objectKey = 'cover_' + Date.now().toString(36) + '_' + file.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
+      const xhr = new XMLHttpRequest();
+      
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setCoverProgress(10 + Math.round((ev.loaded / ev.total) * 90));
+      };
+
+      const publicUrl = await new Promise((resolve, reject) => {
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const res = JSON.parse(xhr.responseText);
+            resolve(res.url);
+          } else {
+            reject(new Error('Upload failed'));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.open('PUT', `${workerDomain}/upload/${objectKey}`, true);
+        xhr.setRequestHeader('Content-Type', file.type || 'image/jpeg');
+        xhr.send(file);
+      });
+      
+      setFormData(prev => ({ ...prev, cover: publicUrl }));
+    } catch(err) {
+      alert("Cover upload failed: " + err.message);
+    } finally {
+      setIsUploadingCover(false);
+    }
+  };
+
+  const handleVideoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setIsUploadingVideo(true);
+    setVideoProgress(10);
+    try {
+      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://asset.uvera.ai';
+      const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, { method: 'POST' });
+      const ticketData = await ticketRes.json();
+      if (!ticketData.success) throw new Error('Could not get upload ticket');
+      
+      const { uploadURL, uid } = ticketData.result;
+      setVideoProgress(30);
+
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) setVideoProgress(30 + Math.round((ev.loaded / ev.total) * 70));
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+             resolve();
+          } else {
+             reject(new Error('Upload failed'));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.open('POST', uploadURL, true);
+        const fd = new FormData();
+        fd.append('file', file);
+        xhr.send(fd);
+      });
+      
+      const hlsUrl = `https://iframe.videodelivery.net/${uid}`;
+      setFormData(prev => ({ ...prev, video: hlsUrl }));
+    } catch (err) {
+      alert("Video upload failed: " + err.message);
+    } finally {
+      setIsUploadingVideo(false);
     }
   };
 
@@ -336,8 +444,9 @@ const ConfigView = ({ items, setItems }) => {
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-medium text-white">Frontend Feed Content ({items.length})</h3>
         <button 
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          onClick={resetForm}
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer z-10 relative"
+          style={{pointerEvents: 'auto'}}
         >
           <Plus size={16} />
           Add New Content
@@ -346,7 +455,11 @@ const ConfigView = ({ items, setItems }) => {
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {items.map(item => (
-          <div key={item.id} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
+          <div 
+            key={item.id} 
+            onClick={() => handleEdit(item)}
+            className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/10 transition-all cursor-pointer"
+          >
             <div className="aspect-video bg-zinc-800 relative">
               <img src={item.cover} alt={item.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
               <div className="absolute top-2 right-2 flex gap-2">
@@ -358,11 +471,10 @@ const ConfigView = ({ items, setItems }) => {
               <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
               
               <div className="flex mt-4 pt-4 border-t border-zinc-800 justify-between items-center">
-                <span className="text-xs text-zinc-500">ID: {item.id}</span>
+                <span className="text-xs text-zinc-500 truncate w-32">ID: {item.id}</span>
                 <button 
-                  onClick={() => handleDelete(item.id)}
-                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
-                  title="Remove from feed"
+                  onClick={(e) => handleDelete(item.id, e)}
+                  className="text-zinc-500 hover:text-red-400 p-1 rounded-md hover:bg-red-500/10 transition-colors"
                 >
                   <Trash size={16} />
                 </button>
@@ -373,10 +485,10 @@ const ConfigView = ({ items, setItems }) => {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-[448px] overflow-hidden">
-            <div className="flex justify-between items-center p-6 border-b border-zinc-800">
-              <h3 className="text-lg font-medium text-white">Add New Content</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-[448px] overflow-hidden my-auto max-h-[90vh] flex flex-col shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-zinc-800 shrink-0">
+              <h3 className="text-lg font-medium text-white">{editingId ? 'Edit Content' : 'Add New Content'}</h3>
               <button 
                 onClick={() => setShowModal(false)}
                 className="text-zinc-400 hover:text-white transition-colors"
@@ -384,7 +496,7 @@ const ConfigView = ({ items, setItems }) => {
                 <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleFormSubmit} className="p-6 space-y-4 overflow-y-auto min-h-0 flex-1">
               <div>
                 <label className="block text-sm font-medium text-zinc-400 mb-1">Title</label>
                 <input 
@@ -407,43 +519,96 @@ const ConfigView = ({ items, setItems }) => {
                   placeholder="e.g. Studio_K"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Cover Image URL</label>
+
+              {/* Cover Image Uploader */}
+              <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur">
+                <label className="block text-sm font-medium text-white mb-2 flex justify-between items-center">
+                  <span>Cover Image</span>
+                  {isUploadingCover && <span className="text-xs text-blue-400">{coverProgress}%</span>}
+                </label>
+                {formData.cover && (
+                  <div className="mb-3 relative group w-full aspect-video rounded-lg overflow-hidden border border-zinc-800">
+                    <img src={formData.cover} alt="Cover Preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    disabled={isUploadingCover}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <div className={`w-full py-2.5 px-4 text-sm text-center rounded-lg border border-dashed transition-colors ${isUploadingCover ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'}`}>
+                    {isUploadingCover ? 'Uploading Cover...' : formData.cover ? 'Change Cover Image' : 'Select Cover Image'}
+                  </div>
+                </div>
+                {/* Fallback manual URL input */}
                 <input 
                   type="url" 
-                  required
                   value={formData.cover}
                   onChange={e => setFormData(p => ({ ...p, cover: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
-                  placeholder="https://..."
+                  className="w-full mt-2 bg-black border border-zinc-800 rounded-lg px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
+                  placeholder="Or paste Direct Image URL..."
                 />
               </div>
+
+              {/* Video Media Uploader */}
+              <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur">
+                <label className="block text-sm font-medium text-white mb-2 flex justify-between items-center">
+                  <span>Source Video (Optional)</span>
+                  {isUploadingVideo && <span className="text-xs text-blue-400">{videoProgress}%</span>}
+                </label>
+                {formData.video && (
+                  <div className="mb-3 bg-zinc-900 border border-zinc-800 rounded px-3 py-2 font-mono text-[10px] text-emerald-400 truncate">
+                    {formData.video}
+                  </div>
+                )}
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={handleVideoUpload}
+                    disabled={isUploadingVideo}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <div className={`w-full py-2.5 px-4 text-sm text-center rounded-lg border border-dashed transition-colors ${isUploadingVideo ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'}`}>
+                    {isUploadingVideo ? 'Streaming to Cloudflare...' : formData.video ? 'Change Source Video' : 'Upload Video to Stream'}
+                  </div>
+                </div>
+                {/* Fallback manual URL input */}
+                <input 
+                  type="url" 
+                  value={formData.video}
+                  onChange={e => setFormData(p => ({ ...p, video: e.target.value }))}
+                  className="w-full mt-2 bg-black border border-zinc-800 rounded-lg px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
+                  placeholder="Or paste M3U8 / MP4 URL..."
+                />
+              </div>
+
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Media Type</label>
+                <label className="block text-sm font-medium text-zinc-400 mb-1">Classification Type</label>
                 <select 
                   value={formData.type}
                   onChange={e => setFormData(p => ({ ...p, type: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
                 >
-                  <option value="video">Video</option>
-                  <option value="audio">Audio</option>
-                  <option value="story">Story / Image</option>
+                  <option value="VIDEO">Video (Clip)</option>
+                  <option value="IMAGE">Image (Parallel)</option>
+                  <option value="MUSIC">Music (Single)</option>
+                  <option value="DESIGN">Design (MV)</option>
+                  <option value="LIVE">Live Stream</option>
+                  <option value="STORY">Story</option>
                 </select>
               </div>
-              <div className="pt-4 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 px-4 py-3 border border-zinc-800 text-zinc-300 rounded-xl hover:bg-zinc-800 transition-colors"
+              
+              <div className="pt-4 mt-2 border-t border-zinc-800">
+                <button 
+                  type="submit" 
+                  disabled={isSubmitting || isUploadingCover || isUploadingVideo}
+                  className="w-full bg-white text-black font-semibold rounded-xl px-4 py-3 hover:bg-zinc-200 transition-colors disabled:opacity-50"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
-                >
-                  {isSubmitting ? 'Adding...' : 'Add Item'}
+                  {isSubmitting ? 'Saving to Database...' : editingId ? 'Update Feed Item' : 'Add to Feed Engine'}
                 </button>
               </div>
             </form>

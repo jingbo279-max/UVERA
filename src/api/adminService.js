@@ -39,6 +39,8 @@ export const addRecommendedContent = async (newItem) => {
       title: newItem.title,
       artist: newItem.artist,
       cover: newItem.cover,
+      video: newItem.video || null,
+      audio: newItem.audio || null,
       type: newItem.type,
       // mapping id manually or letting DB generate it
     }])
@@ -55,6 +57,33 @@ export const updateRecommendedContentList = async (newList) => {
   // Now deprecated as we do single inserts/deletes over the network,
   // but kept to satisfy existing AdminDashboard bindings if required.
   return true;
+};
+
+export const updateRecommendedContent = async (id, updates) => {
+  const { data, error } = await supabase
+    .from('recommended_content')
+    .update(updates)
+    .eq('id', id)
+    .select();
+
+  if (error) {
+    console.error('Update recommended_content error:', error);
+    throw error;
+  }
+  return await fetchRecommendedContent();
+};
+
+export const deleteRecommendedContent = async (id) => {
+  const { data, error } = await supabase
+    .from('recommended_content')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    console.error('Delete recommended_content error:', error);
+    throw error;
+  }
+  return await fetchRecommendedContent();
 };
 
 export const fetchRegisteredUsers = async () => {
