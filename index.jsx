@@ -546,7 +546,7 @@ function IndexPage() {
           sidebar={effectiveSidebar}
           activeSection={activeSection}
           setActiveSection={setActiveSection}
-          overDarkBg={!lightboxItem && (activeSection === 'explore' || !!channel)}
+          overDarkBg={!lightboxItem && !!channel}
         />
 
         {/* ── Main area: flex-col, main itself never scrolls.
@@ -572,7 +572,7 @@ function IndexPage() {
               setDarkMode={setDarkMode}
               setActiveSection={setActiveSection}
               onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('explore'); }}
-              overDarkBg={!lightboxItem && (activeSection === 'explore' || !!channel)}
+              overDarkBg={!lightboxItem && !!channel}
               /* Mobile-only props */
               activeSection={activeSection}
               exploreTab={exploreTab}
