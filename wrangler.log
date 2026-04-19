@@ -1,0 +1,26 @@
+
+ ⛅️ wrangler 4.83.0
+───────────────────
+Using redirected Wrangler configuration.
+ - Configuration being used: "dist/wrangler.json"
+ - Original user's configuration: "wrangler.jsonc"
+ - Deploy configuration file: ".wrangler/deploy/config.json"
+✨ Compiled Worker successfully
+Using redirected Wrangler configuration.
+ - Configuration being used: "dist/wrangler.json"
+ - Original user's configuration: "wrangler.jsonc"
+ - Deploy configuration file: ".wrangler/deploy/config.json"
+Using secrets defined in .env.local
+Your Worker has access to the following bindings:
+Binding                                                                      Resource                  Mode
+env.CF_PAGES ("1")                                                           Environment Variable      local
+env.CF_PAGES_BRANCH ("main")                                                 Environment Variable      local
+env.CF_PAGES_COMMIT_SHA ("2bfa9035707c25d27ebbc87f90822017a6cc7...")         Environment Variable      local
+env.CF_PAGES_URL ("https://2bfa903.uvera.pages.dev")                         Environment Variable      local
+env.VITE_SUPABASE_URL ("(hidden)")                                           Environment Variable      local
+env.VITE_SUPABASE_ANON_KEY ("(hidden)")                                      Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://localhost:8788
+[wrangler:info] POST /neodomain-api/user/login/send-unified-code 200 OK (2179ms)
+[wrangler:info] OPTIONS /neodomain-api/user/login/send-unified-code 204 No Content (4ms)

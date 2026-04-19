@@ -1,0 +1,371 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Wallet, GearSix, Palette, Question, FileText, ArrowLeft,
+  UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken
+} from '@phosphor-icons/react';
+
+import { supabase } from '../api/supabaseClient';
+
+// Pricing data from SubscriptionPage to reuse in Wallet
+const PRICES = {
+  monthly: { starter: { price: 24 }, creator: { price: 59 }, studio: { price: 129 } },
+  yearly:  { starter: { price: 19 }, creator: { price: 47 }, studio: { price: 103 } },
+};
+
+const TABS = [
+  { id: 'wallet', label: 'Wallet & Credits', icon: Wallet },
+  { id: 'settings', label: 'Account Settings', icon: GearSix },
+  { id: 'preferences', label: 'Preferences', icon: Palette },
+  { id: 'help', label: 'Help Center', icon: Question },
+  { id: 'legal', label: 'Terms & Legal', icon: FileText },
+];
+
+export default function SettingsPage({
+  isSmallScreen,
+  activeTab = 'wallet',
+  onTabChange,
+  onBack,
+  darkMode,
+  setDarkMode,
+  isMuted,
+  setIsMuted
+}) {
+  // Mobile layout uses full screens and back buttons, desktop uses sidebar navigation.
+  const px = isSmallScreen ? 'px-4' : 'px-8';
+  
+  // Handlers for dynamic user data
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data?.user;
+      if (u) {
+         setUsername(u.user_metadata?.username || u.email?.split('@')[0] || '');
+         setEmail(u.email || '');
+      }
+    });
+  }, []);
+
+  const renderTabContent = () => {
+    switch (activeTab) {
+      case 'wallet': return <WalletView isSmallScreen={isSmallScreen} />;
+      case 'settings': return <AccountSettingsView username={username} setUsername={setUsername} email={email} setEmail={setEmail} />;
+      case 'preferences': return <PreferencesView darkMode={darkMode} setDarkMode={setDarkMode} isMuted={isMuted} setIsMuted={setIsMuted} />;
+      case 'help': return <HelpView />;
+      case 'legal': return <LegalView />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div className={`flex flex-col md:flex-row h-full w-full max-w-6xl mx-auto pb-16`}>
+      {/* ── Mobile Page Header (Only visible on small screens to go back to explore) ── */}
+      {isSmallScreen && (
+        <div className={`pt-6 pb-2 ${px}`}>
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors mb-4 cursor-pointer"
+            >
+              <ArrowLeft size={16} />
+              <span>Back</span>
+            </button>
+          )}
+          <h2 className="text-3xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
+            Settings
+          </h2>
+        </div>
+      )}
+
+      {/* ── Settings Sidebar ── */}
+      <div className={`w-full md:w-[240px] flex-shrink-0 ${isSmallScreen ? 'mb-6 ' + px : 'border-r border-background-tertiary pr-6 py-8'}`}>
+        {/* Desktop Header */}
+        {!isSmallScreen && (
+          <div className="mb-8">
+            <h2 className="text-2xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
+              Settings
+            </h2>
+            <p className="text-sm text-label-secondary mt-1">Manage your account</p>
+          </div>
+        )}
+        <nav className={`flex ${isSmallScreen ? 'overflow-x-auto gap-2 no-scrollbar pb-2' : 'flex-col gap-1'}`}>
+          {TABS.map(tab => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onTabChange(tab.id)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'bg-accent/10 text-accent dark:bg-accent/20'
+                    : 'text-label-secondary hover:bg-background-secondary hover:text-label'
+                }`}
+              >
+                <Icon size={18} weight={isActive ? 'fill' : 'regular'} />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* ── Settings Content ── */}
+      <div className={`flex-1 min-w-0 ${isSmallScreen ? px : 'pl-8 py-8'}`}>
+        {renderTabContent()}
+      </div>
+    </div>
+  );
+}
+
+/* ── Tab Views ── */
+
+function WalletView({ isSmallScreen }) {
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <div>
+        <h3 className="text-lg font-medium text-label mb-1">Wallet & Credits</h3>
+        <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
+      </div>
+
+      <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row items-center gap-6 justify-between">
+        <div className="flex items-center gap-5 w-full md:w-auto">
+          <div className="w-14 h-14 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
+            <SparkleToken size={28} weight="fill" className="text-indigo-500" />
+          </div>
+          <div>
+            <div className="text-sm text-label-secondary font-medium mb-1">Current Balance</div>
+            <div className="text-3xl font-semibold text-label">
+              2,450 <span className="text-base text-label-tertiary font-normal">Tokens</span>
+            </div>
+          </div>
+        </div>
+        <button className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap">
+          Top up tokens
+        </button>
+      </div>
+
+      <div className="space-y-4">
+        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Current Plan</h4>
+        <div className="rounded-2xl border border-accent bg-accent/5 p-6 relative overflow-hidden">
+          <div className="absolute top-0 right-0 bg-accent text-white text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-bl-xl">
+            Active
+          </div>
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xl font-medium text-label">Pro Plan</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                  Yearly
+                </span>
+              </div>
+              <p className="text-sm text-label-secondary mb-4 mt-2 max-w-sm">
+                You are currently on the Pro Yearly plan. It renews automatically on <strong>Oct 21, 2026</strong>.
+              </p>
+            </div>
+            <div className="text-right hidden sm:block">
+              <div className="text-2xl font-medium text-label">$47<span className="text-sm text-label-tertiary">/mo</span></div>
+              <div className="text-[11px] text-label-tertiary">Billed annually</div>
+            </div>
+          </div>
+          <div className="flex gap-3">
+             <button className="px-4 py-2 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer">
+              Manage Subscription
+            </button>
+            <button className="px-4 py-2 border border-transparent text-label-secondary rounded-xl text-sm font-medium hover:bg-background-tertiary transition-colors cursor-pointer">
+              View Invoices
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccountSettingsView({ username, setUsername, email, setEmail }) {
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
+      <div>
+        <h3 className="text-lg font-medium text-label mb-1">Account Settings</h3>
+        <p className="text-sm text-label-secondary">Update your profile details and private information.</p>
+      </div>
+
+      <div className="flex items-center gap-6 pb-6 border-b border-background-tertiary">
+        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity">
+          <UserCircle size={44} weight="fill" className="text-white" />
+        </div>
+        <div>
+          <button className="px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer mb-2">
+            Change Avatar
+          </button>
+          <p className="text-xs text-label-secondary">JPG, GIF or PNG. 1MB max.</p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-label">Display Name</label>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="w-full px-4 py-2.5 bg-background-secondary border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-label">Email Address</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full px-4 py-2.5 bg-background-secondary border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+          />
+        </div>
+      </div>
+
+      <div className="pt-4 flex items-center gap-3">
+        <button className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer">
+          Save Changes
+        </button>
+        <button className="px-5 py-2.5 border border-transparent text-label-secondary hover:bg-background-secondary rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PreferencesView({ darkMode, setDarkMode, isMuted, setIsMuted }) {
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
+      <div>
+        <h3 className="text-lg font-medium text-label mb-1">Preferences</h3>
+        <p className="text-sm text-label-secondary">Customize your Neodomain experience.</p>
+      </div>
+
+      <div className="space-y-6">
+        {/* Theme Settings */}
+        <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
+           <h4 className="text-sm font-medium text-label mb-3">Appearance</h4>
+           <div className="flex gap-3 relative">
+             {['system', false, true].map(mode => {
+               const isActive = darkMode === mode;
+               const label = mode === 'system' ? 'System' : mode ? 'Dark' : 'Light';
+               return (
+                 <button
+                   key={String(mode)}
+                   onClick={() => setDarkMode && setDarkMode(mode)}
+                   className={`flex-1 py-3 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
+                     isActive
+                       ? 'bg-background border-accent text-accent shadow-sm'
+                       : 'bg-background hover:bg-background-tertiary border-background-tertiary text-label-secondary'
+                   }`}
+                 >
+                   {label}
+                 </button>
+               )
+             })}
+           </div>
+        </div>
+
+        {/* Playback Settings */}
+        <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
+          <h4 className="text-sm font-medium text-label mb-4">Playback & Audio</h4>
+          <label className="flex items-center justify-between cursor-pointer group">
+            <div>
+              <div className="text-sm font-medium text-label group-hover:text-accent transition-colors">Start videos muted</div>
+              <div className="text-xs text-label-secondary mt-0.5">Videos will not auto-play audio until clicked.</div>
+            </div>
+            {/* Custom Toggle Switch */}
+            <div className={`relative w-11 h-6 rounded-full transition-colors duration-300 ${isMuted ? 'bg-accent' : 'bg-background-tertiary'}`}>
+              <div className={`absolute top-1 bottom-1 w-4 bg-white rounded-full transition-transform duration-300 ${isMuted ? 'translate-x-6' : 'translate-x-1'}`} />
+            </div>
+            <input
+              type="checkbox"
+              className="hidden"
+              checked={isMuted || false}
+              onChange={(e) => setIsMuted && setIsMuted(e.target.checked)}
+            />
+          </label>
+        </div>
+        
+        {/* Localization Settings */}
+        <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
+          <h4 className="text-sm font-medium text-label mb-4">Language & Region</h4>
+           <div className="space-y-1.5 w-full">
+            <select className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent transition-all cursor-pointer appearance-none">
+              <option value="en">English (US)</option>
+              <option value="zh">中文 (Simplified)</option>
+              <option value="ja">日本語 (Japanese)</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+function HelpView() {
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-3xl">
+      <div>
+        <h3 className="text-lg font-medium text-label mb-1">Help Center</h3>
+        <p className="text-sm text-label-secondary">Find answers and get support from our team.</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {[
+          { title: "Getting Started Guide", desc: "Learn the basics of creating content with Neodomain AI tools." },
+          { title: "Billing & Subscriptions", desc: "Answers to common questions about plans and tokens." },
+          { title: "Voice Cloning FAQ", desc: "Best practices for using the advanced voice and lip sync tools." },
+          { title: "Report an Issue", desc: "Encountered a bug? Let our engineering team know." }
+        ].map((item, idx) => (
+          <div key={idx} className="p-5 rounded-2xl border border-background-tertiary bg-background-secondary hover:border-label-quaternary transition-colors cursor-pointer group">
+            <h4 className="text-sm font-medium text-label mb-1 group-hover:text-accent transition-colors">{item.title}</h4>
+            <p className="text-xs text-label-secondary">{item.desc}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div>
+          <h4 className="text-base font-medium text-indigo-900 dark:text-indigo-400 mb-1">Still need help?</h4>
+          <p className="text-sm text-indigo-700/80 dark:text-indigo-400/80">Our support team is available 24/7 to assist you.</p>
+        </div>
+        <button className="whitespace-nowrap px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">
+          Contact Support
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LegalView() {
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
+      <div>
+        <h3 className="text-lg font-medium text-label mb-1">Terms & Legal</h3>
+        <p className="text-sm text-label-secondary">Read our policies and terms of service.</p>
+      </div>
+
+      <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
+        {[
+          { title: "Terms of Service", date: "Last updated Oct 12, 2026" },
+          { title: "Privacy Policy", date: "Last updated Aug 24, 2026" },
+          { title: "Data Processing Agreement", date: "Last updated Mar 05, 2026" },
+          { title: "Acceptable Use Policy", date: "Last updated Jan 19, 2026" }
+        ].map((item, idx, arr) => (
+          <button key={idx} className={`w-full flex items-center justify-between p-5 hover:bg-background-tertiary transition-colors cursor-pointer text-left ${idx !== arr.length - 1 ? 'border-b border-background-tertiary' : ''}`}>
+            <div>
+              <div className="text-sm font-medium text-label">{item.title}</div>
+              <div className="text-xs text-label-secondary mt-0.5">{item.date}</div>
+            </div>
+            <CaretRight size={16} className="text-label-tertiary" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

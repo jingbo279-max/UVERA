@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SquaresFour, CardsThree, MagicWand, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
+import { supabase } from '../../api/supabaseClient';
 
 /* Figma Separators/Separator (node 139:23903) — visionOS two-layer blend divider.
  * Layer 1: white 7% lighten · Layer 2: #5E5E5E 15% color-dodge.
@@ -90,6 +91,19 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
     ? (sidebar.isOpen ? 'translate-x-0' : '-translate-x-[calc(100%+12px)]')
     : 'translate-x-0';
 
+  const [sessionUser, setSessionUser] = useState(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setSessionUser(data?.user));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+      setSessionUser(session?.user || null);
+    });
+    return () => subscription?.unsubscribe();
+  }, []);
+
+  const displayName = sessionUser?.user_metadata?.username || sessionUser?.email?.split('@')[0] || 'User';
+  const displayEmail = sessionUser?.email || '@guest';
+
   return (
     <>
       {/* Overlay backdrop (mobile) */}
@@ -157,10 +171,10 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
               </div>
               <div className="min-w-0">
                 <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
-                  Sun Jingbo
+                  {displayName}
                 </p>
                 <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
-                  @leonsuen
+                  {displayEmail}
                 </p>
               </div>
             </div>
