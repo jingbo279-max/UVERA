@@ -8,6 +8,7 @@ import { supabase } from './src/api/supabaseClient';
 import AdminLogin        from './src/pages/admin/AdminLogin';
 import AdminDashboard    from './src/pages/admin/AdminDashboard';
 import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
+import { normalizeRecommendedList } from './src/utils/normalizeRecommended';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
 
 
@@ -242,9 +243,12 @@ function IndexPage() {
   const [shuffledMediaItems, setShuffledMediaItems] = useState([]);
   
   useEffect(() => {
-    fetchRecommendedContent().then(feed => {
-      /* Only use Supabase data, filtering out items without covers */
-      const validFeed = (feed || []).filter(item => item.cover);
+    fetchRecommendedContent().then(raw => {
+      /* 前端层 normalize：把后端 DB 行映射成 MasonryGrid 形状。
+         后端 adminService.js 严格保留 feifeixp 的 visualPool 版本，
+         视觉/类型映射在此处（src/utils/normalizeRecommended.js）。 */
+      const feed = normalizeRecommendedList(raw);
+      const validFeed = feed.filter(item => item.cover);
       setShuffledMediaItems(shuffleArray(validFeed));
     });
   }, []);
