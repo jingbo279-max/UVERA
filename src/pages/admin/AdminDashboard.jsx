@@ -320,6 +320,10 @@ const SystemSettingsView = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
   const [identities, setIdentities] = useState([]);
+  
+  // Verification states
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState('');
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -434,6 +438,40 @@ const SystemSettingsView = () => {
       }
   };
 
+  const handleVerifyToken = async () => {
+    if (!formData.accessToken) {
+      setVerifyResult('Please fetch or enter a token first.');
+      return;
+    }
+    setIsVerifying(true);
+    setVerifyResult('');
+    try {
+      const res = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'accesstoken': formData.accessToken,
+          'Authorization': formData.accessToken // Fallback common header
+        },
+        body: JSON.stringify({
+          prompt: "A futuristic city in the clouds, cyberpunk style",
+          modelName: "gemini-3.1-flash-image",
+          height: 1024,
+          width: 1024
+        })
+      });
+      const data = await res.json();
+      if (!data.success && !data.data?.taskCode) {
+         throw new Error(data.errMessage || JSON.stringify(data));
+      }
+      setVerifyResult('✅ Token verified successfully! Image generation task created (Task Code: ' + (data.data?.taskCode || data.data || 'Success') + ').');
+    } catch (err) {
+      setVerifyResult('❌ Verification failed: ' + err.message);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
   return (
     <div className="max-w-[672px]">
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
@@ -545,7 +583,7 @@ const SystemSettingsView = () => {
               {message}
             </div>
           )}
-          <div className="pt-2 flex">
+          <div className="pt-2 flex gap-4">
             <button
               type="submit"
               disabled={isSaving || showLogin}
@@ -553,7 +591,20 @@ const SystemSettingsView = () => {
             >
               {isSaving ? 'Saving...' : 'Save Token'}
             </button>
+            <button
+              type="button"
+              onClick={handleVerifyToken}
+              disabled={isVerifying || !formData.accessToken}
+              className="px-6 py-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 hover:bg-zinc-700 transition-colors disabled:opacity-50"
+            >
+              {isVerifying ? 'Verifying...' : 'Verify Token (Test AI Vision)'}
+            </button>
           </div>
+          {verifyResult && (
+            <div className={`p-3 rounded-lg text-xs border ${verifyResult.includes('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+              <pre className="whitespace-pre-wrap font-sans">{verifyResult}</pre>
+            </div>
+          )}
         </form>
       </div>
     </div>
