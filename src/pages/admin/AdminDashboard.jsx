@@ -322,8 +322,56 @@ const SystemSettingsView = () => {
   const [identities, setIdentities] = useState([]);
   
   // Verification states
+  const [testMode, setTestMode] = useState('image'); // 'image' or 'video'
+  const [testModels, setTestModels] = useState([]);
+  const [selectedModel, setSelectedModel] = useState('');
+  const [testPrompt, setTestPrompt] = useState('A futuristic city in the clouds, cyberpunk style');
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState('');
+  const [isFetchingModels, setIsFetchingModels] = useState(false);
+
+  // Load models dynamically when token or testMode changes
+  useEffect(() => {
+    if (!formData.accessToken) return;
+    
+    const fetchModels = async () => {
+      setIsFetchingModels(true);
+      try {
+        let endpoint = '';
+        if (testMode === 'image') {
+          endpoint = '/neodomain-api/agent/ai-image-generation/models/by-scenario?scenarioType=4';
+        } else {
+          endpoint = '/neodomain-api/agent/user/video/models/cascading/v2/byLogin?requestType=2';
+        }
+
+        const res = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            'accesstoken': formData.accessToken,
+            'Authorization': formData.accessToken
+          }
+        });
+        const data = await res.json();
+        if (data.success && data.data) {
+          const mappedModels = data.data.map(m => ({
+            id: m.model_name || m.value || m.modelCode || m,
+            name: m.model_display_name || m.name || m.model_name || m.value || m
+          }));
+          setTestModels(mappedModels);
+          if (mappedModels.length > 0) setSelectedModel(mappedModels[0].id);
+        } else {
+          setTestModels([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch test models:', err);
+        setTestModels([]);
+      } finally {
+        setIsFetchingModels(false);
+      }
+    };
+
+    fetchModels();
+  }, [formData.accessToken, testMode]);
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -439,28 +487,46 @@ const SystemSettingsView = () => {
   };
 
   const handleVerifyToken = async () => {
-    if (!formData.accessToken) {
-      setVerifyResult('Please fetch or enter a token first.');
+    if (!formData.accessToken || !selectedModel) {
+      setVerifyResult('Please fill token and ensure a model is selected.');
       return;
     }
+    
     setIsVerifying(true);
-    setVerifyResult('Verifying token authorization with AI Vision engine...');
+    setVerifyResult(`Requesting ${testMode} generation task...`);
+    
     try {
-      const res = await fetch('/neodomain-api/agent/ai-image-generation/models/by-scenario?scenarioType=4', {
-        method: 'GET',
+      const endpoint = testMode === 'image' 
+        ? '/neodomain-api/agent/ai-image-generation/generate' 
+        : '/neodomain-api/agent/user/video/generate';
+        
+      const payload = testMode === 'image' ? {
+        prompt: testPrompt,
+        modelName: selectedModel,
+        numImages: "1"
+      } : {
+        prompt: testPrompt,
+        modelName: selectedModel,
+        generationType: "T2V"
+      };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'accesstoken': formData.accessToken,
           'Authorization': formData.accessToken
-        }
+        },
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
+      
       if (!data.success) {
          throw new Error(data.errMessage || JSON.stringify(data));
       }
       
-      const availableModels = (data.data || []).map(m => m.modelCode || m.modelName || m).join(', ');
-      setVerifyResult(`✅ Token verified successfully!\nAI Vision connection established. Authorized Models:\n[${availableModels || 'System Default'}]`);
+      const taskCode = data.data?.task_code || data.data?.generationRecordId || data.data?.taskCode || JSON.stringify(data.data);
+      setVerifyResult(`✅ API Request Successful!\nTask Code / Record ID:\n${taskCode}`);
     } catch (err) {
       setVerifyResult('❌ Verification failed: ' + err.message);
     } finally {
@@ -562,12 +628,12 @@ const SystemSettingsView = () => {
           </div>
         )}
 
-        <form onSubmit={handleSave} className="p-6 space-y-4">
+          {/* Token Management Section */}
           <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-1">Manual Token Entry (Optional)</label>
+            <label className="block text-sm font-medium text-zinc-400 mb-1">Manual Token Entry</label>
             <textarea 
               required
-              rows={5}
+              rows={4}
               value={formData.accessToken}
               onChange={e => setFormData(p => ({ ...p, accessToken: e.target.value }))}
               className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm leading-relaxed"
@@ -579,30 +645,86 @@ const SystemSettingsView = () => {
               {message}
             </div>
           )}
-          <div className="pt-2 flex gap-4">
-            <button
-              type="submit"
-              disabled={isSaving || showLogin}
-              className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-500 transition-colors disabled:opacity-50"
-            >
-              {isSaving ? 'Saving...' : 'Save Token'}
-            </button>
+          <div className="pt-2 pb-6 border-b border-zinc-800">
             <button
               type="button"
-              onClick={handleVerifyToken}
-              disabled={isVerifying || !formData.accessToken}
-              className="px-6 py-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 hover:bg-zinc-700 transition-colors disabled:opacity-50"
+              onClick={handleSave}
+              disabled={isSaving || showLogin}
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-500 transition-colors disabled:opacity-50"
             >
-              {isVerifying ? 'Verifying...' : 'Verify Token (Test AI Vision)'}
+              {isSaving ? 'Saving...' : 'Save Configuration'}
             </button>
           </div>
-          {verifyResult && (
-            <div className={`p-3 rounded-lg text-xs border ${verifyResult.includes('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
-              <pre className="whitespace-pre-wrap font-sans">{verifyResult}</pre>
+
+          {/* API Verification Playground */}
+          {formData.accessToken && (
+            <div className="pt-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-medium text-white">API Test Playground</h4>
+                <div className="flex bg-zinc-950 border border-zinc-800 rounded-lg p-1">
+                  <button
+                    type="button"
+                    onClick={() => setTestMode('image')}
+                    className={`px-3 py-1 text-xs font-medium rounded ${testMode === 'image' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Image Gen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTestMode('video')}
+                    className={`px-3 py-1 text-xs font-medium rounded ${testMode === 'video' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Video Gen
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">Target Model</label>
+                  <select 
+                    value={selectedModel}
+                    onChange={e => setSelectedModel(e.target.value)}
+                    disabled={isFetchingModels || testModels.length === 0}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 text-sm"
+                  >
+                    {isFetchingModels ? (
+                      <option value="">Fetching...</option>
+                    ) : testModels.length === 0 ? (
+                      <option value="">No models available</option>
+                    ) : (
+                      testModels.map(m => <option key={m.id} value={m.id}>{m.name} ({m.id})</option>)
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">Generate Prompt</label>
+                  <input
+                    type="text"
+                    value={testPrompt}
+                    onChange={e => setTestPrompt(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleVerifyToken}
+                disabled={isVerifying || !selectedModel}
+                className="w-full flex justify-center py-2.5 bg-zinc-800 text-white text-sm font-medium rounded-lg hover:bg-zinc-700 transition-colors disabled:opacity-50"
+              >
+                {isVerifying ? 'Generating...' : `Test ${testMode === 'image' ? 'Image' : 'Video'} API Endpoint`}
+              </button>
+              
+              {verifyResult && (
+                <div className={`p-4 rounded-lg text-xs border font-mono whitespace-pre-wrap ${verifyResult.includes('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+                  {verifyResult}
+                </div>
+              )}
             </div>
           )}
-        </form>
-      </div>
+        </div>
     </div>
   );
 };
