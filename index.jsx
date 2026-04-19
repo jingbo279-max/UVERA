@@ -15,6 +15,7 @@ import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
 import Header         from './src/components/Header';
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
+import ExploreHero    from './src/components/ExploreHero';
 import MasonryGrid    from './src/components/MasonryGrid';
 import LightboxPlayer from './src/components/LightboxPlayer';
 import StudioPage        from './src/components/StudioPage';
@@ -718,6 +719,18 @@ function IndexPage() {
                 />
               )}
 
+              {/* Explore home hero V1 — pure gradient + CTA. Channel pages untouched. */}
+              {!channel && activeSection === 'explore' && (
+                <ExploreHero
+                  sidebarMode={sidebar.mode}
+                  isSmallScreen={isSmallScreen}
+                  onCtaClick={(label) => {
+                    if (label === 'explore-spark') setExploreTab('spark');
+                    if (label === 'start-creating') setActiveSection('create');
+                  }}
+                />
+              )}
+
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
@@ -741,7 +754,8 @@ function IndexPage() {
                   backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
                   backgroundRepeat: 'no-repeat',
                 } : activeSection === 'explore' ? {
-                  paddingTop: isSmallScreen ? '60px' : '88px',
+                  /* Hero carries its own top padding — keep a small gap before chips */
+                  paddingTop: isSmallScreen ? '16px' : '32px',
                 } : undefined}
               >
                 {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1

@@ -108,9 +108,9 @@
            disabled:opacity-40 disabled:cursor-not-allowed;
   }
 
-  /* ── Secondary Button ─────────────────────────────────────────────────── */
+  /* ── Secondary Button — iOS .bordered / capsule shape per HIG ─────────── */
   .btn-secondary {
-    @apply py-3 px-4 rounded-2xl
+    @apply py-3 px-4 rounded-full
            text-sm font-semibold
            flex items-center justify-center gap-2
            border border-background-tertiary
