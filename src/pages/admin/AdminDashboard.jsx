@@ -144,7 +144,7 @@ const CloudflareStreamUploader = () => {
 
     try {
       // Step 1: Request Direct Creator Upload URL from our secure worker proxy
-      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://uvera-upload.longvv-dev.workers.dev';
+      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : '/api';
       const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, {
         method: 'POST',
       });
@@ -372,7 +372,7 @@ const ConfigView = ({ items, setItems }) => {
     setIsUploadingCover(true);
     setCoverProgress(10);
     try {
-      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://uvera-upload.longvv-dev.workers.dev';
+      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : '/api';
       const objectKey = 'cover_' + Date.now().toString(36) + '_' + file.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
       const xhr = new XMLHttpRequest();
       
@@ -409,7 +409,7 @@ const ConfigView = ({ items, setItems }) => {
     setIsUploadingVideo(true);
     setVideoProgress(10);
     try {
-      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://uvera-upload.longvv-dev.workers.dev';
+      const workerDomain = window.location.hostname === 'localhost' ? 'http://localhost:8787' : '/api';
       const ticketRes = await fetch(`${workerDomain}/upload/stream_ticket`, { method: 'POST' });
       const ticketData = await ticketRes.json();
       if (!ticketData.success) throw new Error('Could not get upload ticket');
