@@ -58,6 +58,50 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [finalVideoUrl, setFinalVideoUrl] = useState(null);
   const [finalConceptUrl, setFinalConceptUrl] = useState(null);
 
+  // Auto-restore Draft on Mount
+  useEffect(() => {
+    try {
+      const draftStr = localStorage.getItem('uvera_story_draft');
+      if (draftStr) {
+        const draft = JSON.parse(draftStr);
+        // Only restore if the draft isn't fully completed
+        if (draft.renderProgress !== 4) {
+          if (draft.step !== undefined) setStep(draft.step);
+          if (draft.selectedCharacterId) setSelectedCharacterId(draft.selectedCharacterId);
+          if (draft.transcript) setTranscript(draft.transcript);
+          if (draft.videoType) setVideoType(draft.videoType);
+          if (draft.selectedStyle) setSelectedStyle(draft.selectedStyle);
+          if (draft.styleName) setSelectedStyleName(draft.styleName);
+          if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
+          if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
+          if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
+        }
+      }
+    } catch(e) {
+      console.warn("Failed to restore draft:", e);
+    }
+  }, []);
+
+  // Auto-save Draft on State Changes
+  useEffect(() => {
+    // Only save if the user has actually started setting up
+    if (step === 0 && !selectedCharacterId) return;
+    if (renderProgress === 4) return; // Don't save completed runs
+    
+    const draft = {
+      step,
+      selectedCharacterId,
+      transcript,
+      videoType,
+      selectedStyle,
+      styleName,
+      generatedScript,
+      renderProgress,
+      finalConceptUrl
+    };
+    localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
+  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl]);
+
   // Fetch Characters on Mount
   useEffect(() => {
     async function fetchCharacters() {
@@ -556,7 +600,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
                    
-                   <button onClick={() => window.location.reload()} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
+                   <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
                      开始下一个创作
                    </button>
                 </div>
