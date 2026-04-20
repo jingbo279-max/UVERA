@@ -8,7 +8,8 @@ import {
   fetchUserWorks, fetchRecommendedContent, 
   updateRecommendedContentList, deleteRegisteredUser, 
   updateRecommendedContent, deleteRecommendedContent,
-  getSystemConfig, setSystemConfig, deleteUserWork
+  getSystemConfig, setSystemConfig, deleteUserWork,
+  deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
 
 // Reusable components
