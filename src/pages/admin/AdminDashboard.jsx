@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, logoutAdmin,
@@ -601,7 +601,7 @@ const ConfigView = ({ items, setItems }) => {
                   required
                   value={formData.title}
                   onChange={e => setFormData(p => ({ ...p, title: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-3 text-white focus:outline-none focus:border-blue-500"
                   placeholder="e.g. Cyberpunk City Walk"
                 />
               </div>
@@ -612,7 +612,7 @@ const ConfigView = ({ items, setItems }) => {
                   required
                   value={formData.artist}
                   onChange={e => setFormData(p => ({ ...p, artist: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-3 text-white focus:outline-none focus:border-blue-500"
                   placeholder="e.g. Studio_K"
                 />
               </div>
@@ -636,7 +636,7 @@ const ConfigView = ({ items, setItems }) => {
                     disabled={isUploadingCover}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
                   />
-                  <div className={`w-full py-2.5 px-4 text-sm text-center rounded-lg border border-dashed transition-colors ${isUploadingCover ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'}`}>
+                  <div className={`w-full py-2.5 px-4 text-sm text-center rounded-full border border-dashed transition-colors ${isUploadingCover ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'}`}>
                     {isUploadingCover ? 'Uploading Cover...' : formData.cover ? 'Change Cover Image' : 'Select Cover Image'}
                   </div>
                 </div>
@@ -645,7 +645,7 @@ const ConfigView = ({ items, setItems }) => {
                   type="url" 
                   value={formData.cover}
                   onChange={e => setFormData(p => ({ ...p, cover: e.target.value }))}
-                  className="w-full mt-2 bg-black border border-zinc-800 rounded-lg px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
+                  className="w-full mt-2 bg-black border border-zinc-800 rounded px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
                   placeholder="Or paste Direct Image URL..."
                 />
                 
@@ -695,7 +695,7 @@ const ConfigView = ({ items, setItems }) => {
                     disabled={isUploadingVideo}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
                   />
-                  <div className={`w-full py-2.5 px-4 text-sm text-center rounded-lg border border-dashed transition-colors ${isUploadingVideo ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'}`}>
+                  <div className={`w-full py-2.5 px-4 text-sm text-center rounded-full border border-dashed transition-colors ${isUploadingVideo ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'}`}>
                     {isUploadingVideo ? 'Streaming to Cloudflare...' : formData.video ? 'Change Source Video' : 'Upload Video to Stream'}
                   </div>
                 </div>
@@ -704,7 +704,7 @@ const ConfigView = ({ items, setItems }) => {
                   type="url" 
                   value={formData.video}
                   onChange={e => setFormData(p => ({ ...p, video: e.target.value }))}
-                  className="w-full mt-2 bg-black border border-zinc-800 rounded-lg px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
+                  className="w-full mt-2 bg-black border border-zinc-800 rounded px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
                   placeholder="Or paste M3U8 / MP4 URL..."
                 />
               </div>
@@ -716,7 +716,7 @@ const ConfigView = ({ items, setItems }) => {
                 <select
                   value={formData.type}
                   onChange={e => setFormData(p => ({ ...p, type: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
                 >
                   <option value="VIDEO">Video (Clip)</option>
                   <option value="IMAGE">Image (Parallel)</option>
@@ -732,7 +732,7 @@ const ConfigView = ({ items, setItems }) => {
                 <select
                   value={formData.aspect_ratio}
                   onChange={e => setFormData(p => ({ ...p, aspect_ratio: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
                 >
                   <option value="">Default (Type Match)</option>
                   <option value="16/9">16:9 Horizontal (PC/TV)</option>
@@ -756,7 +756,7 @@ const ConfigView = ({ items, setItems }) => {
                   <select
                     value={formData.media_kind}
                     onChange={e => setFormData(p => ({ ...p, media_kind: e.target.value }))}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
                   >
                     <option value="Video">Video</option>
                     <option value="Image">Image</option>
@@ -764,34 +764,92 @@ const ConfigView = ({ items, setItems }) => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">Tags (optional, multi-select)</label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {TAG_OPTIONS.map(tag => {
-                      const checked = Array.isArray(formData.tags) && formData.tags.includes(tag);
-                      return (
-                        <label
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Tags (optional) · <span className="text-zinc-500">首个为卡片徽章（可拖拽重排）</span>
+                  </label>
+
+                  {/* 已选 tags — 可拖拽重排，首个 = 卡片徽章，带 Star 角标 */}
+                  {Array.isArray(formData.tags) && formData.tags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {formData.tags.map((tag, idx) => {
+                        const isPrimary = idx === 0;
+                        return (
+                          <div
+                            key={tag}
+                            draggable
+                            onDragStart={e => {
+                              e.dataTransfer.setData('text/plain', String(idx));
+                              e.dataTransfer.effectAllowed = 'move';
+                            }}
+                            onDragOver={e => {
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = 'move';
+                            }}
+                            onDrop={e => {
+                              e.preventDefault();
+                              const from = Number(e.dataTransfer.getData('text/plain'));
+                              if (Number.isNaN(from) || from === idx) return;
+                              setFormData(p => {
+                                const next = [...(p.tags || [])];
+                                const [moved] = next.splice(from, 1);
+                                next.splice(idx, 0, moved);
+                                return { ...p, tags: next };
+                              });
+                            }}
+                            title={isPrimary ? '主标签（显示在卡片徽章上）— 拖拽可重排' : '拖到最前可设为主标签'}
+                            className={`flex items-center gap-1 px-2 py-1 rounded-full border text-xs cursor-move select-none transition-colors ${
+                              isPrimary
+                                ? 'bg-blue-500/30 border-blue-400 text-blue-100 ring-1 ring-blue-400/60'
+                                : 'bg-blue-500/15 border-blue-500/40 text-blue-300'
+                            }`}
+                          >
+                            {isPrimary
+                              ? <Star size={11} weight="fill" className="text-yellow-300" />
+                              : <DotsSixVertical size={11} className="opacity-60" />}
+                            <span>{tag}</span>
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                setFormData(p => ({
+                                  ...p,
+                                  tags: (p.tags || []).filter(t => t !== tag)
+                                }));
+                              }}
+                              className="ml-0.5 text-blue-200/50 hover:text-red-400 transition-colors"
+                              aria-label={`Remove ${tag}`}
+                            >
+                              <X size={10} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mb-2 text-xs text-zinc-600 italic">暂无标签 — 从下方点击添加</div>
+                  )}
+
+                  {/* 可添加 tags — 点击追加到末尾 */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {TAG_OPTIONS
+                      .filter(tag => !(Array.isArray(formData.tags) && formData.tags.includes(tag)))
+                      .map(tag => (
+                        <button
                           key={tag}
-                          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
-                            checked
-                              ? 'bg-blue-500/20 border-blue-500/50 text-blue-300'
-                              : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
-                          }`}
+                          type="button"
+                          onClick={() => setFormData(p => ({
+                            ...p,
+                            tags: [...(Array.isArray(p.tags) ? p.tags : []), tag]
+                          }))}
+                          className="flex items-center gap-1 px-2 py-1 rounded-full border bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-300 text-xs transition-colors"
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={e => setFormData(p => {
-                              const next = new Set(Array.isArray(p.tags) ? p.tags : []);
-                              if (e.target.checked) next.add(tag);
-                              else next.delete(tag);
-                              return { ...p, tags: Array.from(next) };
-                            })}
-                            className="h-3 w-3 accent-blue-500"
-                          />
-                          <span className="truncate">{tag}</span>
-                        </label>
-                      );
-                    })}
+                          <Plus size={10} />
+                          <span>{tag}</span>
+                        </button>
+                      ))}
+                    {TAG_OPTIONS.every(tag => Array.isArray(formData.tags) && formData.tags.includes(tag)) && (
+                      <span className="text-xs text-zinc-600 italic self-center">全部标签已添加</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -809,7 +867,7 @@ const ConfigView = ({ items, setItems }) => {
                       maxLength={32}
                       value={formData.cta_label}
                       onChange={e => setFormData(p => ({ ...p, cta_label: e.target.value }))}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
                       placeholder="e.g. Watch Now"
                     />
                   </div>
@@ -819,7 +877,7 @@ const ConfigView = ({ items, setItems }) => {
                       type="url"
                       value={formData.cta_url}
                       onChange={e => setFormData(p => ({ ...p, cta_url: e.target.value }))}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
                       placeholder="https://..."
                     />
                   </div>
@@ -828,7 +886,7 @@ const ConfigView = ({ items, setItems }) => {
                     <select
                       value={formData.cta_target}
                       onChange={e => setFormData(p => ({ ...p, cta_target: e.target.value }))}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
                     >
                       <option value="_self">Current tab (_self)</option>
                       <option value="_blank">New tab (_blank)</option>
@@ -856,7 +914,7 @@ const ConfigView = ({ items, setItems }) => {
                       min="0"
                       value={formData.pin_order}
                       onChange={e => setFormData(p => ({ ...p, pin_order: e.target.value }))}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
                       placeholder="e.g. 1"
                     />
                   </div>
@@ -1348,7 +1406,7 @@ const SystemSettingsView = () => {
               rows={4}
               value={formData.accessToken}
               onChange={e => setFormData(p => ({ ...p, accessToken: e.target.value }))}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm leading-relaxed"
+              className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm leading-relaxed"
               placeholder="eyJhbGciOi..."
             />
           </div>

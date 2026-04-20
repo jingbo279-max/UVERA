@@ -525,10 +525,12 @@ export default function MasonryGrid({
                   </GlassSurface>
                 </div>
 
-                {/* Category label — top-left */}
+                {/* Badge — top-left
+                 * 显示优先级：tags[0] (运营手动打的 #MV/#Trailer/#Vlog ...) > category (type 衍生的 Clip/Parallel/MV 兜底)
+                 * 2026-04-21 决策：tag-first 徽章，卡片信息密度 > 媒体形式分类；tags 空则走原 category */}
                 <div className="absolute top-2 left-2">
-                  <span className="px-2 py-1 rounded-lg glass-chip text-xs font-medium text-white">
-                    {item.category}
+                  <span className="px-2 py-1 rounded glass-chip text-xs font-medium text-white">
+                    {item.tags?.[0] || item.category}
                   </span>
                 </div>
 
