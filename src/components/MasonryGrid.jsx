@@ -93,13 +93,13 @@ function HeroCard({ item, isSmallScreen }) {
         }}
       />
 
-      {/* Title — 在 "section 减去 CTA 区域" 中居中（底部 padding 把 flex 中心向上推） */}
+      {/* Title — 垂直中心锚定在 Hero 高度的上黄金分割点 (38.2%)，不随 Hero 高度变化漂移 */}
       <div
-        className="absolute inset-0 flex items-center justify-center text-center pointer-events-none"
+        className="absolute left-0 right-0 text-center pointer-events-none flex justify-center"
         style={{
-          padding: isSmallScreen
-            ? '20px 16px 74px 16px'   /* 小屏：底部 74px，title 下移约半行高度 (~13px) */
-            : '40px 48px 96px 48px',  /* 桌面：底部 96px，title 下移约半行高度 (~22px) */
+          top: '38.2%',
+          transform: 'translateY(-50%)',
+          padding: isSmallScreen ? '0 16px' : '0 48px',
         }}
       >
         <h2
