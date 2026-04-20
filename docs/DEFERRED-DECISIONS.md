@@ -32,6 +32,65 @@
 
 ---
 
+## D-002 · Hero 紧凑备选 AR（21:9）
+
+**记录日期**：2026-04-21  
+**当前状态**：Hero AR 固定 16:9，不给运营挑选  
+**触发条件**（任一满足）：
+- [ ] 运营反馈 "hero 占屏过大 / 压掉首屏瀑布流入口" ≥ 2 次
+- [ ] 产品需要同时展示 ≥ 2 张 hero（hero 轮播或 hero stack）
+- [ ] 甲方明确要求"更电影级"的紧凑横幅形态
+
+**触发后的动作**：
+1. 前端 `AR_OPTIONS` 枚举加 `21:9`
+2. `src/pages/admin/AdminDashboard.jsx` 的 hero-slot AR 下拉从锁定 → 允许 `16:9 / 21:9` 二选一
+3. 不需要 DB schema 变动（`aspect_ratio` 是 text 列，无约束）
+4. 预计 ~30min 工时
+
+**相关讨论**：2026-04-21 Hero → Pinned Card 决策链  
+**相关文档**：`docs/plans/2026-04-21-hero-as-pinned-card.md`
+
+---
+
+## D-003 · `/test/hero-ar` 视觉实测页删除
+
+**记录日期**：2026-04-21  
+**当前状态**：保留，route `/test/hero-ar` 可访问  
+**保留原因**：Leon 需要与甲方沟通解释 Hero 设计决策时演示对比效果（Current vs 16:9 vs 4:3 vs 21:9）
+
+**触发条件**（任一满足）：
+- [ ] 甲方沟通演示全部完成 + Leon 确认不再需要演示
+- [ ] Hero 上线 6 周后（运营与甲方都已熟悉新 Hero）
+
+**触发后的动作**：
+1. `src/main.jsx` 移除 `/test/hero-ar` route + import
+2. 删除 `src/pages/HeroARTest.jsx`
+3. 预计 ~10min 工时
+
+**相关文档**：`docs/plans/2026-04-21-hero-as-pinned-card.md`
+
+---
+
+## D-004 · Hero eyebrow 列（`eyebrow text`）
+
+**记录日期**：2026-04-21  
+**当前状态**：Hero Phase 1 仅 title + CTA，无 eyebrow。Ask 文档已发费等待答复。  
+**触发条件**：
+- [ ] 费批准 `recommended_content.eyebrow text` 列的 ALTER TABLE
+
+**触发后的动作**：
+1. 执行 `ALTER TABLE recommended_content ADD COLUMN IF NOT EXISTS eyebrow text`
+2. `src/pages/admin/AdminDashboard.jsx` 加 Eyebrow text input（hero-slot 专属，`pin_order !== 1` 时隐藏）
+3. `src/utils/normalizeRecommended.js` 透传 eyebrow 字段
+4. `src/components/MasonryGrid.jsx` HeroCard 渲染 eyebrow（uppercase 小号 letter-spaced）
+5. 预计 ~1h 工时
+
+**相关文档**：
+- Ask：`docs/asks/2026-04-21-eyebrow-column.md`
+- Plan：`docs/plans/2026-04-21-hero-as-pinned-card.md`
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
