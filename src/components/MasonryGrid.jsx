@@ -100,7 +100,7 @@ function HeroCard({ item, isSmallScreen }) {
       >
         <div className="max-w-xl mx-auto">
           <h2
-            className="font-semibold leading-[1.1] mb-4 mx-auto"
+            className="font-semibold leading-[1.1] mx-auto"
             style={{
               fontSize: isSmallScreen ? '1.5rem' : '2.5rem',   /* 24px 小屏 / 40px 桌面 */
               letterSpacing: '-0.02em',
@@ -111,6 +111,8 @@ function HeroCard({ item, isSmallScreen }) {
               maxWidth: isSmallScreen ? '16ch' : undefined,
               wordBreak: 'keep-all',
               hyphens: 'none',
+              /* 小屏 32px（= 16 + 半个 CTA 高度），桌面保持 16px */
+              marginBottom: isSmallScreen ? '32px' : '16px',
             }}
           >
             {item.title}
