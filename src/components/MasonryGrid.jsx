@@ -98,8 +98,8 @@ function HeroCard({ item, isSmallScreen }) {
         className="absolute inset-0 flex items-center justify-center text-center pointer-events-none"
         style={{
           padding: isSmallScreen
-            ? '20px 16px 100px 16px'  /* 小屏：底部 100px 给 CTA + 呼吸空间，title 自然上移 */
-            : '40px 48px 140px 48px', /* 桌面：底部 140px */
+            ? '20px 16px 74px 16px'   /* 小屏：底部 74px，title 下移约半行高度 (~13px) */
+            : '40px 48px 96px 48px',  /* 桌面：底部 96px，title 下移约半行高度 (~22px) */
         }}
       >
         <h2
