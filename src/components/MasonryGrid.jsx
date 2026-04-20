@@ -51,9 +51,15 @@ function HeroCard({ item, isSmallScreen }) {
 
   const showVideo = !!item.video && !videoError && !reducedMotion;
 
+  /* 尺寸策略：
+   * - Mobile（isSmallScreen）：aspect-video（16:9）— 用户 /test/hero-ar 视觉实测通过
+   * - Desktop：cap 到 min(56vh, 520px) — 宽屏下真 16:9 会吃掉首屏把瀑布流压到折叠下
+   *   交付一个"能看到瀑布流入口"的 hero 高度，视觉 AR 变成 banner 比（≈3:1 ~ 4:1）
+   *   这不是新增 AR 档，只是视窗自适应的 cap；真 21:9 option 仍在 D-002 冻结
+   */
   return (
     <section
-      className="relative w-full aspect-video overflow-hidden rounded-3xl"
+      className={`relative w-full overflow-hidden rounded-3xl ${isSmallScreen ? 'aspect-video' : 'h-[min(52vh,480px)]'}`}
       style={{ background: 'var(--gradient-hero-explore)' }}
       aria-label={item.title}
     >
