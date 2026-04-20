@@ -347,16 +347,23 @@ export default function AuthPage({ onLogin }) {
   /* ═══════════════════════════════════════════════════════ */
   if (view === 'welcome') {
     return (
-      <div className="dark fixed inset-0 z-[100] overflow-hidden" style={{ height: '100dvh' }}>
+      <div className="dark fixed inset-0 z-[100] overflow-y-auto" style={{ height: '100dvh' }}>
         {Background}
 
         {/* Language button — z-[110] to stay above auth container (z-[100]) */}
-        <div className="fixed top-4 right-4 z-[110]">
+        <div className="fixed right-4 z-[110]" style={{ top: 'max(env(safe-area-inset-top, 16px), 16px)' }}>
           <LangMenu lang={lang} setLang={setLang} />
         </div>
 
         {/* Content — vertically split: flex-1 top + button bottom */}
-        <div className="relative z-10 flex flex-col items-center justify-between h-full px-8 pt-12 pb-14" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 56px), 56px)' }}>
+        <div
+          className="relative z-10 flex flex-col items-center justify-between px-8 pt-12 pb-14 min-h-screen"
+          style={{
+            minHeight: '100dvh',
+            paddingTop: 'max(env(safe-area-inset-top, 48px), 48px)',
+            paddingBottom: 'max(env(safe-area-inset-bottom, 56px), 56px)',
+          }}
+        >
           {/* Center: logo + title */}
           <div className="flex-1 flex flex-col items-center justify-center gap-5">
             <img
@@ -418,11 +425,18 @@ export default function AuthPage({ onLogin }) {
       <div className="dark fixed inset-0 z-[100] overflow-y-auto" style={{ background: '#0c0c1d', height: '100dvh' }}>
         {Background}
 
-        <div className="fixed top-4 right-4 z-[110]">
+        <div className="fixed right-4 z-[110]" style={{ top: 'max(env(safe-area-inset-top, 16px), 16px)' }}>
           <LangMenu lang={lang} setLang={setLang} />
         </div>
 
-        <div className="relative z-10 min-h-full flex items-center justify-center px-6 py-16">
+        <div
+          className="relative z-10 flex items-center justify-center px-6 min-h-screen"
+          style={{
+            minHeight: '100dvh',
+            paddingTop: 'max(env(safe-area-inset-top, 64px), 64px)',
+            paddingBottom: 'max(env(safe-area-inset-bottom, 64px), 64px)',
+          }}
+        >
           <div
             className="w-full max-w-[400px] flex flex-col items-center gap-6 text-center"
             style={{ animation: 'authFadeIn 0.3s ease-out' }}
@@ -491,12 +505,19 @@ export default function AuthPage({ onLogin }) {
       {Background}
 
       {/* Language button — z-[110] to stay above auth container (z-[100]) */}
-      <div className="fixed top-4 right-4 z-[110]">
+      <div className="fixed right-4 z-[110]" style={{ top: 'max(env(safe-area-inset-top, 16px), 16px)' }}>
         <LangMenu lang={lang} setLang={setLang} />
       </div>
 
       {/* Centered form card */}
-      <div className="relative z-10 min-h-full flex items-center justify-center px-6 pt-10 pb-16" style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 64px), 64px)' }}>
+      <div
+        className="relative z-10 flex items-center justify-center px-6 pt-10 pb-16 min-h-screen"
+        style={{
+          minHeight: '100dvh',
+          paddingTop: 'max(env(safe-area-inset-top, 40px), 40px)',
+          paddingBottom: 'max(env(safe-area-inset-bottom, 64px), 64px)',
+        }}
+      >
         <div
           className="w-full max-w-[400px] flex flex-col gap-6 transition-opacity duration-200"
           key={view} /* re-mount on view switch for fade effect */
