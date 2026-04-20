@@ -14,7 +14,15 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  plugins: [react(), tailwindcss(), cloudflare()],
+  // Cloudflare Worker 模拟器默认关闭 —— 当前部署在阿里云 nginx，CF 迁移前用不到。
+  // Dev 下开启会让每个请求同时走 Worker 模拟器（environment: "uvera"），
+  // 真机 LAN 访问时 env.ASSETS 为 undefined 抛错，导致 CSS 注入链路静默失败。
+  // 需要验证 Worker 行为时用：CF=1 npm run dev
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(process.env.CF === '1' ? [cloudflare()] : []),
+  ],
   server: {
     host: '0.0.0.0',   // 监听所有网卡，局域网设备可通过 Mac IP 访问
     port: 5176,        // 固定，不读 process.env.PORT
