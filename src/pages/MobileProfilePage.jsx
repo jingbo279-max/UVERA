@@ -177,9 +177,9 @@ export default function MobileProfilePage({
           <MasonryGrid
             isSmallScreen={isSmallScreen}
             filteredMediaItems={activeItems}
-            activeFilter="all"
+            activeFilter="#All"
             setActiveFilter={() => {}}
-            chips={[{ value: 'all', label: 'All' }]}
+            chips={['#All']}
             title="" /* hidden title */
             overDarkBg={false}
             isMuted={isMuted}
