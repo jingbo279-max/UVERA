@@ -26,6 +26,7 @@ import AuthPage          from './src/pages/AuthPage';
 // SegmentedControl now rendered inside NavigationBar (Header) for both mobile & desktop
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 import SettingsPage      from './src/pages/SettingsPage';
+import MobileProfilePage from './src/pages/MobileProfilePage';
 import VersionUpdater    from './src/components/VersionUpdater';
 
 /* GridPlayer is lazy-loaded: not needed on the home landing page */
@@ -674,18 +675,26 @@ function IndexPage() {
             </div>
 
           ) : activeSection === 'profile' ? (
-            /* ── Profile page — placeholder (mobile BottomTabBar 方案B) ──────
-             * TODO: build full profile page (avatar, stats, content grid).  */
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 pt-20">
-              <div
-                className="w-20 h-20 rounded-full flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' }}
-              >
-                <UserCircle size={44} weight="fill" className="text-white" />
-              </div>
-              <p className="text-label text-lg font-semibold">Profile</p>
-              <p className="text-label-secondary text-sm">Coming soon</p>
-            </div>
+            /* ── Profile page — (mobile BottomTabBar 方案B) ────── */
+            <MobileProfilePage
+              isSmallScreen={isSmallScreen}
+              setActiveSection={setActiveSection}
+              allItems={shuffledMediaItems}
+              isMuted={isMuted}
+              likedItems={likedItems}
+              toggleLike={toggleLike}
+              savedItems={savedItems}
+              toggleSave={toggleSave}
+              onPlay={(item) => setLightboxItem(item)}
+              onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
+              onCardHover={setGridPlayerItem}
+              cardRefs={cardRefs}
+              videoRefs={videoRefs}
+              audioRefs={audioRefs}
+              hoveredCard={hoveredCard}
+              setHoveredCard={setHoveredCard}
+              visibleCards={visibleCards}
+            />
 
           ) : activeSection === 'search' ? (
             /* ── Search results page ───────────────────────────────────── */

@@ -1,0 +1,207 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '../api/supabaseClient';
+import { UserCircle, Wallet, GearSix, SignOut, GridFour, Heart } from '@phosphor-icons/react';
+import MasonryGrid from '../components/MasonryGrid';
+
+/* ─────────────────────────────────────────────────────────── */
+/*  MobileProfilePage                                         */
+/* ─────────────────────────────────────────────────────────── */
+export default function MobileProfilePage({
+  isSmallScreen,
+  setActiveSection,
+  allItems,
+  isMuted,
+  likedItems,
+  toggleLike,
+  savedItems,
+  toggleSave,
+  onPlay,
+  onChain,
+  onCardHover,
+  cardRefs,
+  videoRefs,
+  audioRefs,
+  hoveredCard,
+  setHoveredCard,
+  visibleCards
+}) {
+  const [username, setUsername] = useState('Creator');
+  const [email, setEmail]       = useState('');
+  const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked'
+
+  /* Load user info */
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const u = data?.user;
+      if (u) {
+        setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
+        setEmail(u.email || '');
+      }
+    });
+  }, []);
+
+  /* Filter items based on tab
+   * 'works' uses a deterministic mock slice from mediaItems 
+   * 'liked' uses actual likedItems state set 
+   */
+  const worksItems = React.useMemo(() => {
+    // Generate a pseudo-stable set based on username length or just first 5 items
+    return allItems ? allItems.slice(0, 6) : [];
+  }, [allItems]);
+
+  const likedMediaItems = React.useMemo(() => {
+    if (!allItems) return [];
+    return allItems.filter(item => likedItems?.has(item.id));
+  }, [allItems, likedItems]);
+
+  const activeItems = profileTab === 'works' ? worksItems : likedMediaItems;
+
+  const handleLogout = async () => {
+    try {
+      await supabase.auth.signOut();
+      window.location.reload();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  return (
+    <div className="w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10">
+      
+      {/* ── Header Area ── */}
+      <div className="flex flex-col items-center px-4 pt-4 pb-6 border-b border-background-tertiary relative">
+        
+        {/* Actions row (top right) */}
+        <div className="absolute top-2 right-4 flex items-center gap-1">
+          <button 
+            onClick={() => setActiveSection('wallet')} 
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+            aria-label="Wallet"
+          >
+            <Wallet size={20} />
+          </button>
+          <button 
+            onClick={() => setActiveSection('settings')} 
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+            aria-label="Settings"
+          >
+            <GearSix size={20} />
+          </button>
+          <button 
+            onClick={handleLogout}
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+            aria-label="Sign Out"
+          >
+            <SignOut size={20} />
+          </button>
+        </div>
+
+        {/* Avatar */}
+        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center mt-2 overflow-hidden shadow-[0_4px_16px_rgba(99,102,241,0.3)] border-2 border-background">
+          <UserCircle size={64} weight="fill" className="text-white opacity-95" />
+        </div>
+
+        {/* User Info */}
+        <div className="mt-4 text-center">
+          <h1 className="text-[20px] font-bold text-label leading-tight">{username}</h1>
+          {email && <p className="text-sm text-label-secondary mt-0.5">{email}</p>}
+        </div>
+
+        {/* Stats Row */}
+        <div className="flex items-center gap-6 mt-5 text-center">
+          <div className="flex flex-col">
+            <span className="text-[17px] font-bold text-label">2,450</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
+          </div>
+          <div className="w-px h-8 bg-background-tertiary" />
+          <div className="flex flex-col">
+            <span className="text-[17px] font-bold text-label">12.8k</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Followers</span>
+          </div>
+          <div className="w-px h-8 bg-background-tertiary" />
+          <div className="flex flex-col">
+            <span className="text-[17px] font-bold text-label">184k</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Likes</span>
+          </div>
+        </div>
+
+        {/* Action Call */}
+        <button 
+          onClick={() => setActiveSection('settings')}
+          className="mt-6 px-8 py-2.5 rounded-full border border-background-tertiary bg-background hover:bg-background-secondary text-[14px] font-medium text-label transition-colors w-full max-w-[200px]"
+        >
+          Edit Profile
+        </button>
+      </div>
+
+      {/* ── Tabs Segmented Control ── */}
+      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md border-b border-background-tertiary">
+        <div className="flex items-center px-4">
+          <button 
+            onClick={() => setProfileTab('works')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
+              profileTab === 'works' 
+                ? 'border-accent text-label' 
+                : 'border-transparent text-label-secondary hover:text-label-tertiary'
+            }`}
+          >
+            <GridFour size={18} weight={profileTab === 'works' ? 'fill' : 'regular'} />
+            Works
+          </button>
+          <button 
+            onClick={() => setProfileTab('liked')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
+              profileTab === 'liked' 
+                ? 'border-accent text-label' 
+                : 'border-transparent text-label-secondary hover:text-label-tertiary'
+            }`}
+          >
+            <Heart size={18} weight={profileTab === 'liked' ? 'fill' : 'regular'} />
+            Liked
+          </button>
+        </div>
+      </div>
+
+      {/* ── Content Grid ── */}
+      <div className="flex-1 bg-background pt-4">
+        {activeItems.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-48 text-center px-4">
+            <p className="text-label text-base font-medium mb-1">
+              {profileTab === 'works' ? 'No works yet' : 'No liked works'}
+            </p>
+            <p className="text-label-secondary text-sm">
+              {profileTab === 'works' ? 'Capture some magic to see it here.' : 'Tap the heart on works to save them.'}
+            </p>
+          </div>
+        ) : (
+          <MasonryGrid
+            isSmallScreen={isSmallScreen}
+            filteredMediaItems={activeItems}
+            activeFilter="#All"
+            setActiveFilter={() => {}}
+            chips={['#All']}
+            title="" /* hidden title */
+            overDarkBg={false}
+            isMuted={isMuted}
+            likedItems={likedItems}
+            toggleLike={toggleLike}
+            savedItems={savedItems}
+            toggleSave={toggleSave}
+            onPlay={onPlay}
+            onChain={onChain}
+            onCardHover={onCardHover}
+            cardRefs={cardRefs}
+            videoRefs={videoRefs}
+            audioRefs={audioRefs}
+            hoveredCard={hoveredCard}
+            setHoveredCard={setHoveredCard}
+            visibleCards={visibleCards}
+            allItems={allItems}
+            hideSearch={true}
+          />
+        )}
+      </div>
+      
+    </div>
+  );
+}
