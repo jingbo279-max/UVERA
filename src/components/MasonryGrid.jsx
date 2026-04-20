@@ -93,52 +93,50 @@ function HeroCard({ item, isSmallScreen }) {
         }}
       />
 
-      {/* center-aligned content */}
+      {/* Title — 绝对居中整个 section，不受 CTA 影响 */}
       <div
-        className="relative h-full flex flex-col items-center justify-center text-center"
+        className="absolute inset-0 flex items-center justify-center text-center pointer-events-none"
         style={{ padding: isSmallScreen ? '20px 16px' : '40px 48px' }}
       >
-        <div className="max-w-xl mx-auto">
-          <h2
-            className="font-semibold leading-[1.1] mx-auto"
-            style={{
-              fontSize: isSmallScreen ? '1.5rem' : '2.5rem',   /* 24px 小屏 / 40px 桌面 */
-              letterSpacing: '-0.02em',
-              color: '#fff',
-              textShadow: '0 2px 16px rgba(0,0,0,0.35)',
-              /* 小屏限制到 ~16 字符宽度，强制 long-title 在更均衡的点换行，避免 orphan 行
-                 （text-wrap: balance 需 iOS 17.4+，iPhone X 最高 iOS 16 不支持，必须手动控制） */
-              maxWidth: isSmallScreen ? '16ch' : undefined,
-              wordBreak: 'keep-all',
-              hyphens: 'none',
-              /* 小屏 32px（= 16 + 半个 CTA 高度），桌面保持 16px */
-              marginBottom: isSmallScreen ? '32px' : '16px',
-            }}
-          >
-            {item.title}
-          </h2>
-
-          {item.ctaLabel && item.ctaUrl && (
-            <button
-              type="button"
-              onClick={(e) => handleCtaClick(e, item.ctaUrl, item.ctaTarget, navigate)}
-              className="liquid-glass-prominent inline-flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-              style={{
-                padding: isSmallScreen ? '10px 16px' : '12px 22px',
-                fontSize: isSmallScreen ? '13px' : '14px',
-                fontWeight: 600,
-                color: '#fff',
-                background: 'linear-gradient(135deg, var(--color-raw-violet-600) 0%, #9333ea 100%)',
-                boxShadow: '0 6px 20px rgba(124, 58, 237, 0.28)',
-                border: '1px solid rgba(255,255,255,0.12)',
-              }}
-            >
-              <Play size={14} weight="fill" />
-              {item.ctaLabel}
-            </button>
-          )}
-        </div>
+        <h2
+          className="font-semibold leading-[1.1] mx-auto"
+          style={{
+            fontSize: isSmallScreen ? '1.5rem' : '2.5rem',   /* 24px 小屏 / 40px 桌面 */
+            letterSpacing: '-0.02em',
+            color: '#fff',
+            textShadow: '0 2px 16px rgba(0,0,0,0.35)',
+            /* 小屏限制到 ~16 字符宽度，强制 long-title 在更均衡的点换行
+               （text-wrap: balance 需 iOS 17.4+，iPhone X 最高 iOS 16 不支持） */
+            maxWidth: isSmallScreen ? '16ch' : undefined,
+            wordBreak: 'keep-all',
+            hyphens: 'none',
+          }}
+        >
+          {item.title}
+        </h2>
       </div>
+
+      {/* CTA — 锚定底部中间，不挤占 title 的垂直中心 */}
+      {item.ctaLabel && item.ctaUrl && (
+        <button
+          type="button"
+          onClick={(e) => handleCtaClick(e, item.ctaUrl, item.ctaTarget, navigate)}
+          className="liquid-glass-prominent inline-flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] absolute left-1/2 -translate-x-1/2"
+          style={{
+            bottom: isSmallScreen ? '24px' : '40px',
+            padding: isSmallScreen ? '10px 16px' : '12px 22px',
+            fontSize: isSmallScreen ? '13px' : '14px',
+            fontWeight: 600,
+            color: '#fff',
+            background: 'linear-gradient(135deg, var(--color-raw-violet-600) 0%, #9333ea 100%)',
+            boxShadow: '0 6px 20px rgba(124, 58, 237, 0.28)',
+            border: '1px solid rgba(255,255,255,0.12)',
+          }}
+        >
+          <Play size={14} weight="fill" />
+          {item.ctaLabel}
+        </button>
+      )}
     </section>
   );
 }
