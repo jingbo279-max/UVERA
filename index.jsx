@@ -367,72 +367,67 @@ function IndexPage() {
   const nextGridItem     = gpTypeIndex < gpSameTypeItems.length - 1 ? gpSameTypeItems[gpTypeIndex + 1] : null;
 
   /* ── Helpers ── */
+  /* toggleLike / toggleSave 重构（2026-04-21）
+   * 旧实现把 setShuffledMediaItems(...) 嵌套在 setLikedItems(prev => ...) 的
+   * updater 函数内部 — StrictMode 双调用 updater 导致 count +2（不是 +1）。
+   * 修法：从闭包 capture 当前 likedItems/savedItems 状态算出 isLiking/isSaving，
+   * 然后两个 setter 同级调用，各自是纯 updater。 */
   const toggleLike = async (id) => {
-    // 1. Optimistic UI update
+    const isLiking = !likedItems.has(id);
+    const delta = isLiking ? 1 : -1;
+
+    // 1. Optimistic UI — two independent, pure updaters
     setLikedItems(prev => {
       const next = new Set(prev);
-      const isLiking = !next.has(id);
       isLiking ? next.add(id) : next.delete(id);
-      
-      // Update global feed items optimistically
-      setShuffledMediaItems(items => items.map(item =>
-        item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (isLiking ? 1 : -1)) } : item
-      ));
-
       return next;
     });
+    setShuffledMediaItems(items => items.map(item =>
+      item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + delta) } : item
+    ));
+
     // 2. Background sync
     try {
-      const isCurrentlyLiked = likedItems.has(id);
-      await toggleLikeStatus(id, isCurrentlyLiked);
+      await toggleLikeStatus(id, !isLiking);
     } catch (e) {
-      // Revert if network failed
+      // Revert — mirror both updates with inverse delta
       setLikedItems(prev => {
         const next = new Set(prev);
-        const wasLiked = likedItems.has(id);
-        wasLiked ? next.add(id) : next.delete(id);
-        
-        // Revert global feed optimistic count increment
-        setShuffledMediaItems(items => items.map(item =>
-          item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (wasLiked ? 1 : -1)) } : item
-        ));
-
+        isLiking ? next.delete(id) : next.add(id);
         return next;
       });
+      setShuffledMediaItems(items => items.map(item =>
+        item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount - delta) } : item
+      ));
     }
   };
 
   const toggleSave = async (id) => {
-    // 1. Optimistic UI update
+    const isSaving = !savedItems.has(id);
+    const delta = isSaving ? 1 : -1;
+
+    // 1. Optimistic UI — two independent, pure updaters
     setSavedItems(prev => {
       const next = new Set(prev);
-      const isSaving = !next.has(id);
       isSaving ? next.add(id) : next.delete(id);
-
-      // Update global feed items optimistically
-      setShuffledMediaItems(items => items.map(item =>
-        item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (isSaving ? 1 : -1)) } : item
-      ));
-
       return next;
     });
+    setShuffledMediaItems(items => items.map(item =>
+      item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + delta) } : item
+    ));
+
     // 2. Background sync
     try {
-      const isCurrentlySaved = savedItems.has(id);
-      await toggleSaveStatus(id, isCurrentlySaved);
+      await toggleSaveStatus(id, !isSaving);
     } catch (e) {
       setSavedItems(prev => {
         const next = new Set(prev);
-        const wasSaved = savedItems.has(id);
-        wasSaved ? next.add(id) : next.delete(id);
-
-        // Revert global feed optimistic count increment
-        setShuffledMediaItems(items => items.map(item =>
-          item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (wasSaved ? 1 : -1)) } : item
-        ));
-
+        isSaving ? next.delete(id) : next.add(id);
         return next;
       });
+      setShuffledMediaItems(items => items.map(item =>
+        item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount - delta) } : item
+      ));
     }
   };
 
