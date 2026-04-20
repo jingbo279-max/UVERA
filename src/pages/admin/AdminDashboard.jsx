@@ -11,6 +11,7 @@ import {
   getSystemConfig, setSystemConfig, deleteUserWork,
   deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
+import { mapLegacyType } from '../../utils/normalizeRecommended';
 
 // Reusable components
 const StatCard = ({ title, value, icon: Icon, color }) => (
@@ -559,8 +560,27 @@ const ConfigView = ({ items, setItems }) => {
           >
             <div className="aspect-video bg-zinc-800 relative">
               <img src={item.cover} alt={item.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
-              <div className="absolute top-2 right-2 flex gap-2">
-                <span className="px-2 py-1 bg-black/50 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">{item.type}</span>
+              {/* Top-right 双层徽章（admin 独有，homepage 只有单层 tag badge）
+               * 顶 = tags[0]（WYSIWYG 与首页一致；为空时渲染 dashed 占位，提醒运营忘打 tag）
+               * 下 = media_kind（常驻）；若 DB media_kind 为空，用 mapLegacyType(type) 兜底
+               *      — 结果严格落在 Video/Image/Live，永远不会泄露 raw DB enum（如 AUDIO）
+               * 2026-04-21 — 空 tag 占位提醒 + media_kind 常驻 + legacy 兜底 */}
+              <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
+                {item.tags?.[0] ? (
+                  <span className="px-2 py-1 bg-black/50 backdrop-blur-md rounded text-[10px] font-bold text-white tracking-wider">
+                    {item.tags[0]}
+                  </span>
+                ) : (
+                  <span
+                    className="px-2 py-1 bg-black/20 backdrop-blur-md rounded text-[10px] font-medium text-amber-300/70 border border-dashed border-amber-300/40 tracking-wide"
+                    title="此卡片未设置 #tag — 点击进入编辑器添加"
+                  >
+                    no tag
+                  </span>
+                )}
+                <span className="px-2 py-0.5 bg-black/30 backdrop-blur-md rounded text-[10px] font-medium text-zinc-300 tracking-wide">
+                  {item.media_kind || mapLegacyType(item.type)}
+                </span>
               </div>
             </div>
             <div className="p-4">
