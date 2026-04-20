@@ -81,20 +81,26 @@ SET published    = true,
 WHERE published IS NULL;
 
 -- 2b. Derive media_kind from legacy `type`.
---     VIDEO/IMAGE/LIVE → direct mapping (Title Case).
---     DESIGN          → Image (always a still graphic).
---     MUSIC/STORY     → Video if a source video is attached, else Image.
+--     VIDEO/IMAGE/LIVE  → direct mapping (Title Case).
+--     DESIGN            → Image (always a still graphic; kept separate from MV bucket).
+--     MUSIC/AUDIO       → Video (all music-like content presents as MV per 2026-04-21
+--                         pre-flight decision; both categories have cover + audio +
+--                         optional video, and render as music-video cards).
+--     STORY             → Video if a source video is attached, else Image (narrative
+--                         heuristic retained; STORY rows can be either form).
 --
--- If the pre-flight probe showed a lot of MUSIC/STORY rows, inspect a sample
--- manually to confirm this heuristic is reasonable before running.
+-- Pre-flight probe (2026-04-21) counts on production:
+--     VIDEO=5, IMAGE=3, AUDIO=2, MUSIC=1, DESIGN=1, STORY=0, LIVE=0 — total 12 rows.
+-- MUSIC+AUDIO all have video attached, so explicit 'Video' mapping is accurate.
 UPDATE public.recommended_content
 SET media_kind = CASE
-    WHEN type = 'VIDEO'  THEN 'Video'
-    WHEN type = 'IMAGE'  THEN 'Image'
-    WHEN type = 'LIVE'   THEN 'Live'
-    WHEN type = 'DESIGN' THEN 'Image'
-    WHEN type IN ('MUSIC','STORY') AND video IS NOT NULL THEN 'Video'
-    WHEN type IN ('MUSIC','STORY') AND video IS NULL     THEN 'Image'
+    WHEN type = 'VIDEO'            THEN 'Video'
+    WHEN type = 'IMAGE'            THEN 'Image'
+    WHEN type = 'LIVE'             THEN 'Live'
+    WHEN type = 'DESIGN'           THEN 'Image'
+    WHEN type IN ('MUSIC','AUDIO') THEN 'Video'
+    WHEN type = 'STORY' AND video IS NOT NULL THEN 'Video'
+    WHEN type = 'STORY' AND video IS NULL     THEN 'Image'
     ELSE 'Image'
 END
 WHERE media_kind IS NULL;

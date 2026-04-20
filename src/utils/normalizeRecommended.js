@@ -13,7 +13,10 @@
 
 const DB_TYPE_MAP = {
   VIDEO:  { type: 'clip',     category: 'Clip',     aspectRatio: '9/16'  },
-  MUSIC:  { type: 'single',   category: 'Single',   aspectRatio: '1/1'   },
+  // MUSIC + AUDIO 全部并入 MV（2026-04-21 pre-flight 决策）— 两类都有 cover+audio+
+  // 可选 video，按音乐视频形式渲染；category 徽章显示 "MV"，slug 走 'mv' 分支。
+  MUSIC:  { type: 'mv',       category: 'MV',       aspectRatio: '16/9'  },
+  AUDIO:  { type: 'mv',       category: 'MV',       aspectRatio: '16/9'  },
   IMAGE:  { type: 'parallel', category: 'Parallel', aspectRatio: '3/4'   },
   DESIGN: { type: 'mv',       category: 'MV',       aspectRatio: '16/9'  },
   LIVE:   { type: 'live',     category: 'Live',     aspectRatio: '9/16'  },
@@ -34,7 +37,9 @@ const LEGACY_TYPE_TO_MEDIA_KIND = {
   IMAGE:  'Image',
   LIVE:   'Live',
   DESIGN: 'Image',
-  MUSIC:  'Video', // 启发式默认；后端 backfill 会按 video 列是否存在细分
+  // MUSIC + AUDIO 全部 'Video'（2026-04-21 — 合并到 MV，按 music-video 渲染）
+  MUSIC:  'Video',
+  AUDIO:  'Video',
   STORY:  'Video',
   ALBUM:  'Image',
   FILM:   'Video',
