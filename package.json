@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "node scripts/generate-version.mjs && vite build",
     "preview": "npm run build && wrangler dev",
+    "preview:static": "npm run build && cd dist && python3 -m http.server 4173 --bind 0.0.0.0",
     "deploy": "npm run build && wrangler deploy",
     "preview:cloud": "npx wrangler pages dev dist"
   },
