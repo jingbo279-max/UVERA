@@ -694,6 +694,7 @@ const SystemSettingsView = () => {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginMessage, setLoginMessage] = useState('');
+  const [identities, setIdentities] = useState([]);
   // Verification states
   const [testMode, setTestMode] = useState('image'); // 'image' or 'video'
   const [testModels, setTestModels] = useState([]);
