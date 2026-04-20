@@ -29,8 +29,10 @@ import { getMainPaddingLeft } from '../hooks/useSidebarState';
 const SNAP_EASING = 'transform 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
 const V_THRESHOLD_RATIO = 0.28; // 28% of screen height to trigger snap
 const H_THRESHOLD       = 60;   // px horizontal to trigger author profile
-const AXIS_LOCK_PX      = 10;   // px of movement before axis is locked
+const AXIS_LOCK_PX      = 12;   // px of movement before axis is locked
 const RUBBER_COEFF      = 0.18; // resistance coefficient at boundaries
+const TAP_MAX_MS        = 300;  // finger lift-off within this window = tap
+const TAP_MAX_DRIFT     = 14;   // total finger drift tolerance for a tap
 
 export default function SparkMode({
   allItems = [],
@@ -71,6 +73,7 @@ export default function SparkMode({
   const dragAxis       = useRef(null);    // 'v' | 'h' | null — locked on first move
   const touchStart     = useRef({ x: 0, y: 0 });
   const touchCurr      = useRef({ x: 0, y: 0 });
+  const touchStartTime = useRef(0);
   const dragStartTrack = useRef(0);
 
   const item    = feed[index] ?? null;
@@ -127,6 +130,7 @@ export default function SparkMode({
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
     touchCurr.current  = { x: t.clientX, y: t.clientY };
+    touchStartTime.current = Date.now();
     dragAxis.current   = null;
     dragStartTrack.current = trackY; // capture current track position
     setTrackTrans('none');           // disable transition during drag
@@ -176,6 +180,29 @@ export default function SparkMode({
     const axis = dragAxis.current;
     dragAxis.current = null;
 
+    /* ── Tap detection (takes precedence over swipe) ─────────────────────
+     * Treat the gesture as a tap when either:
+     *   (a) touch was released quickly (< TAP_MAX_MS) AND finger barely moved
+     *       (< TAP_MAX_DRIFT px) — generous upper bound for fat-finger taps
+     *   (b) axis was never locked AND drift stayed below the old threshold
+     *       (kept as fallback so a very slow, still touch still toggles)
+     * Tap always snaps the track back to current slot and toggles play. */
+    const duration = Date.now() - touchStartTime.current;
+    const adx = Math.abs(touchCurr.current.x - touchStart.current.x);
+    const ady = Math.abs(touchCurr.current.y - touchStart.current.y);
+    const fastTap  = duration < TAP_MAX_MS && adx < TAP_MAX_DRIFT && ady < TAP_MAX_DRIFT;
+    const stillTap = axis === null && adx < 8 && ady < 8;
+    if (fastTap || stillTap) {
+      /* Snap the track back to the current slot in case a short vertical
+       * drag was in progress (axis locked to 'v' but within TAP_MAX_DRIFT). */
+      if (trackY !== -SH) {
+        setTrackTrans(SNAP_EASING);
+        setTrackY(-SH);
+      }
+      togglePlay();
+      return;
+    }
+
     if (axis === 'h') {
       const dx = touchCurr.current.x - touchStart.current.x;
       const dy = Math.abs(touchCurr.current.y - touchStart.current.y);
@@ -219,13 +246,7 @@ export default function SparkMode({
         setTrackY(-SH);
       }
     }
-
-    /* If axis was never locked (pure tap) — toggle play */
-    if (axis === null) {
-      const dx = Math.abs(touchCurr.current.x - touchStart.current.x);
-      const dy = Math.abs(touchCurr.current.y - touchStart.current.y);
-      if (dx < 8 && dy < 8) togglePlay();
-    }
+    /* Tap handling moved to the top of this function — see fastTap/stillTap */
   }, [trackY, canPrev, canNext, item, onAuthorProfile, togglePlay]);
 
   const handleTouchCancel = useCallback(() => {
