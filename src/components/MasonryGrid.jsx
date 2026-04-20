@@ -573,11 +573,52 @@ export default function MasonryGrid({
 
               {/* Title / artist overlay — slides up on hover */}
               <div className="absolute bottom-0 left-0 right-0 px-3 pt-6 pb-3 bg-gradient-to-t from-black/60 via-black/25 to-transparent text-white transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                <div className="flex items-end justify-between gap-2">
+                <div className="flex items-end justify-between gap-2 flex-wrap">
                   <div className="min-w-0 flex-1">
                     <h4 className="media-card-title font-medium text-sm mb-0.5 tracking-wide truncate">{item.title}</h4>
                     <p className="media-card-artist text-xs opacity-75 truncate">{item.artist}</p>
                   </div>
+                  {/* v2 CTA — operation-configured click-through (runs alongside What's next?).
+                      - stopPropagation so tapping the pill doesn't trigger whole-card play/detail
+                      - scheme allowlist: only http(s) + same-origin relative paths accepted
+                      - _blank uses window.open with noopener; _self uses location.href to avoid
+                        Safari's unstable window.open+_self behavior */}
+                  {item.ctaLabel && item.ctaUrl && (() => {
+                    const url = String(item.ctaUrl);
+                    const safe = /^https?:\/\//i.test(url) || url.startsWith('/');
+                    if (!safe) return null;
+                    const target = item.ctaTarget === '_blank' ? '_blank' : '_self';
+                    return (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (target === '_blank') {
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          } else {
+                            window.location.href = url;
+                          }
+                        }}
+                        aria-label={`CTA: ${item.ctaLabel}`}
+                        className="opacity-0 group-hover:opacity-100 flex items-center flex-shrink-0 cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95"
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '20px',
+                          background: 'rgba(255,255,255,0.15)',
+                          border: '1px solid rgba(255,255,255,0.28)',
+                          backdropFilter: 'blur(12px)',
+                          WebkitBackdropFilter: 'blur(12px)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          color: 'rgba(255,255,255,0.92)',
+                          whiteSpace: 'nowrap',
+                          lineHeight: '1',
+                        }}
+                        title={item.ctaLabel}
+                      >
+                        {item.ctaLabel}
+                      </button>
+                    );
+                  })()}
                   {/* What's next? — chain/sequel CTA, only for narrative types */}
                   {onChain && ['clip', 'story', 'film', 'parallel'].includes(item.type) && (
                     <button

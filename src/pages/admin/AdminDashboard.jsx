@@ -2,11 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
-import { 
-  checkAdminAuth, logoutAdmin, 
-  fetchRegisteredUsers, fetchPaymentOrders, 
-  fetchUserWorks, fetchRecommendedContent, 
-  updateRecommendedContentList, deleteRegisteredUser, 
+import {
+  checkAdminAuth, logoutAdmin,
+  fetchRegisteredUsers, fetchPaymentOrders,
+  fetchUserWorks, fetchRecommendedContentAdmin,
+  updateRecommendedContentList, deleteRegisteredUser,
   updateRecommendedContent, deleteRecommendedContent,
   getSystemConfig, setSystemConfig, deleteUserWork,
   deletePaymentOrder, addRecommendedContent
@@ -312,12 +312,36 @@ const WorksView = ({ works, onDelete }) => (
   </div>
 );
 
+/* ─── v2 (2026-04-20) 常量 ───────────────────────────────────────────────────
+ * 本里程碑硬编码的 tag 清单（admin multi-select 用）。未来扩展走 tags 表或 enum。
+ * ────────────────────────────────────────────────────────────────────────── */
+const TAG_OPTIONS = ['#Trailer', '#Vlog', '#MV', '#TVC', '#Promo', '#ShortDrama'];
+
+/* formData 初值 — legacy + v2 字段合并，全部在同一个 useState 里 */
+const EMPTY_FORM = {
+  // legacy
+  title: '', artist: '', cover: '', video: '', type: 'VIDEO', aspect_ratio: '',
+  // v2: classification
+  media_kind: 'Video',
+  tags: [],
+  // v2: CTA
+  cta_label: '',
+  cta_url: '',
+  cta_target: '_self',
+  // v2: pinned
+  pinned: false,
+  pin_order: '',
+  // v2: publish
+  published: false,
+  published_at: null,
+};
+
 const ConfigView = ({ items, setItems }) => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [formData, setFormData] = useState({ title: '', artist: '', cover: '', video: '', type: 'VIDEO' });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   // Media upload states
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [coverProgress, setCoverProgress] = useState(0);
@@ -326,25 +350,36 @@ const ConfigView = ({ items, setItems }) => {
 
   const resetForm = () => {
     setEditingId(null);
-    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO', aspect_ratio: '' });
+    setFormData(EMPTY_FORM);
     setShowModal(false);
   };
 
   const handleAddNew = () => {
     setEditingId(null);
-    setFormData({ title: '', artist: '', cover: '', video: '', type: 'VIDEO', aspect_ratio: '' });
+    setFormData(EMPTY_FORM);
     setShowModal(true);
   };
 
   const handleEdit = (item) => {
     setEditingId(item.id);
-    setFormData({ 
-      title: item.title || '', 
-      artist: item.artist || '', 
-      cover: item.cover || '', 
-      video: item.video || '', 
-      type: item.type || 'VIDEO',
-      aspect_ratio: item.aspect_ratio || ''
+    setFormData({
+      // legacy
+      title:  item.title  || '',
+      artist: item.artist || '',
+      cover:  item.cover  || '',
+      video:  item.video  || '',
+      type:   item.type   || 'VIDEO',
+      aspect_ratio: item.aspect_ratio || '',
+      // v2 — pull directly from the DB row (snake_case) with safe defaults
+      media_kind:   item.media_kind   || 'Video',
+      tags:         Array.isArray(item.tags) ? item.tags : [],
+      cta_label:    item.cta_label    || '',
+      cta_url:      item.cta_url      || '',
+      cta_target:   item.cta_target   || '_self',
+      pinned:       item.pinned === true,
+      pin_order:    item.pin_order ?? '',
+      published:    item.published === true,
+      published_at: item.published_at || null,
     });
     setShowModal(true);
   };
@@ -362,13 +397,53 @@ const ConfigView = ({ items, setItems }) => {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+
+    /* ── v2 app-layer validation ──────────────────────────────────────────
+     * CTA 两个字段必须同时有或同时无（避免只配了 label 没 URL 的半残状态）。
+     * ────────────────────────────────────────────────────────────────── */
+    const ctaLabel = (formData.cta_label || '').trim();
+    const ctaUrl   = (formData.cta_url   || '').trim();
+    if (ctaLabel && !ctaUrl) {
+      alert('CTA Label is set but CTA URL is empty. Please fill both or clear both.');
+      return;
+    }
+    if (!ctaLabel && ctaUrl) {
+      alert('CTA URL is set but CTA Label is empty. Please fill both or clear both.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
+      /* ── Normalize payload for DB ───────────────────────────────────────
+       * - pin_order: empty string → null; otherwise cast to int
+       * - published_at: auto-stamp on the first publish=true transition
+       * - tags: ensure array shape (never string)
+       * - CTA: only persisted for Video/Image media_kind; zeroed for Live
+       *   to prevent stale CTA data leaking when admin changes media_kind
+       *   after filling the CTA fieldset.
+       * ──────────────────────────────────────────────────────────────── */
+      const isCtaAllowed = formData.media_kind === 'Video' || formData.media_kind === 'Image';
+      const payload = {
+        ...formData,
+        cta_label:  isCtaAllowed ? (ctaLabel || null) : null,
+        cta_url:    isCtaAllowed ? (ctaUrl   || null) : null,
+        cta_target: isCtaAllowed && ctaLabel ? (formData.cta_target || '_self') : null,
+        pin_order:  formData.pin_order === '' || formData.pin_order == null
+                      ? null
+                      : Number(formData.pin_order),
+        tags: Array.isArray(formData.tags) ? formData.tags : [],
+        published_at: formData.published && !formData.published_at
+                       ? new Date().toISOString()
+                       : formData.published_at,
+        // Normalize empty string legacy field to null for consistent DB storage
+        aspect_ratio: formData.aspect_ratio || null,
+      };
+
       if (editingId) {
-        const nextList = await updateRecommendedContent(editingId, formData);
+        const nextList = await updateRecommendedContent(editingId, payload);
         setItems(nextList);
       } else {
-        const nextList = await addRecommendedContent(formData);
+        const nextList = await addRecommendedContent(payload);
         setItems(nextList);
       }
       resetForm();
@@ -635,8 +710,10 @@ const ConfigView = ({ items, setItems }) => {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Classification Type</label>
-                <select 
+                <label className="block text-sm font-medium text-zinc-400 mb-1">
+                  Classification Type <span className="text-zinc-600 font-normal">(legacy — also fill Classification below)</span>
+                </label>
+                <select
                   value={formData.type}
                   onChange={e => setFormData(p => ({ ...p, type: e.target.value }))}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
@@ -652,7 +729,7 @@ const ConfigView = ({ items, setItems }) => {
 
               <div>
                 <label className="block text-sm font-medium text-zinc-400 mb-1">Display AR (Optional override)</label>
-                <select 
+                <select
                   value={formData.aspect_ratio}
                   onChange={e => setFormData(p => ({ ...p, aspect_ratio: e.target.value }))}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
@@ -665,7 +742,145 @@ const ConfigView = ({ items, setItems }) => {
                   <option value="4/3">4:3 Desktop</option>
                 </select>
               </div>
-              
+
+              {/* ═══════════════════════════════════════════════════════════════════
+                   v2 (2026-04-20) — Classification / CTA / Pin / Publish
+                   Additive fieldsets; leave these blank to preserve pre-v2 behavior.
+                  ═══════════════════════════════════════════════════════════════════ */}
+
+              {/* ① Classification — media_kind + tags */}
+              <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur space-y-3">
+                <label className="block text-sm font-medium text-white">Classification (v2)</label>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">Media Kind</label>
+                  <select
+                    value={formData.media_kind}
+                    onChange={e => setFormData(p => ({ ...p, media_kind: e.target.value }))}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
+                  >
+                    <option value="Video">Video</option>
+                    <option value="Image">Image</option>
+                    <option value="Live">Live</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">Tags (optional, multi-select)</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {TAG_OPTIONS.map(tag => {
+                      const checked = Array.isArray(formData.tags) && formData.tags.includes(tag);
+                      return (
+                        <label
+                          key={tag}
+                          className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            checked
+                              ? 'bg-blue-500/20 border-blue-500/50 text-blue-300'
+                              : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={e => setFormData(p => {
+                              const next = new Set(Array.isArray(p.tags) ? p.tags : []);
+                              if (e.target.checked) next.add(tag);
+                              else next.delete(tag);
+                              return { ...p, tags: Array.from(next) };
+                            })}
+                            className="h-3 w-3 accent-blue-500"
+                          />
+                          <span className="truncate">{tag}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* ② CTA — only shown for Video / Image media_kind this milestone */}
+              {(formData.media_kind === 'Video' || formData.media_kind === 'Image') && (
+                <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur space-y-3">
+                  <label className="block text-sm font-medium text-white">
+                    CTA (v2) <span className="text-zinc-500 font-normal text-xs">— optional, Video/Image only</span>
+                  </label>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">CTA Label</label>
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={formData.cta_label}
+                      onChange={e => setFormData(p => ({ ...p, cta_label: e.target.value }))}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
+                      placeholder="e.g. Watch Now"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">CTA URL</label>
+                    <input
+                      type="url"
+                      value={formData.cta_url}
+                      onChange={e => setFormData(p => ({ ...p, cta_url: e.target.value }))}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
+                      placeholder="https://..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">CTA Target</label>
+                    <select
+                      value={formData.cta_target}
+                      onChange={e => setFormData(p => ({ ...p, cta_target: e.target.value }))}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
+                    >
+                      <option value="_self">Current tab (_self)</option>
+                      <option value="_blank">New tab (_blank)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {/* ③ Pin — boolean + order */}
+              <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur space-y-3">
+                <label className="flex items-center gap-2 text-sm font-medium text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.pinned}
+                    onChange={e => setFormData(p => ({ ...p, pinned: e.target.checked }))}
+                    className="h-4 w-4 accent-blue-500"
+                  />
+                  Pin to top (v2)
+                </label>
+                {formData.pinned && (
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">Pin Order <span className="text-zinc-600">(lower = earlier)</span></label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={formData.pin_order}
+                      onChange={e => setFormData(p => ({ ...p, pin_order: e.target.value }))}
+                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
+                      placeholder="e.g. 1"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* ④ Publish — toggle + read-only timestamp */}
+              <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur space-y-3">
+                <label className="flex items-center gap-2 text-sm font-medium text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.published}
+                    onChange={e => setFormData(p => ({ ...p, published: e.target.checked }))}
+                    className="h-4 w-4 accent-emerald-500"
+                  />
+                  Published (v2) <span className="text-zinc-500 font-normal text-xs">— unchecked rows only visible to admin</span>
+                </label>
+                {formData.published_at && (
+                  <div className="text-xs text-zinc-500">
+                    First published at: <span className="font-mono">{formData.published_at}</span>
+                  </div>
+                )}
+              </div>
+
               <div className="pt-4 mt-2 border-t border-zinc-800">
                 <button 
                   type="submit" 
@@ -1351,7 +1566,7 @@ export default function AdminDashboard() {
           fetchRegisteredUsers(),
           fetchPaymentOrders(),
           fetchUserWorks(),
-          fetchRecommendedContent()
+          fetchRecommendedContentAdmin()
         ]);
         setUsers(u);
         setOrders(o);

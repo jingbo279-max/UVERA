@@ -1,57 +1,114 @@
 import { supabase } from './supabaseClient';
 
+/* ─────────────────────────────────────────────────────────────────────────────
+ * 视觉池：沿用既有的 5 色 fallback，映射到 `...item` 之前是 additive —
+ * item 里真正有的字段（aspect_ratio, media_kind, tags 等）会被展开运算符
+ * 最后覆盖，所以视觉池只对未填字段起兜底作用。
+ * ────────────────────────────────────────────────────────────────────────── */
+const VISUAL_POOL = [
+  { color: 'from-orange-100 to-orange-300', badgeHex: '#FB923C', aspectRatio: '9/16' },
+  { color: 'from-cyan-100 to-blue-200',     badgeHex: '#3B82F6', aspectRatio: '1/1' },
+  { color: 'from-fuchsia-100 to-purple-300',badgeHex: '#C026D3', aspectRatio: '3/4' },
+  { color: 'from-emerald-100 to-teal-200',  badgeHex: '#10B981', aspectRatio: '16/9' },
+  { color: 'from-rose-100 to-pink-200',     badgeHex: '#F43F5E', aspectRatio: '9/16' },
+];
+
+function applyVisualPool(item, idx) {
+  const visual = VISUAL_POOL[idx % VISUAL_POOL.length];
+  return {
+    ...item,                                 // DB row first (includes new v2 fields)
+    // Only fill these when absent from the row:
+    aspectRatio: item.aspect_ratio || visual.aspectRatio,
+    color:       visual.color,
+    badgeHex:    visual.badgeHex,
+    bgColor:     `bg-${visual.color.split('-')[1]}-100`,
+    category:    item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1) : '',
+  };
+}
+
+/* ─── Public feed (homepage) ──────────────────────────────────────────────────
+ *
+ * v2 (2026-04-20): filter `published = true` + ordered by pinned/pin_order/
+ * published_at/createdAt. Backward compatible: backfill migration set every
+ * existing row to published=true, so no row drops out of the feed.
+ * ────────────────────────────────────────────────────────────────────────── */
 export const fetchRecommendedContent = async () => {
   const { data, error } = await supabase
     .from('recommended_content')
     .select('*')
-    .order('createdAt', { ascending: false });
+    .eq('published', true)
+    .order('pinned',       { ascending: false, nullsFirst: false })
+    .order('pin_order',    { ascending: true,  nullsFirst: false })
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('createdAt',    { ascending: false });
 
   if (error) {
     console.error('Fetch recommended_content error:', error);
     return [];
   }
 
-  const visualPool = [
-    { color: 'from-orange-100 to-orange-300', badgeHex: '#FB923C', aspectRatio: '9/16' },
-    { color: 'from-cyan-100 to-blue-200',     badgeHex: '#3B82F6', aspectRatio: '1/1' },
-    { color: 'from-fuchsia-100 to-purple-300',badgeHex: '#C026D3', aspectRatio: '3/4' },
-    { color: 'from-emerald-100 to-teal-200',  badgeHex: '#10B981', aspectRatio: '16/9' },
-    { color: 'from-rose-100 to-pink-200',     badgeHex: '#F43F5E', aspectRatio: '9/16' },
-  ];
-
-  return data.map((item, idx) => {
-    const visual = visualPool[idx % visualPool.length];
-    return {
-      ...item,
-      aspectRatio: visual.aspectRatio,
-      color: visual.color,
-      badgeHex: visual.badgeHex,
-      bgColor: `bg-${visual.color.split('-')[1]}-100`,
-      category: item.type.charAt(0).toUpperCase() + item.type.slice(1)
-    };
-  });
+  return data.map(applyVisualPool);
 };
 
-export const addRecommendedContent = async (newItem) => {
+/* ─── Admin feed (dashboard) ──────────────────────────────────────────────────
+ *
+ * No `published` filter — admin sees drafts too. Ordered by createdAt DESC.
+ * ────────────────────────────────────────────────────────────────────────── */
+export const fetchRecommendedContentAdmin = async () => {
   const { data, error } = await supabase
     .from('recommended_content')
-    .insert([{
-      title: newItem.title,
-      artist: newItem.artist,
-      cover: newItem.cover,
-      video: newItem.video || null,
-      audio: newItem.audio || null,
-      type: newItem.type,
-      aspect_ratio: newItem.aspect_ratio || null,
-      // mapping id manually or letting DB generate it
-    }])
+    .select('*')
+    .order('createdAt', { ascending: false });
+
+  if (error) {
+    console.error('Fetch recommended_content (admin) error:', error);
+    return [];
+  }
+
+  return data.map(applyVisualPool);
+};
+
+/* ─── Add new card ────────────────────────────────────────────────────────────
+ *
+ * v2 (2026-04-20): 9 additional fields (CTA, pin, publish, classification).
+ * All new fields are optional — pass `null`/defaults when not provided so
+ * legacy callers keep working unchanged.
+ *
+ * Note: this returns the admin feed (all rows) because ConfigView — the only
+ * caller — needs to see the just-created draft even if it's unpublished.
+ * ────────────────────────────────────────────────────────────────────────── */
+export const addRecommendedContent = async (newItem) => {
+  const payload = {
+    title:  newItem.title,
+    artist: newItem.artist,
+    cover:  newItem.cover,
+    video:  newItem.video || null,
+    audio:  newItem.audio || null,
+    type:   newItem.type,
+    aspect_ratio: newItem.aspect_ratio || null,
+
+    // v2 additions — all optional
+    cta_label:    newItem.cta_label    || null,
+    cta_url:      newItem.cta_url      || null,
+    cta_target:   newItem.cta_target   || null,
+    pinned:       newItem.pinned       ?? false,
+    pin_order:    newItem.pin_order ?? null,
+    published:    newItem.published    ?? false,
+    published_at: newItem.published_at || null,
+    media_kind:   newItem.media_kind   || null,
+    tags:         Array.isArray(newItem.tags) ? newItem.tags : [],
+  };
+
+  const { data, error } = await supabase
+    .from('recommended_content')
+    .insert([payload])
     .select();
 
   if (error) {
     console.error('Add recommended_content error:', error);
     throw error;
   }
-  return await fetchRecommendedContent();
+  return await fetchRecommendedContentAdmin();
 };
 
 export const updateRecommendedContentList = async (newList) => {
@@ -71,7 +128,8 @@ export const updateRecommendedContent = async (id, updates) => {
     console.error('Update recommended_content error:', error);
     throw error;
   }
-  return await fetchRecommendedContent();
+  // Admin-facing update → return all rows (incl. drafts).
+  return await fetchRecommendedContentAdmin();
 };
 
 export const deleteRecommendedContent = async (id) => {
@@ -84,7 +142,8 @@ export const deleteRecommendedContent = async (id) => {
     console.error('Delete recommended_content error:', error);
     throw error;
   }
-  return await fetchRecommendedContent();
+  // Admin-facing delete → return all rows (incl. drafts).
+  return await fetchRecommendedContentAdmin();
 };
 
 export const fetchRegisteredUsers = async () => {

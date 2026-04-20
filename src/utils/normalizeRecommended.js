@@ -22,6 +22,29 @@ const DB_TYPE_MAP = {
   FILM:   { type: 'film',     category: 'Film',     aspectRatio: '16/9'  },
 };
 
+/* ─── media_kind ──────────────────────────────────────────────────────────────
+ * v2 (2026-04-20) 新增 3 值枚举，用于 rendering 层：
+ *   'Video' — 视频（HLS / mp4）
+ *   'Image' — 静态图 / 封面
+ *   'Live'  — 直播流
+ * 既有 `type` 列 legacy 保留，前端读取顺序：`media_kind ?? mapLegacyType(type)`
+ * ────────────────────────────────────────────────────────────────────────── */
+const LEGACY_TYPE_TO_MEDIA_KIND = {
+  VIDEO:  'Video',
+  IMAGE:  'Image',
+  LIVE:   'Live',
+  DESIGN: 'Image',
+  MUSIC:  'Video', // 启发式默认；后端 backfill 会按 video 列是否存在细分
+  STORY:  'Video',
+  ALBUM:  'Image',
+  FILM:   'Video',
+};
+
+export function mapLegacyType(type) {
+  const upper = String(type ?? '').toUpperCase();
+  return LEGACY_TYPE_TO_MEDIA_KIND[upper] ?? 'Image';
+}
+
 const FALLBACK_COLORS = [
   'from-violet-900 to-indigo-900',
   'from-rose-900 to-pink-900',
@@ -53,6 +76,20 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     ...meta,
     // Override aspect ratio if explicitly provided by DB
     aspectRatio: dbItem.aspect_ratio || meta.aspectRatio,
+
+    /* ── v2 (2026-04-20) additive fields ─────────────────────────────────────
+     * DB 列名为 snake_case，前端统一暴露 camelCase。所有字段都可为空：
+     * 旧行（migration 之前插入且未 backfill 完成的）走 `mapLegacyType` 兜底。
+     * ──────────────────────────────────────────────────────────────────── */
+    mediaKind:   dbItem.media_kind ?? mapLegacyType(rawType),
+    tags:        Array.isArray(dbItem.tags) ? dbItem.tags : [],
+    ctaLabel:    dbItem.cta_label   ?? null,
+    ctaUrl:      dbItem.cta_url     ?? null,
+    ctaTarget:   dbItem.cta_target  ?? '_self',
+    pinned:      dbItem.pinned      === true,
+    pinOrder:    dbItem.pin_order   ?? null,
+    published:   dbItem.published   !== false, // default true for rows predating v2
+    publishedAt: dbItem.published_at ?? null,
   };
 }
 
