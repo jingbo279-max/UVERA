@@ -1,8 +1,134 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight } from '@phosphor-icons/react';
+import { useNavigate } from 'react-router-dom';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, Play } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
+
+/* ─── SPA-safe CTA navigate (used by Hero card + regular card CTA buttons) ─
+ * 内部路由（/ 开头且不是 // 协议相对）→ react-router navigate()，避免整页刷新
+ * 外部链接 / 显式新 tab → window.open() 按 cta_target 走
+ * 提取到顶层是为了和 HeroCard、gridItem CTA 共用同一份逻辑。
+ * ────────────────────────────────────────────────────────────────────── */
+function handleCtaClick(e, ctaUrl, ctaTarget, navigate) {
+  e.stopPropagation();
+  if (!ctaUrl) return;
+  if (ctaTarget === '_blank') {
+    window.open(ctaUrl, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  // 内部路由用 SPA navigate
+  if (ctaUrl.startsWith('/') && !ctaUrl.startsWith('//')) {
+    navigate(ctaUrl);
+  } else {
+    window.location.href = ctaUrl;
+  }
+}
+
+/* ─── HeroCard — 瀑布流首张 pinned card 的特殊渲染 ─────────────────────
+ * 触发条件：item.pinned === true && item.pinOrder === 1（调用方已筛好）
+ * 形态：
+ *   - 全宽 16:9（aspect-video），rounded-3xl
+ *   - 视频 muted autoplay loop playsInline + prefers-reduced-motion 尊重
+ *   - 中央 overlay：title + 单 CTA
+ *   - 无 tag badge（hero 专属视觉，区分普通卡）
+ *   - 无 eyebrow / description（Phase 1，等 D-004 加列后 Phase 2）
+ * AR 固定 16:9：ignore item.aspectRatio，用 tailwind aspect-video
+ *               （admin 端也会锁定 hero-slot AR 为 16:9，数据+渲染双重保险）
+ * ──────────────────────────────────────────────────────────────────── */
+function HeroCard({ item, isSmallScreen }) {
+  const navigate = useNavigate();
+  const [videoError, setVideoError] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onChange = () => setReducedMotion(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  const showVideo = !!item.video && !videoError && !reducedMotion;
+
+  return (
+    <section
+      className="relative w-full aspect-video overflow-hidden rounded-3xl"
+      style={{ background: 'var(--gradient-hero-explore)' }}
+      aria-label={item.title}
+    >
+      {showVideo && (
+        <video
+          autoPlay loop muted playsInline
+          poster={item.cover}
+          onError={() => setVideoError(true)}
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{ objectPosition: 'center 30%' }}
+          src={item.video}
+          aria-hidden
+        />
+      )}
+      {!showVideo && item.cover && (
+        <img
+          src={item.cover}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{ objectPosition: 'center 30%' }}
+          aria-hidden
+        />
+      )}
+
+      {/* readability scrim */}
+      <div
+        aria-hidden
+        className="absolute inset-0"
+        style={{
+          background: 'linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.35) 100%)',
+        }}
+      />
+
+      {/* center-aligned content */}
+      <div
+        className="relative h-full flex flex-col items-center justify-center text-center"
+        style={{ padding: isSmallScreen ? '20px 16px' : '40px 48px' }}
+      >
+        <div className="max-w-xl mx-auto">
+          <h2
+            className="font-semibold leading-[1.05] mb-4"
+            style={{
+              fontSize: isSmallScreen ? '1.75rem' : '2.5rem',
+              letterSpacing: '-0.02em',
+              color: '#fff',
+              textShadow: '0 2px 16px rgba(0,0,0,0.35)',
+            }}
+          >
+            {item.title}
+          </h2>
+
+          {item.ctaLabel && item.ctaUrl && (
+            <button
+              type="button"
+              onClick={(e) => handleCtaClick(e, item.ctaUrl, item.ctaTarget, navigate)}
+              className="liquid-glass-prominent inline-flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+              style={{
+                padding: isSmallScreen ? '10px 16px' : '12px 22px',
+                fontSize: isSmallScreen ? '13px' : '14px',
+                fontWeight: 600,
+                color: '#fff',
+                background: 'linear-gradient(135deg, var(--color-raw-violet-600) 0%, #9333ea 100%)',
+                boxShadow: '0 6px 20px rgba(124, 58, 237, 0.28)',
+                border: '1px solid rgba(255,255,255,0.12)',
+              }}
+            >
+              <Play size={14} weight="fill" />
+              {item.ctaLabel}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /* ─── Chips row with inline search ─── */
 function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmallScreen, onSearch, allItems, hideSearch }) {
@@ -343,6 +469,8 @@ export default function MasonryGrid({
   onChain,             /* (item) => void — "然后呢？" chain/sequel CTA */
   hideSearch = false,  /* hide search pill from chips row (mobile: search lives in Header) */
 }) {
+  const navigate = useNavigate();
+
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -354,8 +482,25 @@ export default function MasonryGrid({
   }, []);
   const isDark = overDarkBg || systemDark;
 
+  /* ─ Hero 提取 ─────────────────────────────────────────────────────────
+   * `pinned === true && pinOrder === 1` 的卡片会被从瀑布流抽出来，用
+   * HeroCard 渲染成全宽 16:9 置顶 banner。剩余 items 正常进瀑布流。
+   * 多条 pin_order=1 时取第一条（正常情况下 admin 会限制唯一性）。
+   * ─────────────────────────────────────────────────────────────────── */
+  const heroItem = filteredMediaItems.find(i => i.pinned === true && i.pinOrder === 1);
+  const gridItems = heroItem
+    ? filteredMediaItems.filter(i => i.id !== heroItem.id)
+    : filteredMediaItems;
+
   return (
     <section className={`${isSmallScreen ? 'px-4 pt-6 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
+
+      {/* Hero card — 全宽 16:9 pinned banner（若存在） */}
+      {heroItem && (
+        <div className={isSmallScreen ? 'pb-3' : 'pt-1 pb-4'}>
+          <HeroCard item={heroItem} isSmallScreen={isSmallScreen} />
+        </div>
+      )}
 
       {/* Filter chips + Search (hidden when chips is empty, e.g. search results page) */}
       {chips.length > 0 && (
@@ -376,7 +521,7 @@ export default function MasonryGrid({
         {(() => {
           const colCount = isSmallScreen ? 2 : 5;
           const cols = Array.from({ length: colCount }, () => []);
-          filteredMediaItems.forEach((item, i) => cols[i % colCount].push({ item, index: i }));
+          gridItems.forEach((item, i) => cols[i % colCount].push({ item, index: i }));
           return cols.map((col, colIdx) => (
             <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2">
               {col.map(({ item, index }) => (
@@ -583,23 +728,16 @@ export default function MasonryGrid({
                   {/* v2 CTA — operation-configured click-through (runs alongside What's next?).
                       - stopPropagation so tapping the pill doesn't trigger whole-card play/detail
                       - scheme allowlist: only http(s) + same-origin relative paths accepted
-                      - _blank uses window.open with noopener; _self uses location.href to avoid
-                        Safari's unstable window.open+_self behavior */}
+                      - 内部路由 (/ 开头) → SPA-safe react-router navigate()（共享 handleCtaClick）
+                      - _blank → window.open with noopener
+                      - 2026-04-21：从 window.location.href 切到 navigate()，避免内部跳转全页刷新 */}
                   {item.ctaLabel && item.ctaUrl && (() => {
                     const url = String(item.ctaUrl);
                     const safe = /^https?:\/\//i.test(url) || url.startsWith('/');
                     if (!safe) return null;
-                    const target = item.ctaTarget === '_blank' ? '_blank' : '_self';
                     return (
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (target === '_blank') {
-                            window.open(url, '_blank', 'noopener,noreferrer');
-                          } else {
-                            window.location.href = url;
-                          }
-                        }}
+                        onClick={(e) => handleCtaClick(e, url, item.ctaTarget, navigate)}
                         aria-label={`CTA: ${item.ctaLabel}`}
                         className="opacity-0 group-hover:opacity-100 flex items-center flex-shrink-0 cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95"
                         style={{

@@ -16,7 +16,7 @@ import Header         from './src/components/Header';
 import { fetchUserInteractions, toggleLikeStatus, toggleSaveStatus } from './src/api/interactionService';
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
-import ExploreHero    from './src/components/ExploreHero';
+// ExploreHero 已下线 — Hero 现由 MasonryGrid 内置 HeroCard 渲染（pinned=true && pin_order=1 的 DB 记录）
 import MasonryGrid    from './src/components/MasonryGrid';
 import LightboxPlayer from './src/components/LightboxPlayer';
 import StudioPage        from './src/components/StudioPage';
@@ -800,17 +800,9 @@ function IndexPage() {
                 />
               )}
 
-              {/* Explore home hero V1 — pure gradient + CTA. Channel pages untouched. */}
-              {!channel && activeSection === 'explore' && (
-                <ExploreHero
-                  sidebarMode={sidebar.mode}
-                  isSmallScreen={isSmallScreen}
-                  onCtaClick={(label) => {
-                    if (label === 'explore-spark') setExploreTab('spark');
-                    if (label === 'start-creating') setActiveSection('create');
-                  }}
-                />
-              )}
+              {/* Hero 已下沉到 MasonryGrid 内部 HeroCard —
+                  由 DB 记录 pinned=true && pin_order=1 驱动，运营可在 admin 管理。
+                  Channel pages 不受影响（channel 分支走下方不同的 padding/bg 逻辑）。 */}
 
               <div
                 className={getMainPaddingLeft(sidebar.mode)}

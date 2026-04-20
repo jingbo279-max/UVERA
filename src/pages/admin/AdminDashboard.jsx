@@ -436,8 +436,11 @@ const ConfigView = ({ items, setItems }) => {
         published_at: formData.published && !formData.published_at
                        ? new Date().toISOString()
                        : formData.published_at,
-        // Normalize empty string legacy field to null for consistent DB storage
-        aspect_ratio: formData.aspect_ratio || null,
+        // Hero-slot (pinned && pin_order===1) 强制 AR=16/9 — 与前端 HeroCard 的
+        // aspect-video 渲染保持一致，运营误填也会被 normalize 掉。
+        aspect_ratio: (formData.pinned && Number(formData.pin_order) === 1)
+                        ? '16/9'
+                        : (formData.aspect_ratio || null),
       };
 
       if (editingId) {
@@ -747,21 +750,35 @@ const ConfigView = ({ items, setItems }) => {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Display AR (Optional override)</label>
-                <select
-                  value={formData.aspect_ratio}
-                  onChange={e => setFormData(p => ({ ...p, aspect_ratio: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
-                >
-                  <option value="">Default (Type Match)</option>
-                  <option value="16/9">16:9 Horizontal (PC/TV)</option>
-                  <option value="9/16">9:16 Vertical (Mobile)</option>
-                  <option value="1/1">1:1 Square (Posts)</option>
-                  <option value="3/4">3:4 Portrait</option>
-                  <option value="4/3">4:3 Desktop</option>
-                </select>
-              </div>
+              {/* Hero-slot (pinned && pin_order===1) 锁定 AR=16/9 — 保证 HeroCard 全宽 16:9 渲染 */}
+              {(() => {
+                const isHeroSlot = formData.pinned && Number(formData.pin_order) === 1;
+                return (
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-400 mb-1">
+                      Display AR {isHeroSlot ? <span className="text-amber-400">· locked to 16:9 (hero slot)</span> : '(Optional override)'}
+                    </label>
+                    <select
+                      value={isHeroSlot ? '16/9' : formData.aspect_ratio}
+                      onChange={e => { if (!isHeroSlot) setFormData(p => ({ ...p, aspect_ratio: e.target.value })); }}
+                      disabled={isHeroSlot}
+                      className={`w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none ${isHeroSlot ? 'opacity-60 cursor-not-allowed' : ''}`}
+                    >
+                      <option value="">Default (Type Match)</option>
+                      <option value="16/9">16:9 Horizontal (PC/TV)</option>
+                      <option value="9/16">9:16 Vertical (Mobile)</option>
+                      <option value="1/1">1:1 Square (Posts)</option>
+                      <option value="3/4">3:4 Portrait</option>
+                      <option value="4/3">4:3 Desktop</option>
+                    </select>
+                    {isHeroSlot && (
+                      <p className="mt-1 text-[11px] text-zinc-500 leading-snug">
+                        Hero 卡（pin_order=1）统一 16:9，与瀑布流顶部 banner 几何一致。需其他比例请先取消 pin 或改 pin_order。
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* ═══════════════════════════════════════════════════════════════════
                    v2 (2026-04-20) — Classification / CTA / Pin / Publish
