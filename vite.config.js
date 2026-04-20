@@ -3,11 +3,17 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { readFileSync } from 'fs';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)));
 
 // ⚠️  端口永久固定，禁止修改：
 //   Dev     → 5176  (npm run dev)
 //   Preview → 4173  (npm run preview)
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [react(), tailwindcss(), cloudflare()],
   server: {
     host: '0.0.0.0',   // 监听所有网卡，局域网设备可通过 Mac IP 访问

@@ -1,45 +1,68 @@
 import React, { useState, useEffect } from 'react';
 import { DownloadSimple, X } from '@phosphor-icons/react';
 
-// Simulated server verison for demonstration
-const SIMULATED_LATEST_VERSION = '1.0.6';
-const LOCAL_STORAGE_KEY_UPDATED = 'uvera_current_version';
 const LOCAL_STORAGE_KEY_DISMISSED = 'uvera_dismissed_version';
+
+// __APP_VERSION__ is injected globally by Vite during build (see vite.config.js)
+// Fallback for extreme edge cases where Vite didn't inject it:
+const CURRENT_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
 
 export default function VersionUpdater() {
   const [show, setShow] = useState(false);
+  const [remoteVersion, setRemoteVersion] = useState(null);
 
   useEffect(() => {
-    // Check if the user is already on the latest version or dismissed this specific version
-    const currentVersion = localStorage.getItem(LOCAL_STORAGE_KEY_UPDATED) || '1.0.0';
-    const dismissedVersion = localStorage.getItem(LOCAL_STORAGE_KEY_DISMISSED);
+    let isMounted = true;
 
-    if (currentVersion === SIMULATED_LATEST_VERSION || dismissedVersion === SIMULATED_LATEST_VERSION) {
-      return; 
-    }
+    const checkVersion = async () => {
+      try {
+        const res = await fetch('/version.json?t=' + Date.now());
+        if (!res.ok) return;
+        
+        const data = await res.json();
+        const latestVersion = data.version;
+        if (!latestVersion || !isMounted) return;
 
-    // Simulate checking for a version update 4 seconds after app launch
-    const timer = setTimeout(() => {
-      setShow(true);
-    }, 4000);
-    return () => clearTimeout(timer);
+        const dismissedVersion = localStorage.getItem(LOCAL_STORAGE_KEY_DISMISSED);
+        
+        // If there's a newer version mismatch, and they haven't explicitly dismissed it:
+        if (latestVersion !== CURRENT_VERSION && dismissedVersion !== latestVersion) {
+          setRemoteVersion(latestVersion);
+          setShow(true);
+        }
+      } catch (err) {
+        // Silently skip if network fails, we'll try again next time
+      }
+    };
+
+    // Check once 4s after mounting, to avoid blocking critical render paths
+    const initialTimer = setTimeout(checkVersion, 4000);
+    
+    // Optionally check periodically (e.g. every 1 hour)
+    const intervalTimer = setInterval(checkVersion, 3600000);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(initialTimer);
+      clearInterval(intervalTimer);
+    };
   }, []);
 
   if (!show) return null;
 
   const handleUpdate = () => {
-    // Mark the new version as installed
-    localStorage.setItem(LOCAL_STORAGE_KEY_UPDATED, SIMULATED_LATEST_VERSION);
+    // Note: We don't need to manually store uvera_current_version anymore
+    // Because a hard-reload will fetch the latest build and set CURRENT_VERSION.
     localStorage.removeItem(LOCAL_STORAGE_KEY_DISMISSED);
     
-    // In a real PWA context, this would trigger the service worker's skipWaiting
-    // followed by a reload. Here we simulate it with a hard reload.
+    // Hard reload the browser, overriding cache to pick up the new bundle and Service Workers
     window.location.reload(true);
   };
 
   const handleDismiss = () => {
-    // Dismiss the prompt for this specific version so it doesn't repeatedly annoy the user
-    localStorage.setItem(LOCAL_STORAGE_KEY_DISMISSED, SIMULATED_LATEST_VERSION);
+    if (remoteVersion) {
+      localStorage.setItem(LOCAL_STORAGE_KEY_DISMISSED, remoteVersion);
+    }
     setShow(false);
   };
 
@@ -56,7 +79,7 @@ export default function VersionUpdater() {
           <div>
             <h4 className="text-sm font-medium text-label mb-1">New Version Available</h4>
             <p className="text-xs text-label-secondary mb-3">
-              Version {SIMULATED_LATEST_VERSION} is ready. Restart the app to apply the latest features and fixes.
+              Version {remoteVersion} is ready. Restart the app to apply the latest features and fixes.
             </p>
             <button
               onClick={handleUpdate}
