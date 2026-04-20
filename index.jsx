@@ -827,8 +827,10 @@ function IndexPage() {
                   backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
                   backgroundRepeat: 'no-repeat',
                 } : activeSection === 'explore' ? {
-                  /* Hero carries its own top padding — keep a small gap before chips */
-                  paddingTop: isSmallScreen ? '16px' : '32px',
+                  /* NavigationBar 是 floating 定位，explore 顶部 section 需要自己清净空。
+                   * 老 ExploreHero 时代这个净空在 ExploreHero 内部（80/96px）；
+                   * Hero 下沉到 MasonryGrid 后，净空上移到这一层，值保持不变。 */
+                  paddingTop: isSmallScreen ? '80px' : '96px',
                 } : undefined}
               >
                 {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1
