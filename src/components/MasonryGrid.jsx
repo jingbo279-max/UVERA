@@ -100,14 +100,16 @@ function HeroCard({ item, isSmallScreen }) {
       >
         <div className="max-w-xl mx-auto">
           <h2
-            className="font-semibold leading-[1.1] mb-4"
+            className="font-semibold leading-[1.1] mb-4 mx-auto"
             style={{
-              fontSize: isSmallScreen ? '1.625rem' : '2.5rem',  /* 26px 小屏 / 40px 桌面 */
+              fontSize: isSmallScreen ? '1.5rem' : '2.5rem',   /* 24px 小屏 / 40px 桌面 */
               letterSpacing: '-0.02em',
               color: '#fff',
               textShadow: '0 2px 16px rgba(0,0,0,0.35)',
-              textWrap: 'balance',       /* 避免 orphan 行；iOS 17.4+ 支持，老系统自动 fallback greedy */
-              wordBreak: 'keep-all',     /* 英文 comma 后不强制断词 */
+              /* 小屏限制到 ~16 字符宽度，强制 long-title 在更均衡的点换行，避免 orphan 行
+                 （text-wrap: balance 需 iOS 17.4+，iPhone X 最高 iOS 16 不支持，必须手动控制） */
+              maxWidth: isSmallScreen ? '16ch' : undefined,
+              wordBreak: 'keep-all',
               hyphens: 'none',
             }}
           >
