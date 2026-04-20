@@ -50,6 +50,37 @@ export function mapLegacyType(type) {
   return LEGACY_TYPE_TO_MEDIA_KIND[upper] ?? 'Image';
 }
 
+/* ─── deriveLegacyType (inverse of mapLegacyType + tag dispatch) ─────────────
+ * 从 v2 分类 (media_kind + tags) 反向派生 legacy `type` 字段。
+ *
+ * 背景：DB recommended_content.type 列在 v2 之后仅供本文件消费 (派生 slug /
+ *       icon / 默认 AR)。admin UI 删除该字段后，由前端 INSERT/UPDATE 时自动
+ *       派生注入，保证 legacy 消费路径 (normalizeRecommendedItem) 不断。
+ *
+ * 决策日期：2026-04-21，费同意 C 方案。3 问验证清洁：
+ *   - type: text NOT NULL，无 CHECK，无 enum
+ *   - 无 DB function / trigger / webhook 消费 type
+ *   - 仓库内仅 adminService.js + seed 脚本写 type，前端 normalize 读
+ *
+ * 派生值全部命中 DB_TYPE_MAP 现有 key：LIVE / IMAGE / MUSIC / FILM / STORY / VIDEO。
+ * 舍弃 AUDIO / DESIGN / ALBUM (历史数据保留，未来新建不再产生 —— 隐含接受失粒度)。
+ * ────────────────────────────────────────────────────────────────────────── */
+const TAG_TO_LEGACY_TYPE = {
+  '#MV':         'MUSIC',   // music video → mv slug / 16:9
+  '#Trailer':    'FILM',    // 预告 → film slug / 16:9
+  '#Vlog':       'STORY',   // vlog → story slug / 9:16
+  '#ShortDrama': 'STORY',   // 短剧 → story slug / 9:16
+  '#TVC':        'VIDEO',   // 广告 → clip slug / 9:16
+  '#Promo':      'VIDEO',   // promo → clip slug / 9:16
+};
+
+export function deriveLegacyType(mediaKind, firstTag) {
+  if (mediaKind === 'Live')  return 'LIVE';
+  if (mediaKind === 'Image') return 'IMAGE';
+  // mediaKind === 'Video' 或 undefined/null — 按第一个 tag 细分
+  return TAG_TO_LEGACY_TYPE[firstTag] ?? 'VIDEO';
+}
+
 const FALLBACK_COLORS = [
   'from-violet-900 to-indigo-900',
   'from-rose-900 to-pink-900',

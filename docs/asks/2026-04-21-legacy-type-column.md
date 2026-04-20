@@ -1,8 +1,68 @@
 # 致费 · recommended_content.type 列清理征询
 
 > 发起人：Leon（前端团队） · 日期：2026-04-21  
-> 状态：**征询中，等你拍板**  
+> 状态：**✅ 已落地（C' 变体 — 前端派生，零 DB/后端改动）**  
 > 紧迫度：低（不 block 当前工作，现状可无限期保持）
+
+## 落地记录（2026-04-21）
+
+费同意 C 方案后，Leon + Claude 一起跑完 3 问验证，全部 clean：
+
+| # | 验证项 | SQL | 结果 |
+|---|---|---|---|
+| Q1.1 | `type` 列约束 | `information_schema.columns` | `text` / `NOT NULL` / 无 default |
+| Q1.2 | CHECK 约束 | `pg_constraint WHERE contype='c'` | 0 行 — 无 CHECK |
+| Q2.1 | 后端 function 消费 | `information_schema.routines` | 0 行 — 无 function 读 `type` |
+| Q2.2 | 表上 trigger | `information_schema.triggers` | 0 行 — 无 trigger |
+
+**结论**：`type` 列全系统仅被前端 `normalizeRecommended.js` 消费，前端派生方案零风险。
+
+### 最终选择：**C' 变体（前端派生）**
+
+| 维度 | C 原版（trigger） | C' 变体（前端派生 — 已落地） |
+|---|---|---|
+| DDL | 需加 BEFORE INSERT trigger | 零 DDL |
+| 后端依赖 | 需费参与 | 零依赖 |
+| 可逆性 | 拆 trigger | 删 `deriveLegacyType()` |
+| admin UI | 干净 | 干净（等价） |
+
+Trigger 方案作为 future optimization 记到 `docs/DEFERRED-DECISIONS.md`。
+
+### 派生映射表
+
+**`deriveLegacyType(mediaKind, firstTag) → legacyType`**（实现在 `src/utils/normalizeRecommended.js`）
+
+| media_kind | firstTag | → legacy type | normalize 得到 |
+|---|---|---|---|
+| `Live` | (任意) | `LIVE` | live / 9:16 |
+| `Image` | (任意) | `IMAGE` | parallel / 3:4 |
+| `Video` | `#MV` | `MUSIC` | mv / 16:9 |
+| `Video` | `#Trailer` | `FILM` | film / 16:9 |
+| `Video` | `#Vlog` | `STORY` | story / 9:16 |
+| `Video` | `#ShortDrama` | `STORY` | story / 9:16 |
+| `Video` | `#TVC` | `VIDEO` | clip / 9:16 |
+| `Video` | `#Promo` | `VIDEO` | clip / 9:16 |
+| `Video` | 无 tag | `VIDEO` | clip / 9:16 |
+| (兜底) | — | `VIDEO` | clip / 9:16 |
+
+### 舍弃的 legacy 值（新建不再产生，历史数据保留）
+
+- `AUDIO` → 由 `MUSIC`（#MV）替代，零差异（normalize 里两者都走 mv slug）
+- `DESIGN` → 由 `IMAGE` 替代，AR 差异可用"Display AR"下拉覆盖
+- `ALBUM` → 由 `IMAGE` 替代，AR 差异可用"Display AR"下拉覆盖
+
+### 落地的 commit
+
+- `feat: land Plan C' — derive recommended_content.type from media_kind + tags`
+- 改动文件：
+  - `src/utils/normalizeRecommended.js` — 新增 `deriveLegacyType`
+  - `src/api/adminService.js` — INSERT/UPDATE 自动派生
+  - `src/pages/admin/AdminDashboard.jsx` — 移除 type dropdown + `formData.type`
+
+---
+
+<details>
+<summary>原征询内容（2026-04-21 发起时存档）</summary>
 
 ## 背景
 
@@ -63,3 +123,5 @@ Leon 暂时倾向 **B**（视觉干净 + 保全功能 + 给 C 预留路径），
 ---
 
 *@费 看到后回复 A / B / C + 三问答即可，或者说"保持现状"都行。不用赶。*
+
+</details>

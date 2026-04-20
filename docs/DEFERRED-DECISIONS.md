@@ -91,6 +91,49 @@
 
 ---
 
+## D-005 · `recommended_content.type` DB trigger 派生（替代前端派生）
+
+**记录日期**：2026-04-21
+**当前状态**：`type` 列由前端 `deriveLegacyType(media_kind, tags[0])` 在 INSERT/UPDATE 时派生并写入（C' 变体已落地）。
+**触发条件**（任一满足）：
+- [ ] 前端派生出现数据一致性问题（DB 行里 `type` 与 `media_kind + tags` 派生结果不符，例：seed 脚本绕过前端、或外部写入）
+- [ ] 新增后端消费方需要 `type` 稳定派生（如推荐算法、分析脚本）
+- [ ] 费有空并明确倾向 DDL 方案
+
+**触发后的动作**：
+1. Supabase Dashboard SQL Editor 跑：
+   ```sql
+   CREATE OR REPLACE FUNCTION derive_recommended_content_type()
+   RETURNS TRIGGER AS $$
+   BEGIN
+     IF NEW.media_kind = 'Live'  THEN NEW.type := 'LIVE';
+     ELSIF NEW.media_kind = 'Image' THEN NEW.type := 'IMAGE';
+     ELSE
+       NEW.type := CASE COALESCE(NEW.tags[1], '')
+         WHEN '#MV'         THEN 'MUSIC'
+         WHEN '#Trailer'    THEN 'FILM'
+         WHEN '#Vlog'       THEN 'STORY'
+         WHEN '#ShortDrama' THEN 'STORY'
+         ELSE 'VIDEO'
+       END;
+     END IF;
+     RETURN NEW;
+   END; $$ LANGUAGE plpgsql;
+
+   CREATE TRIGGER trg_recommended_content_derive_type
+     BEFORE INSERT OR UPDATE OF media_kind, tags ON recommended_content
+     FOR EACH ROW EXECUTE FUNCTION derive_recommended_content_type();
+   ```
+2. 删除 `src/utils/normalizeRecommended.js` 的 `deriveLegacyType` export
+3. `src/api/adminService.js` 移除 `addRecommendedContent` / `updateRecommendedContent` 的派生分支
+4. 预计 ~20min 工时（含 trigger 验证）
+
+**相关文档**：
+- Ask：`docs/asks/2026-04-21-legacy-type-column.md`
+- C 方案原版 trigger SQL 见上 ↑
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->

@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { deriveLegacyType } from '../utils/normalizeRecommended';
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * 视觉池：沿用既有的 5 色 fallback，映射到 `...item` 之前是 additive —
@@ -78,13 +79,22 @@ export const fetchRecommendedContentAdmin = async () => {
  * caller — needs to see the just-created draft even if it's unpublished.
  * ────────────────────────────────────────────────────────────────────────── */
 export const addRecommendedContent = async (newItem) => {
+  /* ─── legacy `type` 字段派生 ────────────────────────────────────────────────
+   * v2 之后 admin UI 不再暴露 type dropdown。INSERT 时由 media_kind + tags[0]
+   * 自动派生 (见 utils/normalizeRecommended.js#deriveLegacyType)。DB 仍为 NOT
+   * NULL，必须写入合法值。费 2026-04-21 确认此方案 (C 变体)。
+   * ──────────────────────────────────────────────────────────────────────── */
+  const tagsArr = Array.isArray(newItem.tags) ? newItem.tags : [];
+  const derivedType = newItem.type  // caller 显式传入时尊重 (seed 脚本兼容)
+    || deriveLegacyType(newItem.media_kind, tagsArr[0]);
+
   const payload = {
     title:  newItem.title,
     artist: newItem.artist,
     cover:  newItem.cover,
     video:  newItem.video || null,
     audio:  newItem.audio || null,
-    type:   newItem.type,
+    type:   derivedType,
     aspect_ratio: newItem.aspect_ratio || null,
 
     // v2 additions — all optional
@@ -96,7 +106,7 @@ export const addRecommendedContent = async (newItem) => {
     published:    newItem.published    ?? false,
     published_at: newItem.published_at || null,
     media_kind:   newItem.media_kind   || null,
-    tags:         Array.isArray(newItem.tags) ? newItem.tags : [],
+    tags:         tagsArr,
   };
 
   const { data, error } = await supabase
@@ -118,9 +128,21 @@ export const updateRecommendedContentList = async (newList) => {
 };
 
 export const updateRecommendedContent = async (id, updates) => {
+  /* ─── 重算 legacy `type` ─────────────────────────────────────────────────
+   * 若 updates 含 media_kind 或 tags，需同步重算 type 保持一致。caller 显式
+   * 传入 type 时尊重 (内部工具 / 手动修正场景)。
+   * ──────────────────────────────────────────────────────────────────────── */
+  const touchesClassification = 'media_kind' in updates || 'tags' in updates;
+  const finalUpdates = (touchesClassification && !('type' in updates))
+    ? { ...updates, type: deriveLegacyType(
+        updates.media_kind,
+        Array.isArray(updates.tags) ? updates.tags[0] : undefined,
+      ) }
+    : updates;
+
   const { data, error } = await supabase
     .from('recommended_content')
-    .update(updates)
+    .update(finalUpdates)
     .eq('id', id)
     .select();
 

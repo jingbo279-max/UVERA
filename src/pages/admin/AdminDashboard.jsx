@@ -318,11 +318,13 @@ const WorksView = ({ works, onDelete }) => (
  * ────────────────────────────────────────────────────────────────────────── */
 const TAG_OPTIONS = ['#Trailer', '#Vlog', '#MV', '#TVC', '#Promo', '#ShortDrama'];
 
-/* formData 初值 — legacy + v2 字段合并，全部在同一个 useState 里 */
+/* formData 初值 — legacy + v2 字段合并，全部在同一个 useState 里
+ * 2026-04-21 (C' 变体)：移除 `type` 字段，INSERT/UPDATE 时由 adminService 按
+ * media_kind + tags[0] 自动派生 (见 utils/normalizeRecommended.js#deriveLegacyType) */
 const EMPTY_FORM = {
   // legacy
-  title: '', artist: '', cover: '', video: '', type: 'VIDEO', aspect_ratio: '',
-  // v2: classification
+  title: '', artist: '', cover: '', video: '', aspect_ratio: '',
+  // v2: classification (权威分类 — type 由此派生)
   media_kind: 'Video',
   tags: [],
   // v2: CTA
@@ -364,12 +366,11 @@ const ConfigView = ({ items, setItems }) => {
   const handleEdit = (item) => {
     setEditingId(item.id);
     setFormData({
-      // legacy
+      // legacy (type 字段不再由 UI 编辑 —— 见 EMPTY_FORM 注释)
       title:  item.title  || '',
       artist: item.artist || '',
       cover:  item.cover  || '',
       video:  item.video  || '',
-      type:   item.type   || 'VIDEO',
       aspect_ratio: item.aspect_ratio || '',
       // v2 — pull directly from the DB row (snake_case) with safe defaults
       media_kind:   item.media_kind   || 'Video',
@@ -732,23 +733,10 @@ const ConfigView = ({ items, setItems }) => {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">
-                  Classification Type <span className="text-zinc-600 font-normal">(legacy — also fill Classification below)</span>
-                </label>
-                <select
-                  value={formData.type}
-                  onChange={e => setFormData(p => ({ ...p, type: e.target.value }))}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none"
-                >
-                  <option value="VIDEO">Video (Clip)</option>
-                  <option value="IMAGE">Image (Parallel)</option>
-                  <option value="MUSIC">Music (Single)</option>
-                  <option value="DESIGN">Design (MV)</option>
-                  <option value="LIVE">Live Stream</option>
-                  <option value="STORY">Story</option>
-                </select>
-              </div>
+              {/* Legacy Classification Type dropdown removed 2026-04-21 (C' variant).
+                  Derived at write-time from media_kind + tags[0] via
+                  adminService.js -> deriveLegacyType(). See
+                  docs/asks/2026-04-21-legacy-type-column.md for rationale. */}
 
               {/* Hero-slot (pinned && pin_order===1) 锁定 AR=16/9 — 保证 HeroCard 全宽 16:9 渲染 */}
               {(() => {
