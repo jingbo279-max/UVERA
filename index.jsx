@@ -375,7 +375,7 @@ function IndexPage() {
       isLiking ? next.add(id) : next.delete(id);
       
       // Update global feed items optimistically
-      setMediaItems(items => items.map(item => 
+      setShuffledMediaItems(items => items.map(item =>
         item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (isLiking ? 1 : -1)) } : item
       ));
 
@@ -393,7 +393,7 @@ function IndexPage() {
         wasLiked ? next.add(id) : next.delete(id);
         
         // Revert global feed optimistic count increment
-        setMediaItems(items => items.map(item => 
+        setShuffledMediaItems(items => items.map(item =>
           item.id === id ? { ...item, likesCount: Math.max(0, item.likesCount + (wasLiked ? 1 : -1)) } : item
         ));
 
@@ -410,7 +410,7 @@ function IndexPage() {
       isSaving ? next.add(id) : next.delete(id);
 
       // Update global feed items optimistically
-      setMediaItems(items => items.map(item => 
+      setShuffledMediaItems(items => items.map(item =>
         item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (isSaving ? 1 : -1)) } : item
       ));
 
@@ -427,7 +427,7 @@ function IndexPage() {
         wasSaved ? next.add(id) : next.delete(id);
 
         // Revert global feed optimistic count increment
-        setMediaItems(items => items.map(item => 
+        setShuffledMediaItems(items => items.map(item =>
           item.id === id ? { ...item, savesCount: Math.max(0, item.savesCount + (wasSaved ? 1 : -1)) } : item
         ));
 
