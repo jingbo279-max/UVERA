@@ -125,7 +125,7 @@ export const generateConceptDesign = async (payload) => {
       size: "2K",
       numImages: "1",
       syncMode: false,
-      imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
+      imageUrls: []
     })
   });
   
