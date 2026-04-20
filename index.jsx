@@ -121,6 +121,18 @@ function IndexPage() {
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
 
+  /* SPA URL → activeSection 同步（2026-04-21）
+   * 过去只在初始挂载读 pathname；useNavigate('/create') 改 URL 但 state 不跟，
+   * 结果 HeroCard / 任意卡片 CTA 调 navigate('/create') 看起来"点了没反应"。
+   * 此处让 pathname 变化时同步 activeSection，一次根治所有 SPA 内部路由。
+   * 白名单复用 defaultSection 的验证集；未命中路径（如 '/'）忽略不覆盖。 */
+  useEffect(() => {
+    const next = location.pathname.split('/')[1];
+    if (['explore', 'create', 'create-story', 'library', 'studio', 'spark'].includes(next)) {
+      setActiveSection(prev => (prev === next ? prev : next));
+    }
+  }, [location.pathname]);
+
   /* ── Load persistent user interactions eagerly ── */
   useEffect(() => {
     fetchUserInteractions().then(({ likedItems: initialLikes, savedItems: initialSaves }) => {
