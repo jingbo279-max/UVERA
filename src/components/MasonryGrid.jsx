@@ -100,12 +100,15 @@ function HeroCard({ item, isSmallScreen }) {
       >
         <div className="max-w-xl mx-auto">
           <h2
-            className="font-semibold leading-[1.05] mb-4"
+            className="font-semibold leading-[1.1] mb-4"
             style={{
-              fontSize: isSmallScreen ? '1.75rem' : '2.5rem',
+              fontSize: isSmallScreen ? '1.625rem' : '2.5rem',  /* 26px 小屏 / 40px 桌面 */
               letterSpacing: '-0.02em',
               color: '#fff',
               textShadow: '0 2px 16px rgba(0,0,0,0.35)',
+              textWrap: 'balance',       /* 避免 orphan 行；iOS 17.4+ 支持，老系统自动 fallback greedy */
+              wordBreak: 'keep-all',     /* 英文 comma 后不强制断词 */
+              hyphens: 'none',
             }}
           >
             {item.title}
