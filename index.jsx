@@ -313,7 +313,10 @@ function IndexPage() {
     setHoveredCard(null);
     setGridPlayerItem(null);
     setHeroSlide(0);
-    setExploreTab('discover');
+    /* 重置 exploreTab 时要尊重设备默认：mobile → 'spark'、desktop → 'discover'。
+     * 过去无条件写 'discover'，导致移动端登录首屏被这个 useEffect 覆盖成 Explore
+     * 瀑布流，用户期待的 Spark 永远看不到。与 L161-163 useState 初始化保持一致。 */
+    setExploreTab(window.innerWidth <= 791 ? 'spark' : 'discover');
     Object.values(videoRefs.current).forEach(v => { if (v) { v.pause(); v.currentTime = 0; } });
     Object.values(audioRefs.current).forEach(a => { if (a) { a.pause(); a.currentTime = 0; } });
   }, [activeSection]);
