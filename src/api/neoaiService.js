@@ -60,8 +60,7 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
     // 3. Build OSS object key and sign the PUT request (HMAC-SHA1)
     const objectKey = `uvera/characters/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
     const date = new Date().toUTCString();
-    const stringToSign = ["PUT", "", contentType, date, "x-oss-security-token:" + securityToken, "/" + bucketName + "/" + objectKey].join("
-");
+    const stringToSign = ["PUT", "", contentType, date, "x-oss-security-token:" + securityToken, "/" + bucketName + "/" + objectKey].join("\\n");
 
     // HMAC-SHA1 signing using Web Crypto API (safe btoa for large tokens)
     const encoder = new TextEncoder();
@@ -378,7 +377,7 @@ export const generateNeoAIVideo = async (payload) => {
     },
     body: JSON.stringify({
       prompt: payload.prompt,
-      modelName: "kling-v3-omni",
+      modelName: "seedance2.0",
       generationType: "U2V",
       imageUrls: [ossImageUrl],
       duration: String(payload.duration || 5),
