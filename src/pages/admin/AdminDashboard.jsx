@@ -272,46 +272,75 @@ const CloudflareStreamUploader = () => {
   );
 };
 
-const WorksView = ({ works, onDelete }) => (
-  <div>
-    <CloudflareStreamUploader />
-    
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-    {works.map((item, idx) => (
-      <div key={item.id || idx} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
-        <div className="aspect-video bg-zinc-800 relative">
-          <img src={item.cover} alt={item.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
-          <div className="absolute top-2 right-2 flex gap-2">
-            <span className="px-2 py-1 bg-black/50 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">{item.type}</span>
-          </div>
+const WorksView = ({ works, onDelete }) => {
+  const [filter, setFilter] = useState('All');
+  
+  const filteredWorks = works.filter(item => {
+    if (filter === 'All') return true;
+    return item.category === filter;
+  });
+
+  return (
+    <div>
+      <CloudflareStreamUploader />
+      
+      <div className="flex items-center gap-4 mb-6 mt-4">
+        <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+          {['All', 'Image', 'Video'].map(f => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${filter === f ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+            >
+              {f === 'All' ? 'All Works' : f + 's'}
+            </button>
+          ))}
         </div>
-        <div className="p-4 flex flex-col justify-between">
-          <div className="flex justify-between items-start gap-2">
-            <div className="min-w-0">
-              <h4 className="text-white font-medium truncate mb-1">{item.title || 'Untitled Work'}</h4>
-              <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {filteredWorks.map((item, idx) => (
+        <div key={item.id || idx} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
+          <div className="aspect-video bg-zinc-800 relative">
+            <img src={item.cover} alt={item.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute top-2 right-2 flex gap-2">
+              <span className="px-2 py-1 bg-black/50 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">{item.category || item.type}</span>
             </div>
-            {onDelete && (
-              <button 
-                onClick={(e) => { e.stopPropagation(); onDelete(item.id); }}
-                className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors flex-shrink-0"
-                title="Delete Character/Work"
-              >
-                <Trash size={16} />
-              </button>
-            )}
+          </div>
+          <div className="p-4 flex flex-col justify-between">
+            <div className="flex justify-between items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <h4 className="text-white font-medium truncate mb-1">{item.title || 'Untitled Work'}</h4>
+                <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
+                <div className="flex mt-2 justify-between items-center text-xs">
+                  <span className={`px-2 py-0.5 rounded ${item.status === 'published' ? 'bg-blue-500/10 text-blue-400' : 'bg-zinc-500/10 text-zinc-400'}`}>
+                    {item.status === 'published' ? 'Published' : 'Draft'}
+                  </span>
+                  <span className="text-zinc-600">{new Date(item.createdAt).toLocaleDateString()}</span>
+                </div>
+              </div>
+              {onDelete && (
+                <button 
+                  onClick={(e) => { e.stopPropagation(); onDelete(item); }}
+                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors flex-shrink-0 mt-1"
+                  title={`Delete ${item.category || 'Work'}`}
+                >
+                  <Trash size={16} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
-    ))}
-    {works.length === 0 && (
-      <div className="col-span-full py-12 text-center text-zinc-500">
-        No works found.
-      </div>
-    )}
-  </div>
-  </div>
-);
+      ))}
+      {filteredWorks.length === 0 && (
+        <div className="col-span-full py-12 text-center text-zinc-500">
+          No works found for this filter.
+        </div>
+      )}
+    </div>
+    </div>
+  );
+};
 
 /* ─── v2 (2026-04-20) 常量 ───────────────────────────────────────────────────
  * 本里程碑硬编码的 tag 清单（admin multi-select 用）。未来扩展走 tags 表或 enum。

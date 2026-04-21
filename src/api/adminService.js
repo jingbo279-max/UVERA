@@ -220,34 +220,31 @@ export const deletePaymentOrder = async (orderNo) => {
   return await fetchPaymentOrders();
 };
 
-// Delete a character work completely
-export const deleteUserWork = async (id) => {
+// Delete a user work completely
+export const deleteUserWork = async (item) => {
+  if (!item || !item.sourceTable) return;
   const { error } = await supabase
-    .from('characters')
+    .from(item.sourceTable)
     .delete()
-    .eq('id', id);
+    .eq('id', item.id);
   if (error) {
-    console.error('Delete character error:', error);
+    console.error('Delete work error:', error);
     throw error;
   }
   return await fetchUserWorks();
 };
 
-// Return user generated characters for the 'works' tab
+// Return user generated characters and videos for the 'works' tab
 export const fetchUserWorks = async () => {
-  const { data, error } = await supabase
+  // 1. Fetch images (characters)
+  const { data: charData, error: charError } = await supabase
     .from('characters')
     .select('*')
     .order('createdAt', { ascending: false });
 
-  if (error) {
-    console.error('Fetch characters error:', error);
-    return [];
-  }
+  if (charError) console.error('Fetch characters error:', charError);
 
-  // Map characters to match what WorksView expects (title, cover, artist, type)
-  return data.map(char => {
-    // Parse identity features to infer a type/title if needed
+  const mappedChars = (charData || []).map(char => {
     let features;
     try {
       features = typeof char.identity_features === 'string'
@@ -256,16 +253,44 @@ export const fetchUserWorks = async () => {
     } catch {
       features = {};
     }
-
     return {
       id: char.id,
       title: 'Identity: ' + (features.style || 'Custom Profile'),
       artist: 'User: ' + char.user_id.substring(0, 8),
       cover: char.photo_url,
       type: 'character',
-      status: char.status
+      status: char.status,
+      category: 'Image',
+      sourceTable: 'characters',
+      createdAt: char.createdAt
     };
   });
+
+  // 2. Fetch videos (recommended_content where artist is a user ID)
+  // We use a simple heuristic: if artist field looks like a UUID (length >= 32), it's user-generated.
+  const { data: videoData, error: videoError } = await supabase
+    .from('recommended_content')
+    .select('*')
+    .order('createdAt', { ascending: false });
+    
+  if (videoError) console.error('Fetch user videos error:', videoError);
+  
+  const mappedVideos = (videoData || [])
+    .filter(v => v.artist && v.artist.length >= 32)
+    .map(v => ({
+      id: v.id,
+      title: v.title || 'Untitled Video',
+      artist: 'User: ' + v.artist.substring(0, 8),
+      cover: v.cover || `https://image.mux.com/${v.video}/thumbnail.jpg`,
+      type: v.type,
+      status: v.published ? 'published' : 'draft',
+      category: 'Video',
+      sourceTable: 'recommended_content',
+      createdAt: v.createdAt
+    }));
+
+  // Combined, sorted newest first
+  return [...mappedChars, ...mappedVideos].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 };
 
 export const getSystemConfig = async (key) => {
