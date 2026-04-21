@@ -60,15 +60,21 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
     // 3. Build OSS object key and sign the PUT request (HMAC-SHA1)
     const objectKey = `uvera/characters/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
     const date = new Date().toUTCString();
-    const stringToSign = `PUT\n\n${contentType}\n${date}\nx-oss-security-token:${securityToken}\n/${bucketName}/${objectKey}`;
+    const stringToSign = ["PUT", "", contentType, date, "x-oss-security-token:" + securityToken, "/" + bucketName + "/" + objectKey].join("
+");
 
-    // HMAC-SHA1 signing using Web Crypto API
+    // HMAC-SHA1 signing using Web Crypto API (safe btoa for large tokens)
     const encoder = new TextEncoder();
     const keyData = encoder.encode(accessKeySecret);
     const cryptoKey = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
     const sigBytes = await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(stringToSign));
-    const signature = btoa(String.fromCharCode(...new Uint8Array(sigBytes)));
+    // Use Array.from to avoid stack overflow from spread on large ArrayBuffers
+    const signature = btoa(Array.from(new Uint8Array(sigBytes), b => String.fromCharCode(b)).join(''));
     const authorization = `OSS ${accessKeyId}:${signature}`;
+
+    console.log('[OSS] Uploading to:', objectKey);
+    console.log('[OSS] Date:', date);
+    console.log('[OSS] Authorization:', authorization.substring(0, 40) + '...');
 
     // 4. PUT to AliyunOSS via our worker proxy (avoids CORS)
     const putRes = await fetch(`/api/oss-put/${objectKey}`, {
