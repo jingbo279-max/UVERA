@@ -48,8 +48,8 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
     const stsRes = await fetch('/neodomain-api/agent/sts/oss/token', {
       method: 'GET',
       headers: {
-        'accessToken': accessToken,
         'accesstoken': accessToken,
+        'Authorization': accessToken,
       }
     });
     const stsData = await stsRes.json();
@@ -155,7 +155,7 @@ const getNeoAIAccessToken = async () => {
   if (error || !data?.value?.accessToken) {
     throw new Error('NeoAI Access Token is not configured. Please set it in Admin > System Settings.');
   }
-  return data.value.accessToken;
+  return data.value.accessToken.trim();
 };
 
 /**
