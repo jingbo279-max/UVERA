@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, Play } from '@phosphor-icons/react';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, Play, ArrowLineUp } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -142,6 +142,44 @@ function HeroCard({ item, isSmallScreen }) {
         </button>
       )}
     </section>
+  );
+}
+
+/* ─── UpgradePromoCard — 瀑布流内嵌的订阅升级 CTA ────────────────────────
+ * 出现条件：mobile + explore 视图（desktop 的入口在 NavigationBar 上）
+ * 位置：Hero 之下、chips 之下、masonry grid 之上（结构上已在 MasonryGrid
+ *       内部 — 因此"在瀑布流中"，但视觉上仍贴近顶部，用户进页即可见）
+ * 视觉：60px 高 pill，紫/靛 gradient，左 icon badge + 中标题/副标题 + 右 chevron
+ * 点击：调用 `onUpgrade?.()`（通常由父页传入 setActiveSection('subscription')）
+ * ─────────────────────────────────────────────────────────────────── */
+function UpgradePromoCard({ onUpgrade }) {
+  return (
+    <button
+      type="button"
+      onClick={onUpgrade}
+      className="w-full flex items-center gap-3 rounded-2xl cursor-pointer transition-transform duration-150 active:scale-[0.985]"
+      style={{
+        height: '60px',
+        padding: '0 16px',
+        background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.12) 100%)',
+        border: '1px solid rgba(99,102,241,0.22)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+      }}
+      aria-label="Upgrade plan"
+    >
+      <div
+        className="flex items-center justify-center flex-shrink-0 rounded-full"
+        style={{ width: '32px', height: '32px', background: 'rgba(99,102,241,0.2)' }}
+      >
+        <ArrowLineUp size={16} weight="bold" style={{ color: '#818cf8' }} />
+      </div>
+      <div style={{ flex: 1, textAlign: 'left' }}>
+        <div className="text-label" style={{ fontSize: '14px', fontWeight: 600 }}>Upgrade Plan</div>
+        <div className="text-label-secondary" style={{ fontSize: '12px', marginTop: '1px' }}>Unlock unlimited AI generation</div>
+      </div>
+      <span className="text-label-quaternary" style={{ fontSize: '18px', flexShrink: 0 }}>›</span>
+    </button>
   );
 }
 
@@ -483,6 +521,8 @@ export default function MasonryGrid({
   overDarkBg = false,  /* true when rendered below Hero (dark gradient bg regardless of theme) */
   onChain,             /* (item) => void — "然后呢？" chain/sequel CTA */
   hideSearch = false,  /* hide search pill from chips row (mobile: search lives in Header) */
+  showUpgradePromo = false, /* render UpgradePromoCard after chips (mobile explore only) */
+  onUpgrade,           /* () => void — click handler for UpgradePromoCard (navigate to subscription) */
 }) {
   const navigate = useNavigate();
 
@@ -529,6 +569,13 @@ export default function MasonryGrid({
           allItems={allItems}
           hideSearch={hideSearch}
         />
+      )}
+
+      {/* Upgrade Plan promo — mobile-only CTA inline with feed (结构上进了瀑布流) */}
+      {showUpgradePromo && (
+        <div className="pb-3">
+          <UpgradePromoCard onUpgrade={onUpgrade} />
+        </div>
       )}
 
       {/* Masonry grid — manual column distribution for guaranteed column count */}

@@ -863,35 +863,8 @@ function IndexPage() {
                   </div>
                 ) : (
                   <>
-                  {/* ── Mini Upgrade Hero — mobile Explore only ── */}
-                  {isSmallScreen && activeSection === 'explore' && (
-                    <div style={{ padding: '0 16px 12px' }}>
-                      <button
-                        onClick={() => setActiveSection('subscription')}
-                        className="w-full flex items-center gap-3 rounded-2xl cursor-pointer"
-                        style={{
-                          height: '60px',
-                          padding: '0 16px',
-                          background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.12) 100%)',
-                          border: '1px solid rgba(99,102,241,0.22)',
-                          backdropFilter: 'blur(12px)',
-                          WebkitBackdropFilter: 'blur(12px)',
-                        }}
-                      >
-                        <div
-                          className="flex items-center justify-center flex-shrink-0 rounded-full"
-                          style={{ width: '32px', height: '32px', background: 'rgba(99,102,241,0.2)' }}
-                        >
-                          <ArrowLineUp size={16} weight="bold" style={{ color: '#818cf8' }} />
-                        </div>
-                        <div style={{ flex: 1, textAlign: 'left' }}>
-                          <div className="text-label" style={{ fontSize: '14px', fontWeight: 600 }}>Upgrade Plan</div>
-                          <div className="text-label-secondary" style={{ fontSize: '12px', marginTop: '1px' }}>Unlock unlimited AI generation</div>
-                        </div>
-                        <span className="text-label-quaternary" style={{ fontSize: '18px', flexShrink: 0 }}>›</span>
-                      </button>
-                    </div>
-                  )}
+                  {/* Mobile Upgrade Plan CTA 已迁入 MasonryGrid 内嵌渲染
+                      （原来是 MasonryGrid 上方的独立 banner，现在作为瀑布流的一部分）— 2026-04-21 */}
 
                   <MasonryGrid
                     isSmallScreen={isSmallScreen}
@@ -918,6 +891,8 @@ function IndexPage() {
                     onSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
                     allItems={shuffledMediaItems}
                     hideSearch={isSmallScreen}
+                    showUpgradePromo={isSmallScreen && activeSection === 'explore'}
+                    onUpgrade={() => setActiveSection('subscription')}
                   />
                   </>
                 )}
