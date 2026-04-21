@@ -145,41 +145,92 @@ function HeroCard({ item, isSmallScreen }) {
   );
 }
 
-/* ─── UpgradePromoCard — 瀑布流内嵌的订阅升级 CTA ────────────────────────
+/* ─── UpgradePromoCard — 瀑布流内嵌的订阅升级 CTA（4:3 卡片形态）────────
  * 出现条件：mobile + explore 视图（desktop 的入口在 NavigationBar 上）
- * 位置：Hero 之下、chips 之下、masonry grid 之上（结构上已在 MasonryGrid
- *       内部 — 因此"在瀑布流中"，但视觉上仍贴近顶部，用户进页即可见）
- * 视觉：60px 高 pill，紫/靛 gradient，左 icon badge + 中标题/副标题 + 右 chevron
- * 点击：调用 `onUpgrade?.()`（通常由父页传入 setActiveSection('subscription')）
+ * 位置：masonry 第一张卡（gridItems[0] 注入），占据 col 0 顶端
+ * 形态：4:3 aspect，rounded / shadow / hover lift 与普通媒体卡片一致，
+ *       但无 artist / like / save 信息；内含 icon + 标题 + 副标题 + CTA btn
+ * 点击：整卡或 CTA btn 都调 `onUpgrade?.()`（父页传入 setActiveSection('subscription')）
  * ─────────────────────────────────────────────────────────────────── */
-function UpgradePromoCard({ onUpgrade }) {
+function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
   return (
-    <button
-      type="button"
+    <div
+      className="group cursor-pointer transition-all duration-300"
       onClick={onUpgrade}
-      className="w-full flex items-center gap-3 rounded-2xl cursor-pointer transition-transform duration-150 active:scale-[0.985]"
-      style={{
-        height: '60px',
-        padding: '0 16px',
-        background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.12) 100%)',
-        border: '1px solid rgba(99,102,241,0.22)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-      }}
+      role="button"
       aria-label="Upgrade plan"
     >
       <div
-        className="flex items-center justify-center flex-shrink-0 rounded-full"
-        style={{ width: '32px', height: '32px', background: 'rgba(99,102,241,0.2)' }}
+        className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
       >
-        <ArrowLineUp size={16} weight="bold" style={{ color: '#818cf8' }} />
+        {/* Media area — 4:3 aspect, gradient bg 代替 cover image */}
+        <div
+          className="relative overflow-hidden flex flex-col items-center justify-center text-center"
+          style={{
+            aspectRatio: '4/3',
+            padding: isSmallScreen ? '16px 14px' : '20px 18px',
+            background: 'linear-gradient(135deg, rgba(99,102,241,0.22) 0%, rgba(139,92,246,0.22) 55%, rgba(217,70,239,0.18) 100%)',
+          }}
+        >
+          {/* 背景径向光晕 — 提升视觉层次 */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: 'radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.18) 0%, transparent 55%)',
+            }}
+          />
+
+          {/* Icon badge */}
+          <div
+            className="relative flex items-center justify-center rounded-full flex-shrink-0"
+            style={{
+              width:  isSmallScreen ? '40px' : '48px',
+              height: isSmallScreen ? '40px' : '48px',
+              background: 'rgba(99,102,241,0.28)',
+              boxShadow: '0 4px 14px rgba(99,102,241,0.25)',
+              marginBottom: isSmallScreen ? '10px' : '12px',
+            }}
+          >
+            <ArrowLineUp size={isSmallScreen ? 20 : 24} weight="bold" style={{ color: '#a5b4fc' }} />
+          </div>
+
+          {/* Title */}
+          <div
+            className="relative text-label font-semibold leading-tight"
+            style={{ fontSize: isSmallScreen ? '14px' : '16px', letterSpacing: '-0.01em' }}
+          >
+            Upgrade Plan
+          </div>
+
+          {/* Subtitle */}
+          <div
+            className="relative text-label-secondary leading-snug mt-1"
+            style={{ fontSize: isSmallScreen ? '11px' : '12px', maxWidth: '20ch' }}
+          >
+            Unlock unlimited AI generation
+          </div>
+
+          {/* CTA button — mt-auto 让它贴卡片底部 */}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onUpgrade?.(); }}
+            className="relative inline-flex items-center gap-1 rounded-full font-semibold whitespace-nowrap transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] mt-auto"
+            style={{
+              marginTop: isSmallScreen ? '10px' : '12px',
+              padding: isSmallScreen ? '6px 12px' : '7px 14px',
+              fontSize: isSmallScreen ? '11px' : '12px',
+              color: '#fff',
+              background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+              boxShadow: '0 4px 12px rgba(99,102,241,0.35)',
+              border: '1px solid rgba(255,255,255,0.14)',
+            }}
+          >
+            Upgrade now
+            <span style={{ fontSize: '13px', lineHeight: 1 }}>→</span>
+          </button>
+        </div>
       </div>
-      <div style={{ flex: 1, textAlign: 'left' }}>
-        <div className="text-label" style={{ fontSize: '14px', fontWeight: 600 }}>Upgrade Plan</div>
-        <div className="text-label-secondary" style={{ fontSize: '12px', marginTop: '1px' }}>Unlock unlimited AI generation</div>
-      </div>
-      <span className="text-label-quaternary" style={{ fontSize: '18px', flexShrink: 0 }}>›</span>
-    </button>
+    </div>
   );
 }
 
@@ -543,9 +594,17 @@ export default function MasonryGrid({
    * 多条 pin_order=1 时取第一条（正常情况下 admin 会限制唯一性）。
    * ─────────────────────────────────────────────────────────────────── */
   const heroItem = filteredMediaItems.find(i => i.pinned === true && i.pinOrder === 1);
-  const gridItems = heroItem
+  const baseGridItems = heroItem
     ? filteredMediaItems.filter(i => i.id !== heroItem.id)
     : filteredMediaItems;
+
+  /* ── Upgrade promo 注入 — 作为 gridItems[0] 占据 col-0 顶端的瀑布流卡 ──
+   * 条件由父页控制 (showUpgradePromo prop)。合成一个 __isPromo 标记的 item，
+   * 底下渲染循环看到此标记就走 <UpgradePromoCard />，其他照常走媒体卡片。
+   * ─────────────────────────────────────────────────────────────────── */
+  const gridItems = showUpgradePromo
+    ? [{ id: '__upgrade_promo__', __isPromo: true }, ...baseGridItems]
+    : baseGridItems;
 
   return (
     <section className={`${isSmallScreen ? 'px-4 pt-6 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
@@ -571,14 +630,8 @@ export default function MasonryGrid({
         />
       )}
 
-      {/* Upgrade Plan promo — mobile-only CTA inline with feed (结构上进了瀑布流) */}
-      {showUpgradePromo && (
-        <div className="pb-3">
-          <UpgradePromoCard onUpgrade={onUpgrade} />
-        </div>
-      )}
-
-      {/* Masonry grid — manual column distribution for guaranteed column count */}
+      {/* Masonry grid — manual column distribution for guaranteed column count
+          （Upgrade Plan promo 若启用，会作为 gridItems[0] 注入 col-0 顶端） */}
       <div className={`flex gap-2 ${isSmallScreen ? '' : 'pt-2'}`}>
         {(() => {
           const colCount = isSmallScreen ? 2 : 5;
@@ -587,6 +640,9 @@ export default function MasonryGrid({
           return cols.map((col, colIdx) => (
             <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2">
               {col.map(({ item, index }) => (
+          item.__isPromo ? (
+            <UpgradePromoCard key={item.id} onUpgrade={onUpgrade} isSmallScreen={isSmallScreen} />
+          ) : (
           <div
             key={item.id}
             ref={el => { cardRefs.current[item.id] = el; }}
@@ -849,6 +905,7 @@ export default function MasonryGrid({
               </div>
             </div>
           </div>
+          )
               ))}
             </div>
           ));
