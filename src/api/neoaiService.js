@@ -44,7 +44,7 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
     const ext = contentType.split('/').pop().replace('jpeg', 'jpg');
 
     // 2. Get STS temporary credentials from story.neodomain.cn
-    const stsRes = await fetch('/neodomain-story-api/agent/sts/oss/token', {
+    const stsRes = await fetch('/neodomain-api/agent/sts/oss/token', {
       method: 'GET',
       headers: {
         'accessToken': accessToken,
