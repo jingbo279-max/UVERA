@@ -27,6 +27,78 @@ const sanitizeNeoUrl = (rawUrl) => {
 };
 
 /**
+ * Upload an image (by URL) to Neodomain's AliyunOSS (wlpaas bucket)
+ * using a temporary STS token obtained from story.neodomain.cn.
+ * Returns the public wlpaas.weilitech.cn URL, which Neodomain CAN access.
+ *
+ * Flow: get STS token → PUT file to OSS via worker proxy → return wlpaas URL
+ */
+const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
+  if (!imageUrl) return null;
+  try {
+    // 1. Fetch reference image blob from asset.uvera.ai (browser can reach Cloudflare)
+    const imgRes = await fetch(imageUrl);
+    if (!imgRes.ok) throw new Error(`Cannot fetch source image: ${imgRes.status}`);
+    const blob = await imgRes.blob();
+    const contentType = blob.type || 'image/jpeg';
+    const ext = contentType.split('/').pop().replace('jpeg', 'jpg');
+
+    // 2. Get STS temporary credentials from story.neodomain.cn
+    const stsRes = await fetch('/neodomain-story-api/agent/sts/oss/token', {
+      method: 'GET',
+      headers: {
+        'accessToken': accessToken,
+        'accesstoken': accessToken,
+      }
+    });
+    const stsData = await stsRes.json();
+    if (!stsData.success || !stsData.data) {
+      throw new Error('Failed to get OSS STS token: ' + (stsData.errMessage || 'unknown'));
+    }
+    const { accessKeyId, accessKeySecret, securityToken, bucketName } = stsData.data;
+
+    // 3. Build OSS object key and sign the PUT request (HMAC-SHA1)
+    const objectKey = `uvera/characters/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    const date = new Date().toUTCString();
+    const stringToSign = `PUT\n\n${contentType}\n${date}\nx-oss-security-token:${securityToken}\n/${bucketName}/${objectKey}`;
+
+    // HMAC-SHA1 signing using Web Crypto API
+    const encoder = new TextEncoder();
+    const keyData = encoder.encode(accessKeySecret);
+    const cryptoKey = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+    const sigBytes = await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(stringToSign));
+    const signature = btoa(String.fromCharCode(...new Uint8Array(sigBytes)));
+    const authorization = `OSS ${accessKeyId}:${signature}`;
+
+    // 4. PUT to AliyunOSS via our worker proxy (avoids CORS)
+    const putRes = await fetch(`/api/oss-put/${objectKey}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': contentType,
+        'Date': date,
+        'Authorization': authorization,
+        'x-oss-security-token': securityToken,
+      },
+      body: blob
+    });
+
+    if (putRes.status !== 200) {
+      const errText = await putRes.text();
+      throw new Error(`OSS PUT failed: ${putRes.status} ${errText}`);
+    }
+
+    // 5. Return the public wlpaas URL — accessible from Neodomain's China servers
+    const publicUrl = `https://wlpaas.weilitech.cn/${objectKey}`;
+    console.log('[uploadImageToNeodomainOSS] ✅ Uploaded to OSS:', publicUrl);
+    return publicUrl;
+
+  } catch (err) {
+    console.warn('[uploadImageToNeodomainOSS] Failed, will skip reference image:', err.message);
+    return null;
+  }
+};
+
+/**
  * Downloads an image from any URL (e.g. Neodomain's wlpaas server)
  * and re-uploads it to our R2 bucket, returning the asset.uvera.ai URL.
  * This ensures ALL generated images are permanently stored on our CDN.
@@ -201,8 +273,15 @@ export const generateConceptDesign = async (payload) => {
     "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
   ].join(" ");
   
-  // 1. Submit task — sanitize source image URL
-  const safeImageUrl = sanitizeNeoUrl(payload.sourceImageUrl) || undefined;
+  // Upload reference image to Neodomain's OSS (wlpaas.weilitech.cn) so their
+  // China servers can access it. asset.uvera.ai (Cloudflare R2) is inaccessible from China.
+  let ossImageUrl = null;
+  if (payload.sourceImageUrl) {
+    const safeUrl = sanitizeNeoUrl(payload.sourceImageUrl);
+    console.log('[generateConceptDesign] Uploading reference image to Neodomain OSS...');
+    ossImageUrl = await uploadImageToNeodomainOSS(safeUrl, token);
+    console.log('[generateConceptDesign] OSS URL:', ossImageUrl || '(failed, proceeding without reference)');
+  }
 
   const payloadBody = {
     prompt: prompt,
@@ -212,10 +291,10 @@ export const generateConceptDesign = async (payload) => {
     size: "2K",
     numImages: "1",
     syncMode: false,
-    imageUrls: safeImageUrl ? [safeImageUrl] : undefined
+    imageUrls: ossImageUrl ? [ossImageUrl] : undefined
   };
 
-  console.log("🚀 [Neodomain] Submitting Image Generation Task. Payload:", payloadBody);
+  console.log("🚀 [Neodomain] Submitting concept image task. Has OSS reference:", !!ossImageUrl, ossImageUrl || '');
 
   // 1. Submit task
   const submitRes = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
