@@ -134,6 +134,40 @@
 
 ---
 
+## D-006 · Upgrade Promo 卡接入 admin 后台管理
+
+**记录日期**：2026-04-21
+**当前状态**：`UpgradePromoCard`（`src/components/MasonryGrid.jsx` L148-272）hardcoded — title/subtitle/CTA 文案、视觉、出现条件（`isSmallScreen && activeSection === 'explore'`）、点击目标（`setActiveSection('subscription')`）全部写死。mobile explore 首页 `gridItems[0]` 置顶生效。
+**触发条件**（任一满足）：
+- [ ] 运营要求 A/B 测试不同 Upgrade 文案
+- [ ] 需要按订阅层级（Free/Plus/Pro）条件化展示 Promo
+- [ ] 需要 Promo 定时上下线（例如活动期）
+- [ ] D-004 feed 字段全部稳定 ≥ 2 周无回归，且运营确认希望直接建 promo 卡
+
+**推荐路径（路径 A — 零 schema 变动）**：
+1. admin 后台新建一条 `recommended_content` 记录：
+   - `tags = ['#upgrade-promo']`（业务标记）
+   - `cta_label = 'Upgrade'` / `cta_url = '/subscription'` / `cta_target = '_self'`
+   - `pinned = true` / `pin_order = 0`
+   - `title = 'Upgrade Plan'` / `artist` 留空或存 subtitle
+   - `media_kind = 'Image'`（兜底，因 Promo 无 enum 值，避免加新 enum）
+2. 前端 `MasonryGrid.jsx` 渲染循环加识别分支：
+   ```js
+   if (item.tags?.includes('#upgrade-promo')) {
+     return <UpgradePromoCard ... title={item.title} subtitle={item.artist} cta={item.ctaLabel} onUpgrade={() => navigate(item.ctaUrl)} />
+   }
+   ```
+3. `UpgradePromoCard` props 从 `onUpgrade/isSmallScreen` 扩展到 `title/subtitle/ctaLabel/ctaUrl`，视觉保持不变
+4. 移除 `index.jsx` 中 `showUpgradePromo` prop 和 `gridItems[0]` 硬编码注入逻辑
+5. 预计 ~2h 工时（含 admin 建卡验证 + mobile 回归）
+
+**拒绝路径 B**（独立 `promo_cards` 表）原因：改动后端 schema + 新 RLS + 新 CRUD 面板，跨越边界，本期不值得。
+
+**相关讨论**：2026-04-21 "目前能用挂起来" 共识
+**相关文件**：`src/components/MasonryGrid.jsx` L148 / `index.jsx` L894
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
