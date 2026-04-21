@@ -27,7 +27,9 @@ import { getMainPaddingLeft } from '../hooks/useSidebarState';
  */
 
 const SNAP_EASING = 'transform 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
-const V_THRESHOLD_RATIO = 0.28; // 28% of screen height to trigger snap
+const V_THRESHOLD_RATIO = 0.18; // 18% of screen height to trigger snap（对标 TikTok，原 0.28 偏粘）
+const V_FLICK_VELOCITY  = 0.5;  // px/ms，≥ 此速度的 flick 即使距离短也翻页（2026-04-21 加入）
+const V_FLICK_MIN_DRIFT = 20;   // flick 路径最少位移（px），防止 jitter 误判
 const H_THRESHOLD       = 60;   // px horizontal to trigger author profile
 const AXIS_LOCK_PX      = 12;   // px of movement before axis is locked
 const RUBBER_COEFF      = 0.18; // resistance coefficient at boundaries
@@ -232,8 +234,17 @@ export default function SparkMode({
 
     if (axis === 'v') {
       const delta = trackY - dragStartTrack.current;
+      /* Flick 速度判定：总位移 / 总时长 ≥ V_FLICK_VELOCITY → 快滑，与 iOS scroll 体感一致
+       * 两种 commit 条件任一命中就翻页：
+       *   (a) 位移 ≥ 18% 屏高（慢拖但走得远）
+       *   (b) flick velocity ≥ 0.5 px/ms 且位移 ≥ 20px（快甩） */
+      const velocity = duration > 0 ? Math.abs(delta) / duration : 0;
+      const isFlick  = velocity >= V_FLICK_VELOCITY && Math.abs(delta) >= V_FLICK_MIN_DRIFT;
 
-      if (delta < -(SH * V_THRESHOLD_RATIO) && canNext) {
+      const commitNext = (delta < -(SH * V_THRESHOLD_RATIO) || (isFlick && delta < 0)) && canNext;
+      const commitPrev = (delta >   SH * V_THRESHOLD_RATIO  || (isFlick && delta > 0)) && canPrev;
+
+      if (commitNext) {
         /* ─ Snap to NEXT ─ */
         isSnapping.current = true;
         setTrackTrans(SNAP_EASING);
@@ -245,7 +256,7 @@ export default function SparkMode({
           isSnapping.current = false;
         }, 330);
 
-      } else if (delta > SH * V_THRESHOLD_RATIO && canPrev) {
+      } else if (commitPrev) {
         /* ─ Snap to PREV ─ */
         isSnapping.current = true;
         setTrackTrans(SNAP_EASING);
