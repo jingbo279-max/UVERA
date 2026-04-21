@@ -239,7 +239,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         prompt: generatedScript.videoPrompt || generatedScript.summary,
         characterImageUrl: finalConceptUrl,
         duration: generatedScript.totalDuration || 5,
-        model: 'neo-video-2-0'
+        model: 'neo-video-2-0-fast'
       });
 
       // Poll Task Status
