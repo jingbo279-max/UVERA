@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, Play, ArrowLineUp } from '@phosphor-icons/react';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, Play, RocketLaunch } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -149,10 +149,20 @@ function HeroCard({ item, isSmallScreen }) {
  * 出现条件：mobile + explore 视图（desktop 的入口在 NavigationBar 上）
  * 位置：masonry 第一张卡（gridItems[0] 注入），占据 col 0 顶端
  * 形态：4:3 aspect，rounded / shadow / hover lift 与普通媒体卡片一致，
- *       但无 artist / like / save 信息；内含 icon + 标题 + 副标题 + CTA btn
+ *       但无 artist / like / save；采用 brand-moment 视觉（cosmic 暗底 +
+ *       放射性 light rays + Crimson Pro italic 副标 + 大字 display 主标题）
+ * 设计依据：
+ *   - Leon 提供的参考设计稿（dark cosmic + glowing light rays）
+ *   - 与桌面端 NavigationBar Upgrade CTA 共用 `.upgrade-glow` rainbow 动画
+ *     （`src/design-system/tokens/animations.css` L24-62）
+ *   - RocketLaunch 图标与 NavigationBar 保持一致（ArrowLineUp 会被误读为
+ *     "回到顶部"，语义错误）
+ *   - Title/Subtitle 使用 Crimson Pro（项目 display 字体约定，与 Hero /
+ *     SubscriptionPage / SettingsPage 一致）
  * 点击：整卡或 CTA btn 都调 `onUpgrade?.()`（父页传入 setActiveSection('subscription')）
  * ─────────────────────────────────────────────────────────────────── */
 function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
+  const SERIF = "'Crimson Pro', 'Georgia', serif";
   return (
     <div
       className="group cursor-pointer transition-all duration-300"
@@ -163,70 +173,97 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
       <div
         className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
       >
-        {/* Media area — 4:3 aspect, gradient bg 代替 cover image */}
+        {/* Cosmic 4:3 stage — 暗底 + 放射性光线 + 中心光晕 */}
         <div
           className="relative overflow-hidden flex flex-col items-center justify-center text-center"
           style={{
             aspectRatio: '4/3',
             padding: isSmallScreen ? '16px 14px' : '20px 18px',
-            background: 'linear-gradient(135deg, rgba(99,102,241,0.22) 0%, rgba(139,92,246,0.22) 55%, rgba(217,70,239,0.18) 100%)',
+            background: 'radial-gradient(ellipse 120% 90% at 50% 55%, #2a1f4a 0%, #140c28 55%, #07050f 100%)',
           }}
         >
-          {/* 背景径向光晕 — 提升视觉层次 */}
+          {/* Layer 1 — conic light rays 从标题中心向外放射 */}
           <div
-            className="absolute inset-0 pointer-events-none"
+            className="absolute pointer-events-none"
             style={{
-              background: 'radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.18) 0%, transparent 55%)',
+              top: '50%',
+              left: '50%',
+              width: '160%',
+              height: '160%',
+              transform: 'translate(-50%, -50%)',
+              background: 'conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(255,255,255,0.16) 8deg, transparent 16deg, transparent 40deg, rgba(255,255,255,0.10) 48deg, transparent 56deg, transparent 90deg, rgba(255,255,255,0.14) 98deg, transparent 106deg, transparent 140deg, rgba(255,255,255,0.08) 148deg, transparent 156deg, transparent 200deg, rgba(255,255,255,0.12) 208deg, transparent 216deg, transparent 260deg, rgba(255,255,255,0.09) 268deg, transparent 276deg, transparent 320deg, rgba(255,255,255,0.14) 328deg, transparent 336deg)',
+              filter: 'blur(8px)',
+              opacity: 0.65,
+              mixBlendMode: 'screen',
             }}
           />
 
-          {/* Icon badge */}
+          {/* Layer 2 — 中央白色光球（hero spotlight） */}
           <div
-            className="relative flex items-center justify-center rounded-full flex-shrink-0"
+            className="absolute inset-0 pointer-events-none"
             style={{
-              width:  isSmallScreen ? '40px' : '48px',
-              height: isSmallScreen ? '40px' : '48px',
-              background: 'rgba(99,102,241,0.28)',
-              boxShadow: '0 4px 14px rgba(99,102,241,0.25)',
-              marginBottom: isSmallScreen ? '10px' : '12px',
+              background: 'radial-gradient(circle at 50% 50%, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.12) 18%, transparent 42%)',
+              mixBlendMode: 'screen',
             }}
-          >
-            <ArrowLineUp size={isSmallScreen ? 20 : 24} weight="bold" style={{ color: '#a5b4fc' }} />
-          </div>
+          />
 
-          {/* Title */}
+          {/* Layer 3 — 顶部冷色渐变加深氛围 */}
           <div
-            className="relative text-label font-semibold leading-tight"
-            style={{ fontSize: isSmallScreen ? '14px' : '16px', letterSpacing: '-0.01em' }}
-          >
-            Upgrade Plan
-          </div>
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: 'linear-gradient(180deg, rgba(99,102,241,0.18) 0%, transparent 40%, rgba(139,92,246,0.12) 100%)',
+            }}
+          />
 
-          {/* Subtitle */}
+          {/* Subtitle — Crimson Pro italic（参考稿位于标题上方） */}
           <div
-            className="relative text-label-secondary leading-snug mt-1"
-            style={{ fontSize: isSmallScreen ? '11px' : '12px', maxWidth: '20ch' }}
+            className="relative leading-snug"
+            style={{
+              fontFamily: SERIF,
+              fontStyle: 'italic',
+              fontWeight: 400,
+              fontSize: isSmallScreen ? '12px' : '14px',
+              color: 'rgba(255,255,255,0.78)',
+              letterSpacing: '0.01em',
+              marginBottom: isSmallScreen ? '6px' : '8px',
+            }}
           >
             Unlock unlimited AI generation
           </div>
 
-          {/* CTA button — mt-auto 让它贴卡片底部 */}
+          {/* Title — 大字 display，Crimson Pro，发光效果 */}
+          <div
+            className="relative font-semibold leading-none"
+            style={{
+              fontFamily: SERIF,
+              fontWeight: 600,
+              fontSize: isSmallScreen ? '30px' : '40px',
+              color: '#ffffff',
+              letterSpacing: '-0.02em',
+              textShadow: '0 0 12px rgba(255,255,255,0.55), 0 0 28px rgba(167,139,250,0.45), 0 0 48px rgba(99,102,241,0.35)',
+            }}
+          >
+            Upgrade Plan
+          </div>
+
+          {/* CTA — 带 .upgrade-glow rainbow 动画，与桌面 NavigationBar 统一 */}
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onUpgrade?.(); }}
-            className="relative inline-flex items-center gap-1 rounded-full font-semibold whitespace-nowrap transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] mt-auto"
+            className="upgrade-glow relative inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]"
             style={{
-              marginTop: isSmallScreen ? '10px' : '12px',
-              padding: isSmallScreen ? '6px 12px' : '7px 14px',
-              fontSize: isSmallScreen ? '11px' : '12px',
-              color: '#fff',
-              background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-              boxShadow: '0 4px 12px rgba(99,102,241,0.35)',
-              border: '1px solid rgba(255,255,255,0.14)',
+              marginTop: isSmallScreen ? '12px' : '16px',
+              padding: isSmallScreen ? '7px 14px' : '8px 16px',
+              fontSize: isSmallScreen ? '12px' : '13px',
+              color: '#ffffff',
+              background: 'rgba(255,255,255,0.10)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: '1px solid rgba(255,255,255,0.22)',
             }}
           >
-            Upgrade now
-            <span style={{ fontSize: '13px', lineHeight: 1 }}>→</span>
+            <RocketLaunch size={isSmallScreen ? 14 : 16} weight="fill" style={{ color: '#ffffff' }} />
+            <span style={{ letterSpacing: '0.02em' }}>Upgrade</span>
           </button>
         </div>
       </div>
