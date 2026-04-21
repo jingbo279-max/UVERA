@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 
 import { STYLES } from '../data/styles';
@@ -92,6 +92,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
   }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl]);
+
+  // Global restart
+  const handleRestartWorkflow = () => {
+    if (!window.confirm("确定要取消并重新开始新的创作吗？当前进度将丢失。")) return;
+    localStorage.removeItem('uvera_story_draft');
+    setStep(0);
+    setSelectedCharacterId('');
+    setTranscript('');
+    setVideoType('trailer');
+    setSelectedStyle('');
+    setSelectedStyleName('');
+    setGeneratedScript(null);
+    setRenderProgress(0);
+    setFinalConceptUrl(null);
+    setFinalVideoUrl(null);
+  };
 
   // Fetch Characters on Mount
   useEffect(() => {
@@ -265,6 +281,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               <div key={s} className={`h-1.5 w-6 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
             ))}
           </div>
+          {step > 0 && renderProgress !== 4 && (
+            <button onClick={handleRestartWorkflow} className="p-2 -mr-2 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors ml-4" title="取消并重新开始">
+              <X size={20} />
+            </button>
+          )}
         </div>
 
         {/* ── STEP 0: SELECT CHARACTER ── */}
@@ -522,6 +543,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <button onClick={() => setStep(2)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition">
                     重新调整
                   </button>
+                  <button onClick={handleNextToScript} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition flex items-center gap-2">
+                    <ArrowsClockwise size={18} /> 重新生成剧本
+                  </button>
                   <button
                     onClick={handleNextToRender}
                     className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 transition"
@@ -568,6 +592,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    
                    <button onClick={handleGenerateVideo} className="px-8 py-3.5 mt-2 bg-label text-background rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition">
                      确认图片，合成视频 <VideoCamera size={18} />
+                   </button>
+                   <button onClick={handleNextToRender} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
+                     <ArrowsClockwise size={18} /> 不太满意，重新生成角色设定图
                    </button>
                 </div>
               )}
