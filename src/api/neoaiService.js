@@ -45,7 +45,16 @@ export const uploadToSecureOSS = async (file) => {
 
   const { url } = await res.json();
   let finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
-  return finalUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai').replace('http://', 'https://');
+  try {
+    const parsed = new URL(finalUrl);
+    if (parsed.hostname.includes('wlpaas.weilitech.cn')) {
+      parsed.hostname = 'asset.uvera.ai';
+      parsed.protocol = 'https:';
+    }
+    return parsed.toString();
+  } catch(e) {
+    return finalUrl;
+  }
 };
 
 /**
@@ -144,9 +153,20 @@ export const generateConceptDesign = async (payload) => {
   ].join(" ");
   
   // 1. Submit task
-  const safeImageUrl = payload.sourceImageUrl 
-    ? payload.sourceImageUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai').replace('http://', 'https://') 
-    : undefined;
+  let safeImageUrl = payload.sourceImageUrl;
+  if (safeImageUrl) {
+    try {
+       const u = new URL(safeImageUrl);
+       if (u.hostname.includes('wlpaas.weilitech.cn')) {
+         u.hostname = 'asset.uvera.ai';
+         u.protocol = 'https:';
+       }
+       safeImageUrl = u.toString();
+    } catch(e) {
+       // fallback for invalid url strings
+       safeImageUrl = safeImageUrl.replace(/wlpaas\.weilitech\.cn/gi, 'asset.uvera.ai').replace(/http:\/\//gi, 'https://');
+    }
+  }
 
   const payloadBody = {
     prompt: prompt,
