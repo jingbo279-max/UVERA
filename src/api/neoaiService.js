@@ -44,12 +44,11 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
     const contentType = blob.type || 'image/jpeg';
     const ext = contentType.split('/').pop().replace('jpeg', 'jpg');
 
-    // 2. Get STS temporary credentials from story.neodomain.cn
-    const stsRes = await fetch('/neodomain-api/agent/sts/oss/token', {
+    // 2. Get STS temporary credentials via our dedicated clean proxy to bypass any browser WAF traps
+    const stsRes = await fetch('/api/neo-oss-sts', {
       method: 'GET',
       headers: {
-        'accesstoken': accessToken,
-        'Authorization': accessToken,
+        'Authorization': accessToken
       }
     });
     const stsData = await stsRes.json();
