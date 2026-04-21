@@ -1,4 +1,5 @@
 import { supabaseAnonKey, supabase } from './supabaseClient';
+import { STYLES } from '../data/styles';
 
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
@@ -106,9 +107,40 @@ export const generateNeoAIScript = async (payload) => {
  */
 export const generateConceptDesign = async (payload) => {
   const token = await getNeoAIAccessToken();
-  const prompt = `A highly detailed concept design for a cinematic character based on: ${payload.summary || "beautiful cinematic portrait, masterpiece"}. 
-  Visual Style: ${payload.styleName || "cinematic"}. 
-  Ensure it captures the essence of the source character while matching the requested art direction.`;
+  
+  const moodExpressionMap = {
+    '温馨': 'gentle smile, soft warm eyes, relaxed brow',
+    '热血': 'fierce determined gaze, clenched jaw, intense piercing eyes',
+    '奇幻': 'wide curious eyes, slightly parted lips, sense of wonder',
+    '治愈': 'serene peaceful expression, closed-eye gentle smile',
+    '悬疑': 'narrowed suspicious eyes, tense brow, stoic guarded expression',
+    '浪漫': 'dreamy half-lidded eyes, subtle warm smile, soft gaze',
+    'default': 'contemplative pensive expression, detailed pupils, clear emotional depth'
+  };
+
+  const styleObj = STYLES.find(s => s.id === payload.styleId);
+  const styleDesc = styleObj ? styleObj.prompt : `${payload.styleName || "cinematic"} style`;
+  const costumeDesc = styleObj ? styleObj.clothing : "story-appropriate costume";
+  const summary = payload.summary || "A character embarking on a mysterious journey";
+  const mood = payload.mood || 'mysterious and enchanting';
+  const mappedExpression = moodExpressionMap[mood] || moodExpressionMap['default'];
+  
+  let identitySection = `Original character design. Costume: ${costumeDesc}.`;
+  if (payload.sourceImageUrl) {
+    identitySection = `CRITICAL: Reference photo provided. Precisely preserve face shape, features, skin tone, hairstyle, body type. Adapt clothing to: ${costumeDesc}. Character must be IMMEDIATELY RECOGNIZABLE as the same person.`;
+  }
+
+  const prompt = [
+    "Professional CHARACTER MODEL SHEET (character turnaround + face close-up).",
+    `Art style: ${styleDesc}.`,
+    `Story: ${summary}.`,
+    `Mood: ${mood}.`,
+    identitySection,
+    `Expression: ${mappedExpression}.`,
+    "Layout: clean background with faint grid, LEFT 60% full-body three-view turnaround (front, 3/4 side, back), RIGHT 40% large facial close-up.",
+    "Quality: masterpiece, 8k, highly detailed, production-ready.",
+    "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
+  ].join(" ");
   
   // 1. Submit task
   const submitRes = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
@@ -120,12 +152,13 @@ export const generateConceptDesign = async (payload) => {
     },
     body: JSON.stringify({
       prompt: prompt,
+      negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
       modelName: "gemini-3.1-flash-image-preview",
       aspectRatio: "16:9",
       size: "2K",
       numImages: "1",
       syncMode: false,
-      imageUrls: []
+      imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
     })
   });
   

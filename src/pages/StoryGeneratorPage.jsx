@@ -6,17 +6,7 @@ import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 
-const STYLES = [
-  { id: 'cinematic-photorealistic', name: 'Cinematic Realism', category: '写实/电影感', color: 'from-blue-500/20 to-indigo-500/20', border: 'border-blue-500/30' },
-  { id: 'wes-anderson', name: 'Wes Anderson', category: '写实/电影感', color: 'from-orange-500/20 to-yellow-500/20', border: 'border-orange-500/30' },
-  { id: 'anime', name: 'Anime / Cell', category: '动画/插画', color: 'from-pink-500/20 to-rose-500/20', border: 'border-pink-500/30' },
-  { id: 'cyberpunk', name: 'Cyberpunk Neon', category: '数字艺术', color: 'from-purple-500/20 to-fuchsia-500/20', border: 'border-purple-500/30' },
-  { id: 'chinese-ink', name: '水墨丹青', category: '中国传统工艺', color: 'from-slate-500/20 to-gray-500/20', border: 'border-slate-500/30' },
-  { id: 'ghibli', name: 'Studio Ghibli', category: '动画/插画', color: 'from-green-500/20 to-emerald-500/20', border: 'border-green-500/30' },
-  { id: 'claymation', name: 'Claymation (定格粘土)', category: '动画/定格', color: 'from-amber-500/20 to-orange-500/20', border: 'border-amber-500/30' },
-  { id: 'vintage-film', name: 'Vintage 16mm Film', category: '写实/复古电影', color: 'from-yellow-900/20 to-amber-900/20', border: 'border-yellow-900/30' },
-  { id: 'watercolor', name: 'Watercolor Art (水彩画)', category: '插画/手绘', color: 'from-teal-500/20 to-cyan-500/20', border: 'border-teal-500/30' },
-];
+import { STYLES } from '../data/styles';
 
 const VIDEO_TYPES = [
   { id: 'trailer', name: 'Trailer (电影预告片)' },
@@ -48,6 +38,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [videoType, setVideoType] = useState('trailer');
   const [selectedStyle, setSelectedStyle] = useState('');
   const [styleName, setSelectedStyleName] = useState('');
+  const [stylePage, setStylePage] = useState(0); // Pagination for styles
   
   // Script state
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
@@ -146,6 +137,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const result = await generateNeoAIScript({
         style: selectedStyle,
         styleName,
+        stylePrompt: STYLES.find(s => s.id === selectedStyle)?.prompt, // Target the specific detailed prompt
         transcript,
         videoType,
         hasPhoto: true, 
@@ -171,6 +163,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
         styleName,
+        mood: generatedScript.mood,
         summary: generatedScript.summary,
         characterId: selectedCharacterId,
         sourceImageUrl: activeChar?.photo_url
@@ -419,7 +412,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <p className="text-sm text-label-secondary mb-8">我们将以此风格为您生成角色概念图及最终成片。(部分写实风格将触发真人合规审核)</p>
             
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {STYLES.map(style => (
+              {STYLES.slice(stylePage * 9, (stylePage + 1) * 9).map(style => (
                 <button
                   key={style.id}
                   onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
@@ -436,6 +429,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </button>
               ))}
             </div>
+
+            {/* Pagination Controls */}
+            {STYLES.length > 9 && (
+              <div className="mt-8 flex items-center justify-center gap-4">
+                <button 
+                  onClick={() => setStylePage(p => Math.max(0, p - 1))}
+                  disabled={stylePage === 0}
+                  className="p-2 rounded-full hover:bg-background-secondary disabled:opacity-30 disabled:hover:bg-transparent transition"
+                >
+                  <ArrowLeft size={20} />
+                </button>
+                <div className="flex gap-2">
+                  {Array.from({ length: Math.ceil(STYLES.length / 9) }).map((_, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setStylePage(idx)}
+                      className={`w-2 h-2 rounded-full transition-colors ${stylePage === idx ? 'bg-accent w-6' : 'bg-background-tertiary hover:bg-background-secondary'}`}
+                    />
+                  ))}
+                </div>
+                <button 
+                  onClick={() => setStylePage(p => Math.min(Math.ceil(STYLES.length / 9) - 1, p + 1))}
+                  disabled={stylePage >= Math.ceil(STYLES.length / 9) - 1}
+                  className="p-2 rounded-full hover:bg-background-secondary disabled:opacity-30 disabled:hover:bg-transparent transition"
+                >
+                  <ArrowRight size={20} />
+                </button>
+              </div>
+            )}
 
             <div className="mt-10 flex justify-end flex-wrap gap-4">
               <button
