@@ -1,29 +1,28 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Spark 模式专用视频样式
    ───────────────────────────────────────────────────────────────────────────
-   根因（2026-04-21 Leon iOS 真机反馈）：
-     Spark 里出现"两张图半重叠 + 中间黑带"—— 反复出现、无交互也会发生、
-     作为 Hero 用的视频不会发生。
+   两个根因（2026-04-21 Leon iOS 真机反馈 + "Hero 视频不触发" 线索）：
 
-   分析：
-     (1) `@cloudflare/stream-react` 的 <Stream responsive={true}>（默认）会给
-         iframe 外层 Container <div> 加 `padding-top: videoH/videoW * 100%`
-         来锁定 AR，Container 本身在 Spark slot (9:16) 里只占顶部一段（16:9
-         视频 → 56.25% 宽度高），底部露出 <img> poster。视觉 = 两张图 + 中间
-         video 区。HeroCard 因为容器就是 16:9，刚好填满，所以感知不到 bug。
-     (2) HeroCard 直接用 native <video src={item.video}> 硬编码 muted，
-         autoplay 稳过 iOS，video 播放帧由 object-fit: cover 接管。SparkMode
-         走 <Stream> 又加了 isMuted 默认 false，autoplay 失败 → 卡 poster 状态。
+   (1) `@cloudflare/stream-react` 的 <Stream responsive={true}>（默认）会给
+       iframe 外层 Container <div> 注入 `padding-top: videoH/videoW*100%`
+       来锁定 AR。Container 在 Spark slot (9:16) 里只占顶部一段（16:9 视频
+       → 56.25% 宽度高），底部露出 <img> poster 形成"两张图 + 中间 gap"。
+       HeroCard 绕开 Stream 直接用 native <video>，所以无此 bug。
+
+   (2) CF Stream iframe 内部播放器抛 "An unknown error occurred" 时，iOS
+       会把 touch 吞给 iframe，外层 Spark 的 onTouchStart 收不到 → swipe
+       手势挂死、无法切换下一条内容。
 
    本文件职责：
-     只解 (1) 的 iframe 填 slot 问题。`<Stream responsive={false}>` 时：
-       - Container <div> 无任何内联 style，只剩 className（本类的 target）
-       - iframe 也没有 responsiveIframeStyles（需由本类兜底填充）
-     (2) 的 native video 问题在 SparkMode.jsx 里改（muted + 去 poster）。
+     - `padding-top: 0 !important` 覆盖 Stream Container 的 inline AR hack
+     - iframe 100% × 100% !important，强制填满 slot
+     - `pointer-events: none` 让 touch 穿透到外层 Spark 容器，无论 iframe 内
+       发生什么都保持 swipe/tap 可用（controls=false 已禁用 CF player UI，
+       用户本就不需要在 iframe 内操作）
 
-   CF Stream 内置 letterboxColor（默认黑）— 这层是 CF player 内部渲染的黑边，
-   我们在外层 CSS 无法消除。对 9:16 容器放 16:9 视频，播放区会出现上下黑边，
-   但这是"单一视频 + 对称黑边"的可接受视觉，不再是"两张图 + 中间 gap"的 bug。
+   CF Stream 内部对 9:16 框放 16:9 视频会自己 letterbox（上下黑边），这是
+   CF player 渲染，外层 CSS 无法消除，但这是"单个视频 + 对称黑边"的可接受
+   视觉，不再是"两张图 + gap"的 bug。
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .spark-stream-fill {
@@ -31,7 +30,7 @@
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  /* 覆盖 <Stream responsive=true> 时 Container 的 padding-top 残留 */
+  /* 覆盖 <Stream responsive=true> 时 Container 的 padding-top AR hack */
   padding-top: 0 !important;
 }
 
@@ -43,4 +42,7 @@
   height: 100% !important;
   border: 0 !important;
   display: block !important;
+  /* 让 touch/click 穿透到外层 Spark 手势区，防止 CF player 内部 error
+   * 弹窗或加载 overlay 吞掉 swipe 手势导致用户卡死 */
+  pointer-events: none !important;
 }

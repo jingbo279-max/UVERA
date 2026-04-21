@@ -396,14 +396,16 @@ export default function SparkMode({
                       const isCF = slotItem.video.includes('videodelivery.net');
                       const cfUid = isCF ? slotItem.video.split('/').pop() : null;
                       if (isCF) {
-                        /* CF Stream: <Stream responsive={true}>（默认）会给外层
-                         * Container div 注入 `padding-top: videoH/videoW*100%`
-                         * 锁定 AR，在 9:16 slot 里只占顶部一段 → 底部露出
-                         * <img> poster → "两张图 + 中间黑带"。
-                         * 解法：responsive=false 让 Container/iframe 无 style，
-                         * className 经 spark.css 强制铺满 slot。CF player 内部
-                         * 对 16:9 视频在 9:16 框里会自己 letterbox（对称黑边），
-                         * 这是"单个视频+黑边"的可接受视觉，不再是 bug。 */
+                        /* CF Stream：保留 responsive=true 默认（避免 SDK 内部
+                         * 预期被破坏），靠 spark.css `.spark-stream-fill` 用
+                         * !important 覆盖 Container inline padding-top 的 AR hack
+                         * 和 iframe 的宽高，强制铺满 slot。
+                         *
+                         * 关键：iframe 加 pointer-events:none（见 spark.css），
+                         * 否则 CF player 抛 "An unknown error occurred" 的时候
+                         * iframe 会吞掉 touch，外层 swipe 手势挂死。我们也不
+                         * 需要用户在 iframe 里操作（controls=false），把事件
+                         * 全部让给外层。 */
                         return (
                           <Stream
                             streamRef={mobileVideoRef}
@@ -415,22 +417,15 @@ export default function SparkMode({
                             autoplay={isPlaying}
                             loop
                             muted={isMuted}
-                            responsive={false}
                             className="spark-stream-fill"
                           />
                         );
                       }
-                      /* Native <video>: 之前同时设 poster 和 sibling <img> 双份
-                       * cover — iOS Safari 在 autoplay 被挡（isMuted=false 默认）
-                       * 时会把 <video> 的 poster 属性按 intrinsic AR 渲染（无视
-                       * object-fit: cover），叠在已有 <img> 之上 → "两张图半重叠"。
-                       * 解法：
-                       *   a) 去掉 poster 属性，让 <img> sibling 独自承担 fallback
-                       *   b) 用 min-w/h 100% + 居中 transform 的 pre-object-fit
-                       *      经典 cover CSS，iOS 上比 `object-fit: cover` 更鲁棒
-                       *   c) muted 用 isMuted 默认仍然 false — 若是 Leon 关音频
-                       *      后 autoplay 也会挂；但去 poster 后"挂住"的视觉仅是
-                       *      sibling <img> 显示，不再是 bug */
+                      /* Native <video>：只保留"去 poster 属性"这个最小改动（防
+                       * iOS autoplay 挡住时 poster 和 sibling <img> 双份渲染
+                       * 导致"两张图 + 中间黑带"）。尺寸回到最朴素的
+                       * object-fit:cover + inset:0 100%×100%，跟 HeroCard 一致
+                       * （那个在 iOS 真机 OK）。 */
                       return (
                         <video
                           ref={mobileVideoRef}
@@ -442,15 +437,10 @@ export default function SparkMode({
                           muted={isMuted}
                           style={{
                             position: 'absolute',
-                            top: '50%',
-                            left: '50%',
-                            minWidth: '100%',
-                            minHeight: '100%',
-                            width: 'auto',
-                            height: 'auto',
-                            transform: 'translate(-50%, -50%)',
+                            inset: 0,
+                            width: '100%',
+                            height: '100%',
                             objectFit: 'cover',
-                            display: 'block',
                           }}
                         />
                       );
