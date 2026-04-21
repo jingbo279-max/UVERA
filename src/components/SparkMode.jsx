@@ -75,6 +75,11 @@ export default function SparkMode({
   const touchCurr      = useRef({ x: 0, y: 0 });
   const touchStartTime = useRef(0);
   const dragStartTrack = useRef(0);
+  /* passthrough：touch 起点落在 button / link / [data-spark-passthrough] 内时置 true
+   * → 整条 touch 流程跳过手势解析，native click 正常触发 Like/Follow/Save 等
+   * 修复：手机上点 Like/Follow 会同时触发 play/pause（外层 onTouchEnd 把所有 tap
+   * 都当成 toggle play）。参考 DEFERRED-DECISIONS 无此条目 — 属 bugfix 不留挂起。 */
+  const passthrough    = useRef(false);
 
   const item    = feed[index] ?? null;
   const canPrev = index > 0;
@@ -126,6 +131,16 @@ export default function SparkMode({
 
   const handleTouchStart = useCallback((e) => {
     if (isSnapping.current) return;
+
+    /* 若 touch 起点落在交互控件内（button/link/role=button/data-spark-passthrough），
+     * 整条 gesture 流程让路给 native click — 避免 tap Like/Follow 的同时被外层
+     * touchEnd 判定为 tap→togglePlay 的双重副作用。 */
+    if (e.target.closest?.('button, a, [role="button"], [data-spark-passthrough]')) {
+      passthrough.current = true;
+      return;
+    }
+    passthrough.current = false;
+
     screenH.current = window.innerHeight;
     const t = e.touches[0];
     touchStart.current = { x: t.clientX, y: t.clientY };
@@ -137,6 +152,7 @@ export default function SparkMode({
   }, [trackY]);
 
   const handleTouchMove = useCallback((e) => {
+    if (passthrough.current) return;
     if (isSnapping.current) return;
     const t = e.touches[0];
     touchCurr.current = { x: t.clientX, y: t.clientY };
@@ -174,6 +190,7 @@ export default function SparkMode({
   }, [canPrev, canNext]);
 
   const handleTouchEnd = useCallback(() => {
+    if (passthrough.current) { passthrough.current = false; return; }
     if (isSnapping.current) return;
 
     const SH = screenH.current;
@@ -250,6 +267,7 @@ export default function SparkMode({
   }, [trackY, canPrev, canNext, item, onAuthorProfile, togglePlay]);
 
   const handleTouchCancel = useCallback(() => {
+    if (passthrough.current) { passthrough.current = false; return; }
     if (isSnapping.current) return;
     dragAxis.current = null;
     setTrackTrans(SNAP_EASING);
