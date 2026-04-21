@@ -175,8 +175,7 @@ Rose:    #FFE4E6
 ├── scripts/
 │   ├── generateMediaConfig.js
 │   └── sync-notion.js     # Notion 同步
-├── deploy/
-│   └── deploy.sh          # 部署脚本
+├── wrangler.jsonc         # Cloudflare Workers 部署配置（2026-04-21 起主 prod）
 ├── docs/
 │   ├── MEDIA_SETUP.md
 │   └── MEDIA_FILE_NAMING.md

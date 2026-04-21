@@ -257,5 +257,7 @@ npm run dev
 
 **下一步**:
 - 测试功能是否正常工作
-- 部署到阿里云 ECS（`./deploy/deploy.sh`）
+- 部署到 Cloudflare Workers（`npm run deploy` 或 push 到 main 由 CF auto-deploy 触发，详见 `CLAUDE.md §自动化部署工作流`）
 - 继续实现计划中的其他功能
+
+> 2026-04-21 更新：阿里云 ECS（`./deploy/deploy.sh`）已停用。

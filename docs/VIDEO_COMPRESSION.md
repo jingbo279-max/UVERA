@@ -152,4 +152,6 @@ find public/assets/media -type f -size +20M -exec ls -lh {} \;
 ---
 
 **优化完成**: 2026-02-13 22:15
-**下一步**: 部署到阿里云 ECS（`./deploy/deploy.sh`）
+**下一步**: 部署到 Cloudflare Workers（`npm run deploy`，由费在 CF 侧配置的 GitHub auto-deploy 触发，详见 `CLAUDE.md §自动化部署工作流`）
+
+> 2026-04-21 更新：阿里云 ECS（`./deploy/deploy.sh`）已停用，主 prod 切到 `https://uvera.ai`（Cloudflare Workers）。
