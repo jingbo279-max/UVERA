@@ -356,7 +356,19 @@ export const generateConceptDesign = async (payload) => {
  */
 export const generateNeoAIVideo = async (payload) => {
   const token = await getNeoAIAccessToken();
-  
+
+  // Upload concept art to Neodomain OSS first — asset.uvera.ai is not accessible from China
+  let ossImageUrl = null;
+  if (payload.characterImageUrl) {
+    const safeUrl = sanitizeNeoUrl(payload.characterImageUrl);
+    console.log('[generateNeoAIVideo] Uploading concept art to OSS:', safeUrl);
+    ossImageUrl = await uploadImageToNeodomainOSS(safeUrl, token);
+    console.log('[generateNeoAIVideo] OSS URL:', ossImageUrl || '(failed)');
+  }
+  if (!ossImageUrl) {
+    throw new Error('Video generation failed at API level: 请提供可从网上访问的图片链接。(OSS upload failed)');
+  }
+
   const submitRes = await fetch('/neodomain-api/agent/user/video/generate', {
     method: 'POST',
     headers: {
@@ -368,7 +380,7 @@ export const generateNeoAIVideo = async (payload) => {
       prompt: payload.prompt,
       modelName: "kling-v3-omni",
       generationType: "U2V",
-      imageUrls: [sanitizeNeoUrl(payload.characterImageUrl)],
+      imageUrls: [ossImageUrl],
       duration: String(payload.duration || 5),
       aspectRatio: "16:9",
       resolution: "1080p",
@@ -379,7 +391,7 @@ export const generateNeoAIVideo = async (payload) => {
   
   const data = await submitRes.json();
   if (!data.success) {
-    throw new Error(data.errMessage || 'Video generation failed');
+    throw new Error('Video generation failed at API level: ' + (data.errMessage || 'unknown'));
   }
   
   const taskId = data.data?.generationRecordId || data.data?.taskCode;
@@ -387,6 +399,7 @@ export const generateNeoAIVideo = async (payload) => {
   
   return taskId;
 };
+
 
 /**
  * Poll Video Generate direct via Neodomain API
