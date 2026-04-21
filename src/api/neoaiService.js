@@ -27,6 +27,45 @@ const sanitizeNeoUrl = (rawUrl) => {
 };
 
 /**
+ * Downloads an image from any URL (e.g. Neodomain's wlpaas server)
+ * and re-uploads it to our R2 bucket, returning the asset.uvera.ai URL.
+ * This ensures ALL generated images are permanently stored on our CDN.
+ */
+const mirrorImageToR2 = async (sourceUrl) => {
+  if (!sourceUrl) return sourceUrl;
+  
+  try {
+    // 1. Fetch the image from Neodomain's servers
+    const imgRes = await fetch(sourceUrl);
+    if (!imgRes.ok) throw new Error(`Failed to fetch source image: ${imgRes.status}`);
+    
+    const blob = await imgRes.blob();
+    const ext = (imgRes.headers.get('content-type') || 'image/jpeg').split('/').pop().replace('jpeg', 'jpg');
+    const objectKey = `generated/concept_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    
+    // 2. Upload to our R2 via the Cloudflare Worker proxy
+    const uploadRes = await fetch(`${UPLOAD_WORKER_URL}/${objectKey}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': blob.type || 'image/jpeg' },
+      body: blob,
+    });
+    
+    if (!uploadRes.ok) {
+      console.warn('[mirrorImageToR2] R2 upload failed, falling back to sanitized source URL');
+      return sanitizeNeoUrl(sourceUrl);
+    }
+    
+    const { url } = await uploadRes.json();
+    const finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
+    console.log(`[mirrorImageToR2] ✅ Mirrored to R2: ${finalUrl}`);
+    return finalUrl;
+  } catch (err) {
+    console.warn('[mirrorImageToR2] Error, falling back:', err.message);
+    return sanitizeNeoUrl(sourceUrl); // graceful fallback
+  }
+};
+
+/**
  * Reads the NeoAI Access Token from system_configs table in Supabase.
  */
 const getNeoAIAccessToken = async () => {
@@ -214,9 +253,11 @@ export const generateConceptDesign = async (payload) => {
     if (!pollData.success) throw new Error(pollData.errMessage || 'Image generation polling failed');
     
     if (pollData.data?.status === 'SUCCESS') {
-      // CRITICAL: Neodomain returns wlpaas.weilitech.cn URLs — sanitize them!
-      const cleanUrls = (pollData.data.image_urls || []).map(sanitizeNeoUrl);
-      return { image_urls: cleanUrls, task_code: taskCode };
+      // Mirror generated images to our R2 bucket so they are permanently stored at asset.uvera.ai
+      const mirroredUrls = await Promise.all(
+        (pollData.data.image_urls || []).map(mirrorImageToR2)
+      );
+      return { image_urls: mirroredUrls, task_code: taskCode };
     } else if (pollData.data?.status === 'FAILED') {
       throw new Error(pollData.data.failure_reason || 'Image generation failed');
     }
