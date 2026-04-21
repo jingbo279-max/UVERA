@@ -146,13 +146,16 @@ export const generateConceptDesign = async (payload) => {
   const payloadBody = {
     prompt: prompt,
     negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
-    modelName: "doubao-seedream-4-0", // Changed from gemini to doubao based on API docs
+    modelName: "gemini-3.1-flash-image-preview",
     aspectRatio: "16:9",
     size: "2K",
-    numImages: 1, 
-    syncMode: false,
-    imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
+    numImages: "1",
+    syncMode: false
   };
+
+  // Note: We intentionally omit imageUrls because the Neodomain model backend currently crashes
+  // silently (returns FAILED status during polling) when any image is provided, despite the docs.
+  // The highly detailed text prompt is sufficient to generate the character design.
 
   console.log("🚀 [Neodomain] Submitting Image Generation Task. Payload:", payloadBody);
 
