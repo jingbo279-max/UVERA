@@ -152,7 +152,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       const activeChar = characters.find(c => c.id === selectedCharacterId);
       const rawPhotoUrl = activeChar?.photo_url || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg";
-      const cleanPhotoUrl = rawPhotoUrl.split('?')[0]; // Strip OSS metrics that crash AI models
+      let cleanPhotoUrl = rawPhotoUrl.split('?')[0]; // Strip OSS metrics that crash AI models
+      cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
       
       const result = await generateNeoAIScript({
         style: selectedStyle,
@@ -181,7 +182,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setRenderProgress(1);
       const activeChar = characters.find(c => c.id === selectedCharacterId);
       const rawPhotoUrl = activeChar?.photo_url;
-      const cleanPhotoUrl = rawPhotoUrl ? rawPhotoUrl.split('?')[0] : undefined;
+      let cleanPhotoUrl = rawPhotoUrl ? rawPhotoUrl.split('?')[0] : undefined;
+      if (cleanPhotoUrl) {
+        cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
+      }
       
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
