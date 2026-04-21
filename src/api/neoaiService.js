@@ -143,6 +143,20 @@ export const generateConceptDesign = async (payload) => {
   ].join(" ");
   
   // 1. Submit task
+  const payloadBody = {
+    prompt: prompt,
+    negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
+    modelName: "gemini-3.1-flash-image-preview",
+    aspectRatio: "16:9",
+    size: "2K",
+    numImages: 1, // Change to integer to prevent schema validation failures in Neodomain worker queue
+    syncMode: false,
+    imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
+  };
+
+  console.log("🚀 [Neodomain] Submitting Image Generation Task. Payload:", payloadBody);
+
+  // 1. Submit task
   const submitRes = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
     method: 'POST',
     headers: {
@@ -150,16 +164,7 @@ export const generateConceptDesign = async (payload) => {
       'accesstoken': token,
       'Authorization': token
     },
-    body: JSON.stringify({
-      prompt: prompt,
-      negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
-      modelName: "gemini-3.1-flash-image-preview",
-      aspectRatio: "16:9",
-      size: "2K",
-      numImages: "1",
-      syncMode: false,
-      imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
-    })
+    body: JSON.stringify(payloadBody)
   });
   
   const submitData = await submitRes.json();
