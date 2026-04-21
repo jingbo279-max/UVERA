@@ -36,9 +36,10 @@ const sanitizeNeoUrl = (rawUrl) => {
 const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
   if (!imageUrl) return null;
   try {
-    // 1. Fetch reference image blob from asset.uvera.ai (browser can reach Cloudflare)
-    const imgRes = await fetch(imageUrl);
-    if (!imgRes.ok) throw new Error(`Cannot fetch source image: ${imgRes.status}`);
+    // 1. Fetch reference image blob via our CORS proxy
+    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(imageUrl)}`;
+    const imgRes = await fetch(proxyUrl);
+    if (!imgRes.ok) throw new Error(`Cannot fetch source image via proxy: ${imgRes.status}`);
     const blob = await imgRes.blob();
     const contentType = blob.type || 'image/jpeg';
     const ext = contentType.split('/').pop().replace('jpeg', 'jpg');
