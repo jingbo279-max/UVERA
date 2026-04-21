@@ -114,12 +114,42 @@ export default function SparkMode({
     else mobileVideoRef.current.pause();
   }, [index, isPlaying, item?.id, isSmallScreen]);
 
-  /* ── Re-center track when screenH changes (orientation flip) ──────────── */
+  /* ── 保持 screenH / trackY 与实际 viewport 同步 ─────────────────────────
+   * 背景（2026-04-21 Leon 真机反馈）：iPhone Safari 刷新后不做任何操作就出现
+   * 两个 slot 半重叠 + 中间黑带。根因：iOS Safari URL bar 在页面加载完后会
+   * 延迟收缩（或展开），`window.innerHeight` 随之变化；而 `screenH.current`
+   * + `trackY` 只在挂载时采样一次，采到的是 URL bar 展开状态下较小的高度。
+   * 结果：slot 高度 < viewport，track 内容不能铺满，下一张 slot 从底部露出
+   * 并与当前 slot 的 UI overlay 叠加。
+   *
+   * 修法：监听 `resize` + `visualViewport.resize/scroll`（iOS 上 URL bar
+   * 收缩会触发 visualViewport 事件），每次重新读取高度并 setTrackY 触发
+   * re-render。snap 过程中忽略（isSnapping.current=true）避免抖动。 */
   useEffect(() => {
     if (!isSmallScreen) return;
-    screenH.current = window.innerHeight;
-    setTrackY(-screenH.current);
-    setTrackTrans('none');
+
+    const readH = () => Math.round(window.visualViewport?.height ?? window.innerHeight);
+
+    const sync = () => {
+      if (isSnapping.current) return;                    // 避免打断翻页动画
+      if (dragAxis.current !== null) return;             // 用户拖动中不要打断
+      const h = readH();
+      if (h === screenH.current) return;                 // 无变化则跳过（避免多余 re-render）
+      screenH.current = h;
+      setTrackTrans('none');
+      setTrackY(-h);
+    };
+
+    sync();                                              // 初次挂载同步一次（覆盖 useState 可能采到的 stale 值）
+
+    window.addEventListener('resize', sync);
+    window.visualViewport?.addEventListener('resize', sync);
+    window.visualViewport?.addEventListener('scroll', sync);  // iOS URL bar 收缩会 fire scroll
+    return () => {
+      window.removeEventListener('resize', sync);
+      window.visualViewport?.removeEventListener('resize', sync);
+      window.visualViewport?.removeEventListener('scroll', sync);
+    };
   }, [isSmallScreen]);
 
   /* ── Navigation helpers ───────────────────────────────────────────────── */
