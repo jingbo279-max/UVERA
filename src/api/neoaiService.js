@@ -150,12 +150,9 @@ export const generateConceptDesign = async (payload) => {
     aspectRatio: "16:9",
     size: "2K",
     numImages: "1",
-    syncMode: false
+    syncMode: false,
+    imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : undefined
   };
-
-  // Note: We intentionally omit imageUrls because the Neodomain model backend currently crashes
-  // silently (returns FAILED status during polling) when any image is provided, despite the docs.
-  // The highly detailed text prompt is sufficient to generate the character design.
 
   console.log("🚀 [Neodomain] Submitting Image Generation Task. Payload:", payloadBody);
 

@@ -54,6 +54,38 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     fetchAvatars();
   }, [tab]);
 
+  // Works State
+  const [works, setWorks] = useState([]);
+  const [isLoadingWorks, setIsLoadingWorks] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'works') return;
+    
+    async function fetchWorks() {
+      setIsLoadingWorks(true);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) { setWorks([]); return; }
+        
+        // Use recommended_content where the artist equals the user's ID
+        const { data, error } = await supabase
+          .from('recommended_content')
+          .select('*')
+          .eq('artist', session.user.id)
+          .order('createdAt', { ascending: false });
+          
+        if (error) throw error;
+        setWorks(data || []);
+      } catch (err) {
+        console.error('Error fetching works:', err);
+      } finally {
+        setIsLoadingWorks(false);
+      }
+    }
+    
+    fetchWorks();
+  }, [tab]);
+
   return (
     <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebarMode)} pt-20`}>
       <div className={`${isSmallScreen ? 'px-4' : 'px-8'} pt-8 pb-6 max-w-[1280px] mx-auto`}>
@@ -138,6 +170,58 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   <Plus size={24} className="mb-2" />
                   <span className="text-sm font-medium">新建形象</span>
                 </button>
+              </div>
+            )}
+          </div>
+        ) : tab === 'works' ? (
+          <div className="animate-fade-in">
+            {isLoadingWorks ? (
+              <div className="min-h-[50vh] flex justify-center items-center">
+                <CircleNotch size={32} className="animate-spin text-accent" />
+              </div>
+            ) : works.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <FilmSlate size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">尚无视频作品</p>
+                <p className="text-sm text-label-tertiary max-w-xs mb-6">
+                  您还没有生成过视频故事。
+                </p>
+                <button 
+                  onClick={() => window.location.href='/story'}
+                  className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
+                >
+                  去生成一个好故事
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {works.map((work) => (
+                  <div key={work.id} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
+                    {/* Preview video or cover */}
+                    <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
+                      <div className="flex justify-end">
+                        {work.published ? (
+                          <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                            已公开到广场
+                          </span>
+                        ) : (
+                          <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                            仅自己可见
+                          </span>
+                        )}
+                      </div>
+                      
+                      <div>
+                        <p className="text-white text-base font-bold line-clamp-1">{work.title}</p>
+                        <p className="text-white/80 text-xs font-medium mt-0.5">#{work.id.substring(0, 5)}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>

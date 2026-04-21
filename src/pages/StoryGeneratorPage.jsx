@@ -48,6 +48,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 1.5 = concept preview, 2 = review, 3 = video, 4 = done
   const [finalVideoUrl, setFinalVideoUrl] = useState(null);
   const [finalConceptUrl, setFinalConceptUrl] = useState(null);
+  
+  // States newly added for Draft history filtering and Feed Publishing
+  const [showGeneratedChars, setShowGeneratedChars] = useState(false);
+  const [insertedWorkId, setInsertedWorkId] = useState(null);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   // Auto-restore Draft on Mount
   useEffect(() => {
@@ -107,6 +112,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setRenderProgress(0);
     setFinalConceptUrl(null);
     setFinalVideoUrl(null);
+    setInsertedWorkId(null);
+    setIsPublishing(false);
   };
 
   // Fetch Characters on Mount
@@ -261,11 +268,59 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const streamUid = await uploadUrlToCloudflareStream(outVideoUrl);
 
       setFinalVideoUrl(streamUid); // save the stream UID here instead of OSS URL
+      
+      // Auto-save to 'works' (re-using recommended_content with published=false)
+      const { data: authData } = await supabase.auth.getSession();
+      if (authData?.session) {
+        try {
+          const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
+            artist: authData.session.user.id,
+            title: generatedScript.title || generatedScript.summary?.substring(0, 30) + '...',
+            video: streamUid,
+            cover: finalConceptUrl,
+            type: 'trailer', // generic fallback type
+            media_kind: 'Video',
+            published: false,
+            tags: ['#AI']
+          }]).select();
+          
+          if (!error && insertedData && insertedData.length > 0) {
+            setInsertedWorkId(insertedData[0].id);
+          }
+        } catch (e) {
+          console.error("Failed to insert generated work into history:", e);
+        }
+      }
+
       setRenderProgress(4); // Done
     } catch (err) {
       console.error('Video rendering error:', err);
       alert('Video rendering encountered an error: ' + err.message);
       setRenderProgress(1.5); // Go back to concept image review
+    }
+  };
+
+  const handlePublishToFeed = async () => {
+    if (!insertedWorkId) {
+      alert("No work ID found. The video might not be saved yet.");
+      return;
+    }
+    
+    setIsPublishing(true);
+    try {
+      const { error } = await supabase
+        .from('recommended_content')
+        .update({ published: true, published_at: new Date().toISOString() })
+        .eq('id', insertedWorkId);
+        
+      if (error) throw error;
+      alert("成功发布到广场啦！其他用户现在可以看到您的作品了。");
+      setInsertedWorkId(null); // Prevent re-publishing
+    } catch (err) {
+      console.error('Publish error:', err);
+      alert('发布失败: ' + err.message);
+    } finally {
+      setIsPublishing(false);
     }
   };
 
@@ -331,13 +386,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             ) : (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {characters.map(char => (
+                  {characters.filter(char => {
+                    if (showGeneratedChars) return true;
+                    try {
+                      const features = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
+                      return features.createdVia !== 'generated_concept';
+                    } catch(e) { return true; }
+                  }).map(char => (
                     <button
                       key={char.id}
                       onClick={() => setSelectedCharacterId(char.id)}
                       className={`relative aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all ${selectedCharacterId === char.id ? 'border-accent ring-4 ring-accent/20' : 'border-transparent hover:border-accent/50'}`}
                     >
                       <img src={char.photo_url} alt="Character" className="w-full h-full object-cover" />
+                      {(() => {
+                         try {
+                           const feats = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
+                           return feats.createdVia === 'generated_concept' ? (
+                             <div className="absolute bottom-0 left-0 right-0 bg-black/60 backdrop-blur text-white text-[10px] py-1 text-center font-medium">
+                               AI 衍生模型
+                             </div>
+                           ) : null;
+                         } catch(e) { return null; }
+                      })()}
                       {selectedCharacterId === char.id && (
                         <div className="absolute top-2 right-2 bg-accent text-white rounded-full p-1 shadow-md">
                           <CheckCircle weight="fill" size={20} />
@@ -375,6 +446,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </button>
                     );
                   })()}
+                </div>
+
+                <div className="mt-4">
+                  <label className="flex items-center gap-2 text-sm text-label-secondary cursor-pointer w-max hover:text-label transition-colors">
+                    <input 
+                      type="checkbox" 
+                      checked={showGeneratedChars} 
+                      onChange={e => setShowGeneratedChars(e.target.checked)} 
+                      className="rounded accent-accent h-4 w-4 border-background-tertiary"
+                    />
+                    显示历史 AI 生成角色
+                  </label>
                 </div>
 
                 <div className="mt-8 flex justify-end">
@@ -662,9 +745,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
                    
-                   <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition">
-                     开始下一个创作
-                   </button>
+                   <div className="flex flex-wrap justify-center gap-4">
+                     <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
+                       开始下一个创作
+                     </button>
+                     {insertedWorkId && (
+                       <button onClick={handlePublishToFeed} disabled={isPublishing} className="px-6 py-2.5 flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium transition disabled:opacity-50">
+                         {isPublishing ? '发布中...' : '公开到世界广场'} <ArrowRight size={18} />
+                       </button>
+                     )}
+                   </div>
                 </div>
               )}
 
