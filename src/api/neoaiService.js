@@ -146,10 +146,10 @@ export const generateConceptDesign = async (payload) => {
   const payloadBody = {
     prompt: prompt,
     negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
-    modelName: "gemini-3.1-flash-image-preview",
+    modelName: "doubao-seedream-4-0", // Changed from gemini to doubao based on API docs
     aspectRatio: "16:9",
     size: "2K",
-    numImages: 1, // Change to integer to prevent schema validation failures in Neodomain worker queue
+    numImages: 1, 
     syncMode: false,
     imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : []
   };
