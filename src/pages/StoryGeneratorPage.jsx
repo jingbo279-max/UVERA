@@ -116,20 +116,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsPublishing(false);
   };
 
+  // Sanitize a photo_url at the source — fixes any wlpaas.weilitech.cn domain in-memory
+  const sanitizePhotoUrl = (url) => {
+    if (!url) return url;
+    try {
+      const u = new URL(url);
+      if (u.hostname === 'wlpaas.weilitech.cn') {
+        u.hostname = 'asset.uvera.ai';
+        u.protocol = 'https:';
+      }
+      return u.toString();
+    } catch {
+      return url.replace(/wlpaas\.weilitech\.cn/g, 'asset.uvera.ai');
+    }
+  };
+
   // Fetch Characters on Mount
   useEffect(() => {
     async function fetchCharacters() {
       setIsLoadingCharacters(true);
       try {
         const { data: { session } } = await supabase.auth.getSession();
+        const normalize = (rows) => (rows || []).map(c => ({ ...c, photo_url: sanitizePhotoUrl(c.photo_url) }));
         if (!session) {
-          // fallback to public load if testing without auth
           const { data } = await supabase.from('characters').select('*').order('createdAt', { ascending: false });
-          setCharacters(data || []);
+          setCharacters(normalize(data));
         } else {
           setUserTier(session.user?.user_metadata?.tier || 'free');
           const { data } = await supabase.from('characters').select('*').eq('user_id', session.user.id).order('createdAt', { ascending: false });
-          setCharacters(data || []);
+          setCharacters(normalize(data));
         }
       } catch (err) {
         console.error('Error fetching characters:', err);
