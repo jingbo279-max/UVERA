@@ -41,9 +41,9 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/neodomain-api/, '')
       },
       '/api': {
-        target: 'https://upload.neodomain.cn',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\//, '')
+        target: 'https://uvera.ai',
+        changeOrigin: true
+        // Path is intentionally not rewritten so uvera.ai/_worker.js catches /api/stream/... and /api/upload/...
       }
     }
   },
