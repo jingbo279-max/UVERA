@@ -150,6 +150,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsGeneratingScript(true);
     
     try {
+      const activeChar = characters.find(c => c.id === selectedCharacterId);
+      const rawPhotoUrl = activeChar?.photo_url || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg";
+      const cleanPhotoUrl = rawPhotoUrl.split('?')[0]; // Strip OSS metrics that crash AI models
+      
       const result = await generateNeoAIScript({
         style: selectedStyle,
         styleName,
@@ -157,7 +161,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         transcript,
         videoType,
         hasPhoto: true, 
-        photoData: characters.find(c => c.id === selectedCharacterId)?.photo_url || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg",
+        photoData: cleanPhotoUrl,
       });
       setGeneratedScript(result);
     } catch (err) {
@@ -176,13 +180,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // 1. Concept Art
       setRenderProgress(1);
       const activeChar = characters.find(c => c.id === selectedCharacterId);
+      const rawPhotoUrl = activeChar?.photo_url;
+      const cleanPhotoUrl = rawPhotoUrl ? rawPhotoUrl.split('?')[0] : undefined;
+      
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
         styleName,
         mood: generatedScript.mood,
         summary: generatedScript.summary,
         characterId: selectedCharacterId,
-        sourceImageUrl: activeChar?.photo_url
+        sourceImageUrl: cleanPhotoUrl
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0];
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
