@@ -1,0 +1,46 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Spark 模式专用视频样式
+   ───────────────────────────────────────────────────────────────────────────
+   根因（2026-04-21 Leon iOS 真机反馈）：
+     Spark 里出现"两张图半重叠 + 中间黑带"—— 反复出现、无交互也会发生、
+     作为 Hero 用的视频不会发生。
+
+   分析：
+     (1) `@cloudflare/stream-react` 的 <Stream responsive={true}>（默认）会给
+         iframe 外层 Container <div> 加 `padding-top: videoH/videoW * 100%`
+         来锁定 AR，Container 本身在 Spark slot (9:16) 里只占顶部一段（16:9
+         视频 → 56.25% 宽度高），底部露出 <img> poster。视觉 = 两张图 + 中间
+         video 区。HeroCard 因为容器就是 16:9，刚好填满，所以感知不到 bug。
+     (2) HeroCard 直接用 native <video src={item.video}> 硬编码 muted，
+         autoplay 稳过 iOS，video 播放帧由 object-fit: cover 接管。SparkMode
+         走 <Stream> 又加了 isMuted 默认 false，autoplay 失败 → 卡 poster 状态。
+
+   本文件职责：
+     只解 (1) 的 iframe 填 slot 问题。`<Stream responsive={false}>` 时：
+       - Container <div> 无任何内联 style，只剩 className（本类的 target）
+       - iframe 也没有 responsiveIframeStyles（需由本类兜底填充）
+     (2) 的 native video 问题在 SparkMode.jsx 里改（muted + 去 poster）。
+
+   CF Stream 内置 letterboxColor（默认黑）— 这层是 CF player 内部渲染的黑边，
+   我们在外层 CSS 无法消除。对 9:16 容器放 16:9 视频，播放区会出现上下黑边，
+   但这是"单一视频 + 对称黑边"的可接受视觉，不再是"两张图 + 中间 gap"的 bug。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.spark-stream-fill {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  /* 覆盖 <Stream responsive=true> 时 Container 的 padding-top 残留 */
+  padding-top: 0 !important;
+}
+
+.spark-stream-fill iframe {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  display: block !important;
+}

@@ -115,16 +115,14 @@ export default function SparkMode({
   }, [index, isPlaying, item?.id, isSmallScreen]);
 
   /* ── 保持 screenH / trackY 与实际 viewport 同步 ─────────────────────────
-   * 背景（2026-04-21 Leon 真机反馈）：iPhone Safari 刷新后不做任何操作就出现
-   * 两个 slot 半重叠 + 中间黑带。根因：iOS Safari URL bar 在页面加载完后会
-   * 延迟收缩（或展开），`window.innerHeight` 随之变化；而 `screenH.current`
-   * + `trackY` 只在挂载时采样一次，采到的是 URL bar 展开状态下较小的高度。
-   * 结果：slot 高度 < viewport，track 内容不能铺满，下一张 slot 从底部露出
-   * 并与当前 slot 的 UI overlay 叠加。
+   * 第一次以为这里是"两个 slot 半重叠 + 中间黑带"的根因（URL bar 延迟收缩
+   * 导致 screenH 采样偏小），Leon 2026-04-21 真机验证后反馈**该 fix 未解决
+   * 问题**，且 Hero 视频无此 bug、feed 其它视频有。真正根因见下方视频渲染
+   * 块注释：CF Stream Container `padding-top` AR hack 把 iframe 压缩到顶部
+   * 一段 + native <video> 的 poster 属性在 iOS 未 autoplay 时不尊重 object-fit。
    *
-   * 修法：监听 `resize` + `visualViewport.resize/scroll`（iOS 上 URL bar
-   * 收缩会触发 visualViewport 事件），每次重新读取高度并 setTrackY 触发
-   * re-render。snap 过程中忽略（isSnapping.current=true）避免抖动。 */
+   * 本段 resize listener 保留作为 iOS URL bar 抖动的 defense-in-depth（真
+   * 机上仍可能在切换 URL bar 时出现 1 帧的 slot 尺寸不一致），开销可忽略。 */
   useEffect(() => {
     if (!isSmallScreen) return;
 
@@ -397,12 +395,15 @@ export default function SparkMode({
                     {isActive && slotItem.video && (() => {
                       const isCF = slotItem.video.includes('videodelivery.net');
                       const cfUid = isCF ? slotItem.video.split('/').pop() : null;
-                      const commonProps = {
-                        style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
-                        loop: true,
-                        muted: isMuted,
-                      };
                       if (isCF) {
+                        /* CF Stream: <Stream responsive={true}>（默认）会给外层
+                         * Container div 注入 `padding-top: videoH/videoW*100%`
+                         * 锁定 AR，在 9:16 slot 里只占顶部一段 → 底部露出
+                         * <img> poster → "两张图 + 中间黑带"。
+                         * 解法：responsive=false 让 Container/iframe 无 style，
+                         * className 经 spark.css 强制铺满 slot。CF player 内部
+                         * 对 16:9 视频在 9:16 框里会自己 letterbox（对称黑边），
+                         * 这是"单个视频+黑边"的可接受视觉，不再是 bug。 */
                         return (
                           <Stream
                             streamRef={mobileVideoRef}
@@ -412,19 +413,45 @@ export default function SparkMode({
                             controls={false}
                             preload="auto"
                             autoplay={isPlaying}
-                            {...commonProps}
+                            loop
+                            muted={isMuted}
+                            responsive={false}
+                            className="spark-stream-fill"
                           />
                         );
                       }
+                      /* Native <video>: 之前同时设 poster 和 sibling <img> 双份
+                       * cover — iOS Safari 在 autoplay 被挡（isMuted=false 默认）
+                       * 时会把 <video> 的 poster 属性按 intrinsic AR 渲染（无视
+                       * object-fit: cover），叠在已有 <img> 之上 → "两张图半重叠"。
+                       * 解法：
+                       *   a) 去掉 poster 属性，让 <img> sibling 独自承担 fallback
+                       *   b) 用 min-w/h 100% + 居中 transform 的 pre-object-fit
+                       *      经典 cover CSS，iOS 上比 `object-fit: cover` 更鲁棒
+                       *   c) muted 用 isMuted 默认仍然 false — 若是 Leon 关音频
+                       *      后 autoplay 也会挂；但去 poster 后"挂住"的视觉仅是
+                       *      sibling <img> 显示，不再是 bug */
                       return (
                         <video
                           ref={mobileVideoRef}
                           key={`vid-${slotItem.id}`}
                           src={slotItem.video}
-                          poster={slotItem.cover}
                           playsInline
                           autoPlay={isPlaying}
-                          {...commonProps}
+                          loop
+                          muted={isMuted}
+                          style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            minWidth: '100%',
+                            minHeight: '100%',
+                            width: 'auto',
+                            height: 'auto',
+                            transform: 'translate(-50%, -50%)',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
                         />
                       );
                     })()}
