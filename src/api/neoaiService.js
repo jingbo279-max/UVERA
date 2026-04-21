@@ -44,7 +44,8 @@ export const uploadToSecureOSS = async (file) => {
   }
 
   const { url } = await res.json();
-  return url || `${CUSTOM_DOMAIN}/${objectKey}`;
+  let finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
+  return finalUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai').replace('http://', 'https://');
 };
 
 /**
@@ -143,6 +144,10 @@ export const generateConceptDesign = async (payload) => {
   ].join(" ");
   
   // 1. Submit task
+  const safeImageUrl = payload.sourceImageUrl 
+    ? payload.sourceImageUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai').replace('http://', 'https://') 
+    : undefined;
+
   const payloadBody = {
     prompt: prompt,
     negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
@@ -151,7 +156,7 @@ export const generateConceptDesign = async (payload) => {
     size: "2K",
     numImages: "1",
     syncMode: false,
-    imageUrls: payload.sourceImageUrl ? [payload.sourceImageUrl] : undefined
+    imageUrls: safeImageUrl ? [safeImageUrl] : undefined
   };
 
   console.log("🚀 [Neodomain] Submitting Image Generation Task. Payload:", payloadBody);
