@@ -148,12 +148,57 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
       } catch (err) {
         console.error('Error fetching characters:', err);
+  useEffect(() => {
+    const fetchCharacters = async () => {
+      setIsLoadingCharacters(true);
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session) {
+        setIsLoadingCharacters(false);
+        return;
+      }
+      try {
+        const { data, error } = await supabase
+          .from('characters')
+          .select('*')
+          .eq('status', 'success') // only successful characters
+          .order('createdAt', { ascending: false });
+        if (error) throw error;
+        setCharacters(data || []);
+      } catch (err) {
+        console.error('Error fetching characters:', err);
       } finally {
         setIsLoadingCharacters(false);
       }
-    }
+    };
     fetchCharacters();
   }, []);
+
+  // Effect to check for deeply pending video tasks recovering from reload
+  useEffect(() => {
+    const pendingJson = localStorage.getItem('uvera_pending_video_task');
+    if (pendingJson) {
+      try {
+        const pendingMsg = JSON.parse(pendingJson);
+        if (pendingMsg && pendingMsg.taskId) {
+           // Restore basic visual state immediately to shield user 
+           setGeneratedScript(pendingMsg.generatedScript || {});
+           setFinalConceptUrl(pendingMsg.finalConceptUrl || null);
+           setStep(3); // Start jumping into tracking/rendering
+           setRenderProgress(3); // Enter generation
+           // Resume the background polling job seamlessly
+           resumeVideoPolling(pendingMsg.taskId, pendingMsg.generatedScript, pendingMsg.finalConceptUrl);
+        }
+      } catch(e) {
+        console.error('Failed to parse pending task', e);
+        localStorage.removeItem('uvera_pending_video_task');
+      }
+    }
+  }, []);
+
+  const clearPendingTask = () => {
+    localStorage.removeItem('uvera_pending_video_task');
+  };
+
 
   /* ── STEP PROGRESSIONS ── */
   const handleNextToIdea = () => {
@@ -261,10 +306,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         prompt: generatedScript.videoPrompt || generatedScript.summary,
         characterImageUrl: finalConceptUrl,
         duration: generatedScript.totalDuration || 5,
-        model: 'neo-video-2-0-fast'
+        model: 'neo-video-2-0'
       });
 
-      // Poll Task Status
+      // Write task backup to localStorage guard
+      localStorage.setItem('uvera_pending_video_task', JSON.stringify({
+        taskId,
+        generatedScript,
+        finalConceptUrl,
+        timestamp: Date.now()
+      }));
+
+      // Non-blocking handoff to the resilient polling function
+      resumeVideoPolling(taskId, generatedScript, finalConceptUrl);
+      
+    } catch (err) {
+      console.error('Render pipeline error:', err);
+      alert('Render pipeline encountered an error: ' + err.message);
+      setRenderProgress(0);
+      setStep(3); // Go back on error
+      clearPendingTask();
+    }
+  };
+
+  /**
+   * Separated, idempotent polling func that checks task.
+   * Runs in background loop. Saves output or recovers failure.
+   */
+  const resumeVideoPolling = async (taskId, currentScript, currentConceptUrl) => {
+    try {
       let isDone = false;
       let outVideoUrl = '';
       while(!isDone) {
@@ -276,23 +346,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         } else if (statusData.status === 'FAILED' || statusData.status === 'failed') {
           throw new Error('Video generation failed at API level: ' + (statusData.errorMessage || 'Unknown Error'));
         }
+        // If PENDING/PROCESSING, loop simply continues
       }
 
-      // 3.5 Stream Sync
-      setRenderProgress(3.5);
       const streamUid = await uploadUrlToCloudflareStream(outVideoUrl);
 
       setFinalVideoUrl(streamUid); // save the stream UID here instead of OSS URL
       
-      // Auto-save to 'works' (re-using recommended_content with published=false)
+      // Auto-save to 'works'
       const { data: authData } = await supabase.auth.getSession();
       if (authData?.session) {
         try {
           const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
-            title: generatedScript.title || generatedScript.summary?.substring(0, 30) + '...',
+            title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
             video: streamUid,
-            cover: finalConceptUrl,
+            cover: currentConceptUrl,
             type: 'trailer', // generic fallback type
             media_kind: 'Video',
             published: false,
@@ -301,17 +370,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           
           if (!error && insertedData && insertedData.length > 0) {
             setInsertedWorkId(insertedData[0].id);
+          } else if (error) {
+            console.error('Failed to auto-save to works:', error);
           }
-        } catch (e) {
-          console.error("Failed to insert generated work into history:", e);
+        } catch(e) {
+          console.error('Exception saving to works:', e);
         }
       }
 
       setRenderProgress(4); // Done
+      setStep(4);
+      clearPendingTask(); // task successful, clear storage lock
     } catch (err) {
-      console.error('Video rendering error:', err);
-      alert('Video rendering encountered an error: ' + err.message);
-      setRenderProgress(1.5); // Go back to concept image review
+      console.error('Render pipeline error:', err);
+      alert('Render pipeline encountered an error: ' + err.message);
+      setRenderProgress(0);
+      setStep(3); // Go back on error
+      clearPendingTask();
     }
   };
 
