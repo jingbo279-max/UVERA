@@ -36,67 +36,21 @@ const sanitizeNeoUrl = (rawUrl) => {
 const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
   if (!imageUrl) return null;
   try {
-    // 1. Fetch reference image blob via our CORS proxy
-    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(imageUrl)}`;
-    const imgRes = await fetch(proxyUrl);
-    if (!imgRes.ok) throw new Error(`Cannot fetch source image via proxy: ${imgRes.status}`);
-    const blob = await imgRes.blob();
-    const contentType = blob.type || 'image/jpeg';
-    const ext = contentType.split('/').pop().replace('jpeg', 'jpg');
-
-    // 2. Get STS temporary credentials via our dedicated clean proxy to bypass any browser WAF traps
-    const stsRes = await fetch('/api/neo-oss-sts', {
-      method: 'GET',
-      headers: {
-        'Authorization': accessToken
-      }
+    const res = await fetch('/api/migrate-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageUrl, accessToken })
     });
-    const stsData = await stsRes.json();
-    if (!stsData.success || !stsData.data) {
-      throw new Error('Failed to get OSS STS token: ' + (stsData.errMessage || 'unknown'));
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Migration API failed: ${res.status} ${errText}`);
     }
-    const { accessKeyId, accessKeySecret, securityToken, bucketName } = stsData.data;
-
-    // 3. Build OSS object key and sign the PUT request (HMAC-SHA1)
-    const objectKey = `uvera/characters/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
-    const date = new Date().toUTCString();
-    const stringToSign = ["PUT", "", contentType, date, "x-oss-security-token:" + securityToken, "/" + bucketName + "/" + objectKey].join("\n");
-
-    // HMAC-SHA1 signing using Web Crypto API (safe btoa for large tokens)
-    const encoder = new TextEncoder();
-    const keyData = encoder.encode(accessKeySecret);
-    const cryptoKey = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-    const sigBytes = await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(stringToSign));
-    // Use Array.from to avoid stack overflow from spread on large ArrayBuffers
-    const signature = btoa(Array.from(new Uint8Array(sigBytes), b => String.fromCharCode(b)).join(''));
-    const authorization = `OSS ${accessKeyId}:${signature}`;
-
-    console.log('[OSS] Uploading to:', objectKey);
-    console.log('[OSS] Date:', date);
-    console.log('[OSS] Authorization:', authorization.substring(0, 40) + '...');
-
-    // 4. PUT to AliyunOSS via our worker proxy (avoids CORS)
-    const putRes = await fetch(`/api/oss-put/${objectKey}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': contentType,
-        'x-uvera-date': date,
-        'Authorization': authorization,
-        'x-oss-security-token': securityToken,
-      },
-      body: blob
-    });
-
-    if (putRes.status !== 200) {
-      const errText = await putRes.text();
-      throw new Error(`OSS PUT failed: ${putRes.status} ${errText}`);
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.errMessage || 'Unknown error');
     }
-
-    // 5. Return the public wlpaas URL — accessible from Neodomain's China servers
-    const publicUrl = `https://wlpaas.weilitech.cn/${objectKey}`;
-    console.log('[uploadImageToNeodomainOSS] ✅ Uploaded to OSS:', publicUrl);
-    return publicUrl;
-
+    console.log('[uploadImageToNeodomainOSS] ✅ Uploaded to OSS:', data.publicUrl);
+    return data.publicUrl;
   } catch (err) {
     console.warn('[uploadImageToNeodomainOSS] Failed, will skip reference image:', err.message);
     return null;
