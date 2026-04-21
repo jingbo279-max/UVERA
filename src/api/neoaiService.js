@@ -80,7 +80,7 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
       method: 'PUT',
       headers: {
         'Content-Type': contentType,
-        'Date': date,
+        'x-uvera-date': date,
         'Authorization': authorization,
         'x-oss-security-token': securityToken,
       },
