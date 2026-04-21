@@ -8,6 +8,25 @@ const UPLOAD_WORKER_URL = window.location.hostname === 'localhost' ? "http://loc
 const CUSTOM_DOMAIN = "https://asset.uvera.ai";
 
 /**
+ * Sanitize any URL from Neodomain that uses wlpaas.weilitech.cn
+ * to use asset.uvera.ai instead. This is the SINGLE source of truth
+ * for domain rewriting.
+ */
+const sanitizeNeoUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname === 'wlpaas.weilitech.cn') {
+      u.hostname = 'asset.uvera.ai';
+      u.protocol = 'https:';
+    }
+    return u.toString();
+  } catch(e) {
+    return rawUrl.replace(/wlpaas\.weilitech\.cn/g, 'asset.uvera.ai');
+  }
+};
+
+/**
  * Reads the NeoAI Access Token from system_configs table in Supabase.
  */
 const getNeoAIAccessToken = async () => {
@@ -44,17 +63,8 @@ export const uploadToSecureOSS = async (file) => {
   }
 
   const { url } = await res.json();
-  let finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
-  try {
-    const parsed = new URL(finalUrl);
-    if (parsed.hostname.includes('wlpaas.weilitech.cn')) {
-      parsed.hostname = 'asset.uvera.ai';
-      parsed.protocol = 'https:';
-    }
-    return parsed.toString();
-  } catch(e) {
-    return finalUrl;
-  }
+  const finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
+  return sanitizeNeoUrl(finalUrl);
 };
 
 /**
@@ -152,21 +162,8 @@ export const generateConceptDesign = async (payload) => {
     "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
   ].join(" ");
   
-  // 1. Submit task
-  let safeImageUrl = payload.sourceImageUrl;
-  if (safeImageUrl) {
-    try {
-       const u = new URL(safeImageUrl);
-       if (u.hostname.includes('wlpaas.weilitech.cn')) {
-         u.hostname = 'asset.uvera.ai';
-         u.protocol = 'https:';
-       }
-       safeImageUrl = u.toString();
-    } catch(e) {
-       // fallback for invalid url strings
-       safeImageUrl = safeImageUrl.replace(/wlpaas\.weilitech\.cn/gi, 'asset.uvera.ai').replace(/http:\/\//gi, 'https://');
-    }
-  }
+  // 1. Submit task — sanitize source image URL
+  const safeImageUrl = sanitizeNeoUrl(payload.sourceImageUrl) || undefined;
 
   const payloadBody = {
     prompt: prompt,
@@ -217,7 +214,9 @@ export const generateConceptDesign = async (payload) => {
     if (!pollData.success) throw new Error(pollData.errMessage || 'Image generation polling failed');
     
     if (pollData.data?.status === 'SUCCESS') {
-      return { image_urls: pollData.data.image_urls, task_code: taskCode };
+      // CRITICAL: Neodomain returns wlpaas.weilitech.cn URLs — sanitize them!
+      const cleanUrls = (pollData.data.image_urls || []).map(sanitizeNeoUrl);
+      return { image_urls: cleanUrls, task_code: taskCode };
     } else if (pollData.data?.status === 'FAILED') {
       throw new Error(pollData.data.failure_reason || 'Image generation failed');
     }
@@ -243,7 +242,7 @@ export const generateNeoAIVideo = async (payload) => {
       prompt: payload.prompt,
       modelName: "kling-v3-omni",
       generationType: "U2V",
-      imageUrls: [payload.characterImageUrl],
+      imageUrls: [sanitizeNeoUrl(payload.characterImageUrl)],
       duration: String(payload.duration || 5),
       aspectRatio: "16:9",
       resolution: "1080p",
