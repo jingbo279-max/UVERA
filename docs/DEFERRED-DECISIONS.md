@@ -168,6 +168,27 @@
 
 ---
 
+## D-007 · StudioPage Icon Gallery 色彩搭配
+
+**记录日期**：2026-04-23
+**当前状态**：NAV_ICONS 已刷新为当前 app 生产导航（explore / library / create / spark / profile / studio），但 `fillColor` / `glowCls` / `indicatorColor` 仍沿用旧 4 频道遗留色（amber / rose / violet / red / slate）
+
+**触发条件**（任一满足）：
+- [ ] Design system 定义了语义化频道色 token（e.g. `--color-nav-explore / library / create`），Studio 应消费 token 而非硬编码 hex
+- [ ] 品牌梳理后确定 `spark` / `library` 等的统一强调色（当前 BottomTabBar 用 indigo-600 `rgb(99,102,241)` 作单一 active 色，与 Studio demo 不一致）
+- [ ] 运营/设计反馈 Icon Animation Gallery 的色彩不再反映真实 app 视觉
+
+**触发后的动作**：
+1. 在 `src/design-system/tokens/index.css` 增 nav-per-item color tokens（或者统一 accent token）
+2. `src/pages/StudioPage.jsx:10-18` `NAV_ICONS` 数组 `fillColor` / `indicatorColor` 改读 CSS var
+3. `fx-glow-amber / rose / violet / red` CSS 类（定义在同文件 L147-157）同步改读 token 或改名为语义化（e.g. `fx-glow-library`）
+4. 预计 ~30-45min（要视 token 命名决策是否完成）
+
+**相关讨论**：2026-04-23 path C full collapse 收尾 · 用户提示"色彩搭配挂进 TODO，后续调整"
+**相关文件**：`src/pages/StudioPage.jsx`（图标 + glow CSS）
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->

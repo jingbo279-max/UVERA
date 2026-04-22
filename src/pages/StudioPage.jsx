@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
 import {
-  House, Lightning, FilmSlate, MusicNotes, Broadcast, Sparkle,
+  SquaresFour, CardsThree, MagicWand, StarFour, UserCircle, Sparkle,
   /* Tools section */
   UploadSimple, CircleNotch, Check, X,
 } from '@phosphor-icons/react';
 import { useAutoColorExtraction } from '../hooks/useAutoColorExtraction';
 
-/* ─── Nav icons shared across all 5 animation effects ─── */
+/* ─── Nav icons — 对齐当前 app 生产导航（Sidebar 3 + BottomTabBar mobile 5 + Studio 自指代）
+ * 2026-04-23 — 从旧 4 频道（clips/story/sound/live）下线后的第一版刷新 */
 const NAV_ICONS = [
-  { id: 'explore', Icon: House,    name: 'Explore', fillColor: '#292524', glowCls: '',               indicatorColor: '#a8a29e' },
-  { id: 'clips', Icon: Lightning,  name: 'Spark',  fillColor: '#F59E0B', glowCls: 'fx-glow-amber',  indicatorColor: '#F59E0B' },
-  { id: 'story', Icon: FilmSlate,  name: 'Story',  fillColor: '#F43F5E', glowCls: 'fx-glow-rose',   indicatorColor: '#F43F5E' },
-  { id: 'sound', Icon: MusicNotes, name: 'Sound',  fillColor: '#8B5CF6', glowCls: 'fx-glow-violet', indicatorColor: '#8B5CF6' },
-  { id: 'create',Icon: Sparkle,    name: 'Create', fillColor: '#a78bfa', glowCls: 'fx-glow-violet', indicatorColor: '#a78bfa' },
-  { id: 'live',  Icon: Broadcast,  name: 'Live',   fillColor: '#EF4444', glowCls: 'fx-glow-red',    indicatorColor: '#EF4444' },
+  { id: 'explore', Icon: SquaresFour, name: 'Explore', fillColor: '#292524', glowCls: '',               indicatorColor: '#a8a29e' },
+  { id: 'library', Icon: CardsThree,  name: 'Library', fillColor: '#8B5CF6', glowCls: 'fx-glow-violet', indicatorColor: '#8B5CF6' },
+  { id: 'create',  Icon: MagicWand,   name: 'Create',  fillColor: '#F59E0B', glowCls: 'fx-glow-amber',  indicatorColor: '#F59E0B' },
+  { id: 'spark',   Icon: StarFour,    name: 'Spark',   fillColor: '#EF4444', glowCls: 'fx-glow-red',    indicatorColor: '#EF4444' },
+  { id: 'profile', Icon: UserCircle,  name: 'Profile', fillColor: '#F43F5E', glowCls: 'fx-glow-rose',   indicatorColor: '#F43F5E' },
+  { id: 'studio',  Icon: Sparkle,     name: 'Studio',  fillColor: '#a78bfa', glowCls: 'fx-glow-violet', indicatorColor: '#a78bfa' },
 ];
 
 /* ─── Tool registry ─── */
