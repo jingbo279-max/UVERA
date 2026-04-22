@@ -354,6 +354,73 @@ const WorksView = ({ works, onDelete }) => {
  * ────────────────────────────────────────────────────────────────────────── */
 const TAG_OPTIONS = ['#Trailer', '#Vlog', '#MV', '#Short Drama'];
 
+/* ─── Media AR probe (2026-04-22) ──────────────────────────────────────────
+ * "Default (Match source)" 语义：上传视频/封面时本地读出实际尺寸，
+ * round 到最接近的标准 AR 填进 formData.aspect_ratio。
+ *
+ * 只在用户 Display AR 为 Default（即 prev.aspect_ratio === ''）时覆盖；
+ * 用户显式选过 16/9 / 9/16 / ... 任一值都不覆盖。
+ *
+ * probe 失败（读不到 dimensions、File 解码异常）→ 返回空串，维持 Default 语义
+ * 走后端 TYPE_MAP fallback，不报错不阻断上传。
+ * ──────────────────────────────────────────────────────────────────────── */
+const STANDARD_ARS = [
+  { ratio: '16/9', value: 16 / 9 },  // 1.778
+  { ratio: '4/3',  value: 4 / 3  },  // 1.333
+  { ratio: '1/1',  value: 1      },  // 1.000
+  { ratio: '3/4',  value: 3 / 4  },  // 0.750
+  { ratio: '9/16', value: 9 / 16 },  // 0.5625
+];
+
+function roundToStandardAR(w, h) {
+  if (!w || !h) return '';
+  const r = w / h;
+  let best = STANDARD_ARS[0];
+  let minDiff = Infinity;
+  for (const s of STANDARD_ARS) {
+    const d = Math.abs(s.value - r);
+    if (d < minDiff) { minDiff = d; best = s; }
+  }
+  return best.ratio;
+}
+
+/** 读本地 File 的 video dimensions, round 到标准 AR; 失败返回空串 */
+function probeVideoAR(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.muted = true;
+    const cleanup = () => { URL.revokeObjectURL(url); };
+    v.onloadedmetadata = () => {
+      const ar = roundToStandardAR(v.videoWidth, v.videoHeight);
+      cleanup();
+      resolve(ar);
+    };
+    v.onerror = () => { cleanup(); resolve(''); };
+    // 保险：8s 超时兜底（大多数 browser 读 metadata 在 1s 内完成）
+    setTimeout(() => { cleanup(); resolve(''); }, 8000);
+    v.src = url;
+  });
+}
+
+/** 读本地 File 的 image dimensions, round 到标准 AR; 失败返回空串 */
+function probeImageAR(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const cleanup = () => { URL.revokeObjectURL(url); };
+    img.onload = () => {
+      const ar = roundToStandardAR(img.naturalWidth, img.naturalHeight);
+      cleanup();
+      resolve(ar);
+    };
+    img.onerror = () => { cleanup(); resolve(''); };
+    setTimeout(() => { cleanup(); resolve(''); }, 8000);
+    img.src = url;
+  });
+}
+
 /* formData 初值 — legacy + v2 字段合并，全部在同一个 useState 里
  * 2026-04-21 (C' 变体)：移除 `type` 字段，INSERT/UPDATE 时由 adminService 按
  * media_kind + tags[0] 自动派生 (见 utils/normalizeRecommended.js#deriveLegacyType) */
@@ -500,6 +567,12 @@ const ConfigView = ({ items, setItems }) => {
     if (!file) return;
     setIsUploadingCover(true);
     setCoverProgress(10);
+
+    /* probe 本地 File 的实际 AR（round 到最近标准值）；仅在 Display AR = Default
+     * (aspect_ratio === '') 时填入 formData，不覆盖用户显式选过的值。
+     * 与上传并行：probe 走 createObjectURL 不消耗网络。 */
+    const probedAR = await probeImageAR(file);
+
     try {
       const workerDomain = '/api';
       const objectKey = 'cover_' + Date.now().toString(36) + '_' + file.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
@@ -524,7 +597,11 @@ const ConfigView = ({ items, setItems }) => {
         xhr.send(file);
       });
       
-      setFormData(prev => ({ ...prev, cover: publicUrl }));
+      setFormData(prev => ({
+        ...prev,
+        cover: publicUrl,
+        aspect_ratio: prev.aspect_ratio || probedAR,  // 仅 Default 时填实测值
+      }));
     } catch(err) {
       alert("Cover upload failed: " + err.message);
     } finally {
@@ -537,6 +614,10 @@ const ConfigView = ({ items, setItems }) => {
     if (!file) return;
     setIsUploadingVideo(true);
     setVideoProgress(10);
+
+    /* 同 handleImageUpload：probe 视频 AR，Default 时填入 aspect_ratio */
+    const probedAR = await probeVideoAR(file);
+
     try {
       const workerDomain = '/api';
       const ticketRes = await fetch(`${workerDomain}/upload/stream_ticket`, { method: 'POST' });
@@ -568,7 +649,12 @@ const ConfigView = ({ items, setItems }) => {
       const hlsUrl = `https://iframe.videodelivery.net/${uid}`;
       setFormData(prev => {
         const newCover = prev.cover ? prev.cover : `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg?time=0s`;
-        return { ...prev, video: hlsUrl, cover: newCover };
+        return {
+          ...prev,
+          video: hlsUrl,
+          cover: newCover,
+          aspect_ratio: prev.aspect_ratio || probedAR,  // 仅 Default 时填实测值
+        };
       });
     } catch (err) {
       alert("Video upload failed: " + err.message);
@@ -788,7 +874,7 @@ const ConfigView = ({ items, setItems }) => {
                       disabled={isHeroSlot}
                       className={`w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none ${isHeroSlot ? 'opacity-60 cursor-not-allowed' : ''}`}
                     >
-                      <option value="">Default (Type Match)</option>
+                      <option value="">Default — Match source</option>
                       <option value="16/9">16:9 Horizontal (PC/TV)</option>
                       <option value="9/16">9:16 Vertical (Mobile)</option>
                       <option value="1/1">1:1 Square (Posts)</option>
