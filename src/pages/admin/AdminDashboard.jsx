@@ -12,6 +12,7 @@ import {
   deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
 import { mapLegacyType } from '../../utils/normalizeRecommended';
+import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
 
 // Reusable components
 const StatCard = ({ title, value, icon: Icon, color }) => (
@@ -343,16 +344,12 @@ const WorksView = ({ works, onDelete }) => {
 };
 
 /* ─── v2 (2026-04-20) 常量 ───────────────────────────────────────────────────
- * 本里程碑硬编码的 tag 清单（admin multi-select 用）。未来扩展走 tags 表或 enum。
- *
- * 2026-04-22 费更新 Video Type #Tags 收敛到 4 个：Trailer / Vlog / MV / Short Drama
- * - 去掉：#TVC / #Promo（向前兼容：DB 老记录中仍可能存在，deriveLegacyType 保留 map）
- * - 改名：#ShortDrama → #Short Drama（带空格）—— 老 key 在 deriveLegacyType 仍保留映射
+ * 2026-04-22 TAG_OPTIONS 上提到 src/data/videoTags.js（与 Explore chip 同源），
+ * 任一端改动自动同步，避免双份硬编码走偏。当前 4 个：Trailer/Vlog/MV/Short Drama。
  *
  * 目前清单不按 media_kind 分组 — Image / Live 的 tag 清单待费后续提供再拆成
  * TAG_OPTIONS_BY_KIND。当前 admin 不论选哪个 media_kind 都显示这 4 个 Video 向 tag。
  * ────────────────────────────────────────────────────────────────────────── */
-const TAG_OPTIONS = ['#Trailer', '#Vlog', '#MV', '#Short Drama'];
 
 /* ─── Media AR probe (2026-04-22) ──────────────────────────────────────────
  * "Default (Match source)" 语义：上传视频/封面时本地读出实际尺寸，

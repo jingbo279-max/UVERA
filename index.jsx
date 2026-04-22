@@ -10,6 +10,7 @@ import AdminDashboard    from './src/pages/admin/AdminDashboard';
 import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { normalizeRecommendedList } from './src/utils/normalizeRecommended';
 import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
+import { VIDEO_TAG_CHIPS as HOME_CHIPS } from './src/data/videoTags';
 
 
 import Header         from './src/components/Header';
@@ -39,9 +40,9 @@ const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPag
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
 const SparkMode   = lazy(() => import('./src/components/SparkMode'));
 
-/* Explore page filter chips (IA-v2 §7: #tag system, 6 new categories)
+/* Explore page filter chips — 来源 src/data/videoTags.js 单一真相
+ * （admin TAG_OPTIONS 同源，任一端改动自动同步）
  * MVP: labels only, filter logic treats these as no-op until data has tags. */
-const HOME_CHIPS = ['#All', '#Trailer', '#Vlog', '#MV', '#TVC', '#Promo', '#ShortDrama'];
 
 /* Explore top-level Tab — IA-v2 §4.1 (Follow / Discover / Spark) */
 const EXPLORE_TABS = [
