@@ -7,7 +7,7 @@
  * 任一端改了这里，另一端自动同步，避免两处硬编码走偏。
  *
  * 向前兼容：DB 老记录可能仍含 #TVC / #Promo / #ShortDrama（无空格），
- * utils/normalizeRecommended.js#TAG_TO_LEGACY_TYPE 仍保留其 legacy type 映射，
+ * utils/normalizeRecommended.js#VIDEO_META_BY_TAG 仍保留其 slug 映射，
  * 渲染不会断 —— 本文件只管"新建时可选"的那 4 个。
  * ────────────────────────────────────────────────────────────────────────── */
 export const VIDEO_TAGS = ['#Trailer', '#Vlog', '#MV', '#Short Drama'];

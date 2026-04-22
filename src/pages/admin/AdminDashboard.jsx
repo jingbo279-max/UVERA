@@ -11,7 +11,6 @@ import {
   getSystemConfig, setSystemConfig, deleteUserWork,
   deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
-import { mapLegacyType } from '../../utils/normalizeRecommended';
 import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
 
 // Reusable components
@@ -418,9 +417,9 @@ function probeImageAR(file) {
   });
 }
 
-/* formData 初值 — legacy + v2 字段合并，全部在同一个 useState 里
- * 2026-04-21 (C' 变体)：移除 `type` 字段，INSERT/UPDATE 时由 adminService 按
- * media_kind + tags[0] 自动派生 (见 utils/normalizeRecommended.js#deriveLegacyType) */
+/* formData 初值 — v2 字段为主，legacy 兼容保留
+ * 2026-04-23：前端已停止消费 legacy `type` 列；canonical 分类 = media_kind + tags。
+ * DB NOT NULL 占位由 adminService.typeColumnPlaceholder 自动写入，Step 2 由后端 DROP COLUMN。 */
 const EMPTY_FORM = {
   // legacy
   title: '', artist: '', cover: '', video: '', aspect_ratio: '',
@@ -689,9 +688,8 @@ const ConfigView = ({ items, setItems }) => {
               <img src={item.cover} alt={item.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
               {/* Top-right 双层徽章（admin 独有，homepage 只有单层 tag badge）
                * 顶 = tags[0]（WYSIWYG 与首页一致；为空时渲染 dashed 占位，提醒运营忘打 tag）
-               * 下 = media_kind（常驻）；若 DB media_kind 为空，用 mapLegacyType(type) 兜底
-               *      — 结果严格落在 Video/Image/Live，永远不会泄露 raw DB enum（如 AUDIO）
-               * 2026-04-21 — 空 tag 占位提醒 + media_kind 常驻 + legacy 兜底 */}
+               * 下 = media_kind（常驻，backfill 后永远有值，'Video' 是兜底防御）
+               * 2026-04-23 — 清除 legacy type 依赖，media_kind 为单一数据源 */}
               <div className="absolute top-2 right-2 flex flex-col gap-1 items-end">
                 {item.tags?.[0] ? (
                   <span className="px-2 py-1 bg-black/50 backdrop-blur-md rounded text-[10px] font-bold text-white tracking-wider">
@@ -706,7 +704,7 @@ const ConfigView = ({ items, setItems }) => {
                   </span>
                 )}
                 <span className="px-2 py-0.5 bg-black/30 backdrop-blur-md rounded text-[10px] font-medium text-zinc-300 tracking-wide">
-                  {item.media_kind || mapLegacyType(item.type)}
+                  {item.media_kind || 'Video'}
                 </span>
               </div>
             </div>
@@ -856,10 +854,10 @@ const ConfigView = ({ items, setItems }) => {
                 />
               </div>
 
-              {/* Legacy Classification Type dropdown removed 2026-04-21 (C' variant).
-                  Derived at write-time from media_kind + tags[0] via
-                  adminService.js -> deriveLegacyType(). See
-                  docs/asks/2026-04-21-legacy-type-column.md for rationale. */}
+              {/* Legacy Classification Type dropdown removed 2026-04-21.
+                  前端已不消费 `type` 列 (2026-04-23 起)；canonical = media_kind + tags。
+                  DB 列仍由 adminService.typeColumnPlaceholder 写入占位值满足 NOT NULL，
+                  后续由后端 DROP COLUMN 清除。 */}
 
               {/* Hero-slot (pinned && pin_order===1) 锁定 AR=16/9 — 保证 HeroCard 全宽 16:9 渲染 */}
               {(() => {

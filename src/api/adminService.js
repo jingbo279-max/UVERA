@@ -1,5 +1,16 @@
 import { supabase } from './supabaseClient';
-import { deriveLegacyType } from '../utils/normalizeRecommended';
+
+/* ─── 分类 placeholder ───────────────────────────────────────────────────────
+ * DB `recommended_content.type` 列为 NOT NULL text (无 CHECK/enum)，但 v2 之后
+ * 前端已不再消费该字段（canonical source = media_kind + tags，派生见
+ * utils/normalizeRecommended.js#deriveCardMeta）。仅为满足 NOT NULL 约束写入
+ * 占位符；Step 2 由后端 DROP COLUMN 后此函数和 DB 写入整列删除。
+ * ────────────────────────────────────────────────────────────────────────── */
+function typeColumnPlaceholder(mediaKind) {
+  if (mediaKind === 'Live')  return 'LIVE';
+  if (mediaKind === 'Image') return 'IMAGE';
+  return 'VIDEO';
+}
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * 视觉池：沿用既有的 5 色 fallback，映射到 `...item` 之前是 additive —
@@ -18,12 +29,11 @@ function applyVisualPool(item, idx) {
   const visual = VISUAL_POOL[idx % VISUAL_POOL.length];
   return {
     ...item,                                 // DB row first (includes new v2 fields)
-    // Only fill these when absent from the row:
     aspectRatio: item.aspect_ratio || visual.aspectRatio,
     color:       visual.color,
     badgeHex:    visual.badgeHex,
     bgColor:     `bg-${visual.color.split('-')[1]}-100`,
-    category:    item.type ? item.type.charAt(0).toUpperCase() + item.type.slice(1) : '',
+    // category 不在此生成 — 前端 normalize 层（deriveCardMeta）提供 canonical 值
   };
 }
 
@@ -79,14 +89,12 @@ export const fetchRecommendedContentAdmin = async () => {
  * caller — needs to see the just-created draft even if it's unpublished.
  * ────────────────────────────────────────────────────────────────────────── */
 export const addRecommendedContent = async (newItem) => {
-  /* ─── legacy `type` 字段派生 ────────────────────────────────────────────────
-   * v2 之后 admin UI 不再暴露 type dropdown。INSERT 时由 media_kind + tags[0]
-   * 自动派生 (见 utils/normalizeRecommended.js#deriveLegacyType)。DB 仍为 NOT
-   * NULL，必须写入合法值。费 2026-04-21 确认此方案 (C 变体)。
+  /* ─── legacy `type` 占位写入 ────────────────────────────────────────────────
+   * DB NOT NULL 约束仍在；前端已停止消费此字段（2026-04-23 起 normalize 层
+   * 100% 用 media_kind + tags 派生）。caller 显式传入时尊重 (seed 脚本兼容)，
+   * 否则按 media_kind 粗分 LIVE/IMAGE/VIDEO。Step 2 由后端 DROP COLUMN 后删除。
    * ──────────────────────────────────────────────────────────────────────── */
   const tagsArr = Array.isArray(newItem.tags) ? newItem.tags : [];
-  const derivedType = newItem.type  // caller 显式传入时尊重 (seed 脚本兼容)
-    || deriveLegacyType(newItem.media_kind, tagsArr[0]);
 
   const payload = {
     title:  newItem.title,
@@ -94,7 +102,7 @@ export const addRecommendedContent = async (newItem) => {
     cover:  newItem.cover,
     video:  newItem.video || null,
     audio:  newItem.audio || null,
-    type:   derivedType,
+    type:   newItem.type || typeColumnPlaceholder(newItem.media_kind),
     aspect_ratio: newItem.aspect_ratio || null,
 
     // v2 additions — all optional
@@ -128,16 +136,13 @@ export const updateRecommendedContentList = async (newList) => {
 };
 
 export const updateRecommendedContent = async (id, updates) => {
-  /* ─── 重算 legacy `type` ─────────────────────────────────────────────────
-   * 若 updates 含 media_kind 或 tags，需同步重算 type 保持一致。caller 显式
-   * 传入 type 时尊重 (内部工具 / 手动修正场景)。
+  /* ─── 重算 legacy `type` 占位 ─────────────────────────────────────────────
+   * 若 updates 含 media_kind（切换 Video/Image/Live），占位值需同步更新以免
+   * DB 层出现 media_kind='Image' + type='VIDEO' 的粗粒度不一致。tag 切换无需
+   * 重算（占位粒度只到 LIVE/IMAGE/VIDEO，不涉及 #MV/#Trailer 细分）。
    * ──────────────────────────────────────────────────────────────────────── */
-  const touchesClassification = 'media_kind' in updates || 'tags' in updates;
-  const finalUpdates = (touchesClassification && !('type' in updates))
-    ? { ...updates, type: deriveLegacyType(
-        updates.media_kind,
-        Array.isArray(updates.tags) ? updates.tags[0] : undefined,
-      ) }
+  const finalUpdates = ('media_kind' in updates && !('type' in updates))
+    ? { ...updates, type: typeColumnPlaceholder(updates.media_kind) }
     : updates;
 
   const { data, error } = await supabase
