@@ -65,13 +65,18 @@ export function mapLegacyType(type) {
  * 派生值全部命中 DB_TYPE_MAP 现有 key：LIVE / IMAGE / MUSIC / FILM / STORY / VIDEO。
  * 舍弃 AUDIO / DESIGN / ALBUM (历史数据保留，未来新建不再产生 —— 隐含接受失粒度)。
  * ────────────────────────────────────────────────────────────────────────── */
+/* 2026-04-22 费收敛 Video Type #Tags 到 4 个 (Trailer / Vlog / MV / Short Drama)。
+ * 新增 `#Short Drama` (带空格) 映射；保留老 key (`#ShortDrama` / `#TVC` / `#Promo`)
+ * 做 DB 向前兼容 —— admin UI 已从可选清单移除，但 DB 老记录仍可能带这些 tag，
+ * 派生 legacy type 必须继续工作，否则卡片 slug / icon / 默认 AR 会走 fallback 'VIDEO'。 */
 const TAG_TO_LEGACY_TYPE = {
-  '#MV':         'MUSIC',   // music video → mv slug / 16:9
-  '#Trailer':    'FILM',    // 预告 → film slug / 16:9
-  '#Vlog':       'STORY',   // vlog → story slug / 9:16
-  '#ShortDrama': 'STORY',   // 短剧 → story slug / 9:16
-  '#TVC':        'VIDEO',   // 广告 → clip slug / 9:16
-  '#Promo':      'VIDEO',   // promo → clip slug / 9:16
+  '#MV':          'MUSIC',   // music video → mv slug / 16:9
+  '#Trailer':     'FILM',    // 预告 → film slug / 16:9
+  '#Vlog':        'STORY',   // vlog → story slug / 9:16
+  '#Short Drama': 'STORY',   // 短剧 → story slug / 9:16 (新 tag，带空格)
+  '#ShortDrama':  'STORY',   // (legacy) 短剧无空格老 key，向前兼容 DB 老记录
+  '#TVC':         'VIDEO',   // (legacy) 广告 → clip slug / 9:16
+  '#Promo':       'VIDEO',   // (legacy) promo → clip slug / 9:16
 };
 
 export function deriveLegacyType(mediaKind, firstTag) {

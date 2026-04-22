@@ -344,8 +344,15 @@ const WorksView = ({ works, onDelete }) => {
 
 /* ─── v2 (2026-04-20) 常量 ───────────────────────────────────────────────────
  * 本里程碑硬编码的 tag 清单（admin multi-select 用）。未来扩展走 tags 表或 enum。
+ *
+ * 2026-04-22 费更新 Video Type #Tags 收敛到 4 个：Trailer / Vlog / MV / Short Drama
+ * - 去掉：#TVC / #Promo（向前兼容：DB 老记录中仍可能存在，deriveLegacyType 保留 map）
+ * - 改名：#ShortDrama → #Short Drama（带空格）—— 老 key 在 deriveLegacyType 仍保留映射
+ *
+ * 目前清单不按 media_kind 分组 — Image / Live 的 tag 清单待费后续提供再拆成
+ * TAG_OPTIONS_BY_KIND。当前 admin 不论选哪个 media_kind 都显示这 4 个 Video 向 tag。
  * ────────────────────────────────────────────────────────────────────────── */
-const TAG_OPTIONS = ['#Trailer', '#Vlog', '#MV', '#TVC', '#Promo', '#ShortDrama'];
+const TAG_OPTIONS = ['#Trailer', '#Vlog', '#MV', '#Short Drama'];
 
 /* formData 初值 — legacy + v2 字段合并，全部在同一个 useState 里
  * 2026-04-21 (C' 变体)：移除 `type` 字段，INSERT/UPDATE 时由 adminService 按
