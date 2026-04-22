@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateNeoAIVideo, pollNeoAIVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -149,44 +149,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
       } catch (err) {
         console.error('Error fetching characters:', err);
-  useEffect(() => {
-    const fetchCharacters = async () => {
-      setIsLoadingCharacters(true);
-      const { data: authData } = await supabase.auth.getSession();
-      if (!authData?.session) {
-        setIsLoadingCharacters(false);
-        return;
-      }
-      try {
-        const { data, error } = await supabase
-          .from('characters')
-          .select('*')
-          .eq('status', 'success') // only successful characters
-          .order('createdAt', { ascending: false });
-        if (error) throw error;
-        setCharacters(data || []);
-      } catch (err) {
-        console.error('Error fetching characters:', err);
       } finally {
         setIsLoadingCharacters(false);
       }
-    };
+    }
     fetchCharacters();
   }, []);
 
-  // Effect to check for deeply pending video tasks recovering from reload
+  // Effect to check for pending video tasks on page load (recover from reload/navigation)
   useEffect(() => {
     const pendingJson = localStorage.getItem('uvera_pending_video_task');
     if (pendingJson) {
       try {
         const pendingMsg = JSON.parse(pendingJson);
         if (pendingMsg && pendingMsg.taskId) {
-           // Restore basic visual state immediately to shield user 
            setGeneratedScript(pendingMsg.generatedScript || {});
            setFinalConceptUrl(pendingMsg.finalConceptUrl || null);
-           setStep(3); // Start jumping into tracking/rendering
-           setRenderProgress(3); // Enter generation
-           // Resume the background polling job seamlessly
+           setStep(3);
+           setRenderProgress(3);
            resumeVideoPolling(pendingMsg.taskId, pendingMsg.generatedScript, pendingMsg.finalConceptUrl);
         }
       } catch(e) {
@@ -303,11 +283,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
       // 3. Video Render
       setRenderProgress(3);
-      const taskId = await generateNeoAIVideo({
+      const taskId = await generateVolcengineVideo({
         prompt: generatedScript.videoPrompt || generatedScript.summary,
-        characterImageUrl: finalConceptUrl,
+        imageUrl: finalConceptUrl,   // R2 URL passed directly — no OSS migration needed
         duration: generatedScript.totalDuration || 5,
-        model: 'neo-video-2-0'
+        ratio: '16:9',
+        resolution: '1080p',
+        generateAudio: false
       });
 
       // Write task backup to localStorage guard
@@ -340,14 +322,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       let outVideoUrl = '';
       while(!isDone) {
         await new Promise(r => setTimeout(r, 6000));
-        const statusData = await pollNeoAIVideoStatus(taskId);
-        if (statusData.status === 'SUCCESS' || statusData.status === 'succeeded') {
+        const statusData = await pollVolcengineVideoStatus(taskId);
+        if (statusData.status === 'succeeded') {
           isDone = true;
-          outVideoUrl = statusData.ossVideoUrl;
-        } else if (statusData.status === 'FAILED' || statusData.status === 'failed') {
-          throw new Error('Video generation failed at API level: ' + (statusData.errorMessage || 'Unknown Error'));
+          outVideoUrl = statusData.videoUrl;
+        } else if (statusData.status === 'failed') {
+          throw new Error('Video generation failed: ' + (statusData.errorMessage || 'Unknown Error'));
         }
-        // If PENDING/PROCESSING, loop simply continues
+        // If queued/running, loop simply continues
       }
 
       setPreviewVideoUrl(outVideoUrl); // Instant playback MP4 from OSS

@@ -305,84 +305,53 @@ export const generateConceptDesign = async (payload) => {
 };
 
 /**
- * Call the Video Generate direct via Neodomain API
+ * Submit a video generation task to Volcengine Ark (Seedance 2.0)
+ * The imageUrl can be any public URL — asset.uvera.ai R2 URLs work directly, no OSS migration needed.
+ * Returns a task ID like "cgt-2025XXXX"
  */
-export const generateNeoAIVideo = async (payload) => {
-  const token = await getNeoAIAccessToken();
+export const generateVolcengineVideo = async (payload) => {
+  const { prompt, imageUrl, duration, ratio, resolution, generateAudio } = payload;
 
-  // Upload concept art to Neodomain OSS first — asset.uvera.ai is not accessible from China
-  let ossImageUrl = null;
-  if (payload.characterImageUrl) {
-    const safeUrl = sanitizeNeoUrl(payload.characterImageUrl);
-    console.log('[generateNeoAIVideo] Uploading concept art to OSS:', safeUrl);
-    ossImageUrl = await uploadImageToNeodomainOSS(safeUrl, token);
-    console.log('[generateNeoAIVideo] OSS URL:', ossImageUrl || '(failed)');
-  }
-  if (!ossImageUrl) {
-    throw new Error('Video generation failed at API level: 请提供可从网上访问的图片链接。(OSS upload failed)');
-  }
+  console.log('[generateVolcengineVideo] Submitting task. Image:', imageUrl || '(text-only)');
 
-  const submitRes = await fetch('/neodomain-api/agent/user/video/generate', {
+  const res = await fetch('/api/volcengine/video/submit', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'accesstoken': token,
-      'Authorization': token
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      prompt: payload.prompt,
-      modelName: "neo-video-2-0",
-      generationType: "U2V",
-      imageUrls: [ossImageUrl],
-      duration: String(payload.duration || 5),
-      aspectRatio: "16:9",
-      resolution: "1080p",
-      generateAudio: false,
-      draft: false
-    }),
+      prompt,
+      imageUrl: imageUrl || null,
+      duration: duration || 5,
+      ratio: ratio || '16:9',
+      resolution: resolution || '1080p',
+      generateAudio: generateAudio ?? false
+    })
   });
-  
-  const data = await submitRes.json();
-  if (!data.success) {
-    throw new Error('Video generation failed at API level: ' + (data.errMessage || 'unknown'));
-  }
-  
-  const taskId = data.data?.generationRecordId || data.data?.taskCode;
-  if (!taskId) throw new Error('Video generation failed: no task ID returned');
-  
-  return taskId;
+
+  const data = await res.json();
+  if (!data.success) throw new Error('Volcengine video submission failed: ' + (data.errMessage || 'unknown'));
+
+  console.log('[generateVolcengineVideo] Task submitted, ID:', data.taskId);
+  return data.taskId;
 };
 
 
 /**
- * Poll Video Generate direct via Neodomain API
+ * Poll the status of a Volcengine video generation task.
+ * Returns normalized { status, videoUrl, errorMessage }
+ * status values: 'queued' | 'running' | 'succeeded' | 'failed'
  */
-export const pollNeoAIVideoStatus = async (taskId) => {
-  const token = await getNeoAIAccessToken();
-  const res = await fetch(`/neodomain-api/agent/user/video/status/${taskId}`, {
-    method: 'GET',
-    headers: {
-      'accesstoken': token,
-      'Authorization': token
-    }
-  });
-
+export const pollVolcengineVideoStatus = async (taskId) => {
+  const res = await fetch(`/api/volcengine/video/status/${taskId}`, { method: 'GET' });
   const data = await res.json();
-  if (!data.success) {
-     throw new Error(data.errMessage || 'Video polling request failed');
-  }
-  
-  // Format to match old expectations: { status: 'SUCCESS', ossVideoUrl: ... }
-  // Endpoint returns status: "SUCCESS" | "FAILED" | "PENDING" | "PROCESSING"
+  if (!data.success) throw new Error('Volcengine status poll failed: ' + (data.errMessage || 'unknown'));
   return {
-    status: data.data?.status === 'SUCCESS' ? 'SUCCESS' : 
-            data.data?.status === 'FAILED' ? 'FAILED' : 'PENDING',
-    ossVideoUrl: data.data?.ossVideoUrl,
-    thumbnailUrl: data.data?.thumbnailUrl,
-    errorCode: data.data?.errorCode,
-    errorMessage: data.data?.errorMessage || data.data?.statusDesc
+    status: data.status,        // queued | running | succeeded | failed
+    videoUrl: data.videoUrl,    // direct TOS mp4 link when succeeded
+    errorMessage: data.errorMessage
   };
 };
+
+
 
 /**
  * Downloads a video from a given URL and uploads it to Cloudflare Stream 
