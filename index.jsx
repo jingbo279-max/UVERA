@@ -9,7 +9,6 @@ import AdminLogin        from './src/pages/admin/AdminLogin';
 import AdminDashboard    from './src/pages/admin/AdminDashboard';
 import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { normalizeRecommendedList } from './src/utils/normalizeRecommended';
-import { CHANNELS, TYPE_LABEL, LABEL_TYPE } from './src/data/channels';
 import { VIDEO_TAG_CHIPS as HOME_CHIPS } from './src/data/videoTags';
 
 
@@ -51,13 +50,10 @@ const EXPLORE_TABS = [
   { value: 'spark',    label: 'Spark'    },
 ];
 
-/* Background channel mapping: activeSection → background theme key */
+/* Background theme key per activeSection (2026-04-23 — 收敛：clip-flow/story/sound/live
+ * 4 频道已下线，BG_CHANNEL 只保留仍活跃的 3 个 section) */
 const BG_CHANNEL = {
   'explore':      'explore',
-  'clip-flow':    'clips',
-  'story':        'story',
-  'sound':        'sound',
-  'live':         'live',
   'create':       'create',
   'create-music': 'create',
 };
@@ -70,12 +66,6 @@ function shuffleArray(array) {
   }
   return shuffled;
 }
-
-/* Find the channel sectionId that contains a given media type */
-const findChannelForItem = (item) =>
-  item
-    ? (Object.entries(CHANNELS).find(([, ch]) => ch.types.includes(item.type))?.[0] ?? null)
-    : null;
 
 /* ── Auth gate wrapper — keeps all hooks inside IndexPage unconditional ── */
 function AdminPortal() {
@@ -304,9 +294,6 @@ function IndexPage() {
     });
   }, []);
 
-  /* ── Channel: resolve config for current section (null on home / studio) ── */
-  const channel = CHANNELS[activeSection] ?? null;
-
   /* ── Section change cleanup: reset filter, hover state, GridPlayer item,
      and pause any playing grid media ── */
   useEffect(() => {
@@ -322,50 +309,26 @@ function IndexPage() {
     Object.values(audioRefs.current).forEach(a => { if (a) { a.pause(); a.currentTime = 0; } });
   }, [activeSection]);
 
-  /* ── Channel items: pre-filter by channel types (all items on home) ── */
-  const channelItems = channel
-    ? shuffledMediaItems.filter(i =>
-        channel.types.includes(i.type) &&
-        (!channel.aspectRatio || i.aspectRatio === channel.aspectRatio))
+  /* ── Filtered items: apply #tag chip filter (#All = pass-through) ── */
+  const filteredMediaItems = (activeFilter && activeFilter !== '#All')
+    ? shuffledMediaItems.filter(i => i.tags?.includes(activeFilter))
     : shuffledMediaItems;
-
-  /* ── Filtered items: apply chip filter within channel scope ──
-   * New #tag chips are pass-through until data migration adds tag field
-   * (IA-v2 §7). Legacy LABEL_TYPE still resolves for channel pages.       */
-  const isNewTag = activeFilter && activeFilter.startsWith('#');
-  const filteredMediaItems = activeFilter && !isNewTag
-    ? activeFilter === 'Sound'
-      ? channelItems.filter(i => CHANNELS['sound'].types.includes(i.type))
-      : channelItems.filter(i => i.type === LABEL_TYPE[activeFilter])
-    : channelItems;
 
   /* Explore "关注" Tab — MVP: empty (no follow data yet) */
   const exploreFilteredItems = (activeSection === 'explore' && exploreTab === 'follow')
     ? []
     : filteredMediaItems;
 
-  /* ── Filter chips: home → full set, channel → label + available types ──
-     Sub-type labels that equal the channel label are deduplicated to avoid
-     duplicate React keys (e.g. Story channel: label='Story', type='story'
-     → TYPE_LABEL='Story' → would produce ['Story','Story']).              */
-  const chips = channel
-    ? [
-        channel.label,
-        ...channel.types
-          .filter(t => channelItems.some(i => i.type === t))
-          .map(t => TYPE_LABEL[t])
-          .filter(label => label !== channel.label),
-      ]
-    : HOME_CHIPS;
+  const chips = HOME_CHIPS;
 
-  /* ── Lightbox prev / next within the same media type ── */
-  const sameTypeItems    = lightboxItem ? shuffledMediaItems.filter(i => i.type === lightboxItem.type) : [];
+  /* ── Lightbox prev / next within the same media kind ── */
+  const sameTypeItems    = lightboxItem ? shuffledMediaItems.filter(i => i.mediaKind === lightboxItem.mediaKind) : [];
   const currentTypeIndex = lightboxItem ? sameTypeItems.findIndex(i => i.id === lightboxItem.id) : -1;
   const prevLightboxItem = currentTypeIndex > 0                        ? sameTypeItems[currentTypeIndex - 1] : null;
   const nextLightboxItem = currentTypeIndex < sameTypeItems.length - 1 ? sameTypeItems[currentTypeIndex + 1] : null;
 
-  /* ── GridPlayer prev / next within the same media type ── */
-  const gpSameTypeItems  = gridPlayerItem ? shuffledMediaItems.filter(i => i.type === gridPlayerItem.type) : [];
+  /* ── GridPlayer prev / next within the same media kind ── */
+  const gpSameTypeItems  = gridPlayerItem ? shuffledMediaItems.filter(i => i.mediaKind === gridPlayerItem.mediaKind) : [];
   const gpTypeIndex      = gridPlayerItem ? gpSameTypeItems.findIndex(i => i.id === gridPlayerItem.id) : -1;
   const prevGridItem     = gpTypeIndex > 0                        ? gpSameTypeItems[gpTypeIndex - 1] : null;
   const nextGridItem     = gpTypeIndex < gpSameTypeItems.length - 1 ? gpSameTypeItems[gpTypeIndex + 1] : null;
@@ -436,14 +399,13 @@ function IndexPage() {
   };
 
   /* ── View Toggle: Lightbox → Grid ──
-     Transfers the currently playing item to GridPlayer, navigates to its channel. */
+     Transfers the currently playing item to GridPlayer. Stays on current section
+     (2026-04-23 — 旧的"跳到对应频道"逻辑随 findChannelForItem 一起下线)。 */
   const switchToGridView = () => {
     if (!lightboxItem) return;
-    const targetChannel = findChannelForItem(lightboxItem);
     setGridPlayerItem(lightboxItem);
     setLightboxItem(null);
     // isPlaying stays true — GridPlayer picks it up and continues playing
-    if (targetChannel) setActiveSection(targetChannel);
   };
 
   /* ── View Toggle: Grid → Lightbox ──
@@ -558,7 +520,7 @@ function IndexPage() {
           sidebar={effectiveSidebar}
           activeSection={activeSection}
           setActiveSection={setActiveSection}
-          overDarkBg={!lightboxItem && !!channel}
+          overDarkBg={false}
         />
 
         {/* ── Main area: flex-col, main itself never scrolls.
@@ -584,7 +546,7 @@ function IndexPage() {
               setDarkMode={setDarkMode}
               setActiveSection={setActiveSection}
               onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('explore'); }}
-              overDarkBg={!lightboxItem && !!channel}
+              overDarkBg={false}
               /* Mobile-only props */
               activeSection={activeSection}
               exploreTab={exploreTab}
@@ -678,7 +640,7 @@ function IndexPage() {
               <Suspense fallback={null}>
                 <StoryGeneratorPage
                   isSmallScreen={isSmallScreen}
-                  onBack={() => { setChainSource(null); setActiveSection('sound'); }}
+                  onBack={() => { setChainSource(null); setActiveSection('explore'); }}
                   chainSource={chainSource}
                   clearChain={() => setChainSource(null)}
                 />
@@ -751,20 +713,8 @@ function IndexPage() {
             </Suspense>
 
           ) : (
-            /* ── Explore / Channel grid view ───────────────────────────── */
+            /* ── Explore grid view ─────────────────────────────────────── */
             <>
-            {/* Fixed hero backgrounds — channel pages only.
-             * Explore home intentionally skips the Spline/Hero animation and
-             * uses the default page background (per product direction, the
-             * carousel-hero-block is the follow-up iteration). */}
-            {channel && (
-              <HeroBackdrop
-                hero={channel.hero}
-                activeSlide={heroSlide}
-                scrollContainer={scrollContainer}
-              />
-            )}
-
             {/* Back-to-Top FAB — Explore grid only.
              * Destination = "page top" defined as Grid-aligned state where
              * SegmentedControl sits centred on the Header CTA (scrollTop ≈ 595).
@@ -792,52 +742,13 @@ function IndexPage() {
               className="flex-1 min-h-0 overflow-y-auto overscroll-y-none"
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              {/* Hero content — channel pages only. Explore home skips it. */}
-              {channel && (
-                <HeroContent
-                  hero={channel.hero}
-                  sidebarMode={sidebar.mode}
-                  scrollContainer={scrollContainer}
-                  activeSlide={heroSlide}
-                  setActiveSlide={setHeroSlide}
-                  totalSlides={3}
-                  onCtaClick={(label) => {
-                    if (label === 'Create Music') setActiveSection('create-music');
-                  }}
-                  onScrollDown={() => {
-                    scrollContainer?.querySelector('[data-masonry]')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                />
-              )}
-
               {/* Hero 已下沉到 MasonryGrid 内部 HeroCard —
-                  由 DB 记录 pinned=true && pin_order=1 驱动，运营可在 admin 管理。
-                  Channel pages 不受影响（channel 分支走下方不同的 padding/bg 逻辑）。 */}
+                  由 DB 记录 pinned=true && pin_order=1 驱动，运营可在 admin 管理。 */}
 
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={channel ? {
-                  paddingTop: isSmallScreen ? '48px' : '72px',
-                  backgroundImage: `linear-gradient(to bottom,
-                    rgba(0,0,0,1) 0%,
-                    rgba(0,0,0,0.738) 19%,
-                    rgba(0,0,0,0.541) 34%,
-                    rgba(0,0,0,0.382) 47%,
-                    rgba(0,0,0,0.278) 56.5%,
-                    rgba(0,0,0,0.194) 65%,
-                    rgba(0,0,0,0.126) 73%,
-                    rgba(0,0,0,0.075) 80.2%,
-                    rgba(0,0,0,0.042) 86.1%,
-                    rgba(0,0,0,0.021) 91%,
-                    rgba(0,0,0,0.008) 95.2%,
-                    rgba(0,0,0,0.002) 98.2%,
-                    rgba(0,0,0,0) 100%
-                  )`,
-                  backgroundSize: `100% ${isSmallScreen ? '48px' : '72px'}`,
-                  backgroundRepeat: 'no-repeat',
-                } : activeSection === 'explore' ? {
+                style={activeSection === 'explore' ? {
                   /* NavigationBar 是 floating 定位，explore 顶部 section 需要自己清净空。
                    * 老 ExploreHero 时代这个净空在 ExploreHero 内部（80/96px）；
                    * Hero 下沉到 MasonryGrid 后，净空上移到这一层，值保持不变。 */
@@ -876,8 +787,8 @@ function IndexPage() {
                     activeFilter={activeFilter}
                     setActiveFilter={setActiveFilter}
                     chips={chips}
-                    title={channel?.label ?? 'Explore'}
-                    overDarkBg={!!channel}
+                    title="Explore"
+                    overDarkBg={false}
                     isMuted={isMuted}
                     likedItems={likedItems}
                     toggleLike={toggleLike}
@@ -913,7 +824,6 @@ function IndexPage() {
               isSmallScreen={isSmallScreen}
               sidebar={sidebar}
               item={gridPlayerItem}
-              channel={channel}
               isPlaying={isPlaying}
               setIsPlaying={setIsPlaying}
               isMuted={isMuted}

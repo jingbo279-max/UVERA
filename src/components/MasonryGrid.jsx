@@ -289,10 +289,10 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
       .filter(item =>
         item.title?.toLowerCase().includes(q) ||
         item.artist?.toLowerCase().includes(q) ||
-        item.type?.toLowerCase().includes(q)
+        item.tags?.some(t => t.toLowerCase().includes(q))
       )
       .slice(0, 6)
-      .map(item => ({ id: item.id, text: item.title, sub: item.artist || item.type, item }));
+      .map(item => ({ id: item.id, text: item.title, sub: item.artist || item.tags?.[0] || item.mediaKind, item }));
     setSuggestions(matches);
     setSelectedIdx(-1);
   }, [searchQuery, allItems]);
@@ -569,18 +569,14 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
   );
 }
 
-function TypeIcon({ type, size = 16 }) {
+/* media_kind → Phosphor icon (Title Case 对齐 migration 20260420 line 63-64 约定) */
+function TypeIcon({ mediaKind, size = 16 }) {
   const props = { size, className: 'text-white' };
-  switch (type) {
-    case 'clip':     return <Lightning  {...props} weight="fill" />;
-    case 'single':   return <MusicNote  {...props} />;
-    case 'album':    return <Disc       {...props} />;
-    case 'mv':       return <PlayCircle {...props} />;
-    case 'live':     return <Broadcast  {...props} weight="fill" />;
-    case 'story':    return <FilmSlate  {...props} weight="fill" />;
-    case 'film':     return <FilmStrip  {...props} />;
-    case 'parallel': return <Globe      {...props} />;
-    default:         return <Broadcast  {...props} weight="fill" />;
+  switch (mediaKind) {
+    case 'Video': return <PlayCircle {...props} weight="fill" />;
+    case 'Image': return <Globe      {...props} />;
+    case 'Live':  return <Broadcast  {...props} weight="fill" />;
+    default:      return <PlayCircle {...props} weight="fill" />;
   }
 }
 
@@ -734,7 +730,7 @@ export default function MasonryGrid({
                 >
                   {/* Large semi-transparent type icon */}
                   <div style={{ opacity: 0.18 }}>
-                    <TypeIcon type={item.type} size={isSmallScreen ? 40 : 52} />
+                    <TypeIcon mediaKind={item.mediaKind} size={isSmallScreen ? 40 : 52} />
                   </div>
                   {/* Subtle radial glow at center */}
                   <div
@@ -826,11 +822,11 @@ export default function MasonryGrid({
                 </div>
 
                 {/* Badge — top-left
-                 * 显示优先级：tags[0] (运营手动打的 #MV/#Trailer/#Vlog ...) > category (type 衍生的 Clip/Parallel/MV 兜底)
-                 * 2026-04-21 决策：tag-first 徽章，卡片信息密度 > 媒体形式分类；tags 空则走原 category */}
+                 * 显示优先级：tags[0] (运营手动打的 #MV/#Trailer/#Vlog ...) > mediaKind (Video/Image/Live 兜底)
+                 * 2026-04-23 决策：tag-first 徽章；tags 空则降级到 mediaKind（legacy `category` 派生已下线） */}
                 <div className="absolute top-2 left-2">
                   <span className="px-2 py-1 rounded glass-chip text-xs font-medium text-white">
-                    {item.tags?.[0] || item.category}
+                    {item.tags?.[0] || item.mediaKind}
                   </span>
                 </div>
 
@@ -914,8 +910,8 @@ export default function MasonryGrid({
                       </button>
                     );
                   })()}
-                  {/* What's next? — chain/sequel CTA, only for narrative types */}
-                  {onChain && ['clip', 'story', 'film', 'parallel'].includes(item.type) && (
+                  {/* What's next? — chain/sequel CTA, Video only (Image 按钮显隐待产品决策 2026-04-23) */}
+                  {onChain && item.mediaKind === 'Video' && (
                     <button
                       onClick={(e) => { e.stopPropagation(); onChain(item); }}
                       className="opacity-0 group-hover:opacity-100 flex items-center gap-1 flex-shrink-0 cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95"

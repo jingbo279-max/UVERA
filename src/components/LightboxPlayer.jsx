@@ -362,15 +362,9 @@ export default function LightboxPlayer({
 
               {/* Action buttons */}
               <div className={`flex items-center gap-2 flex-shrink-0 ${isSmallScreen ? 'ml-2' : 'ml-4'}`}>
-                {/* CTA — Make Yours (Single only) */}
-                {item.type === 'single' && (
-                  <button
-                    onClick={() => onMakeYours?.()}
-                    className="px-3 h-8 rounded-full bg-white/90 hover:bg-white text-stone-800 text-xs font-semibold transition-all duration-200 cursor-pointer flex-shrink-0 whitespace-nowrap shadow-sm"
-                  >
-                    Make Yours
-                  </button>
-                )}
+                {/* "Make Yours" CTA removed 2026-04-23 — depended on dead `type==='single'` slug
+                 * from retired Sound channel. If future music-making CTA returns, gate on
+                 * explicit tag (e.g. #Single) rather than reintroducing legacy slug check. */}
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
                   className="h-9 px-3 rounded-full glass-icon-muted flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer"

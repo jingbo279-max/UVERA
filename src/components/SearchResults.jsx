@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ArrowLeft, MagnifyingGlass } from '@phosphor-icons/react';
 import MasonryGrid from './MasonryGrid';
-import { CHANNELS } from '../data/channels';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 
-const SEARCH_CHIPS = ['All', 'Spark', 'Story', 'Sound', 'Live'];
+/* Chips 对齐 media_kind 3 值（2026-04-23 — 从旧版 Spark/Story/Sound/Live 4 频道
+ * chips 切换到 media_kind 分类，旧频道产品已全线下线） */
+const SEARCH_CHIPS = ['All', 'Video', 'Image', 'Live'];
 
 export default function SearchResults({
   query,
@@ -37,26 +38,21 @@ export default function SearchResults({
     return () => obs.disconnect();
   }, []);
 
-  /* Filter items by search query */
+  /* Filter items by search query — title / artist / tag 字符匹配 */
   const searchResults = useMemo(() => {
     if (!query) return [];
     const q = query.toLowerCase();
     return allItems.filter(item =>
       item.title?.toLowerCase().includes(q) ||
       item.artist?.toLowerCase().includes(q) ||
-      item.type?.toLowerCase().includes(q)
+      item.tags?.some(t => t.toLowerCase().includes(q))
     );
   }, [query, allItems]);
 
-  /* Apply type filter chip */
+  /* Apply media_kind filter chip */
   const filteredResults = useMemo(() => {
     if (!typeFilter) return searchResults;
-    if (typeFilter === 'Sound') {
-      return searchResults.filter(i => CHANNELS['sound'].types.includes(i.type));
-    }
-    const typeMap = { Clips: 'clip', Story: 'story', Live: 'live' };
-    const t = typeMap[typeFilter];
-    return t ? searchResults.filter(i => i.type === t) : searchResults;
+    return searchResults.filter(i => i.mediaKind === typeFilter);
   }, [searchResults, typeFilter]);
 
   return (
