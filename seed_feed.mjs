@@ -9,12 +9,13 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 async function seedFeed() {
   console.log('Seeding mock recommended content feed...');
   
-  // Transform the media items to match the DB schema
+  // Transform the media items to match the DB schema.
+  // legacy `type` column dropped 2026-04-23 — use media_kind instead.
   const dbItems = mediaItems.map(item => ({
     title: item.title || 'Untitled',
     artist: item.artist || 'Unknown',
     cover: item.cover || '',
-    type: item.type || 'clip'
+    media_kind: 'Video',
   }));
 
   const { error } = await supabase.from('recommended_content').insert(dbItems);

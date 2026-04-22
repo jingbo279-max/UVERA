@@ -1,17 +1,5 @@
 import { supabase } from './supabaseClient';
 
-/* ─── 分类 placeholder ───────────────────────────────────────────────────────
- * DB `recommended_content.type` 列为 NOT NULL text (无 CHECK/enum)，但 v2 之后
- * 前端已不再消费该字段（canonical source = media_kind + tags，派生见
- * utils/normalizeRecommended.js#deriveCardMeta）。仅为满足 NOT NULL 约束写入
- * 占位符；Step 2 由后端 DROP COLUMN 后此函数和 DB 写入整列删除。
- * ────────────────────────────────────────────────────────────────────────── */
-function typeColumnPlaceholder(mediaKind) {
-  if (mediaKind === 'Live')  return 'LIVE';
-  if (mediaKind === 'Image') return 'IMAGE';
-  return 'VIDEO';
-}
-
 /* ─────────────────────────────────────────────────────────────────────────────
  * 视觉池：沿用既有的 5 色 fallback，映射到 `...item` 之前是 additive —
  * item 里真正有的字段（aspect_ratio, media_kind, tags 等）会被展开运算符
@@ -89,10 +77,9 @@ export const fetchRecommendedContentAdmin = async () => {
  * caller — needs to see the just-created draft even if it's unpublished.
  * ────────────────────────────────────────────────────────────────────────── */
 export const addRecommendedContent = async (newItem) => {
-  /* ─── legacy `type` 占位写入 ────────────────────────────────────────────────
-   * DB NOT NULL 约束仍在；前端已停止消费此字段（2026-04-23 起 normalize 层
-   * 100% 用 media_kind + tags 派生）。caller 显式传入时尊重 (seed 脚本兼容)，
-   * 否则按 media_kind 粗分 LIVE/IMAGE/VIDEO。Step 2 由后端 DROP COLUMN 后删除。
+  /* ─── v2 classification ────────────────────────────────────────────────────
+   * 分类完全由 media_kind + tags 驱动。legacy `type` 列已于 2026-04-23 由
+   * migration 20260423_drop_legacy_type_column.up.sql 从 DB 移除。
    * ──────────────────────────────────────────────────────────────────────── */
   const tagsArr = Array.isArray(newItem.tags) ? newItem.tags : [];
 
@@ -102,7 +89,6 @@ export const addRecommendedContent = async (newItem) => {
     cover:  newItem.cover,
     video:  newItem.video || null,
     audio:  newItem.audio || null,
-    type:   newItem.type || typeColumnPlaceholder(newItem.media_kind),
     aspect_ratio: newItem.aspect_ratio || null,
 
     // v2 additions — all optional
@@ -136,18 +122,9 @@ export const updateRecommendedContentList = async (newList) => {
 };
 
 export const updateRecommendedContent = async (id, updates) => {
-  /* ─── 重算 legacy `type` 占位 ─────────────────────────────────────────────
-   * 若 updates 含 media_kind（切换 Video/Image/Live），占位值需同步更新以免
-   * DB 层出现 media_kind='Image' + type='VIDEO' 的粗粒度不一致。tag 切换无需
-   * 重算（占位粒度只到 LIVE/IMAGE/VIDEO，不涉及 #MV/#Trailer 细分）。
-   * ──────────────────────────────────────────────────────────────────────── */
-  const finalUpdates = ('media_kind' in updates && !('type' in updates))
-    ? { ...updates, type: typeColumnPlaceholder(updates.media_kind) }
-    : updates;
-
   const { data, error } = await supabase
     .from('recommended_content')
-    .update(finalUpdates)
+    .update(updates)
     .eq('id', id)
     .select();
 
@@ -287,7 +264,7 @@ export const fetchUserWorks = async () => {
       title: v.title || 'Untitled Video',
       artist: 'User: ' + v.artist.substring(0, 8),
       cover: v.cover || `https://image.mux.com/${v.video}/thumbnail.jpg`,
-      type: v.type,
+      type: v.media_kind,  // legacy `type` column dropped 2026-04-23
       status: v.published ? 'published' : 'draft',
       category: 'Video',
       sourceTable: 'recommended_content',
