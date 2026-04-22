@@ -616,8 +616,12 @@ const ConfigView = ({ items, setItems }) => {
     const probedAR = await probeVideoAR(file);
 
     try {
+      /* 2026-04-23 改回 /api/stream/direct_upload（费 634f8365 当初为绕 CF Access
+       * Zero Trust 改名到 /upload/stream_ticket，但 _worker.js 没同步加该路由 ——
+       * POST 被 R2 catch-all 吞成 0-byte 文件，ticketData.success 永远 undefined，
+       * 上传静默失败。现 Zero Trust 已不拦 /api/stream/direct_upload，切回即可。 */
       const workerDomain = '/api';
-      const ticketRes = await fetch(`${workerDomain}/upload/stream_ticket`, { method: 'POST' });
+      const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, { method: 'POST' });
       const ticketData = await ticketRes.json();
       if (!ticketData.success) throw new Error('Could not get upload ticket');
       
