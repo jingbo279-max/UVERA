@@ -1148,7 +1148,7 @@ const SystemSettingsView = () => {
       });
       const data = await res.json();
       if (data.success && data.taskId) {
-        setTestResult(`✅ API key valid! Task ID: ${data.taskId}\nModel: doubao-seedance-2-0`);
+        setTestResult(`✅ API key valid! Task ID: ${data.taskId}\nModel: dreamina-seedance-2-0`);
       } else {
         setTestResult('❌ Test failed: ' + (data.errMessage || JSON.stringify(data)));
       }
