@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, logoutAdmin,
@@ -1267,33 +1267,39 @@ export default function AdminDashboard() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadData = async (isManualRefresh = false) => {
     if (!checkAdminAuth()) {
       navigate('/admin');
       return;
     }
-    
-    // Load dashboard data
-    const loadData = async () => {
-      try {
-        const [u, o, w, feed] = await Promise.all([
-          fetchRegisteredUsers(),
-          fetchPaymentOrders(),
-          fetchUserWorks(),
-          fetchRecommendedContentAdmin()
-        ]);
-        setUsers(u);
-        setOrders(o);
-        setWorks(w);
-        setItems(feed);
-      } catch (err) {
-        console.error('Failed to load admin data', err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (isManualRefresh) {
+      setLoading(true);
+    }
+    try {
+      const [u, o, w, feed] = await Promise.all([
+        fetchRegisteredUsers(),
+        fetchPaymentOrders(),
+        fetchUserWorks(),
+        fetchRecommendedContentAdmin()
+      ]);
+      setUsers(u);
+      setOrders(o);
+      setWorks(w);
+      setItems(feed);
+    } catch (err) {
+      console.error('Failed to load admin data', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadData();
   }, [navigate]);
+
+  const handleRefresh = () => {
+    loadData(true);
+  };
 
   const handleLogout = () => {
     logoutAdmin();
@@ -1352,8 +1358,15 @@ export default function AdminDashboard() {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col overflow-hidden relative">
-        <header className="h-20 border-b border-zinc-900 bg-zinc-950/50 backdrop-blur flex items-center px-8 shrink-0">
+        <header className="h-20 border-b border-zinc-900 bg-zinc-950/50 backdrop-blur flex items-center justify-between px-8 shrink-0">
           <h2 className="text-lg font-medium">{menuItems.find(i => i.id === activeTab)?.label}</h2>
+          <button
+            onClick={handleRefresh}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm font-medium transition-colors border border-zinc-800"
+          >
+            <ArrowsClockwise size={16} />
+            Refresh Data
+          </button>
         </header>
 
         <div className="flex-1 overflow-y-auto p-8 relative">
