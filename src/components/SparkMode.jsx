@@ -505,7 +505,7 @@ export default function SparkMode({
         ref={containerRef}
         style={{
           position: 'fixed', inset: 0, zIndex: 30,
-          background: '#000', overflow: 'hidden',
+          background: 'transparent', overflow: 'hidden',
           touchAction: 'none',        /* let JS handle all gestures */
           userSelect: 'none',
           overscrollBehavior: 'contain', /* 阻 scroll chaining 到祖先 */
@@ -545,7 +545,7 @@ export default function SparkMode({
             return (
               <div
                 key={feedIdx}
-                style={{ position: 'relative', height: SH, background: '#0B0E15', overflow: 'hidden' }}
+                style={{ position: 'relative', height: SH, background: 'transparent', overflow: 'hidden' }}
               >
                 {slotItem && isActive && slotItem.video && (() => {
                   const isCF = slotItem.video.includes('videodelivery.net');
