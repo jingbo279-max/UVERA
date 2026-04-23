@@ -9,6 +9,12 @@ import HeroARTest from './pages/HeroARTest.jsx'
 import './design-system/tokens/index.css'
 import { Agentation } from 'agentation'
 
+// Automatically reload when Vite chunk loading fails (usually due to a new deployment)
+window.addEventListener('vite:preloadError', (event) => {
+  console.warn('Vite preload error (chunk missing). Reloading to fetch new version...');
+  window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
