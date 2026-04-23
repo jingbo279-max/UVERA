@@ -60,7 +60,7 @@ function HeroCard({ item, isSmallScreen }) {
   return (
     <section
       className={`relative w-full overflow-hidden rounded-3xl ${isSmallScreen ? 'aspect-video' : 'h-[min(52vh,480px)]'}`}
-      style={{ background: 'var(--gradient-hero-explore)' }}
+      style={{ background: 'var(--gradient-hero-discover)' }}
       aria-label={item.title}
     >
       {showVideo && (
@@ -586,7 +586,7 @@ export default function MasonryGrid({
   activeFilter,
   setActiveFilter,
   chips = ['All'],
-  title = 'Explore',
+  title = 'Discover',
   isMuted,
   likedItems,
   toggleLike,

@@ -18,7 +18,7 @@ function Separator({ mx = 20 }) {
 /* New IA (2026-04-17) — functional navigation (3 items)
  * Per docs/longvv-IA-v2.md §2 and sidebar-refactor-for-claudecode_4.17.md §1 */
 const navItems = [
-  { id: 'explore', icon: SquaresFour, label: 'Explore', activeText: 'text-label'  },
+  { id: 'discover', icon: SquaresFour, label: 'Discover', activeText: 'text-label'  },
   { id: 'library', icon: CardsThree,  label: 'Library', activeText: 'text-label'  },
   { id: 'create',  icon: MagicWand,   label: 'Create',  activeText: 'text-label'  },
 ];

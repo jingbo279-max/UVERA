@@ -10,7 +10,7 @@ import {
 /* ── Tab definitions (4 items) ───────────────────────────────────────────── */
 const TAB_ITEMS = [
   { id: 'spark',   icon: StarFour,    label: 'Spark'   },
-  { id: 'explore', icon: SquaresFour, label: 'Explore' },
+  { id: 'discover', icon: SquaresFour, label: 'Discover' },
   { id: 'library', icon: CardsThree,  label: 'Library' },
   { id: 'create',  icon: MagicWand,   label: 'Create'  },
 ];

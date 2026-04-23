@@ -22,7 +22,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <Routes>
           <Route path="/" element={<IndexPage />} />
           <Route path="/create" element={<IndexPage />} />
-          <Route path="/explore" element={<IndexPage />} />
+          <Route path="/discover" element={<IndexPage />} />
           <Route path="/library" element={<IndexPage />} />
           <Route path="/studio" element={<IndexPage />} />
           <Route path="/admin" element={<AdminLogin />} />

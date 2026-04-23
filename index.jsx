@@ -39,12 +39,13 @@ const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPag
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
 const SparkMode   = lazy(() => import('./src/components/SparkMode'));
 
-/* Explore page filter chips — 来源 src/data/videoTags.js 单一真相
+/* Discover page filter chips — 来源 src/data/videoTags.js 单一真相
  * （admin TAG_OPTIONS 同源，任一端改动自动同步）
  * MVP: labels only, filter logic treats these as no-op until data has tags. */
 
-/* Explore top-level Tab — IA-v2 §4.1 (Follow / Discover / Spark) */
-const EXPLORE_TABS = [
+/* Discover top-level Tab — IA-v2 §4.1 (Follow / Discover / Spark)
+ * 2026-04-24: 原 Explore 顶层名统一改为 Discover（算法推送心智模型） */
+const DISCOVER_TABS = [
   { value: 'follow',   label: 'Follow'   },
   { value: 'discover', label: 'Discover' },
   { value: 'spark',    label: 'Spark'    },
@@ -53,7 +54,7 @@ const EXPLORE_TABS = [
 /* Background theme key per activeSection (2026-04-23 — 收敛：clip-flow/story/sound/live
  * 4 频道已下线，BG_CHANNEL 只保留仍活跃的 3 个 section) */
 const BG_CHANNEL = {
-  'explore':      'explore',
+  'discover':     'discover',
   'create':       'create',
   'create-music': 'create',
 };
@@ -115,9 +116,9 @@ export default function App() {
 function IndexPage() {
   const location = useLocation();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
-  const defaultSection = ['explore', 'create', 'create-story', 'library', 'studio', 'spark'].includes(pathSection) 
-    ? pathSection 
-    : 'explore';
+  const defaultSection = ['discover', 'create', 'create-story', 'library', 'studio', 'spark'].includes(pathSection)
+    ? pathSection
+    : 'discover';
 
   /* ── Shared UI state ── */
   const [isPlaying,      setIsPlaying]     = useState(false);
@@ -132,7 +133,7 @@ function IndexPage() {
    * 白名单复用 defaultSection 的验证集；未命中路径（如 '/'）忽略不覆盖。 */
   useEffect(() => {
     const next = location.pathname.split('/')[1];
-    if (['explore', 'create', 'create-story', 'library', 'studio', 'spark'].includes(next)) {
+    if (['discover', 'create', 'create-story', 'library', 'studio', 'spark'].includes(next)) {
       setActiveSection(prev => (prev === next ? prev : next));
     }
   }, [location.pathname]);
@@ -161,12 +162,12 @@ function IndexPage() {
   }); // 'system' | false | true
   const [isMuted,        setIsMuted]       = useState(false);
   const [searchQuery,    setSearchQuery]   = useState(null);   // null = not searching, string = active search
-  const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Explore home)
-  const [exploreTab,     setExploreTab]   = useState(() =>
+  const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Discover home)
+  const [discoverTab,     setDiscoverTab]   = useState(() =>
     window.innerWidth <= 791 ? 'spark' : 'discover'
   ); // mobile defaults to Spark; desktop defaults to Discover
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
-  const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Explore grid
+  const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Discover grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
   const [sparkFullscreen,     setSparkFullscreen]     = useState(false); // mobile Spark true-fullscreen (hides Header+TabBar)
 
@@ -190,8 +191,8 @@ function IndexPage() {
 
   /* ── Reset Spark fullscreen when leaving Spark tab ── */
   useEffect(() => {
-    if (exploreTab !== 'spark') setSparkFullscreen(false);
-  }, [exploreTab]);
+    if (discoverTab !== 'spark') setSparkFullscreen(false);
+  }, [discoverTab]);
 
   /* ── Dark mode: sync .dark class on <html> ── */
   useEffect(() => {
@@ -256,25 +257,25 @@ function IndexPage() {
   const isMediumScreen = useMediaQuery('(min-width: 792px) and (max-width: 1311px)');
 
   /* ── Mobile Bottom Tab Bar: active tab + navigation handler ──────────────
-   * Derived from activeSection + exploreTab so the bottom bar always reflects
+   * Derived from activeSection + discoverTab so the bottom bar always reflects
    * the actual view without duplicating state.                              */
-  /* activeBottomTab: 4 nav tabs (spark/explore/library/create) + profile pill */
+  /* activeBottomTab: 4 nav tabs (spark/discover/library/create) + profile pill */
   const activeBottomTab = (() => {
-    if (activeSection === 'explore' && exploreTab === 'spark') return 'spark';
-    if (activeSection === 'explore') return 'explore';
+    if (activeSection === 'discover' && discoverTab === 'spark') return 'spark';
+    if (activeSection === 'discover') return 'discover';
     if (activeSection === 'library') return 'library';
     if (activeSection === 'create' || activeSection === 'create-music') return 'create';
     if (activeSection === 'profile') return 'profile';
-    return 'explore'; // subscription / studio / search / lightbox → highlight Explore
+    return 'discover'; // subscription / studio / search / lightbox → highlight Discover
   })();
 
   const handleBottomTab = (id) => {
     if (id === 'spark') {
-      setActiveSection('explore');
-      setExploreTab('spark');
-    } else if (id === 'explore') {
-      setActiveSection('explore');
-      setExploreTab('discover');
+      setActiveSection('discover');
+      setDiscoverTab('spark');
+    } else if (id === 'discover') {
+      setActiveSection('discover');
+      setDiscoverTab('discover');
     } else if (id === 'library') {
       setActiveSection('library');
     } else if (id === 'create') {
@@ -314,10 +315,10 @@ function IndexPage() {
     setHoveredCard(null);
     setGridPlayerItem(null);
     setHeroSlide(0);
-    /* 重置 exploreTab 时要尊重设备默认：mobile → 'spark'、desktop → 'discover'。
-     * 过去无条件写 'discover'，导致移动端登录首屏被这个 useEffect 覆盖成 Explore
+    /* 重置 discoverTab 时要尊重设备默认：mobile → 'spark'、desktop → 'discover'。
+     * 过去无条件写 'discover'，导致移动端登录首屏被这个 useEffect 覆盖成 Discover
      * 瀑布流，用户期待的 Spark 永远看不到。与 L161-163 useState 初始化保持一致。 */
-    setExploreTab(window.innerWidth <= 791 ? 'spark' : 'discover');
+    setDiscoverTab(window.innerWidth <= 791 ? 'spark' : 'discover');
     Object.values(videoRefs.current).forEach(v => { if (v) { v.pause(); v.currentTime = 0; } });
     Object.values(audioRefs.current).forEach(a => { if (a) { a.pause(); a.currentTime = 0; } });
   }, [activeSection]);
@@ -327,8 +328,8 @@ function IndexPage() {
     ? shuffledMediaItems.filter(i => i.tags?.includes(activeFilter))
     : shuffledMediaItems;
 
-  /* Explore "关注" Tab — MVP: empty (no follow data yet) */
-  const exploreFilteredItems = (activeSection === 'explore' && exploreTab === 'follow')
+  /* Discover "关注" Tab — MVP: empty (no follow data yet) */
+  const discoverFilteredItems = (activeSection === 'discover' && discoverTab === 'follow')
     ? []
     : filteredMediaItems;
 
@@ -460,10 +461,10 @@ function IndexPage() {
     Object.values(audioRefs.current).forEach(a => { if (a) a.muted = isMuted; });
   }, [isMuted, visibleCards]);
 
-  /* ── Scroll to Explore tabs after returning from Spark.
-   * When user clicks Close in Spark → onBack fires → exploreTab becomes
-   * 'discover' → Spark unmounts, Explore grid mounts → scrollContainer
-   * state updates → this effect scrolls the container so [data-explore-tabs]
+  /* ── Scroll to Discover tabs after returning from Spark.
+   * When user clicks Close in Spark → onBack fires → discoverTab becomes
+   * 'discover' → Spark unmounts, Discover grid mounts → scrollContainer
+   * state updates → this effect scrolls the container so [data-discover-tabs]
    * aligns vertically with the Header CTA centre (y=36px → top at y=14px).  */
   useEffect(() => {
     if (!scrollToTabsPending || !scrollContainer) return;
@@ -489,13 +490,13 @@ function IndexPage() {
   }, [scrollToTabsPending, scrollContainer]);
 
   /* ── Back-to-top FAB visibility.
-   * Shown on Explore grid (not Spark) once the grid has scrolled off-screen
+   * Shown on Discover grid (not Spark) once the grid has scrolled off-screen
    * by more than one full viewport past the tab-alignment pivot
    * (Grid top reaches scrollTop ≈ 595 when tabs align with Header CTA, so
    * threshold = that pivot + 1 viewport height). Resets on section/tab
    * switch. Throttled via rAF to stay cheap on scroll. */
   useEffect(() => {
-    if (!scrollContainer || activeSection !== 'explore' || exploreTab === 'spark') {
+    if (!scrollContainer || activeSection !== 'discover' || discoverTab === 'spark') {
       setBackToTopVisible(false);
       return;
     }
@@ -513,12 +514,12 @@ function IndexPage() {
     scrollContainer.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => scrollContainer.removeEventListener('scroll', onScroll);
-  }, [scrollContainer, activeSection, exploreTab]);
+  }, [scrollContainer, activeSection, discoverTab]);
 
   return (
     <div
       className="flex h-dvh overflow-hidden"
-      data-channel={BG_CHANNEL[activeSection] || 'explore'}
+      data-channel={BG_CHANNEL[activeSection] || 'discover'}
     >
         {/* Background */}
         <div className="bg-base" />
@@ -558,17 +559,17 @@ function IndexPage() {
               darkMode={darkMode}
               setDarkMode={setDarkMode}
               setActiveSection={setActiveSection}
-              onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('explore'); }}
-              overDarkBg={isSmallScreen && activeSection === 'explore' && exploreTab === 'spark'}
+              onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('discover'); }}
+              overDarkBg={isSmallScreen && activeSection === 'discover' && discoverTab === 'spark'}
               /* Mobile-only props */
               activeSection={activeSection}
-              exploreTab={exploreTab}
-              setExploreTab={setExploreTab}
-              exploreSegments={
+              discoverTab={discoverTab}
+              setDiscoverTab={setDiscoverTab}
+              discoverSegments={
                 /* On mobile Spark view, hide the redundant "Spark" tab */
-                isSmallScreen && exploreTab === 'spark'
-                  ? EXPLORE_TABS.filter((t) => t.value !== 'spark')
-                  : EXPLORE_TABS
+                isSmallScreen && discoverTab === 'spark'
+                  ? DISCOVER_TABS.filter((t) => t.value !== 'spark')
+                  : DISCOVER_TABS
               }
               onMobileSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
             />
@@ -583,7 +584,7 @@ function IndexPage() {
             >
               <SubscriptionPage
                 isSmallScreen={isSmallScreen}
-                onBack={() => setActiveSection('explore')}
+                onBack={() => setActiveSection('discover')}
                 currentTier="free"
               />
             </div>
@@ -598,7 +599,7 @@ function IndexPage() {
                 isSmallScreen={isSmallScreen}
                 activeTab={activeSection}
                 onTabChange={setActiveSection}
-                onBack={() => setActiveSection('explore')}
+                onBack={() => setActiveSection('discover')}
                 darkMode={darkMode}
                 setDarkMode={setDarkMode}
                 isMuted={isMuted}
@@ -653,7 +654,7 @@ function IndexPage() {
               <Suspense fallback={null}>
                 <StoryGeneratorPage
                   isSmallScreen={isSmallScreen}
-                  onBack={() => { setChainSource(null); setActiveSection('explore'); }}
+                  onBack={() => { setChainSource(null); setActiveSection('discover'); }}
                   chainSource={chainSource}
                   clearChain={() => setChainSource(null)}
                 />
@@ -694,7 +695,7 @@ function IndexPage() {
               savedItems={savedItems}
               toggleSave={toggleSave}
               onPlay={(item) => setLightboxItem(item)}
-              onBack={() => { setSearchQuery(null); setActiveSection('explore'); }}
+              onBack={() => { setSearchQuery(null); setActiveSection('discover'); }}
               isMuted={isMuted}
               cardRefs={cardRefs}
               videoRefs={videoRefs}
@@ -704,8 +705,8 @@ function IndexPage() {
               visibleCards={visibleCards}
             />
 
-          ) : activeSection === 'explore' && exploreTab === 'spark' ? (
-            /* ── Explore · 火花 mode — full-screen immersive single video ─────
+          ) : activeSection === 'discover' && discoverTab === 'spark' ? (
+            /* ── Discover · 火花 mode — full-screen immersive single video ─────
              * Mobile: TikTok-style fixed overlay, swipe navigation.
              * Desktop: 6:4 split layout.
              * Exit is via the back button (desktop) or switching SegmentedControl tab. */
@@ -720,20 +721,20 @@ function IndexPage() {
                 toggleSave={toggleSave}
                 isMuted={isMuted}
                 setIsMuted={setIsMuted}
-                onBack={() => { setExploreTab('discover'); setScrollToTabsPending(true); }}
+                onBack={() => { setDiscoverTab('discover'); setScrollToTabsPending(true); }}
                 onFullscreenChange={isSmallScreen ? setSparkFullscreen : undefined}
               />
             </Suspense>
 
           ) : (
-            /* ── Explore grid view ─────────────────────────────────────── */
+            /* ── Discover grid view ─────────────────────────────────────── */
             <>
-            {/* Back-to-Top FAB — Explore grid only.
+            {/* Back-to-Top FAB — Discover grid only.
              * Destination = "page top" defined as Grid-aligned state where
              * SegmentedControl sits centred on the Header CTA (scrollTop ≈ 595).
              * Reuses the existing setScrollToTabsPending auto-scroll pipeline.
              * Fades in once the user has scrolled > pivot + 1 viewport past it. */}
-            {activeSection === 'explore' && (
+            {activeSection === 'discover' && (
               <button
                 type="button"
                 onClick={() => setScrollToTabsPending(true)}
@@ -761,22 +762,22 @@ function IndexPage() {
               <div
                 className={getMainPaddingLeft(sidebar.mode)}
                 data-masonry
-                style={activeSection === 'explore' ? {
-                  /* NavigationBar 是 floating 定位，explore 顶部 section 需要自己清净空。
+                style={activeSection === 'discover' ? {
+                  /* NavigationBar 是 floating 定位，discover 顶部 section 需要自己清净空。
                    * 老 ExploreHero 时代这个净空在 ExploreHero 内部（80/96px）；
                    * Hero 下沉到 MasonryGrid 后，净空上移到这一层，值保持不变。 */
                   paddingTop: isSmallScreen ? '80px' : '96px',
                 } : undefined}
               >
-                {/* Explore top-level Tab (关注/发现/火花) — IA-v2 §4.1
+                {/* Discover top-level Tab (关注/发现/火花) — IA-v2 §4.1
                  * Switching to 关注 or 发现 triggers the same auto-scroll
                  * behaviour as returning from Spark, so the tabs always land
                  * at the Header CTA vertical centre.                        */}
                 {/* SegmentedControl now lives in the Header (both mobile + desktop).
                     Anchor for scroll-to-tabs kept here as a zero-height marker.   */}
-                {activeSection === 'explore' && <div data-explore-tabs style={{ height: 0 }} />}
+                {activeSection === 'discover' && <div data-discover-tabs style={{ height: 0 }} />}
 
-                {activeSection === 'explore' && exploreTab === 'follow' && exploreFilteredItems.length === 0 ? (
+                {activeSection === 'discover' && discoverTab === 'follow' && discoverFilteredItems.length === 0 ? (
                   /* "关注" empty state — no follow data yet.
                    * min-h-screen guarantees enough scroll headroom so the
                    * auto-scroll can position the tabs at y=14 (aligned with
@@ -796,11 +797,11 @@ function IndexPage() {
 
                   <MasonryGrid
                     isSmallScreen={isSmallScreen}
-                    filteredMediaItems={activeSection === 'explore' ? exploreFilteredItems : filteredMediaItems}
+                    filteredMediaItems={activeSection === 'discover' ? discoverFilteredItems : filteredMediaItems}
                     activeFilter={activeFilter}
                     setActiveFilter={setActiveFilter}
                     chips={chips}
-                    title="Explore"
+                    title="Discover"
                     overDarkBg={false}
                     isMuted={isMuted}
                     likedItems={likedItems}
@@ -819,7 +820,7 @@ function IndexPage() {
                     onSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
                     allItems={shuffledMediaItems}
                     hideSearch={isSmallScreen}
-                    showUpgradePromo={isSmallScreen && activeSection === 'explore'}
+                    showUpgradePromo={isSmallScreen && activeSection === 'discover'}
                     onUpgrade={() => setActiveSection('subscription')}
                   />
                   </>
@@ -830,8 +831,8 @@ function IndexPage() {
           )}
         </main>
 
-        {/* ── GridPlayer (Mini Player): shown on channel pages only, not explore / studio / lightbox ── */}
-        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'explore' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && !['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) && (
+        {/* ── GridPlayer (Mini Player): shown on channel pages only, not discover / studio / lightbox ── */}
+        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'discover' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && !['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) && (
           <Suspense fallback={null}>
             <GridPlayer
               isSmallScreen={isSmallScreen}

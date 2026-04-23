@@ -19,7 +19,7 @@ export default function Header({
   sidebar, isSmallScreen, isMuted, setIsMuted, darkMode, setDarkMode,
   setActiveSection, onLogoClick, overDarkBg, subscriptionTier = 'free',
   /* Mobile-only props */
-  activeSection, exploreTab, setExploreTab, exploreSegments, onMobileSearch,
+  activeSection, discoverTab, setDiscoverTab, discoverSegments, onMobileSearch,
 }) {
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
   const [langMenuOpen,  setLangMenuOpen]  = useState(false);
@@ -118,11 +118,11 @@ export default function Header({
      When searching: [←] [input] [→]
      ───────────────────────────────────────────────────────────────────── */
   if (isSmallScreen) {
-    /* Show SegmentedControl for all Explore sub-tabs (including Spark), so
+    /* Show SegmentedControl for all Discover sub-tabs (including Spark), so
      * the user can switch between Follow / Discover / Spark while watching.
      * The fullscreen overlay hides the Header entirely (via parent), so no
      * sparkFullscreen guard is needed here.                                 */
-    const showSeg = activeSection === 'explore' && !!exploreSegments;
+    const showSeg = activeSection === 'discover' && !!discoverSegments;
 
     return (
       <header
@@ -216,9 +216,9 @@ export default function Header({
             <div style={{ display: 'flex', justifyContent: 'center', pointerEvents: showSeg ? 'auto' : 'none' }}>
               {showSeg && (
                 <SegmentedControl
-                  segments={exploreSegments}
-                  value={exploreTab}
-                  onChange={val => setExploreTab?.(val)}
+                  segments={discoverSegments}
+                  value={discoverTab}
+                  onChange={val => setDiscoverTab?.(val)}
                   className="w-full"
                   overDark={onDarkBg}
                 />
@@ -226,7 +226,7 @@ export default function Header({
             </div>
 
             {/* Right: Search button — always liquid-glass-prominent for contrast on any bg */}
-            {activeSection === 'explore' && exploreTab !== 'spark' ? (
+            {activeSection === 'discover' && discoverTab !== 'spark' ? (
               <button
                 onClick={() => setMobileSearchOpen(true)}
                 className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
@@ -262,7 +262,7 @@ export default function Header({
       {/* Left: Logo */}
       <div className="relative z-10 flex items-center" style={{ pointerEvents: 'none', paddingLeft: '24px' }}>
         <button
-          onClick={() => onLogoClick ? onLogoClick() : setActiveSection?.('explore')}
+          onClick={() => onLogoClick ? onLogoClick() : setActiveSection?.('discover')}
           className="flex items-center gap-3 cursor-pointer"
           style={{ background: 'none', border: 'none', padding: 0, pointerEvents: 'auto' }}
         >
@@ -277,13 +277,13 @@ export default function Header({
         </button>
       </div>
 
-      {/* Centre: SegmentedControl — explore only, desktop */}
+      {/* Centre: SegmentedControl — discover only, desktop */}
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto' }}>
-        {activeSection === 'explore' && exploreTab !== 'spark' && !!exploreSegments && (
+        {activeSection === 'discover' && discoverTab !== 'spark' && !!discoverSegments && (
           <SegmentedControl
-            segments={exploreSegments}
-            value={exploreTab}
-            onChange={val => setExploreTab?.(val)}
+            segments={discoverSegments}
+            value={discoverTab}
+            onChange={val => setDiscoverTab?.(val)}
             className="w-[300px]"
             overDark={onDarkBg}
           />

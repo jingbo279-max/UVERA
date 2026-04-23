@@ -97,8 +97,8 @@
   --spacing-touch-target:             44px;   /* HIG legal minimum */
   --spacing-touch-target-comfortable: 50px;   /* iOS 26 default comfortable */
 
-  /* ── Hero Gradient (Explore home V1) ───────────────────────────────── */
-  --gradient-hero-explore: linear-gradient(
+  /* ── Hero Gradient (Discover home V1) ──────────────────────────────── */
+  --gradient-hero-discover: linear-gradient(
     135deg,
     color-mix(in srgb, var(--color-accent) 12%, var(--color-background)) 0%,
     color-mix(in srgb, var(--color-accent) 6%, var(--color-background-secondary)) 50%,
@@ -133,7 +133,7 @@
   --color-fill-tertiary:      rgba(255, 255, 255, 0.18);
   --color-fill-quaternary:    rgba(255, 255, 255, 0.26);
 
-  --gradient-hero-explore: linear-gradient(
+  --gradient-hero-discover: linear-gradient(
     135deg,
     #1a1230 0%,
     #2d1b69 50%,

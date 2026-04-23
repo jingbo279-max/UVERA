@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Background System — channel-aware mesh gradients with dark mode
-   data-channel on root container: explore | clips | story | sound | create | live
+   data-channel on root container: discover | clips | story | sound | create | live
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Structural Layer Classes ─────────────────────────────────────────── */
@@ -36,8 +36,8 @@
 }
 
 /* ── --page-bg: exposed for Hero fade bridge gradient endpoint ───────── */
-[data-channel="explore"]   { --page-bg: #fafaf9; }
-.dark [data-channel="explore"]   { --page-bg: #1c1917; }
+[data-channel="discover"]   { --page-bg: #fafaf9; }
+.dark [data-channel="discover"]   { --page-bg: #1c1917; }
 [data-channel="clips"]  { --page-bg: #fffbeb; }
 .dark [data-channel="clips"]  { --page-bg: #451a03; }
 [data-channel="story"]  { --page-bg: #f8fafc; }
@@ -49,12 +49,12 @@
 [data-channel="live"]   { --page-bg: #fdf2f8; }
 .dark [data-channel="live"]   { --page-bg: #500724; }
 
-/* ── Explore page · stone-50 / stone-800 · 5-channel mixed orbs ──────── */
-[data-channel="explore"] > .bg-base { background: #fafaf9; }
-.dark [data-channel="explore"] > .bg-base { background: #1c1917; }
+/* ── Discover page · stone-50 / stone-800 · 5-channel mixed orbs ──────── */
+[data-channel="discover"] > .bg-base { background: #fafaf9; }
+.dark [data-channel="discover"] > .bg-base { background: #1c1917; }
 
-/* Explore light: Violet dominant on left (Sidebar zone), other channels at edges */
-[data-channel="explore"] > .bg-mesh {
+/* Discover light: Violet dominant on left (Sidebar zone), other channels at edges */
+[data-channel="discover"] > .bg-mesh {
   background:
     /* Sound·Violet — 左侧垂直中心主角 */
     radial-gradient(ellipse 70% 75% at -5% 50%,  rgba(124,58,237, 0.52) 0%, transparent 65%),
@@ -74,7 +74,7 @@
     /* 中心焦点 — 右移，留出左侧色彩空间 */
     radial-gradient(ellipse 30% 36% at 65% 50%,  rgba(255,255,255,0.38) 0%, transparent 58%);
 }
-.dark [data-channel="explore"] > .bg-mesh {
+.dark [data-channel="discover"] > .bg-mesh {
   background:
     /* Sound·Violet — 左侧垂直中心 */
     radial-gradient(ellipse 70% 75% at -5% 50%,  rgba(139,92,246, 0.55) 0%, transparent 65%),
