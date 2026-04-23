@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   DotsThreeVertical, Scissors, FilmStrip, SpeakerHigh, SpeakerSlash,
-  Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp,
+  Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -64,6 +64,14 @@ export default function SparkMode({
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  /* ── End-of-playback 接龙 / 重播 ─────────────────────────────────────────
+   * endedIds：播完过的 item.id 集合 — 进入"然后呢？/重播"结束态
+   * positionMap：item.id → 最后 currentTime，切换 item 后滑回可恢复播放位置
+   * 设计：每次播完都停（不 loop），滑走/滑回保持停/播位置。接龙后端由费实现，
+   *       这里先保留 onContinue placeholder，等 API 就位再接线。*/
+  const [endedIds, setEndedIds] = useState(() => new Set());
+  const positionMap = useRef(new Map());
+
   /* ── Desktop video ref ────────────────────────────────────────────────── */
   const videoRef = useRef(null);
 
@@ -118,32 +126,34 @@ export default function SparkMode({
    *  - isPlaying 变时只 play/pause，不动 currentTime（保留当前进度）
    *  合在一个 effect 会导致"每次 tap pause 视频回零"。 */
 
-  /* ── Desktop: reset on video change ──────────────────────────────────── */
+  /* ── Desktop: restore position / reset on video change ──────────────── */
   useEffect(() => {
-    if (isSmallScreen || !videoRef.current) return;
-    videoRef.current.currentTime = 0;
+    if (isSmallScreen || !videoRef.current || !item) return;
+    const saved = positionMap.current.get(item.id);
+    try { videoRef.current.currentTime = saved ?? 0; } catch { /* noop */ }
   }, [item?.id, isSmallScreen]);
 
-  /* ── Desktop: play / pause ──────────────────────────────────────────── */
+  /* ── Desktop: play / pause (ended 时不 auto-play，等用户选「重播/接龙」) */
   useEffect(() => {
     if (isSmallScreen || !videoRef.current) return;
-    if (isPlaying) videoRef.current.play().catch(() => {});
+    if (isPlaying && !endedIds.has(item?.id)) videoRef.current.play().catch(() => {});
     else videoRef.current.pause();
-  }, [isPlaying, item?.id, isSmallScreen]);
+  }, [isPlaying, item?.id, isSmallScreen, endedIds]);
 
-  /* ── Mobile: reset on video change ───────────────────────────────────── */
+  /* ── Mobile: restore position / reset on video change ────────────────── */
   const mobileVideoRef = useRef(null);
   useEffect(() => {
-    if (!isSmallScreen || !mobileVideoRef.current) return;
-    mobileVideoRef.current.currentTime = 0;
+    if (!isSmallScreen || !mobileVideoRef.current || !item) return;
+    const saved = positionMap.current.get(item.id);
+    try { mobileVideoRef.current.currentTime = saved ?? 0; } catch { /* noop */ }
   }, [item?.id, isSmallScreen]);
 
   /* ── Mobile: play / pause — snap 结束后生效 ──────────────────────────── */
   useEffect(() => {
     if (!isSmallScreen || !mobileVideoRef.current) return;
-    if (isPlaying) mobileVideoRef.current.play().catch(() => {});
+    if (isPlaying && !endedIds.has(item?.id)) mobileVideoRef.current.play().catch(() => {});
     else mobileVideoRef.current.pause();
-  }, [isPlaying, item?.id, isSmallScreen]);
+  }, [isPlaying, item?.id, isSmallScreen, endedIds]);
 
   /* ── 保持 screenH / trackY 与实际 viewport 同步 ─────────────────────────
    * 第一次以为这里是"两个 slot 半重叠 + 中间黑带"的根因（URL bar 延迟收缩
@@ -181,8 +191,36 @@ export default function SparkMode({
     };
   }, [isSmallScreen]);
 
+  /* ── End-of-playback handlers ─────────────────────────────────────────── */
+  const handleEnded = useCallback(() => {
+    if (!item) return;
+    setEndedIds((s) => { const n = new Set(s); n.add(item.id); return n; });
+    setIsPlaying(false);
+  }, [item?.id]);
+
+  const handleContinue = useCallback(() => {
+    /* TODO: 等费的「接龙」后端 API（以 item.id 为 seed 生成续集片段）。
+     * 目前仅 placeholder，避免按钮空点。接通后替换为实际 navigate / 生成调用。 */
+    console.log('[Spark 接龙] waiting for Fei backend', item?.id);
+  }, [item?.id]);
+
   /* ── Navigation helpers ───────────────────────────────────────────────── */
-  const togglePlay  = useCallback(() => setIsPlaying((v) => !v), []);
+  /* togglePlay：若当前 item 已 ended → 走"重播"路径（清 ended、reset currentTime、play）；
+   * 否则走普通 toggle。让 tap 视频在 ended 态等价于点中央"重播"按钮（Primary）。*/
+  const togglePlay = useCallback(() => {
+    if (item && endedIds.has(item.id)) {
+      setEndedIds((prev) => { const n = new Set(prev); n.delete(item.id); return n; });
+      positionMap.current.delete(item.id);
+      const ref = isSmallScreen ? mobileVideoRef.current : videoRef.current;
+      if (ref) {
+        try { ref.currentTime = 0; } catch { /* CF Stream 偶发抛错，忽略 */ }
+        ref.play?.().catch(() => {});
+      }
+      setIsPlaying(true);
+      return;
+    }
+    setIsPlaying((v) => !v);
+  }, [item?.id, endedIds, isSmallScreen]);
   const goPrev = useCallback(() => canPrev && setIndex((i) => i - 1), [canPrev]);
   const goNext = useCallback(() => canNext && setIndex((i) => i + 1), [canNext]);
 
@@ -589,7 +627,8 @@ export default function SparkMode({
                           controls={false}
                           preload="auto"
                           autoplay={isPlaying}
-                          loop
+                          onEnded={handleEnded}
+                          onTimeUpdate={(t) => { if (slotItem) positionMap.current.set(slotItem.id, t); }}
                           muted={isMuted}
                           className="spark-stream-fill"
                         />
@@ -604,7 +643,8 @@ export default function SparkMode({
                       poster={slotItem.cover}
                       playsInline
                       autoPlay={isPlaying}
-                      loop
+                      onEnded={handleEnded}
+                      onTimeUpdate={(e) => { if (slotItem) positionMap.current.set(slotItem.id, e.currentTarget.currentTime); }}
                       muted={isMuted}
                       style={{ ...boxStyle, objectFit: 'cover' }}
                     />
@@ -625,8 +665,8 @@ export default function SparkMode({
           }}
         />
 
-        {/* ── Play / Pause center indicator ────────────────────────────── */}
-        {!isPlaying && (
+        {/* ── Play / Pause center indicator（ended 态让位给「重播/接龙」） */}
+        {!isPlaying && !endedIds.has(item?.id) && (
           <div style={{
             position: 'absolute', inset: 0, zIndex: 2,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -639,6 +679,44 @@ export default function SparkMode({
             }}>
               <Play size={28} weight="fill" style={{ color: 'white', marginLeft: 3 }} />
             </div>
+          </div>
+        )}
+
+        {/* ── End-of-playback CTAs：「重播」(Primary，同 Play/Pause 位置+样式) +
+         *   「然后呢？」(接龙次级按钮，在其下方) ──────────────────────────── */}
+        {endedIds.has(item?.id) && (
+          <div
+            data-spark-passthrough
+            style={{
+              position: 'absolute', inset: 0, zIndex: 3,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              gap: 16,
+            }}
+          >
+            <button
+              onClick={togglePlay}
+              aria-label="Replay"
+              style={{
+                width: 64, height: 64, borderRadius: '50%',
+                background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                border: 'none', padding: 0, cursor: 'pointer',
+              }}
+            >
+              <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
+            </button>
+            <button
+              onClick={handleContinue}
+              style={{
+                height: 36, padding: '0 18px', borderRadius: 18,
+                background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(12px)',
+                color: 'white', fontSize: 14, fontWeight: 600,
+                border: '1px solid rgba(255,255,255,0.28)',
+                cursor: 'pointer',
+              }}
+            >
+              然后呢？
+            </button>
           </div>
         )}
 
@@ -794,7 +872,6 @@ export default function SparkMode({
             const cfUid = isCF ? item.video.split('/').pop() : null;
             const commonProps = {
               className: "absolute inset-0 w-full h-full object-contain",
-              loop: true,
               muted: isMuted,
             };
             if (isCF) {
@@ -808,6 +885,8 @@ export default function SparkMode({
                     controls={false}
                     preload="auto"
                     autoplay={isPlaying}
+                    onEnded={handleEnded}
+                    onTimeUpdate={(t) => positionMap.current.set(item.id, t)}
                     {...commonProps}
                   />
                 </div>
@@ -822,6 +901,8 @@ export default function SparkMode({
                 playsInline
                 autoPlay={isPlaying}
                 onClick={togglePlay}
+                onEnded={handleEnded}
+                onTimeUpdate={(e) => positionMap.current.set(item.id, e.currentTarget.currentTime)}
                 {...commonProps}
               />
             );
@@ -843,7 +924,7 @@ export default function SparkMode({
             style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.6), transparent)' }}
           />
 
-          {!isPlaying && (
+          {!isPlaying && !endedIds.has(item?.id) && (
             <button
               onClick={togglePlay}
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
@@ -853,6 +934,30 @@ export default function SparkMode({
                 <Play size={32} weight="fill" className="text-white ml-1" />
               </div>
             </button>
+          )}
+
+          {/* 结束态 CTA：重播（Primary，同 Play 按钮位置+样式） + 然后呢？(接龙) */}
+          {endedIds.has(item?.id) && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10">
+              <button
+                onClick={togglePlay}
+                aria-label="Replay"
+                className="w-20 h-20 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center cursor-pointer"
+              >
+                <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
+              </button>
+              <button
+                onClick={handleContinue}
+                className="px-5 h-9 rounded-full text-white text-sm font-semibold cursor-pointer"
+                style={{
+                  background: 'rgba(255,255,255,0.14)',
+                  backdropFilter: 'blur(12px)',
+                  border: '1px solid rgba(255,255,255,0.28)',
+                }}
+              >
+                然后呢？
+              </button>
+            </div>
           )}
 
           <button
