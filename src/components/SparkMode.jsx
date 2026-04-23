@@ -585,7 +585,9 @@ export default function SparkMode({
                 key={feedIdx}
                 style={{ position: 'relative', height: SH, background: '#0B0E15', overflow: 'hidden' }}
               >
-                {slotItem && isActive && slotItem.video && (() => {
+                {/* Render active slot + next slot (pos===2) for preload；prev (pos===0) 跳过以省带宽。
+                 * non-active slot：autoplay=false、muted、无 ref/onEnded/onTimeUpdate，让浏览器仅下载不播放。 */}
+                {slotItem && slotItem.video && (isActive || pos === 2) && (() => {
                   const isCF = slotItem.video.includes('videodelivery.net');
                   const cfUid = isCF ? slotItem.video.split('/').pop() : null;
 
@@ -620,16 +622,16 @@ export default function SparkMode({
                     return (
                       <div className="spark-stream-cover" style={boxStyle}>
                         <Stream
-                          streamRef={mobileVideoRef}
+                          streamRef={isActive ? mobileVideoRef : undefined}
                           key={`vid-${slotItem.id}`}
                           src={cfUid}
                           poster={slotItem.cover}
                           controls={false}
                           preload="auto"
-                          autoplay={isPlaying}
-                          onEnded={handleEnded}
-                          onTimeUpdate={(t) => { if (slotItem) positionMap.current.set(slotItem.id, t); }}
-                          muted={isMuted}
+                          autoplay={isActive && isPlaying}
+                          onEnded={isActive ? handleEnded : undefined}
+                          onTimeUpdate={isActive ? ((t) => positionMap.current.set(slotItem.id, t)) : undefined}
+                          muted={isActive ? isMuted : true}
                           className="spark-stream-fill"
                         />
                       </div>
@@ -637,15 +639,16 @@ export default function SparkMode({
                   }
                   return (
                     <video
-                      ref={mobileVideoRef}
+                      ref={isActive ? mobileVideoRef : undefined}
                       key={`vid-${slotItem.id}`}
                       src={slotItem.video}
                       poster={slotItem.cover}
                       playsInline
-                      autoPlay={isPlaying}
-                      onEnded={handleEnded}
-                      onTimeUpdate={(e) => { if (slotItem) positionMap.current.set(slotItem.id, e.currentTarget.currentTime); }}
-                      muted={isMuted}
+                      autoPlay={isActive && isPlaying}
+                      onEnded={isActive ? handleEnded : undefined}
+                      onTimeUpdate={isActive ? ((e) => positionMap.current.set(slotItem.id, e.currentTarget.currentTime)) : undefined}
+                      muted={isActive ? isMuted : true}
+                      preload="auto"
                       style={{ ...boxStyle, objectFit: 'cover' }}
                     />
                   );
