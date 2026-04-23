@@ -288,7 +288,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         imageUrl: finalConceptUrl,   // R2 URL passed directly — no OSS migration needed
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
-        resolution: '1080p',
+        resolution: '480p',
         generateAudio: false
       });
 
