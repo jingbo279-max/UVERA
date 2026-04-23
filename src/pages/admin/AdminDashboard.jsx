@@ -1166,10 +1166,10 @@ const SystemSettingsView = () => {
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
           <h3 className="text-lg font-medium text-white flex items-center gap-2">
-            🔑 火山引擎 ARK API Key
+            🔑 BytePlus ARK API Key
           </h3>
           <p className="text-sm text-zinc-400 mt-1">
-            用于调用 Volcengine Seedance 2.0 视频生成。Key 以 Cloudflare Worker Secret 形式注入，此处仅供记录参考。
+            用于调用 BytePlus Dreamina Seedance 2.0 视频生成。Key 以 Cloudflare Worker Secret 形式注入，此处仅供记录参考。
           </p>
         </div>
 
@@ -1232,7 +1232,7 @@ const SystemSettingsView = () => {
         <h4 className="text-sm font-medium text-white">当前视频生成配置</h4>
         <div className="grid grid-cols-2 gap-3 text-xs">
           {[
-            ['模型', 'doubao-seedance-2-0'],
+            ['模型', 'dreamina-seedance-2-0'],
             ['分辨率', '480p'],
             ['时长', '5 秒'],
             ['比例', '16:9'],
