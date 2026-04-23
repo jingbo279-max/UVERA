@@ -860,22 +860,20 @@ export default function SparkMode({
           </div>
         )}
 
-        {/* ── Fullscreen: exit button ───────────────────────────────────── */}
+        {/* ── Fullscreen: exit button — Full 按钮原位置（右下，列底部） ─── */}
         {isFullscreen && (
-          <button
-            onClick={() => setIsFullscreen(false)}
-            style={{
-              position: 'absolute',
-              top: 'max(env(safe-area-inset-top, 0px), 16px)',
-              right: 16, zIndex: 3,
-              width: 36, height: 36, borderRadius: '50%',
-              background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)',
-              border: 'none', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <CornersIn size={20} weight="bold" style={{ color: 'white' }} />
-          </button>
+          <div style={{
+            position: 'absolute', right: 12, bottom: 0,
+            paddingBottom: BOTTOM_PAD,
+            zIndex: 3,
+            pointerEvents: 'auto',
+          }}>
+            <MobileActionBtn
+              onClick={() => setIsFullscreen(false)}
+              icon={<CornersIn size={22} weight="bold" style={{ color: 'white' }} />}
+              label="Exit"
+            />
+          </div>
         )}
       </div>
     );
