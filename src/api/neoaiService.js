@@ -62,39 +62,37 @@ const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
  * and re-uploads it to our R2 bucket, returning the asset.uvera.ai URL.
  * This ensures ALL generated images are permanently stored on our CDN.
  */
-const mirrorImageToR2 = async (sourceUrl) => {
+const mirrorImageToR2 = async (sourceUrl, accessToken = null) => {
   if (!sourceUrl) return sourceUrl;
   
   try {
-    // 1. Fetch the image from Neodomain's servers
-    const imgRes = await fetch(sourceUrl);
-    if (!imgRes.ok) throw new Error(`Failed to fetch source image: ${imgRes.status}`);
-    
-    const blob = await imgRes.blob();
-    const ext = (imgRes.headers.get('content-type') || 'image/jpeg').split('/').pop().replace('jpeg', 'jpg');
-    const objectKey = `generated/concept_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
-    
-    // 2. Upload to our R2 via the Cloudflare Worker proxy
-    const uploadRes = await fetch(`${UPLOAD_WORKER_URL}/${objectKey}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': blob.type || 'image/jpeg' },
-      body: blob,
+    // Route through Worker server-side endpoint to bypass browser CORS limitations.
+    // This handles Neodomain's dify/dev/... paths that require server-side access.
+    const res = await fetch('/api/mirror-to-r2', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceUrl, accessToken })
     });
     
-    if (!uploadRes.ok) {
-      console.warn('[mirrorImageToR2] R2 upload failed, falling back to sanitized source URL');
+    if (!res.ok) {
+      console.warn('[mirrorImageToR2] Worker mirror failed, falling back to sanitized URL');
       return sanitizeNeoUrl(sourceUrl);
     }
     
-    const { url } = await uploadRes.json();
-    const finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
-    console.log(`[mirrorImageToR2] ✅ Mirrored to R2: ${finalUrl}`);
-    return finalUrl;
+    const data = await res.json();
+    if (!data.success) {
+      console.warn('[mirrorImageToR2] Mirror API error:', data.errMessage, '— falling back');
+      return sanitizeNeoUrl(sourceUrl);
+    }
+    
+    console.log(`[mirrorImageToR2] ✅ Mirrored to R2: ${data.publicUrl}`);
+    return data.publicUrl;
   } catch (err) {
     console.warn('[mirrorImageToR2] Error, falling back:', err.message);
     return sanitizeNeoUrl(sourceUrl); // graceful fallback
   }
 };
+
 
 /**
  * Reads the NeoAI Access Token from system_configs table in Supabase.
