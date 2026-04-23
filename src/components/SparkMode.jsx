@@ -145,71 +145,6 @@ export default function SparkMode({
     else mobileVideoRef.current.pause();
   }, [isPlaying, item?.id, isSmallScreen]);
 
-  /* ══════════════════════════════════════════════════════════════════════
-     iOS Safari `<video>` 的 object-fit:cover 不可靠 — Runtime cover-scale
-     ──────────────────────────────────────────────────────────────────────
-     Leon 2026-04-22 真机反馈：横屏素材在竖屏 9:16 slot 里先是"高度 fill"
-     （cover 正解），短促一闪后回到"宽度 fill 上下黑边"（contain 行为）。
-     HeroCard 视频无此 bug → 巧合：Hero 容器 16:9 与视频 16:9 AR 相同，
-     cover/contain 视觉等价。WebKit 在 <video> 上确认不稳定地 honour
-     object-fit:cover（autoplay 限制路径 / 加载过渡态会短暂退化成 contain）。
-
-     对策：不依赖 object-fit。运行时算 cover 尺寸 → 给 <video> / Stream
-     wrapper 直接套 px width/height + translate(-50%,-50%) 居中。
-
-       scale = max(slotW/videoW, slotH/videoH)
-       W_css = videoW * scale
-       H_css = videoH * scale
-       （W_css >= slotW 且 H_css >= slotH，元素超出部分靠 slot overflow:hidden 剪裁）
-
-     Initial dims 来自 item.aspectRatio（"16/9" / "9/16" / "3/4" / "1/1"），
-     元素挂载同步可用 → 无首帧 flash。真实 videoWidth/Height 到位后
-     （native onLoadedMetadata / Stream onResize）再用实测值覆盖，应对
-     "标称 16:9 实际 1920x1088"之类的 AR 误差。
-     ══════════════════════════════════════════════════════════════════════ */
-  const [measuredDims, setMeasuredDims] = useState(null);
-
-  const computeCoverDims = useCallback((vW, vH) => {
-    if (!vW || !vH) return null;
-    const slotW = typeof window !== 'undefined' ? window.innerWidth : 390;
-    const slotH = screenH.current || (typeof window !== 'undefined' ? window.innerHeight : 812);
-    const scale = Math.max(slotW / vW, slotH / vH);
-    return { w: Math.ceil(vW * scale), h: Math.ceil(vH * scale) };
-  }, []);
-
-  /* 启动值：直接用 item.aspectRatio 字符串同步算，避免 <video> metadata
-   * 到达前那 1–2 帧的"contain flash"。normalizeRecommended 保证所有 feed
-   * item 都有 aspectRatio（走 TYPE_MAP 兜底），这里拿不到就退回 null，
-   * 渲染端会回到旧的 inset:0 + object-fit:cover（兼容性兜底）。 */
-  const initialDims = useMemo(() => {
-    const ar = item?.aspectRatio;
-    if (!ar || typeof ar !== 'string') return null;
-    const [w, h] = ar.split('/').map(Number);
-    return computeCoverDims(w, h);
-  }, [item?.aspectRatio, computeCoverDims]);
-
-  /* 切 index 时清掉旧实测值（防止上一条的尺寸残留到新 slot） */
-  useEffect(() => { setMeasuredDims(null); }, [index]);
-
-  const videoDims = measuredDims || initialDims;
-
-  const handleVideoMetadata = useCallback(() => {
-    const v = mobileVideoRef.current;
-    if (!v?.videoWidth || !v?.videoHeight) return;
-    const dims = computeCoverDims(v.videoWidth, v.videoHeight);
-    if (dims) setMeasuredDims(dims);
-  }, [computeCoverDims]);
-
-  const handleStreamResize = useCallback(() => {
-    /* Stream SDK onResize 触发时 streamRef.current 是 API 对象，
-     * 带 .videoWidth / .videoHeight（见 node_modules/@cloudflare/stream-react
-     * /dist/stream-react.esm.js:272–283） */
-    const s = mobileVideoRef.current;
-    if (!s?.videoWidth || !s?.videoHeight) return;
-    const dims = computeCoverDims(s.videoWidth, s.videoHeight);
-    if (dims) setMeasuredDims(dims);
-  }, [computeCoverDims]);
-
   /* ── 保持 screenH / trackY 与实际 viewport 同步 ─────────────────────────
    * 第一次以为这里是"两个 slot 半重叠 + 中间黑带"的根因（URL bar 延迟收缩
    * 导致 screenH 采样偏小），Leon 2026-04-21 真机验证后反馈**该 fix 未解决
@@ -610,104 +545,71 @@ export default function SparkMode({
             return (
               <div
                 key={feedIdx}
-                style={{ position: 'relative', height: SH, background: '#111', overflow: 'hidden' }}
+                style={{ position: 'relative', height: SH, background: '#0B0E15', overflow: 'hidden' }}
               >
-                {slotItem ? (
-                  <>
-                    {/* Gradient fallback (always visible as base layer) */}
-                    <div style={{
-                      position: 'absolute', inset: 0,
-                      background: `linear-gradient(135deg, ${(slotItem.color || 'from-violet-900').replace(/^from-/, '#').replace(/-\d+$/, '')} 0%, #0c0c1d 100%)`,
-                    }} />
+                {slotItem && isActive && slotItem.video && (() => {
+                  const isCF = slotItem.video.includes('videodelivery.net');
+                  const cfUid = isCF ? slotItem.video.split('/').pop() : null;
 
-                    {/* Poster image */}
-                    {slotItem.cover && (
-                      <img
-                        src={slotItem.cover}
-                        alt=""
-                        draggable={false}
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    )}
+                  /* ════════════════════════════════════════════════════════
+                   * Hybrid fit policy (Leon 2026-04-23)：
+                   *   portrait video (arW ≤ arH) → 高度撑满 (cover-style，两侧溢出剪裁)
+                   *   landscape video (arW  > arH) → 宽度撑满 (contain-style，上下 dark 留白)
+                   * slot 底色 #0B0E15 已在外层 div，letterbox 自然呈现，不需要再铺 cover IMG。
+                   *
+                   * 不用 CSS object-fit 的原因：CF Stream 是 iframe，iframe 不支持
+                   * object-fit；必须给 wrapper 直接算 px 尺寸再让 .spark-stream-fill
+                   * 规则把 Container + iframe 铺满。native <video> 同方案直接套 px
+                   * 尺寸，绕开 iOS Safari object-fit:cover 不稳定的老问题。
+                   * ════════════════════════════════════════════════════════ */
+                  const ar = slotItem.aspectRatio || '9/16';
+                  const [arW, arH] = ar.split('/').map(Number);
+                  const slotW = typeof window !== 'undefined' ? window.innerWidth : 390;
+                  const slotH = SH;
+                  const isLandscape = arW > arH;
+                  const boxW = isLandscape ? slotW : (slotH * arW) / arH;
+                  const boxH = isLandscape ? (slotW * arH) / arW : slotH;
+                  const boxStyle = {
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    width: `${boxW}px`,
+                    height: `${boxH}px`,
+                    transform: 'translate(-50%, -50%)',
+                  };
 
-                    {isActive && slotItem.video && (() => {
-                      const isCF = slotItem.video.includes('videodelivery.net');
-                      const cfUid = isCF ? slotItem.video.split('/').pop() : null;
-
-                      /* Runtime cover-scale：给出精确 px 尺寸 + 居中定位，绕开
-                       * iOS Safari <video> object-fit:cover 不稳定的问题。
-                       * videoDims 初值来自 item.aspectRatio（挂载即有），实测
-                       * 视频尺寸到位后覆盖（见组件顶部 handleVideoMetadata /
-                       * handleStreamResize）。videoDims 万一为 null（AR 字段
-                       * 缺失或异常），退回旧的 inset:0 + object-fit:cover。 */
-                      const coverStyle = videoDims
-                        ? {
-                            position: 'absolute',
-                            top: '50%',
-                            left: '50%',
-                            width: `${videoDims.w}px`,
-                            height: `${videoDims.h}px`,
-                            transform: 'translate(-50%, -50%)',
-                          }
-                        : {
-                            position: 'absolute',
-                            inset: 0,
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                          };
-
-                      if (isCF) {
-                        /* CF Stream：iframe 不接受外层 style，所以在外面套一个
-                         * 按 coverStyle sized 的 wrapper div；Stream 里面的
-                         * Container + iframe 由 spark.css `.spark-stream-cover
-                         * > .spark-stream-fill` 规则强制 inset:0 100%×100%
-                         * 填满 wrapper。
-                         *
-                         * pointer-events:none 仍然作用在 iframe 上（见
-                         * spark.css），确保 CF player "An unknown error" 弹窗
-                         * 不会吞掉外层 swipe 手势。 */
-                        return (
-                          <div className="spark-stream-cover" style={coverStyle}>
-                            <Stream
-                              streamRef={mobileVideoRef}
-                              key={`vid-${slotItem.id}`}
-                              src={cfUid}
-                              poster={slotItem.cover}
-                              controls={false}
-                              preload="auto"
-                              autoplay={isPlaying}
-                              loop
-                              muted={isMuted}
-                              onResize={handleStreamResize}
-                              className="spark-stream-fill"
-                            />
-                          </div>
-                        );
-                      }
-                      /* Native <video>：不用 poster 属性（兄弟 <img> 已经处理
-                       * 了封面），onLoadedMetadata 一到立刻用实测尺寸 refine
-                       * cover dims，覆盖 aspectRatio 字段可能的误差（如标称
-                       * 16:9 实际 1920x1088）。 */
-                      return (
-                        <video
-                          ref={mobileVideoRef}
+                  if (isCF) {
+                    return (
+                      <div className="spark-stream-cover" style={boxStyle}>
+                        <Stream
+                          streamRef={mobileVideoRef}
                           key={`vid-${slotItem.id}`}
-                          src={slotItem.video}
-                          playsInline
-                          autoPlay={isPlaying}
+                          src={cfUid}
+                          poster={slotItem.cover}
+                          controls={false}
+                          preload="auto"
+                          autoplay={isPlaying}
                           loop
                           muted={isMuted}
-                          onLoadedMetadata={handleVideoMetadata}
-                          style={coverStyle}
+                          className="spark-stream-fill"
                         />
-                      );
-                    })()}
-                  </>
-                ) : (
-                  /* Empty slot at boundary */
-                  <div style={{ position: 'absolute', inset: 0, background: '#000' }} />
-                )}
+                      </div>
+                    );
+                  }
+                  return (
+                    <video
+                      ref={mobileVideoRef}
+                      key={`vid-${slotItem.id}`}
+                      src={slotItem.video}
+                      poster={slotItem.cover}
+                      playsInline
+                      autoPlay={isPlaying}
+                      loop
+                      muted={isMuted}
+                      style={boxStyle}
+                    />
+                  );
+                })()}
               </div>
             );
           })}
