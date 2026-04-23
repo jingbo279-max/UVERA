@@ -486,7 +486,11 @@ export default function SparkMode({
       el.removeEventListener('wheel', onWheel);
       clearTimeout(idleTimer);
     };
-  }, [isSmallScreen]);
+    /* !!item：feed 首次异步加载到、empty-state 早返回切回 mobile 分支时，
+     * containerRef 才挂上真实 DOM 节点 → 此时 effect 必须重跑一次才能绑 listener。
+     * 用 boolean 而不是 item 本身：item 每翻一页都变，会触发 listener rebind
+     * 把 suppressed 重置掉（就是我们要避免的）。 */
+  }, [isSmallScreen, !!item]);
 
   /* ══════════════════════════════════════════════════════════════════════
      MOUSE HANDLERS — desktop DevTools mobile emulation fallback
