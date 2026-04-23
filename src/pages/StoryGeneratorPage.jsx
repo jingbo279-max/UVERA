@@ -229,19 +229,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // 1. Concept Art
       setRenderProgress(1);
       const activeChar = characters.find(c => c.id === selectedCharacterId);
+      // Use the character's photo_url as reference — do NOT strip query params (breaks signed URLs)
       const rawPhotoUrl = activeChar?.photo_url;
-      let cleanPhotoUrl = rawPhotoUrl ? rawPhotoUrl.split('?')[0] : undefined;
-      if (cleanPhotoUrl) {
-        cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
-      }
-      
+      let cleanPhotoUrl = rawPhotoUrl
+        ? rawPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai')
+        : null;
+
+      console.log(`[ConceptGen] Character: "${activeChar?.name || activeChar?.id}" | Reference photo: ${cleanPhotoUrl || '(none — no photo_url on this character)'}`);
+
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
         styleName,
         mood: generatedScript.mood,
         summary: generatedScript.summary,
         characterId: selectedCharacterId,
-        sourceImageUrl: cleanPhotoUrl
+        sourceImageUrl: cleanPhotoUrl  // null if character has no photo
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0];
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
