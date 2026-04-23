@@ -425,26 +425,33 @@ export default function SparkMode({
      2. preventDefault 阻止上层 scroll
      3. deltaY 累加过阈值 → commitSnap 翻页，300ms 内不重复触发
      ══════════════════════════════════════════════════════════════════════ */
+  /* commitSnap 依赖 canNext/canPrev，每翻一页就重建 → 若放在 wheel useEffect
+   * 的依赖里，翻完第一页 listener 会被清理重绑，closure 里的 suppressed 从
+   * true 重置为 false → 第二波 inertia wheel 又被当新手势触发第二次翻页。
+   * 用 ref 保住最新 commitSnap，listener 只在挂载时绑一次。 */
+  const commitSnapRef = useRef(commitSnap);
+  useEffect(() => { commitSnapRef.current = commitSnap; }, [commitSnap]);
+
   useEffect(() => {
     if (!isSmallScreen) return;
     const el = containerRef.current;
     if (!el) return;
 
     /* macOS trackpad / 现代滚轮在手势结束后仍 fire ~1s 的 inertia wheel 事件。
-     * 用 idle-gap 检测代替时间 cooldown：commit 后进 suppressed 态，必须 150ms
-     * 内完全不来新 wheel event 才解除 — 覆盖整段 inertia，再快甩一次也不会
-     * "一下翻两条"。inertia 事件被 preventDefault 吞掉但不累计。 */
+     * 用 idle-gap 检测：commit 后进 suppressed 态，必须 150ms 内完全不来新
+     * wheel event 才解除 — 覆盖整段 inertia，再快甩也不会"一下翻两条"。
+     * 状态放 ref 里避免 effect 重跑时清零。 */
     const WHEEL_THRESHOLD = 60;
     const WHEEL_IDLE_MS   = 150;
-    let   accum = 0;
+    const accumRef      = { v: 0 };
+    const suppressedRef = { v: false };
     let   idleTimer = null;
-    let   suppressed = false;
 
     const armIdleTimer = () => {
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
-        suppressed = false;
-        accum = 0;
+        suppressedRef.v = false;
+        accumRef.v = 0;
       }, WHEEL_IDLE_MS);
     };
 
@@ -452,23 +459,23 @@ export default function SparkMode({
       e.preventDefault();
       if (isSnapping.current) { armIdleTimer(); return; }
 
-      if (suppressed) {
+      if (suppressedRef.v) {
         /* 吃掉 inertia 余震，不累计 — 每个事件都重置 idle 计时，
          * 只有用户真正停手 150ms 后才解除 suppressed。 */
         armIdleTimer();
         return;
       }
 
-      accum += e.deltaY;
+      accumRef.v += e.deltaY;
 
-      if (accum > WHEEL_THRESHOLD) {
-        commitSnap(1);
-        accum = 0;
-        suppressed = true;
-      } else if (accum < -WHEEL_THRESHOLD) {
-        commitSnap(-1);
-        accum = 0;
-        suppressed = true;
+      if (accumRef.v > WHEEL_THRESHOLD) {
+        commitSnapRef.current?.(1);
+        accumRef.v = 0;
+        suppressedRef.v = true;
+      } else if (accumRef.v < -WHEEL_THRESHOLD) {
+        commitSnapRef.current?.(-1);
+        accumRef.v = 0;
+        suppressedRef.v = true;
       }
 
       armIdleTimer();
@@ -479,7 +486,7 @@ export default function SparkMode({
       el.removeEventListener('wheel', onWheel);
       clearTimeout(idleTimer);
     };
-  }, [isSmallScreen, commitSnap]);
+  }, [isSmallScreen]);
 
   /* ══════════════════════════════════════════════════════════════════════
      MOUSE HANDLERS — desktop DevTools mobile emulation fallback
