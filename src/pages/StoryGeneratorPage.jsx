@@ -308,8 +308,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (err) {
       console.error('Render pipeline error:', err);
       alert('Render pipeline encountered an error: ' + err.message);
-      setRenderProgress(0);
-      setStep(3); // Go back on error
+      setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
   };
@@ -371,8 +370,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (err) {
       console.error('Render pipeline error:', err);
       alert('Render pipeline encountered an error: ' + err.message);
-      setRenderProgress(0);
-      setStep(3); // Go back on error
+      setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
   };
