@@ -313,11 +313,12 @@ export const uploadUrlToCloudflareStream = async (videoUrl) => {
   });
 
   const data = await res.json();
-  if (!data.success || !data.uid) {
+  if (!data.success || !data.videoUrl) {
     throw new Error('Failed to upload video to Cloudflare Stream: ' + (data.errMessage || 'unknown error'));
   }
 
-  return data.uid;
+  // Returns a permanent asset.uvera.ai R2 URL
+  return data.videoUrl;
 };
 
 

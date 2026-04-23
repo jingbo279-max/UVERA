@@ -1103,648 +1103,158 @@ const ConfigView = ({ items, setItems }) => {
 };
 
 const SystemSettingsView = () => {
-  const [formData, setFormData] = useState({ accessToken: '' });
+  const [arkKey, setArkKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState('');
-  
-  // Login flow states
-  const [showLogin, setShowLogin] = useState(false);
-  const [loginPhone, setLoginPhone] = useState('');
-  const [loginCode, setLoginCode] = useState('');
-  const [isSendingCode, setIsSendingCode] = useState(false);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [loginMessage, setLoginMessage] = useState('');
-  const [identities, setIdentities] = useState([]);
-  // Verification states
-  const [testMode, setTestMode] = useState('image'); // 'image' or 'video'
-  const [testModels, setTestModels] = useState([]);
-  const [selectedModel, setSelectedModel] = useState('');
-  
-  // Basic JWT Decoder to show currently active user info
-  const activeTokenInfo = React.useMemo(() => {
-    if (!formData.accessToken) return null;
-    try {
-      const parts = formData.accessToken.split('.');
-      if (parts.length !== 3) return null;
-      const payload = JSON.parse(atob(parts[1]));
-      return {
-        contact: payload.email || 'Unknown',
-        type: payload.userType || 'UNKNOWN',
-        expiresAt: payload.exp ? new Date(payload.exp * 1000).toLocaleString() : 'Unknown'
-      };
-    } catch {
-      return null;
-    }
-  }, [formData.accessToken]);
-
-  const [testPrompt, setTestPrompt] = useState('A futuristic city in the clouds, cyberpunk style');
-  
-  // Advanced Parameters
-  const [aspectRatio, setAspectRatio] = useState('16:9');
-  // Image specific
-  const [imageSize, setImageSize] = useState('2K');
-  const [numImages, setNumImages] = useState('1');
-  // Video specific
-  const [generationType, setGenerationType] = useState('T2V');
-  const [firstFrameUrl, setFirstFrameUrl] = useState('');
-  const [videoDuration, setVideoDuration] = useState('5s');
-
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [verifyResult, setVerifyResult] = useState('');
-  const [verifyMediaUrls, setVerifyMediaUrls] = useState([]);
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
-
-  // Load models dynamically when token or testMode changes
-  useEffect(() => {
-    if (!formData.accessToken) return;
-    
-    const fetchModels = async () => {
-      setIsFetchingModels(true);
-      try {
-        let endpoint = '';
-        if (testMode === 'image') {
-          endpoint = '/neodomain-api/agent/ai-image-generation/models/by-scenario?scenarioType=4';
-        } else {
-          endpoint = '/neodomain-api/agent/user/video/models/cascading/v2/byLogin?requestType=2';
-        }
-
-        const res = await fetch(endpoint, {
-          method: 'GET',
-          headers: {
-            'accesstoken': formData.accessToken,
-            'Authorization': formData.accessToken
-          }
-        });
-        const data = await res.json();
-        if (data.success && data.data) {
-          const mappedModels = data.data.map(m => ({
-            id: m.model_name || m.value || m.modelCode || m,
-            name: m.model_display_name || m.name || m.model_name || m.value || m
-          }));
-          setTestModels(mappedModels);
-          if (mappedModels.length > 0) setSelectedModel(mappedModels[0].id);
-        } else {
-          setTestModels([]);
-        }
-      } catch (err) {
-        console.error('Failed to fetch test models:', err);
-        setTestModels([]);
-      } finally {
-        setIsFetchingModels(false);
-      }
-    };
-
-    fetchModels();
-  }, [formData.accessToken, testMode]);
+  const [isTesting, setIsTesting] = useState(false);
+  const [testResult, setTestResult] = useState('');
 
   useEffect(() => {
     const loadConfig = async () => {
-      const account = await getSystemConfig('neodomain_account');
-      if (account && account.accessToken) {
-        setFormData({ accessToken: account.accessToken });
-      } else if (account && account.email) {
-        setFormData({ accessToken: '' });
-      }
+      const cfg = await getSystemConfig('ark_api_key');
+      if (cfg?.key) setArkKey(cfg.key);
     };
     loadConfig();
   }, []);
 
-  const handleSave = async (e) => {
-    e.preventDefault();
+  const handleSave = async () => {
     setIsSaving(true);
     setMessage('');
     try {
-      await setSystemConfig('neodomain_account', formData);
-      setMessage('Settings saved successfully!');
-    } catch (err) {
-      setMessage('Failed to save settings.');
+      await setSystemConfig('ark_api_key', { key: arkKey });
+      setMessage('✅ Saved. Remember to also update the Cloudflare Worker secret ARK_API_KEY via wrangler CLI for it to take effect server-side.');
+    } catch {
+      setMessage('❌ Failed to save.');
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleSendCode = async () => {
-    if (!loginPhone) return;
-    setIsSendingCode(true);
-    setLoginMessage('');
+  const handleTest = async () => {
+    setIsTesting(true);
+    setTestResult('⏳ Submitting test task to Volcengine Seedance 2.0...');
     try {
-      const res = await fetch('/neodomain-api/user/login/send-unified-code', {
+      const res = await fetch('/api/volcengine/video/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contact: loginPhone, userSource: "SELF" })
+        body: JSON.stringify({
+          prompt: 'A tranquil lake at sunset, cinematic, 4k',
+          duration: 5,
+          ratio: '16:9',
+          resolution: '480p',
+          generateAudio: false
+        })
       });
       const data = await res.json();
-      if (data.success) {
-        setLoginMessage('Verification code sent successfully.');
+      if (data.success && data.taskId) {
+        setTestResult(`✅ API key valid! Task ID: ${data.taskId}\nModel: doubao-seedance-2-0`);
       } else {
-        setLoginMessage(data.errMessage || 'Failed to send code.');
-      }
-    } catch (e) {
-      setLoginMessage('Network error.');
-    } finally {
-      setIsSendingCode(false);
-    }
-  };
-
-  const handleLogin = async () => {
-    if (!loginPhone || !loginCode) return;
-    setIsLoggingIn(true);
-    setLoginMessage('');
-    try {
-      // Step 1: Verify Code & Get Identities
-      const idRes = await fetch('/neodomain-api/user/login/unified-login/identity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contact: loginPhone, code: loginCode, userSource: "SELF" })
-      });
-      const idData = await idRes.json();
-      if (!idData.success) throw new Error(idData.errMessage || 'Authentication failed. Incorrect code?');
-      
-      const availableIdentities = idData.data?.identities;
-      if (!availableIdentities || availableIdentities.length === 0) {
-          if (idData.data?.authorization) {
-              // The backend bypassed identity selection and directly authenticated the user
-              const newToken = idData.data.authorization;
-              setFormData(prev => ({ ...prev, accessToken: newToken }));
-              setLoginMessage('Login successful! New token populated.');
-              setTimeout(() => setShowLogin(false), 2000);
-              await setSystemConfig('neodomain_account', { accessToken: newToken });
-              return;
-          }
-          throw new Error('No identities found for this account.');
-      }
-      
-      if (availableIdentities.length === 1) {
-          // Auto select if there is only one
-          await proceedWithIdentity(availableIdentities[0].userId);
-      } else {
-          // Show selection UI
-          setIdentities(availableIdentities);
-          setLoginMessage('Please select an identity to continue.');
+        setTestResult('❌ Test failed: ' + (data.errMessage || JSON.stringify(data)));
       }
     } catch (err) {
-      setLoginMessage(err.message || 'Login process failed.');
+      setTestResult('❌ Network error: ' + err.message);
     } finally {
-      setIsLoggingIn(false);
+      setIsTesting(false);
     }
   };
 
-  const proceedWithIdentity = async (selectedId) => {
-      setIsLoggingIn(true);
-      setLoginMessage('Fetching token...');
-      try {
-        // Step 2: Select Identity & Get Token
-        const tokenRes = await fetch('/neodomain-api/user/login/select-identity', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: selectedId, contact: loginPhone })
-        });
-        const tokenData = await tokenRes.json();
-        if (!tokenData.success) throw new Error(tokenData.errMessage || 'Identity selection failed');
-        
-        const newToken = tokenData.data?.authorization;
-        if (!newToken) throw new Error('Authorization token missing in response');
-
-        setFormData(prev => ({ ...prev, accessToken: newToken }));
-        setLoginMessage('Login successful! New token populated.');
-        setTimeout(() => setShowLogin(false), 2000);
-        
-        // Auto save
-        await setSystemConfig('neodomain_account', { accessToken: newToken });
-        setMessage('Settings automatically saved with new token!');
-      } catch (err) {
-        setLoginMessage(err.message || 'Failed to select identity.');
-      } finally {
-        setIsLoggingIn(false);
-      }
-  };
-
-  const handleVerifyToken = async () => {
-    if (!formData.accessToken || !selectedModel) {
-      setVerifyResult('Please fill token and ensure a model is selected.');
-      return;
-    }
-    
-    setIsVerifying(true);
-    setVerifyResult(`Requesting ${testMode} generation task...`);
-    
-    try {
-      const endpoint = testMode === 'image' 
-        ? '/neodomain-api/agent/ai-image-generation/generate' 
-        : '/neodomain-api/agent/user/video/generate';
-        
-      const payload = testMode === 'image' ? {
-        prompt: testPrompt,
-        modelName: selectedModel,
-        aspectRatio: aspectRatio,
-        size: imageSize,
-        numImages: numImages
-      } : {
-        prompt: testPrompt,
-        modelName: selectedModel,
-        generationType: generationType,
-        aspectRatio: aspectRatio,
-        duration: videoDuration,
-        ...(generationType !== 'T2V' && firstFrameUrl ? { firstFrameImageUrl: firstFrameUrl } : {})
-      };
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'accesstoken': formData.accessToken,
-          'Authorization': formData.accessToken
-        },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      
-      if (!data.success) {
-         throw new Error(data.errMessage || JSON.stringify(data));
-      }
-      
-      const taskCode = data.data?.task_code || data.data?.generationRecordId || data.data?.taskCode || JSON.stringify(data.data);
-      
-      // Auto-poll the results!
-      pollTaskResult(taskCode, testMode);
-
-    } catch (err) {
-      setVerifyResult('❌ Verification failed: ' + err.message);
-      setIsVerifying(false);
-    }
-  };
-
-  const pollTaskResult = async (code, type) => {
-    setVerifyResult(`Task [${code}] submitted!\n⏳ Polling for generation results...`);
-    
-    let attempts = 0;
-    const maxAttempts = 60; // 3 minutes total
-    
-    const interval = setInterval(async () => {
-      attempts++;
-      const endpoint = type === 'image' 
-         ? `/neodomain-api/agent/ai-image-generation/result/${code}`
-         : `/neodomain-api/agent/user/video/status/${code}`;
-
-      try {
-        const res = await fetch(endpoint, {
-          headers: {
-            'accesstoken': formData.accessToken,
-            'Authorization': formData.accessToken
-          }
-        });
-        const data = await res.json();
-        
-        if (!data.success) {
-          clearInterval(interval);
-          setVerifyResult(`❌ Polling API Error: ${data.errMessage}`);
-          setIsVerifying(false);
-          return;
-        }
-
-        const status = data.data?.status;
-
-        if (status === 'SUCCESS') {
-          clearInterval(interval);
-          const urls = type === 'image' ? data.data?.image_urls : [data.data?.ossVideoUrl];
-          setVerifyResult('');
-          setVerifyMediaUrls(urls.filter(Boolean));
-          setIsVerifying(false);
-        } else if (status === 'FAILED') {
-          clearInterval(interval);
-          const failReason = type === 'image' ? data.data?.failure_reason : data.data?.errorMessage;
-          setVerifyResult(`❌ Generation Failed: ${failReason}`);
-          setIsVerifying(false);
-        } else {
-          setVerifyResult(`Task [${code}] is ${status || 'PROCESSING'}... (Attempt ${attempts}/${maxAttempts})`);
-          if (attempts >= maxAttempts) {
-             clearInterval(interval);
-             setVerifyResult(`❌ Polling timed out. Task [${code}] still ${status}.`);
-             setIsVerifying(false);
-          }
-        }
-      } catch (err) {
-         console.warn("Polling error:", err);
-      }
-    }, 3000);
-  };
 
   return (
-    <div className="max-w-[672px]">
+    <div className="max-w-[672px] space-y-6">
+      {/* ARK API Key Card */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-zinc-800 flex justify-between items-start">
-          <div>
-            <h3 className="text-lg font-medium text-white">Neodomain Global Access Token</h3>
-            <p className="text-sm text-zinc-400 mt-1 max-w-[400px]">
-              Configure the master accessToken. All user creations will proxy through this token instantly, bypassing the need for end-users to login to Neodomain.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowLogin(!showLogin)}
-            className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium rounded-lg transition-colors border border-zinc-700"
-          >
-            {showLogin ? 'Cancel Login' : 'Relogin & Fetch Token'}
-          </button>
+        <div className="p-6 border-b border-zinc-800">
+          <h3 className="text-lg font-medium text-white flex items-center gap-2">
+            🔑 火山引擎 ARK API Key
+          </h3>
+          <p className="text-sm text-zinc-400 mt-1">
+            用于调用 Volcengine Seedance 2.0 视频生成。Key 以 Cloudflare Worker Secret 形式注入，此处仅供记录参考。
+          </p>
         </div>
 
-        {/* Inline Login Form */}
-        {showLogin && (
-          <div className="bg-zinc-950 p-6 border-b border-zinc-800">
-            <h4 className="text-sm font-medium text-white mb-4">Relogin through Neodomain</h4>
-            <div className="flex flex-col gap-4 max-w-[400px]">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Phone / Email</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={loginPhone}
-                    onChange={e => setLoginPhone(e.target.value)}
-                    placeholder="Enter phone or email"
-                    className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSendCode}
-                    disabled={isSendingCode || !loginPhone}
-                    className="px-4 py-2 bg-zinc-800 text-white rounded-lg text-sm hover:bg-zinc-700 transition-colors disabled:opacity-50 whitespace-nowrap"
-                  >
-                    {isSendingCode ? 'Sending...' : 'Send Code'}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">Verification Code</label>
-                <input
-                  type="text"
-                  value={loginCode}
-                  onChange={e => setLoginCode(e.target.value)}
-                  placeholder="Enter 6-digit code"
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-blue-500 text-sm tracking-widest"
-                />
-              </div>
+        <div className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-zinc-400 mb-2">API Key</label>
+            <div className="flex gap-2">
+              <input
+                type={showKey ? 'text' : 'password'}
+                value={arkKey}
+                onChange={e => setArkKey(e.target.value)}
+                placeholder="f8858401-aa58-49b7-bff9-..."
+                className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-white font-mono text-sm outline-none focus:border-blue-500"
+              />
               <button
                 type="button"
-                onClick={handleLogin}
-                disabled={isLoggingIn || !loginCode || !loginPhone}
-                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-lg transition-colors mt-2 disabled:opacity-50"
+                onClick={() => setShowKey(v => !v)}
+                className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm rounded-lg border border-zinc-700 transition-colors whitespace-nowrap"
               >
-                {isLoggingIn ? 'Verifying...' : 'Login & Apply Token'}
+                {showKey ? '隐藏' : '显示'}
               </button>
-              {identities.length > 1 && (
-                <div className="mt-4 pt-4 border-t border-zinc-800">
-                  <h5 className="text-sm font-medium text-zinc-300 mb-3">Select Identity</h5>
-                  <div className="space-y-2">
-                    {identities.map((idObj) => (
-                      <button
-                        key={idObj.userId}
-                        type="button"
-                        onClick={() => proceedWithIdentity(idObj.userId)}
-                        className="w-full flex items-center justify-between p-3 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 hover:border-blue-500/50 transition-all text-left"
-                      >
-                        <div>
-                          <p className="text-sm text-white font-medium">{idObj.nickname || 'Unnamed User'}</p>
-                          <p className="text-xs text-zinc-500 mt-1">Tenant: {idObj.enterpriseName || idObj.enterpriseId || 'Personal'}</p>
-                        </div>
-                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-1 rounded ${idObj.userType === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
-                          {idObj.userType === 'ENTERPRISE' ? 'Enterprise' : 'Personal'}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {loginMessage && (
-                <div className={`p-3 rounded-lg text-xs border ${loginMessage.includes('successful') || loginMessage.includes('sent successfully') || loginMessage.includes('Please select') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
-                  {loginMessage}
-                </div>
-              )}
             </div>
           </div>
-        )}
 
-          {/* Active Token Profile Info */}
-          {activeTokenInfo && !showLogin && (
-            <div className="px-6 py-4 bg-zinc-950/50 border-b border-zinc-800 flex items-center gap-4">
-               <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold relative">
-                 {activeTokenInfo.contact.slice(0, 2).toUpperCase()}
-                 <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-zinc-900 rounded-full"></div>
-               </div>
-               <div className="flex flex-col">
-                 <div className="flex items-center gap-2">
-                   <h4 className="text-white font-medium text-sm">{activeTokenInfo.contact}</h4>
-                   <span className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded ${
-                     activeTokenInfo.type === 'ENTERPRISE' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'
-                   }`}>
-                     {activeTokenInfo.type === 'ENTERPRISE' ? 'Enterprise' : 'Personal'}
-                   </span>
-                 </div>
-                 <p className="text-xs text-zinc-500 mt-0.5">Token active until {activeTokenInfo.expiresAt}</p>
-               </div>
-            </div>
-          )}
-
-          {/* Token Management Section */}
-          <div className="p-6">
-            <label className="block text-sm font-medium text-zinc-400 mb-2">Raw Access Token</label>
-            <textarea 
-              required
-              rows={4}
-              value={formData.accessToken}
-              onChange={e => setFormData(p => ({ ...p, accessToken: e.target.value }))}
-              className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-3 text-white focus:outline-none focus:border-blue-500 font-mono text-sm leading-relaxed"
-              placeholder="eyJhbGciOi..."
-            />
-          </div>
-          {message && (
-            <div className={`p-3 rounded-lg text-sm ${message.includes('success') ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
-              {message}
-            </div>
-          )}
-          <div className="pt-2 pb-6 border-b border-zinc-800">
+          <div className="flex gap-3 items-center">
             <button
               type="button"
               onClick={handleSave}
-              disabled={isSaving || showLogin}
-              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-500 transition-colors disabled:opacity-50"
+              disabled={isSaving || !arkKey}
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
             >
-              {isSaving ? 'Saving...' : 'Save Configuration'}
+              {isSaving ? '保存中...' : '保存记录'}
+            </button>
+            <button
+              type="button"
+              onClick={handleTest}
+              disabled={isTesting}
+              className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+            >
+              {isTesting ? '测试中...' : '🚀 测试接口'}
             </button>
           </div>
 
-          {/* API Verification Playground */}
-          {formData.accessToken && (
-            <div className="pt-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium text-white">API Test Playground</h4>
-                <div className="flex bg-zinc-950 border border-zinc-800 rounded-lg p-1">
-                  <button
-                    type="button"
-                    onClick={() => setTestMode('image')}
-                    className={`px-3 py-1 text-xs font-medium rounded ${testMode === 'image' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    Image Gen
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTestMode('video')}
-                    className={`px-3 py-1 text-xs font-medium rounded ${testMode === 'video' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    Video Gen
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2 md:col-span-1">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1">Target Model</label>
-                  <select 
-                    value={selectedModel}
-                    onChange={e => setSelectedModel(e.target.value)}
-                    disabled={isFetchingModels || testModels.length === 0}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
-                  >
-                    {isFetchingModels ? (
-                      <option value="">Fetching...</option>
-                    ) : testModels.length === 0 ? (
-                      <option value="">No models available</option>
-                    ) : (
-                      testModels.map(m => <option key={m.id} value={m.id}>{m.name}</option>)
-                    )}
-                  </select>
-                </div>
-                
-                <div className="col-span-2 md:col-span-1">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1">Aspect Ratio</label>
-                  <select 
-                    value={aspectRatio}
-                    onChange={e => setAspectRatio(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
-                  >
-                    <option value="16:9">16:9 (Landscape)</option>
-                    <option value="9:16">9:16 (Portrait)</option>
-                    <option value="1:1">1:1 (Square)</option>
-                    {testMode === 'image' && <option value="4:3">4:3</option>}
-                  </select>
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1">Generate Prompt</label>
-                  <input
-                    type="text"
-                    value={testPrompt}
-                    onChange={e => setTestPrompt(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                {/* Conditional Image Parameters */}
-                {testMode === 'image' && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-400 mb-1">Resolution Size</label>
-                      <select 
-                        value={imageSize}
-                        onChange={e => setImageSize(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
-                      >
-                        <option value="1K">1K</option>
-                        <option value="2K">2K</option>
-                        <option value="4K">4K</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-400 mb-1">Number of Images</label>
-                      <select 
-                        value={numImages}
-                        onChange={e => setNumImages(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
-                      >
-                        <option value="1">1 Image</option>
-                        <option value="4">4 Images</option>
-                      </select>
-                    </div>
-                  </>
-                )}
-
-                {/* Conditional Video Parameters */}
-                {testMode === 'video' && (
-                  <>
-                    <div className="col-span-2 md:col-span-1">
-                      <label className="block text-xs font-medium text-zinc-400 mb-1">Generation Type</label>
-                      <select 
-                        value={generationType}
-                        onChange={e => setGenerationType(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
-                      >
-                        <option value="T2V">Text to Video (T2V)</option>
-                        <option value="I2V">Image to Video (I2V)</option>
-                        <option value="U2V">Universal (U2V)</option>
-                      </select>
-                    </div>
-                    <div className="col-span-2 md:col-span-1">
-                      <label className="block text-xs font-medium text-zinc-400 mb-1">Video Duration</label>
-                      <select 
-                        value={videoDuration}
-                        onChange={e => setVideoDuration(e.target.value)}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-blue-500 text-sm"
-                      >
-                        <option value="5s">5s</option>
-                        <option value="10s">10s</option>
-                      </select>
-                    </div>
-                    {generationType !== 'T2V' && (
-                      <div className="col-span-2">
-                        <label className="block text-xs font-medium text-zinc-400 mb-1">First Frame Image URL (Required for I2V)</label>
-                        <input
-                          type="url"
-                          placeholder="https://..."
-                          value={firstFrameUrl}
-                          onChange={e => setFirstFrameUrl(e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm outline-none focus:border-blue-500"
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleVerifyToken}
-                disabled={isVerifying || !selectedModel}
-                className="w-full flex justify-center py-2.5 bg-zinc-800 text-white text-sm font-medium rounded-lg hover:bg-zinc-700 transition-colors disabled:opacity-50"
-              >
-                {isVerifying ? 'Generating & Polling...' : `Test ${testMode === 'image' ? 'Image' : 'Video'} API Endpoint`}
-              </button>
-              
-              {verifyResult && (
-                <div className={`p-4 rounded-lg text-xs border font-mono whitespace-pre-wrap ${verifyResult.includes('❌') ? 'bg-red-500/10 border-red-500/20 text-red-500' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'}`}>
-                  {verifyResult}
-                </div>
-              )}
-
-              {verifyMediaUrls.length > 0 && (
-                <div className="grid grid-cols-2 gap-4 mt-4">
-                  {verifyMediaUrls.map((rawUrl, i) => {
-                    const safeUrl = (rawUrl || '').replace('http://', 'https://');
-                    return (
-                    <div key={i} className="rounded-xl overflow-hidden bg-black aspect-square md:aspect-video flex items-center justify-center border border-zinc-800">
-                       {testMode === 'video' ? (
-                          <video src={safeUrl} controls crossOrigin="anonymous" className="w-full h-full object-cover" />
-                       ) : (
-                          <img src={safeUrl} alt={`Generated visual ${i}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
-                       )}
-                    </div>
-                  )})}
-                </div>
-              )}
+          {message && (
+            <div className={`p-3 rounded-lg text-xs border ${message.startsWith('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+              {message}
             </div>
           )}
+
+          {testResult && (
+            <pre className={`p-3 rounded-lg text-xs font-mono whitespace-pre-wrap border ${testResult.startsWith('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : testResult.startsWith('⏳') ? 'bg-zinc-950 border-zinc-700 text-zinc-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
+              {testResult}
+            </pre>
+          )}
         </div>
+      </div>
+
+      {/* Config Info Card */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-3">
+        <h4 className="text-sm font-medium text-white">当前视频生成配置</h4>
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          {[
+            ['模型', 'doubao-seedance-2-0'],
+            ['分辨率', '480p'],
+            ['时长', '5 秒'],
+            ['比例', '16:9'],
+            ['音频', '关闭'],
+            ['图片生成模型', 'gemini-3.1-flash-image-preview'],
+            ['图片中继', 'ga.neodomain.cn'],
+            ['视频存储', 'Cloudflare R2 (asset.uvera.ai)'],
+          ].map(([label, value]) => (
+            <div key={label} className="flex justify-between py-2 border-b border-zinc-800">
+              <span className="text-zinc-500">{label}</span>
+              <span className="text-zinc-200 font-mono">{value}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-zinc-600 pt-1">
+          修改分辨率/时长等参数请直接编辑 <code className="text-zinc-400">StoryGeneratorPage.jsx</code> 和 <code className="text-zinc-400">_worker.js</code>。
+        </p>
+      </div>
     </div>
   );
 };
+
 
 export default function AdminDashboard() {
   const navigate = useNavigate();

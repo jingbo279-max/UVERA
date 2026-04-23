@@ -334,10 +334,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         // If queued/running, loop simply continues
       }
 
-      setPreviewVideoUrl(outVideoUrl); // Instant playback MP4 from OSS
-      const streamUid = await uploadUrlToCloudflareStream(outVideoUrl);
+      setPreviewVideoUrl(outVideoUrl); // Instant TOS playback
+      // Mirror video to R2 for permanent storage (Worker downloads TOS URL server-side)
+      const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl);
 
-      setFinalVideoUrl(streamUid); // save the stream UID here instead of OSS URL
+      setFinalVideoUrl(permanentVideoUrl);
+      setPreviewVideoUrl(permanentVideoUrl); // upgrade to permanent R2 URL for playback
       
       // Auto-save to 'works'
       const { data: authData } = await supabase.auth.getSession();
@@ -346,7 +348,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
             title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
-            video: streamUid,
+            video: permanentVideoUrl,
             cover: currentConceptUrl,
             type: 'trailer', // generic fallback type
             media_kind: 'Video',
