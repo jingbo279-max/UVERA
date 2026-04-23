@@ -89,6 +89,11 @@ export default function SparkMode({
    * 后浏览器会合成 click ~300ms 内，用时间戳抑制双触发。*/
   const lastTouchEndTs = useRef(0);
 
+  /* isMouseDown：desktop DevTools 未开 touch emulation 时只发 mouse 事件，
+   * 鼠标上下拖动无法翻页（touch handler 不触发）。mouse 事件没有 native
+   * pressed-state，需要自己 track 下/上/leave 三态。 */
+  const isMouseDown = useRef(false);
+
   const item    = feed[index] ?? null;
   const canPrev = index > 0;
   const canNext = index < feed.length - 1;
@@ -387,6 +392,38 @@ export default function SparkMode({
   }, []);
 
   /* ══════════════════════════════════════════════════════════════════════
+     MOUSE HANDLERS — desktop DevTools mobile emulation fallback
+     复用 touch handlers，把 mouse 事件包装成 { touches: [{clientX, clientY}] }
+     ══════════════════════════════════════════════════════════════════════ */
+  const handleMouseDown = useCallback((e) => {
+    if (e.button !== 0) return; // 仅左键
+    isMouseDown.current = true;
+    handleTouchStart({
+      target: e.target,
+      touches: [{ clientX: e.clientX, clientY: e.clientY }],
+    });
+  }, [handleTouchStart]);
+
+  const handleMouseMove = useCallback((e) => {
+    if (!isMouseDown.current) return;
+    handleTouchMove({
+      touches: [{ clientX: e.clientX, clientY: e.clientY }],
+    });
+  }, [handleTouchMove]);
+
+  const handleMouseUp = useCallback(() => {
+    if (!isMouseDown.current) return;
+    isMouseDown.current = false;
+    handleTouchEnd();
+  }, [handleTouchEnd]);
+
+  const handleMouseLeave = useCallback(() => {
+    if (!isMouseDown.current) return;
+    isMouseDown.current = false;
+    handleTouchCancel();
+  }, [handleTouchCancel]);
+
+  /* ══════════════════════════════════════════════════════════════════════
      EMPTY STATE
      ══════════════════════════════════════════════════════════════════════ */
   if (!item) {
@@ -423,6 +460,10 @@ export default function SparkMode({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseLeave}
         onClick={(e) => {
           /* Desktop mobile-emulation fallback — 真机 tap 后浏览器合成的 click
            * 500ms 内抑制，避免双触发。passthrough 目标（Like / Follow / Save）
