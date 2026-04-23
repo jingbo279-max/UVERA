@@ -274,6 +274,7 @@ const CloudflareStreamUploader = () => {
 
 const WorksView = ({ works, onDelete }) => {
   const [filter, setFilter] = useState('All');
+  const [playingVideo, setPlayingVideo] = useState(null);
   
   const filteredWorks = works.filter(item => {
     if (filter === 'All') return true;
@@ -301,11 +302,25 @@ const WorksView = ({ works, onDelete }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
       {filteredWorks.map((item, idx) => (
         <div key={item.id || idx} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
-          <div className="aspect-video bg-zinc-800 relative">
+          <div 
+            className={`aspect-video bg-zinc-800 relative ${item.category === 'Video' ? 'cursor-pointer' : ''}`}
+            onClick={() => {
+              if (item.category === 'Video' && item.videoUrl) {
+                setPlayingVideo(item.videoUrl);
+              }
+            }}
+          >
             <img src={item.cover} alt={item.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
             <div className="absolute top-2 right-2 flex gap-2">
               <span className="px-2 py-1 bg-black/50 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">{item.category || item.type}</span>
             </div>
+            {item.category === 'Video' && (
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30">
+                <div className="w-12 h-12 bg-blue-600/90 rounded-full flex items-center justify-center backdrop-blur-sm text-white shadow-lg">
+                  <PlayCircle size={28} weight="fill" />
+                </div>
+              </div>
+            )}
           </div>
           <div className="p-4 flex flex-col justify-between">
             <div className="flex justify-between items-start gap-2">
@@ -337,7 +352,31 @@ const WorksView = ({ works, onDelete }) => {
           No works found for this filter.
         </div>
       )}
-    </div>
+      </div>
+
+      {playingVideo && (
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+          <button 
+            className="absolute top-6 right-6 p-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-full transition-colors z-50"
+            onClick={() => setPlayingVideo(null)}
+          >
+            <X size={24} />
+          </button>
+          <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative">
+            {playingVideo.includes('cloudflarestream.com') ? (
+              <Stream controls src={playingVideo.split('/').pop()} responsive className="w-full h-full" />
+            ) : (
+              <video 
+                src={playingVideo} 
+                controls 
+                autoPlay 
+                className="w-full h-full object-contain"
+                crossOrigin="anonymous"
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

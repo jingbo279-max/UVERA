@@ -277,7 +277,8 @@ export const fetchUserWorks = async () => {
       status: v.published ? 'published' : 'draft',
       category: 'Video',
       sourceTable: 'recommended_content',
-      createdAt: v.createdAt
+      createdAt: v.createdAt,
+      videoUrl: v.video
     }));
 
   // Combined, sorted newest first
