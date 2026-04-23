@@ -564,6 +564,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   rows={4}
                   className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
+
+                {/* Creative Prompt Bubbles */}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[
+                    { emoji: '☕', text: '咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑' },
+                    { emoji: '🌊', text: '海边悬崖上，女孩张开双臂迎着海风，裙摆飞扬' },
+                    { emoji: '🍜', text: '深夜小吃摊，老板用铁锅翻炒，烟火气十足' },
+                    { emoji: '🌸', text: '樱花树下，少年捡起落花，轻轻放在女孩发间' },
+                    { emoji: '🏙️', text: '霓虹闪烁的城市街头，孤独的侦探点燃一根烟' },
+                    { emoji: '🎻', text: '空旷音乐厅里，小提琴手闭眼演奏，泪水滑落' },
+                    { emoji: '🚀', text: '宇航员第一次踏上未知星球，摘下头盔深呼吸' },
+                    { emoji: '🦊', text: '森林深处的小屋，女巫调制魔法药剂，窗外雪花飘落' },
+                  ].map(({ emoji, text }) => (
+                    <button
+                      key={text}
+                      type="button"
+                      onClick={() => setTranscript(text)}
+                      className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-background-tertiary bg-background-secondary text-xs text-label-secondary hover:border-accent/40 hover:bg-accent/5 hover:text-accent active:scale-95 transition-all duration-150"
+                    >
+                      <span>{emoji}</span>
+                      <span className="max-w-[120px] truncate">{text}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div>
