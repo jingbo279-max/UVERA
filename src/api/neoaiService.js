@@ -191,11 +191,10 @@ export const generateNeoAIScript = async (payload) => {
  * Call the Concept Design Edge Function
  */
 /**
- * Call the Concept Design direct via Neodomain API
+ * Generate concept art via ga.neodomain.cn Gemini relay (synchronous, no polling).
+ * Returns { image_urls: ['https://asset.uvera.ai/...'] } — permanent R2 URL.
  */
 export const generateConceptDesign = async (payload) => {
-  const token = await getNeoAIAccessToken();
-  
   const moodExpressionMap = {
     '温馨': 'gentle smile, soft warm eyes, relaxed brow',
     '热血': 'fierce determined gaze, clenched jaw, intense piercing eyes',
@@ -212,7 +211,7 @@ export const generateConceptDesign = async (payload) => {
   const summary = payload.summary || "A character embarking on a mysterious journey";
   const mood = payload.mood || 'mysterious and enchanting';
   const mappedExpression = moodExpressionMap[mood] || moodExpressionMap['default'];
-  
+
   let identitySection = `Original character design. Costume: ${costumeDesc}.`;
   if (payload.sourceImageUrl) {
     identitySection = `CRITICAL: Reference photo provided. Precisely preserve face shape, features, skin tone, hairstyle, body type. Adapt clothing to: ${costumeDesc}. Character must be IMMEDIATELY RECOGNIZABLE as the same person.`;
@@ -229,78 +228,28 @@ export const generateConceptDesign = async (payload) => {
     "Quality: masterpiece, 8k, highly detailed, production-ready.",
     "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
   ].join(" ");
-  
-  // Upload reference image to Neodomain's OSS (wlpaas.weilitech.cn) so their
-  // China servers can access it. asset.uvera.ai (Cloudflare R2) is inaccessible from China.
-  let ossImageUrl = null;
-  if (payload.sourceImageUrl) {
-    const safeUrl = sanitizeNeoUrl(payload.sourceImageUrl);
-    console.log('[generateConceptDesign] Uploading reference image to Neodomain OSS...');
-    ossImageUrl = await uploadImageToNeodomainOSS(safeUrl, token);
-    console.log('[generateConceptDesign] OSS URL:', ossImageUrl || '(failed, proceeding without reference)');
-  }
 
-  const payloadBody = {
-    prompt: prompt,
-    negativePrompt: "blurry, low quality, watermark, signature, text, extra limbs, deformed face, bad hands",
-    modelName: "gemini-3.1-flash-image-preview",
-    aspectRatio: "16:9",
-    size: "2K",
-    numImages: "1",
-    syncMode: false,
-    imageUrls: ossImageUrl ? [ossImageUrl] : undefined
-  };
+  console.log('🚀 [generateConceptDesign] Calling Gemini via ga.neodomain.cn. Has reference:', !!payload.sourceImageUrl);
 
-  console.log("🚀 [Neodomain] Submitting concept image task. Has OSS reference:", !!ossImageUrl, ossImageUrl || '');
-
-  // 1. Submit task
-  const submitRes = await fetch('/neodomain-api/agent/ai-image-generation/generate', {
+  // Single synchronous Worker call — image is stored in R2 and URL returned directly
+  const res = await fetch('/api/generate-concept-image', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'accesstoken': token,
-      'Authorization': token
-    },
-    body: JSON.stringify(payloadBody)
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt,
+      sourceImageUrl: payload.sourceImageUrl || null,
+      aspectRatio: '16:9'
+    })
   });
-  
-  const submitData = await submitRes.json();
-  if (!submitData.success) {
-    throw new Error(submitData.errMessage || 'Concept image submission failed');
-  }
-  
-  const taskCode = submitData.data?.task_code;
-  if (!taskCode) throw new Error('Image generation task submitted but no task_code was returned.');
 
-  // 2. Poll for results 
-  let attempts = 0;
-  while (attempts < 40) {
-    attempts++;
-    await new Promise(r => setTimeout(r, 3000));
-    
-    const pollRes = await fetch(`/neodomain-api/agent/ai-image-generation/result/${taskCode}`, {
-       headers: {
-         'accesstoken': token,
-         'Authorization': token
-       }
-    });
-    
-    const pollData = await pollRes.json();
-    if (!pollData.success) throw new Error(pollData.errMessage || 'Image generation polling failed');
-    
-    if (pollData.data?.status === 'SUCCESS') {
-      // Mirror generated images to our R2 bucket so they are permanently stored at asset.uvera.ai
-      const mirroredUrls = await Promise.all(
-        (pollData.data.image_urls || []).map(mirrorImageToR2)
-      );
-      return { image_urls: mirroredUrls, task_code: taskCode };
-    } else if (pollData.data?.status === 'FAILED') {
-      throw new Error(pollData.data.failure_reason || 'Image generation failed');
-    }
-  }
-  
-  throw new Error('Image generation timed out');
+  const data = await res.json();
+  if (!data.success) throw new Error(data.errMessage || 'Concept image generation failed');
+
+  console.log('✅ [generateConceptDesign] Image ready:', data.imageUrl);
+  return { image_urls: [data.imageUrl] };
 };
+
+
 
 /**
  * Submit a video generation task to Volcengine Ark (Seedance 2.0)
