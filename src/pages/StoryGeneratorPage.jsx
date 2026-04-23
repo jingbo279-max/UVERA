@@ -289,8 +289,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
       // 3. Video Render
       setRenderProgress(3);
+      const basePrompt = generatedScript.videoPrompt || generatedScript.summary;
+      const finalPrompt = basePrompt + ", with high-quality cinematic background music and appropriate ambient sound effects.";
+
       const taskId = await generateVolcengineVideo({
-        prompt: generatedScript.videoPrompt || generatedScript.summary,
+        prompt: finalPrompt,
         imageUrl: finalConceptUrl,   // R2 URL passed directly — no OSS migration needed
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
