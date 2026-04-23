@@ -740,68 +740,100 @@ export default function SparkMode({
           </div>
         )}
 
-        {/* ── Overlay UI (hidden when fullscreen) ──────────────────────── */}
-        {!isFullscreen && (
-          <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
-
-            {/* ─ Bottom-left: author + title + tags ──────────────────── */}
-            <div style={{
-              position: 'absolute', bottom: 0, left: 0, right: 72,
-              paddingLeft: 16, paddingRight: 8,
-              paddingBottom: BOTTOM_PAD,
-              pointerEvents: 'auto',
-            }}>
-              {/* Author row */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                  background: 'linear-gradient(135deg, #6366f1, #a855f7)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
-                </div>
-                <span style={{
-                  color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600,
-                  flexShrink: 0, maxWidth: 130,
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}>
-                  {item.artist ?? 'Creator'}
-                </span>
-                <button
-                  onClick={() => setIsFollowing((v) => !v)}
-                  style={{
-                    height: 24, padding: '0 10px', borderRadius: 12,
-                    background: 'transparent',
-                    border: `1.5px solid ${isFollowing ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.95)'}`,
-                    color: 'white',
-                    fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
-                  }}
-                >
-                  {isFollowing ? 'Following' : '+ Follow'}
-                </button>
-              </div>
-
-              {/* Title */}
-              <p style={{ color: 'white', fontSize: 15, fontWeight: 600, marginBottom: 6, lineHeight: 1.35 }}>
-                {item.title}
-              </p>
-
-              {/* Tags — hint: swipe ← for author profile */}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                {mockTags.map((tag) => (
-                  <span key={tag} style={{ color: 'rgba(255,255,255,0.70)', fontSize: 13, fontWeight: 500 }}>
-                    {tag}
+        {/* ── Overlay UI ────────────────────────────────────────────────
+         *   fullscreen 只隐藏 author/counter/hint，right action column
+         *   常驻 DOM：5 个辅助按钮用 wrapper 包住切 visibility:hidden 保住
+         *   列宽，Full/Exit 作为同一 slot 最末元素按 isFullscreen 切图标/
+         *   handler，Exit 中心天然 = Full 中心。 */}
+        <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
+          {!isFullscreen && (
+            <>
+              {/* ─ Bottom-left: author + title + tags ──────────────────── */}
+              <div style={{
+                position: 'absolute', bottom: 0, left: 0, right: 72,
+                paddingLeft: 16, paddingRight: 8,
+                paddingBottom: BOTTOM_PAD,
+                pointerEvents: 'auto',
+              }}>
+                {/* Author row */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <div style={{
+                    width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                    background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
+                  </div>
+                  <span style={{
+                    color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600,
+                    flexShrink: 0, maxWidth: 130,
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}>
+                    {item.artist ?? 'Creator'}
                   </span>
-                ))}
-              </div>
-            </div>
+                  <button
+                    onClick={() => setIsFollowing((v) => !v)}
+                    style={{
+                      height: 24, padding: '0 10px', borderRadius: 12,
+                      background: 'transparent',
+                      border: `1.5px solid ${isFollowing ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.95)'}`,
+                      color: 'white',
+                      fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
+                    }}
+                  >
+                    {isFollowing ? 'Following' : '+ Follow'}
+                  </button>
+                </div>
 
-            {/* ─ Right action column ─────────────────────────────────── */}
+                {/* Title */}
+                <p style={{ color: 'white', fontSize: 15, fontWeight: 600, marginBottom: 6, lineHeight: 1.35 }}>
+                  {item.title}
+                </p>
+
+                {/* Tags — hint: swipe ← for author profile */}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                  {mockTags.map((tag) => (
+                    <span key={tag} style={{ color: 'rgba(255,255,255,0.70)', fontSize: 13, fontWeight: 500 }}>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* ─ Item counter (top-right, below header) ──────────────── */}
+              <div style={{
+                position: 'absolute', top: 60, right: 16,
+                color: 'rgba(255,255,255,0.50)', fontSize: 12, fontWeight: 500,
+                pointerEvents: 'none',
+              }}>
+                {index + 1} / {feed.length}
+              </div>
+
+              {/* ─ Swipe-up hint ───────────────────────────────────────── */}
+              {canNext && (
+                <div style={{
+                  position: 'absolute',
+                  bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))',
+                  left: '50%', transform: 'translateX(-50%)',
+                  opacity: 0.35, pointerEvents: 'none',
+                }}>
+                  <ArrowUp size={16} weight="bold" style={{ color: 'white' }} />
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ─ Right action column（常驻：保证 Exit 中心 = Full 中心） ─── */}
+          <div style={{
+            position: 'absolute', right: 12, bottom: 0,
+            paddingBottom: BOTTOM_PAD,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
+            pointerEvents: 'auto',
+          }}>
+            {/* 5 个辅助按钮 — fullscreen 下 visibility:hidden 保住列宽 */}
             <div style={{
-              position: 'absolute', right: 12, bottom: 0,
-              paddingBottom: BOTTOM_PAD,
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
-              pointerEvents: 'auto',
+              visibility: isFullscreen ? 'hidden' : 'visible',
             }}>
               <MobileActionBtn
                 onClick={() => setIsMuted?.(!isMuted)}
@@ -830,51 +862,19 @@ export default function SparkMode({
                 icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
                 label="More"
               />
-              <MobileActionBtn
-                onClick={() => setIsFullscreen(true)}
-                icon={<CornersOut size={22} weight="bold" style={{ color: 'white' }} />}
-                label="Full"
-              />
             </div>
-
-            {/* ─ Item counter (top-right, below header) ──────────────── */}
-            <div style={{
-              position: 'absolute', top: 60, right: 16,
-              color: 'rgba(255,255,255,0.50)', fontSize: 12, fontWeight: 500,
-              pointerEvents: 'none',
-            }}>
-              {index + 1} / {feed.length}
-            </div>
-
-            {/* ─ Swipe-up hint ───────────────────────────────────────── */}
-            {canNext && (
-              <div style={{
-                position: 'absolute',
-                bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))',
-                left: '50%', transform: 'translateX(-50%)',
-                opacity: 0.35, pointerEvents: 'none',
-              }}>
-                <ArrowUp size={16} weight="bold" style={{ color: 'white' }} />
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Fullscreen: exit button — Full 按钮原位置（右下，列底部） ─── */}
-        {isFullscreen && (
-          <div style={{
-            position: 'absolute', right: 12, bottom: 0,
-            paddingBottom: BOTTOM_PAD,
-            zIndex: 3,
-            pointerEvents: 'auto',
-          }}>
+            {/* Full / Exit — 同一 slot，切图标 + label + handler */}
             <MobileActionBtn
-              onClick={() => setIsFullscreen(false)}
-              icon={<CornersIn size={22} weight="bold" style={{ color: 'white' }} />}
-              label="Exit"
+              onClick={() => setIsFullscreen((v) => !v)}
+              icon={
+                isFullscreen
+                  ? <CornersIn  size={22} weight="bold" style={{ color: 'white' }} />
+                  : <CornersOut size={22} weight="bold" style={{ color: 'white' }} />
+              }
+              label={isFullscreen ? 'Exit' : 'Full'}
             />
           </div>
-        )}
+        </div>
       </div>
     );
   }
