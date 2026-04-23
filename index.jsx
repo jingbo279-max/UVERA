@@ -87,9 +87,22 @@ export default function App() {
 
   useEffect(() => {
     if (devPreview) return;
+    
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setIsAuthenticated(!!session);
+      setAuthChecked(true);
+      if (session && window.location.hash.includes('access_token')) {
+        // Clean up the ugly OAuth hash from the URL
+        window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      }
+    });
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAuthenticated(!!session);
       setAuthChecked(true);
+      if (session && window.location.hash.includes('access_token')) {
+        window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
