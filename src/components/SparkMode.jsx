@@ -83,6 +83,12 @@ export default function SparkMode({
    * 都当成 toggle play）。参考 DEFERRED-DECISIONS 无此条目 — 属 bugfix 不留挂起。 */
   const passthrough    = useRef(false);
 
+  /* lastTouchEndTs：记录最近一次 touchEnd 时间。desktop 浏览器模拟 mobile 时
+   * 若 DevTools 未开 touch emulation，只发 mouse 事件，touch handler 不触发
+   * → togglePlay 永不执行。加个 onClick fallback 解决开发调试问题；真机 tap
+   * 后浏览器会合成 click ~300ms 内，用时间戳抑制双触发。*/
+  const lastTouchEndTs = useRef(0);
+
   const item    = feed[index] ?? null;
   const canPrev = index > 0;
   const canNext = index < feed.length - 1;
@@ -312,8 +318,10 @@ export default function SparkMode({
         setTrackY(-SH);
       }
       togglePlay();
+      lastTouchEndTs.current = Date.now();
       return;
     }
+    lastTouchEndTs.current = Date.now();
 
     if (axis === 'h') {
       const dx = touchCurr.current.x - touchStart.current.x;
@@ -415,6 +423,14 @@ export default function SparkMode({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
+        onClick={(e) => {
+          /* Desktop mobile-emulation fallback — 真机 tap 后浏览器合成的 click
+           * 500ms 内抑制，避免双触发。passthrough 目标（Like / Follow / Save）
+           * 走自己的 button click，不劫持。 */
+          if (Date.now() - lastTouchEndTs.current < 500) return;
+          if (e.target.closest?.('button, a, [role="button"], [data-spark-passthrough]')) return;
+          togglePlay();
+        }}
       >
         {/* ── Video track: 3 slots stacked vertically ─────────────────
          *  Normal position: translateY(-SH) shows middle slot = current.
