@@ -770,9 +770,10 @@ export default function SparkMode({
                 <button
                   onClick={() => setIsFollowing((v) => !v)}
                   style={{
-                    height: 24, padding: '0 10px', borderRadius: 12, border: 'none',
-                    background: isFollowing ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.88)',
-                    color: isFollowing ? 'white' : '#111',
+                    height: 24, padding: '0 10px', borderRadius: 12,
+                    background: 'transparent',
+                    border: `1.5px solid ${isFollowing ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.95)'}`,
+                    color: 'white',
                     fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
                   }}
                 >
