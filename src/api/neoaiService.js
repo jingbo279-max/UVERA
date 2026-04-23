@@ -352,41 +352,23 @@ export const pollVolcengineVideoStatus = async (taskId) => {
 
 
 /**
- * Downloads a video from a given URL and uploads it to Cloudflare Stream 
- * utilizing the Direct Upload Ticket mechanism.
+ * Downloads a video from a URL and uploads it to Cloudflare Stream via server-side Worker.
+ * Uses /api/stream/upload-from-url which calls Cloudflare's copy-by-URL API server-side,
+ * bypassing CORS restrictions on Volcengine TOS video URLs.
  */
 export const uploadUrlToCloudflareStream = async (videoUrl) => {
-  // Step 1: Request Direct Creator Upload URL from our secure worker proxy
-  const workerDomain = '/api';
-  const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, {
+  const res = await fetch('/api/stream/upload-from-url', {
     method: 'POST',
-  });
-  
-  const ticketData = await ticketRes.json();
-  if (!ticketData.success || !ticketData.result || !ticketData.result.uploadURL) {
-    throw new Error('Failed to obtain secure Stream upload ticket for mirroring.');
-  }
-
-  const { uploadURL, uid } = ticketData.result;
-
-  // Step 2: Fetch the video as Blob (assuming standard CORS on source bucket)
-  const videoRes = await fetch(videoUrl);
-  if (!videoRes.ok) throw new Error('Failed to download generated video from Neodomain OSS. Ensure CORS is enabled on the bucket.');
-  const fileBlob = await videoRes.blob();
-
-  // Step 3: Push the raw file to Cloudflare directly via FormData
-  const formData = new FormData();
-  formData.append('file', fileBlob, `generated_video_${Date.now()}.mp4`);
-  
-  const uploadRes = await fetch(uploadURL, {
-    method: 'POST',
-    body: formData
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ videoUrl })
   });
 
-  if (!uploadRes.ok) {
-    throw new Error(`Upload to Cloudflare Stream failed with status: ${uploadRes.status}`);
+  const data = await res.json();
+  if (!data.success || !data.uid) {
+    throw new Error('Failed to upload video to Cloudflare Stream: ' + (data.errMessage || 'unknown error'));
   }
 
-  return uid;
+  return data.uid;
 };
+
 
