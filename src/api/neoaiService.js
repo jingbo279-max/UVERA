@@ -251,6 +251,20 @@ export const generateConceptDesign = async (payload) => {
 
 
 
+export const generateRandomIdeas = async () => {
+  try {
+    const res = await fetch('/api/generate-ideas', {
+      method: 'POST'
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.errMessage);
+    return data.ideas || [];
+  } catch (err) {
+    console.error('[generateRandomIdeas] Failed:', err);
+    return [];
+  }
+};
+
 /**
  * Submit a video generation task to Volcengine Ark (Seedance 2.0)
  * The imageUrl can be any public URL — asset.uvera.ai R2 URLs work directly, no OSS migration needed.

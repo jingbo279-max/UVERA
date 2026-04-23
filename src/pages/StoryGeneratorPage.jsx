@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -24,6 +24,60 @@ const MOCK_SCRIPT = {
     { number: 3, duration: 5, action: "Protagonist walking through crowded cyberpunk alleyway.", camera: "Tracking Shot" }
   ]
 };
+
+/* ── STATIC CREATIVE PROMPTS (50 items) ── */
+const STATIC_PROMPTS = [
+  { emoji: '☕', text: '咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑' },
+  { emoji: '🌊', text: '海边悬崖上，女孩张开双臂迎着海风，裙摆飞扬' },
+  { emoji: '🍜', text: '深夜小吃摊，老板用铁锅翻炒，烟火气十足' },
+  { emoji: '🌸', text: '樱花树下，少年捡起落花，轻轻放在女孩发间' },
+  { emoji: '🏙️', text: '霓虹闪烁的城市街头，孤独的侦探点燃一根烟' },
+  { emoji: '🎻', text: '空旷音乐厅里，小提琴手闭眼演奏，泪水滑落' },
+  { emoji: '🚀', text: '宇航员第一次踏上未知星球，摘下头盔深呼吸' },
+  { emoji: '🦊', text: '森林深处的小屋，女巫调制魔法药剂，窗外雪花飘落' },
+  { emoji: '⚔️', text: '古代战场残阳如血，将军拔出满是缺口的长剑' },
+  { emoji: '🎭', text: '剧院后台，舞者对着镜子最后一次整理红裙' },
+  { emoji: '🌧️', text: '雨夜的巴士站，两个陌生人共撑一把破旧的伞' },
+  { emoji: '🐉', text: '群山之间，巨大的西方巨龙在一声咆哮中振翅起飞' },
+  { emoji: '🎸', text: '废弃工厂的地下室，地下乐队正在疯狂弹奏摇滚' },
+  { emoji: '📸', text: '战地记者躲在沙袋后，按下快门记录爆炸的瞬间' },
+  { emoji: '🐱', text: '阳光明媚的阳台上，一只橘猫伸个懒腰打翻了花盆' },
+  { emoji: '❄️', text: '极光下的雪地里，爱斯基摩犬拉着雪橇狂奔' },
+  { emoji: '🚂', text: '蒸汽火车喷吐着白烟，驶入魔法学院的站台' },
+  { emoji: '🔬', text: '实验室里，科学家看着显微镜下发光的细胞露出微笑' },
+  { emoji: '🏴‍☠️', text: '波涛汹涌的大海上，海盗船长挥舞弯刀大声下令' },
+  { emoji: '🏮', text: '元宵节灯会上，小女孩提着兔子灯笼穿梭在人群中' },
+  { emoji: '🤖', text: '赛博朋克都市的暗巷，机器人流下了一滴蓝色的眼泪' },
+  { emoji: '🎪', text: '马戏团的帐篷里，小丑摘下面具露出了疲惫的脸' },
+  { emoji: '🏹', text: '茂密的精灵森林，精灵弓箭手拉满弓弦瞄准暗影' },
+  { emoji: '🛹', text: '落日余晖下的滑板公园，少年完成了一个完美的翻板' },
+  { emoji: '🍷', text: '豪华游轮的晚宴上，名媛轻摇红酒杯眼神迷离' },
+  { emoji: '🌋', text: '火山口边缘，探险家看着翻滚的岩浆擦去汗水' },
+  { emoji: '🎹', text: '战火过后的废墟中，士兵用残破的钢琴弹起摇篮曲' },
+  { emoji: '🧜‍♀️', text: '深海的珊瑚礁间，美人鱼在五彩斑斓的鱼群中穿梭' },
+  { emoji: '🚁', text: '直升机盘旋在摩天大楼顶端，特工索降而下' },
+  { emoji: '🌻', text: '一望无际的向日葵花海里，少女戴着草帽奔跑' },
+  { emoji: '🥋', text: '道馆里，武术学徒挥汗如雨地练习着回旋踢' },
+  { emoji: '🧛‍♂️', text: '月光下的古堡阳台，吸血鬼伯爵凝视着熟睡的村庄' },
+  { emoji: '🛸', text: '麦田怪圈中央，农夫震惊地看着一束光从天而降' },
+  { emoji: '🧗‍♀️', text: '陡峭的雪山岩壁上，攀岩者艰难地扣上安全扣' },
+  { emoji: '🎨', text: '街头画师在蒙马特高地为一对恋人画下素描' },
+  { emoji: '🦈', text: '深蓝的大海深处，潜水员与庞大的大白鲨擦肩而过' },
+  { emoji: '🏥', text: '医院急诊室，疲惫的医生终于完成了长达十小时的手术' },
+  { emoji: '🧚‍♂️', text: '清晨的叶片上，小仙女扇动着透明的翅膀收集露水' },
+  { emoji: '🏎️', text: 'F1赛车呼啸着冲过终点线，车手在驾驶舱内欢呼' },
+  { emoji: '⛺', text: '星空下的篝火旁，旅人们弹着吉他唱起家乡的歌' },
+  { emoji: '🤠', text: '西部小镇的酒馆门前，牛仔按住帽檐拔出左轮手枪' },
+  { emoji: '🧶', text: '温暖的壁炉前，老奶奶打着毛线，金毛犬趴在脚边' },
+  { emoji: '🛸', text: '废土世界里，拾荒者在黄沙中挖出了一部旧手机' },
+  { emoji: '🕵️‍♀️', text: '古董店的地下室，女侦探用放大镜仔细观察着密码盒' },
+  { emoji: '🏄‍♂️', text: '夏威夷的巨浪中，冲浪者在水管通道里惊险穿梭' },
+  { emoji: '🥷', text: '竹林深处，忍者如鬼魅般在树冠间跳跃穿行' },
+  { emoji: '🏺', text: '法老陵墓内，考古学家举着火把照亮了神秘的壁画' },
+  { emoji: '🏇', text: '激烈的赛马场上，骑师俯身贴近马背向终点冲刺' },
+  { emoji: '🎢', text: '游乐园的过山车到达最高点，所有乘客屏住了呼吸' },
+  { emoji: '🧘‍♀️', text: '晨雾缭绕的寺庙庭院里，僧人敲响了悠远的古钟' }
+];
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const navigate = useNavigate();
@@ -59,6 +113,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [videoResolution, setVideoResolution] = useState('720p');
   const [videoModel, setVideoModel] = useState('ep-20260423195810-cx7nc'); // default to fast
 
+  const [promptBubbles, setPromptBubbles] = useState([]);
+  
   // Auto-restore Draft on Mount
   useEffect(() => {
     try {
@@ -82,6 +138,26 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.warn("Failed to restore draft:", e);
     }
   }, []);
+
+  // Initialize Random Ideas
+  useEffect(() => {
+    // Set up initial random bubbles when entering step 1
+    if (step === 1 && promptBubbles.length === 0) {
+      const shuffled = [...STATIC_PROMPTS].sort(() => 0.5 - Math.random());
+      setPromptBubbles(shuffled.slice(0, 8));
+      
+      // Async fetch new AI ideas in background
+      generateRandomIdeas().then(newIdeas => {
+        if (newIdeas && newIdeas.length > 0) {
+          setPromptBubbles(prev => {
+            // Keep first 4 static, replace last 4 with AI generated
+            const keep = prev.slice(0, 4);
+            return [...newIdeas, ...keep];
+          });
+        }
+      });
+    }
+  }, [step]);
 
   // Auto-save Draft on State Changes
   useEffect(() => {
@@ -611,21 +687,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                 {/* Creative Prompt Bubbles */}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {[
-                    { emoji: '☕', text: '咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑' },
-                    { emoji: '🌊', text: '海边悬崖上，女孩张开双臂迎着海风，裙摆飞扬' },
-                    { emoji: '🍜', text: '深夜小吃摊，老板用铁锅翻炒，烟火气十足' },
-                    { emoji: '🌸', text: '樱花树下，少年捡起落花，轻轻放在女孩发间' },
-                    { emoji: '🏙️', text: '霓虹闪烁的城市街头，孤独的侦探点燃一根烟' },
-                    { emoji: '🎻', text: '空旷音乐厅里，小提琴手闭眼演奏，泪水滑落' },
-                    { emoji: '🚀', text: '宇航员第一次踏上未知星球，摘下头盔深呼吸' },
-                    { emoji: '🦊', text: '森林深处的小屋，女巫调制魔法药剂，窗外雪花飘落' },
-                  ].map(({ emoji, text }) => (
+                  {promptBubbles.map(({ emoji, text }, idx) => (
                     <button
-                      key={text}
+                      key={idx + '-' + text.substring(0, 5)}
                       type="button"
                       onClick={() => setTranscript(text)}
-                      className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-background-tertiary bg-background-secondary text-xs text-label-secondary hover:border-accent/40 hover:bg-accent/5 hover:text-accent active:scale-95 transition-all duration-150"
+                      className="group flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-background-tertiary bg-background-secondary text-xs text-label-secondary hover:border-accent/40 hover:bg-accent/5 hover:text-accent active:scale-95 transition-all duration-150 animate-fade-in"
                     >
                       <span>{emoji}</span>
                       <span className="max-w-[120px] truncate">{text}</span>
