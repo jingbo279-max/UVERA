@@ -94,6 +94,11 @@ export default function SparkMode({
    * pressed-state，需要自己 track 下/上/leave 三态。 */
   const isMouseDown = useRef(false);
 
+  /* containerRef：wheel 事件 React 默认 passive，preventDefault 无效
+   * → 需要 useEffect + addEventListener 手动绑定 { passive: false }，
+   * 否则 wheel 冒泡到上层把 Segment Control 横向滚走。 */
+  const containerRef = useRef(null);
+
   const item    = feed[index] ?? null;
   const canPrev = index > 0;
   const canNext = index < feed.length - 1;
@@ -391,6 +396,76 @@ export default function SparkMode({
     setTrackY(-screenH.current);
   }, []);
 
+  /* commitSnap：抽出的翻页动画（给 wheel handler 复用，touch 路径里仍就地
+   * inline 不变，避免节外生枝） */
+  const commitSnap = useCallback((direction) => {
+    if (isSnapping.current) return;
+    if (direction > 0 && !canNext) return;
+    if (direction < 0 && !canPrev) return;
+    const SH = screenH.current;
+    isSnapping.current = true;
+    setTrackTrans(SNAP_EASING);
+    setTrackY(direction > 0 ? -2 * SH : 0);
+    setTimeout(() => {
+      setIndex((i) => i + direction);
+      setTrackTrans('none');
+      setTrackY(-SH);
+      isSnapping.current = false;
+    }, 330);
+  }, [canNext, canPrev]);
+
+  /* ══════════════════════════════════════════════════════════════════════
+     WHEEL HANDLER — trackpad / mouse wheel feed 切换
+     ──────────────────────────────────────────────────────────────────────
+     桌面浏览器 mobile emulation 下，trackpad 两指滑 / 滚轮 fire wheel 事件，
+     而非 mousemove。没处理时 wheel 冒泡到上层 Segment Control 把它横向
+     滚走。方案：
+     1. useEffect + addEventListener 以 { passive: false } 绑定 wheel
+        （React 的 onWheel 默认 passive，preventDefault 不生效）
+     2. preventDefault 阻止上层 scroll
+     3. deltaY 累加过阈值 → commitSnap 翻页，300ms 内不重复触发
+     ══════════════════════════════════════════════════════════════════════ */
+  useEffect(() => {
+    if (!isSmallScreen) return;
+    const el = containerRef.current;
+    if (!el) return;
+
+    const WHEEL_THRESHOLD = 60;      // accumulated deltaY to trigger a snap
+    const WHEEL_RESET_MS  = 200;     // idle window → reset accumulator
+    const WHEEL_COOLDOWN  = 380;     // ≥ SNAP_EASING duration，防连翻
+    let   accum = 0;
+    let   resetTimer = null;
+    let   lastCommit = 0;
+
+    const onWheel = (e) => {
+      e.preventDefault();
+      if (isSnapping.current) return;
+      const now = Date.now();
+      if (now - lastCommit < WHEEL_COOLDOWN) return;
+
+      accum += e.deltaY;
+
+      if (accum > WHEEL_THRESHOLD) {
+        commitSnap(1);
+        accum = 0;
+        lastCommit = now;
+      } else if (accum < -WHEEL_THRESHOLD) {
+        commitSnap(-1);
+        accum = 0;
+        lastCommit = now;
+      }
+
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { accum = 0; }, WHEEL_RESET_MS);
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      clearTimeout(resetTimer);
+    };
+  }, [isSmallScreen, commitSnap]);
+
   /* ══════════════════════════════════════════════════════════════════════
      MOUSE HANDLERS — desktop DevTools mobile emulation fallback
      ──────────────────────────────────────────────────────────────────────
@@ -451,11 +526,13 @@ export default function SparkMode({
 
     return (
       <div
+        ref={containerRef}
         style={{
           position: 'fixed', inset: 0, zIndex: 30,
           background: '#000', overflow: 'hidden',
           touchAction: 'none',        /* let JS handle all gestures */
           userSelect: 'none',
+          overscrollBehavior: 'contain', /* 阻 scroll chaining 到祖先 */
         }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
