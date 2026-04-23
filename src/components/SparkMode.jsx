@@ -430,39 +430,54 @@ export default function SparkMode({
     const el = containerRef.current;
     if (!el) return;
 
-    const WHEEL_THRESHOLD = 60;      // accumulated deltaY to trigger a snap
-    const WHEEL_RESET_MS  = 200;     // idle window → reset accumulator
-    const WHEEL_COOLDOWN  = 380;     // ≥ SNAP_EASING duration，防连翻
+    /* macOS trackpad / 现代滚轮在手势结束后仍 fire ~1s 的 inertia wheel 事件。
+     * 用 idle-gap 检测代替时间 cooldown：commit 后进 suppressed 态，必须 150ms
+     * 内完全不来新 wheel event 才解除 — 覆盖整段 inertia，再快甩一次也不会
+     * "一下翻两条"。inertia 事件被 preventDefault 吞掉但不累计。 */
+    const WHEEL_THRESHOLD = 60;
+    const WHEEL_IDLE_MS   = 150;
     let   accum = 0;
-    let   resetTimer = null;
-    let   lastCommit = 0;
+    let   idleTimer = null;
+    let   suppressed = false;
+
+    const armIdleTimer = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        suppressed = false;
+        accum = 0;
+      }, WHEEL_IDLE_MS);
+    };
 
     const onWheel = (e) => {
       e.preventDefault();
-      if (isSnapping.current) return;
-      const now = Date.now();
-      if (now - lastCommit < WHEEL_COOLDOWN) return;
+      if (isSnapping.current) { armIdleTimer(); return; }
+
+      if (suppressed) {
+        /* 吃掉 inertia 余震，不累计 — 每个事件都重置 idle 计时，
+         * 只有用户真正停手 150ms 后才解除 suppressed。 */
+        armIdleTimer();
+        return;
+      }
 
       accum += e.deltaY;
 
       if (accum > WHEEL_THRESHOLD) {
         commitSnap(1);
         accum = 0;
-        lastCommit = now;
+        suppressed = true;
       } else if (accum < -WHEEL_THRESHOLD) {
         commitSnap(-1);
         accum = 0;
-        lastCommit = now;
+        suppressed = true;
       }
 
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => { accum = 0; }, WHEEL_RESET_MS);
+      armIdleTimer();
     };
 
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       el.removeEventListener('wheel', onWheel);
-      clearTimeout(resetTimer);
+      clearTimeout(idleTimer);
     };
   }, [isSmallScreen, commitSnap]);
 
