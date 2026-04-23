@@ -11,18 +11,22 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    // Automatically catch Vite dynamic import failures (caused by server deployments) and trigger a hard reload
+    /* Vite chunk 哈希变化（服务端部署了新版）时自动 reload。
+     * 闸门用时间戳而非一次性 flag — 30s 内最多 reload 一次（防死循环），
+     * 过去 30s 的记录视为过期允许再次自愈（如用户 tab 常驻、连续遇到多次部署）。*/
     if (error && (error.name === 'ChunkLoadError' || (error.message && error.message.includes('fetch dynamically imported module')))) {
-       // Preventing infinite reload loops using sessionStorage
-       if (!sessionStorage.getItem('chunk_reload_attempted')) {
-         sessionStorage.setItem('chunk_reload_attempted', 'true');
-         console.warn("Vite ChunkLoadError: Deploy detected. Forcing clean window reload...");
-         window.location.reload(true);
-         return;
-       }
+      const lastAttempt = Number(sessionStorage.getItem('chunk_reload_ts')) || 0;
+      const elapsed = Date.now() - lastAttempt;
+      if (elapsed > 30_000) {
+        sessionStorage.setItem('chunk_reload_ts', String(Date.now()));
+        console.warn('Vite ChunkLoadError: Deploy detected. Forcing clean window reload...');
+        window.location.reload();
+        return;
+      }
+      console.warn('Vite ChunkLoadError: already tried reload <30s ago, showing fallback UI.');
     }
 
-    console.error("ErrorBoundary caught an error:", error, errorInfo);
+    console.error('ErrorBoundary caught an error:', error, errorInfo);
     this.setState({ errorInfo });
   }
 
