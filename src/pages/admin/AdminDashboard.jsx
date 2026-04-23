@@ -1133,7 +1133,7 @@ const SystemSettingsView = () => {
 
   const handleTest = async () => {
     setIsTesting(true);
-    setTestResult('⏳ Submitting test task to Volcengine Seedance 2.0...');
+    setTestResult('⏳ Submitting test task to BytePlus Dreamina Seedance 2.0...');
     try {
       const res = await fetch('/api/volcengine/video/submit', {
         method: 'POST',
