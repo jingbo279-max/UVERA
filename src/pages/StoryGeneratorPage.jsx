@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -344,11 +344,46 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const { data: authData } = await supabase.auth.getSession();
       if (authData?.session) {
         try {
+          let coverUrlToSave = currentConceptUrl;
+          try {
+            // Helper to capture the first frame
+            const captureVideoFrame = (url) => {
+              return new Promise((resolve) => {
+                const video = document.createElement('video');
+                video.crossOrigin = 'anonymous';
+                video.src = url;
+                // Seedance videos might fade in, seek to 0.5s for a better cover
+                video.currentTime = 0.5;
+                video.onloadeddata = () => {
+                  const canvas = document.createElement('canvas');
+                  canvas.width = video.videoWidth;
+                  canvas.height = video.videoHeight;
+                  const ctx = canvas.getContext('2d');
+                  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                  canvas.toBlob((blob) => {
+                    if(blob) {
+                      const file = new File([blob], 'cover.jpg', { type: 'image/jpeg' });
+                      resolve(file);
+                    } else resolve(null);
+                  }, 'image/jpeg', 0.85);
+                };
+                video.onerror = () => resolve(null);
+              });
+            };
+
+            const coverFile = await captureVideoFrame(permanentVideoUrl);
+            if (coverFile) {
+              coverUrlToSave = await uploadToSecureOSS(coverFile);
+            }
+          } catch (capErr) {
+            console.warn('Failed to capture video cover:', capErr);
+          }
+
           const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
             title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
             video: permanentVideoUrl,
-            cover: currentConceptUrl,
+            cover: coverUrlToSave,
             media_kind: 'Video',
             published: false,
             tags: ['#AI']
