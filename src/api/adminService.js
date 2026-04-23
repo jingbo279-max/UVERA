@@ -257,12 +257,21 @@ export const fetchUserWorks = async () => {
     
   if (videoError) console.error('Fetch user videos error:', videoError);
   
+  console.log('[fetchUserWorks] Raw recommended_content rows:', videoData?.length);
+
   const mappedVideos = (videoData || [])
-    .filter(v => v.artist && v.artist.length >= 32)
+    .filter(v => {
+      // Supabase user IDs are typically 36 chars (UUID). Let's log if we reject something that looks like an ID
+      const isUserGenerated = v.artist && v.artist.length >= 32;
+      if (!isUserGenerated && v.artist !== 'Claude' && v.artist !== 'Neodomain') {
+          console.log('[fetchUserWorks] Filtered out video due to artist length:', v.artist);
+      }
+      return isUserGenerated;
+    })
     .map(v => ({
       id: v.id,
       title: v.title || 'Untitled Video',
-      artist: 'User: ' + v.artist.substring(0, 8),
+      artist: 'User: ' + String(v.artist).substring(0, 8),
       cover: v.cover || `https://image.mux.com/${v.video}/thumbnail.jpg`,
       type: v.media_kind,  // legacy `type` column dropped 2026-04-23
       status: v.published ? 'published' : 'draft',
