@@ -296,7 +296,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         ratio: '16:9',
         resolution: videoResolution,
         model: videoModel,
-        generateAudio: false
+        generateAudio: true
       });
 
       // Write task backup to localStorage guard
