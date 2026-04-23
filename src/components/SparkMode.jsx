@@ -393,35 +393,36 @@ export default function SparkMode({
 
   /* ══════════════════════════════════════════════════════════════════════
      MOUSE HANDLERS — desktop DevTools mobile emulation fallback
-     复用 touch handlers，把 mouse 事件包装成 { touches: [{clientX, clientY}] }
+     ──────────────────────────────────────────────────────────────────────
+     React 的 onMouseMove/onMouseUp 只在元素边界内触发，鼠标拖出 div 就断流
+     → handleTouchCancel 吞掉本应 commit 的滑动。解法：mousedown 时挂 document
+     级 move/up listener，拖拽期间全局跟随，抬起再清理。
      ══════════════════════════════════════════════════════════════════════ */
   const handleMouseDown = useCallback((e) => {
     if (e.button !== 0) return; // 仅左键
+    e.preventDefault();         // 阻止原生 text selection / image drag
     isMouseDown.current = true;
     handleTouchStart({
       target: e.target,
       touches: [{ clientX: e.clientX, clientY: e.clientY }],
     });
-  }, [handleTouchStart]);
 
-  const handleMouseMove = useCallback((e) => {
-    if (!isMouseDown.current) return;
-    handleTouchMove({
-      touches: [{ clientX: e.clientX, clientY: e.clientY }],
-    });
-  }, [handleTouchMove]);
-
-  const handleMouseUp = useCallback(() => {
-    if (!isMouseDown.current) return;
-    isMouseDown.current = false;
-    handleTouchEnd();
-  }, [handleTouchEnd]);
-
-  const handleMouseLeave = useCallback(() => {
-    if (!isMouseDown.current) return;
-    isMouseDown.current = false;
-    handleTouchCancel();
-  }, [handleTouchCancel]);
+    const onMove = (ev) => {
+      if (!isMouseDown.current) return;
+      handleTouchMove({
+        touches: [{ clientX: ev.clientX, clientY: ev.clientY }],
+      });
+    };
+    const onUp = () => {
+      if (!isMouseDown.current) return;
+      isMouseDown.current = false;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      handleTouchEnd();
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
   /* ══════════════════════════════════════════════════════════════════════
      EMPTY STATE
@@ -461,9 +462,6 @@ export default function SparkMode({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
         onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
         onClick={(e) => {
           /* Desktop mobile-emulation fallback — 真机 tap 后浏览器合成的 click
            * 500ms 内抑制，避免双触发。passthrough 目标（Like / Follow / Save）
