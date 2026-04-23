@@ -350,7 +350,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
             video: permanentVideoUrl,
             cover: currentConceptUrl,
-            type: 'trailer', // generic fallback type
             media_kind: 'Video',
             published: false,
             tags: ['#AI']
