@@ -54,6 +54,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [insertedWorkId, setInsertedWorkId] = useState(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
+  
+  // Video generation options
+  const [videoResolution, setVideoResolution] = useState('720p');
+  const [videoModel, setVideoModel] = useState('ep-20260423195810-cx7nc'); // default to fast
 
   // Auto-restore Draft on Mount
   useEffect(() => {
@@ -290,7 +294,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         imageUrl: finalConceptUrl,   // R2 URL passed directly — no OSS migration needed
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
-        resolution: '480p',
+        resolution: videoResolution,
+        model: videoModel,
         generateAudio: false
       });
 
@@ -816,6 +821,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    
                    <div className="my-6">
                      <img src={finalConceptUrl} alt="Concept Art" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                   </div>
+                   
+                   {/* Advanced Options for Video */}
+                   <div className="mb-6 bg-background-secondary/50 rounded-xl p-4 text-left border border-background-tertiary">
+                     <h4 className="text-sm font-semibold text-label mb-3 flex items-center gap-2"><Sparkle size={16} className="text-accent" /> 视频生成选项</h4>
+                     <div className="grid grid-cols-2 gap-4">
+                       <div>
+                         <label className="block text-xs text-label-secondary mb-1">分辨率 (Resolution)</label>
+                         <select 
+                           value={videoResolution} 
+                           onChange={e => setVideoResolution(e.target.value)}
+                           className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
+                         >
+                           <option value="480p">480p (Standard)</option>
+                           <option value="720p">720p (HD)</option>
+                           <option value="1080p">1080p (Full HD)</option>
+                         </select>
+                       </div>
+                       <div>
+                         <label className="block text-xs text-label-secondary mb-1">模型引擎 (Model Engine)</label>
+                         <select 
+                           value={videoModel} 
+                           onChange={e => setVideoModel(e.target.value)}
+                           className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
+                         >
+                           <option value="ep-20260423195810-cx7nc">Seedance Fast (默认)</option>
+                           <option value="ep-20260423195732-8mpzm">Seedance Normal (高质)</option>
+                         </select>
+                       </div>
+                     </div>
                    </div>
                    
                    <button onClick={handleGenerateVideo} className="px-8 py-3.5 mt-2 bg-label text-background rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition">

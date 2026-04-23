@@ -225,7 +225,7 @@ export const generateConceptDesign = async (payload) => {
     identitySection,
     `Expression: ${mappedExpression}.`,
     "Layout: clean background with faint grid, LEFT 60% full-body three-view turnaround (front, 3/4 side, back), RIGHT 40% large facial close-up.",
-    "Quality: masterpiece, 8k, highly detailed, production-ready.",
+    "Quality: masterpiece, 1k resolution, highly detailed, production-ready.",
     "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
   ].join(" ");
 
@@ -270,7 +270,8 @@ export const generateVolcengineVideo = async (payload) => {
       duration: duration || 5,
       ratio: ratio || '16:9',
       resolution: resolution || '1080p',
-      generateAudio: generateAudio ?? false
+      generateAudio: generateAudio ?? false,
+      model: payload.model
     })
   });
 
