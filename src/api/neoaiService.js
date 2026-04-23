@@ -245,7 +245,7 @@ export const generateConceptDesign = async (payload) => {
   const data = await res.json();
   if (!data.success) throw new Error(data.errMessage || 'Concept image generation failed');
 
-  console.log('✅ [generateConceptDesign] Image ready:', data.imageUrl);
+  console.log(`✅ [generateConceptDesign] Image ready. usedReferenceImage=${data.usedReferenceImage} → ${data.imageUrl}`);
   return { image_urls: [data.imageUrl] };
 };
 
