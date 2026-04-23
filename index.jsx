@@ -546,7 +546,7 @@ function IndexPage() {
               setDarkMode={setDarkMode}
               setActiveSection={setActiveSection}
               onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('explore'); }}
-              overDarkBg={false}
+              overDarkBg={isSmallScreen && activeSection === 'explore' && exploreTab === 'spark'}
               /* Mobile-only props */
               activeSection={activeSection}
               exploreTab={exploreTab}
