@@ -113,22 +113,37 @@ export default function SparkMode({
   useEffect(() => { onFullscreenChange?.(isFullscreen); }, [isFullscreen, onFullscreenChange]);
   useEffect(() => () => { onFullscreenChange?.(false); }, []); // eslint-disable-line
 
-  /* ── Desktop: autoplay on index/isPlaying change ─────────────────────── */
+  /* currentTime=0 和 play/pause 拆两个 effect：
+   *  - item.id 变时 reset 到开头（换视频）
+   *  - isPlaying 变时只 play/pause，不动 currentTime（保留当前进度）
+   *  合在一个 effect 会导致"每次 tap pause 视频回零"。 */
+
+  /* ── Desktop: reset on video change ──────────────────────────────────── */
   useEffect(() => {
     if (isSmallScreen || !videoRef.current) return;
     videoRef.current.currentTime = 0;
+  }, [item?.id, isSmallScreen]);
+
+  /* ── Desktop: play / pause ──────────────────────────────────────────── */
+  useEffect(() => {
+    if (isSmallScreen || !videoRef.current) return;
     if (isPlaying) videoRef.current.play().catch(() => {});
     else videoRef.current.pause();
-  }, [index, isPlaying, item?.id, isSmallScreen]);
+  }, [isPlaying, item?.id, isSmallScreen]);
 
-  /* ── Mobile: autoplay — triggered after snap settles (trackY = -SH) ──── */
+  /* ── Mobile: reset on video change ───────────────────────────────────── */
   const mobileVideoRef = useRef(null);
   useEffect(() => {
     if (!isSmallScreen || !mobileVideoRef.current) return;
     mobileVideoRef.current.currentTime = 0;
+  }, [item?.id, isSmallScreen]);
+
+  /* ── Mobile: play / pause — snap 结束后生效 ──────────────────────────── */
+  useEffect(() => {
+    if (!isSmallScreen || !mobileVideoRef.current) return;
     if (isPlaying) mobileVideoRef.current.play().catch(() => {});
     else mobileVideoRef.current.pause();
-  }, [index, isPlaying, item?.id, isSmallScreen]);
+  }, [isPlaying, item?.id, isSmallScreen]);
 
   /* ══════════════════════════════════════════════════════════════════════
      iOS Safari `<video>` 的 object-fit:cover 不可靠 — Runtime cover-scale
