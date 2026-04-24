@@ -575,7 +575,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             cover: coverUrlToSave,
             media_kind: 'Video',
             published: false,
-            tags: ['#AI']
+            tags: [videoType === 'vlog' ? '#Vlog' : videoType === 'mv' ? '#MV' : videoType === 'short-drama' ? '#Short Drama' : '#Trailer']
           }]).select();
           
           if (!error && insertedData && insertedData.length > 0) {

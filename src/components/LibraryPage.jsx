@@ -162,10 +162,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleAndThen = () => {
     if (!selectedWork) return;
+    const tags = selectedWork.tags || [];
+    const videoType = tags.includes('#Vlog') ? 'vlog' : tags.includes('#MV') ? 'mv' : tags.includes('#Short Drama') ? 'short-drama' : 'trailer';
     localStorage.setItem('uvera_story_draft', JSON.stringify({ 
       transcript: `[续集故事] 前情提要：${selectedWork.title}。请紧接着前情继续发展下一集的剧情。`, 
       referenceVideoUrl: selectedWork.video,
       isContinuation: true,
+      videoType: videoType,
       step: 0
     }));
     window.location.href = '/create';
