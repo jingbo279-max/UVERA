@@ -86,6 +86,30 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [isToggling, setIsToggling] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
 
+  // Drafts State
+  const [drafts, setDrafts] = useState([]);
+
+  useEffect(() => {
+    if (tab === 'drafts') {
+      try {
+        const localDraft = localStorage.getItem('uvera_story_draft');
+        if (localDraft) {
+          const parsed = JSON.parse(localDraft);
+          // Only show draft if there's actual content (e.g. transcript or script)
+          if (parsed.transcript || parsed.generatedScript) {
+            setDrafts([parsed]);
+          } else {
+            setDrafts([]);
+          }
+        } else {
+          setDrafts([]);
+        }
+      } catch (err) {
+        setDrafts([]);
+      }
+    }
+  }, [tab]);
+
   useEffect(() => {
     if (selectedWork) setIsVideoEnded(false);
   }, [selectedWork?.id]);
@@ -341,6 +365,55 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+        ) : tab === 'drafts' ? (
+          <div className="animate-fade-in">
+            {drafts.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <PencilSimple size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">尚无草稿</p>
+                <p className="text-sm text-label-tertiary max-w-xs mb-6">
+                  您还没有未完成的故事草稿。
+                </p>
+                <button 
+                  onClick={() => window.location.href='/create'}
+                  className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition cursor-pointer"
+                >
+                  去创建剧情与角色
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {drafts.map((draft, idx) => (
+                  <div key={idx} onClick={() => window.location.href='/create'} className="group relative rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer p-5 flex flex-col justify-between aspect-video">
+                    <div>
+                      <div className="flex items-start justify-between mb-3">
+                        <span className="px-2 py-1 bg-accent/10 text-accent rounded text-[10px] font-bold uppercase tracking-wider">
+                          未完成的草稿 (进度: 第 {draft.step || 1} 步)
+                        </span>
+                        <PencilSimple size={18} className="text-label-secondary" />
+                      </div>
+                      <h3 className="text-base font-bold text-label line-clamp-2 mb-2">
+                        {draft.generatedScript?.summary || draft.transcript || "未命名草稿"}
+                      </h3>
+                      {draft.styleName && (
+                        <p className="text-sm text-label-secondary mb-1">风格: {draft.styleName}</p>
+                      )}
+                    </div>
+                    <div className="flex justify-between items-end mt-4">
+                      <p className="text-xs text-label-tertiary">
+                        最后修改: {new Date(draft.timestamp || Date.now()).toLocaleDateString()}
+                      </p>
+                      <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
+                        继续编辑
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
