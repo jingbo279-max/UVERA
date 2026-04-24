@@ -3,7 +3,7 @@ import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   DotsThreeVertical, FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
-  UserSwitch,
+  UserSwitch, TreeStructure,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -1105,7 +1105,7 @@ export default function SparkMode({
               <UserSwitch size={18} weight="bold" /> Recast
             </button>
             <button className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer">
-              <FilmStrip size={18} weight="bold" /> Remix
+              <TreeStructure size={18} weight="bold" /> Branch
             </button>
           </div>
 
