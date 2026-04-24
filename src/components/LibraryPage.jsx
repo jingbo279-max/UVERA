@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
-import { supabase } from '../api/supabaseClient';
+import { supabase, handleShareCredits } from '../api/supabaseClient';
 
 /*
  * LibraryPage — IA-v2 §3.2
@@ -57,6 +57,66 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   // Works State
   const [works, setWorks] = useState([]);
   const [isLoadingWorks, setIsLoadingWorks] = useState(false);
+  const [selectedWork, setSelectedWork] = useState(null);
+  const [isToggling, setIsToggling] = useState(false);
+
+  const handleTogglePublish = async () => {
+    if (!selectedWork) return;
+    setIsToggling(true);
+    try {
+      const newPublishedState = !selectedWork.published;
+      const { error } = await supabase
+        .from('recommended_content')
+        .update({ published: newPublishedState, published_at: newPublishedState ? new Date().toISOString() : null })
+        .eq('id', selectedWork.id);
+        
+      if (error) throw error;
+      
+      // Update local state
+      const updatedWork = { ...selectedWork, published: newPublishedState };
+      setSelectedWork(updatedWork);
+      setWorks(works.map(w => w.id === updatedWork.id ? updatedWork : w));
+    } catch (err) {
+      console.error('Toggle error:', err);
+      alert('操作失败: ' + err.message);
+    } finally {
+      setIsToggling(false);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!selectedWork) return;
+    try {
+      const shareText = `Check out this cinematic video I made: ${selectedWork.title} - ${selectedWork.video}`;
+      if (navigator.share) {
+        await navigator.share({ title: selectedWork.title, text: shareText, url: selectedWork.video });
+      } else {
+        await navigator.clipboard.writeText(shareText);
+        alert('分享链接已复制到剪贴板！');
+      }
+      
+      const res = await handleShareCredits();
+      if (res.success) {
+        alert(`分享成功！获得 10 积分奖励。 (今日已分享 ${res.newCount}/3 次)`);
+      } else if (res.reason === 'daily_limit_reached') {
+        alert('今日分享奖励已达上限 (3/3)，明天再来分享吧！');
+      }
+    } catch (err) {
+      console.log('Share canceled or failed', err);
+    }
+  };
+
+  const handleAndThen = () => {
+    if (!selectedWork) return;
+    // Store draft with the cover as reference image for the next generation
+    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+      transcript: selectedWork.title + ' 接着...', 
+      finalConceptUrl: selectedWork.cover,
+      isContinuation: true,
+      step: 0
+    }));
+    window.location.href = '/story';
+  };
 
   useEffect(() => {
     if (tab !== 'works') return;
@@ -198,7 +258,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {works.map((work) => (
-                  <div key={work.id} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
+                  <div key={work.id} onClick={() => setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
                     {/* Preview video or cover */}
                     <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     
@@ -239,6 +299,78 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           </div>
         )}
       </div>
+
+      {/* ── WORK MODAL ── */}
+      {selectedWork && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
+          <div className="relative w-full max-w-4xl bg-background border border-background-secondary rounded-3xl shadow-2xl overflow-hidden animate-fade-in flex flex-col md:flex-row">
+            
+            {/* Left: Video Player */}
+            <div className="w-full md:w-2/3 bg-black flex items-center justify-center">
+              <video 
+                src={selectedWork.video} 
+                controls 
+                autoPlay 
+                loop 
+                className="w-full h-full object-contain max-h-[60vh] md:max-h-[80vh]"
+              />
+            </div>
+            
+            {/* Right: Details & Actions */}
+            <div className="w-full md:w-1/3 p-6 flex flex-col justify-between">
+              <div>
+                <div className="flex items-start justify-between mb-4">
+                  <div>
+                    {selectedWork.published ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/10 text-blue-500 rounded text-xs font-bold uppercase tracking-wider mb-2">
+                        <Globe size={14} /> 已发布广场
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label-secondary rounded text-xs font-bold uppercase tracking-wider mb-2">
+                        <LockKey size={14} /> 仅自己可见
+                      </span>
+                    )}
+                    <h2 className="text-xl font-bold text-label mb-1 line-clamp-3">{selectedWork.title}</h2>
+                    <p className="text-xs text-label-tertiary">ID: {selectedWork.id}</p>
+                  </div>
+                  <button onClick={() => setSelectedWork(null)} className="p-2 text-label-secondary hover:bg-background-secondary rounded-full transition">
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="space-y-3 mt-8">
+                <button 
+                  onClick={handleAndThen}
+                  className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-medium flex items-center justify-center gap-2 transition shadow-md"
+                >
+                  <MagicWand size={18} weight="fill" />
+                  然后呢？ (继续创作)
+                </button>
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <button 
+                    onClick={handleShare}
+                    className="py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium flex items-center justify-center gap-2 transition"
+                  >
+                    <ShareNetwork size={18} />
+                    分享获积分
+                  </button>
+                  <button 
+                    onClick={handleTogglePublish}
+                    disabled={isToggling}
+                    className="py-3 border border-background-tertiary hover:border-label-quaternary text-label-secondary hover:text-label rounded-xl font-medium flex items-center justify-center gap-2 transition disabled:opacity-50"
+                  >
+                    {isToggling ? <CircleNotch size={18} className="animate-spin" /> : selectedWork.published ? <LockKey size={18} /> : <Globe size={18} />}
+                    {selectedWork.published ? '隐藏作品' : '发布到广场'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

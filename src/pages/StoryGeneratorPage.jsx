@@ -154,6 +154,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
+          if (draft.isContinuation) setIsContinuation(draft.isContinuation);
         }
       }
     } catch(e) {
@@ -324,12 +325,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  const [isContinuation, setIsContinuation] = useState(false);
+
   const handleNextToRender = async () => {
     setStep(4);
     
     try {
       // 1. Concept Art
       setRenderProgress(1);
+      
+      if (isContinuation && finalConceptUrl) {
+        console.log('[ConceptGen] Bypassed - using continuation reference image');
+        setRenderProgress(1.5);
+        return;
+      }
+
       const activeChar = characters.find(c => c.id === selectedCharacterId);
       // Use the character's photo_url as reference — do NOT strip query params (breaks signed URLs)
       const rawPhotoUrl = activeChar?.photo_url;
