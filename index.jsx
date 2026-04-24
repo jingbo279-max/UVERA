@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
@@ -43,12 +43,12 @@ const SparkMode   = lazy(() => import('./src/components/SparkMode'));
  * （admin TAG_OPTIONS 同源，任一端改动自动同步）
  * MVP: labels only, filter logic treats these as no-op until data has tags. */
 
-/* Discover top-level Tab — IA-v2 §4.1 (Follow / Discover / Spark)
- * 2026-04-24: 原 Explore 顶层名统一改为 Discover（算法推送心智模型） */
+/* Discover top-level Tab — IA-v2 §4.1
+ * 2026-04-24: 原 Explore 顶层名统一改为 Discover（算法推送心智模型）
+ * 2026-04-25: Spark 合并为 Discover 的 immerse 态（非独立 tab），SegmentedControl 只剩 follow/discover */
 const DISCOVER_TABS = [
   { value: 'follow',   label: 'Follow'   },
   { value: 'discover', label: 'Discover' },
-  { value: 'spark',    label: 'Spark'    },
 ];
 
 /* Background theme key per activeSection (2026-04-23 — 收敛：clip-flow/story/sound/live
@@ -115,10 +115,26 @@ export default function App() {
 
 function IndexPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
-  const defaultSection = ['discover', 'create', 'create-story', 'library', 'studio', 'spark'].includes(pathSection)
+  const defaultSection = ['discover', 'create', 'create-story', 'library', 'studio'].includes(pathSection)
     ? pathSection
     : 'discover';
+  /* URL → discover 频道形态解析。
+   *   /discover            → device default：mobile immerse / desktop browse
+   *   /discover/s/:id      → immerse 定位到指定条目（跨设备一致）
+   *   /discover/browse     → browse 瀑布流（跨设备一致） */
+  const pathImmerseId = (() => {
+    const parts = location.pathname.split('/').filter(Boolean);
+    return parts[0] === 'discover' && parts[1] === 's' && parts[2] ? parts[2] : null;
+  })();
+  const pathIsBrowse = (() => {
+    const parts = location.pathname.split('/').filter(Boolean);
+    return parts[0] === 'discover' && parts[1] === 'browse';
+  })();
+  /* 设备判断：mobile 默认 immerse（TikTok 风 home），desktop 默认 browse（瀑布流优先）。
+   * 此处用 window.innerWidth 初值（SSR 阶段不挂载，无破绽），后续 URL sync 中同步。 */
+  const initialIsMobile = typeof window !== 'undefined' && window.innerWidth <= 791;
 
   /* ── Shared UI state ── */
   const [isPlaying,      setIsPlaying]     = useState(false);
@@ -132,9 +148,27 @@ function IndexPage() {
    * 此处让 pathname 变化时同步 activeSection，一次根治所有 SPA 内部路由。
    * 白名单复用 defaultSection 的验证集；未命中路径（如 '/'）忽略不覆盖。 */
   useEffect(() => {
-    const next = location.pathname.split('/')[1];
-    if (['discover', 'create', 'create-story', 'library', 'studio', 'spark'].includes(next)) {
+    const parts = location.pathname.split('/').filter(Boolean);
+    const next = parts[0];
+    if (['discover', 'create', 'create-story', 'library', 'studio'].includes(next)) {
       setActiveSection(prev => (prev === next ? prev : next));
+    }
+    /* URL → discover 形态同步：
+     *   /discover/browse  → browse 瀑布流（跨设备一致）
+     *   /discover/s/:id   → immerse 定位（跨设备一致）
+     *   /discover（裸）   → device default：mobile immerse / desktop browse */
+    if (parts[0] === 'discover') {
+      if (parts[1] === 'browse') {
+        setDiscoverView('browse');
+        setSparkItemId(null);
+      } else if (parts[1] === 's' && parts[2]) {
+        setDiscoverView('immerse');
+        setSparkItemId(parts[2]);
+      } else {
+        const mobile = window.innerWidth <= 791;
+        setDiscoverView(mobile ? 'immerse' : 'browse');
+        setSparkItemId(null);
+      }
     }
   }, [location.pathname]);
 
@@ -163,13 +197,18 @@ function IndexPage() {
   const [isMuted,        setIsMuted]       = useState(false);
   const [searchQuery,    setSearchQuery]   = useState(null);   // null = not searching, string = active search
   const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Discover home)
-  const [discoverTab,     setDiscoverTab]   = useState(() =>
-    window.innerWidth <= 791 ? 'spark' : 'discover'
-  ); // mobile defaults to Spark; desktop defaults to Discover
+  const [discoverTab,     setDiscoverTab]   = useState('discover'); // SegmentedControl: follow | discover
+  /* Discover 频道形态。默认态 device-aware：mobile=immerse（TikTok home）/ desktop=browse。
+   * URL 显式指定（/discover/browse、/discover/s/:id）时以 URL 为准。 */
+  const [discoverView,        setDiscoverView]       = useState(
+    pathIsBrowse   ? 'browse'
+    : pathImmerseId ? 'immerse'
+    : (initialIsMobile ? 'immerse' : 'browse')
+  );
+  const [sparkItemId,         setSparkItemId]        = useState(pathImmerseId);
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Discover grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
-  const [sparkFullscreen,     setSparkFullscreen]     = useState(false); // mobile Spark true-fullscreen (hides Header+TabBar)
 
   /* ── Clear player when navigating to non-playback pages ── */
   const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
@@ -188,11 +227,6 @@ function IndexPage() {
       }).catch(console.error);
     }
   }, [activeSection]);
-
-  /* ── Reset Spark fullscreen when leaving Spark tab ── */
-  useEffect(() => {
-    if (discoverTab !== 'spark') setSparkFullscreen(false);
-  }, [discoverTab]);
 
   /* ── Dark mode: sync .dark class on <html> ── */
   useEffect(() => {
@@ -256,12 +290,37 @@ function IndexPage() {
   const isSmallScreen  = useMediaQuery('(max-width: 791px)');
   const isMediumScreen = useMediaQuery('(min-width: 792px) and (max-width: 1311px)');
 
+  /* ── Discover immerse 态集中 helper ───────────────────────────────────────
+   * Spark 不再是独立 section，而是 Discover 频道的 immerse 形态。
+   * openImmerse: 瀑布流卡片点击 / URL 直链 /discover/s/:id 的统一入口
+   * exitImmerse: 左上角 SquaresFour / BottomTabBar Discover tap / 系统返回的退出路径 */
+  const openImmerse = useCallback((itemId) => {
+    setActiveSection('discover');
+    setDiscoverView('immerse');
+    setSparkItemId(itemId);
+    if (itemId) navigate(`/discover/s/${itemId}`);
+  }, [navigate]);
+
+  const exitImmerse = useCallback(() => {
+    setDiscoverView('browse');
+    setSparkItemId(null);
+    setScrollToTabsPending(true);
+    navigate('/discover/browse');
+  }, [navigate]);
+
+  /* Home: 回 discover 频道默认视图（URL /discover）。
+   * discoverView 由 URL sync effect 按设备决定：mobile=immerse / desktop=browse。 */
+  const goHome = useCallback(() => {
+    setActiveSection('discover');
+    setSparkItemId(null);
+    navigate('/discover');
+  }, [navigate]);
+
   /* ── Mobile Bottom Tab Bar: active tab + navigation handler ──────────────
-   * Derived from activeSection + discoverTab so the bottom bar always reflects
+   * Derived from activeSection + discoverView/Tab so the bottom bar reflects
    * the actual view without duplicating state.                              */
-  /* activeBottomTab: 4 nav tabs (spark/discover/library/create) + profile pill */
+  /* activeBottomTab: 3 nav tabs (discover/library/create) + profile pill */
   const activeBottomTab = (() => {
-    if (activeSection === 'discover' && discoverTab === 'spark') return 'spark';
     if (activeSection === 'discover') return 'discover';
     if (activeSection === 'library') return 'library';
     if (activeSection === 'create' || activeSection === 'create-music') return 'create';
@@ -270,12 +329,11 @@ function IndexPage() {
   })();
 
   const handleBottomTab = (id) => {
-    if (id === 'spark') {
-      setActiveSection('discover');
-      setDiscoverTab('spark');
-    } else if (id === 'discover') {
-      setActiveSection('discover');
-      setDiscoverTab('discover');
+    if (id === 'discover') {
+      /* Discover = home（immerse）。从 browse / 其他 section 返回均进 immerse；
+       * 已在 immerse 时无副作用（不重置 index），让用户"双击 home"感觉无害。 */
+      if (activeSection === 'discover' && discoverView === 'immerse') return;
+      goHome();
     } else if (id === 'library') {
       setActiveSection('library');
     } else if (id === 'create') {
@@ -315,10 +373,10 @@ function IndexPage() {
     setHoveredCard(null);
     setGridPlayerItem(null);
     setHeroSlide(0);
-    /* 重置 discoverTab 时要尊重设备默认：mobile → 'spark'、desktop → 'discover'。
-     * 过去无条件写 'discover'，导致移动端登录首屏被这个 useEffect 覆盖成 Discover
-     * 瀑布流，用户期待的 Spark 永远看不到。与 L161-163 useState 初始化保持一致。 */
-    setDiscoverTab(window.innerWidth <= 791 ? 'spark' : 'discover');
+    /* discoverTab 统一默认 'discover'（Spark 已合入 Discover immerse 态，不再单独 segment）。
+     * discoverView/sparkItemId 由 URL 驱动（见 pathname useEffect），此处不手动重置，
+     * 避免与 URL sync 赛跑。 */
+    setDiscoverTab('discover');
     Object.values(videoRefs.current).forEach(v => { if (v) { v.pause(); v.currentTime = 0; } });
     Object.values(audioRefs.current).forEach(a => { if (a) { a.pause(); a.currentTime = 0; } });
   }, [activeSection]);
@@ -496,7 +554,7 @@ function IndexPage() {
    * threshold = that pivot + 1 viewport height). Resets on section/tab
    * switch. Throttled via rAF to stay cheap on scroll. */
   useEffect(() => {
-    if (!scrollContainer || activeSection !== 'discover' || discoverTab === 'spark') {
+    if (!scrollContainer || activeSection !== 'discover' || discoverView === 'immerse') {
       setBackToTopVisible(false);
       return;
     }
@@ -514,7 +572,7 @@ function IndexPage() {
     scrollContainer.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => scrollContainer.removeEventListener('scroll', onScroll);
-  }, [scrollContainer, activeSection, discoverTab]);
+  }, [scrollContainer, activeSection, discoverView]);
 
   return (
     <div
@@ -546,9 +604,7 @@ function IndexPage() {
            * pointerEvents:'none' on this wrapper lets clicks pass through to
            * the scroll content below (e.g. SegmentedControl docked at y=14).
            * Header's own interactive children (CTA, language, theme, mute
-           * buttons) re-enable pointer events locally.
-           * Hidden on mobile when Spark fullscreen is active.             */}
-          {!(isSmallScreen && sparkFullscreen) && (
+           * buttons) re-enable pointer events locally. */}
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 40, pointerEvents: 'none' }}>
             <Header
               sidebar={effectiveSidebar}
@@ -559,22 +615,18 @@ function IndexPage() {
               darkMode={darkMode}
               setDarkMode={setDarkMode}
               setActiveSection={setActiveSection}
-              onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('discover'); }}
-              overDarkBg={isSmallScreen && activeSection === 'discover' && discoverTab === 'spark'}
+              onLogoClick={() => { setLightboxItem(null); setIsPlaying(false); goHome(); }}
+              overDarkBg={isSmallScreen && activeSection === 'discover' && discoverView === 'immerse'}
               /* Mobile-only props */
               activeSection={activeSection}
               discoverTab={discoverTab}
               setDiscoverTab={setDiscoverTab}
-              discoverSegments={
-                /* On mobile Spark view, hide the redundant "Spark" tab */
-                isSmallScreen && discoverTab === 'spark'
-                  ? DISCOVER_TABS.filter((t) => t.value !== 'spark')
-                  : DISCOVER_TABS
-              }
+              discoverSegments={DISCOVER_TABS}
+              discoverView={discoverView}
+              onExitImmerse={exitImmerse}
               onMobileSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
             />
           </div>
-          )}
 
           {activeSection === 'subscription' ? (
             /* ── Subscription page (no player) ──────────────────────── */
@@ -705,14 +757,14 @@ function IndexPage() {
               visibleCards={visibleCards}
             />
 
-          ) : activeSection === 'discover' && discoverTab === 'spark' ? (
-            /* ── Discover · 火花 mode — full-screen immersive single video ─────
-             * Mobile: TikTok-style fixed overlay, swipe navigation.
-             * Desktop: 6:4 split layout.
-             * Exit is via the back button (desktop) or switching SegmentedControl tab. */
+          ) : activeSection === 'discover' && discoverView === 'immerse' ? (
+            /* ── Discover · immerse 态（TikTok 风沉浸单条播放）───────────────
+             * initialItemId 决定挂载起点；canPrev 在 SparkMode 内限制不可回滑。
+             * 退出路径：左上角 SquaresFour / BottomTabBar Discover 再点 / URL 回退。 */
             <Suspense fallback={null}>
               <SparkMode
                 allItems={shuffledMediaItems}
+                initialItemId={sparkItemId}
                 sidebarMode={sidebar.mode}
                 isSmallScreen={isSmallScreen}
                 likedItems={likedItems}
@@ -721,8 +773,7 @@ function IndexPage() {
                 toggleSave={toggleSave}
                 isMuted={isMuted}
                 setIsMuted={setIsMuted}
-                onBack={() => { setDiscoverTab('discover'); setScrollToTabsPending(true); }}
-                onFullscreenChange={isSmallScreen ? setSparkFullscreen : undefined}
+                onBack={exitImmerse}
               />
             </Suspense>
 
@@ -808,7 +859,15 @@ function IndexPage() {
                     toggleLike={toggleLike}
                     savedItems={savedItems}
                     toggleSave={toggleSave}
-                    onPlay={(item) => setLightboxItem(item)}
+                    /* Discover 频道：任意条目（视频/图片）均进 immerse；其他 section 仍走 Lightbox。
+                     * 图片条目的多图横滑待 SparkMode 后续扩展（已挂任务）。 */
+                    onPlay={(item) => {
+                      if (activeSection === 'discover') {
+                        openImmerse(item.id);
+                      } else {
+                        setLightboxItem(item);
+                      }
+                    }}
                     onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
                     onCardHover={setGridPlayerItem}
                     cardRefs={cardRefs}
@@ -854,9 +913,8 @@ function IndexPage() {
         {/* ── Bottom Tab Bar (mobile only — 方案B) ─────────────────────────
          * Renders as a floating glass pill above the screen bottom edge.
          * Hidden on tablet/desktop where the sidebar handles navigation.
-         * Hidden during Lightbox (full-screen immersive playback).
-         * Hidden during Spark true-fullscreen mode.                       */}
-        {isSmallScreen && !lightboxItem && !sparkFullscreen && (
+         * Hidden during Lightbox (full-screen immersive playback).       */}
+        {isSmallScreen && !lightboxItem && (
           <BottomTabBar
             activeTab={activeBottomTab}
             onTabChange={handleBottomTab}

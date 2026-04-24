@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  SquaresFour, CardsThree, MagicWand, StarFour, UserCircle, Sparkle,
+  SquaresFour, CardsThree, PlusCircle, StarFour, UserCircle, Sparkle,
   /* Tools section */
   UploadSimple, CircleNotch, Check, X,
 } from '@phosphor-icons/react';
@@ -11,7 +11,7 @@ import { useAutoColorExtraction } from '../hooks/useAutoColorExtraction';
 const NAV_ICONS = [
   { id: 'explore', Icon: SquaresFour, name: 'Explore', fillColor: '#292524', glowCls: '',               indicatorColor: '#a8a29e' },
   { id: 'library', Icon: CardsThree,  name: 'Library', fillColor: '#8B5CF6', glowCls: 'fx-glow-violet', indicatorColor: '#8B5CF6' },
-  { id: 'create',  Icon: MagicWand,   name: 'Create',  fillColor: '#F59E0B', glowCls: 'fx-glow-amber',  indicatorColor: '#F59E0B' },
+  { id: 'create',  Icon: PlusCircle,  name: 'Create',  fillColor: '#F59E0B', glowCls: 'fx-glow-amber',  indicatorColor: '#F59E0B' },
   { id: 'spark',   Icon: StarFour,    name: 'Spark',   fillColor: '#EF4444', glowCls: 'fx-glow-red',    indicatorColor: '#EF4444' },
   { id: 'profile', Icon: UserCircle,  name: 'Profile', fillColor: '#F43F5E', glowCls: 'fx-glow-rose',   indicatorColor: '#F43F5E' },
   { id: 'studio',  Icon: Sparkle,     name: 'Studio',  fillColor: '#a78bfa', glowCls: 'fx-glow-violet', indicatorColor: '#a78bfa' },

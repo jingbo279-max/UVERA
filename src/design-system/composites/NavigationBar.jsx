@@ -4,7 +4,7 @@
  * iOS mapping: UINavigationBar + glass buttons (.thinMaterial / .thickMaterial)
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 
 const LANGUAGES = [
@@ -20,6 +20,8 @@ export default function Header({
   setActiveSection, onLogoClick, overDarkBg, subscriptionTier = 'free',
   /* Mobile-only props */
   activeSection, discoverTab, setDiscoverTab, discoverSegments, onMobileSearch,
+  /* Discover immerse 态 (2026-04-25): 左槽显示 SquaresFour 返回按钮 */
+  discoverView, onExitImmerse,
 }) {
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
   const [langMenuOpen,  setLangMenuOpen]  = useState(false);
@@ -118,11 +120,10 @@ export default function Header({
      When searching: [←] [input] [→]
      ───────────────────────────────────────────────────────────────────── */
   if (isSmallScreen) {
-    /* Show SegmentedControl for all Discover sub-tabs (including Spark), so
-     * the user can switch between Follow / Discover / Spark while watching.
-     * The fullscreen overlay hides the Header entirely (via parent), so no
-     * sparkFullscreen guard is needed here.                                 */
-    const showSeg = activeSection === 'discover' && !!discoverSegments;
+    /* Discover browse 态：显示 SegmentedControl（follow/discover 切换）。
+     * Discover immerse 态：隐藏 seg，左槽换成 SquaresFour 返回按钮。 */
+    const isImmerse = activeSection === 'discover' && discoverView === 'immerse';
+    const showSeg   = activeSection === 'discover' && !isImmerse && !!discoverSegments;
 
     return (
       <header
@@ -209,10 +210,21 @@ export default function Header({
               width: '100%',
             }}
           >
-            {/* Left spacer — mirrors search button width so centre col is truly centred */}
-            <div />
+            {/* Left: immerse 态显示 SquaresFour 返回瀑布流；browse 态空占位保持居中 */}
+            {isImmerse ? (
+              <button
+                onClick={() => onExitImmerse?.()}
+                aria-label="Back to Discover"
+                className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
+                style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
+              >
+                <SquaresFour size={18} style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
+              </button>
+            ) : (
+              <div />
+            )}
 
-            {/* Centre: SegmentedControl */}
+            {/* Centre: SegmentedControl（仅 browse 态渲染） */}
             <div style={{ display: 'flex', justifyContent: 'center', pointerEvents: showSeg ? 'auto' : 'none' }}>
               {showSeg && (
                 <SegmentedControl
@@ -225,8 +237,8 @@ export default function Header({
               )}
             </div>
 
-            {/* Right: Search button — always liquid-glass-prominent for contrast on any bg */}
-            {activeSection === 'discover' && discoverTab !== 'spark' ? (
+            {/* Right: Search button — immerse 态隐藏 */}
+            {activeSection === 'discover' && !isImmerse ? (
               <button
                 onClick={() => setMobileSearchOpen(true)}
                 className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
@@ -277,9 +289,9 @@ export default function Header({
         </button>
       </div>
 
-      {/* Centre: SegmentedControl — discover only, desktop */}
+      {/* Centre: SegmentedControl — desktop, browse 态渲染；immerse 态隐藏让出沉浸感 */}
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto' }}>
-        {activeSection === 'discover' && discoverTab !== 'spark' && !!discoverSegments && (
+        {activeSection === 'discover' && discoverView !== 'immerse' && !!discoverSegments && (
           <SegmentedControl
             segments={discoverSegments}
             value={discoverTab}

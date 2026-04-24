@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SquaresFour, CardsThree, MagicWand, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
+import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 
@@ -20,7 +20,7 @@ function Separator({ mx = 20 }) {
 const navItems = [
   { id: 'discover', icon: SquaresFour, label: 'Discover', activeText: 'text-label'  },
   { id: 'library', icon: CardsThree,  label: 'Library', activeText: 'text-label'  },
-  { id: 'create',  icon: MagicWand,   label: 'Create',  activeText: 'text-label'  },
+  { id: 'create',  icon: PlusCircle,  label: 'Create',  activeText: 'text-label'  },
 ];
 
 /* Profile Popover menu — Sign Out is rendered separately as a pill at bottom-right */

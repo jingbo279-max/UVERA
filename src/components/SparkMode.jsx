@@ -49,12 +49,15 @@ export default function SparkMode({
   onBack,
   onFullscreenChange,  // (bool) => void — mobile fullscreen toggle
   onAuthorProfile,     // (item) => void — left-swipe navigate to author
+  initialItemId,       // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
-  /* ── Feed ─────────────────────────────────────────────────────────────── */
+  /* ── Feed ─────────────────────────────────────────────────────────────────
+   * 2026-04-25: 含视频或封面的任意条目均入 immerse feed；纯图片条目显示 cover 静态
+   * 帧（多图横滑的 carousel 为后续任务）。9:16 优先排前，保持 TikTok 视觉节奏。 */
   const feed = useMemo(() => {
-    const videos = allItems.filter((i) => i.video);
-    const vertical = videos.filter((i) => i.aspectRatio === '9/16');
-    const others   = videos.filter((i) => i.aspectRatio !== '9/16');
+    const playable = allItems.filter((i) => i.video || i.cover);
+    const vertical = playable.filter((i) => i.aspectRatio === '9/16');
+    const others   = playable.filter((i) => i.aspectRatio !== '9/16');
     return [...vertical, ...others].slice(0, 20);
   }, [allItems]);
 
@@ -63,6 +66,19 @@ export default function SparkMode({
   const [isPlaying,   setIsPlaying]   = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  /* initialIndexRef：记录进入 immerse 态的起点 index。
+   * 用户从瀑布流点某条进来 → 该条为起点；沿用户决策"以该条为 index 0 继续下刷"，
+   * 向下可刷任意条，回滑到该条即停（canPrev 在此边界内变 false）。*/
+  const initialIndexRef = useRef(null);
+  useEffect(() => {
+    if (!feed.length) return;
+    if (initialIndexRef.current !== null) return;
+    const i = initialItemId ? feed.findIndex((x) => x.id === initialItemId) : 0;
+    const resolved = i >= 0 ? i : 0;
+    initialIndexRef.current = resolved;
+    setIndex(resolved);
+  }, [feed, initialItemId]);
 
   /* ── End-of-playback 接龙 / 重播 ─────────────────────────────────────────
    * endedIds：播完过的 item.id 集合 — 进入"然后呢？/重播"结束态
@@ -108,7 +124,9 @@ export default function SparkMode({
   const containerRef = useRef(null);
 
   const item    = feed[index] ?? null;
-  const canPrev = index > 0;
+  /* canPrev 边界：不允许回滑到进入 immerse 的起点之前（TikTok/IG Reels 风），
+   * initialIndexRef 未就绪时退化为普通首项约束。*/
+  const canPrev = index > (initialIndexRef.current ?? 0);
   const canNext = index < feed.length - 1;
 
   const isLiked = item && likedItems?.has(item.id);
@@ -591,6 +609,17 @@ export default function SparkMode({
                 key={feedIdx}
                 style={{ position: 'relative', height: SH, background: '#0B0E15', overflow: 'hidden' }}
               >
+                {/* 图片条目（无 video，仅 cover）静态显示 — 多图横滑 carousel 为后续任务。
+                 * 与 video 分支互斥：有 video 走下面的 CF/native branch；纯图片走此处。 */}
+                {slotItem && !slotItem.video && slotItem.cover && (
+                  <img
+                    src={slotItem.cover}
+                    alt=""
+                    className="absolute inset-0 w-full h-full"
+                    style={{ objectFit: 'cover', objectPosition: 'center' }}
+                    draggable={false}
+                  />
+                )}
                 {/* Render active slot + next slot (pos===2) for preload；prev (pos===0) 跳过以省带宽。
                  * non-active slot：autoplay=false、muted、无 ref/onEnded/onTimeUpdate，让浏览器仅下载不播放。 */}
                 {slotItem && slotItem.video && (isActive || pos === 2) && (() => {
@@ -686,7 +715,7 @@ export default function SparkMode({
               background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              <Play size={28} weight="fill" style={{ color: 'white', marginLeft: 3 }} />
+              <Play size={28} weight="fill" style={{ color: 'white', marginLeft: 2 }} />
             </div>
           </div>
         )}
@@ -877,6 +906,19 @@ export default function SparkMode({
         {/* ── Left: Video pane (60%) ────────────────────────────────── */}
         <div className="flex-[6] relative rounded-2xl overflow-hidden bg-black">
           {(() => {
+            /* 图片条目（无 video）静态显示；多图 carousel 为后续任务。 */
+            if (!item.video && item.cover) {
+              return (
+                <img
+                  src={item.cover}
+                  alt=""
+                  className="absolute inset-0 w-full h-full"
+                  style={{ objectFit: 'contain' }}
+                  draggable={false}
+                />
+              );
+            }
+            if (!item.video) return null;
             const isCF = item.video.includes('videodelivery.net');
             const cfUid = isCF ? item.video.split('/').pop() : null;
             const commonProps = {
@@ -940,7 +982,7 @@ export default function SparkMode({
               aria-label="Play"
             >
               <div className="w-20 h-20 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center">
-                <Play size={32} weight="fill" className="text-white ml-1" />
+                <Play size={32} weight="fill" className="text-white ml-[3px]" />
               </div>
             </button>
           )}
