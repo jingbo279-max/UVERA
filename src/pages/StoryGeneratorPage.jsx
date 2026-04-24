@@ -171,11 +171,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Auto-run continuation workflow
   useEffect(() => {
-    if (isContinuation && transcript && !generatedScript && !isLoadingScript && step === 0) {
+    if (isContinuation && transcript && !generatedScript && !isGeneratingScript && step === 0) {
       console.log("[Continuation] Auto-generating script...");
       handleGenerateScript(true);
     }
-  }, [isContinuation, transcript, generatedScript, isLoadingScript, step]);
+  }, [isContinuation, transcript, generatedScript, isGeneratingScript, step]);
 
   useEffect(() => {
     if (isContinuation && generatedScript && step === 2 && renderProgress === 0) {
@@ -339,7 +339,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         style: targetStyle,
         styleName: styleName || '电影感',
         stylePrompt: STYLES.find(s => s.id === targetStyle)?.prompt, // Target the specific detailed prompt
-        transcript,
+        transcript: transcript + " (IMPORTANT: Generate explicit character dialogue and emotional narration/voiceover for key shots. Include them in the output.)",
         videoType: videoType || 'trailer',
         hasPhoto: true, 
         photoData: cleanPhotoUrl,
@@ -435,7 +435,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // 3. Video Render
       setRenderProgress(3);
       const basePrompt = generatedScript.videoPrompt || generatedScript.summary;
-      const finalPrompt = basePrompt + ", with high-quality cinematic background music and appropriate ambient sound effects.";
+      
+      const scriptDetails = generatedScript.shots
+        ? generatedScript.shots
+            .map(s => {
+              const parts = [];
+              if (s.action) parts.push(`Action: ${s.action}`);
+              if (s.dialogue) parts.push(`Dialogue: "${s.dialogue}"`);
+              if (s.narration) parts.push(`Narration: "${s.narration}"`);
+              return parts.join(". ");
+            })
+            .filter(Boolean)
+            .join(". ")
+        : "";
+
+      const finalPrompt = basePrompt 
+        + (scriptDetails ? `. Shot details: ${scriptDetails}` : "")
+        + ", with high-quality cinematic background music and appropriate ambient sound effects.";
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
@@ -632,13 +648,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             正在为您续写 {continuationTitle ? `《${continuationTitle}》` : '故事'}...
           </h2>
           <p className="text-sm text-label-secondary mb-8">
-            {isLoadingScript ? 'AI 正在沿着上一集构想接下来的剧情走向...' : 
+            {isGeneratingScript ? 'AI 正在沿着上一集构想接下来的剧情走向...' : 
              '准备生成视频资源...'}
           </p>
           <div className="w-full max-w-md bg-background-secondary h-2 rounded-full overflow-hidden">
             <div 
               className="h-full bg-accent transition-all duration-1000 ease-out"
-              style={{ width: isLoadingScript ? '40%' : '80%' }}
+              style={{ width: isGeneratingScript ? '40%' : '80%' }}
             />
           </div>
           <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
