@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, Play, RocketLaunch } from '@phosphor-icons/react';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -137,8 +137,8 @@ function HeroCard({ item, isSmallScreen }) {
             border: '1px solid rgba(255,255,255,0.12)',
           }}
         >
-          <Play size={14} weight="fill" />
           {item.ctaLabel}
+          <ArrowUpRight size={14} weight="bold" />
         </button>
       )}
     </section>
