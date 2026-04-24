@@ -36,6 +36,8 @@ export default function SettingsPage({
   // Handlers for dynamic user data
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [credits, setCredits] = useState(0);
+  const [tier, setTier] = useState('free');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -45,11 +47,17 @@ export default function SettingsPage({
          setEmail(u.email || '');
       }
     });
+    import('../api/supabaseClient').then(({ getUserProfile }) => {
+      getUserProfile().then(profile => {
+        setCredits(profile.credits);
+        setTier(profile.tier);
+      });
+    });
   }, []);
 
   const renderTabContent = () => {
     switch (activeTab) {
-      case 'wallet': return <WalletView isSmallScreen={isSmallScreen} />;
+      case 'wallet': return <WalletView isSmallScreen={isSmallScreen} credits={credits} tier={tier} />;
       case 'settings': return <AccountSettingsView username={username} setUsername={setUsername} email={email} setEmail={setEmail} />;
       case 'preferences': return <PreferencesView darkMode={darkMode} setDarkMode={setDarkMode} isMuted={isMuted} setIsMuted={setIsMuted} />;
       case 'help': return <HelpView />;
@@ -121,7 +129,7 @@ export default function SettingsPage({
 
 /* ── Tab Views ── */
 
-function WalletView({ isSmallScreen }) {
+function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
@@ -137,7 +145,7 @@ function WalletView({ isSmallScreen }) {
           <div>
             <div className="text-sm text-label-secondary font-medium mb-1">Current Balance</div>
             <div className="text-3xl font-semibold text-label">
-              2,450 <span className="text-base text-label-tertiary font-normal">Tokens</span>
+              {credits.toLocaleString()} <span className="text-base text-label-tertiary font-normal">Tokens</span>
             </div>
           </div>
         </div>
@@ -155,18 +163,17 @@ function WalletView({ isSmallScreen }) {
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xl font-medium text-label">Pro Plan</span>
+                <span className="text-xl font-medium text-label capitalize">{tier} Plan</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  Yearly
+                  {tier === 'free' ? 'Lifetime' : 'Monthly'}
                 </span>
               </div>
               <p className="text-sm text-label-secondary mb-4 mt-2 max-w-sm">
-                You are currently on the Pro Yearly plan. It renews automatically on <strong>Oct 21, 2026</strong>.
+                You are currently on the {tier} plan.
               </p>
             </div>
             <div className="text-right hidden sm:block">
-              <div className="text-2xl font-medium text-label">$47<span className="text-sm text-label-tertiary">/mo</span></div>
-              <div className="text-[11px] text-label-tertiary">Billed annually</div>
+              <div className="text-[11px] text-label-tertiary">Active Subscription</div>
             </div>
           </div>
           <div className="flex gap-3">

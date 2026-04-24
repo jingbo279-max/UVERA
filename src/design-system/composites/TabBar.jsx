@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SquaresFour, CardsThree, MagicWand, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
-import { supabase } from '../../api/supabaseClient';
+import { supabase, getUserProfile } from '../../api/supabaseClient';
 
 /* Figma Separators/Separator (node 139:23903) — visionOS two-layer blend divider.
  * Layer 1: white 7% lighten · Layer 2: #5E5E5E 15% color-dodge.
@@ -92,11 +92,24 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
     : 'translate-x-0';
 
   const [sessionUser, setSessionUser] = useState(null);
+  const [credits, setCredits] = useState(0);
+  const [tier, setTier] = useState('free');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setSessionUser(data?.user));
+    getUserProfile().then(profile => {
+      setCredits(profile.credits);
+      setTier(profile.tier);
+    });
+    
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setSessionUser(session?.user || null);
+      if (session?.user) {
+        getUserProfile().then(profile => {
+          setCredits(profile.credits);
+          setTier(profile.tier);
+        });
+      }
     });
     return () => subscription?.unsubscribe();
   }, []);
@@ -190,13 +203,13 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
             >
               <span className="flex items-center gap-[6px]">
                 <SparkleToken size={15} weight="fill" style={{ color: 'rgb(99,102,241)' }} />
-                <span className="text-[14px] font-semibold text-label whitespace-nowrap">2,450 Token</span>
+                <span className="text-[14px] font-semibold text-label whitespace-nowrap">{credits.toLocaleString()} Token</span>
               </span>
               <span
-                className="text-[12px] font-semibold text-white whitespace-nowrap rounded-full px-3 py-[3px]"
+                className="text-[12px] font-semibold text-white whitespace-nowrap rounded-full px-3 py-[3px] capitalize"
                 style={{ background: 'rgb(99,102,241)' }}
               >
-                Pro Plan
+                {tier} Plan
               </span>
             </button>
           </div>
