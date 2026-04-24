@@ -181,12 +181,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   useEffect(() => {
     if (isContinuation && transcript && !generatedScript && !isGeneratingScript && step === 0) {
       console.log("[Continuation] Auto-generating script...");
+      setStep(3); // Prevents infinite loop by moving out of step 0
       handleGenerateScript(true);
     }
   }, [isContinuation, transcript, generatedScript, isGeneratingScript, step]);
 
   useEffect(() => {
-    if (isContinuation && generatedScript && step === 2 && renderProgress === 0) {
+    if (isContinuation && generatedScript && step !== 4 && renderProgress === 0) {
       console.log("[Continuation] Script ready, auto-starting video generation...");
       setStep(4);
       setRenderProgress(1.5); // skip concept UI
@@ -341,7 +342,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       let cleanPhotoUrl = rawPhotoUrl.split('?')[0]; // Strip OSS metrics that crash AI models
       cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
       
-      const targetStyle = selectedStyle || 'cinematic';
+      const targetStyle = selectedStyle || 'cinematic-photorealistic';
       
       const result = await generateNeoAIScript({
         style: targetStyle,
@@ -669,7 +670,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               style={{ width: isGeneratingScript ? '40%' : '80%' }}
             />
           </div>
-          <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
         </div>
       ) : (
       <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
@@ -1272,6 +1272,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       </div>
       )}
+      <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
     </div>
   );
 }
