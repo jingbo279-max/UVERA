@@ -448,14 +448,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       let isDone = false;
       let outVideoUrl = '';
+      const startTime = Date.now();
+      const TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+
       while(!isDone) {
+        if (Date.now() - startTime > TIMEOUT_MS) {
+          throw new Error('视频生成已超时（超过30分钟）。请重试或检查系统状态。');
+        }
+
         await new Promise(r => setTimeout(r, 6000));
         const statusData = await pollVolcengineVideoStatus(taskId);
         if (statusData.status === 'succeeded') {
           isDone = true;
           outVideoUrl = statusData.videoUrl;
-        } else if (statusData.status === 'failed') {
-          throw new Error('Video generation failed: ' + (statusData.errorMessage || 'Unknown Error'));
+        } else if (statusData.status === 'failed' || statusData.status === 'cancelled' || statusData.status === 'timeout') {
+          throw new Error('Video generation failed with status: ' + statusData.status + ' - ' + (statusData.errorMessage || 'Unknown Error'));
+        } else if (statusData.status !== 'queued' && statusData.status !== 'running') {
+          throw new Error('Video generation encountered an unexpected status: ' + statusData.status);
         }
         // If queued/running, loop simply continues
       }
