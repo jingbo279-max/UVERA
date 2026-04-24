@@ -76,15 +76,14 @@ export default function LightboxPlayer({
 
   const handleContinue = () => {
     if (!item) return;
-    if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
-      localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-        transcript: item.title + ' 接着...', 
-        finalConceptUrl: item.cover,
-        isContinuation: true,
-        step: 0
-      }));
-      window.location.href = '/story';
-    }
+    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+      transcript: `[续集故事] 前情提要：${item.title}。请紧接着前情继续发展下一集的剧情。`, 
+      referenceVideoUrl: item.video,
+      continuationTitle: item.title,
+      isContinuation: true,
+      step: 0
+    }));
+    window.location.href = '/create';
   };
 
   /* Bar refs for drag-to-seek / drag-to-volume */
@@ -360,7 +359,7 @@ export default function LightboxPlayer({
                 border: '1px solid rgba(255,255,255,0.3)',
               }}
             >
-              然后呢？ (And then?)
+              What's next?
             </button>
           </div>
         )}

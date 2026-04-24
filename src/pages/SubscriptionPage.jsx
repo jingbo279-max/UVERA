@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { getUserProfile, updateTierAndCredits } from '../api/supabaseClient';
 import {
   ArrowLeft, Crown, RocketLaunch, Lightning, Star, UsersThree,
   Check, ArrowSquareOut, CaretRight,
@@ -21,7 +22,7 @@ const PLANS = [
     credits: null,
     gen: null,
     desc: 'Free access to basic features',
-    features: ['Basic creation features', '200 credits on sign-up (one-time)'],
+    features: ['Basic creation features', '20 credits on sign-up (one-time)'],
   },
   {
     id: 'starter',
@@ -76,7 +77,7 @@ const PLANS = [
 ];
 
 const CTA_COPY = {
-  free:     { label: "You're on the free plan",  heading: 'Unlock daily credits with a paid plan',                   desc: 'Free gives you 200 one-time welcome credits. Upgrade to Starter or above for daily credits, watermark-free exports, and advanced AI tools.', btn: 'Explore plans →', disabled: true },
+  free:     { label: "You're on the free plan",  heading: 'Unlock daily credits with a paid plan',                   desc: 'Free gives you 20 one-time welcome credits. Upgrade to Starter or above for daily credits, watermark-free exports, and advanced AI tools.', btn: 'Explore plans →', disabled: true },
   starter:  { label: 'Upgrade to Starter',        heading: '500 fresh credits every day. $24/mo.',                    desc: 'Get 500 daily credits — enough for ~796 images or 119 videos per month. Watermark removal, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
   creator:  { label: 'Upgrade to Creator',         heading: '1,000 credits daily. No watermark. Pro models.',          desc: 'Upgrade to Creator for 1,000 fresh credits every day — enough to generate ~1,896 images or 284 videos per month, with watermark-free export and advanced voice tools.', btn: 'Upgrade to Creator →', disabled: false },
   studio:   { label: 'Upgrade to Studio',          heading: '2,000 credits daily. Maximum output.',                    desc: '2,000 daily credits supports ~4,096 images or 614 videos per month — full feature access with the highest generation limits available at $129/mo.', btn: 'Upgrade to Studio →', disabled: false },
@@ -84,9 +85,41 @@ const CTA_COPY = {
 };
 
 /* ─── Component ─── */
-export default function SubscriptionPage({ isSmallScreen, onBack, currentTier = 'free' }) {
+export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: initialTier = 'free' }) {
   const [billing, setBilling] = useState('monthly');
   const [selectedPlan, setSelectedPlan] = useState('creator');
+  const [credits, setCredits] = useState(0);
+  const [currentTier, setCurrentTier] = useState(initialTier);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  useEffect(() => {
+    getUserProfile().then(profile => {
+      setCredits(profile.credits);
+      setCurrentTier(profile.tier);
+    });
+  }, []);
+
+  const handleSimulatePayment = async () => {
+    if (selectedPlan === 'free' || selectedPlan === 'business') return;
+    
+    setIsProcessing(true);
+    try {
+      let creditsToAdd = 0;
+      if (selectedPlan === 'starter') creditsToAdd = 500;
+      else if (selectedPlan === 'creator') creditsToAdd = 1000;
+      else if (selectedPlan === 'studio') creditsToAdd = 2000;
+
+      const newProfile = await updateTierAndCredits(selectedPlan, creditsToAdd);
+      setCredits(newProfile.credits);
+      setCurrentTier(newProfile.tier);
+      alert(`模拟支付成功！您已升级为 ${selectedPlan} 会员，获得 ${creditsToAdd} 积分。`);
+    } catch (e) {
+      alert('支付模拟失败: ' + e.message);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const cta = CTA_COPY[selectedPlan];
 
   const px = isSmallScreen ? 'px-4' : 'px-8';
@@ -129,12 +162,12 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier = 
                 </span>
               </div>
               <div className="text-2xl font-medium text-accent">
-                200 <span className="text-sm font-normal text-label-secondary">/ 200</span>
+                {credits} <span className="text-sm font-normal text-label-secondary"></span>
               </div>
             </div>
             <div className="text-right">
               <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary">
-                Basic plan
+                {currentTier === 'free' ? 'Basic plan' : currentTier.charAt(0).toUpperCase() + currentTier.slice(1)} plan
               </span>
               <div className="text-xs text-label-secondary mt-1.5">Free access</div>
             </div>
@@ -292,10 +325,11 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier = 
               </div>
               <div className={`flex ${isSmallScreen ? 'flex-row' : 'flex-col'} gap-2 flex-shrink-0`}>
                 <button
-                  disabled={cta.disabled}
+                  onClick={handleSimulatePayment}
+                  disabled={cta.disabled || isProcessing}
                   className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
                 >
-                  {cta.btn}
+                  {isProcessing ? 'Processing...' : cta.btn}
                 </button>
                 <button className="px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center gap-1.5">
                   Compare all plans

@@ -138,16 +138,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleAndThen = () => {
     if (!selectedWork) return;
-    if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
-      // Store draft with the cover as reference image for the next generation
-      localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-        transcript: selectedWork.title + ' 接着...', 
-        finalConceptUrl: selectedWork.cover,
-        isContinuation: true,
-        step: 0
-      }));
-      window.location.href = '/story';
-    }
+    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+      transcript: `[续集故事] 前情提要：${selectedWork.title}。请紧接着前情继续发展下一集的剧情。`, 
+      referenceVideoUrl: selectedWork.video,
+      isContinuation: true,
+      step: 0
+    }));
+    window.location.href = '/create';
   };
 
   useEffect(() => {
@@ -216,7 +213,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   您需要先在创建故事中拍摄照片上传为底层模型。
                 </p>
                 <button 
-                  onClick={() => window.location.href='/story'}
+                  onClick={() => window.location.href='/create'}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
                 >
                   去创建剧情与角色
@@ -244,7 +241,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 })}
                 
                 <button 
-                  onClick={() => window.location.href='/story'}
+                  onClick={() => window.location.href='/create'}
                   className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all"
                 >
                   <Plus size={24} className="mb-2" />
@@ -269,7 +266,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   您还没有生成过视频故事。
                 </p>
                 <button 
-                  onClick={() => window.location.href='/story'}
+                  onClick={() => window.location.href='/create'}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
                 >
                   去生成一个好故事
@@ -383,6 +380,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               {isVideoEnded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
                   <div className="absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-none" />
+                  
                   <button
                     onClick={() => {
                       setIsVideoEnded(false);
@@ -404,7 +402,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       border: '1px solid rgba(255,255,255,0.3)',
                     }}
                   >
-                    然后呢？ (And then?)
+                    What's next?
                   </button>
                 </div>
               )}

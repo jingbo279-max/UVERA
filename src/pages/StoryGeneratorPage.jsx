@@ -106,8 +106,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // States newly added for Draft history filtering and Feed Publishing
   const [showGeneratedChars, setShowGeneratedChars] = useState(false);
   const [insertedWorkId, setInsertedWorkId] = useState(null);
-  const [isPublishing, setIsPublishing] = useState(false);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
+  
+  // Continuation State
+  const [isContinuation, setIsContinuation] = useState(false);
+  const [referenceVideoUrl, setReferenceVideoUrl] = useState('');
+  const [continuationTitle, setContinuationTitle] = useState('');
   
   // Video generation options
   const [videoResolution, setVideoResolution] = useState('720p');
@@ -156,12 +160,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
           if (draft.isContinuation) setIsContinuation(draft.isContinuation);
+          if (draft.referenceVideoUrl) setReferenceVideoUrl(draft.referenceVideoUrl);
+          if (draft.continuationTitle) setContinuationTitle(draft.continuationTitle);
         }
       }
     } catch(e) {
       console.warn("Failed to restore draft:", e);
     }
   }, []);
+
+  // Auto-run continuation workflow
+  useEffect(() => {
+    if (isContinuation && transcript && !generatedScript && !isLoadingScript && step === 0) {
+      console.log("[Continuation] Auto-generating script...");
+      handleGenerateScript(true);
+    }
+  }, [isContinuation, transcript, generatedScript, isLoadingScript, step]);
+
+  useEffect(() => {
+    if (isContinuation && generatedScript && step === 2 && renderProgress === 0) {
+      console.log("[Continuation] Script ready, auto-starting video generation...");
+      setStep(4);
+      setRenderProgress(1.5); // skip concept UI
+      setTimeout(() => {
+        const btn = document.getElementById('auto-generate-video-btn');
+        if (btn) btn.click();
+      }, 500);
+    }
+  }, [isContinuation, generatedScript, step, renderProgress]);
 
   // Initialize Random Ideas
   useEffect(() => {
@@ -296,9 +322,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setStep(2);
   };
 
-  const handleNextToScript = async () => {
-    if (!selectedStyle) return;
-    setStep(3);
+  const handleGenerateScript = async (isAuto = false) => {
+    if (!isAuto && !selectedStyle) return;
+    if (!isAuto) setStep(3);
     setIsGeneratingScript(true);
     
     try {
@@ -307,12 +333,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       let cleanPhotoUrl = rawPhotoUrl.split('?')[0]; // Strip OSS metrics that crash AI models
       cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
       
+      const targetStyle = selectedStyle || 'cinematic';
+      
       const result = await generateNeoAIScript({
-        style: selectedStyle,
-        styleName,
-        stylePrompt: STYLES.find(s => s.id === selectedStyle)?.prompt, // Target the specific detailed prompt
+        style: targetStyle,
+        styleName: styleName || '电影感',
+        stylePrompt: STYLES.find(s => s.id === targetStyle)?.prompt, // Target the specific detailed prompt
         transcript,
-        videoType,
+        videoType: videoType || 'trailer',
         hasPhoto: true, 
         photoData: cleanPhotoUrl,
       });
@@ -320,13 +348,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (err) {
       console.error(err);
       alert('Script generation failed: ' + err.message);
-      setStep(2); // fallback
+      if (!isAuto) setStep(2); // fallback
     } finally {
       setIsGeneratingScript(false);
     }
   };
 
-  const [isContinuation, setIsContinuation] = useState(false);
 
   const handleNextToRender = async () => {
     setStep(4);
@@ -412,7 +439,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
-        imageUrl: finalConceptUrl,   // R2 URL passed directly — no OSS migration needed
+        imageUrl: isContinuation ? null : finalConceptUrl,
+        videoUrl: isContinuation ? referenceVideoUrl : null,
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
         resolution: videoResolution,
@@ -595,6 +623,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   return (
     <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
+      {isContinuation && renderProgress < 4 && step !== 4 ? (
+        <div className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
+          <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-accent">
+            <FilmStrip size={36} weight="duotone" className="animate-pulse" />
+          </div>
+          <h2 className="text-2xl font-bold mb-3 text-label">
+            正在为您续写 {continuationTitle ? `《${continuationTitle}》` : '故事'}...
+          </h2>
+          <p className="text-sm text-label-secondary mb-8">
+            {isLoadingScript ? 'AI 正在沿着上一集构想接下来的剧情走向...' : 
+             '准备生成视频资源...'}
+          </p>
+          <div className="w-full max-w-md bg-background-secondary h-2 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-accent transition-all duration-1000 ease-out"
+              style={{ width: isLoadingScript ? '40%' : '80%' }}
+            />
+          </div>
+          <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
+        </div>
+      ) : (
       <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
         
         {/* Wizard Header / Breadcrumbs */}
@@ -860,7 +909,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
             <div className="mt-10 flex justify-end flex-wrap gap-4">
               <button
-                onClick={handleNextToScript}
+                onClick={() => handleGenerateScript(false)}
                 disabled={!selectedStyle}
                 className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20 rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
               >
@@ -1076,15 +1125,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                              </button>
                              <button
                                onClick={() => {
-                                 if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
-                                   localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-                                     transcript: (currentScript?.title || '未命名故事') + ' 接着...', 
-                                     finalConceptUrl: finalConceptUrl || previewVideoUrl,
-                                     isContinuation: true,
-                                     step: 0
-                                   }));
-                                   window.location.reload();
-                                 }
+                                 localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+                                    transcript: `[续集故事] 前情提要：${currentScript?.title || '未命名故事'}。请紧接着前情继续发展下一集的剧情。`, 
+                                    referenceVideoUrl: previewVideoUrl,
+                                    continuationTitle: currentScript?.title || '未命名故事',
+                                    isContinuation: true,
+                                    step: 0
+                                  }));
+                                  window.location.reload();
                                }}
                                className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10"
                                style={{
@@ -1093,7 +1141,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                  border: '1px solid rgba(255,255,255,0.3)',
                                }}
                              >
-                               然后呢？ (And then?)
+                               What's next?
                              </button>
                            </div>
                          )}
@@ -1128,6 +1176,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         )}
 
       </div>
+      )}
     </div>
   );
 }

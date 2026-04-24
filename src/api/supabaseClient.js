@@ -42,6 +42,13 @@ export const updateCredits = async (amountDelta) => {
   return newCredits;
 };
 
+export const updateTierAndCredits = async (tier, creditsDelta) => {
+  const { credits: currentCredits } = await getUserProfile();
+  const newCredits = Math.max(0, currentCredits + creditsDelta);
+  await supabase.auth.updateUser({ data: { tier, credits: newCredits } });
+  return { tier, credits: newCredits };
+};
+
 /**
  * Handle share to get credits (+10, max 30 per day)
  */
