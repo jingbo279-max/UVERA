@@ -4,3 +4,67 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://wjhdsodlxekvhp
 export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndqaGRzb2RseGVrdmhwYWhhc2NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1Mjg1NDAsImV4cCI6MjA5MjEwNDU0MH0.G6wSn2UzbRmEoz5a6fpos4cKGqJ-hFBsJ5zJcBLQ5Kc';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+/**
+ * Ensures the user has a tier and credits initialized in user_metadata.
+ * Returns { credits, tier }.
+ */
+export const getUserProfile = async () => {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return { credits: 0, tier: 'free' };
+
+  let { credits, tier, lastShareDate, dailyShareCount } = user.user_metadata || {};
+  let needsUpdate = false;
+
+  if (tier === undefined) {
+    tier = 'free';
+    needsUpdate = true;
+  }
+  if (credits === undefined) {
+    credits = 20; // Welcome gift
+    needsUpdate = true;
+  }
+  
+  if (needsUpdate) {
+    await supabase.auth.updateUser({ data: { tier, credits } });
+  }
+  
+  return { credits, tier, lastShareDate, dailyShareCount };
+};
+
+/**
+ * Updates user metadata credits safely.
+ */
+export const updateCredits = async (amountDelta) => {
+  const { credits: currentCredits } = await getUserProfile();
+  const newCredits = Math.max(0, currentCredits + amountDelta);
+  await supabase.auth.updateUser({ data: { credits: newCredits } });
+  return newCredits;
+};
+
+/**
+ * Handle share to get credits (+10, max 30 per day)
+ */
+export const handleShareCredits = async () => {
+  const { credits, lastShareDate, dailyShareCount } = await getUserProfile();
+  const today = new Date().toISOString().split('T')[0];
+  
+  let currentShareCount = dailyShareCount || 0;
+  if (lastShareDate !== today) {
+    currentShareCount = 0; // Reset for new day
+  }
+
+  if (currentShareCount < 3) {
+    const newCredits = credits + 10;
+    const newCount = currentShareCount + 1;
+    await supabase.auth.updateUser({ 
+      data: { 
+        credits: newCredits,
+        lastShareDate: today,
+        dailyShareCount: newCount
+      } 
+    });
+    return { success: true, newCredits, newCount };
+  }
+  return { success: false, reason: 'daily_limit_reached', newCredits: credits, newCount: currentShareCount };
+};

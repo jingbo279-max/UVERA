@@ -271,7 +271,7 @@ export const generateRandomIdeas = async () => {
  * Returns a task ID like "cgt-2025XXXX"
  */
 export const generateVolcengineVideo = async (payload) => {
-  const { prompt, imageUrl, duration, ratio, resolution, generateAudio } = payload;
+  const { prompt, imageUrl, duration, ratio, resolution, generateAudio, watermark } = payload;
 
   console.log('[generateVolcengineVideo] Submitting task. Image:', imageUrl || '(text-only)');
 
@@ -285,7 +285,8 @@ export const generateVolcengineVideo = async (payload) => {
       ratio: ratio || '16:9',
       resolution: resolution || '1080p',
       generateAudio: generateAudio ?? false,
-      model: payload.model
+      model: payload.model,
+      watermark: watermark ?? false
     })
   });
 

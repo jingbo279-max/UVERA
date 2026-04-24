@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../api/supabaseClient';
+import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise } from '@phosphor-icons/react';
@@ -114,6 +114,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [videoModel, setVideoModel] = useState('ep-20260423195810-cx7nc'); // default to fast
 
   const [promptBubbles, setPromptBubbles] = useState([]);
+  
+  // User Profile State (Tier & Credits)
+  const [credits, setCredits] = useState(0);
+  const [tier, setTier] = useState('free');
+  const [dailyShareCount, setDailyShareCount] = useState(0);
+
+  // Load Profile on Mount
+  useEffect(() => {
+    getUserProfile().then(profile => {
+      setCredits(profile.credits);
+      setTier(profile.tier);
+      setDailyShareCount(profile.dailyShareCount || 0);
+      
+      // Auto-enforce tier restrictions
+      if (profile.tier === 'free') {
+        setVideoResolution('480p');
+        setVideoModel('ep-20260423195810-cx7nc');
+      } else if (profile.tier === 'creator' && videoResolution === '1080p') {
+        setVideoResolution('720p');
+      }
+    });
+  }, []);
   
   // Auto-restore Draft on Mount
   useEffect(() => {
@@ -358,7 +380,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   const handleGenerateVideo = async () => {
+    if (credits < 15) {
+      alert('积分不足，生成视频需要 15 Credits。请升级您的订阅或分享获取积分。');
+      return;
+    }
+
     try {
+      // Deduct 15 credits first
+      await updateCredits(-15);
+      setCredits(c => Math.max(0, c - 15));
+
       // 2. Review Phase
       setRenderProgress(2);
       await new Promise(r => setTimeout(r, 2000)); // Mocking the Ark review for now
@@ -375,7 +406,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         ratio: '16:9',
         resolution: videoResolution,
         model: videoModel,
-        generateAudio: true
+        generateAudio: true,
+        watermark: tier === 'free'
       });
 
       // Write task backup to localStorage guard
@@ -491,6 +523,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       alert('Render pipeline encountered an error: ' + err.message);
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      const shareText = `Check out the cinematic video I generated on UVERA.ai: ${previewVideoUrl || window.location.href}`;
+      if (navigator.share) {
+        await navigator.share({ title: 'UVERA.ai Video', text: shareText, url: previewVideoUrl || window.location.href });
+      } else {
+        await navigator.clipboard.writeText(shareText);
+        alert('分享链接已复制到剪贴板！');
+      }
+      
+      const res = await handleShareCredits();
+      if (res.success) {
+        setCredits(res.newCredits);
+        setDailyShareCount(res.newCount);
+        alert(`分享成功！获得 10 积分奖励。 (今日已分享 ${res.newCount}/3 次)`);
+      } else if (res.reason === 'daily_limit_reached') {
+        alert('今日分享奖励已达上限 (3/3)，明天再来分享吧！');
+      }
+    } catch (err) {
+      console.log('Share canceled or failed', err);
     }
   };
 
@@ -905,8 +960,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
                          >
                            <option value="480p">480p (Standard)</option>
-                           <option value="720p">720p (HD)</option>
-                           <option value="1080p">1080p (Full HD)</option>
+                           <option value="720p" disabled={tier === 'free'}>720p (Creator/Studio)</option>
+                           <option value="1080p" disabled={tier !== 'studio'}>1080p (Studio Only)</option>
                          </select>
                        </div>
                        <div>
@@ -916,8 +971,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            onChange={e => setVideoModel(e.target.value)}
                            className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
                          >
-                           <option value="ep-20260423195810-cx7nc">Seedance Fast (默认)</option>
-                           <option value="ep-20260423195732-8mpzm">Seedance Normal (高质)</option>
+                           <option value="ep-20260423195810-cx7nc">Seedance Fast</option>
+                           <option value="ep-20260423195732-8mpzm" disabled={tier === 'free'}>Seedance Normal (Creator/Studio)</option>
                          </select>
                        </div>
                      </div>
@@ -975,7 +1030,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    
                    {previewVideoUrl && (
                      <div className="my-6">
-                       <div className="aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
+                       <div className="relative aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
                          <video 
                            src={previewVideoUrl} 
                            controls 
@@ -984,6 +1039,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
                            className="w-full h-full block"
                          />
+                         {tier === 'free' && (
+                           <div className="absolute bottom-16 right-4 text-white/80 text-xs font-bold pointer-events-none drop-shadow-md z-10 bg-black/40 px-2 py-1 rounded">
+                             create by uvera.ai
+                           </div>
+                         )}
                        </div>
                        <p className="mt-3 text-[11px] text-label-quaternary flex items-center justify-center gap-1">
                          <CheckCircle size={12} weight="fill" className="text-green-500/70" />
