@@ -217,18 +217,20 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
 
           {/* Subtitle — Crimson Pro italic（参考稿位于标题上方） */}
           <div
-            className="relative leading-snug"
+            className="relative"
             style={{
               fontFamily: SERIF,
               fontStyle: 'italic',
               fontWeight: 400,
               fontSize: isSmallScreen ? '12px' : '14px',
+              lineHeight: 1.15,
               color: 'rgba(255,255,255,0.78)',
               letterSpacing: '0.01em',
+              whiteSpace: 'nowrap',
               marginBottom: isSmallScreen ? '6px' : '8px',
             }}
           >
-            Unlock unlimited AI generation
+            Unlimited AI generation
           </div>
 
           {/* Title — 大字 display，Crimson Pro，发光效果 */}
@@ -237,9 +239,10 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
             style={{
               fontFamily: SERIF,
               fontWeight: 600,
-              fontSize: isSmallScreen ? '30px' : '40px',
+              fontSize: isSmallScreen ? '26px' : '36px',
               color: '#ffffff',
               letterSpacing: '-0.02em',
+              whiteSpace: 'nowrap',
               textShadow: '0 0 12px rgba(255,255,255,0.55), 0 0 28px rgba(167,139,250,0.45), 0 0 48px rgba(99,102,241,0.35)',
             }}
           >
