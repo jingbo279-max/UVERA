@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
@@ -33,7 +33,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
 
   useEffect(() => {
-    if (tab !== 'avatars') return;
+    if (tab !== 'avatars' && tab !== 'appearances') return;
     
     async function fetchAvatars() {
       setIsLoadingAvatars(true);
@@ -53,6 +53,31 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     
     fetchAvatars();
   }, [tab]);
+
+  // Derived filtered states
+  const sourceAvatars = avatars.filter(char => {
+    let parsedFeatures = {};
+    try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
+    return parsedFeatures.createdVia !== 'generated_concept';
+  });
+
+  const generatedAppearances = avatars.filter(char => {
+    let parsedFeatures = {};
+    try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
+    return parsedFeatures.createdVia === 'generated_concept';
+  });
+
+  const handleDeleteCharacter = async (charId, e) => {
+    e.stopPropagation();
+    if (!confirm('确定要删除此角色吗？由于创建名额有限，此操作不可撤销。')) return;
+    try {
+      const { error } = await supabase.from('characters').delete().eq('id', charId);
+      if (error) throw error;
+      setAvatars(prev => prev.filter(c => c.id !== charId));
+    } catch(err) {
+      alert('删除失败: ' + err.message);
+    }
+  };
 
   // Works State
   const [works, setWorks] = useState([]);
@@ -174,14 +199,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <div className="min-h-[50vh] flex justify-center items-center">
                 <CircleNotch size={32} className="animate-spin text-accent" />
               </div>
-            ) : avatars.length === 0 ? (
+            ) : sourceAvatars.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
                   <Smiley size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">尚无数字人形象</p>
+                <p className="text-xl font-medium text-label mb-2">尚无上传底模 (Source Photos)</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  您需要先在创建故事中拍摄照片建立角色。
+                  您需要先在创建故事中拍摄照片上传为底层模型。
                 </p>
                 <button 
                   onClick={() => window.location.href='/story'}
@@ -192,30 +217,18 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {avatars.map(char => {
-                  let parsedFeatures = {};
-                  try {
-                    parsedFeatures = typeof char.identity_features === 'string' 
-                      ? JSON.parse(char.identity_features) 
-                      : char.identity_features || {};
-                  } catch(e) {}
-                  
-                  const isGenerated = parsedFeatures.createdVia === 'generated_concept';
-
+                {sourceAvatars.map(char => {
                   return (
-                    <div key={char.id} className={`group relative aspect-[3/4] rounded-2xl overflow-hidden border ${isGenerated ? 'border-purple-500/30 bg-purple-900/10' : 'border-background-secondary bg-background-secondary'} shadow-sm hover:shadow-md transition-all`}>
+                    <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all">
                       <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
-                        <div className="flex justify-end">
-                          {isGenerated ? (
-                             <span className="px-2 py-1 bg-purple-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                               AI 生成 ({parsedFeatures.style || 'Concept'})
-                             </span>
-                          ) : (
-                             <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                               上传底模
-                             </span>
-                          )}
+                        <div className="flex justify-between items-start">
+                          <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                            上传底模
+                          </span>
+                          <button onClick={(e) => handleDeleteCharacter(char.id, e)} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
+                            <Trash size={14} weight="fill" />
+                          </button>
                         </div>
                         <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
                       </div>
@@ -282,6 +295,48 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        ) : tab === 'appearances' ? (
+          <div className="animate-fade-in">
+            {isLoadingAvatars ? (
+              <div className="min-h-[50vh] flex justify-center items-center">
+                <CircleNotch size={32} className="animate-spin text-accent" />
+              </div>
+            ) : generatedAppearances.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <VideoCamera size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">尚无出镜形象 (Generated Appearances)</p>
+                <p className="text-sm text-label-tertiary max-w-xs mb-6">
+                  您还没有使用 AI 引擎生成过角色设定图。
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {generatedAppearances.map(char => {
+                  let parsedFeatures = {};
+                  try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
+                  
+                  return (
+                    <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-purple-500/30 bg-purple-900/10 shadow-sm hover:shadow-md transition-all">
+                      <img src={char.photo_url} alt="Appearance" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
+                        <div className="flex justify-between items-start">
+                          <span className="px-2 py-1 bg-purple-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                            AI 生成 ({parsedFeatures.style || 'Concept'})
+                          </span>
+                          <button onClick={(e) => handleDeleteCharacter(char.id, e)} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
+                            <Trash size={14} weight="fill" />
+                          </button>
+                        </div>
+                        <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
