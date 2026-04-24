@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 
 import { STYLES } from '../data/styles';
@@ -107,6 +107,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [showGeneratedChars, setShowGeneratedChars] = useState(false);
   const [insertedWorkId, setInsertedWorkId] = useState(null);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
+
+  // Publish-time authorization opt-in (frontend-only for now; backend DB schema
+  // pending 费 alignment — see docs/COMPLIANCE.md §2 Branch / §3 Recast).
+  const [allowBranch, setAllowBranch] = useState(false);
+  const [allowRecast, setAllowRecast] = useState(false);
+  // TODO: once we track Avatar provenance per work, compute this from the work's
+  // used Avatars; if any are others' private Avatars, disable `Allow Recast`.
+  const recastDisabled = false;
   
   // Continuation State
   const [isContinuation, setIsContinuation] = useState(false);
@@ -618,20 +626,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       alert("No work ID found. The video might not be saved yet.");
       return;
     }
-    
+
+    // Captured for forward-compat; not persisted until DB schema lands
+    // (`recommended_content.allow_branch`, `.allow_recast`). See docs/COMPLIANCE.md.
+    console.info('[Publish] authorization', { allowBranch, allowRecast });
+
     setIsPublishing(true);
     try {
       const { error } = await supabase
         .from('recommended_content')
         .update({ published: true, published_at: new Date().toISOString() })
         .eq('id', insertedWorkId);
-        
+
       if (error) throw error;
-      alert("成功发布到广场啦！其他用户现在可以看到您的作品了。");
+      alert('Published! Others can now discover your work in the World Feed.');
       setInsertedWorkId(null); // Prevent re-publishing
     } catch (err) {
       console.error('Publish error:', err);
-      alert('发布失败: ' + err.message);
+      alert('Publish failed: ' + err.message);
     } finally {
       setIsPublishing(false);
     }
@@ -1110,8 +1122,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    <div className="inline-flex w-16 h-16 bg-green-500/10 text-green-500 rounded-full items-center justify-center mb-4">
                      <CheckCircle size={32} weight="fill" />
                    </div>
-                   <h3 className="text-lg font-bold text-label mb-2">生成完毕！</h3>
-                  <p className="text-sm text-label-secondary mb-6">您的视频已顺利生成，且正在后端同步至全球边缘 CDN 以供永久托管。</p>
+                   <h3 className="text-lg font-bold text-label mb-2">Generation complete</h3>
+                  <p className="text-sm text-label-secondary mb-6">Your video is ready. We're syncing it to the global edge CDN for permanent hosting.</p>
                    
                    {previewVideoUrl && (
                      <div className="my-6">
@@ -1141,10 +1153,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                              </button>
                              <button
                                onClick={() => {
-                                 localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-                                    transcript: `[续集故事] 前情提要：${currentScript?.title || '未命名故事'}。请紧接着前情继续发展下一集的剧情。`, 
+                                 const title = currentScript?.title || 'Untitled story';
+                                 localStorage.setItem('uvera_story_draft', JSON.stringify({
+                                    transcript: `[Continuation] Previously on "${title}". Continue the story into the next episode.`,
                                     referenceVideoUrl: previewVideoUrl,
-                                    continuationTitle: currentScript?.title || '未命名故事',
+                                    continuationTitle: title,
                                     isContinuation: true,
                                     step: 0
                                   }));
@@ -1157,7 +1170,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                  border: '1px solid rgba(255,255,255,0.3)',
                                }}
                              >
-                               What's next?
+                               Continue this story
                              </button>
                            </div>
                          )}
@@ -1169,18 +1182,84 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        </div>
                        <p className="mt-3 text-[11px] text-label-quaternary flex items-center justify-center gap-1">
                          <CheckCircle size={12} weight="fill" className="text-green-500/70" />
-                         MP4直连秒播就绪。后台Cloudflare流媒体转码将自适应完成。
+                         MP4 plays instantly; Cloudflare Stream adaptive transcode finishes in the background.
                        </p>
                      </div>
                    )}
-                   
+
+                   {/* Publishing Settings — authorization opt-ins. Frontend-only; DB schema
+                     * (`allow_branch`, `allow_recast`) + backend validation pending. */}
+                   {insertedWorkId && (
+                     <div className="mt-6 mb-6 max-w-lg mx-auto text-left liquid-glass rounded-2xl p-5">
+                       <h4 className="text-[11px] font-semibold text-label-secondary uppercase tracking-wider mb-4">
+                         Publishing Settings
+                       </h4>
+
+                       <label className="flex items-start gap-3 cursor-pointer group">
+                         <input
+                           type="checkbox"
+                           checked={allowBranch}
+                           onChange={(e) => setAllowBranch(e.target.checked)}
+                           className="mt-1 w-4 h-4 cursor-pointer"
+                           style={{ accentColor: 'var(--color-accent)' }}
+                         />
+                         <span className="flex-1">
+                           <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
+                             <TreeStructure size={16} weight="bold" />
+                             Allow Branch
+                           </span>
+                           <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
+                             Let others continue your story in new directions while keeping the style, setting, and characters.
+                           </span>
+                         </span>
+                       </label>
+
+                       <div className="border-t border-background-tertiary my-4" />
+
+                       <label className={`flex items-start gap-3 group ${recastDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
+                         <input
+                           type="checkbox"
+                           checked={allowRecast}
+                           onChange={(e) => setAllowRecast(e.target.checked)}
+                           disabled={recastDisabled}
+                           className="mt-1 w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
+                           style={{ accentColor: 'var(--color-accent)' }}
+                         />
+                         <span className="flex-1">
+                           <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
+                             <UserSwitch size={16} weight="bold" />
+                             Allow Recast
+                           </span>
+                           <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
+                             {recastDisabled
+                               ? "Not available — this work contains others' protected Avatars."
+                               : 'Let others use their own Avatar in place of characters.'}
+                           </span>
+                         </span>
+                       </label>
+
+                       <p className="mt-4 text-[11px] text-label-quaternary">
+                         By publishing, you agree to the{' '}
+                         <a
+                           href="#"
+                           onClick={(e) => e.preventDefault()}
+                           className="inline-flex items-center gap-0.5 text-accent hover:opacity-80"
+                         >
+                           Content License Terms
+                           <ArrowSquareOut size={10} weight="bold" />
+                         </a>
+                         .
+                       </p>
+                     </div>
+                   )}
+
                    <div className="flex flex-wrap justify-center gap-4">
                      <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
-                       开始下一个创作
+                       Start a new creation
                      </button>
                      {insertedWorkId && (
                        <button onClick={handlePublishToFeed} disabled={isPublishing} className="px-6 py-2.5 flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium transition disabled:opacity-50">
-                         {isPublishing ? '发布中...' : '公开到世界广场'} <ArrowRight size={18} />
+                         {isPublishing ? 'Publishing…' : 'Publish to World Feed'} <ArrowRight size={18} />
                        </button>
                      )}
                    </div>

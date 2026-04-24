@@ -217,14 +217,19 @@ export default function SparkMode({
     setIsPlaying(false);
   }, [item?.id]);
 
-  const handleContinue = useCallback(() => {
+  // Branch — cross-author fork. TODO: replace isContinuation with isBranch +
+  // sourceWorkId payload once backend ships /api/branch/create.
+  const handleBranch = useCallback(() => {
     if (!item) return;
-    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-      transcript: `[续集故事] 前情提要：${item.title}。请紧接着前情继续发展下一集的剧情。`, 
+    const by = item.artist ? ` by ${item.artist}` : '';
+    localStorage.setItem('uvera_story_draft', JSON.stringify({
+      transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
       referenceVideoUrl: item.video,
       continuationTitle: item.title,
       isContinuation: true,
-      step: 0
+      isBranch: true,
+      sourceWorkId: item.id,
+      step: 0,
     }));
     window.location.href = '/create';
   }, [item]);
@@ -721,43 +726,59 @@ export default function SparkMode({
           </div>
         )}
 
-        {/* ── End-of-playback CTAs：「重播」(Primary，同 Play/Pause 位置+样式) +
-         *   「然后呢？」(接龙次级按钮，在其下方) ──────────────────────────── */}
-        {endedIds.has(item?.id) && (
-          <div
-            data-spark-passthrough
-            style={{
-              position: 'absolute', inset: 0, zIndex: 3,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              gap: 16,
-            }}
-          >
-            <button
-              onClick={togglePlay}
-              aria-label="Replay"
+        {/* End-of-playback CTAs: Replay (primary) + Branch this story (secondary) + social proof */}
+        {endedIds.has(item?.id) && (() => {
+          const branchCount = item?.branchCount ?? 0;
+          const proof = branchCount > 0
+            ? `${branchCount} branch${branchCount === 1 ? '' : 'es'} so far`
+            : 'Be the first to branch';
+          return (
+            <div
+              data-spark-passthrough
               style={{
-                width: 64, height: 64, borderRadius: '50%',
-                background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: 'none', padding: 0, cursor: 'pointer',
+                position: 'absolute', inset: 0, zIndex: 3,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                gap: 14,
               }}
             >
-              <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
-            </button>
-            <button
-              onClick={handleContinue}
-              style={{
-                height: 36, padding: '0 18px', borderRadius: 18,
-                background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(12px)',
-                color: 'white', fontSize: 14, fontWeight: 600,
-                border: '1px solid rgba(255,255,255,0.28)',
-                cursor: 'pointer',
-              }}
+              <button
+                onClick={togglePlay}
+                aria-label="Replay"
+                style={{
+                  width: 64, height: 64, borderRadius: '50%',
+                  background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  border: 'none', padding: 0, cursor: 'pointer',
+                }}
               >
-              What's next?
-            </button>
-          </div>
-        )}
+                <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
+              </button>
+              <button
+                onClick={handleBranch}
+                style={{
+                  height: 38, padding: '0 18px', borderRadius: 19,
+                  background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(12px)',
+                  color: 'white', fontSize: 14, fontWeight: 600,
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                <TreeStructure size={16} weight="bold" />
+                Branch this story
+              </button>
+              <span
+                style={{
+                  color: 'rgba(255,255,255,0.72)',
+                  fontSize: 12, fontWeight: 500,
+                  textShadow: '0 1px 3px rgba(0,0,0,0.55)',
+                }}
+              >
+                {proof}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* ── Overlay UI ────────────────────────────────────────────────
          *   fullscreen 只隐藏 author/counter/hint，right action column
@@ -992,9 +1013,14 @@ export default function SparkMode({
             </button>
           )}
 
-          {/* 结束态 CTA：重播（Primary，同 Play 按钮位置+样式） + 然后呢？(接龙) */}
-          {endedIds.has(item?.id) && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-10">
+          {/* End-of-playback CTAs: Replay (primary) + Branch this story (secondary) + social proof */}
+          {endedIds.has(item?.id) && (() => {
+            const branchCount = item?.branchCount ?? 0;
+            const proof = branchCount > 0
+              ? `${branchCount} branch${branchCount === 1 ? '' : 'es'} so far`
+              : 'Be the first to branch';
+            return (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10">
               <button
                 onClick={togglePlay}
                 aria-label="Replay"
@@ -1003,18 +1029,29 @@ export default function SparkMode({
                 <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
               </button>
               <button
-                onClick={handleContinue}
-                className="px-5 h-9 rounded-full text-white text-sm font-semibold cursor-pointer"
+                onClick={handleBranch}
+                className="px-5 h-10 rounded-full text-white text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
                 style={{
                   background: 'rgba(255,255,255,0.14)',
                   backdropFilter: 'blur(12px)',
                   border: '1px solid rgba(255,255,255,0.28)',
                 }}
               >
-                What's next?
+                <TreeStructure size={16} weight="bold" />
+                Branch this story
               </button>
+              <span
+                className="text-xs font-medium"
+                style={{
+                  color: 'rgba(255,255,255,0.72)',
+                  textShadow: '0 1px 3px rgba(0,0,0,0.55)',
+                }}
+              >
+                {proof}
+              </span>
             </div>
-          )}
+            );
+          })()}
 
           <button
             onClick={() => canPrev && setIndex((i) => i - 1)}
