@@ -199,10 +199,17 @@ export default function SparkMode({
   }, [item?.id]);
 
   const handleContinue = useCallback(() => {
-    /* TODO: 等费的「接龙」后端 API（以 item.id 为 seed 生成续集片段）。
-     * 目前仅 placeholder，避免按钮空点。接通后替换为实际 navigate / 生成调用。 */
-    console.log('[Spark 接龙] waiting for Fei backend', item?.id);
-  }, [item?.id]);
+    if (!item) return;
+    if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
+      localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+        transcript: item.title + ' 接着...', 
+        finalConceptUrl: item.cover,
+        isContinuation: true,
+        step: 0
+      }));
+      window.location.href = '/story';
+    }
+  }, [item]);
 
   /* ── Navigation helpers ───────────────────────────────────────────────── */
   /* togglePlay：若当前 item 已 ended → 走"重播"路径（清 ended、reset currentTime、play）；

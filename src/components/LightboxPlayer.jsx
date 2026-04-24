@@ -72,6 +72,20 @@ export default function LightboxPlayer({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration,    setDuration]    = useState(0);
   const [volume,      setVolume]      = useState(0.8);
+  const [isVideoEnded, setIsVideoEnded] = useState(false);
+
+  const handleContinue = () => {
+    if (!item) return;
+    if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
+      localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+        transcript: item.title + ' 接着...', 
+        finalConceptUrl: item.cover,
+        isContinuation: true,
+        step: 0
+      }));
+      window.location.href = '/story';
+    }
+  };
 
   /* Bar refs for drag-to-seek / drag-to-volume */
   const progressRef  = useRef(null);
@@ -84,6 +98,7 @@ export default function LightboxPlayer({
     setCoverAR(null);
     setCurrentTime(0);
     setDuration(0);
+    setIsVideoEnded(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
@@ -93,7 +108,10 @@ export default function LightboxPlayer({
     const el = videoRef.current || audioRef.current;
     if (!el) return;
     try {
-      if (isPlaying) { if (typeof el.play === 'function') el.play().catch(() => {}); }
+      if (isPlaying) { 
+        if (isVideoEnded) setIsVideoEnded(false);
+        if (typeof el.play === 'function') el.play().catch(() => {}); 
+      }
       else           { if (typeof el.pause === 'function') el.pause(); }
     } catch(e) {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -231,11 +249,11 @@ export default function LightboxPlayer({
                     streamRef={videoRef}
                     src={cfUid}
                     className={className}
-                    loop
                     controls={false}
                     muted={isMuted}
                     preload="auto"
                     autoplay={isPlaying}
+                    onEnded={() => { setIsVideoEnded(true); setIsPlaying(false); }}
                     onTimeUpdate={() => {
                       if (videoRef.current && typeof videoRef.current.currentTime === 'number') {
                         setCurrentTime(videoRef.current.currentTime);
@@ -252,11 +270,11 @@ export default function LightboxPlayer({
                   <video
                   ref={videoRef}
                   src={item.video}
-                  loop
                   playsInline
                   autoPlay={isPlaying}
                   muted={isMuted}
                   className={className}
+                  onEnded={() => { setIsVideoEnded(true); setIsPlaying(false); }}
                   onLoadedMetadata={(e) => {
                     setVideoAR(`${e.target.videoWidth}/${e.target.videoHeight}`);
                     setDuration(e.target.duration);
@@ -320,6 +338,31 @@ export default function LightboxPlayer({
             className={`rounded-2xl shadow-2xl bg-gradient-to-br ${item.color} flex-shrink-0`}
             style={{ width: isSmallScreen ? '200px' : '280px', height: isSmallScreen ? '200px' : '280px' }}
           />
+        )}
+
+        {/* ── End-of-playback CTA Overlay ── */}
+        {isVideoEnded && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-[30] pointer-events-auto">
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-none" />
+            <button
+              onClick={() => setIsPlaying(true)}
+              aria-label="Replay"
+              className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
+            >
+              <ArrowLeft size={28} weight="bold" className="text-white transform rotate-[180deg]" /> 
+            </button>
+            <button
+              onClick={handleContinue}
+              className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10"
+              style={{
+                background: 'rgba(255,255,255,0.2)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255,255,255,0.3)',
+              }}
+            >
+              然后呢？ (And then?)
+            </button>
+          </div>
         )}
       </div>
 

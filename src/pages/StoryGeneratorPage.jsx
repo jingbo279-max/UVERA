@@ -119,6 +119,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [credits, setCredits] = useState(0);
   const [tier, setTier] = useState('free');
   const [dailyShareCount, setDailyShareCount] = useState(0);
+  const [isVideoEnded, setIsVideoEnded] = useState(false);
 
   // Load Profile on Mount
   useEffect(() => {
@@ -1036,7 +1037,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      <CheckCircle size={32} weight="fill" />
                    </div>
                    <h3 className="text-lg font-bold text-label mb-2">生成完毕！</h3>
-                   <p className="text-sm text-label-secondary mb-6">您的视频已顺利生成，且正在后端同步至全球边缘 CDN 以供永久托管。</p>
+                  <p className="text-sm text-label-secondary mb-6">您的视频已顺利生成，且正在后端同步至全球边缘 CDN 以供永久托管。</p>
                    
                    {previewVideoUrl && (
                      <div className="my-6">
@@ -1045,10 +1046,48 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            src={previewVideoUrl} 
                            controls 
                            autoPlay 
-                           loop 
                            style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
                            className="w-full h-full block"
+                           onEnded={() => setIsVideoEnded(true)}
+                           onPlay={() => setIsVideoEnded(false)}
                          />
+                         {isVideoEnded && (
+                           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
+                             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-none" />
+                             <button
+                               onClick={() => {
+                                 setIsVideoEnded(false);
+                                 const v = document.querySelector('video');
+                                 if(v) { v.currentTime=0; v.play(); }
+                               }}
+                               aria-label="Replay"
+                               className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
+                             >
+                               <ArrowLeft size={28} weight="bold" className="text-white transform rotate-[180deg]" /> 
+                             </button>
+                             <button
+                               onClick={() => {
+                                 if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
+                                   localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+                                     transcript: (currentScript?.title || '未命名故事') + ' 接着...', 
+                                     finalConceptUrl: finalConceptUrl || previewVideoUrl,
+                                     isContinuation: true,
+                                     step: 0
+                                   }));
+                                   window.location.reload();
+                                 }
+                               }}
+                               className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10"
+                               style={{
+                                 background: 'rgba(255,255,255,0.2)',
+                                 backdropFilter: 'blur(12px)',
+                                 border: '1px solid rgba(255,255,255,0.3)',
+                               }}
+                             >
+                               然后呢？ (And then?)
+                             </button>
+                           </div>
+                         )}
                          {tier === 'free' && (
                            <div className="absolute bottom-16 right-4 text-white/80 text-xs font-bold pointer-events-none drop-shadow-md z-10 bg-black/40 px-2 py-1 rounded">
                              create by uvera.ai

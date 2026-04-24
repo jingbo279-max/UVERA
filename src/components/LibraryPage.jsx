@@ -84,6 +84,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [isLoadingWorks, setIsLoadingWorks] = useState(false);
   const [selectedWork, setSelectedWork] = useState(null);
   const [isToggling, setIsToggling] = useState(false);
+  const [isVideoEnded, setIsVideoEnded] = useState(false);
+
+  useEffect(() => {
+    if (selectedWork) setIsVideoEnded(false);
+  }, [selectedWork?.id]);
 
   const handleTogglePublish = async () => {
     if (!selectedWork) return;
@@ -133,14 +138,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleAndThen = () => {
     if (!selectedWork) return;
-    // Store draft with the cover as reference image for the next generation
-    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-      transcript: selectedWork.title + ' 接着...', 
-      finalConceptUrl: selectedWork.cover,
-      isContinuation: true,
-      step: 0
-    }));
-    window.location.href = '/story';
+    if (window.confirm("这个故事还没有完成，你想要继续创作后续故事吗？")) {
+      // Store draft with the cover as reference image for the next generation
+      localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+        transcript: selectedWork.title + ' 接着...', 
+        finalConceptUrl: selectedWork.cover,
+        isContinuation: true,
+        step: 0
+      }));
+      window.location.href = '/story';
+    }
   };
 
   useEffect(() => {
@@ -362,14 +369,45 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="relative w-full max-w-4xl bg-background border border-background-secondary rounded-3xl shadow-2xl overflow-hidden animate-fade-in flex flex-col md:flex-row">
             
             {/* Left: Video Player */}
-            <div className="w-full md:w-2/3 bg-black flex items-center justify-center">
+            <div className="w-full md:w-2/3 bg-black flex items-center justify-center relative group">
               <video 
                 src={selectedWork.video} 
                 controls 
                 autoPlay 
-                loop 
                 className="w-full h-full object-contain max-h-[60vh] md:max-h-[80vh]"
+                onEnded={() => setIsVideoEnded(true)}
+                onPlay={() => setIsVideoEnded(false)}
               />
+              
+              {/* Overlay */}
+              {isVideoEnded && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
+                  <div className="absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-none" />
+                  <button
+                    onClick={() => {
+                      setIsVideoEnded(false);
+                      const v = document.querySelector('video');
+                      if(v) { v.currentTime=0; v.play(); }
+                    }}
+                    aria-label="Replay"
+                    className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
+                  >
+                    <ShareNetwork size={28} weight="bold" className="text-white hidden" />
+                    <svg width="28" height="28" viewBox="0 0 256 256" fill="white" xmlns="http://www.w3.org/2000/svg"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16h24.42l-21.78-21.77a72,72,0,1,0-1.12,102.94,8,8,0,1,1,11.32,11.32A88,88,0,1,1,220,77.65L240,97.66V56a8,8,0,0,1,16,0Z"></path></svg>
+                  </button>
+                  <button
+                    onClick={handleAndThen}
+                    className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10"
+                    style={{
+                      background: 'rgba(255,255,255,0.2)',
+                      backdropFilter: 'blur(12px)',
+                      border: '1px solid rgba(255,255,255,0.3)',
+                    }}
+                  >
+                    然后呢？ (And then?)
+                  </button>
+                </div>
+              )}
             </div>
             
             {/* Right: Details & Actions */}
