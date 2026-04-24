@@ -10,7 +10,7 @@ import { supabase, handleShareCredits } from '../api/supabaseClient';
  * Four inner tabs per spec (left → right):
  *   数字人 (Avatars)  — user's Digital Avatars (initial quota = 3)
  *   作品    (Works)   — works the user authored / produced
- *   出镜    (Appearances) — works where user's Avatar appears in others' videos
+ *   出镜    (Recasts) — works where the user replaces a character in others' videos with their own Avatar
  *   草稿    (Drafts)  — in-progress Create sessions
  *
  * First-pass skeleton: each tab renders an "即将推出" placeholder.
@@ -19,7 +19,7 @@ import { supabase, handleShareCredits } from '../api/supabaseClient';
 const TABS = [
   { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
-  { value: 'appearances', label: 'Appearances', icon: VideoCamera  },
+  { value: 'recasts', label: 'Recasts', icon: VideoCamera  },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
 
@@ -33,7 +33,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
 
   useEffect(() => {
-    if (tab !== 'avatars' && tab !== 'appearances') return;
+    if (tab !== 'avatars' && tab !== 'recasts') return;
     
     async function fetchAvatars() {
       setIsLoadingAvatars(true);
@@ -61,7 +61,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     return parsedFeatures.createdVia !== 'generated_concept';
   });
 
-  const generatedAppearances = avatars.filter(char => {
+  const generatedRecasts = avatars.filter(char => {
     let parsedFeatures = {};
     try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
     return parsedFeatures.createdVia === 'generated_concept';
@@ -206,7 +206,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         <div className="mb-6">
           <h1 className="text-3xl font-semibold text-label">Library</h1>
           <p className="text-sm text-label-secondary mt-1">
-            Manage your Avatars, Works, Appearances, and Drafts.
+            Manage your Avatars, Works, Recasts, and Drafts.
           </p>
         </div>
 
@@ -326,31 +326,31 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             )}
           </div>
-        ) : tab === 'appearances' ? (
+        ) : tab === 'recasts' ? (
           <div className="animate-fade-in">
             {isLoadingAvatars ? (
               <div className="min-h-[50vh] flex justify-center items-center">
                 <CircleNotch size={32} className="animate-spin text-accent" />
               </div>
-            ) : generatedAppearances.length === 0 ? (
+            ) : generatedRecasts.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
                   <VideoCamera size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">尚无出镜形象 (Generated Appearances)</p>
+                <p className="text-xl font-medium text-label mb-2">尚无出镜作品 (No Recasts yet)</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  您还没有使用 AI 引擎生成过角色设定图。
+                  Recasts — works where you replace a character with your Avatar.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {generatedAppearances.map(char => {
+                {generatedRecasts.map(char => {
                   let parsedFeatures = {};
                   try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
                   
                   return (
                     <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-purple-500/30 bg-purple-900/10 shadow-sm hover:shadow-md transition-all">
-                      <img src={char.photo_url} alt="Appearance" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <img src={char.photo_url} alt="Recast" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
                         <div className="flex justify-between items-start">
                           <span className="px-2 py-1 bg-purple-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">

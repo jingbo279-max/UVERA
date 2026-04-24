@@ -643,7 +643,7 @@ export default function MasonryGrid({
     : baseGridItems;
 
   return (
-    <section className={`${isSmallScreen ? 'px-4 pt-6 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
+    <section className={`${isSmallScreen ? 'px-4 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
 
       {/* Hero card — 全宽 16:9 pinned banner（若存在） */}
       {heroItem && (
@@ -833,40 +833,50 @@ export default function MasonryGrid({
                   </span>
                 </div>
 
-                {/* Like + Save buttons — top-right */}
-                <div className="absolute top-2 right-2 flex flex-col gap-1">
+                {/* Like + Save buttons — top-right
+                 * 2026-04-25：与 SparkMode immersive 对齐 — 无容器，icon 在上、count 在下。
+                 * text-shadow/drop-shadow 保障在浅色缩略图上也有对比。 */}
+                <div className="absolute top-2 right-2 flex flex-col gap-2">
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
-                    className="flex items-center gap-1.5 p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/like"
+                    className="flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer group/like"
+                    style={{ width: 36, padding: '2px 4px' }}
                   >
                     <Heart
-                      size={16}
+                      size={18}
                       weight={likedItems.has(item.id) ? 'fill' : 'regular'}
                       className={`transition-transform flex-shrink-0 ${
                         likedItems.has(item.id)
                           ? 'text-red-500 animate-heartbeat'
                           : 'text-white group-hover/like:scale-110'
                       }`}
+                      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.55))' }}
                     />
                     {item.likesCount > 0 && (
-                      <span className="text-[11px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.likesCount)}</span>
+                      <span className="text-[10px] leading-none font-medium text-white tabular-nums" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.6)' }}>
+                        {formatCompactNumber(item.likesCount)}
+                      </span>
                     )}
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleSave?.(item.id); }}
-                    className="flex items-center gap-1.5 p-2 rounded-full glass-chip hover:bg-black/30 transition-all duration-300 group/save"
+                    className="flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer group/save"
+                    style={{ width: 36, padding: '2px 4px' }}
                   >
                     <BookmarkSimple
-                      size={16}
+                      size={18}
                       weight={savedItems?.has(item.id) ? 'fill' : 'regular'}
                       className={`transition-transform flex-shrink-0 ${
                         savedItems?.has(item.id)
                           ? 'text-amber-400'
                           : 'text-white group-hover/save:scale-110'
                       }`}
+                      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.55))' }}
                     />
                     {item.savesCount > 0 && (
-                      <span className="text-[11px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.savesCount)}</span>
+                      <span className="text-[10px] leading-none font-medium text-white tabular-nums" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.6)' }}>
+                        {formatCompactNumber(item.savesCount)}
+                      </span>
                     )}
                   </button>
                 </div>

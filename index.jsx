@@ -817,7 +817,7 @@ function IndexPage() {
                   /* NavigationBar 是 floating 定位，discover 顶部 section 需要自己清净空。
                    * 老 ExploreHero 时代这个净空在 ExploreHero 内部（80/96px）；
                    * Hero 下沉到 MasonryGrid 后，净空上移到这一层，值保持不变。 */
-                  paddingTop: isSmallScreen ? '80px' : '96px',
+                  paddingTop: isSmallScreen ? '52px' : '96px',
                 } : undefined}
               >
                 {/* Discover top-level Tab (关注/发现/火花) — IA-v2 §4.1

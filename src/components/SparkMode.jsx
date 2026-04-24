@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
-  DotsThreeVertical, Scissors, FilmStrip, SpeakerHigh, SpeakerSlash,
+  DotsThreeVertical, FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
+  UserSwitch,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -877,6 +878,10 @@ export default function SparkMode({
                 label="Share"
               />
               <MobileActionBtn
+                icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
+                label="Recast"
+              />
+              <MobileActionBtn
                 icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
                 label="More"
               />
@@ -1097,7 +1102,7 @@ export default function SparkMode({
 
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
-              <Scissors size={18} weight="bold" /> Cast Me
+              <UserSwitch size={18} weight="bold" /> Recast
             </button>
             <button className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer">
               <FilmStrip size={18} weight="bold" /> Remix
