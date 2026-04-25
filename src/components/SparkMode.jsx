@@ -176,11 +176,49 @@ export default function SparkMode({
     try { ref.playbackRate = playbackRate; } catch { /* CF Stream 偶发 */ }
   }, [playbackRate, isSmallScreen, item?.id]);
 
-  /* ── Reset video time / duration on item change ────────────────────────── */
+  /* ── Reset video time / duration / playback rate on item change ────────── */
   useEffect(() => {
     setCurrentTime(0);
     setDuration(0);
+    setPlaybackRate(1); // 倍速不跨 item 持久（Leon 2026-04-25）
   }, [item?.id]);
+
+  /* ── Scrubbing (drag progress bar to seek) ─────────────────────────────── */
+  const progressBarRef = useRef(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const computeScrubFraction = useCallback((clientX) => {
+    const el = progressBarRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+    return rect.width > 0 ? x / rect.width : 0;
+  }, []);
+  const seekToFraction = useCallback((fraction) => {
+    if (!duration || !isFinite(duration)) return;
+    const newTime = Math.max(0, Math.min(duration, duration * fraction));
+    const ref = isSmallScreen ? mobileVideoRef.current : videoRef.current;
+    if (ref) {
+      try { ref.currentTime = newTime; } catch { /* CF Stream 偶发 */ }
+    }
+    setCurrentTime(newTime);
+  }, [duration, isSmallScreen]);
+  const handleScrubStart = useCallback((e) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setIsScrubbing(true);
+    seekToFraction(computeScrubFraction(e.clientX));
+  }, [computeScrubFraction, seekToFraction]);
+  const handleScrubMove = useCallback((e) => {
+    if (!isScrubbing) return;
+    e.stopPropagation();
+    seekToFraction(computeScrubFraction(e.clientX));
+  }, [isScrubbing, computeScrubFraction, seekToFraction]);
+  const handleScrubEnd = useCallback((e) => {
+    if (!isScrubbing) return;
+    e.stopPropagation();
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    setIsScrubbing(false);
+  }, [isScrubbing]);
 
   /* currentTime=0 和 play/pause 拆两个 effect：
    *  - item.id 变时 reset 到开头（换视频）
@@ -1026,18 +1064,49 @@ export default function SparkMode({
                 {item.title}
               </p>
 
-              {/* Progress bar (visual only — scrubbing 后续 phase) */}
-              <div style={{
-                position: 'relative',
-                height: 3, marginBottom: 6,
-                background: 'rgba(255,255,255,0.25)', borderRadius: 2,
-              }}>
+              {/* Progress bar (drag to seek) — 16px hit area for touch comfort */}
+              <div
+                ref={progressBarRef}
+                onPointerDown={handleScrubStart}
+                onPointerMove={handleScrubMove}
+                onPointerUp={handleScrubEnd}
+                onPointerCancel={handleScrubEnd}
+                style={{
+                  position: 'relative',
+                  height: 16, marginBottom: 4,
+                  cursor: 'pointer',
+                  touchAction: 'none', // 抑制原生滚动手势抢 pointer
+                }}
+              >
                 <div style={{
-                  height: '100%',
-                  width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
-                  background: 'rgba(255,255,255,0.95)', borderRadius: 2,
-                  transition: 'width 0.2s linear',
-                }} />
+                  position: 'absolute', top: '50%', left: 0, right: 0,
+                  height: isScrubbing ? 5 : 3,
+                  transform: 'translateY(-50%)',
+                  background: 'rgba(255,255,255,0.25)',
+                  borderRadius: 3,
+                  transition: 'height 0.12s ease-out',
+                }}>
+                  <div style={{
+                    height: '100%',
+                    width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
+                    background: 'rgba(255,255,255,0.95)',
+                    borderRadius: 3,
+                    transition: isScrubbing ? 'none' : 'width 0.2s linear',
+                  }} />
+                </div>
+                {/* Scrub thumb */}
+                {duration > 0 && (
+                  <div style={{
+                    position: 'absolute', top: '50%',
+                    left: `${Math.min(100, (currentTime / duration) * 100)}%`,
+                    transform: `translate(-50%, -50%) scale(${isScrubbing ? 1 : 0})`,
+                    width: 14, height: 14, borderRadius: '50%',
+                    background: 'white',
+                    pointerEvents: 'none',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+                    transition: 'transform 0.12s ease-out',
+                  }} />
+                )}
               </div>
 
               <div style={{
