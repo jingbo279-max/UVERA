@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
@@ -22,6 +22,63 @@ const TABS = [
   { value: 'recasts', label: 'Recasts', icon: VideoCamera  },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
+
+const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
+  const children = node.children.map(cid => allNodes.find(n => n.id === cid)).filter(Boolean);
+  
+  return (
+    <div className="flex flex-col items-center">
+      <div 
+        className="w-40 sm:w-48 bg-background-secondary rounded-xl overflow-hidden border border-background-tertiary shadow-sm cursor-pointer hover:border-accent hover:shadow-accent/20 hover:shadow-lg transition-all group relative z-10"
+        onClick={() => onPlay(node)}
+      >
+        <div className="aspect-video relative bg-black">
+          <img src={node.cover || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg"} alt={node.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-100" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center backdrop-blur-md">
+              <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"></path></svg>
+            </div>
+          </div>
+          <div className="absolute bottom-2 left-2 flex gap-1">
+            {node.tags && node.tags.map(t => (
+              <span key={t} className="px-1.5 py-0.5 bg-black/60 backdrop-blur-sm text-[8px] font-medium text-white rounded uppercase tracking-wider">{t}</span>
+            ))}
+          </div>
+        </div>
+        <div className="p-3">
+          <p className="text-xs text-label font-medium line-clamp-2 text-center">{node.title}</p>
+        </div>
+      </div>
+      
+      {children.length > 0 && (
+        <div className="flex justify-center relative pt-8">
+          <div className="absolute top-0 left-1/2 w-px h-8 bg-white/20 -translate-x-1/2"></div>
+          
+          {children.map((child, index) => {
+            const isFirst = index === 0;
+            const isLast = index === children.length - 1;
+            const isOnly = children.length === 1;
+            return (
+              <div key={child.id} className="relative px-2 sm:px-4 flex flex-col items-center">
+                {!isOnly && (
+                  <>
+                    {!isFirst && <div className="absolute top-0 left-0 right-1/2 h-px bg-white/20"></div>}
+                    {!isLast && <div className="absolute top-0 left-1/2 right-0 h-px bg-white/20"></div>}
+                  </>
+                )}
+                <div className="absolute top-0 left-1/2 w-px h-8 bg-white/20 -translate-x-1/2"></div>
+                <div className="pt-8">
+                  <SeriesTreeNode node={child} allNodes={allNodes} onPlay={onPlay} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [tab, setTab] = useState('avatars');
@@ -83,6 +140,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [works, setWorks] = useState([]);
   const [isLoadingWorks, setIsLoadingWorks] = useState(false);
   const [selectedWork, setSelectedWork] = useState(null);
+  const [selectedSeries, setSelectedSeries] = useState(null);
   const [isToggling, setIsToggling] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
 
@@ -191,7 +249,24 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           .order('createdAt', { ascending: false });
           
         if (error) throw error;
-        setWorks(data || []);
+        if (error) throw error;
+
+        const mockSeries = {
+          id: 'mock-series-1',
+          type: 'series',
+          title: '末日微观世界 (剧集)',
+          cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg',
+          published: false,
+          nodes: [
+            { id: 'n1', title: '微观世界最深处的闪烁', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n2', 'n3'] },
+            { id: 'n2', title: '细胞裂变', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n4'] },
+            { id: 'n3', title: '病毒的觉醒', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
+            { id: 'n4', title: '末日狂奔', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
+          ],
+          rootId: 'n1'
+        };
+
+        setWorks([mockSeries, ...(data || [])]);
       } catch (err) {
         console.error('Error fetching works:', err);
       } finally {
@@ -302,12 +377,17 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {works.map((work) => (
-                  <div key={work.id} onClick={() => setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
+                  <div key={work.id} onClick={() => work.type === 'series' ? setSelectedSeries(work) : setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
                     {/* Preview video or cover */}
-                    <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100" />
                     
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
                       <div className="flex justify-end">
+                        {work.type === 'series' && (
+                          <span className="px-2 py-1 bg-accent/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1 absolute top-4 left-4 shadow-lg border border-accent/20">
+                            <TreeStructure size={14} weight="bold" /> 剧集集合
+                          </span>
+                        )}
                         {work.published ? (
                           <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
                             已公开到广场
@@ -435,7 +515,42 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         )}
       </div>
 
-      {/* ── WORK MODAL ── */}
+        {/* Series Overlay */}
+        {selectedSeries && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setSelectedSeries(null)} />
+            <div className="relative w-full max-w-6xl h-[85vh] bg-background border border-background-secondary rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-fade-in">
+              <div className="flex justify-between items-center p-6 border-b border-background-secondary bg-background/80 backdrop-blur z-10 relative">
+                <div>
+                  <h2 className="text-2xl font-bold text-label flex items-center gap-2">
+                    <TreeStructure size={24} className="text-accent" />
+                    {selectedSeries.title}
+                  </h2>
+                  <p className="text-sm text-label-secondary mt-1">此剧集下的所有衍生视频分支关系</p>
+                </div>
+                <button onClick={() => setSelectedSeries(null)} className="w-10 h-10 rounded-full hover:bg-background-secondary flex items-center justify-center text-label-secondary transition-colors">
+                  <X size={24} />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-auto p-12 bg-[#0A0A0A] flex justify-center items-start min-h-0 relative">
+                <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(255,255,255,0.15) 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
+                <div className="inline-block relative z-10 pt-4 pb-20">
+                  <SeriesTreeNode 
+                    node={selectedSeries.nodes.find(n => n.id === selectedSeries.rootId)} 
+                    allNodes={selectedSeries.nodes} 
+                    onPlay={(node) => {
+                       // Do not close series, just open player OVER the series!
+                       setSelectedWork({ ...node, title: node.title, video: node.video });
+                    }} 
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+      {/* Video Overlay (shows on top of everything including series) */}
       {selectedWork && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
           <div className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
