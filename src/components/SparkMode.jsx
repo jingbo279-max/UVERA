@@ -3,7 +3,7 @@ import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   DotsThreeVertical, FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
-  UserSwitch, TreeStructure,
+  UserSwitch, TreeStructure, DeviceRotate,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -48,9 +48,10 @@ export default function SparkMode({
   isMuted,
   setIsMuted,
   onBack,
-  onFullscreenChange,  // (bool) => void — mobile fullscreen toggle
-  onAuthorProfile,     // (item) => void — left-swipe navigate to author
-  initialItemId,       // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
+  onFullscreenChange,    // (bool) => void — fullscreen toggle (mobile only)
+  onChromeVisibleChange, // (bool) => void — derived: !isFullscreen || !isPlaying；驱动 Header / BottomTabBar
+  onAuthorProfile,       // (item) => void — left-swipe navigate to author
+  initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
    * 2026-04-25: 含视频或封面的任意条目均入 immerse feed；纯图片条目显示 cover 静态
@@ -67,6 +68,27 @@ export default function SparkMode({
   const [isPlaying,   setIsPlaying]   = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  /* ── Video chrome state (fullscreen-paused control panel) ────────────────
+   * 设计：fullscreen + playing → 全部 chrome 隐藏（沉浸态）；fullscreen + paused
+   * → Header / Sound+Full / 底部视频控件（标题 / 进度条 / 时长 / 倍速 / 横屏提示）
+   * 全部出现。tap 视频切 isPlaying，自动驱动整套 chrome 显隐。 */
+  const [currentTime,  setCurrentTime]  = useState(0);
+  const [duration,     setDuration]     = useState(0);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.5];
+  const cyclePlaybackRate = useCallback(() => {
+    setPlaybackRate((rate) => {
+      const idx = PLAYBACK_RATES.indexOf(rate);
+      return PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
+    });
+  }, []);
+  const formatVideoTime = (s) => {
+    if (!s || !isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60).toString().padStart(2, '0');
+    return `${m}:${sec}`;
+  };
 
   /* initialIndexRef：记录进入 immerse 态的起点 index。
    * 用户从瀑布流点某条进来 → 该条为起点；沿用户决策"以该条为 index 0 继续下刷"，
@@ -139,6 +161,26 @@ export default function SparkMode({
   /* ── Fullscreen notify ────────────────────────────────────────────────── */
   useEffect(() => { onFullscreenChange?.(isFullscreen); }, [isFullscreen, onFullscreenChange]);
   useEffect(() => () => { onFullscreenChange?.(false); }, []); // eslint-disable-line
+
+  /* ── Chrome visibility derivation + propagate ────────────────────────────
+   * chromeVisible = 任何"非沉浸播放"态。fullscreen 才参与判定；非 fullscreen
+   * 永远 true（原生 chrome 始终可见）。父层（index.jsx）据此切 Header/BottomTabBar。 */
+  const chromeVisible = !isFullscreen || !isPlaying;
+  useEffect(() => { onChromeVisibleChange?.(chromeVisible); }, [chromeVisible, onChromeVisibleChange]);
+  useEffect(() => () => { onChromeVisibleChange?.(true); }, []); // eslint-disable-line
+
+  /* ── Apply playback rate to active video on rate / item change ─────────── */
+  useEffect(() => {
+    const ref = isSmallScreen ? mobileVideoRef.current : videoRef.current;
+    if (!ref) return;
+    try { ref.playbackRate = playbackRate; } catch { /* CF Stream 偶发 */ }
+  }, [playbackRate, isSmallScreen, item?.id]);
+
+  /* ── Reset video time / duration on item change ────────────────────────── */
+  useEffect(() => {
+    setCurrentTime(0);
+    setDuration(0);
+  }, [item?.id]);
 
   /* currentTime=0 和 play/pause 拆两个 effect：
    *  - item.id 变时 reset 到开头（换视频）
@@ -683,7 +725,12 @@ export default function SparkMode({
                           preload="auto"
                           autoplay={isActive && isPlaying}
                           onEnded={isActive ? handleEnded : undefined}
-                          onTimeUpdate={isActive ? ((t) => positionMap.current.set(slotItem.id, t)) : undefined}
+                          onTimeUpdate={isActive ? ((t) => {
+                            positionMap.current.set(slotItem.id, t);
+                            setCurrentTime(t);
+                            const d = mobileVideoRef.current?.duration;
+                            if (d && isFinite(d)) setDuration((prev) => prev === d ? prev : d);
+                          }) : undefined}
                           muted={isActive ? isMuted : true}
                           className="spark-stream-fill"
                         />
@@ -699,7 +746,15 @@ export default function SparkMode({
                       playsInline
                       autoPlay={isActive && isPlaying}
                       onEnded={isActive ? handleEnded : undefined}
-                      onTimeUpdate={isActive ? ((e) => positionMap.current.set(slotItem.id, e.currentTarget.currentTime)) : undefined}
+                      onLoadedMetadata={isActive ? ((e) => {
+                        const d = e.currentTarget.duration;
+                        if (d && isFinite(d)) setDuration(d);
+                      }) : undefined}
+                      onTimeUpdate={isActive ? ((e) => {
+                        const t = e.currentTarget.currentTime;
+                        positionMap.current.set(slotItem.id, t);
+                        setCurrentTime(t);
+                      }) : undefined}
                       muted={isActive ? isMuted : true}
                       preload="auto"
                       style={{ ...boxStyle, objectFit: 'cover' }}
@@ -793,13 +848,18 @@ export default function SparkMode({
         })()}
 
         {/* ── Overlay UI ────────────────────────────────────────────────
-         *   fullscreen 只隐藏 author/counter/hint，right action column
-         *   双簇结构：
-         *     - 上簇 social actions (Heart / Save / Share / Recast / More)
-         *       fullscreen 下 visibility:hidden 保住列宽
-         *     - 下簇 media chrome (Sound + Full) 常驻可见，包括 fullscreen
-         *       用户在沉浸态仍可 mute / 退全屏（属同一功能组）
-         *   Full/Exit 切图标 + label + handler 共用同一 slot。 */}
+         *   状态机（mobile fullscreen 行为 — 2026-04-25 设计）:
+         *     非 fullscreen          → 全部 chrome 可见
+         *     fullscreen + playing   → 全部 chrome 隐藏（沉浸态）
+         *     fullscreen + paused    → Header / Sound+Full / 视频控件 panel 显示
+         *
+         *   chromeVisible = !isFullscreen || !isPlaying（驱动 Sound+Full 簇）
+         *   Header / BottomTabBar 通过 onChromeVisibleChange 上报 index.jsx 切显隐
+         *
+         *   right action column 双簇：
+         *     - 上簇 social actions — fullscreen 下 visibility:hidden（保列宽）
+         *     - 下簇 media chrome (Sound + Full) — 跟随 chromeVisible 切显隐
+         *   底部 video controls panel — fullscreen + paused 才出现 */}
         <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
           {!isFullscreen && (
             <>
@@ -914,27 +974,130 @@ export default function SparkMode({
                 label="More"
               />
             </div>
-            {/* Media chrome cluster (Sound + Full) — 同组，始终可见
-             * 即使在 fullscreen 也保留：用户可能想 mute / 退出全屏 */}
-            <MobileActionBtn
-              onClick={() => setIsMuted?.(!isMuted)}
-              icon={
-                isMuted
-                  ? <SpeakerSlash size={26} weight="fill" style={{ color: 'white' }} />
-                  : <SpeakerHigh  size={26} weight="fill" style={{ color: 'white' }} />
-              }
-              label={isMuted ? 'Muted' : 'Sound'}
-            />
-            <MobileActionBtn
-              onClick={() => setIsFullscreen((v) => !v)}
-              icon={
-                isFullscreen
-                  ? <CornersIn  size={22} weight="bold" style={{ color: 'white' }} />
-                  : <CornersOut size={22} weight="bold" style={{ color: 'white' }} />
-              }
-              label={isFullscreen ? 'Exit' : 'Full'}
-            />
+            {/* Media chrome cluster (Sound + Full) — fullscreen + playing 时隐藏（同
+             * 沉浸态规则）；fullscreen + paused / 非 fullscreen 时可见。 */}
+            <div style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
+              visibility: chromeVisible ? 'visible' : 'hidden',
+            }}>
+              <MobileActionBtn
+                onClick={() => setIsMuted?.(!isMuted)}
+                icon={
+                  isMuted
+                    ? <SpeakerSlash size={26} weight="fill" style={{ color: 'white' }} />
+                    : <SpeakerHigh  size={26} weight="fill" style={{ color: 'white' }} />
+                }
+                label={isMuted ? 'Muted' : 'Sound'}
+              />
+              <MobileActionBtn
+                onClick={() => setIsFullscreen((v) => !v)}
+                icon={
+                  isFullscreen
+                    ? <CornersIn  size={22} weight="bold" style={{ color: 'white' }} />
+                    : <CornersOut size={22} weight="bold" style={{ color: 'white' }} />
+                }
+                label={isFullscreen ? 'Exit' : 'Full'}
+              />
+            </div>
           </div>
+
+          {/* ─ Fullscreen + paused video controls panel ─────────────────────
+           * 仅 fullscreen + 暂停时出现：title + progress bar + time / duration
+           * + 倍速 + 横屏模式 hint（非 9:16 视频）。data-spark-passthrough 让
+           * touchEnd 不把 panel 内 tap 误判为 togglePlay 把视频又播起来。 */}
+          {isFullscreen && !isPlaying && item && (
+            <div
+              data-spark-passthrough
+              style={{
+                position: 'absolute',
+                bottom: 0, left: 0, right: 80,
+                paddingLeft: 16, paddingRight: 8,
+                paddingBottom: BOTTOM_PAD,
+                paddingTop: 32,
+                pointerEvents: 'auto',
+                background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.4) 60%, transparent 100%)',
+              }}
+            >
+              <p style={{
+                color: 'white', fontSize: 15, fontWeight: 600,
+                marginBottom: 12, lineHeight: 1.35,
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>
+                {item.title}
+              </p>
+
+              {/* Progress bar (visual only — scrubbing 后续 phase) */}
+              <div style={{
+                position: 'relative',
+                height: 3, marginBottom: 6,
+                background: 'rgba(255,255,255,0.25)', borderRadius: 2,
+              }}>
+                <div style={{
+                  height: '100%',
+                  width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
+                  background: 'rgba(255,255,255,0.95)', borderRadius: 2,
+                  transition: 'width 0.2s linear',
+                }} />
+              </div>
+
+              <div style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                marginTop: 10,
+              }}>
+                <span style={{
+                  color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: 500,
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  {formatVideoTime(currentTime)} / {formatVideoTime(duration)}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <button
+                    onClick={cyclePlaybackRate}
+                    style={{
+                      height: 28, padding: '0 12px', borderRadius: 14,
+                      background: 'rgba(255,255,255,0.16)',
+                      border: '1px solid rgba(255,255,255,0.30)',
+                      color: 'white', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                    aria-label={`Playback speed ${playbackRate}x`}
+                  >
+                    {playbackRate}x
+                  </button>
+                  {(() => {
+                    const ar = item.aspectRatio || '9/16';
+                    const [w, h] = ar.split('/').map(Number);
+                    if (!(w > h)) return null;
+                    return (
+                      <button
+                        onClick={async () => {
+                          // 尝试 browser fullscreen + orientation lock。iOS Safari
+                          // 不支持，静默失败 — icon 仍作为视觉提示让用户手动横屏。
+                          try {
+                            const el = document.documentElement;
+                            if (el.requestFullscreen) await el.requestFullscreen();
+                            if (screen.orientation?.lock) {
+                              await screen.orientation.lock('landscape').catch(() => {});
+                            }
+                          } catch { /* graceful */ }
+                        }}
+                        style={{
+                          width: 28, height: 28, borderRadius: '50%',
+                          background: 'rgba(255,255,255,0.16)',
+                          border: '1px solid rgba(255,255,255,0.30)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                        aria-label="Rotate to landscape"
+                      >
+                        <DeviceRotate size={16} weight="bold" style={{ color: 'white' }} />
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
