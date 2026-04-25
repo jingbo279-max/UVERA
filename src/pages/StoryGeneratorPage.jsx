@@ -15,6 +15,42 @@ const VIDEO_TYPES = [
   { id: 'short-drama', name: 'Short Drama (短剧)' },
 ];
 
+const getCaretCoordinates = (element, position) => {
+  const div = document.createElement('div');
+  const style = div.style;
+  const computed = window.getComputedStyle(element);
+
+  style.whiteSpace = 'pre-wrap';
+  style.wordWrap = 'break-word';
+  style.position = 'absolute';
+  style.visibility = 'hidden';
+
+  const properties = [
+    'direction', 'boxSizing', 'width', 'height', 'overflowX', 'overflowY',
+    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+    'borderStyle', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+    'fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'fontSizeAdjust',
+    'lineHeight', 'fontFamily', 'textAlign', 'textTransform', 'textIndent',
+    'textDecoration', 'letterSpacing', 'wordSpacing', 'tabSize', 'MozTabSize'
+  ];
+
+  properties.forEach(prop => { style[prop] = computed[prop]; });
+
+  div.textContent = element.value.substring(0, position);
+  const span = document.createElement('span');
+  span.textContent = element.value.substring(position) || '.';
+  div.appendChild(span);
+  document.body.appendChild(div);
+
+  const coordinates = {
+    top: span.offsetTop + parseInt(computed['borderTopWidth']),
+    left: span.offsetLeft + parseInt(computed['borderLeftWidth']),
+    height: parseInt(computed['lineHeight']) || 20
+  };
+  document.body.removeChild(div);
+  return coordinates;
+};
+
 /* ── MOCK SCRIPT RESPONSE ── */
 const MOCK_SCRIPT = {
   summary: "A solitary hacker in a neon-drenched metropolis uncovers a digital conspiracy that threatens the world.",
@@ -863,7 +899,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   onChange={(e) => {
                     const val = e.target.value;
                     setFreePrompt(val);
-                    if (val.match(/@$/)) {
+                    const cursor = e.target.selectionStart;
+                    const textBeforeCursor = val.slice(0, cursor);
+                    if (textBeforeCursor.endsWith('@')) {
+                      const pos = getCaretCoordinates(e.target, cursor);
+                      setAssetPickerPos({ top: pos.top, left: pos.left });
                       setShowAssetPicker(true);
                     } else {
                       setShowAssetPicker(false);
@@ -873,15 +913,31 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
                 {showAssetPicker && freeAssets.length > 0 && (
-                  <div className="absolute top-full mt-1 left-0 bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 flex flex-col gap-1 min-w-[200px]">
+                  <div 
+                    className="absolute bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 flex flex-col gap-1 min-w-[200px]"
+                    style={{ 
+                      top: `${assetPickerPos.top}px`, 
+                      left: `${assetPickerPos.left}px`, 
+                      transform: 'translateY(calc(-100% - 10px))' 
+                    }}
+                  >
                     <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1">选择要引用的素材</div>
                     {freeAssets.map(asset => (
                       <button 
                         key={asset.id} 
                         onClick={() => {
-                          setFreePrompt(prev => prev + asset.name + ' ');
+                          // Replace the @ with @asset.name
+                          setFreePrompt(prev => {
+                            const cursor = textareaRef.current?.selectionStart || prev.length;
+                            const textBefore = prev.slice(0, cursor);
+                            const textAfter = prev.slice(cursor);
+                            if (textBefore.endsWith('@')) {
+                              return textBefore + asset.name + ' ' + textAfter;
+                            }
+                            return prev + asset.name + ' ';
+                          });
                           setShowAssetPicker(false);
-                          textareaRef.current?.focus();
+                          setTimeout(() => textareaRef.current?.focus(), 0);
                         }}
                         className="flex items-center gap-2 hover:bg-background-secondary p-1.5 rounded-lg text-left"
                       >
