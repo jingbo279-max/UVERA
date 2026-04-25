@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
-import { UserCircle, Wallet, GearSix, SignOut, GridFour, Heart } from '@phosphor-icons/react';
+import { UserCircle, Wallet, GearSix, SignOut, GridFour, Heart, UserSwitch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
 import { formatCompactNumber } from '../utils/formatNumber';
 
