@@ -31,6 +31,7 @@ export default function MobileProfilePage({
   const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked'
   const [stats, setStats] = useState({ following: 0, followers: 0, likes: 0 });
   const [userWorks, setUserWorks] = useState([]);
+  const [userRecasts, setUserRecasts] = useState([]);
 
   /* Load user info and stats */
   useEffect(() => {
@@ -54,6 +55,8 @@ export default function MobileProfilePage({
             
           if (worksData) {
             fetchedWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
+            const fetchedRecasts = worksData.filter(w => (w.tags || []).includes('#Recast'));
+            setUserRecasts(fetchedRecasts);
             totalLikes = worksData.reduce((sum, work) => sum + (work.likes_count || 0), 0);
           }
         } catch (err) {
@@ -71,7 +74,7 @@ export default function MobileProfilePage({
     return allItems.filter(item => likedItems?.has(item.id));
   }, [allItems, likedItems]);
 
-  const activeItems = profileTab === 'works' ? userWorks : likedMediaItems;
+  const activeItems = profileTab === 'works' ? userWorks : profileTab === 'liked' ? likedMediaItems : userRecasts;
 
   const handleLogout = async () => {
     try {
@@ -166,6 +169,17 @@ export default function MobileProfilePage({
             Works
           </button>
           <button 
+            onClick={() => setProfileTab('recasts')}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
+              profileTab === 'recasts' 
+                ? 'border-accent text-label' 
+                : 'border-transparent text-label-secondary hover:text-label-tertiary'
+            }`}
+          >
+            <UserSwitch size={18} weight={profileTab === 'recasts' ? 'fill' : 'regular'} />
+            Recasts
+          </button>
+          <button 
             onClick={() => setProfileTab('liked')}
             className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
               profileTab === 'liked' 
@@ -184,10 +198,10 @@ export default function MobileProfilePage({
         {activeItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-center px-4">
             <p className="text-label text-base font-medium mb-1">
-              {profileTab === 'works' ? 'No works yet' : 'No liked works'}
+              {profileTab === 'works' ? 'No works yet' : profileTab === 'liked' ? 'No liked works' : 'No recasts'}
             </p>
             <p className="text-label-secondary text-sm">
-              {profileTab === 'works' ? 'Capture some magic to see it here.' : 'Tap the heart on works to save them.'}
+              {profileTab === 'works' ? 'Capture some magic to see it here.' : profileTab === 'liked' ? 'Tap the heart on works to save them.' : 'Be the star of the story.'}
             </p>
           </div>
         ) : (
