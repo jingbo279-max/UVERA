@@ -267,9 +267,9 @@ export const generateRandomIdeas = async () => {
  * Returns a task ID like "cgt-2025XXXX"
  */
 export const generateVolcengineVideo = async (payload) => {
-  const { prompt, imageUrl, videoUrl, duration, ratio, resolution, generateAudio, watermark } = payload;
+  const { prompt, imageUrl, videoUrl, videoUrls, duration, ratio, resolution, generateAudio, watermark } = payload;
 
-  console.log('[generateVolcengineVideo] Submitting task. Image:', imageUrl || '(none)', 'Video:', videoUrl || '(none)');
+  console.log('[generateVolcengineVideo] Submitting task. Image:', imageUrl || '(none)', 'Video:', videoUrl || '(none)', 'VideoUrls:', videoUrls || '(none)');
 
   const res = await fetch('/api/volcengine/video/submit', {
     method: 'POST',
@@ -278,6 +278,7 @@ export const generateVolcengineVideo = async (payload) => {
       prompt,
       imageUrl: imageUrl || null,
       videoUrl: videoUrl || null,
+      videoUrls: videoUrls || null,
       duration: duration || 5,
       ratio: ratio || '16:9',
       resolution: resolution || '1080p',

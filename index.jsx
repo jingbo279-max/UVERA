@@ -39,6 +39,9 @@ const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPag
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
 const SparkMode   = lazy(() => import('./src/components/SparkMode'));
 
+/* Video Editor Page */
+const VideoEditorPage = lazy(() => import('./src/pages/VideoEditorPage'));
+
 /* Discover page filter chips — 来源 src/data/videoTags.js 单一真相
  * （admin TAG_OPTIONS 同源，任一端改动自动同步）
  * MVP: labels only, filter logic treats these as no-op until data has tags. */
@@ -657,6 +660,20 @@ function IndexPage() {
                 isMuted={isMuted}
                 setIsMuted={setIsMuted}
               />
+            </div>
+
+          ) : activeSection === 'edit-video' ? (
+            /* ── Video Editor Page ─────────────────────────────── */
+            <div
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-[60px]`}
+            >
+              <Suspense fallback={<div className="flex-1 flex items-center justify-center text-white"><CircleNotch size={32} className="animate-spin text-accent" /></div>}>
+                <VideoEditorPage
+                  isSmallScreen={isSmallScreen}
+                  onBack={() => setActiveSection('discover')}
+                  userTier="free"
+                />
+              </Suspense>
             </div>
 
           ) : lightboxItem ? (
