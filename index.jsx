@@ -212,6 +212,7 @@ function IndexPage() {
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Discover grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
+  const [immerseFullscreen,   setImmerseFullscreen]   = useState(false); // SparkMode immerse fullscreen — hides BottomTabBar
 
   /* ── Clear player when navigating to non-playback pages ── */
   const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
@@ -793,6 +794,7 @@ function IndexPage() {
                 isMuted={isMuted}
                 setIsMuted={setIsMuted}
                 onBack={exitImmerse}
+                onFullscreenChange={setImmerseFullscreen}
               />
             </Suspense>
 
@@ -932,8 +934,9 @@ function IndexPage() {
         {/* ── Bottom Tab Bar (mobile only — 方案B) ─────────────────────────
          * Renders as a floating glass pill above the screen bottom edge.
          * Hidden on tablet/desktop where the sidebar handles navigation.
-         * Hidden during Lightbox (full-screen immersive playback).       */}
-        {isSmallScreen && !lightboxItem && (
+         * Hidden during Lightbox (full-screen immersive playback).
+         * Hidden during SparkMode fullscreen — chrome 让位给沉浸态。       */}
+        {isSmallScreen && !lightboxItem && !immerseFullscreen && (
           <BottomTabBar
             activeTab={activeBottomTab}
             onTabChange={handleBottomTab}
