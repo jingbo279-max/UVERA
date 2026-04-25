@@ -1,6 +1,26 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   iOS 16.x Safari fallback — Tailwind v4 base tokens
+   ───────────────────────────────────────────────────────────────────────────
+   2026-04-26 复现：iPhone X iOS 16.7.15 Safari 全站 Tailwind 尺寸工具失效
+   (w-12 / h-12 / top-2 / right-2 / inset-0 / px-* / mb-* 等全部不生效)
+   → Logo 巨大、badge 漂浮到卡片中央、按钮无 glass、layout 塌缩。
+
+   根因：Tailwind v4 把所有 spacing 工具编译为 calc(var(--spacing) * N)。
+   --spacing 在 @layer theme { :root, :host { ... oklch(...) ... --spacing:.25rem } }
+   定义。iOS 16.7 在 oklch() 等现代 color 函数与 :root,:host 选择器列表组合的
+   多声明 layered 规则中可能 silent-drop --spacing。
+
+   修法：在 unlayered :root 单独再写一遍 --spacing，保证最高 cascade 优先级
+   即便 layered 块整体被 silent-drop，下面这一行仍生效，所有 calc(var(--spacing)*N)
+   恢复正常。
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --spacing: 0.25rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    Design System Tokens — @theme definitions
    ───────────────────────────────────────────────────────────────────────────
    Tier 1: Primitive (internal reference only — components use Semantic)
