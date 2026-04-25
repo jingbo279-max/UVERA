@@ -543,15 +543,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
                   <FilmSlate size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">尚无视频作品</p>
+                <p className="text-xl font-medium text-label mb-2">No video works yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  您还没有生成过视频故事。
+                  You haven't generated any video stories yet.
                 </p>
-                <button 
+                <button
                   onClick={() => window.location.href='/create'}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
                 >
-                  去生成一个好故事
+                  Generate a story
                 </button>
               </div>
             ) : (
@@ -565,16 +565,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       <div className="flex justify-end">
                         {work.type === 'series' && (
                           <span className="px-2 py-1 bg-accent/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1 absolute top-4 left-4 shadow-lg border border-accent/20">
-                            <TreeStructure size={14} weight="bold" /> 剧集集合
+                            <TreeStructure size={14} weight="bold" /> Series
                           </span>
                         )}
                         {work.published ? (
                           <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            已公开到广场
+                            Public
                           </span>
                         ) : (
                           <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            仅自己可见
+                            Private
                           </span>
                         )}
                       </div>
@@ -597,15 +597,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
                   <PencilSimple size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">尚无草稿</p>
+                <p className="text-xl font-medium text-label mb-2">No drafts yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  您还没有未完成的故事草稿。
+                  You don't have any unfinished story drafts.
                 </p>
-                <button 
+                <button
                   onClick={() => window.location.href='/create'}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition cursor-pointer"
                 >
-                  去创建剧情与角色
+                  Go to Create
                 </button>
               </div>
             ) : (
@@ -615,23 +615,23 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     <div>
                       <div className="flex items-start justify-between mb-3">
                         <span className="px-2 py-1 bg-accent/10 text-accent rounded text-[10px] font-bold uppercase tracking-wider">
-                          未完成的草稿 (进度: 第 {draft.step || 1} 步)
+                          Draft · Step {draft.step || 1}
                         </span>
                         <PencilSimple size={18} className="text-label-secondary" />
                       </div>
                       <h3 className="text-base font-bold text-label line-clamp-2 mb-2">
-                        {draft.generatedScript?.summary || draft.transcript || "未命名草稿"}
+                        {draft.generatedScript?.summary || draft.transcript || "Untitled draft"}
                       </h3>
                       {draft.styleName && (
-                        <p className="text-sm text-label-secondary mb-1">风格: {draft.styleName}</p>
+                        <p className="text-sm text-label-secondary mb-1">Style: {draft.styleName}</p>
                       )}
                     </div>
                     <div className="flex justify-between items-end mt-4">
                       <p className="text-xs text-label-tertiary">
-                        最后修改: {new Date(draft.timestamp || Date.now()).toLocaleDateString()}
+                        Last edited: {new Date(draft.timestamp || Date.now()).toLocaleDateString()}
                       </p>
                       <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
-                        继续编辑
+                        Continue
                       </button>
                     </div>
                   </div>
@@ -646,9 +646,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
                   <UserSwitch size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">尚无 Recasts</p>
+                <p className="text-xl font-medium text-label mb-2">No Recasts yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  您还没有重铸出镜任何视频。去广场发现有趣的故事并成为主角吧！
+                  You haven't recast yourself into any videos. Discover stories on Square and become the protagonist.
                 </p>
               </div>
             ) : (
@@ -662,11 +662,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       <div className="flex justify-end">
                         {work.published ? (
                           <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            已公开到广场
+                            Public
                           </span>
                         ) : (
                           <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            仅自己可见
+                            Private
                           </span>
                         )}
                       </div>
@@ -710,7 +710,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     <TreeStructure size={24} className="text-accent" />
                     {selectedSeries.title}
                   </h2>
-                  <p className="text-sm text-label-secondary mt-1">此剧集下的所有衍生视频分支关系</p>
+                  <p className="text-sm text-label-secondary mt-1">All branching episodes within this series</p>
                 </div>
                 <button onClick={() => setSelectedSeries(null)} className="w-10 h-10 rounded-full hover:bg-background-secondary flex items-center justify-center text-label-secondary transition-colors">
                   <X size={24} />
@@ -790,11 +790,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   <div>
                     {selectedWork.published ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/10 text-blue-500 rounded text-xs font-bold uppercase tracking-wider mb-2">
-                        <Globe size={14} /> 已发布广场
+                        <Globe size={14} /> Public on Square
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label-secondary rounded text-xs font-bold uppercase tracking-wider mb-2">
-                        <LockKey size={14} /> 仅自己可见
+                        <LockKey size={14} /> Private
                       </span>
                     )}
                     <h2 className="text-xl font-bold text-label mb-1 line-clamp-3">{selectedWork.title}</h2>
@@ -812,7 +812,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-medium flex items-center justify-center gap-2 transition shadow-md"
                 >
                   <MagicWand size={18} weight="fill" />
-                  然后呢？ (继续创作)
+                  And then? (Continue the story)
                 </button>
                 
                 <div className="grid grid-cols-2 gap-3">
@@ -821,7 +821,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     className="py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium flex items-center justify-center gap-2 transition"
                   >
                     <ShareNetwork size={18} />
-                    分享获积分
+                    Share for credits
                   </button>
                   <button 
                     onClick={handleTogglePublish}
@@ -829,7 +829,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     className="py-3 border border-background-tertiary hover:border-label-quaternary text-label-secondary hover:text-label rounded-xl font-medium flex items-center justify-center gap-2 transition disabled:opacity-50"
                   >
                     {isToggling ? <CircleNotch size={18} className="animate-spin" /> : selectedWork.published ? <LockKey size={18} /> : <Globe size={18} />}
-                    {selectedWork.published ? '隐藏作品' : '发布到广场'}
+                    {selectedWork.published ? 'Make Private' : 'Publish to Square'}
                   </button>
                 </div>
               </div>
