@@ -3,22 +3,83 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    iOS 16.x Safari fallback — Tailwind v4 base tokens
    ───────────────────────────────────────────────────────────────────────────
-   2026-04-26 复现：iPhone X iOS 16.7.15 Safari 全站 Tailwind 尺寸工具失效
-   (w-12 / h-12 / top-2 / right-2 / inset-0 / px-* / mb-* 等全部不生效)
-   → Logo 巨大、badge 漂浮到卡片中央、按钮无 glass、layout 塌缩。
+   2026-04-26 复现：iPhone X iOS 16.7.15 Safari 全站样式失效
+     - Tailwind 尺寸工具：w-* / h-* / top-* / inset-* / p-* / m-* 等失效
+       → Logo 巨大、badge 漂浮到卡片中央、layout 塌缩
+     - 字体：所有文本变 serif（Times Roman 系统兜底）
+     - 颜色：text-label / text-accent / bg-background-* / bg-fill-* 全失效
+       → 所有文字变黑、tag chip 无背景、active 状态无强调色
 
-   根因：Tailwind v4 把所有 spacing 工具编译为 calc(var(--spacing) * N)。
-   --spacing 在 @layer theme { :root, :host { ... oklch(...) ... --spacing:.25rem } }
-   定义。iOS 16.7 在 oklch() 等现代 color 函数与 :root,:host 选择器列表组合的
-   多声明 layered 规则中可能 silent-drop --spacing。
+   根因：Tailwind v4 的 @theme { ... } 编译出
+     @layer theme { :root, :host { 海量 oklch() ... --spacing / --color-* / --font-* } }
+   iOS 16.7 在多 oklch() 声明 + :root,:host 选择器列表 + layered 规则组合下
+   silent-drop 整块 → 所有 var() 引用 fallback 到 invalid。
 
-   修法：在 unlayered :root 单独再写一遍 --spacing，保证最高 cascade 优先级
-   即便 layered 块整体被 silent-drop，下面这一行仍生效，所有 calc(var(--spacing)*N)
-   恢复正常。
+   修法：在 unlayered :root 把项目实际用到的关键 token 全部再写一遍。
+   unlayered 优先级最高于任何 @layer 内规则，即便 @layer theme 整块被吞
+   下面这套仍生效。覆盖范围：
+     - --spacing（Tailwind v4 spacing 工具基础）
+     - --font-family-sans（html/body 字体）
+     - --color-label / --color-background / --color-accent / --color-fill 家族
+     - --color-channel-* / --color-separator / --color-destructive
+     - 上述变量引用的 raw primitive 颜色
    ═══════════════════════════════════════════════════════════════════════════ */
 :root {
+  /* Tailwind v4 spacing base */
   --spacing: 0.25rem;
+
+  /* Raw primitive colors（被 semantic 引用，必须先存在）*/
+  --color-raw-stone-50:    #fafaf9;
+  --color-raw-stone-900:   #1c1917;
+  --color-raw-violet-400:  #a78bfa;
+  --color-raw-violet-600:  #7c3aed;
+
+  /* Semantic — text */
+  --color-label:              #1c1917;
+  --color-label-secondary:    #78716c;
+  --color-label-tertiary:     #a8a29e;
+  --color-label-quaternary:   #d6d3d1;
+
+  /* Semantic — background */
+  --color-background:           #fafaf9;
+  --color-background-secondary: #f5f5f4;
+  --color-background-tertiary:  #e7e5e4;
+
+  /* Semantic — separator */
+  --color-separator:          rgba(0,0,0,0.08);
+  --color-separator-opaque:   #c6c6c8;
+
+  /* Semantic — accent / destructive */
+  --color-accent:             #7c3aed;
+  --color-accent-bg:          #f5f3ff;
+  --color-destructive:        #ef4444;
+
+  /* iOS systemFill family */
+  --color-fill:               rgba(0, 0, 0, 0.05);
+  --color-fill-secondary:     rgba(0, 0, 0, 0.08);
+  --color-fill-tertiary:      rgba(0, 0, 0, 0.12);
+  --color-fill-quaternary:    rgba(0, 0, 0, 0.18);
+
+  /* Channel accents */
+  --color-channel-home:   #78716c;
+  --color-channel-clips:  #f59e0b;
+  --color-channel-story:  #64748b;
+  --color-channel-sound:  #7c3aed;
+  --color-channel-create: #06b6d4;
+  --color-channel-live:   #ec4899;
+
+  /* Typography */
+  --font-family-sans:
+    "Inter",
+    "Noto Sans SC",
+    "Noto Sans TC",
+    "PingFang SC",
+    "Microsoft YaHei",
+    -apple-system, BlinkMacSystemFont, sans-serif;
 }
+
+/* Dark mode 同步覆盖 — .dark 已是 unlayered（line ~137），不受 silent-drop 影响，
+ * 但若它依赖的 base value 缺失，cascade 链断。下面再确认 .dark 用到的 raw 也 ok。*/
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Design System Tokens — @theme definitions
