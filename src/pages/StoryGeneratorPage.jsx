@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
@@ -97,6 +97,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Script state
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [generatedScript, setGeneratedScript] = useState(null);
+  const scriptGenAttemptedRef = useRef(false);
 
   // Render station state
   const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 1.5 = concept preview, 2 = review, 3 = video, 4 = done
@@ -179,7 +180,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Auto-run continuation workflow
   useEffect(() => {
-    if (isContinuation && transcript && !generatedScript && !isGeneratingScript && step === 0) {
+    if (isContinuation && transcript && !generatedScript && !isGeneratingScript && (step === 0 || step === 3)) {
+      if (scriptGenAttemptedRef.current) return;
+      scriptGenAttemptedRef.current = true;
+      
       console.log("[Continuation] Auto-generating script...");
       setStep(3); // Prevents infinite loop by moving out of step 0
       handleGenerateScript(true);
@@ -673,8 +677,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             正在为您续写 {continuationTitle ? `《${continuationTitle}》` : '故事'}...
           </h2>
           <p className="text-sm text-label-secondary mb-8">
-            {isGeneratingScript ? 'AI 正在沿着上一集构想接下来的剧情走向...' : 
-             '准备生成视频资源...'}
+            {isGeneratingScript 
+               ? 'AI 正在沿着上一集构想接下来的剧情走向...' 
+               : (generatedScript ? '准备生成视频资源...' : '剧本生成未完成或发生错误')}
           </p>
           <div className="w-full max-w-md bg-background-secondary h-2 rounded-full overflow-hidden">
             <div 
@@ -682,6 +687,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               style={{ width: isGeneratingScript ? '40%' : '80%' }}
             />
           </div>
+          
+          {!isGeneratingScript && !generatedScript && (
+            <button 
+              onClick={() => {
+                scriptGenAttemptedRef.current = false;
+                setStep(0);
+              }}
+              className="mt-6 px-6 py-2 bg-background-secondary hover:bg-background-tertiary rounded-full text-label-secondary text-sm font-medium transition flex items-center gap-2"
+            >
+              <ArrowsClockwise size={16} /> 重试剧本生成
+            </button>
+          )}
         </div>
       ) : (
       <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
