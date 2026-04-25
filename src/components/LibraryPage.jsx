@@ -639,6 +639,51 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             )}
           </div>
+        ) : tab === 'recasts' ? (
+          <div className="animate-fade-in">
+            {recastsList.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <UserSwitch size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">尚无 Recasts</p>
+                <p className="text-sm text-label-tertiary max-w-xs mb-6">
+                  您还没有重铸出镜任何视频。去广场发现有趣的故事并成为主角吧！
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {recastsList.map((work) => (
+                  <div key={work.id} onClick={() => setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
+                    {/* Preview video or cover */}
+                    <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100" />
+                    
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
+                      <div className="flex justify-end">
+                        {work.published ? (
+                          <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                            已公开到广场
+                          </span>
+                        ) : (
+                          <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                            仅自己可见
+                          </span>
+                        )}
+                      </div>
+                      
+                      <div>
+                        <span className="px-2 py-1 bg-indigo-500/80 text-white rounded text-[10px] font-bold uppercase tracking-wider mb-2 inline-block">
+                          #Recast
+                        </span>
+                        <p className="text-white text-base font-bold line-clamp-1">{work.title}</p>
+                        <p className="text-white/80 text-xs font-medium mt-0.5">#{work.id.substring(0, 5)}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         ) : (
           <div className="min-h-[60vh] flex flex-col items-center justify-center text-center animate-fade-in">
             <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6">
