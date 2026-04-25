@@ -95,18 +95,14 @@ const mirrorImageToR2 = async (sourceUrl, accessToken = null) => {
 
 
 /**
- * Reads the NeoAI Access Token from system_configs table in Supabase.
+ * Reads the current user's session access token for Neodomain API.
  */
 const getNeoAIAccessToken = async () => {
-  const { data, error } = await supabase
-    .from('system_configs')
-    .select('value')
-    .eq('key', 'neodomain_account')
-    .single();
-  if (error || !data?.value?.accessToken) {
-    throw new Error('NeoAI Access Token is not configured. Please set it in Admin > System Settings.');
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session) {
+    throw new Error('User is not logged in. Cannot access Neodomain API.');
   }
-  return data.value.accessToken.trim();
+  return session.access_token;
 };
 
 /**
