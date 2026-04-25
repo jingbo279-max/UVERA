@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
@@ -19,7 +19,6 @@ import { supabase, handleShareCredits } from '../api/supabaseClient';
 const TABS = [
   { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
-  { value: 'recasts', label: 'Recasts', icon: VideoCamera  },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
 
@@ -88,9 +87,30 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   // Avatars State
   const [avatars, setAvatars] = useState([]);
   const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
+  const [selectedSourceAvatar, setSelectedSourceAvatar] = useState(null);
+  const [isBatchDeleteMode, setIsBatchDeleteMode] = useState(false);
+  const [selectedForDelete, setSelectedForDelete] = useState([]);
+
+  const toggleSelectForDelete = (id) => {
+    setSelectedForDelete(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedForDelete.length === 0) return;
+    if (!confirm(`确定要批量删除这 ${selectedForDelete.length} 个角色分身吗？此操作不可撤销。`)) return;
+    try {
+      const { error } = await supabase.from('characters').delete().in('id', selectedForDelete);
+      if (error) throw error;
+      setAvatars(prev => prev.filter(c => !selectedForDelete.includes(c.id)));
+      setSelectedForDelete([]);
+      setIsBatchDeleteMode(false);
+    } catch(err) {
+      alert('批量删除失败: ' + err.message);
+    }
+  };
 
   useEffect(() => {
-    if (tab !== 'avatars' && tab !== 'recasts') return;
+    if (tab !== 'avatars') return;
     
     async function fetchAvatars() {
       setIsLoadingAvatars(true);
@@ -369,6 +389,92 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <div className="min-h-[50vh] flex justify-center items-center">
                 <CircleNotch size={32} className="animate-spin text-accent" />
               </div>
+            ) : selectedSourceAvatar ? (
+               <div className="flex flex-col gap-6">
+                 <div className="flex items-center justify-between">
+                   <div className="flex items-center gap-4">
+                     <button onClick={() => { setSelectedSourceAvatar(null); setIsBatchDeleteMode(false); setSelectedForDelete([]); }} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
+                       <ArrowLeft size={20} />
+                     </button>
+                     <h2 className="text-xl font-bold text-label flex items-center gap-2">
+                       角色设定图列表
+                       <span className="text-sm font-normal text-label-secondary bg-background-secondary px-2 py-0.5 rounded-full">
+                         {generatedRecasts.filter(c => {
+                           try { return JSON.parse(c.identity_features).source_character_id === selectedSourceAvatar.id; } catch(e) { return false; }
+                         }).length} / 24
+                       </span>
+                     </h2>
+                   </div>
+                   <div className="flex gap-3">
+                     {isBatchDeleteMode ? (
+                       <>
+                         <button onClick={() => { setIsBatchDeleteMode(false); setSelectedForDelete([]); }} className="px-4 py-2 text-sm text-label-secondary hover:text-label transition-colors">取消</button>
+                         <button 
+                           onClick={handleBatchDelete} 
+                           disabled={selectedForDelete.length === 0}
+                           className="px-4 py-2 text-sm bg-red-500 hover:bg-red-600 text-white rounded-full font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                         >
+                           删除 ({selectedForDelete.length}) 个分身
+                         </button>
+                       </>
+                     ) : (
+                       <button onClick={() => setIsBatchDeleteMode(true)} className="px-4 py-2 text-sm border border-background-tertiary hover:border-label-secondary rounded-full text-label-secondary transition-colors flex items-center gap-2">
+                         <Trash size={16} /> 批量删除
+                       </button>
+                     )}
+                   </div>
+                 </div>
+                 
+                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                   {generatedRecasts.filter(c => {
+                      try { return JSON.parse(c.identity_features).source_character_id === selectedSourceAvatar.id; } catch(e) { return false; }
+                   }).map(char => {
+                     let parsedFeatures = {};
+                     try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
+                     const isSelected = selectedForDelete.includes(char.id);
+                     
+                     return (
+                       <div 
+                         key={char.id} 
+                         onClick={() => isBatchDeleteMode && toggleSelectForDelete(char.id)}
+                         className={`group relative aspect-[3/4] rounded-2xl overflow-hidden border ${isSelected ? 'border-red-500' : 'border-purple-500/30'} bg-purple-900/10 shadow-sm hover:shadow-md transition-all ${isBatchDeleteMode ? 'cursor-pointer' : ''}`}
+                       >
+                         <img src={char.photo_url} alt="Appearance" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                         
+                         {isBatchDeleteMode && (
+                           <div className={`absolute top-3 left-3 w-6 h-6 rounded-full border-2 backdrop-blur-md flex items-center justify-center transition-colors z-10 ${isSelected ? 'border-red-500 bg-red-500/80' : 'border-white/50 bg-black/40 group-hover:border-white'}`}>
+                             {isSelected && <Check size={14} weight="bold" color="white" />}
+                           </div>
+                         )}
+
+                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
+                           <div className="flex justify-end items-start">
+                             {!isBatchDeleteMode && (
+                               <button onClick={(e) => handleDeleteCharacter(char.id, e)} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
+                                 <Trash size={14} weight="fill" />
+                               </button>
+                             )}
+                           </div>
+                           <div>
+                             <span className="px-2 py-1 bg-purple-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider mb-2 inline-block">
+                               AI 生成 ({parsedFeatures.style || 'Concept'})
+                             </span>
+                             <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
+                           </div>
+                         </div>
+                       </div>
+                     );
+                   })}
+                   
+                   {!isBatchDeleteMode && (
+                     <div className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary bg-background-secondary/30 p-4 text-center cursor-pointer hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all" onClick={() => window.location.href='/create'}>
+                       <Smiley size={32} className="mb-2 opacity-50" />
+                       <span className="text-sm font-medium">去生成剧本获取分身</span>
+                       <span className="text-xs opacity-60 mt-1 max-w-[120px]">上限 24 个</span>
+                     </div>
+                   )}
+                 </div>
+               </div>
             ) : sourceAvatars.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
@@ -389,7 +495,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {sourceAvatars.map(char => {
                   return (
-                    <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all">
+                    <div key={char.id} onClick={() => setSelectedSourceAvatar(char)} className="group relative cursor-pointer aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all">
                       <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
                         <div className="flex justify-between items-start">
@@ -400,7 +506,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                             <Trash size={14} weight="fill" />
                           </button>
                         </div>
-                        <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
+                        <div>
+                          <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
+                          <p className="text-white/70 text-xs mt-1">点击查看所有分身</p>
+                        </div>
                       </div>
                     </div>
                   );
@@ -411,7 +520,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all"
                 >
                   <Plus size={24} className="mb-2" />
-                  <span className="text-sm font-medium">新建形象</span>
+                  <span className="text-sm font-medium">新建底模</span>
                 </button>
               </div>
             )}
@@ -473,48 +582,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             )}
           </div>
-        ) : tab === 'recasts' ? (
-          <div className="animate-fade-in">
-            {isLoadingAvatars ? (
-              <div className="min-h-[50vh] flex justify-center items-center">
-                <CircleNotch size={32} className="animate-spin text-accent" />
-              </div>
-            ) : generatedRecasts.length === 0 ? (
-              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
-                  <VideoCamera size={36} weight="regular" />
-                </div>
-                <p className="text-xl font-medium text-label mb-2">尚无出镜作品 (No Recasts yet)</p>
-                <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  Recasts — works where you replace a character with your Avatar.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {generatedRecasts.map(char => {
-                  let parsedFeatures = {};
-                  try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}
-                  
-                  return (
-                    <div key={char.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-purple-500/30 bg-purple-900/10 shadow-sm hover:shadow-md transition-all">
-                      <img src={char.photo_url} alt="Recast" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
-                        <div className="flex justify-between items-start">
-                          <span className="px-2 py-1 bg-purple-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            AI 生成 ({parsedFeatures.style || 'Concept'})
-                          </span>
-                          <button onClick={(e) => handleDeleteCharacter(char.id, e)} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
-                            <Trash size={14} weight="fill" />
-                          </button>
-                        </div>
-                        <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+
         ) : tab === 'drafts' ? (
           <div className="animate-fade-in">
             {drafts.length === 0 ? (
