@@ -1126,7 +1126,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           <span className="text-xl leading-none font-medium">+</span>
                         </div>
                         <span className="text-sm font-medium">新建角色</span>
-                        <span className="text-[10px] opacity-70 block mt-1">({characters.length}/{maxCharacters})</span>
+                        <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{maxCharacters})</span>
                       </button>
                     );
                   })()}
