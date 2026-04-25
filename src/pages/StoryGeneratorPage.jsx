@@ -1032,8 +1032,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   ))}
                   
                   {(() => {
+                    const baseCharacters = characters.filter(char => {
+                      try {
+                        const features = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
+                        return features.createdVia !== 'generated_concept';
+                      } catch(e) { return true; }
+                    });
                     const maxCharacters = (userTier === 'studio' || userTier === 'creator') ? 9 : (userTier === 'starter' ? 3 : 1);
-                    const canAddMore = characters.length < maxCharacters;
+                    const canAddMore = baseCharacters.length < maxCharacters;
                     
                     return (
                       <button
