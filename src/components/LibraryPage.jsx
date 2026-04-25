@@ -280,6 +280,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         if (error) throw error;
         if (error) throw error;
 
+        const worksData = data || [];
         // Split works and recasts
         const realWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
         const realRecasts = worksData.filter(w => (w.tags || []).includes('#Recast'));
