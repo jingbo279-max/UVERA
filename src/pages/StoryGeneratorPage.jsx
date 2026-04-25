@@ -540,22 +540,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               return new Promise((resolve) => {
                 const video = document.createElement('video');
                 video.crossOrigin = 'anonymous';
+                video.muted = true;
+                video.preload = 'auto';
                 video.src = url;
-                // Seedance videos might fade in, seek to 0.5s for a better cover
-                video.currentTime = 0.5;
+                
+                let hasSeeked = false;
+
                 video.onloadeddata = () => {
+                  if (!hasSeeked) {
+                    hasSeeked = true;
+                    // Seedance videos might fade in, seek to 0.5s or mid-video for a better cover
+                    video.currentTime = Math.min(0.5, video.duration / 2);
+                  }
+                };
+
+                video.onseeked = () => {
                   const canvas = document.createElement('canvas');
                   canvas.width = video.videoWidth;
                   canvas.height = video.videoHeight;
                   const ctx = canvas.getContext('2d');
                   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                   canvas.toBlob((blob) => {
-                    if(blob) {
+                    if (blob) {
                       const file = new File([blob], 'cover.jpg', { type: 'image/jpeg' });
                       resolve(file);
                     } else resolve(null);
                   }, 'image/jpeg', 0.85);
                 };
+
                 video.onerror = () => resolve(null);
               });
             };
