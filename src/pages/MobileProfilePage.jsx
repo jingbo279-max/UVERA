@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
 import { UserCircle, Wallet, GearSix, SignOut, GridFour, Heart } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
+import { formatCompactNumber } from '../utils/formatNumber';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  MobileProfilePage                                         */
@@ -28,33 +29,49 @@ export default function MobileProfilePage({
   const [username, setUsername] = useState('Creator');
   const [email, setEmail]       = useState('');
   const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked'
+  const [stats, setStats] = useState({ following: 0, followers: 0, likes: 0 });
+  const [userWorks, setUserWorks] = useState([]);
 
-  /* Load user info */
+  /* Load user info and stats */
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       const u = data?.user;
       if (u) {
         setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
         setEmail(u.email || '');
+        
+        const following = u.user_metadata?.following || 0;
+        const followers = u.user_metadata?.followers || 0;
+        
+        let totalLikes = 0;
+        let fetchedWorks = [];
+        try {
+          const { data: worksData } = await supabase
+            .from('recommended_content')
+            .select('*')
+            .eq('artist', u.id)
+            .order('createdAt', { ascending: false });
+            
+          if (worksData) {
+            fetchedWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
+            totalLikes = worksData.reduce((sum, work) => sum + (work.likes_count || 0), 0);
+          }
+        } catch (err) {
+          console.error('Failed to fetch user works:', err);
+        }
+        
+        setUserWorks(fetchedWorks);
+        setStats({ following, followers, likes: totalLikes });
       }
     });
   }, []);
-
-  /* Filter items based on tab
-   * 'works' uses a deterministic mock slice from mediaItems 
-   * 'liked' uses actual likedItems state set 
-   */
-  const worksItems = React.useMemo(() => {
-    // Generate a pseudo-stable set based on username length or just first 5 items
-    return allItems ? allItems.slice(0, 6) : [];
-  }, [allItems]);
 
   const likedMediaItems = React.useMemo(() => {
     if (!allItems) return [];
     return allItems.filter(item => likedItems?.has(item.id));
   }, [allItems, likedItems]);
 
-  const activeItems = profileTab === 'works' ? worksItems : likedMediaItems;
+  const activeItems = profileTab === 'works' ? userWorks : likedMediaItems;
 
   const handleLogout = async () => {
     try {
@@ -110,17 +127,17 @@ export default function MobileProfilePage({
         {/* Stats Row */}
         <div className="flex items-center gap-6 mt-5 text-center">
           <div className="flex flex-col">
-            <span className="text-[17px] font-bold text-label">2,450</span>
+            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.following)}</span>
             <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
-            <span className="text-[17px] font-bold text-label">12.8k</span>
+            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.followers)}</span>
             <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Followers</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
-            <span className="text-[17px] font-bold text-label">184k</span>
+            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.likes)}</span>
             <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Likes</span>
           </div>
         </div>
