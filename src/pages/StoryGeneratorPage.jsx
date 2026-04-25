@@ -584,6 +584,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             console.warn('Failed to capture video cover:', capErr);
           }
 
+          const draftStr = localStorage.getItem('uvera_story_draft');
+          const draftData = draftStr ? JSON.parse(draftStr) : {};
+          
+          const baseTags = [videoType === 'vlog' ? '#Vlog' : videoType === 'mv' ? '#MV' : videoType === 'short-drama' ? '#Short Drama' : '#Trailer'];
+          if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
+          if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
+
           const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
             title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
@@ -591,7 +598,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             cover: coverUrlToSave,
             media_kind: 'Video',
             published: false,
-            tags: [videoType === 'vlog' ? '#Vlog' : videoType === 'mv' ? '#MV' : videoType === 'short-drama' ? '#Short Drama' : '#Trailer']
+            tags: baseTags
           }]).select();
           
           if (!error && insertedData && insertedData.length > 0) {

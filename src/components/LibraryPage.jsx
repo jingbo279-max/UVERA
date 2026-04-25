@@ -222,9 +222,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     if (!selectedWork) return;
     const tags = selectedWork.tags || [];
     const videoType = tags.includes('#Vlog') ? 'vlog' : tags.includes('#MV') ? 'mv' : tags.includes('#Short Drama') ? 'short-drama' : 'trailer';
+    
+    const seriesTag = tags.find(t => typeof t === 'string' && t.startsWith('#Series:'));
+    const seriesId = seriesTag ? seriesTag.split(':')[1] : selectedWork.id;
+    const parentId = selectedWork.id;
+
     localStorage.setItem('uvera_story_draft', JSON.stringify({ 
       transcript: `[续集故事] 前情提要：${selectedWork.title}。请紧接着前情继续发展下一集的剧情。`, 
       referenceVideoUrl: selectedWork.video,
+      parentId,
+      seriesId,
       isContinuation: true,
       videoType: videoType,
       step: 0
@@ -251,22 +258,79 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         if (error) throw error;
         if (error) throw error;
 
+        const worksData = data || [];
+        const allWorksMap = new Map(worksData.map(w => [w.id, w]));
+        
+        const seriesIds = new Set();
+        worksData.forEach(w => {
+          const st = (w.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
+          if (st) seriesIds.add(st.split(':')[1]);
+        });
+
+        const finalWorksList = [];
+        const processedWorkIds = new Set();
+
+        seriesIds.forEach(seriesId => {
+          const rootWork = allWorksMap.get(seriesId);
+          if (!rootWork) return; 
+          
+          const nodesInSeries = worksData.filter(w => {
+             const st = (w.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
+             return (st && st.split(':')[1] === seriesId) || w.id === seriesId;
+          });
+
+          const seriesFolder = {
+            id: `series-${seriesId}`,
+            type: 'series',
+            title: `${rootWork.title} (剧集)`,
+            cover: rootWork.cover || `https://image.mux.com/${rootWork.video}/thumbnail.jpg`,
+            published: rootWork.published,
+            rootId: seriesId,
+            nodes: nodesInSeries.map(w => {
+               const pt = (w.tags || []).find(t => typeof t === 'string' && t.startsWith('#Parent:'));
+               return {
+                 ...w,
+                 parentId: pt ? pt.split(':')[1] : null
+               };
+            })
+          };
+          
+          seriesFolder.nodes.forEach(node => {
+            node.children = seriesFolder.nodes.filter(n => n.parentId === node.id).map(n => n.id);
+          });
+
+          finalWorksList.push(seriesFolder);
+          nodesInSeries.forEach(n => processedWorkIds.add(n.id));
+        });
+
+        worksData.forEach(w => {
+          if (!processedWorkIds.has(w.id)) {
+            finalWorksList.push(w);
+          }
+        });
+
         const mockSeries = {
-          id: 'mock-series-1',
+          id: 'mock-series-long',
           type: 'series',
-          title: '末日微观世界 (剧集)',
+          title: '末日微观世界 (大型连续剧示例)',
           cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg',
           published: false,
+          rootId: 'n1',
           nodes: [
-            { id: 'n1', title: '微观世界最深处的闪烁', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n2', 'n3'] },
-            { id: 'n2', title: '细胞裂变', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n4'] },
-            { id: 'n3', title: '病毒的觉醒', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
-            { id: 'n4', title: '末日狂奔', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
-          ],
-          rootId: 'n1'
+            { id: 'n1', title: '第1集：微观闪烁', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n2', 'n3', 'n4'] },
+            { id: 'n2', title: '第2集(分支A)：细胞裂变', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n5'] },
+            { id: 'n3', title: '第2集(分支B)：病毒觉醒', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n6', 'n7'] },
+            { id: 'n4', title: '第2集(分支C)：量子崩塌', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n8'] },
+            { id: 'n5', title: '第3集：异体同化', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n9'] },
+            { id: 'n6', title: '第3集：全面感染', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
+            { id: 'n7', title: '第3集：抗体反击', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n10'] },
+            { id: 'n8', title: '第3集：时空重组', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
+            { id: 'n9', title: '第4集：终焉', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
+            { id: 'n10', title: '第4集：新纪元', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
+          ]
         };
 
-        setWorks([mockSeries, ...(data || [])]);
+        setWorks([mockSeries, ...finalWorksList]);
       } catch (err) {
         console.error('Error fetching works:', err);
       } finally {
