@@ -1339,7 +1339,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <button onClick={() => setStep(2)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition">
                     重新调整
                   </button>
-                  <button onClick={handleNextToScript} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition flex items-center gap-2">
+                  <button onClick={() => handleGenerateScript(true)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition flex items-center gap-2">
                     <ArrowsClockwise size={18} /> 重新生成剧本
                   </button>
                   <button
