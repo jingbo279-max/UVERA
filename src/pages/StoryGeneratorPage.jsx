@@ -906,6 +906,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </select>
                 </div>
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
+                  <VideoCamera size={16}/>
+                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoResolution} onChange={e => setVideoResolution(e.target.value)}>
+                    <option value="480p">480P</option>
+                    <option value="720p">720P</option>
+                    <option value="1080p">1080P</option>
+                  </select>
+                </div>
+                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
                   <MonitorPlay size={16}/>
                   <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoRatio} onChange={e => setVideoRatio(e.target.value)}>
                     <option value="16:9">16:9</option>
