@@ -132,7 +132,7 @@ function LangMenu({ lang, setLang }) {
       {open && (
         <>
           {/* Click-away backdrop */}
-          <div className="fixed inset-0 z-0" onClick={() => setOpen(false)} />
+          <div className="fixed z-0" style={{ top: 0, right: 0, bottom: 0, left: 0 }} onClick={() => setOpen(false)} />
           {/* Dropdown — matches NavigationBar liquid-glass menu pattern */}
           <div
             className="liquid-glass"
@@ -316,7 +316,7 @@ export default function AuthPage({ onLogin }) {
   const Background = (
     <>
       {/* Base gradient — always shown */}
-      <div className="absolute inset-0" style={{ background: BG_GRADIENT }} />
+      <div className="absolute" style={{ top: 0, right: 0, bottom: 0, left: 0, background: BG_GRADIENT }} />
 
       {/* Ambient video (muted, looping, falls back silently on error).
        * poster shows instantly while the mp4 buffers, giving us a clean
@@ -326,18 +326,19 @@ export default function AuthPage({ onLogin }) {
           autoPlay loop muted playsInline
           poster={HERO_POSTER}
           onError={() => setVideoError(true)}
-          className="absolute inset-0 w-full h-full object-cover opacity-50"
+          className="absolute w-full h-full object-cover opacity-50"
+          style={{ top: 0, right: 0, bottom: 0, left: 0 }}
           src={HERO_VIDEO}
         />
       )}
 
       {/* Dark overlay for readability */}
-      <div className="absolute inset-0 bg-black/50" />
+      <div className="absolute bg-black/50" style={{ top: 0, right: 0, bottom: 0, left: 0 }} />
 
       {/* Subtle grain */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-[0.04]"
-        style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 256 256\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\'/%3E%3C/svg%3E")', backgroundSize: '200px 200px' }}
+        className="absolute pointer-events-none opacity-[0.04]"
+        style={{ top: 0, right: 0, bottom: 0, left: 0, backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 256 256\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\'/%3E%3C/svg%3E")', backgroundSize: '200px 200px' }}
       />
     </>
   );
@@ -347,7 +348,7 @@ export default function AuthPage({ onLogin }) {
   /* ═══════════════════════════════════════════════════════ */
   if (view === 'welcome') {
     return (
-      <div className="dark fixed inset-0 z-[100] overflow-y-auto" style={{ height: '100dvh' }}>
+      <div className="dark fixed z-[100] overflow-y-auto" style={{ top: 0, right: 0, bottom: 0, left: 0, height: '100dvh' }}>
         {Background}
 
         {/* Language button — z-[110] to stay above auth container (z-[100]) */}
@@ -422,7 +423,7 @@ export default function AuthPage({ onLogin }) {
   /* ═══════════════════════════════════════════════════════ */
   if (view === 'verify-email') {
     return (
-      <div className="dark fixed inset-0 z-[100] overflow-y-auto" style={{ background: '#0c0c1d', height: '100dvh' }}>
+      <div className="dark fixed z-[100] overflow-y-auto" style={{ top: 0, right: 0, bottom: 0, left: 0, background: '#0c0c1d', height: '100dvh' }}>
         {Background}
 
         <div className="fixed right-4 z-[110]" style={{ top: 'max(env(safe-area-inset-top, 16px), 16px)' }}>
@@ -499,8 +500,8 @@ export default function AuthPage({ onLogin }) {
   /* ═══════════════════════════════════════════════════════ */
   return (
     <div
-      className="dark fixed inset-0 z-[100] overflow-y-auto"
-      style={{ background: '#0c0c1d', height: '100dvh' }}
+      className="dark fixed z-[100] overflow-y-auto"
+      style={{ top: 0, right: 0, bottom: 0, left: 0, background: '#0c0c1d', height: '100dvh' }}
     >
       {Background}
 
