@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 
 import { STYLES } from '../data/styles';
@@ -128,6 +128,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const [promptBubbles, setPromptBubbles] = useState([]);
   
+  // Free Mode State
+  const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free'
+  const [freePrompt, setFreePrompt] = useState('');
+  const [freeReferenceUrl, setFreeReferenceUrl] = useState('');
+  const [isUploadingRef, setIsUploadingRef] = useState(false);
+  const [freeDuration, setFreeDuration] = useState(5);
   // User Profile State (Tier & Credits)
   const [credits, setCredits] = useState(0);
   const [tier, setTier] = useState('free');
@@ -497,6 +503,55 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  const handleFreeModeGenerate = async () => {
+    if (!freePrompt && !freeReferenceUrl) {
+      alert('请输入文字或上传参考素材');
+      return;
+    }
+    
+    // Deduct credits
+    const res = await handleDeductCredits();
+    if (!res.success) {
+      alert(`Credits check failed: ${res.reason === 'insufficient_credits' ? '积分不足，请充值。' : res.reason}`);
+      return;
+    }
+    setCredits(res.newCredits);
+
+    setStep(4);
+    setRenderProgress(1);
+    setIsGeneratingScript(true);
+    
+    try {
+      setRenderProgress(2);
+      await new Promise(r => setTimeout(r, 1000));
+      setRenderProgress(3);
+      setIsGeneratingScript(false);
+      
+      const isVideoRef = freeReferenceUrl && (freeReferenceUrl.endsWith('.mp4') || freeReferenceUrl.endsWith('.webm') || freeReferenceUrl.endsWith('.mov'));
+      const isImageRef = freeReferenceUrl && !isVideoRef;
+      
+      const taskId = await generateVolcengineVideo({
+        prompt: freePrompt || '视频生成',
+        imageUrl: isImageRef ? freeReferenceUrl : null,
+        videoUrl: isVideoRef ? freeReferenceUrl : null,
+        duration: freeDuration,
+        ratio: '16:9',
+        resolution: videoResolution,
+        model: videoModel
+      });
+
+      // Pass a dummy script
+      const dummyScript = { title: freePrompt.substring(0, 20) || 'Free Mode Video' };
+      resumeVideoPolling(taskId, dummyScript, isImageRef ? freeReferenceUrl : null);
+      
+    } catch (err) {
+      console.error('Free mode error:', err);
+      alert('Error: ' + err.message);
+      setStep(0);
+      setRenderProgress(0);
+    }
+  };
+
   /**
    * Separated, idempotent polling func that checks task.
    * Runs in background loop. Saves output or recovers failure.
@@ -720,8 +775,108 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       ) : (
       <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
         
-        {/* Wizard Header / Breadcrumbs */}
-        <div className="flex items-center justify-between mb-2">
+        {/* Mode Toggle */}
+        <div className="flex justify-center mb-4">
+          <div className="flex bg-background-secondary p-1 rounded-full shadow-inner">
+            <button
+              onClick={() => { setGenerationMode('quick'); setStep(0); }}
+              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'quick' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
+            >
+              快捷模式 (Quick Mode)
+            </button>
+            <button
+              onClick={() => { setGenerationMode('free'); setStep(0); }}
+              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'free' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
+            >
+              自由模式 (Free Mode)
+            </button>
+          </div>
+        </div>
+
+        {generationMode === 'free' && step !== 4 && (
+          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
+            <h2 className="text-2xl font-bold text-label mb-2">自由模式</h2>
+            <p className="text-sm text-label-secondary mb-6">直接输入提示词并上传参考，跳过剧本生成，使用 Seedance 2.0 模型直接生成视频。</p>
+            
+            <div className="flex flex-col md:flex-row gap-4 items-start">
+              <div className="w-full md:w-32 shrink-0 flex flex-col gap-2">
+                <div 
+                  className="aspect-[3/4] w-full border-2 border-dashed border-background-tertiary rounded-xl flex flex-col items-center justify-center bg-background-secondary cursor-pointer hover:border-accent hover:bg-accent/5 transition overflow-hidden relative"
+                >
+                  {freeReferenceUrl ? (
+                    (freeReferenceUrl.endsWith('.mp4') || freeReferenceUrl.endsWith('.webm') || freeReferenceUrl.endsWith('.mov')) ? (
+                      <video src={freeReferenceUrl} className="w-full h-full object-cover" />
+                    ) : (
+                      <img src={freeReferenceUrl} className="w-full h-full object-cover" />
+                    )
+                  ) : (
+                    <>
+                      <Plus size={24} className="text-label-tertiary mb-2" />
+                      <span className="text-xs text-label-secondary">参考内容</span>
+                    </>
+                  )}
+                  <input type="file" accept="image/*,video/mp4" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if(!file) return;
+                    setIsUploadingRef(true);
+                    try {
+                      const url = await uploadToSecureOSS(file);
+                      setFreeReferenceUrl(url);
+                    } catch(err) {
+                      alert('上传失败: ' + err.message);
+                    } finally {
+                      setIsUploadingRef(false);
+                    }
+                  }} />
+                  {isUploadingRef && <div className="absolute inset-0 bg-black/50 flex items-center justify-center"><CircleNotch size={24} className="animate-spin text-white" /></div>}
+                </div>
+                {freeReferenceUrl && <button onClick={() => setFreeReferenceUrl('')} className="text-xs text-red-500 text-center hover:underline">移除</button>}
+              </div>
+              
+              <div className="flex-1 w-full">
+                <textarea
+                  value={freePrompt}
+                  onChange={e => setFreePrompt(e.target.value)}
+                  placeholder="上传1-12个参考素材、输入文字，自由组合图、文、音、视频多元素，定义精彩互动。例如：@图片1 模仿 @视频1 的动作，音色参考 @音频1。"
+                  className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+                />
+              </div>
+            </div>
+            
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-background-tertiary pt-6 mt-6 gap-4">
+              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
+                <div className="px-3 py-1.5 bg-background-secondary rounded flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary">
+                  <Cube size={16}/> Seedance 2.0 Fast
+                </div>
+                <div className="px-3 py-1.5 bg-background-secondary rounded flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary">
+                  <MonitorPlay size={16}/> 16:9
+                </div>
+                <div className="px-3 py-1.5 bg-background-secondary rounded flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary">
+                  <Clock size={16}/> {freeDuration}s
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1.5 text-accent font-medium">
+                  <Coin size={18} weight="fill" />
+                  <span>20</span>
+                </div>
+                <button
+                  onClick={handleFreeModeGenerate}
+                  disabled={!freePrompt && !freeReferenceUrl}
+                  className="bg-accent text-white px-8 py-2.5 rounded-full font-medium hover:bg-accent/90 disabled:opacity-50 transition shadow-md shadow-accent/20"
+                >
+                  视频生成
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {generationMode === 'quick' && (
+          <>
+            {/* Wizard Header / Breadcrumbs */}
+            <div className="flex items-center justify-between mb-2">
           {step > 0 && step < 4 && (
             <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
               <ArrowLeft size={20} />
@@ -1057,6 +1212,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
             ) : null}
           </div>
+        )}
+        </>
         )}
 
         {/* ── STEP 4: RENDER STATION ── */}
