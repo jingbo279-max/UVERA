@@ -677,9 +677,13 @@ export default function SparkMode({
         onMouseDown={handleMouseDown}
         onClick={(e) => {
           /* Desktop mobile-emulation fallback — 真机 tap 后浏览器合成的 click
-           * 500ms 内抑制，避免双触发。passthrough 目标（Like / Follow / Save）
-           * 走自己的 button click，不劫持。 */
-          if (Date.now() - lastTouchEndTs.current < 500) return;
+           * 抑制窗口。passthrough 目标（Like/Follow/Save）走 button 自己的 click。
+           *
+           * 2026-04-25 iPhone 16 Pro Safari bug：tap 后视频"短暂播放后自动暂停"
+           * 根因：track snap 动画 320ms 期间 iOS 把合成 click 排队等动画结束才 fire，
+           * 实测 600-800ms 后才到，500ms 阈值漏掉它 → click 触发第二次 togglePlay
+           * 把 isPlaying 翻回去。提到 800ms 覆盖此 case；真实用户 800ms 内双击不可能。 */
+          if (Date.now() - lastTouchEndTs.current < 800) return;
           if (e.target.closest?.('button, a, [role="button"], [data-spark-passthrough]')) return;
           togglePlay();
         }}
