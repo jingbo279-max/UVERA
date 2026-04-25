@@ -882,12 +882,15 @@ export default function MasonryGrid({
                 </div>
               </div>
 
-              {/* Title / artist overlay — slides up on hover */}
+              {/* Title / artist overlay — slides up on hover.
+               * 2026-04-26 iOS 16.7 fix：min-w-0 / flex-1 计算异常导致 title 被
+               * 截到 1 字 + ellipsis（"O..." / "Uv..."）。改 inline style 显式
+               * minWidth:0 + flex:1 1 0%，绕开 Tailwind v4 calc(var(--spacing)*0). */}
               <div className="absolute bottom-0 left-0 right-0 px-3 pt-6 pb-3 bg-gradient-to-t from-black/60 via-black/25 to-transparent text-white transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                <div className="flex items-end justify-between gap-2 flex-wrap">
-                  <div className="min-w-0 flex-1">
-                    <h4 className="media-card-title font-medium text-sm mb-0.5 tracking-wide truncate">{item.title}</h4>
-                    <p className="media-card-artist text-xs opacity-75 truncate">{item.artist}</p>
+                <div className="flex items-end justify-between gap-2 flex-wrap" style={{ minWidth: 0 }}>
+                  <div className="flex-1" style={{ minWidth: 0, flex: '1 1 0%' }}>
+                    <h4 className="media-card-title font-medium text-sm mb-0.5 tracking-wide truncate" style={{ minWidth: 0, color: 'white' }}>{item.title}</h4>
+                    <p className="media-card-artist text-xs truncate" style={{ minWidth: 0, color: 'rgba(255,255,255,0.75)' }}>{item.artist}</p>
                   </div>
                   {/* v2 CTA — operation-configured click-through (runs alongside What's next?).
                       - stopPropagation so tapping the pill doesn't trigger whole-card play/detail
