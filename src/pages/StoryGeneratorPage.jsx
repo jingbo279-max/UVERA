@@ -145,8 +145,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [insertedWorkId, setInsertedWorkId] = useState(null);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
 
-  // Publish-time authorization opt-in (frontend-only for now; backend DB schema
-  // pending 费 alignment — see docs/COMPLIANCE.md §2 Branch / §3 Recast).
+  // Publish-time authorization opt-in (persisted to recommended_content.allow_branch /
+  // .allow_recast — schema landed 2026-04-25, see docs/COMPLIANCE.md §2 / §3).
   const [allowBranch, setAllowBranch] = useState(false);
   const [allowRecast, setAllowRecast] = useState(false);
   // TODO: once we track Avatar provenance per work, compute this from the work's
@@ -758,15 +758,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       return;
     }
 
-    // Captured for forward-compat; not persisted until DB schema lands
-    // (`recommended_content.allow_branch`, `.allow_recast`). See docs/COMPLIANCE.md.
-    console.info('[Publish] authorization', { allowBranch, allowRecast });
-
     setIsPublishing(true);
     try {
+      // 2026-04-25 — DB schema ships allow_branch / allow_recast; persist user opt-in.
+      // See migrations/20260425_branch_recast_authorization.up.sql + docs/COMPLIANCE.md.
       const { error } = await supabase
         .from('recommended_content')
-        .update({ published: true, published_at: new Date().toISOString() })
+        .update({
+          published: true,
+          published_at: new Date().toISOString(),
+          allow_branch: allowBranch,
+          allow_recast: allowRecast,
+        })
         .eq('id', insertedWorkId);
 
       if (error) throw error;
@@ -1527,8 +1530,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
 
-                   {/* Publishing Settings — authorization opt-ins. Frontend-only; DB schema
-                     * (`allow_branch`, `allow_recast`) + backend validation pending. */}
+                   {/* Publishing Settings — authorization opt-ins persisted to
+                     * recommended_content.allow_branch / .allow_recast. Backend RLS
+                     * + Branch/Recast creation校验 仍待费完成（docs/COMPLIANCE.md §2/§3）. */}
                    {insertedWorkId && (
                      <div className="mt-6 mb-6 max-w-lg mx-auto text-left liquid-glass rounded-2xl p-5">
                        <h4 className="text-[11px] font-semibold text-label-secondary uppercase tracking-wider mb-4">

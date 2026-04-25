@@ -1,8 +1,25 @@
 # 致费 · Branch 接龙 / Recast 出镜 授权字段 schema 对齐
 
 > 发起人：Leon（前端团队） · 日期：2026-04-25
-> 状态：**征询中，等你拍板**
-> 紧迫度：低 — 前端 UI 已作为 frontend-only placeholder 上线（`33eb9ba`），不 block 当前任何流程。DB 拍板后我们再接线。
+> 状态：**✅ 已落地（2026-04-25）** — 费授权我们直接做，按 Leon 倾向方案 1A + 2A 落地
+> 紧迫度：低
+
+## ✅ 落地清单（2026-04-25）
+
+- Migration：[`migrations/20260425_branch_recast_authorization.up.sql`](../../migrations/20260425_branch_recast_authorization.up.sql) +
+  对应 down（4 列 ADD + 2 partial index）
+- 前端规范化：[`src/utils/normalizeRecommended.js`](../../src/utils/normalizeRecommended.js) 透传 `allowBranch` / `allowRecast` / `branchOfId` / `recastOfId` / `branchCount` / `recastCount`
+- Publish handler：[`src/pages/StoryGeneratorPage.jsx`](../../src/pages/StoryGeneratorPage.jsx) `handlePublishToFeed` 写入 `allow_branch` / `allow_recast`
+- 待费补：**Branch / Recast 创建接口的 RLS 或后端校验**（详见本文 §3）— 不 block 当前发布流，但 block 后续 Branch / Recast 提交流落地
+
+**剩下需要 Leon 在 Supabase Dashboard 跑一次：**
+```sql
+-- 直接 paste migrations/20260425_branch_recast_authorization.up.sql 整个文件到 SQL Editor
+```
+
+---
+
+## 历史记录（仅供日后回溯，已被上方 ✅ 覆盖）
 
 ## 背景
 

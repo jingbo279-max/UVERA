@@ -70,6 +70,18 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     pinOrder:    dbItem.pin_order   ?? null,
     published:   dbItem.published   !== false,
     publishedAt: dbItem.published_at ?? null,
+
+    /* Branch / Recast (2026-04-25 — see migrations/20260425_branch_recast_authorization.up.sql)
+     * - allow*: author opt-in granted at publish time
+     * - *OfId:  inverse pointer to source work (this row was branched/recast from it)
+     * - branchCount/recastCount: aggregate count from inverse-FK lookup (backend
+     *   provides via view/RPC; safe default 0 until exposed). */
+    allowBranch: dbItem.allow_branch === true,
+    allowRecast: dbItem.allow_recast === true,
+    branchOfId:  dbItem.branch_of_id ?? null,
+    recastOfId:  dbItem.recast_of_id ?? null,
+    branchCount: dbItem.branch_count ?? 0,
+    recastCount: dbItem.recast_count ?? 0,
   };
 }
 

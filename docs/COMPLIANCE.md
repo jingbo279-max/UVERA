@@ -110,11 +110,15 @@
 - 原作者的 Avatar 形象身份（属 §1 红线，单独授权）
 - 原音频 / 原视频资产的直接复制（Branch 是续拍，不是 re-post）
 
-### 2.4 DB 落点
+### 2.4 DB 落点（✅ 已落地 2026-04-25）
 
-- 表：`recommended_content` 或 `works`
-- 字段：`allow_branch BOOLEAN DEFAULT false`
-- 派生表：`branches` 记录 `{ source_work_id, branch_work_id, author_id, created_at }`
+| 列 | 类型 | 默认 | Migration |
+|---|---|---|---|
+| `recommended_content.allow_branch` | BOOLEAN NOT NULL | false | [`20260425_branch_recast_authorization.up.sql`](../migrations/20260425_branch_recast_authorization.up.sql) |
+| `recommended_content.branch_of_id` | UUID NULLABLE FK→recommended_content(id) ON DELETE SET NULL | NULL | 同上 |
+| Partial index `idx_recommended_content_branch_of_id` | `WHERE branch_of_id IS NOT NULL` | — | 同上 |
+
+派生关系表（`branches` { source_work_id, branch_work_id, author_id, created_at }）暂未建 — 当前用 `branch_of_id` 反查列实现 social proof。如未来需要带元数据再升级。
 
 ### 2.5 API 校验
 
@@ -169,11 +173,17 @@ By publishing, you agree to the [Content License Terms ↗]
 - 只能使用**自己的私有 Avatar** 或**官方公共 Avatar**（§1 红线）
 - 不能使用他人私有 Avatar（UI 层面不提供入口，API 层强制校验）
 
-### 3.3 DB 落点
+### 3.3 DB 落点（✅ 已落地 2026-04-25）
 
-- 字段：`recommended_content.allow_recast BOOLEAN DEFAULT false`
-- 派生表：`recasts` 记录 `{ source_work_id, recast_work_id, recaster_id, avatar_id, created_at }`
-- 校验：`allow_recast === true` **AND** `源作品不含他人私有 Avatar`
+| 列 | 类型 | 默认 | Migration |
+|---|---|---|---|
+| `recommended_content.allow_recast` | BOOLEAN NOT NULL | false | [`20260425_branch_recast_authorization.up.sql`](../migrations/20260425_branch_recast_authorization.up.sql) |
+| `recommended_content.recast_of_id` | UUID NULLABLE FK→recommended_content(id) ON DELETE SET NULL | NULL | 同上 |
+| Partial index `idx_recommended_content_recast_of_id` | `WHERE recast_of_id IS NOT NULL` | — | 同上 |
+
+派生关系表（`recasts` { source_work_id, recast_work_id, recaster_id, avatar_id }）暂未建。`avatar_id` 与作品的关联未来需要单独设计（Avatar 溯源是 §1 Avatar 形象权红线的一部分）。
+
+**校验**：`allow_recast === true` **AND** 源作品不含他人私有 Avatar — 仍待后端实现。
 
 ### 3.4 UI 受限态（Leon 2026-04-25 明确）
 
@@ -233,6 +243,7 @@ Leon + 费 + 法务（待定）共同起草，覆盖以下条款：
 | Date | Author | Change |
 |---|---|---|
 | 2026-04-25 | Leon + Claude | 初稿：§1 Avatar 形象权 / §2 Branch / §3 Recast / §4 训练边界落位 |
+| 2026-04-25 | Leon + Claude | §2/§3 DB schema 落地（4 列 + 2 partial index）via Supabase Management API；publishHandler 接线；normalizer 透传新字段 |
 
 ---
 
