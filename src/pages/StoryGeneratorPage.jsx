@@ -779,7 +779,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           )}
         </div>
       ) : (
-      <div className="w-full max-w-2xl mx-auto flex flex-col gap-6 pt-4 pb-20">
+      <div className="w-full max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-6 pt-4 pb-20">
         
         {/* Mode Toggle */}
         <div className="flex justify-center mb-4">
