@@ -234,6 +234,18 @@ export default function SparkMode({
     window.location.href = '/create';
   }, [item]);
 
+  const handleRecast = useCallback(() => {
+    if (!item) return;
+    localStorage.setItem('uvera_story_draft', JSON.stringify({
+      transcript: `[重铸出镜] 原作：${item.title}。请维持原剧本的故事情节、镜头和节奏，仅仅将出场的主角替换为新的角色设定。`,
+      referenceVideoUrl: item.video,
+      isRecast: true,
+      step: 0,
+      videoType: 'vlog'
+    }));
+    window.location.href = '/create';
+  }, [item]);
+
   /* ── Navigation helpers ───────────────────────────────────────────────── */
   /* togglePlay：若当前 item 已 ended → 走"重播"路径（清 ended、reset currentTime、play）；
    * 否则走普通 toggle。让 tap 视频在 ended 态等价于点中央"重播"按钮（Primary）。*/
@@ -899,6 +911,7 @@ export default function SparkMode({
                 label="Share"
               />
               <MobileActionBtn
+                onClick={handleRecast}
                 icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Recast"
               />
@@ -1138,7 +1151,7 @@ export default function SparkMode({
           </div>
 
           <div className="grid grid-cols-2 gap-3 mb-6">
-            <button className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+            <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
               <UserSwitch size={18} weight="bold" /> Recast
             </button>
             <button className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer">

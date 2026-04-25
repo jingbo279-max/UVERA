@@ -155,6 +155,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   
   // Continuation State
   const [isContinuation, setIsContinuation] = useState(false);
+  const [isRecast, setIsRecast] = useState(false);
   const [referenceVideoUrl, setReferenceVideoUrl] = useState('');
   const [continuationTitle, setContinuationTitle] = useState('');
   
@@ -215,6 +216,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
           if (draft.isContinuation) setIsContinuation(draft.isContinuation);
+          if (draft.isRecast) setIsRecast(draft.isRecast);
           if (draft.referenceVideoUrl) setReferenceVideoUrl(draft.referenceVideoUrl);
           if (draft.continuationTitle) setContinuationTitle(draft.continuationTitle);
         }
@@ -237,8 +239,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   }, [isContinuation, transcript, generatedScript, isGeneratingScript, step]);
 
   useEffect(() => {
-    if (isContinuation && generatedScript && step !== 4 && renderProgress === 0) {
-      console.log("[Continuation] Script ready, auto-starting video generation...");
+    if ((isContinuation || isRecast) && generatedScript && step !== 4 && renderProgress === 0) {
+      console.log("[Continuation/Recast] Script ready, auto-starting video generation...");
       setStep(4);
       setRenderProgress(1.5); // skip concept UI
       setTimeout(() => {
@@ -246,7 +248,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         if (btn) btn.click();
       }, 500);
     }
-  }, [isContinuation, generatedScript, step, renderProgress]);
+  }, [isContinuation, isRecast, generatedScript, step, renderProgress]);
 
   // Initialize Random Ideas
   useEffect(() => {
@@ -373,6 +375,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   /* ── STEP PROGRESSIONS ── */
   const handleNextToIdea = () => {
     if (!selectedCharacterId) return;
+    if (isRecast || isContinuation) {
+      setStep(3);
+      handleGenerateScript(true);
+      return;
+    }
     setStep(1);
   };
 
@@ -537,7 +544,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('Render pipeline error:', err);
-      alert('Render pipeline encountered an error: ' + err.message);
+      if (err.message && err.message.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
+        alert('生成失败：您上传的素材包含真实人物的隐私特征，触发了火山引擎的安全拦截，请尝试使用不包含真人正脸的素材。');
+      } else {
+        alert('Render pipeline encountered an error: ' + err.message);
+      }
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
@@ -588,7 +599,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('Free mode error:', err);
-      alert('Error: ' + err.message);
+      if (err.message && err.message.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
+        alert('生成失败：您上传的视频/图片可能包含真实人物的隐私特征，触发了火山引擎的安全拦截，请尝试使用不包含真人正脸的素材。');
+      } else {
+        alert('Error: ' + err.message);
+      }
       setStep(0);
       setRenderProgress(0);
     }
