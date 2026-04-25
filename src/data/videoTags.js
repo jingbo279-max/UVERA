@@ -10,7 +10,7 @@
  * utils/normalizeRecommended.js#VIDEO_META_BY_TAG 仍保留其 slug 映射，
  * 渲染不会断 —— 本文件只管"新建时可选"的那 4 个。
  * ────────────────────────────────────────────────────────────────────────── */
-export const VIDEO_TAGS = ['#Trailer', '#Vlog', '#MV', '#Short Drama'];
+export const VIDEO_TAGS = ['#Trailer', '#Vlog', '#MV', '#Short Drama', '#Recast'];
 
 /* Explore filter chip 行前置 #All sentinel（表示"不过滤"） */
 export const VIDEO_TAG_CHIPS = ['#All', ...VIDEO_TAGS];
