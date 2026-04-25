@@ -794,9 +794,12 @@ export default function SparkMode({
 
         {/* ── Overlay UI ────────────────────────────────────────────────
          *   fullscreen 只隐藏 author/counter/hint，right action column
-         *   常驻 DOM：5 个辅助按钮用 wrapper 包住切 visibility:hidden 保住
-         *   列宽，Full/Exit 作为同一 slot 最末元素按 isFullscreen 切图标/
-         *   handler，Exit 中心天然 = Full 中心。 */}
+         *   双簇结构：
+         *     - 上簇 social actions (Heart / Save / Share / Recast / More)
+         *       fullscreen 下 visibility:hidden 保住列宽
+         *     - 下簇 media chrome (Sound + Full) 常驻可见，包括 fullscreen
+         *       用户在沉浸态仍可 mute / 退全屏（属同一功能组）
+         *   Full/Exit 切图标 + label + handler 共用同一 slot。 */}
         <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
           {!isFullscreen && (
             <>
@@ -882,20 +885,11 @@ export default function SparkMode({
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
             pointerEvents: 'auto',
           }}>
-            {/* 5 个辅助按钮 — fullscreen 下 visibility:hidden 保住列宽 */}
+            {/* Social actions cluster — fullscreen 下 visibility:hidden 保住列宽 */}
             <div style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
               visibility: isFullscreen ? 'hidden' : 'visible',
             }}>
-              <MobileActionBtn
-                onClick={() => setIsMuted?.(!isMuted)}
-                icon={
-                  isMuted
-                    ? <SpeakerSlash size={26} weight="fill" style={{ color: 'white' }} />
-                    : <SpeakerHigh  size={26} weight="fill" style={{ color: 'white' }} />
-                }
-                label={isMuted ? 'Muted' : 'Sound'}
-              />
               <MobileActionBtn
                 onClick={() => toggleLike?.(item.id)}
                 icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
@@ -920,7 +914,17 @@ export default function SparkMode({
                 label="More"
               />
             </div>
-            {/* Full / Exit — 同一 slot，切图标 + label + handler */}
+            {/* Media chrome cluster (Sound + Full) — 同组，始终可见
+             * 即使在 fullscreen 也保留：用户可能想 mute / 退出全屏 */}
+            <MobileActionBtn
+              onClick={() => setIsMuted?.(!isMuted)}
+              icon={
+                isMuted
+                  ? <SpeakerSlash size={26} weight="fill" style={{ color: 'white' }} />
+                  : <SpeakerHigh  size={26} weight="fill" style={{ color: 'white' }} />
+              }
+              label={isMuted ? 'Muted' : 'Sound'}
+            />
             <MobileActionBtn
               onClick={() => setIsFullscreen((v) => !v)}
               icon={
