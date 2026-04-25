@@ -98,7 +98,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleBatchDelete = async () => {
     if (selectedForDelete.length === 0) return;
-    if (!confirm(`确定要批量删除这 ${selectedForDelete.length} 个角色分身吗？此操作不可撤销。`)) return;
+    if (!confirm(`Delete ${selectedForDelete.length} avatar variants? This cannot be undone.`)) return;
     try {
       const { error } = await supabase.from('characters').delete().in('id', selectedForDelete);
       if (error) throw error;
@@ -106,7 +106,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       setSelectedForDelete([]);
       setIsBatchDeleteMode(false);
     } catch(err) {
-      alert('批量删除失败: ' + err.message);
+      alert('Bulk delete failed: ' + err.message);
     }
   };
 
@@ -147,13 +147,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleDeleteCharacter = async (charId, e) => {
     e.stopPropagation();
-    if (!confirm('确定要删除此角色吗？由于创建名额有限，此操作不可撤销。')) return;
+    if (!confirm('Delete this avatar? Avatar quota is limited and this cannot be undone.')) return;
     try {
       const { error } = await supabase.from('characters').delete().eq('id', charId);
       if (error) throw error;
       setAvatars(prev => prev.filter(c => c.id !== charId));
     } catch(err) {
-      alert('删除失败: ' + err.message);
+      alert('Delete failed: ' + err.message);
     }
   };
 
@@ -212,7 +212,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       setWorks(works.map(w => w.id === updatedWork.id ? updatedWork : w));
     } catch (err) {
       console.error('Toggle error:', err);
-      alert('操作失败: ' + err.message);
+      alert('Action failed: ' + err.message);
     } finally {
       setIsToggling(false);
     }
@@ -226,14 +226,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         await navigator.share({ title: selectedWork.title, text: shareText, url: selectedWork.video });
       } else {
         await navigator.clipboard.writeText(shareText);
-        alert('分享链接已复制到剪贴板！');
+        alert('Share link copied to clipboard.');
       }
       
       const res = await handleShareCredits();
       if (res.success) {
-        alert(`分享成功！获得 10 积分奖励。 (今日已分享 ${res.newCount}/3 次)`);
+        alert(`Shared! +10 credits awarded. (Today: ${res.newCount}/3)`);
       } else if (res.reason === 'daily_limit_reached') {
-        alert('今日分享奖励已达上限 (3/3)，明天再来分享吧！');
+        alert('Daily share limit reached (3/3). Come back tomorrow.');
       }
     } catch (err) {
       console.log('Share canceled or failed', err);
@@ -308,7 +308,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           const seriesFolder = {
             id: `series-${seriesId}`,
             type: 'series',
-            title: `${rootWork.title} (剧集)`,
+            title: `${rootWork.title} (Series)`,
             cover: rootWork.cover || `https://image.mux.com/${rootWork.video}/thumbnail.jpg`,
             published: rootWork.published,
             rootId: seriesId,
