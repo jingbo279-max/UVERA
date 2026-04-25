@@ -19,6 +19,7 @@ import { supabase, handleShareCredits } from '../api/supabaseClient';
 const TABS = [
   { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
+  { value: 'recasts',     label: 'Recasts',     icon: VideoCamera  },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
 
@@ -158,6 +159,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   // Works State
   const [works, setWorks] = useState([]);
+  const [recastsList, setRecastsList] = useState([]);
   const [isLoadingWorks, setIsLoadingWorks] = useState(false);
   const [selectedWork, setSelectedWork] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState(null);
@@ -260,7 +262,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   };
 
   useEffect(() => {
-    if (tab !== 'works') return;
+    if (tab !== 'works' && tab !== 'recasts') return;
     
     async function fetchWorks() {
       setIsLoadingWorks(true);
@@ -278,11 +280,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         if (error) throw error;
         if (error) throw error;
 
-        const worksData = data || [];
-        const allWorksMap = new Map(worksData.map(w => [w.id, w]));
+        // Split works and recasts
+        const realWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
+        const realRecasts = worksData.filter(w => (w.tags || []).includes('#Recast'));
+
+        const allWorksMap = new Map(realWorks.map(w => [w.id, w]));
         
         const seriesIds = new Set();
-        worksData.forEach(w => {
+        realWorks.forEach(w => {
           const st = (w.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
           if (st) seriesIds.add(st.split(':')[1]);
         });
@@ -294,7 +299,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           const rootWork = allWorksMap.get(seriesId);
           if (!rootWork) return; 
           
-          const nodesInSeries = worksData.filter(w => {
+          const nodesInSeries = realWorks.filter(w => {
              const st = (w.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
              return (st && st.split(':')[1] === seriesId) || w.id === seriesId;
           });
@@ -323,7 +328,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           nodesInSeries.forEach(n => processedWorkIds.add(n.id));
         });
 
-        worksData.forEach(w => {
+        realWorks.forEach(w => {
           if (!processedWorkIds.has(w.id)) {
             finalWorksList.push(w);
           }
@@ -351,6 +356,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         };
 
         setWorks([mockSeries, ...finalWorksList]);
+        setRecastsList(realRecasts);
       } catch (err) {
         console.error('Error fetching works:', err);
       } finally {

@@ -407,6 +407,26 @@ export default function LightboxPlayer({
                 {/* "Make Yours" CTA removed 2026-04-23 — depended on dead `type==='single'` slug
                  * from retired Sound channel. If future music-making CTA returns, gate on
                  * explicit tag (e.g. #Single) rather than reintroducing legacy slug check. */}
+                {/* Recast Button */}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    localStorage.setItem('uvera_story_draft', JSON.stringify({
+                      transcript: `[重铸出镜] 原作：${item.title}。请维持原剧本的故事情节、镜头和节奏，仅仅将出场的主角替换为新的角色设定。`,
+                      referenceVideoUrl: item.video,
+                      isRecast: true,
+                      step: 0,
+                      videoType: 'vlog'
+                    }));
+                    window.location.href = '/create';
+                  }}
+                  className="h-9 px-3.5 rounded-full bg-accent/20 border border-accent/40 text-accent hover:bg-accent/30 flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer"
+                  title="Recast with your Avatar"
+                >
+                  <VideoCamera size={16} />
+                  {!isSmallScreen && <span className="text-[12px] font-medium">Recast</span>}
+                </button>
+                
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
                   className="h-9 px-3 rounded-full glass-icon-muted flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer"

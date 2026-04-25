@@ -527,6 +527,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
 
       setPreviewVideoUrl(outVideoUrl); // Instant TOS playback
+      setRenderProgress(3.5); // visually advance UI to Cloudflare upload step
       // Mirror video to R2 for permanent storage (Worker downloads TOS URL server-side)
       const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl);
 
@@ -542,9 +543,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             // Helper to capture the first frame
             const captureVideoFrame = (url) => {
               return new Promise((resolve) => {
+                let resolved = false;
+                const safeResolve = (val) => {
+                  if (!resolved) { resolved = true; resolve(val); }
+                };
+                setTimeout(() => safeResolve(null), 8000); // 8s timeout to prevent hanging
+
                 const video = document.createElement('video');
                 video.crossOrigin = 'anonymous';
                 video.muted = true;
+                video.playsInline = true;
                 video.preload = 'auto';
                 video.src = url;
                 
@@ -567,12 +575,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   canvas.toBlob((blob) => {
                     if (blob) {
                       const file = new File([blob], 'cover.jpg', { type: 'image/jpeg' });
-                      resolve(file);
-                    } else resolve(null);
+                      safeResolve(file);
+                    } else safeResolve(null);
                   }, 'image/jpeg', 0.85);
                 };
 
-                video.onerror = () => resolve(null);
+                video.onerror = () => safeResolve(null);
+                video.load();
               });
             };
 
@@ -590,6 +599,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           const baseTags = [videoType === 'vlog' ? '#Vlog' : videoType === 'mv' ? '#MV' : videoType === 'short-drama' ? '#Short Drama' : '#Trailer'];
           if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
           if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
+          if (draftData.isRecast) baseTags.push('#Recast');
 
           const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
