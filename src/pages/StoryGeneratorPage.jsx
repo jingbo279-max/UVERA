@@ -158,6 +158,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isRecast, setIsRecast] = useState(false);
   const [referenceVideoUrl, setReferenceVideoUrl] = useState('');
   const [continuationTitle, setContinuationTitle] = useState('');
+  const [sourceWorkId, setSourceWorkId] = useState(null);
+  const [seriesId, setSeriesId] = useState(null);
+  const [parentId, setParentId] = useState(null);
   
   // Video generation options
   const [videoResolution, setVideoResolution] = useState('720p');
@@ -219,6 +222,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.isRecast) setIsRecast(draft.isRecast);
           if (draft.referenceVideoUrl) setReferenceVideoUrl(draft.referenceVideoUrl);
           if (draft.continuationTitle) setContinuationTitle(draft.continuationTitle);
+          if (draft.sourceWorkId) setSourceWorkId(draft.sourceWorkId);
+          if (draft.seriesId) setSeriesId(draft.seriesId);
+          if (draft.parentId) setParentId(draft.parentId);
         }
       }
     } catch(e) {
@@ -285,10 +291,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       styleName,
       generatedScript,
       renderProgress,
-      finalConceptUrl
+      finalConceptUrl,
+      isContinuation,
+      isRecast,
+      referenceVideoUrl,
+      continuationTitle,
+      sourceWorkId,
+      seriesId,
+      parentId
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
-  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl]);
+  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isContinuation, isRecast, referenceVideoUrl, continuationTitle, sourceWorkId, seriesId, parentId]);
 
   // Global restart
   const handleRestartWorkflow = () => {
