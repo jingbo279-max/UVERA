@@ -131,10 +131,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Free Mode State
   const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free'
   const [freePrompt, setFreePrompt] = useState('');
-  const [freeReferenceUrl, setFreeReferenceUrl] = useState('');
+  const [freeAssets, setFreeAssets] = useState([]); // array of { id, url, isVideo, name }
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [freeDuration, setFreeDuration] = useState(5);
-  // User Profile State (Tier & Credits)
+  const [videoRatio, setVideoRatio] = useState('16:9');
+  const [showAssetPicker, setShowAssetPicker] = useState(false);
+  const [assetPickerPos, setAssetPickerPos] = useState({ top: 0, left: 0 });
+  
+  const textareaRef = useRef(null);
   const [credits, setCredits] = useState(0);
   const [tier, setTier] = useState('free');
   const [dailyShareCount, setDailyShareCount] = useState(0);
@@ -504,7 +508,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   const handleFreeModeGenerate = async () => {
-    if (!freePrompt && !freeReferenceUrl) {
+    if (!freePrompt && freeAssets.length === 0) {
       alert('请输入文字或上传参考素材');
       return;
     }
@@ -527,22 +531,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setRenderProgress(3);
       setIsGeneratingScript(false);
       
-      const isVideoRef = freeReferenceUrl && (freeReferenceUrl.endsWith('.mp4') || freeReferenceUrl.endsWith('.webm') || freeReferenceUrl.endsWith('.mov'));
-      const isImageRef = freeReferenceUrl && !isVideoRef;
+      const imageUrls = freeAssets.filter(a => !a.isVideo).map(a => a.url);
+      const videoUrls = freeAssets.filter(a => a.isVideo).map(a => a.url);
       
       const taskId = await generateVolcengineVideo({
         prompt: freePrompt || '视频生成',
-        imageUrl: isImageRef ? freeReferenceUrl : null,
-        videoUrl: isVideoRef ? freeReferenceUrl : null,
+        imageUrl: imageUrls.length > 0 ? imageUrls[0] : null,
+        imageUrls: imageUrls.length > 0 ? imageUrls : null,
+        videoUrl: videoUrls.length > 0 ? videoUrls[0] : null,
+        videoUrls: videoUrls.length > 0 ? videoUrls : null,
         duration: freeDuration,
-        ratio: '16:9',
+        ratio: videoRatio,
         resolution: videoResolution,
         model: videoModel
       });
 
       // Pass a dummy script
       const dummyScript = { title: freePrompt.substring(0, 20) || 'Free Mode Video' };
-      resumeVideoPolling(taskId, dummyScript, isImageRef ? freeReferenceUrl : null);
+      resumeVideoPolling(taskId, dummyScript, imageUrls.length > 0 ? imageUrls[0] : null);
       
     } catch (err) {
       console.error('Free mode error:', err);
@@ -798,61 +804,122 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <h2 className="text-2xl font-bold text-label mb-2">自由模式</h2>
             <p className="text-sm text-label-secondary mb-6">直接输入提示词并上传参考，跳过剧本生成，使用 Seedance 2.0 模型直接生成视频。</p>
             
-            <div className="flex flex-col md:flex-row gap-4 items-start">
-              <div className="w-full md:w-32 shrink-0 flex flex-col gap-2">
-                <div 
-                  className="aspect-[3/4] w-full border-2 border-dashed border-background-tertiary rounded-xl flex flex-col items-center justify-center bg-background-secondary cursor-pointer hover:border-accent hover:bg-accent/5 transition overflow-hidden relative"
-                >
-                  {freeReferenceUrl ? (
-                    (freeReferenceUrl.endsWith('.mp4') || freeReferenceUrl.endsWith('.webm') || freeReferenceUrl.endsWith('.mov')) ? (
-                      <video src={freeReferenceUrl} className="w-full h-full object-cover" />
+            <div className="flex flex-col gap-4 items-start">
+              {/* Asset List */}
+              <div className="flex flex-wrap gap-4 w-full">
+                {freeAssets.map(asset => (
+                  <div key={asset.id} className="relative aspect-[3/4] w-24 shrink-0 border border-background-tertiary rounded-xl overflow-hidden bg-background-secondary group">
+                    {asset.isVideo ? (
+                      <video src={asset.url} className="w-full h-full object-cover" />
                     ) : (
-                      <img src={freeReferenceUrl} className="w-full h-full object-cover" />
-                    )
-                  ) : (
-                    <>
-                      <Plus size={24} className="text-label-tertiary mb-2" />
-                      <span className="text-xs text-label-secondary">参考内容</span>
-                    </>
-                  )}
-                  <input type="file" accept="image/*,video/mp4" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if(!file) return;
-                    setIsUploadingRef(true);
-                    try {
-                      const url = await uploadToSecureOSS(file);
-                      setFreeReferenceUrl(url);
-                    } catch(err) {
-                      alert('上传失败: ' + err.message);
-                    } finally {
-                      setIsUploadingRef(false);
-                    }
-                  }} />
-                  {isUploadingRef && <div className="absolute inset-0 bg-black/50 flex items-center justify-center"><CircleNotch size={24} className="animate-spin text-white" /></div>}
-                </div>
-                {freeReferenceUrl && <button onClick={() => setFreeReferenceUrl('')} className="text-xs text-red-500 text-center hover:underline">移除</button>}
+                      <img src={asset.url} className="w-full h-full object-cover" />
+                    )}
+                    <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate text-center">
+                      @{asset.name}
+                    </div>
+                    <button onClick={() => setFreeAssets(prev => prev.filter(a => a.id !== asset.id))} className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                      <X size={12} weight="bold" />
+                    </button>
+                  </div>
+                ))}
+                
+                {freeAssets.length < 12 && (
+                  <div className="relative aspect-[3/4] w-24 shrink-0 border-2 border-dashed border-background-tertiary rounded-xl flex flex-col items-center justify-center bg-background-secondary cursor-pointer hover:border-accent hover:bg-accent/5 transition overflow-hidden">
+                    <Plus size={24} className="text-label-tertiary mb-2" />
+                    <span className="text-[10px] text-label-secondary">上传素材</span>
+                    <input type="file" accept="image/*,video/mp4" multiple className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
+                      const files = Array.from(e.target.files);
+                      if (!files.length) return;
+                      setIsUploadingRef(true);
+                      try {
+                        const newAssets = [];
+                        for (const file of files) {
+                          const url = await uploadToSecureOSS(file);
+                          const isVideo = file.type.startsWith('video/');
+                          newAssets.push({
+                            id: Date.now() + Math.random(),
+                            url,
+                            isVideo,
+                            name: `${isVideo ? '视频' : '图片'}${freeAssets.length + newAssets.length + 1}`
+                          });
+                        }
+                        setFreeAssets(prev => [...prev, ...newAssets]);
+                      } catch(err) {
+                        alert('上传失败: ' + err.message);
+                      } finally {
+                        setIsUploadingRef(false);
+                      }
+                    }} />
+                    {isUploadingRef && <div className="absolute inset-0 bg-black/50 flex items-center justify-center"><CircleNotch size={16} className="animate-spin text-white" /></div>}
+                  </div>
+                )}
               </div>
               
-              <div className="flex-1 w-full">
+              {/* Textarea with Mention */}
+              <div className="relative w-full">
                 <textarea
+                  ref={textareaRef}
                   value={freePrompt}
-                  onChange={e => setFreePrompt(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setFreePrompt(val);
+                    if (val.match(/@$/)) {
+                      setShowAssetPicker(true);
+                    } else {
+                      setShowAssetPicker(false);
+                    }
+                  }}
                   placeholder="上传1-12个参考素材、输入文字，自由组合图、文、音、视频多元素，定义精彩互动。例如：@图片1 模仿 @视频1 的动作，音色参考 @音频1。"
                   className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
+                {showAssetPicker && freeAssets.length > 0 && (
+                  <div className="absolute top-full mt-1 left-0 bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 flex flex-col gap-1 min-w-[200px]">
+                    <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1">选择要引用的素材</div>
+                    {freeAssets.map(asset => (
+                      <button 
+                        key={asset.id} 
+                        onClick={() => {
+                          setFreePrompt(prev => prev + asset.name + ' ');
+                          setShowAssetPicker(false);
+                          textareaRef.current?.focus();
+                        }}
+                        className="flex items-center gap-2 hover:bg-background-secondary p-1.5 rounded-lg text-left"
+                      >
+                        <div className="w-6 h-6 rounded overflow-hidden shrink-0 bg-black">
+                          {asset.isVideo ? <video src={asset.url} className="w-full h-full object-cover" /> : <img src={asset.url} className="w-full h-full object-cover" />}
+                        </div>
+                        <span className="text-sm font-medium">@{asset.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-background-tertiary pt-6 mt-6 gap-4">
               <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
-                <div className="px-3 py-1.5 bg-background-secondary rounded flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary">
-                  <Cube size={16}/> Seedance 2.0 Fast
+                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
+                  <Cube size={16}/> 
+                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoModel} onChange={e => setVideoModel(e.target.value)}>
+                    <option value="ep-20260423195810-cx7nc">Seedance 2.0 Fast</option>
+                    <option value="ep-20260423195810-pro">Seedance 2.0 Pro</option>
+                  </select>
                 </div>
-                <div className="px-3 py-1.5 bg-background-secondary rounded flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary">
-                  <MonitorPlay size={16}/> 16:9
+                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
+                  <MonitorPlay size={16}/>
+                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoRatio} onChange={e => setVideoRatio(e.target.value)}>
+                    <option value="16:9">16:9</option>
+                    <option value="9:16">9:16</option>
+                    <option value="1:1">1:1</option>
+                  </select>
                 </div>
-                <div className="px-3 py-1.5 bg-background-secondary rounded flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary">
-                  <Clock size={16}/> {freeDuration}s
+                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
+                  <Clock size={16}/>
+                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={freeDuration} onChange={e => setFreeDuration(Number(e.target.value))}>
+                    <option value={5}>5s</option>
+                    <option value={10}>10s</option>
+                    <option value={15}>15s</option>
+                  </select>
                 </div>
               </div>
               
@@ -863,7 +930,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
                 <button
                   onClick={handleFreeModeGenerate}
-                  disabled={!freePrompt && !freeReferenceUrl}
+                  disabled={!freePrompt && freeAssets.length === 0}
                   className="bg-accent text-white px-8 py-2.5 rounded-full font-medium hover:bg-accent/90 disabled:opacity-50 transition shadow-md shadow-accent/20"
                 >
                   视频生成
