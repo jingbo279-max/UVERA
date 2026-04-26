@@ -38,6 +38,10 @@ const FALLBACK_COLORS = [
   'from-purple-900 to-fuchsia-900',
 ];
 
+const CREATOR_ALIASES = {
+  '533d5650-b15e-4333-857a-f0d337f3a631': 'feifeixp'
+};
+
 /**
  * 把单条 DB 行规范化为 MasonryGrid 消费形状。
  * 不再返回 `type` slug 或 `category` —— consumer 用 `mediaKind` + `tags[0]`。
@@ -46,10 +50,17 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
   const tags = Array.isArray(dbItem.tags) ? dbItem.tags : [];
   const mediaKind = dbItem.media_kind || 'Video';
 
+  let artistName = dbItem.artist ? String(dbItem.artist) : '';
+  if (CREATOR_ALIASES[artistName]) {
+    artistName = CREATOR_ALIASES[artistName];
+  } else if (artistName.length === 36 && artistName.includes('-')) {
+    artistName = `user_${artistName.substring(0, 8)}`;
+  }
+
   return {
     id:          dbItem.id,
     title:       dbItem.title   || 'Untitled',
-    artist:      dbItem.artist ? (String(dbItem.artist).length === 36 && String(dbItem.artist).includes('-') ? `user_${String(dbItem.artist).substring(0, 8)}` : dbItem.artist) : '',
+    artist:      artistName     || '',
     cover:       dbItem.cover   || null,
     video:       dbItem.video   || null,
     audio:       dbItem.audio   || null,
