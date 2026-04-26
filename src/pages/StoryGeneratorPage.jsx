@@ -244,17 +244,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   }, [isContinuation, isRecast, transcript, generatedScript, isGeneratingScript, step]);
 
-  useEffect(() => {
-    if ((isContinuation || isRecast) && generatedScript && step !== 4) {
-      console.log("[Continuation/Recast] Script ready, auto-starting video generation...");
-      setStep(4);
-      setRenderProgress(1.5); // skip concept UI
-      setTimeout(() => {
-        const btn = document.getElementById('auto-generate-video-btn');
-        if (btn) btn.click();
-      }, 500);
-    }
-  }, [isContinuation, isRecast, generatedScript, step, renderProgress]);
+  // The script generation now pauses at step 3 for user review.
 
   // Initialize Random Ideas
   useEffect(() => {
@@ -441,8 +431,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // 1. Concept Art
       setRenderProgress(1);
       
-      if (isContinuation && finalConceptUrl) {
-        console.log('[ConceptGen] Bypassed - using continuation reference image');
+      if (isContinuation) {
+        console.log('[ConceptGen] Bypassed for Continuation');
         setRenderProgress(1.5);
         return;
       }
@@ -1405,17 +1395,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
 
               {/* Concept Review Step UI */}
-              {renderProgress === 1.5 && finalConceptUrl && (
+              {renderProgress === 1.5 && (finalConceptUrl || isContinuation) && (
                 <div className="mt-8 pt-8 border-t border-background-secondary animate-fade-in text-center">
                    <div className="inline-flex w-12 h-12 bg-blue-500/10 text-blue-500 rounded-full items-center justify-center mb-4">
                      <CheckCircle size={24} weight="fill" />
                    </div>
-                   <h3 className="text-lg font-bold text-label mb-2">图片生成完毕</h3>
-                   <p className="text-sm text-label-secondary mb-6">请预览并确认首帧参考图，无误后启动全自动视频渲染流水线。</p>
+                   <h3 className="text-lg font-bold text-label mb-2">
+                     {isContinuation ? '准备生成分支视频' : '图片生成完毕'}
+                   </h3>
+                   <p className="text-sm text-label-secondary mb-6">
+                     {isContinuation ? '请配置视频生成选项，无误后启动全自动视频渲染流水线。' : '请预览并确认首帧参考图，无误后启动全自动视频渲染流水线。'}
+                   </p>
                    
-                   <div className="my-6">
-                     <img src={finalConceptUrl} alt="Concept Art" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
-                   </div>
+                   {finalConceptUrl && (
+                     <div className="my-6">
+                       <img src={finalConceptUrl} alt="Concept Art" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                     </div>
+                   )}
                    
                    {/* Advanced Options for Video */}
                    <div className="mb-6 bg-background-secondary/50 rounded-xl p-4 text-left border border-background-tertiary">
@@ -1448,11 +1444,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    </div>
                    
                    <button onClick={handleGenerateVideo} className="px-8 py-3.5 mt-2 bg-label text-background rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition">
-                     确认图片，合成视频 <VideoCamera size={18} />
+                     {isContinuation ? '确认配置，合成视频' : '确认图片，合成视频'} <VideoCamera size={18} />
                    </button>
-                   <button onClick={handleNextToRender} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
-                     <ArrowsClockwise size={18} /> 不太满意，重新生成角色设定图
-                   </button>
+                   {!isContinuation && (
+                     <button onClick={handleNextToRender} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
+                       <ArrowsClockwise size={18} /> 不太满意，重新生成角色设定图
+                     </button>
+                   )}
                 </div>
               )}
 
