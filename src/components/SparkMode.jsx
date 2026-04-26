@@ -3,7 +3,7 @@ import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   DotsThreeVertical, FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
-  ArrowsLeftRight, TreeStructure, DeviceRotate,
+  ArrowsLeftRight, TreeStructure, DeviceRotate, CircleNotch,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -73,6 +73,7 @@ export default function SparkMode({
   const [isPlaying,   setIsPlaying]   = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isLoadingBranch, setIsLoadingBranch] = useState(false);
 
   /* ── Video chrome state (fullscreen-paused control panel) ────────────────
    * 设计：fullscreen + playing → 全部 chrome 隐藏（沉浸态）；fullscreen + paused
@@ -297,8 +298,7 @@ export default function SparkMode({
 
   const handleEnded = useCallback(async () => {
     if (!item) return;
-    setEndedIds((s) => { const n = new Set(s); n.add(item.id); return n; });
-    setIsPlaying(false);
+    setIsLoadingBranch(true);
 
     try {
       const { data: branches, error } = await supabase
@@ -328,18 +328,25 @@ export default function SparkMode({
                 setTrackY(-screenH.current);
                 isSnapping.current = false;
                 setIsPlaying(true);
+                setIsLoadingBranch(false);
               }, 330);
             } else {
               setIndex(index + 1);
               setIsPlaying(true);
+              setIsLoadingBranch(false);
             }
-          }, 50);
+          }, 800); // add artificial delay so user sees loading indicator
           return;
         }
       }
     } catch (err) {
       console.error('Failed to auto-play branch:', err);
     }
+    
+    // Fallback: no branch or error
+    setIsLoadingBranch(false);
+    setEndedIds((s) => { const n = new Set(s); n.add(item.id); return n; });
+    setIsPlaying(false);
   }, [item, index, isSmallScreen]);
 
   // Branch — cross-author fork. TODO: replace isContinuation with isBranch +
@@ -1463,6 +1470,14 @@ export default function SparkMode({
           </p>
         </aside>
       </div>
+      
+      {/* Loading Branch Indicator */}
+      {isLoadingBranch && (
+        <div className={`absolute z-[100] flex items-center gap-2 bg-black/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/20 animate-fade-in shadow-2xl ${isSmallScreen ? 'bottom-24 right-4' : 'bottom-8 right-[420px]'}`}>
+          <CircleNotch size={18} className="text-white animate-spin" />
+          <span className="text-white text-sm font-medium tracking-wide">下段视频加载中...</span>
+        </div>
+      )}
     </div>
   );
 }

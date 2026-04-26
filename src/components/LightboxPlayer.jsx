@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import {
   Play, Pause, SkipForward, SkipBack,
   SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
-  Monitor, SquaresFour,
+  Monitor, SquaresFour, CircleNotch,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -95,10 +95,11 @@ export default function LightboxPlayer({
     window.location.href = '/create';
   };
 
+  const [isLoadingBranch, setIsLoadingBranch] = useState(false);
+
   const handleEnded = async () => {
     if (!item) return;
-    setIsVideoEnded(true);
-    setIsPlaying(false);
+    setIsLoadingBranch(true);
 
     try {
       const { data: branches, error } = await supabase
@@ -116,12 +117,19 @@ export default function LightboxPlayer({
             if (onAutoPlayBranch) {
               onAutoPlayBranch(normalized);
             }
-          }, 300);
+            setIsLoadingBranch(false);
+          }, 800);
+          return;
         }
       }
     } catch (err) {
       console.error('Failed to auto-play branch:', err);
     }
+    
+    // Fallback: no branch or error
+    setIsLoadingBranch(false);
+    setIsVideoEnded(true);
+    setIsPlaying(false);
   };
 
   /* Bar refs for drag-to-seek / drag-to-volume */
@@ -399,6 +407,14 @@ export default function LightboxPlayer({
             >
               What's next?
             </button>
+          </div>
+        )}
+
+        {/* ── Loading Branch Indicator ── */}
+        {isLoadingBranch && (
+          <div className="absolute z-[40] bottom-6 right-6 flex items-center gap-2 bg-black/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/20 animate-fade-in shadow-2xl">
+            <CircleNotch size={18} className="text-white animate-spin" />
+            <span className="text-white text-sm font-medium tracking-wide">下段视频加载中...</span>
           </div>
         )}
       </div>
