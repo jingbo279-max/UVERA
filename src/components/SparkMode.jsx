@@ -3,7 +3,7 @@ import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   DotsThreeVertical, FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
-  UserSwitch, TreeStructure, DeviceRotate,
+  ArrowsLeftRight, TreeStructure, DeviceRotate,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -1392,9 +1392,9 @@ export default function SparkMode({
 
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
-              <UserSwitch size={18} weight="bold" /> Recast
+              <ArrowsLeftRight size={18} weight="bold" /> Recast
             </button>
-            <button className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer">
+            <button onClick={handleBranch} className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
               <TreeStructure size={18} weight="bold" /> Branch
             </button>
           </div>
