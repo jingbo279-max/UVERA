@@ -364,10 +364,16 @@ function IndexPage() {
       /* 前端层 normalize：把后端 DB 行映射成 MasonryGrid 形状。
          后端 adminService.js 严格保留 feifeixp 的 visualPool 版本，
          视觉/类型映射在此处（src/utils/normalizeRecommended.js）。 */
-      const feed = normalizeRecommendedList(raw).map(item => ({
-        ...item,
-        cover: item.cover || 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg'
-      }));
+      const feed = normalizeRecommendedList(raw)
+        // Only show root videos in plaza (exclude branch nodes)
+        .filter(item => {
+          if (!item.tags) return true;
+          return !item.tags.some(tag => typeof tag === 'string' && tag.startsWith('#Parent:'));
+        })
+        .map(item => ({
+          ...item,
+          cover: item.cover || 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg'
+        }));
       setShuffledMediaItems(shuffleArray(feed));
     });
   }, []);

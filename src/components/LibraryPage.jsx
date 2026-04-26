@@ -199,17 +199,33 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     setIsToggling(true);
     try {
       const newPublishedState = !selectedWork.published;
+      
+      let idsToUpdate = [];
+      if (selectedSeries) {
+        idsToUpdate = selectedSeries.nodes.map(n => n.id);
+      } else {
+        idsToUpdate = [selectedWork.id];
+      }
+
       const { error } = await supabase
         .from('recommended_content')
         .update({ published: newPublishedState, published_at: newPublishedState ? new Date().toISOString() : null })
-        .eq('id', selectedWork.id);
+        .in('id', idsToUpdate);
         
       if (error) throw error;
       
       // Update local state
       const updatedWork = { ...selectedWork, published: newPublishedState };
       setSelectedWork(updatedWork);
-      setWorks(works.map(w => w.id === updatedWork.id ? updatedWork : w));
+      
+      if (selectedSeries) {
+        const updatedNodes = selectedSeries.nodes.map(n => ({ ...n, published: newPublishedState }));
+        const updatedSeries = { ...selectedSeries, published: newPublishedState, nodes: updatedNodes };
+        setSelectedSeries(updatedSeries);
+        setWorks(works.map(w => w.id === updatedSeries.id ? updatedSeries : w));
+      } else {
+        setWorks(works.map(w => w.id === updatedWork.id ? updatedWork : w));
+      }
     } catch (err) {
       console.error('Toggle error:', err);
       alert('Action failed: ' + err.message);

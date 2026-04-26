@@ -1066,7 +1066,7 @@ export default function SparkMode({
               />
               <MobileActionBtn
                 onClick={handleRecast}
-                icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
+                icon={<ArrowsLeftRight size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Recast"
               />
               <MobileActionBtn
