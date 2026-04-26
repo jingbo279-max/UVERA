@@ -421,7 +421,27 @@ export default function SparkMode({
     }
   }, [item, index, handlePrefetchBranch]);
 
-  const handleBranch = useCallback(() => {
+  const handleQuickBranch = useCallback(() => {
+    if (!item) return;
+    const seriesTag = (item.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
+    const seriesId = seriesTag ? seriesTag.split(':')[1] : item.id;
+    const by = item.artist ? ` by ${item.artist}` : '';
+    const parentId = item.id;
+    localStorage.setItem('uvera_story_draft', JSON.stringify({
+      transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
+      referenceVideoUrl: item.video,
+      continuationTitle: item.title,
+      isContinuation: true,
+      isBranch: true,
+      sourceWorkId: item.id,
+      seriesId: seriesId,
+      parentId: parentId,
+      step: 0,
+    }));
+    window.location.href = '/create';
+  }, [item]);
+
+  const handleViewBranchTree = useCallback(() => {
     if (!item) return;
     const seriesTag = (item.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
     const seriesId = seriesTag ? seriesTag.split(':')[1] : item.id;
@@ -429,22 +449,9 @@ export default function SparkMode({
     if (onBranchClick) {
       onBranchClick(seriesId, item.id);
     } else {
-      const by = item.artist ? ` by ${item.artist}` : '';
-      const parentId = item.id;
-      localStorage.setItem('uvera_story_draft', JSON.stringify({
-        transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
-        referenceVideoUrl: item.video,
-        continuationTitle: item.title,
-        isContinuation: true,
-        isBranch: true,
-        sourceWorkId: item.id,
-        seriesId: seriesId,
-        parentId: parentId,
-        step: 0,
-      }));
-      window.location.href = '/create';
+      handleQuickBranch();
     }
-  }, [item, onBranchClick]);
+  }, [item, onBranchClick, handleQuickBranch]);
 
   const handleRecast = useCallback(() => {
     if (!item) return;
@@ -986,7 +993,7 @@ export default function SparkMode({
                 <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
               </button>
               <button
-                onClick={handleBranch}
+                onClick={handleViewBranchTree}
                 style={{
                   height: 38, padding: '0 18px', borderRadius: 19,
                   background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(12px)',
@@ -1405,7 +1412,7 @@ export default function SparkMode({
                 <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
               </button>
               <button
-                onClick={handleBranch}
+                onClick={handleViewBranchTree}
                 className="px-5 h-10 rounded-full text-white text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
                 style={{
                   background: 'rgba(255,255,255,0.14)',
@@ -1517,7 +1524,7 @@ export default function SparkMode({
             <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
               <ArrowsLeftRight size={18} weight="bold" /> Recast
             </button>
-            <button onClick={handleBranch} className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
+            <button onClick={handleQuickBranch} className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
               <TreeStructure size={18} weight="bold" /> Branch
             </button>
           </div>
