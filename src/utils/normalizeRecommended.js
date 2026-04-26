@@ -49,7 +49,7 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
   return {
     id:          dbItem.id,
     title:       dbItem.title   || 'Untitled',
-    artist:      dbItem.artist  || '',
+    artist:      dbItem.artist ? (String(dbItem.artist).length === 36 && String(dbItem.artist).includes('-') ? `user_${String(dbItem.artist).substring(0, 8)}` : dbItem.artist) : '',
     cover:       dbItem.cover   || null,
     video:       dbItem.video   || null,
     audio:       dbItem.audio   || null,

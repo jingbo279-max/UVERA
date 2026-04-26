@@ -113,22 +113,32 @@ export const uploadToSecureOSS = async (file) => {
   const fileExt = file.name.split('.').pop() || 'jpg';
   const objectKey = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
 
-  const res = await fetch(`${UPLOAD_WORKER_URL}/${objectKey}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': file.type || 'image/jpeg',
-    },
-    body: file,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Upload failed: ${res.status} ${text}`);
+  try {
+    const res = await fetch(`${UPLOAD_WORKER_URL}/${objectKey}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': file.type || 'image/jpeg',
+      },
+      body: file,
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Upload failed: ${res.status} ${text}`);
+    }
+
+    const { url } = await res.json();
+    const finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
+    return sanitizeNeoUrl(finalUrl);
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw new Error(`uploadToSecureOSS failed: ${err.message}`);
   }
-
-  const { url } = await res.json();
-  const finalUrl = url || `${CUSTOM_DOMAIN}/${objectKey}`;
-  return sanitizeNeoUrl(finalUrl);
 };
 
 /**
@@ -321,19 +331,29 @@ export const pollVolcengineVideoStatus = async (taskId) => {
  * bypassing CORS restrictions on Volcengine TOS video URLs.
  */
 export const uploadUrlToCloudflareStream = async (videoUrl) => {
-  const res = await fetch('/api/stream/upload-from-url', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ videoUrl })
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s since Cloudflare Worker max is 30s
 
-  const data = await res.json();
-  if (!data.success || !data.videoUrl) {
-    throw new Error('Failed to upload video to Cloudflare Stream: ' + (data.errMessage || 'unknown error'));
+  try {
+    const res = await fetch('/api/stream/upload-from-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ videoUrl }),
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+
+    const data = await res.json();
+    if (!data.success || !data.videoUrl) {
+      throw new Error('Failed to upload video to Cloudflare Stream: ' + (data.errMessage || 'unknown error'));
+    }
+
+    // Returns a permanent asset.uvera.ai R2 URL
+    return data.videoUrl;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw new Error(`uploadUrlToCloudflareStream failed: ${err.message}`);
   }
-
-  // Returns a permanent asset.uvera.ai R2 URL
-  return data.videoUrl;
 };
 
 
