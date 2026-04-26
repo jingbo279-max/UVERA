@@ -16,8 +16,8 @@ import Header         from './src/components/Header';
 import { fetchUserInteractions, toggleLikeStatus, toggleSaveStatus } from './src/api/interactionService';
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
-// ExploreHero 已下线 — Hero 现由 MasonryGrid 内置 HeroCard 渲染（pinned=true && pin_order=1 的 DB 记录）
 import MasonryGrid    from './src/components/MasonryGrid';
+import SeriesTreeOverlay from './src/components/SeriesTreeOverlay';
 import LightboxPlayer from './src/components/LightboxPlayer';
 import StudioPage        from './src/components/StudioPage';
 import SearchResults     from './src/components/SearchResults';
@@ -213,6 +213,7 @@ function IndexPage() {
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Discover grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
   const [immerseChromeVisible, setImmerseChromeVisible] = useState(true); // SparkMode 驱动；fullscreen+playing 时 false → 隐 Header/BottomTabBar
+  const [activeSeriesTree,    setActiveSeriesTree]    = useState(null); // { seriesId, rootId }
 
   /* ── Clear player when navigating to non-playback pages ── */
   const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
@@ -707,6 +708,7 @@ function IndexPage() {
                 toggleLike={toggleLike}
                 onSwitchToGrid={switchToGridView}
                 onMakeYours={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('create-music'); }}
+                onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
               />
             </div>
 
@@ -806,6 +808,7 @@ function IndexPage() {
                 setIsMuted={setIsMuted}
                 onBack={exitImmerse}
                 onChromeVisibleChange={setImmerseChromeVisible}
+                onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
               />
             </Suspense>
 
@@ -951,6 +954,35 @@ function IndexPage() {
           <BottomTabBar
             activeTab={activeBottomTab}
             onTabChange={handleBottomTab}
+          />
+        )}
+        
+        {activeSeriesTree && (
+          <SeriesTreeOverlay
+            seriesId={activeSeriesTree.seriesId}
+            rootId={activeSeriesTree.rootId}
+            onClose={() => setActiveSeriesTree(null)}
+            onPlay={(node) => {
+               setLightboxItem({ ...node, title: node.title, video: node.video });
+               setIsPlaying(true);
+            }}
+            onCreateBranch={() => {
+              const item = lightboxItem || shuffledMediaItems.find(i => i.id === activeSeriesTree.rootId) || {};
+              const by = item.artist ? ` by ${item.artist}` : '';
+              localStorage.setItem('uvera_story_draft', JSON.stringify({
+                transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
+                referenceVideoUrl: item.video,
+                continuationTitle: item.title,
+                isContinuation: true,
+                isBranch: true,
+                sourceWorkId: item.id || activeSeriesTree.rootId,
+                seriesId: activeSeriesTree.seriesId,
+                parentId: item.id || activeSeriesTree.rootId,
+                step: 0,
+              }));
+              setActiveSeriesTree(null);
+              window.location.href = '/create';
+            }}
           />
         )}
     </div>

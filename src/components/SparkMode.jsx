@@ -10,6 +10,7 @@ import { formatCompactNumber } from '../utils/formatNumber';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
+import { markAsWatched } from '../utils/watchedHistory';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
@@ -53,6 +54,7 @@ export default function SparkMode({
   onFullscreenChange,    // (bool) => void — fullscreen toggle (mobile only)
   onChromeVisibleChange, // (bool) => void — derived: !isFullscreen || !isPlaying；驱动 Header / BottomTabBar
   onAuthorProfile,       // (item) => void — left-swipe navigate to author
+  onBranchClick,         // (item) => void
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
@@ -296,10 +298,66 @@ export default function SparkMode({
     };
   }, [isSmallScreen]);
 
-  const handleEnded = useCallback(async () => {
-    if (!item) return;
+  const prefetchSet = useRef(new Set());
+
+  const handlePrefetchBranch = useCallback(async (itemId, currentIndex) => {
+    if (prefetchSet.current.has(itemId)) return;
+    prefetchSet.current.add(itemId);
     setIsLoadingBranch(true);
 
+    try {
+      const { data: branches, error } = await supabase
+        .from('recommended_content')
+        .select('*')
+        .contains('tags', [`#Parent:${itemId}`]);
+
+      if (!error && branches && branches.length > 0) {
+        const nextBranch = branches[Math.floor(Math.random() * branches.length)];
+        const normalizedList = normalizeRecommendedList([nextBranch]);
+        if (normalizedList.length > 0) {
+          const normalized = normalizedList[0];
+          setFeed(prev => {
+            const newFeed = [...prev];
+            if (!newFeed[currentIndex + 1]) {
+              newFeed.splice(currentIndex + 1, 0, normalized);
+            }
+            return newFeed;
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to pre-fetch branch:', err);
+    } finally {
+      setIsLoadingBranch(false);
+    }
+  }, []);
+
+  const handleEnded = useCallback(async () => {
+    if (!item) return;
+
+    if (feed[index + 1]) {
+      // Branch was prefetched, just transition
+      setTimeout(() => {
+        if (isSmallScreen) {
+          isSnapping.current = true;
+          setTrackTrans(SNAP_EASING);
+          setTrackY(-2 * screenH.current);
+          setTimeout(() => {
+            setIndex(index + 1);
+            setTrackTrans('none');
+            setTrackY(-screenH.current);
+            isSnapping.current = false;
+            setIsPlaying(true);
+          }, 330);
+        } else {
+          setIndex(index + 1);
+          setIsPlaying(true);
+        }
+      }, 50);
+      return;
+    }
+
+    setIsLoadingBranch(true);
     try {
       const { data: branches, error } = await supabase
         .from('recommended_content')
@@ -346,31 +404,47 @@ export default function SparkMode({
     // Fallback: no branch or error
     setIsLoadingBranch(false);
     setEndedIds((s) => { const n = new Set(s); n.add(item.id); return n; });
+    markAsWatched(item.id);
     setIsPlaying(false);
-  }, [item, index, isSmallScreen]);
+  }, [item, index, feed, isSmallScreen]);
 
-  // Branch — cross-author fork. TODO: replace isContinuation with isBranch +
-  // sourceWorkId payload once backend ships /api/branch/create.
+  const handleUnifiedTimeUpdate = useCallback((t, sourceRef) => {
+    if (!item) return;
+    positionMap.current.set(item.id, t);
+    setCurrentTime(t);
+    const d = sourceRef.current?.duration;
+    if (d && isFinite(d)) {
+      setDuration((prev) => prev === d ? prev : d);
+      if (d - t <= 1.5 && !prefetchSet.current.has(item.id)) {
+        handlePrefetchBranch(item.id, index);
+      }
+    }
+  }, [item, index, handlePrefetchBranch]);
+
   const handleBranch = useCallback(() => {
     if (!item) return;
-    const by = item.artist ? ` by ${item.artist}` : '';
     const seriesTag = (item.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
     const seriesId = seriesTag ? seriesTag.split(':')[1] : item.id;
-    const parentId = item.id;
-
-    localStorage.setItem('uvera_story_draft', JSON.stringify({
-      transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
-      referenceVideoUrl: item.video,
-      continuationTitle: item.title,
-      isContinuation: true,
-      isBranch: true,
-      sourceWorkId: item.id,
-      seriesId: seriesId,
-      parentId: parentId,
-      step: 0,
-    }));
-    window.location.href = '/create';
-  }, [item]);
+    
+    if (onBranchClick) {
+      onBranchClick(seriesId, item.id);
+    } else {
+      const by = item.artist ? ` by ${item.artist}` : '';
+      const parentId = item.id;
+      localStorage.setItem('uvera_story_draft', JSON.stringify({
+        transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
+        referenceVideoUrl: item.video,
+        continuationTitle: item.title,
+        isContinuation: true,
+        isBranch: true,
+        sourceWorkId: item.id,
+        seriesId: seriesId,
+        parentId: parentId,
+        step: 0,
+      }));
+      window.location.href = '/create';
+    }
+  }, [item, onBranchClick]);
 
   const handleRecast = useCallback(() => {
     if (!item) return;
@@ -825,12 +899,7 @@ export default function SparkMode({
                           preload="auto"
                           autoplay={isActive && isPlaying}
                           onEnded={isActive ? handleEnded : undefined}
-                          onTimeUpdate={isActive ? ((t) => {
-                            positionMap.current.set(slotItem.id, t);
-                            setCurrentTime(t);
-                            const d = mobileVideoRef.current?.duration;
-                            if (d && isFinite(d)) setDuration((prev) => prev === d ? prev : d);
-                          }) : undefined}
+                          onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
                           muted={isActive ? isMuted : true}
                           className="spark-stream-fill"
                         />
@@ -850,11 +919,7 @@ export default function SparkMode({
                         const d = e.currentTarget.duration;
                         if (d && isFinite(d)) setDuration(d);
                       }) : undefined}
-                      onTimeUpdate={isActive ? ((e) => {
-                        const t = e.currentTarget.currentTime;
-                        positionMap.current.set(slotItem.id, t);
-                        setCurrentTime(t);
-                      }) : undefined}
+                      onTimeUpdate={isActive ? ((e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, mobileVideoRef)) : undefined}
                       muted={isActive ? isMuted : true}
                       preload="auto"
                       style={{ ...boxStyle, objectFit: 'cover' }}
@@ -932,7 +997,7 @@ export default function SparkMode({
                 }}
               >
                 <TreeStructure size={16} weight="bold" />
-                Branch this story
+                Branch of the story
               </button>
               <span
                 style={{
@@ -1274,7 +1339,7 @@ export default function SparkMode({
                     preload="auto"
                     autoplay={isPlaying}
                     onEnded={handleEnded}
-                    onTimeUpdate={(t) => positionMap.current.set(item.id, t)}
+                    onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
                     {...commonProps}
                   />
                 </div>
@@ -1290,7 +1355,7 @@ export default function SparkMode({
                 autoPlay={isPlaying}
                 onClick={togglePlay}
                 onEnded={handleEnded}
-                onTimeUpdate={(e) => positionMap.current.set(item.id, e.currentTarget.currentTime)}
+                onTimeUpdate={(e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, videoRef)}
                 {...commonProps}
               />
             );
@@ -1349,7 +1414,7 @@ export default function SparkMode({
                 }}
               >
                 <TreeStructure size={16} weight="bold" />
-                Branch this story
+                Branch of the story
               </button>
               <span
                 className="text-xs font-medium"

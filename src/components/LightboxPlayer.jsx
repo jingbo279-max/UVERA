@@ -2,12 +2,13 @@ import React, { useRef, useEffect, useState } from 'react';
 import {
   Play, Pause, SkipForward, SkipBack,
   SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
-  Monitor, SquaresFour, CircleNotch,
+  Monitor, SquaresFour, CircleNotch, TreeStructure,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
+import { markAsWatched } from '../utils/watchedHistory';
 
 /* Shared style for glass control buttons */
 const ctrlBtn = {
@@ -62,6 +63,7 @@ export default function LightboxPlayer({
   toggleLike,
   onSwitchToGrid, /* () => void — switches to Grid View, navigates to item's channel */
   onMakeYours,    /* () => void — navigates to Create Music page (Single only) */
+  onBranchClick,  /* (seriesId, rootId) => void */
 }) {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
@@ -77,22 +79,26 @@ export default function LightboxPlayer({
   const [volume,      setVolume]      = useState(0.8);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
 
-  const handleContinue = () => {
+  const handleBranch = () => {
     if (!item) return;
     const seriesTag = (item.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
     const seriesId = seriesTag ? seriesTag.split(':')[1] : item.id;
     const parentId = item.id;
 
-    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-      transcript: `[续集故事] 前情提要：${item.title}。请紧接着前情继续发展下一集的剧情。`, 
-      referenceVideoUrl: item.video,
-      continuationTitle: item.title,
-      isContinuation: true,
-      seriesId: seriesId,
-      parentId: parentId,
-      step: 0
-    }));
-    window.location.href = '/create';
+    if (onBranchClick) {
+      onBranchClick(seriesId, item.id);
+    } else {
+      localStorage.setItem('uvera_story_draft', JSON.stringify({ 
+        transcript: `[续集故事] 前情提要：${item.title}。请紧接着前情继续发展下一集的剧情。`, 
+        referenceVideoUrl: item.video,
+        continuationTitle: item.title,
+        isContinuation: true,
+        seriesId: seriesId,
+        parentId: parentId,
+        step: 0
+      }));
+      window.location.href = '/create';
+    }
   };
 
   const [isLoadingBranch, setIsLoadingBranch] = useState(false);
@@ -129,6 +135,7 @@ export default function LightboxPlayer({
     // Fallback: no branch or error
     setIsLoadingBranch(false);
     setIsVideoEnded(true);
+    markAsWatched(item.id);
     setIsPlaying(false);
   };
 
@@ -397,15 +404,16 @@ export default function LightboxPlayer({
               <ArrowLeft size={28} weight="bold" className="text-white transform rotate-[180deg]" /> 
             </button>
             <button
-              onClick={handleContinue}
-              className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10"
+              onClick={handleBranch}
+              className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10 flex items-center gap-2"
               style={{
                 background: 'rgba(255,255,255,0.2)',
                 backdropFilter: 'blur(12px)',
                 border: '1px solid rgba(255,255,255,0.3)',
               }}
             >
-              What's next?
+              <TreeStructure size={16} weight="bold" />
+              Branch of the story
             </button>
           </div>
         )}
