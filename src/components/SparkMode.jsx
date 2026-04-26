@@ -8,6 +8,8 @@ import {
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
+import { supabase } from '../api/supabaseClient';
+import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
@@ -56,12 +58,15 @@ export default function SparkMode({
   /* ── Feed ─────────────────────────────────────────────────────────────────
    * 2026-04-25: 含视频或封面的任意条目均入 immerse feed；纯图片条目显示 cover 静态
    * 帧（多图横滑的 carousel 为后续任务）。9:16 优先排前，保持 TikTok 视觉节奏。 */
-  const feed = useMemo(() => {
+  const baseFeed = useMemo(() => {
     const playable = allItems.filter((i) => i.video || i.cover);
     const vertical = playable.filter((i) => i.aspectRatio === '9/16');
     const others   = playable.filter((i) => i.aspectRatio !== '9/16');
     return [...vertical, ...others].slice(0, 20);
   }, [allItems]);
+
+  const [feed, setFeed] = useState([]);
+  useEffect(() => { setFeed(baseFeed); }, [baseFeed]);
 
   /* ── Shared state ─────────────────────────────────────────────────────── */
   const [index,       setIndex]       = useState(0);
@@ -290,18 +295,62 @@ export default function SparkMode({
     };
   }, [isSmallScreen]);
 
-  /* ── End-of-playback handlers ─────────────────────────────────────────── */
-  const handleEnded = useCallback(() => {
+  const handleEnded = useCallback(async () => {
     if (!item) return;
     setEndedIds((s) => { const n = new Set(s); n.add(item.id); return n; });
     setIsPlaying(false);
-  }, [item?.id]);
+
+    try {
+      const { data: branches, error } = await supabase
+        .from('recommended_content')
+        .select('*')
+        .contains('tags', [`#Parent:${item.id}`]);
+
+      if (!error && branches && branches.length > 0) {
+        const nextBranch = branches[Math.floor(Math.random() * branches.length)];
+        const normalizedList = normalizeRecommendedList([nextBranch]);
+        if (normalizedList.length > 0) {
+          const normalized = normalizedList[0];
+          setFeed(prev => {
+            const newFeed = [...prev];
+            newFeed.splice(index + 1, 0, normalized);
+            return newFeed;
+          });
+          
+          setTimeout(() => {
+            if (isSmallScreen) {
+              isSnapping.current = true;
+              setTrackTrans(SNAP_EASING);
+              setTrackY(-2 * screenH.current);
+              setTimeout(() => {
+                setIndex(index + 1);
+                setTrackTrans('none');
+                setTrackY(-screenH.current);
+                isSnapping.current = false;
+                setIsPlaying(true);
+              }, 330);
+            } else {
+              setIndex(index + 1);
+              setIsPlaying(true);
+            }
+          }, 50);
+          return;
+        }
+      }
+    } catch (err) {
+      console.error('Failed to auto-play branch:', err);
+    }
+  }, [item, index, isSmallScreen]);
 
   // Branch — cross-author fork. TODO: replace isContinuation with isBranch +
   // sourceWorkId payload once backend ships /api/branch/create.
   const handleBranch = useCallback(() => {
     if (!item) return;
     const by = item.artist ? ` by ${item.artist}` : '';
+    const seriesTag = (item.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
+    const seriesId = seriesTag ? seriesTag.split(':')[1] : item.id;
+    const parentId = item.id;
+
     localStorage.setItem('uvera_story_draft', JSON.stringify({
       transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
       referenceVideoUrl: item.video,
@@ -309,6 +358,8 @@ export default function SparkMode({
       isContinuation: true,
       isBranch: true,
       sourceWorkId: item.id,
+      seriesId: seriesId,
+      parentId: parentId,
       step: 0,
     }));
     window.location.href = '/create';

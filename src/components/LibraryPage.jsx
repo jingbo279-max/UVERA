@@ -335,28 +335,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           }
         });
 
-        const mockSeries = {
-          id: 'mock-series-long',
-          type: 'series',
-          title: '末日微观世界 (大型连续剧示例)',
-          cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg',
-          published: false,
-          rootId: 'n1',
-          nodes: [
-            { id: 'n1', title: '第1集：微观闪烁', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n2', 'n3', 'n4'] },
-            { id: 'n2', title: '第2集(分支A)：细胞裂变', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n5'] },
-            { id: 'n3', title: '第2集(分支B)：病毒觉醒', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n6', 'n7'] },
-            { id: 'n4', title: '第2集(分支C)：量子崩塌', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n8'] },
-            { id: 'n5', title: '第3集：异体同化', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n9'] },
-            { id: 'n6', title: '第3集：全面感染', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
-            { id: 'n7', title: '第3集：抗体反击', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: ['n10'] },
-            { id: 'n8', title: '第3集：时空重组', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
-            { id: 'n9', title: '第4集：终焉', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
-            { id: 'n10', title: '第4集：新纪元', video: 'https://customer-w6e9uqatqpsd92o0.cloudflarestream.com/463aee25e1a3bc32db0147cb23275ee6/downloads/default.mp4', cover: 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg', tags: ['#Trailer'], children: [] },
-          ]
-        };
-
-        setWorks([mockSeries, ...finalWorksList]);
+        setWorks(finalWorksList);
         setRecastsList(realRecasts);
       } catch (err) {
         console.error('Error fetching works:', err);

@@ -6,6 +6,8 @@ import {
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
+import { supabase } from '../api/supabaseClient';
+import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 
 /* Shared style for glass control buttons */
 const ctrlBtn = {
@@ -50,6 +52,7 @@ export default function LightboxPlayer({
   onClose,
   onPrev,
   onNext,
+  onAutoPlayBranch,
   isPlaying,
   setIsPlaying,
   isMuted,
@@ -76,14 +79,49 @@ export default function LightboxPlayer({
 
   const handleContinue = () => {
     if (!item) return;
+    const seriesTag = (item.tags || []).find(t => typeof t === 'string' && t.startsWith('#Series:'));
+    const seriesId = seriesTag ? seriesTag.split(':')[1] : item.id;
+    const parentId = item.id;
+
     localStorage.setItem('uvera_story_draft', JSON.stringify({ 
       transcript: `[续集故事] 前情提要：${item.title}。请紧接着前情继续发展下一集的剧情。`, 
       referenceVideoUrl: item.video,
       continuationTitle: item.title,
       isContinuation: true,
+      seriesId: seriesId,
+      parentId: parentId,
       step: 0
     }));
     window.location.href = '/create';
+  };
+
+  const handleEnded = async () => {
+    if (!item) return;
+    setIsVideoEnded(true);
+    setIsPlaying(false);
+
+    try {
+      const { data: branches, error } = await supabase
+        .from('recommended_content')
+        .select('*')
+        .contains('tags', [`#Parent:${item.id}`]);
+
+      if (!error && branches && branches.length > 0) {
+        const nextBranch = branches[Math.floor(Math.random() * branches.length)];
+        const normalizedList = normalizeRecommendedList([nextBranch]);
+        if (normalizedList.length > 0) {
+          const normalized = normalizedList[0];
+          setTimeout(() => {
+            setIsVideoEnded(false);
+            if (onAutoPlayBranch) {
+              onAutoPlayBranch(normalized);
+            }
+          }, 300);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to auto-play branch:', err);
+    }
   };
 
   /* Bar refs for drag-to-seek / drag-to-volume */

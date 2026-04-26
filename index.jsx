@@ -691,6 +691,7 @@ function IndexPage() {
                 onClose={() => { setLightboxItem(null); setIsPlaying(false); }}
                 onPrev={prevLightboxItem ? () => setLightboxItem(prevLightboxItem) : null}
                 onNext={nextLightboxItem ? () => setLightboxItem(nextLightboxItem) : null}
+                onAutoPlayBranch={(branchItem) => setLightboxItem(branchItem)}
                 isPlaying={isPlaying}
                 setIsPlaying={setIsPlaying}
                 isMuted={isMuted}
