@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, UserSwitch } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
@@ -644,7 +644,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
             {recastsList.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
-                  <UserSwitch size={36} weight="regular" />
+                  <ArrowsLeftRight size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No Recasts yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">

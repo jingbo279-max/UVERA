@@ -234,18 +234,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Auto-run continuation workflow
   useEffect(() => {
-    if (isContinuation && transcript && !generatedScript && !isGeneratingScript && (step === 0 || step === 3)) {
+    if ((isContinuation || isRecast) && transcript && !generatedScript && !isGeneratingScript && (step === 0 || step === 3)) {
       if (scriptGenAttemptedRef.current) return;
       scriptGenAttemptedRef.current = true;
       
-      console.log("[Continuation] Auto-generating script...");
+      console.log("[Continuation/Recast] Auto-generating script...");
       setStep(3); // Prevents infinite loop by moving out of step 0
       handleGenerateScript(true);
     }
-  }, [isContinuation, transcript, generatedScript, isGeneratingScript, step]);
+  }, [isContinuation, isRecast, transcript, generatedScript, isGeneratingScript, step]);
 
   useEffect(() => {
-    if ((isContinuation || isRecast) && generatedScript && step !== 4 && renderProgress === 0) {
+    if ((isContinuation || isRecast) && generatedScript && step !== 4) {
       console.log("[Continuation/Recast] Script ready, auto-starting video generation...");
       setStep(4);
       setRenderProgress(1.5); // skip concept UI
@@ -408,8 +408,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     
     try {
       const activeChar = characters.find(c => c.id === selectedCharacterId);
-      const rawPhotoUrl = activeChar?.photo_url || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg";
-      let cleanPhotoUrl = rawPhotoUrl.split('?')[0]; // Strip OSS metrics that crash AI models
+      const rawPhotoUrl = activeChar?.photo_url || "";
+      let cleanPhotoUrl = rawPhotoUrl ? rawPhotoUrl.split('?')[0] : "";
       cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
       
       const targetStyle = selectedStyle || 'cinematic-photorealistic';
@@ -706,6 +706,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 };
 
                 video.onerror = () => safeResolve(null);
+                video.src = url;
                 video.load();
               });
             };
@@ -813,13 +814,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   return (
     <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
-      {isContinuation && renderProgress < 4 && step !== 4 ? (
+      {(isContinuation || isRecast) && renderProgress < 4 && step !== 4 ? (
         <div className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
           <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-accent">
             <FilmStrip size={36} weight="duotone" className="animate-pulse" />
           </div>
           <h2 className="text-2xl font-bold mb-3 text-label">
-            正在为您续写 {continuationTitle ? `《${continuationTitle}》` : '故事'}...
+            正在为您{isRecast ? '重铸' : '续写'} {continuationTitle ? `《${continuationTitle}》` : '故事'}...
           </h2>
           <p className="text-sm text-label-secondary mb-8">
             {isGeneratingScript 
