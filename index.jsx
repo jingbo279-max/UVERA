@@ -220,6 +220,38 @@ function IndexPage() {
    * scroll position / 滚到的位置 / hover state / 选中的 #tag 全部保留。 */
   const isImmerseOpen = activeSection === 'discover' && discoverView === 'immerse';
 
+  /* ── Create nav 入口清 stale 二级流（Continue/Branch/Recast）draft (2026-04-27) ──
+   * 复现：用户从某个视频点 "Continue this story" / "Branch this story" → localStorage
+   * 写入 isContinuation/isBranch/isRecast draft + window.location.href='/create'
+   * 进入 Create 流。如果用户中途放弃（导航到别的 section），localStorage draft
+   * 残留。下次点 BottomTabBar/Sidebar Create nav → StoryGeneratorPage mount →
+   * auto-restore 读到残留 draft → 直接卡进 Branch/Continue/Recast 界面。
+   *
+   * 修法：activeSection 转到 'create'/'create-story' 时（仅 SPA-internal nav，
+   * 非初始 mount／非外部 CTA 硬跳转），清掉 secondary-flow draft。
+   *
+   * 区分两种入口：
+   *   - 外部 CTA（"Continue this story" 等）走 window.location.href hard reload，
+   *     IndexPage 首次 mount，activeSection 直接初始化为 'create'，prev===activeSection，
+   *     useEffect 跳过 → localStorage 保留 ✓
+   *   - SPA nav click（BottomTabBar/Sidebar）走 setActiveSection，activeSection
+   *     从其他值转到 'create'，prev !== activeSection → 清 stale 二级流 draft ✓ */
+  const prevActiveSectionRef = useRef(activeSection);
+  useEffect(() => {
+    const prev = prevActiveSectionRef.current;
+    prevActiveSectionRef.current = activeSection;
+    if (prev === activeSection) return; // 初始 mount，跳过
+    if (activeSection !== 'create' && activeSection !== 'create-story') return;
+    try {
+      const draftStr = localStorage.getItem('uvera_story_draft');
+      if (!draftStr) return;
+      const draft = JSON.parse(draftStr);
+      if (draft.isContinuation || draft.isBranch || draft.isRecast) {
+        localStorage.removeItem('uvera_story_draft');
+      }
+    } catch { /* JSON 损坏／localStorage 不可用都忽略 */ }
+  }, [activeSection]);
+
   /* ── Clear player when navigating to non-playback pages ── */
   const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
   useEffect(() => {
