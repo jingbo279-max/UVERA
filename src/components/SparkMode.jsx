@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   FilmStrip, SpeakerHigh, SpeakerSlash,
-  Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
+  Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -1165,17 +1165,8 @@ export default function SparkMode({
                 )}
               </div>
 
-              {/* ─ Swipe-up hint ───────────────────────────────────────── */}
-              {canNext && (
-                <div style={{
-                  position: 'absolute',
-                  bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))',
-                  left: '50%', transform: 'translateX(-50%)',
-                  opacity: 0.35, pointerEvents: 'none',
-                }}>
-                  <ArrowUp size={16} weight="bold" style={{ color: 'white' }} />
-                </div>
-              )}
+              {/* Swipe-up hint 已移除 (Leon 2026-04-28) — 用户已熟悉 TikTok 风
+               * 上滑下一条手势，提示反而成视觉噪音。 */}
             </>
           )}
 
