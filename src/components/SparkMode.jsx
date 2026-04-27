@@ -1100,15 +1100,6 @@ export default function SparkMode({
                 </div>
               </div>
 
-              {/* ─ Item counter (top-right, below header) ──────────────── */}
-              <div style={{
-                position: 'absolute', top: 60, right: 16,
-                color: 'rgba(255,255,255,0.50)', fontSize: 12, fontWeight: 500,
-                pointerEvents: 'none',
-              }}>
-                {index + 1} / {feed.length}
-              </div>
-
               {/* ─ Swipe-up hint ───────────────────────────────────────── */}
               {canNext && (
                 <div style={{
@@ -1124,9 +1115,12 @@ export default function SparkMode({
           )}
 
           {/* ─ Right action column（常驻：保证 Exit 中心 = Full 中心） ─── */}
+          {/* paddingBottom 比 BOTTOM_PAD 多 24px：让 Sound+Full 向上让位，
+           * 让出底部一条进度条 zone（横贯视频宽度，独立于 action column 列宽）。
+           * 2026-04-27 Leon 调整。 */}
           <div style={{
             position: 'absolute', right: 12, bottom: 0,
-            paddingBottom: BOTTOM_PAD,
+            paddingBottom: `calc(${BOTTOM_PAD} + 24px)`,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
             pointerEvents: 'auto',
           }}>
@@ -1151,12 +1145,8 @@ export default function SparkMode({
               />
               <MobileActionBtn
                 onClick={handleRecast}
-                icon={<ArrowsLeftRight size={26} weight="regular" style={{ color: 'white' }} />}
+                icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Recast"
-              />
-              <MobileActionBtn
-                icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
-                label="More"
               />
             </div>
             {/* Media chrome cluster (Sound + Full) — fullscreen + playing 时隐藏（同
@@ -1186,79 +1176,89 @@ export default function SparkMode({
             </div>
           </div>
 
+          {/* ─ Standalone progress bar — 任何 paused 状态都显示，横贯视频宽度
+           *   2026-04-27 Leon 调整：从 fullscreen-only panel 中抽出来独立。
+           *   bottom 边 = 安全区，hit area 16px touch 友好，slim 3px 视觉。
+           *   data-spark-passthrough 防止外层 touchEnd 把 scrub 误判为 togglePlay。 */}
+          {!isPlaying && item && (
+            <div
+              data-spark-passthrough
+              ref={progressBarRef}
+              onPointerDown={handleScrubStart}
+              onPointerMove={handleScrubMove}
+              onPointerUp={handleScrubEnd}
+              onPointerCancel={handleScrubEnd}
+              style={{
+                position: 'absolute',
+                left: 0, right: 0,
+                bottom: 'env(safe-area-inset-bottom, 0px)',
+                height: 16,
+                cursor: 'pointer',
+                touchAction: 'none',
+                pointerEvents: 'auto',
+                zIndex: 4,
+              }}
+            >
+              <div style={{
+                position: 'absolute', top: '50%', left: 0, right: 0,
+                height: isScrubbing ? 5 : 3,
+                transform: 'translateY(-50%)',
+                background: 'rgba(255,255,255,0.25)',
+                borderRadius: 3,
+                transition: 'height 0.12s ease-out',
+              }}>
+                <div style={{
+                  height: '100%',
+                  width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
+                  background: 'rgba(255,255,255,0.95)',
+                  borderRadius: 3,
+                  transition: isScrubbing ? 'none' : 'width 0.2s linear',
+                }} />
+              </div>
+              {duration > 0 && (
+                <div style={{
+                  position: 'absolute', top: '50%',
+                  left: `${Math.min(100, (currentTime / duration) * 100)}%`,
+                  transform: `translate(-50%, -50%) scale(${isScrubbing ? 1 : 0})`,
+                  width: 14, height: 14, borderRadius: '50%',
+                  background: 'white',
+                  pointerEvents: 'none',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+                  transition: 'transform 0.12s ease-out',
+                }} />
+              )}
+            </div>
+          )}
+
           {/* ─ Fullscreen + paused video controls panel ─────────────────────
-           * 仅 fullscreen + 暂停时出现：title + progress bar + time / duration
-           * + 倍速 + 横屏模式 hint（非 9:16 视频）。data-spark-passthrough 让
-           * touchEnd 不把 panel 内 tap 误判为 togglePlay 把视频又播起来。 */}
+           * fullscreen + 暂停时出现：title + time / duration + 倍速 + 横屏 hint。
+           * 进度条已抽到上方 standalone（任何 paused 都显），此处不再含进度条。
+           * data-spark-passthrough 让 touchEnd 不把 panel 内 tap 误判为 togglePlay。 */}
           {isFullscreen && !isPlaying && item && (
             <div
               data-spark-passthrough
               style={{
                 position: 'absolute',
-                bottom: 0, left: 0, right: 80,
+                bottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+                left: 0, right: 80,
                 paddingLeft: 16, paddingRight: 8,
-                paddingBottom: BOTTOM_PAD,
                 paddingTop: 32,
+                paddingBottom: 12,
                 pointerEvents: 'auto',
                 background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.4) 60%, transparent 100%)',
+                zIndex: 3,
               }}
             >
               <p style={{
                 color: 'white', fontSize: 15, fontWeight: 600,
-                marginBottom: 12, lineHeight: 1.35,
+                marginBottom: 10, lineHeight: 1.35,
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               }}>
                 {item.title}
               </p>
 
-              {/* Progress bar (drag to seek) — 16px hit area for touch comfort */}
-              <div
-                ref={progressBarRef}
-                onPointerDown={handleScrubStart}
-                onPointerMove={handleScrubMove}
-                onPointerUp={handleScrubEnd}
-                onPointerCancel={handleScrubEnd}
-                style={{
-                  position: 'relative',
-                  height: 16, marginBottom: 4,
-                  cursor: 'pointer',
-                  touchAction: 'none', // 抑制原生滚动手势抢 pointer
-                }}
-              >
-                <div style={{
-                  position: 'absolute', top: '50%', left: 0, right: 0,
-                  height: isScrubbing ? 5 : 3,
-                  transform: 'translateY(-50%)',
-                  background: 'rgba(255,255,255,0.25)',
-                  borderRadius: 3,
-                  transition: 'height 0.12s ease-out',
-                }}>
-                  <div style={{
-                    height: '100%',
-                    width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
-                    background: 'rgba(255,255,255,0.95)',
-                    borderRadius: 3,
-                    transition: isScrubbing ? 'none' : 'width 0.2s linear',
-                  }} />
-                </div>
-                {/* Scrub thumb */}
-                {duration > 0 && (
-                  <div style={{
-                    position: 'absolute', top: '50%',
-                    left: `${Math.min(100, (currentTime / duration) * 100)}%`,
-                    transform: `translate(-50%, -50%) scale(${isScrubbing ? 1 : 0})`,
-                    width: 14, height: 14, borderRadius: '50%',
-                    background: 'white',
-                    pointerEvents: 'none',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
-                    transition: 'transform 0.12s ease-out',
-                  }} />
-                )}
-              </div>
-
               <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                marginTop: 10,
               }}>
                 <span style={{
                   color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: 500,
