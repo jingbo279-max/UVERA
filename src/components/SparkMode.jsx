@@ -708,32 +708,25 @@ export default function SparkMode({
     const el = containerRef.current;
     if (!el) return;
 
-    /* macOS trackpad / 现代滚轮在手势结束后仍 fire ~1s 的 inertia wheel 事件。
-     * 用 idle-gap 检测：commit 后进 suppressed 态，必须 150ms 内完全不来新
-     * wheel event 才解除 — 覆盖整段 inertia，再快甩也不会"一下翻两条"。
-     * 状态放 ref 里避免 effect 重跑时清零。 */
+    /* 2026-04-28 改 fixed-duration suppression（之前 idle-gap 150ms 在桌面
+     * 持续 wheel 事件密集 50-100ms 一个时被反复 re-arm，suppression 永不解除
+     * → 用户感"鼠标滚动无效，要多次滚"）。
+     *
+     * 新方案：commitSnap 后记录 suppressedUntil 时间戳，期间所有 wheel 直接吃
+     * 掉。SUPPRESS_MS = 400 (snap 动画 330ms + 70ms 缓冲)，过期 auto-release，
+     * 不依赖 wheel idle 间隔。
+     * 慢滚（>400ms 间隔）：每次都翻页 ✓
+     * 快滚 / inertia（<400ms 间隔）：~2.5 flips/秒，接近 TikTok 桌面手感 */
     const WHEEL_THRESHOLD = 60;
-    const WHEEL_IDLE_MS   = 150;
-    const accumRef      = { v: 0 };
-    const suppressedRef = { v: false };
-    let   idleTimer = null;
-
-    const armIdleTimer = () => {
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        suppressedRef.v = false;
-        accumRef.v = 0;
-      }, WHEEL_IDLE_MS);
-    };
+    const SUPPRESS_MS     = 400;
+    const accumRef        = { v: 0 };
+    let   suppressedUntil = 0;
 
     const onWheel = (e) => {
       e.preventDefault();
-      if (isSnapping.current) { armIdleTimer(); return; }
-
-      if (suppressedRef.v) {
-        /* 吃掉 inertia 余震，不累计 — 每个事件都重置 idle 计时，
-         * 只有用户真正停手 150ms 后才解除 suppressed。 */
-        armIdleTimer();
+      if (isSnapping.current) return;
+      if (Date.now() < suppressedUntil) {
+        // 抑制窗口内吃掉所有 wheel（含 inertia 余震），不累计
         return;
       }
 
@@ -742,20 +735,17 @@ export default function SparkMode({
       if (accumRef.v > WHEEL_THRESHOLD) {
         commitSnapRef.current?.(1);
         accumRef.v = 0;
-        suppressedRef.v = true;
+        suppressedUntil = Date.now() + SUPPRESS_MS;
       } else if (accumRef.v < -WHEEL_THRESHOLD) {
         commitSnapRef.current?.(-1);
         accumRef.v = 0;
-        suppressedRef.v = true;
+        suppressedUntil = Date.now() + SUPPRESS_MS;
       }
-
-      armIdleTimer();
     };
 
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       el.removeEventListener('wheel', onWheel);
-      clearTimeout(idleTimer);
     };
     /* !!item：feed 首次异步加载到、empty-state 早返回切回 mobile 分支时，
      * containerRef 才挂上真实 DOM 节点 → 此时 effect 必须重跑一次才能绑 listener。
