@@ -312,8 +312,9 @@ export default function SparkMode({
   }, [isSmallScreen]);
 
   const prefetchSet = useRef(new Set());
+  const prefetchedBranchRef = useRef(null);
 
-  const handlePrefetchBranch = useCallback(async (itemId, currentIndex) => {
+  const handlePrefetchBranch = useCallback(async (itemId) => {
     if (prefetchSet.current.has(itemId)) return;
     prefetchSet.current.add(itemId);
     setIsLoadingBranch(true);
@@ -328,16 +329,7 @@ export default function SparkMode({
         const nextBranch = branches[Math.floor(Math.random() * branches.length)];
         const normalizedList = normalizeRecommendedList([nextBranch]);
         if (normalizedList.length > 0) {
-          const normalized = normalizedList[0];
-          setFeed(prev => {
-            const newFeed = [...prev];
-            const nextItem = newFeed[currentIndex + 1];
-            // Only insert if it's not already there
-            if (!nextItem || nextItem.id !== normalized.id) {
-              newFeed.splice(currentIndex + 1, 0, normalized);
-            }
-            return newFeed;
-          });
+          prefetchedBranchRef.current = { parentId: itemId, branch: normalizedList[0] };
         }
       }
     } catch (err) {
@@ -350,30 +342,17 @@ export default function SparkMode({
   const handleEnded = useCallback(async () => {
     if (!item) return;
 
-    const nextItem = feed[index + 1];
-    const isNextBranch = nextItem && (nextItem.tags || []).some(t => typeof t === 'string' && t.startsWith(`#Parent:${item.id}`));
-
-    if (isNextBranch) {
-      // Branch was prefetched, just transition
-      setTimeout(() => {
-        if (isSmallScreen) {
-          isSnapping.current = true;
-          setTrackTrans(SNAP_EASING);
-          setTrackY(-2 * screenH.current);
-          setTimeout(() => {
-            setIndex(index + 1);
-            setTrackTrans('none');
-            setTrackY(-screenH.current);
-            isSnapping.current = false;
-            setIsPlaying(true);
-            setIsLoadingBranch(false);
-          }, 330);
-        } else {
-          setIndex(index + 1);
-          setIsPlaying(true);
-          setIsLoadingBranch(false);
-        }
-      }, 50);
+    if (prefetchedBranchRef.current && prefetchedBranchRef.current.parentId === item.id) {
+      const nextBranch = prefetchedBranchRef.current.branch;
+      prefetchedBranchRef.current = null;
+      markAsWatched(item.id);
+      setFeed(prev => {
+        const newFeed = [...prev];
+        newFeed[index] = nextBranch;
+        return newFeed;
+      });
+      setIsPlaying(true);
+      setIsLoadingBranch(false);
       return;
     }
 
@@ -389,31 +368,14 @@ export default function SparkMode({
         const normalizedList = normalizeRecommendedList([nextBranch]);
         if (normalizedList.length > 0) {
           const normalized = normalizedList[0];
+          markAsWatched(item.id);
           setFeed(prev => {
             const newFeed = [...prev];
-            newFeed.splice(index + 1, 0, normalized);
+            newFeed[index] = normalized;
             return newFeed;
           });
-          
-          setTimeout(() => {
-            if (isSmallScreen) {
-              isSnapping.current = true;
-              setTrackTrans(SNAP_EASING);
-              setTrackY(-2 * screenH.current);
-              setTimeout(() => {
-                setIndex(index + 1);
-                setTrackTrans('none');
-                setTrackY(-screenH.current);
-                isSnapping.current = false;
-                setIsPlaying(true);
-                setIsLoadingBranch(false);
-              }, 330);
-            } else {
-              setIndex(index + 1);
-              setIsPlaying(true);
-              setIsLoadingBranch(false);
-            }
-          }, 800); // add artificial delay so user sees loading indicator
+          setIsPlaying(true);
+          setIsLoadingBranch(false);
           return;
         }
       }
@@ -436,7 +398,7 @@ export default function SparkMode({
     if (d && isFinite(d)) {
       setDuration((prev) => prev === d ? prev : d);
       if (d - t <= 1.5 && !prefetchSet.current.has(item.id)) {
-        handlePrefetchBranch(item.id, index);
+        handlePrefetchBranch(item.id);
       }
     }
   }, [item, index, handlePrefetchBranch]);
