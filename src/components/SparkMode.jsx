@@ -811,7 +811,7 @@ export default function SparkMode({
      ══════════════════════════════════════════════════════════════════════ */
   if (!item) {
     return (
-      <div className={`flex-1 min-h-0 flex items-center justify-center text-label-secondary ${getMainPaddingLeft(sidebarMode)}`}>
+      <div className="flex-1 min-h-0 flex items-center justify-center text-label-secondary">
         <p>No videos to play</p>
       </div>
     );
@@ -1377,13 +1377,17 @@ export default function SparkMode({
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-     DESKTOP — 6:4 split layout (unchanged)
-     ══════════════════════════════════════════════════════════════════════ */
+     DESKTOP — 视频填左侧剩余空间 + 440px 右信息栏（2026-04-28 Leon 调整）
+     ══════════════════════════════════════════════════════════════════════
+     之前：6:4 flex split + getMainPaddingLeft 给 sidebar 让位。
+     现在：modal 已覆盖 sidebar，无需让位 → 移除 padding-left；右栏固定
+     440px；左侧 flex-1 fill viewport，video object-contain 适配 AR
+     letterbox。 */
   return (
-    <div className={`flex-1 min-h-0 overflow-hidden ${getMainPaddingLeft(sidebarMode)} pt-20 pb-6`}>
+    <div className="flex-1 min-h-0 overflow-hidden pt-20 pb-6">
       <div className="h-full w-full flex gap-4 px-4">
-        {/* ── Left: Video pane (60%) ────────────────────────────────── */}
-        <div className="flex-[6] relative rounded-2xl overflow-hidden bg-black">
+        {/* ── Left: Video pane (fills remaining width, AR-fitted) ────── */}
+        <div className="flex-1 min-w-0 relative rounded-2xl overflow-hidden bg-black">
           {(() => {
             /* 图片条目（无 video）静态显示；多图 carousel 为后续任务。 */
             if (!item.video && item.cover) {
@@ -1573,8 +1577,11 @@ export default function SparkMode({
           </div>
         </div>
 
-        {/* ── Right: Info / Actions pane (40%) ─────────────────────── */}
-        <aside className="flex-[4] flex flex-col min-w-0 overflow-y-auto rounded-2xl liquid-glass p-6">
+        {/* ── Right: Info / Actions pane (固定 440px) ─────────────────── */}
+        <aside
+          className="flex-shrink-0 flex flex-col overflow-y-auto rounded-2xl liquid-glass p-6"
+          style={{ width: 440 }}
+        >
           <div className="flex items-center gap-3 mb-5">
             <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
               <UserCircle size={28} weight="fill" className="text-white" />
