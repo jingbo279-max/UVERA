@@ -202,6 +202,7 @@ export default function SparkMode({
     setCurrentTime(0);
     setDuration(0);
     setPlaybackRate(1); // 倍速不跨 item 持久（Leon 2026-04-25）
+    setIsPlaying(true); // 保证切换视频时自动播放
   }, [item?.id]);
 
   /* ── Scrubbing (drag progress bar to seek) ─────────────────────────────── */
