@@ -821,7 +821,16 @@ export default function SparkMode({
       <div
         ref={containerRef}
         style={{
-          position: 'fixed', inset: 0, zIndex: 30,
+          /* 2026-04-27 修：SparkMode 现在是 modal wrapper（fixed inset 0）的子元素，
+           * 之前用 position:fixed inset:0 嵌套 fixed → 某些 iOS 版本 viewport
+           * 计算异常，video element dimension 错误，表现为切视频后全黑。
+           * 改 absolute fill parent（modal wrapper 已经是 viewport-size fixed），
+           * 等价于 fill viewport，但消除嵌套 fixed 的副作用。
+           * 同时把 inset 改成 4 边显式声明（绕开 Tailwind v4 inset-0 calc 在
+           * iOS 16.7 silent-drop，本组件用 inline style 不受影响但保持一致）。 */
+          position: 'absolute',
+          top: 0, right: 0, bottom: 0, left: 0,
+          zIndex: 30,
           background: '#0B0E15', overflow: 'hidden',
           touchAction: 'none',        /* let JS handle all gestures */
           userSelect: 'none',
