@@ -312,7 +312,7 @@ export default function SparkMode({
   }, [isSmallScreen]);
 
   const prefetchSet = useRef(new Set());
-  const prefetchedBranchRef = useRef(null);
+  const [prefetchedBranch, setPrefetchedBranch] = useState(null);
 
   const handlePrefetchBranch = useCallback(async (itemId) => {
     if (prefetchSet.current.has(itemId)) return;
@@ -329,7 +329,7 @@ export default function SparkMode({
         const nextBranch = branches[Math.floor(Math.random() * branches.length)];
         const normalizedList = normalizeRecommendedList([nextBranch]);
         if (normalizedList.length > 0) {
-          prefetchedBranchRef.current = { parentId: itemId, branch: normalizedList[0] };
+          setPrefetchedBranch({ parentId: itemId, branch: normalizedList[0] });
         }
       }
     } catch (err) {
@@ -342,9 +342,9 @@ export default function SparkMode({
   const handleEnded = useCallback(async () => {
     if (!item) return;
 
-    if (prefetchedBranchRef.current && prefetchedBranchRef.current.parentId === item.id) {
-      const nextBranch = prefetchedBranchRef.current.branch;
-      prefetchedBranchRef.current = null;
+    if (prefetchedBranch && prefetchedBranch.parentId === item.id) {
+      const nextBranch = prefetchedBranch.branch;
+      setPrefetchedBranch(null);
       markAsWatched(item.id);
       setFeed(prev => {
         const newFeed = [...prev];
@@ -895,7 +895,6 @@ export default function SparkMode({
                       <div className="spark-stream-cover" style={boxStyle}>
                         <Stream
                           streamRef={isActive ? mobileVideoRef : undefined}
-                          key={`vid-${slotItem.id}`}
                           src={cfUid}
                           poster={slotItem.cover}
                           controls={false}
@@ -906,27 +905,46 @@ export default function SparkMode({
                           muted={isActive ? isMuted : true}
                           className="spark-stream-fill"
                         />
+                        {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
+                          <div style={{ display: 'none' }}>
+                            {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
+                              <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                            ) : (
+                              <video src={prefetchedBranch.branch.video} preload="auto" />
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   }
                   return (
-                    <video
-                      ref={isActive ? mobileVideoRef : undefined}
-                      key={`vid-${slotItem.id}`}
-                      src={slotItem.video}
-                      poster={slotItem.cover}
-                      playsInline
-                      autoPlay={isActive && isPlaying}
-                      onEnded={isActive ? handleEnded : undefined}
-                      onLoadedMetadata={isActive ? ((e) => {
-                        const d = e.currentTarget.duration;
-                        if (d && isFinite(d)) setDuration(d);
-                      }) : undefined}
-                      onTimeUpdate={isActive ? ((e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, mobileVideoRef)) : undefined}
-                      muted={isActive ? isMuted : true}
-                      preload="auto"
-                      style={{ ...boxStyle, objectFit: 'cover' }}
-                    />
+                    <>
+                      <video
+                        ref={isActive ? mobileVideoRef : undefined}
+                        src={slotItem.video}
+                        poster={slotItem.cover}
+                        playsInline
+                        autoPlay={isActive && isPlaying}
+                        onEnded={isActive ? handleEnded : undefined}
+                        onLoadedMetadata={isActive ? ((e) => {
+                          const d = e.currentTarget.duration;
+                          if (d && isFinite(d)) setDuration(d);
+                        }) : undefined}
+                        onTimeUpdate={isActive ? ((e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, mobileVideoRef)) : undefined}
+                        muted={isActive ? isMuted : true}
+                        preload="auto"
+                        style={{ ...boxStyle, objectFit: 'cover' }}
+                      />
+                      {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
+                        <div style={{ display: 'none' }}>
+                          {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
+                            <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                          ) : (
+                            <video src={prefetchedBranch.branch.video} preload="auto" />
+                          )}
+                        </div>
+                      )}
+                    </>
                   );
                 })()}
               </div>
@@ -1335,7 +1353,6 @@ export default function SparkMode({
                 <div onClick={togglePlay} className="absolute inset-0 z-0">
                   <Stream
                     streamRef={videoRef}
-                    key={item.id}
                     src={cfUid}
                     poster={item.cover}
                     controls={false}
@@ -1345,22 +1362,41 @@ export default function SparkMode({
                     onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
                     {...commonProps}
                   />
+                  {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
+                    <div style={{ display: 'none' }}>
+                      {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
+                        <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                      ) : (
+                        <video src={prefetchedBranch.branch.video} preload="auto" />
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             }
             return (
-              <video
-                ref={videoRef}
-                key={item.id}
-                src={item.video}
-                poster={item.cover}
-                playsInline
-                autoPlay={isPlaying}
-                onClick={togglePlay}
-                onEnded={handleEnded}
-                onTimeUpdate={(e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, videoRef)}
-                {...commonProps}
-              />
+              <>
+                <video
+                  ref={videoRef}
+                  src={item.video}
+                  poster={item.cover}
+                  playsInline
+                  autoPlay={isPlaying}
+                  onClick={togglePlay}
+                  onEnded={handleEnded}
+                  onTimeUpdate={(e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, videoRef)}
+                  {...commonProps}
+                />
+                {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
+                  <div style={{ display: 'none' }}>
+                    {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
+                      <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                    ) : (
+                      <video src={prefetchedBranch.branch.video} preload="auto" />
+                    )}
+                  </div>
+                )}
+              </>
             );
           })()}
 
