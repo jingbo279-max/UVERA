@@ -331,7 +331,9 @@ export default function SparkMode({
           const normalized = normalizedList[0];
           setFeed(prev => {
             const newFeed = [...prev];
-            if (!newFeed[currentIndex + 1]) {
+            const nextItem = newFeed[currentIndex + 1];
+            // Only insert if it's not already there
+            if (!nextItem || nextItem.id !== normalized.id) {
               newFeed.splice(currentIndex + 1, 0, normalized);
             }
             return newFeed;
@@ -348,7 +350,10 @@ export default function SparkMode({
   const handleEnded = useCallback(async () => {
     if (!item) return;
 
-    if (feed[index + 1]) {
+    const nextItem = feed[index + 1];
+    const isNextBranch = nextItem && (nextItem.tags || []).some(t => typeof t === 'string' && t.startsWith(`#Parent:${item.id}`));
+
+    if (isNextBranch) {
       // Branch was prefetched, just transition
       setTimeout(() => {
         if (isSmallScreen) {
@@ -361,10 +366,12 @@ export default function SparkMode({
             setTrackY(-screenH.current);
             isSnapping.current = false;
             setIsPlaying(true);
+            setIsLoadingBranch(false);
           }, 330);
         } else {
           setIndex(index + 1);
           setIsPlaying(true);
+          setIsLoadingBranch(false);
         }
       }, 50);
       return;
