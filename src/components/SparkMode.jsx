@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
-  DotsThreeVertical, FilmStrip, SpeakerHigh, SpeakerSlash,
+  FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowUp, ArrowCounterClockwise,
-  ArrowsLeftRight, TreeStructure, DeviceRotate, CircleNotch,
+  UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -1535,7 +1535,7 @@ export default function SparkMode({
 
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
-              <ArrowsLeftRight size={18} weight="bold" /> Recast
+              <UserSwitch size={18} weight="bold" /> Recast
             </button>
             <button onClick={handleQuickBranch} className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
               <TreeStructure size={18} weight="bold" /> Branch
@@ -1546,7 +1546,6 @@ export default function SparkMode({
             <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}   onClick={() => toggleLike?.(item.id)} />
             <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}   onClick={() => toggleSave?.(item.id)} />
             <DesktopActionBtn Icon={ShareNetwork}   label="Share" />
-            <DesktopActionBtn Icon={DotsThreeVertical} label="More" />
           </div>
 
           <div className="flex-1" />
