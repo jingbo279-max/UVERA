@@ -330,7 +330,10 @@ function IndexPage() {
   const exitImmerse = useCallback(() => {
     setDiscoverView('browse');
     setSparkItemId(null);
-    setScrollToTabsPending(true);
+    /* 2026-04-27 模态遮罩 Phase 1：去掉 setScrollToTabsPending(true)。
+     * 旧路由替换模式下，SparkMode unmount → Discover 重 mount，scroll=0，所以
+     * "auto-scroll to top"是确认体验。模态模式下 Discover 一直挂载，scroll
+     * position 应原地保留 — 触发 scroll-to-top 反而是 bug。 */
     navigate('/discover/browse');
   }, [navigate]);
 
