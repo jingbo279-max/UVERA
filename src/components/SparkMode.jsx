@@ -4,6 +4,7 @@ import {
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
+  PictureInPicture, Shuffle, ArrowsOut, MonitorPlay,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -89,6 +90,33 @@ export default function SparkMode({
   const [isFollowing, setIsFollowing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoadingBranch, setIsLoadingBranch] = useState(false);
+
+  /* Desktop control bar 显隐（2026-04-28 Phase 1）：
+   * - paused 持续显
+   * - playing 3s 无操作 fade
+   * - 鼠标在视频区移动 → 重置 timer
+   * AutoPlay state 是 placeholder，Phase 2 与费对齐后再接 handleEnded 行为。 */
+  const [showControls, setShowControls] = useState(true);
+  const [autoPlayEnabled, setAutoPlayEnabled] = useState(true); // placeholder, no behavior wired
+  const idleTimerRef = useRef(null);
+
+  const showControlsBriefly = useCallback(() => {
+    setShowControls(true);
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    if (isPlaying) {
+      idleTimerRef.current = setTimeout(() => setShowControls(false), 3000);
+    }
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    if (!isPlaying) {
+      setShowControls(true);
+      return;
+    }
+    idleTimerRef.current = setTimeout(() => setShowControls(false), 3000);
+    return () => { if (idleTimerRef.current) clearTimeout(idleTimerRef.current); };
+  }, [isPlaying]);
 
   /* ── Video chrome state (fullscreen-paused control panel) ────────────────
    * 设计：fullscreen + playing → 全部 chrome 隐藏（沉浸态）；fullscreen + paused
@@ -1391,7 +1419,10 @@ export default function SparkMode({
     <div className="h-full w-full overflow-hidden p-8">
       <div className="h-full w-full flex gap-4">
         {/* ── Left: Video pane (fills remaining width, AR-fitted) ────── */}
-        <div className="flex-1 min-w-0 relative rounded-2xl overflow-hidden bg-black">
+        <div
+          onMouseMove={showControlsBriefly}
+          className="flex-1 min-w-0 relative rounded-2xl overflow-hidden bg-black"
+        >
           {(() => {
             /* 图片条目（无 video）静态显示；多图 carousel 为后续任务。 */
             if (!item.video && item.cover) {
@@ -1555,29 +1586,146 @@ export default function SparkMode({
             <CaretRight size={20} weight="bold" className="text-white" />
           </button>
 
-          <div className="absolute left-4 right-4 bottom-4 flex items-center gap-3">
-            <button
-              onClick={togglePlay}
-              className="w-10 h-10 rounded-full liquid-glass-prominent flex items-center justify-center cursor-pointer"
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying
-                ? <Pause size={18} weight="fill" className="text-white" />
-                : <Play  size={18} weight="fill" className="text-white ml-0.5" />}
-            </button>
-            <button
-              onClick={() => setIsMuted?.(!isMuted)}
-              className="w-10 h-10 rounded-full liquid-glass-prominent flex items-center justify-center cursor-pointer"
-              aria-label={isMuted ? 'Unmute' : 'Mute'}
-            >
-              {isMuted
-                ? <SpeakerSlash size={18} weight="regular" className="text-white" />
-                : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
-            </button>
-            <div className="flex-1" />
-            <span className="text-xs font-medium text-white/80 tabular-nums">
-              {index + 1} / {feed.length}
-            </span>
+          {/* ── Control overlay (2026-04-28 Phase 1) ─────────────────────────
+           * AppleTV 风：current LEFT / progress 中间 / total RIGHT
+           * Below: control row 8 项（部分 placeholder，Phase 2 接逻辑）
+           * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer */}
+          <div
+            data-spark-passthrough
+            className="absolute left-4 right-4 bottom-4 liquid-glass-prominent rounded-2xl px-4 py-3"
+            style={{
+              opacity: showControls ? 1 : 0,
+              pointerEvents: showControls ? 'auto' : 'none',
+              transition: 'opacity 0.2s ease',
+            }}
+          >
+            {/* Row 1: time-left + progress + time-right (AppleTV style) */}
+            <div className="flex items-center gap-3 mb-3">
+              <span className="text-xs font-medium text-white/85 tabular-nums w-12 text-right">
+                {formatVideoTime(currentTime)}
+              </span>
+              <div
+                ref={progressBarRef}
+                onPointerDown={handleScrubStart}
+                onPointerMove={handleScrubMove}
+                onPointerUp={handleScrubEnd}
+                onPointerCancel={handleScrubEnd}
+                style={{
+                  position: 'relative',
+                  flex: 1,
+                  height: 16,
+                  cursor: 'pointer',
+                  touchAction: 'none',
+                }}
+              >
+                <div style={{
+                  position: 'absolute', top: '50%', left: 0, right: 0,
+                  height: isScrubbing ? 5 : 3,
+                  transform: 'translateY(-50%)',
+                  background: 'rgba(255,255,255,0.25)',
+                  borderRadius: 3,
+                  transition: 'height 0.12s ease-out',
+                }}>
+                  <div style={{
+                    height: '100%',
+                    width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
+                    background: 'rgba(255,255,255,0.95)',
+                    borderRadius: 3,
+                    transition: isScrubbing ? 'none' : 'width 0.2s linear',
+                  }} />
+                </div>
+                {duration > 0 && (
+                  <div style={{
+                    position: 'absolute', top: '50%',
+                    left: `${Math.min(100, (currentTime / duration) * 100)}%`,
+                    transform: `translate(-50%, -50%) scale(${isScrubbing ? 1 : 0})`,
+                    width: 14, height: 14, borderRadius: '50%',
+                    background: 'white',
+                    pointerEvents: 'none',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+                    transition: 'transform 0.12s ease-out',
+                  }} />
+                )}
+              </div>
+              <span className="text-xs font-medium text-white/85 tabular-nums w-12">
+                {formatVideoTime(duration)}
+              </span>
+            </div>
+
+            {/* Row 2: control buttons */}
+            <div className="flex items-center gap-2">
+              {/* Play/Pause (large) */}
+              <button
+                onClick={togglePlay}
+                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+              >
+                {isPlaying
+                  ? <Pause size={18} weight="fill" className="text-white" />
+                  : <Play  size={18} weight="fill" className="text-white ml-0.5" />}
+              </button>
+
+              {/* Quality (placeholder — Phase 2 wires DB video_qualities) */}
+              <button
+                disabled
+                className="px-3 h-9 rounded-full text-white/60 text-xs font-semibold cursor-not-allowed flex items-center gap-1.5"
+                title="HD (auto-selected; multi-quality 接 DB 后启用)"
+              >
+                <MonitorPlay size={14} weight="bold" />
+                HD
+              </button>
+
+              {/* Speed (cycle button) */}
+              <button
+                onClick={cyclePlaybackRate}
+                className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors tabular-nums"
+                aria-label={`Playback speed ${playbackRate}x`}
+              >
+                {playbackRate}x
+              </button>
+
+              {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded) */}
+              <button
+                onClick={() => setAutoPlayEnabled(v => !v)}
+                className="px-3 h-9 rounded-full hover:bg-white/15 text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                style={{ color: autoPlayEnabled ? 'white' : 'rgba(255,255,255,0.5)' }}
+                title={`AutoPlay ${autoPlayEnabled ? 'on' : 'off'} (Phase 2 wires actual behavior)`}
+              >
+                <Shuffle size={14} weight="bold" />
+                AutoPlay
+              </button>
+
+              <div className="flex-1" />
+
+              {/* Mute */}
+              <button
+                onClick={() => setIsMuted?.(!isMuted)}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
+              >
+                {isMuted
+                  ? <SpeakerSlash size={18} weight="regular" className="text-white" />
+                  : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
+              </button>
+
+              {/* PiP (placeholder — Phase 2 接 requestPictureInPicture API) */}
+              <button
+                disabled
+                className="w-10 h-10 rounded-full flex items-center justify-center cursor-not-allowed text-white/40"
+                title="Picture-in-Picture (Phase 2 接 API)"
+              >
+                <PictureInPicture size={18} weight="regular" />
+              </button>
+
+              {/* Fullscreen (placeholder — Phase 2 接 requestFullscreen API) */}
+              <button
+                disabled
+                className="w-10 h-10 rounded-full flex items-center justify-center cursor-not-allowed text-white/40"
+                title="Fullscreen (Phase 2 接 browser API)"
+              >
+                <ArrowsOut size={18} weight="bold" />
+              </button>
+            </div>
           </div>
         </div>
 
