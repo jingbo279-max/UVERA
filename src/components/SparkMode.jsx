@@ -270,9 +270,11 @@ export default function SparkMode({
   }, [item?.id, isSmallScreen]);
 
   /* ── Mobile: play / pause — snap 结束后生效 ──────────────────────────── */
-  /* 2026-04-27 fix: 原地替换 feed[index] 后，新视频元素可能需要 1-2 帧才挂载到 DOM
-   * 并拿到 ref。直接调 .play() 会静默失败 → 视频"卡住"。改为 rAF 重试最多 3 次，
-   * 确保 ref 就绪后再 play()。iOS Safari 尤其需要这个延迟。 */
+  /* 2026-04-28 fix: CF Stream iframe 的 streamRef 回调通过 postMessage 异步绑定，
+   * 在 slot 切换后可能延迟 200-800ms 才就绪。仅靠 3 次 rAF (~50ms) 远远不够。
+   * 改为混合策略：先 rAF 快速尝试（覆盖 native <video> 的快速 mount），
+   * 然后 setTimeout 150ms 间隔持续重试最长 2s（覆盖 CF Stream 慢绑定）。
+   * pause 路径保持同步（ref 存在就立即 pause，不存在也无所谓）。 */
   useEffect(() => {
     if (!isSmallScreen) return;
     if (!isPlaying || endedIds.has(item?.id)) {
@@ -280,24 +282,35 @@ export default function SparkMode({
       return;
     }
     let cancelled = false;
-    let retries = 0;
+    let attempt = 0;
+    const MAX_ATTEMPTS = 15;        // 3 rAF (~50ms) + 12 × 150ms (~1.8s)
+    const POLL_INTERVAL = 150;      // ms between setTimeout retries
+
     const tryPlay = () => {
       if (cancelled) return;
       const el = mobileVideoRef.current;
       if (el) {
-        el.play().catch(() => {
-          // play() can fail if element just mounted — retry after a frame
-          if (!cancelled && retries < 3) {
-            retries++;
-            requestAnimationFrame(tryPlay);
-          }
-        });
-      } else if (retries < 3) {
-        retries++;
-        requestAnimationFrame(tryPlay);
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // play() rejected (e.g. element not ready yet) — schedule retry
+            if (!cancelled && attempt < MAX_ATTEMPTS) {
+              attempt++;
+              setTimeout(tryPlay, POLL_INTERVAL);
+            }
+          });
+        }
+      } else if (attempt < MAX_ATTEMPTS) {
+        // ref not bound yet — keep polling
+        attempt++;
+        if (attempt <= 3) {
+          requestAnimationFrame(tryPlay);   // fast path for native <video>
+        } else {
+          setTimeout(tryPlay, POLL_INTERVAL); // slow path for CF Stream
+        }
       }
     };
-    // Delay first attempt by one frame so React can commit the new element
+    // First attempt: one rAF delay so React can commit the new element
     requestAnimationFrame(tryPlay);
     return () => { cancelled = true; };
   }, [isPlaying, item?.id, isSmallScreen, endedIds]);
