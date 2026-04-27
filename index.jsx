@@ -972,7 +972,10 @@ function IndexPage() {
                     top: 0, right: 0, bottom: 0, left: 0,
                     zIndex: 100,
                     background: '#0B0E15',
-                    touchAction: 'none',
+                    /* 不在外层加 touchAction:none — SparkMode 内部容器已自带，
+                     * 外层重复会让 iOS Safari 认为整层 gesture-blocked，干扰
+                     * <video autoPlay> 的 user-gesture 信用判定，导致视频不播。
+                     * 防滚动穿透靠 body overflow:hidden（见 isImmerseOpen useEffect）。 */
                   }}
                 >
                   <SparkMode
