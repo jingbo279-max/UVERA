@@ -717,12 +717,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
           if (draftData.isRecast) baseTags.push('#Recast');
 
+          /* 2026-04-27: probe aspect ratio from video metadata before insert.
+           * 之前没写 aspect_ratio 列 → 入库 null → 前端 normalizer 默认 9/16 →
+           * 横版视频在瀑布流被强制竖框显示。改为从 video metadata 实测。
+           * AdminDashboard 路径已有同模式（line 638、653），保持一致。 */
+          const probeAspectRatio = (videoUrl) => new Promise((resolve) => {
+            try {
+              const v = document.createElement('video');
+              v.preload = 'metadata';
+              v.muted = true;
+              const cleanup = () => { v.src = ''; };
+              v.onloadedmetadata = () => {
+                const w = v.videoWidth;
+                const h = v.videoHeight;
+                cleanup();
+                resolve(w > 0 && h > 0 ? `${w}/${h}` : null);
+              };
+              v.onerror = () => { cleanup(); resolve(null); };
+              setTimeout(() => { cleanup(); resolve(null); }, 5000); // 5s timeout
+              v.src = videoUrl;
+            } catch { resolve(null); }
+          });
+          const probedAR = await probeAspectRatio(permanentVideoUrl);
+
           const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
             title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
             video: permanentVideoUrl,
             cover: coverUrlToSave,
             media_kind: 'Video',
+            aspect_ratio: probedAR, // null 时 normalizer 兜底
             published: false,
             tags: baseTags
           }]).select();

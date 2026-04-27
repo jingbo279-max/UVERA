@@ -613,23 +613,6 @@ export default function MasonryGrid({
 }) {
   const navigate = useNavigate();
 
-  /* ── 卡片自然 aspect ratio 测量 (2026-04-27 fix) ──
-   * DB 没有 aspect_ratio 时，normalizer 默认 Video=9/16。但实际视频可能是 16/9
-   * landscape，导致瀑布流卡显示成竖版（cover image object-cover 把横版强行截到
-   * 竖框里），点开后才发现是横版。
-   *
-   * 修法：cover 图片 onLoad 时测 naturalWidth/Height，覆盖 item.aspectRatio。
-   * 首屏可能用 DB/normalizer AR 一帧（如果错），cover 加载完成后 snap 到正确 AR。
-   * 优先级：measuredAspects[id] > item.aspectRatio > '3/4' 兜底。 */
-  const [measuredAspects, setMeasuredAspects] = useState({});
-  const handleCoverLoad = React.useCallback((id, e) => {
-    const w = e.currentTarget.naturalWidth;
-    const h = e.currentTarget.naturalHeight;
-    if (w <= 0 || h <= 0) return;
-    const measured = `${w}/${h}`;
-    setMeasuredAspects((prev) => prev[id] === measured ? prev : { ...prev, [id]: measured });
-  }, []);
-
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -738,10 +721,10 @@ export default function MasonryGrid({
                 }
               }}
             >
-              {/* Media area — aspectRatio 优先用 cover 自然测量值（2026-04-27） */}
+              {/* Media area */}
               <div
                 className="bg-gradient-to-br flex items-center justify-center relative overflow-hidden"
-                style={{ aspectRatio: measuredAspects[item.id] || item.aspectRatio || '3/4' }}
+                style={{ aspectRatio: item.aspectRatio || '3/4' }}
               >
                 {/* ── Placeholder — always rendered as the bottom layer ──
                     Visible when cover/video missing or fails to load.       */}
@@ -762,14 +745,12 @@ export default function MasonryGrid({
                 </div>
 
                 {/* Cover image — alt="" prevents double-title on load error;
-                    onError hides the broken-image element, revealing placeholder.
-                    onLoad 把 naturalWidth/Height 报上去校正 aspectRatio。 */}
+                    onError hides the broken-image element, revealing placeholder */}
                 {item.cover && (
                   <img
                     src={item.cover}
                     alt=""
                     onError={e => { e.currentTarget.style.display = 'none'; }}
-                    onLoad={(e) => handleCoverLoad(item.id, e)}
                     className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
                     }`}
@@ -812,17 +793,8 @@ export default function MasonryGrid({
                       className={className}
                       loop
                       playsInline
-                      preload="metadata"
+                      preload="auto"
                       muted={isMuted}
-                      /* 没 cover 时 video metadata 是唯一 AR 来源 */
-                      onLoadedMetadata={(e) => {
-                        const w = e.currentTarget.videoWidth;
-                        const h = e.currentTarget.videoHeight;
-                        if (w > 0 && h > 0) {
-                          const measured = `${w}/${h}`;
-                          setMeasuredAspects((prev) => prev[item.id] === measured ? prev : { ...prev, [item.id]: measured });
-                        }
-                      }}
                     />
                   );
                 })()}
