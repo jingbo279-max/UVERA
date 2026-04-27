@@ -804,6 +804,11 @@ export default function SparkMode({
   if (isSmallScreen) {
     const SH = screenH.current;
     const BOTTOM_PAD = 'calc(88px + env(safe-area-inset-bottom, 0px))';
+    /* TABBAR_OFFSET = BottomTabBar 可视上边缘高度（safe + 64px）。进度条
+     * bottom 设这个值 → 进度条正好坐在 BottomTabBar 上边缘 = #tag 块底部
+     * 之间。沉浸态模态盖住了 BottomTabBar，但用户视觉上仍预期"进度条在
+     * tabbar 之上"。 */
+    const TABBAR_OFFSET = 'calc(env(safe-area-inset-bottom, 0px) + 64px)';
 
     /* Three feed items to render as slots: [prev, current, next] */
     const slotItems = [
@@ -1115,12 +1120,9 @@ export default function SparkMode({
           )}
 
           {/* ─ Right action column（常驻：保证 Exit 中心 = Full 中心） ─── */}
-          {/* paddingBottom 比 BOTTOM_PAD 多 24px：让 Sound+Full 向上让位，
-           * 让出底部一条进度条 zone（横贯视频宽度，独立于 action column 列宽）。
-           * 2026-04-27 Leon 调整。 */}
           <div style={{
             position: 'absolute', right: 12, bottom: 0,
-            paddingBottom: `calc(${BOTTOM_PAD} + 24px)`,
+            paddingBottom: BOTTOM_PAD,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
             pointerEvents: 'auto',
           }}>
@@ -1178,7 +1180,9 @@ export default function SparkMode({
 
           {/* ─ Standalone progress bar — 任何 paused 状态都显示，横贯视频宽度
            *   2026-04-27 Leon 调整：从 fullscreen-only panel 中抽出来独立。
-           *   bottom 边 = 安全区，hit area 16px touch 友好，slim 3px 视觉。
+           *   bottom = TABBAR_OFFSET（坐在 BottomTabBar 上边缘 = #tag 块底部之间）。
+           *   hit area 32px（HIG 触控目标 ≥ 32px，舒适 scrub）。
+           *   visual 3px 细线（scrub 时 5px），垂直居中在 hit area 内。
            *   data-spark-passthrough 防止外层 touchEnd 把 scrub 误判为 togglePlay。 */}
           {!isPlaying && item && (
             <div
@@ -1191,8 +1195,8 @@ export default function SparkMode({
               style={{
                 position: 'absolute',
                 left: 0, right: 0,
-                bottom: 'env(safe-area-inset-bottom, 0px)',
-                height: 16,
+                bottom: TABBAR_OFFSET,
+                height: 32,
                 cursor: 'pointer',
                 touchAction: 'none',
                 pointerEvents: 'auto',
@@ -1239,7 +1243,8 @@ export default function SparkMode({
               data-spark-passthrough
               style={{
                 position: 'absolute',
-                bottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+                /* bottom 抬到 progress bar 之上（TABBAR_OFFSET + 32 hit area + 8px 间距）*/
+                bottom: `calc(${TABBAR_OFFSET} + 40px)`,
                 left: 0, right: 80,
                 paddingLeft: 16, paddingRight: 8,
                 paddingTop: 32,
