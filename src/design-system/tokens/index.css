@@ -175,6 +175,12 @@
     font-family: var(--font-family-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* 2026-04-28 PWA standalone mode 底部 safe-area-inset-bottom 区域如未被 app
+     * 容器覆盖，会 fall back 到 user agent 默认白色。设 body/html bg 匹配
+     * theme-color (#0B0E15)，让 home-indicator 区域始终融入 dark 主题。
+     * 影响：light mode 用户在 app 容器没覆盖处会瞥见暗色。Uvera 主路径全 dark
+     * 主题，AuthPage 也是 dark，影响范围窄到 PWA chrome 的 safe-area。 */
+    background: #0B0E15;
   }
 
   /* iOS Safari: font-size < 16px on inputs triggers auto-zoom on focus.
