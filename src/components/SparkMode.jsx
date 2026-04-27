@@ -708,25 +708,41 @@ export default function SparkMode({
     const el = containerRef.current;
     if (!el) return;
 
-    /* 2026-04-28 改 fixed-duration suppression（之前 idle-gap 150ms 在桌面
-     * 持续 wheel 事件密集 50-100ms 一个时被反复 re-arm，suppression 永不解除
-     * → 用户感"鼠标滚动无效，要多次滚"）。
+    /* 2026-04-28 hybrid suppression（修两类 bug）：
      *
-     * 新方案：commitSnap 后记录 suppressedUntil 时间戳，期间所有 wheel 直接吃
-     * 掉。SUPPRESS_MS = 400 (snap 动画 330ms + 70ms 缓冲)，过期 auto-release，
-     * 不依赖 wheel idle 间隔。
-     * 慢滚（>400ms 间隔）：每次都翻页 ✓
-     * 快滚 / inertia（<400ms 间隔）：~2.5 flips/秒，接近 TikTok 桌面手感 */
-    const WHEEL_THRESHOLD = 60;
-    const SUPPRESS_MS     = 400;
-    const accumRef        = { v: 0 };
-    let   suppressedUntil = 0;
+     * Bug A (前 idle-gap 版): 桌面持续 wheel 事件密集 50-100ms 一个，idle timer
+     *   不断 re-arm → suppression 永不解除 → 用户"鼠标滚动无效，需多次滚"
+     * Bug B (前 fixed 400ms 版): trackpad inertia tail 超过 400ms 窗口，accum
+     *   从 0 重新累积过阈值 → 一次手势触发 2 次翻页
+     *
+     * Hybrid 策略：
+     * - SUPPRESS_MIN_MS=400  commitSnap 后至少抑制 400ms（覆盖 snap 动画 330ms）
+     * - SUPPRESS_EXTEND_MS=80 期间每个 wheel event 把 suppressedUntil 推到
+     *   Date.now()+80（吃 inertia 尾巴：用户停手 80ms 后才解除）
+     * - SUPPRESS_MAX_MS=1200 兜底硬上限：从 commit 起最多抑制 1.2s（防止
+     *   inertia 无限延长把用户锁死）
+     *
+     * 行为：
+     * - 单次手势 → 1 次翻页（含 inertia tail 全在 suppression 内）✓
+     * - 用户停手 → 80ms 后解除 → 下次手势立即翻 ✓
+     * - 极长 inertia → 1.2s 后强制解除 → 用户最多等 1.2s 第二次翻 ✓
+     */
+    const WHEEL_THRESHOLD    = 60;
+    const SUPPRESS_MIN_MS    = 400;
+    const SUPPRESS_EXTEND_MS = 80;
+    const SUPPRESS_MAX_MS    = 1200;
+    const accumRef           = { v: 0 };
+    let   suppressionStart   = 0;
+    let   suppressedUntil    = 0;
 
     const onWheel = (e) => {
       e.preventDefault();
       if (isSnapping.current) return;
+
       if (Date.now() < suppressedUntil) {
-        // 抑制窗口内吃掉所有 wheel（含 inertia 余震），不累计
+        // 仍在抑制 — 延长 suppressedUntil（吃 inertia），但不超过硬上限
+        const cap = suppressionStart + SUPPRESS_MAX_MS;
+        suppressedUntil = Math.min(cap, Date.now() + SUPPRESS_EXTEND_MS);
         return;
       }
 
@@ -735,11 +751,13 @@ export default function SparkMode({
       if (accumRef.v > WHEEL_THRESHOLD) {
         commitSnapRef.current?.(1);
         accumRef.v = 0;
-        suppressedUntil = Date.now() + SUPPRESS_MS;
+        suppressionStart = Date.now();
+        suppressedUntil  = suppressionStart + SUPPRESS_MIN_MS;
       } else if (accumRef.v < -WHEEL_THRESHOLD) {
         commitSnapRef.current?.(-1);
         accumRef.v = 0;
-        suppressedUntil = Date.now() + SUPPRESS_MS;
+        suppressionStart = Date.now();
+        suppressedUntil  = suppressionStart + SUPPRESS_MIN_MS;
       }
     };
 
