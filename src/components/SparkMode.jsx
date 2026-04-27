@@ -59,13 +59,26 @@ export default function SparkMode({
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
    * 2026-04-25: 含视频或封面的任意条目均入 immerse feed；纯图片条目显示 cover 静态
-   * 帧（多图横滑的 carousel 为后续任务）。9:16 优先排前，保持 TikTok 视觉节奏。 */
+   * 帧（多图横滑的 carousel 为后续任务）。9:16 优先排前，保持 TikTok 视觉节奏。
+   *
+   * 2026-04-27: 修 bug — slice(0, 20) 把不在前 20 的 item 排除掉，导致 click 那条
+   * 卡如果原始位置 > 20 时 findIndex 返回 -1 → 落回 feed[0]，看起来像"所有卡都
+   * 播 Born Pink"。改为先把 initialItemId 提到 feed[0]，后面 19 个跟随排序。 */
   const baseFeed = useMemo(() => {
     const playable = allItems.filter((i) => i.video || i.cover);
-    const vertical = playable.filter((i) => i.aspectRatio === '9/16');
-    const others   = playable.filter((i) => i.aspectRatio !== '9/16');
-    return [...vertical, ...others].slice(0, 20);
-  }, [allItems]);
+    if (!initialItemId) {
+      const vertical = playable.filter((i) => i.aspectRatio === '9/16');
+      const others   = playable.filter((i) => i.aspectRatio !== '9/16');
+      return [...vertical, ...others].slice(0, 20);
+    }
+    // 有 initialItemId：lift 到 feed[0]，rest 9/16 优先
+    const clicked = playable.find((x) => x.id === initialItemId);
+    const rest = playable.filter((x) => x.id !== initialItemId);
+    const vertical = rest.filter((i) => i.aspectRatio === '9/16');
+    const others   = rest.filter((i) => i.aspectRatio !== '9/16');
+    const restSorted = [...vertical, ...others];
+    return clicked ? [clicked, ...restSorted].slice(0, 20) : restSorted.slice(0, 20);
+  }, [allItems, initialItemId]);
 
   const [feed, setFeed] = useState([]);
   useEffect(() => { setFeed(baseFeed); }, [baseFeed]);
