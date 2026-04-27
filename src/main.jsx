@@ -15,6 +15,15 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
+// Register Service Worker for PWA install support (production only)
+if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('SW registration failed:', err);
+    });
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>

@@ -28,6 +28,7 @@ import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 import SettingsPage      from './src/pages/SettingsPage';
 import MobileProfilePage from './src/pages/MobileProfilePage';
 import VersionUpdater    from './src/components/VersionUpdater';
+import InstallAppBanner  from './src/components/InstallAppBanner';
 
 /* GridPlayer is lazy-loaded: not needed on the home landing page */
 const GridPlayer = lazy(() => import('./src/components/GridPlayer'));
@@ -655,6 +656,7 @@ function IndexPage() {
         <div className="bg-grain" />
 
         <VersionUpdater />
+        <InstallAppBanner />
 
         {/* ── Sidebar (includes overlay backdrop for mobile) ── */}
         <Sidebar
