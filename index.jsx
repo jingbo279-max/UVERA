@@ -664,13 +664,17 @@ function IndexPage() {
         <VersionUpdater />
         <InstallAppBanner />
 
-        {/* ── Sidebar (includes overlay backdrop for mobile) ── */}
-        <Sidebar
-          sidebar={effectiveSidebar}
-          activeSection={activeSection}
-          setActiveSection={setActiveSection}
-          overDarkBg={false}
-        />
+        {/* ── Sidebar (includes overlay backdrop for mobile) ──
+         * Discover immerse 模式下完全隐藏（desktop 沉浸态不需要 nav；mobile 本来
+         * 就被 modal 盖住，但 conditional render 也省 DOM）。 */}
+        {!isImmerseOpen && (
+          <Sidebar
+            sidebar={effectiveSidebar}
+            activeSection={activeSection}
+            setActiveSection={setActiveSection}
+            overDarkBg={false}
+          />
+        )}
 
         {/* ── Main area: flex-col, main itself never scrolls.
                Header is pinned as first flex child (flex-shrink:0).
