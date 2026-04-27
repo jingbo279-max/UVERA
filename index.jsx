@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLineUp, UserCircle } from '@phosphor-icons/react';
+import { ArrowLineUp, UserCircle, SquaresFour } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
 import { useMediaQuery } from './src/hooks/useMediaQuery';
@@ -215,6 +215,11 @@ function IndexPage() {
   const [immerseChromeVisible, setImmerseChromeVisible] = useState(true); // SparkMode 驱动；fullscreen+playing 时 false → 隐 Header/BottomTabBar
   const [activeSeriesTree,    setActiveSeriesTree]    = useState(null); // { seriesId, rootId }
 
+  /* Discover immerse 进入"模态遮罩"模式（2026-04-27 Leon Phase 1）：
+   * SparkMode 不再替换 Discover，改为浮层覆盖。Discover browse 一直挂载，
+   * scroll position / 滚到的位置 / hover state / 选中的 #tag 全部保留。 */
+  const isImmerseOpen = activeSection === 'discover' && discoverView === 'immerse';
+
   /* ── Clear player when navigating to non-playback pages ── */
   const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
   useEffect(() => {
@@ -223,6 +228,22 @@ function IndexPage() {
       setIsPlaying(false);
     }
   }, [activeSection]);
+
+  /* ── SparkMode 模态：Esc 退出 + body scroll 锁 ──
+   * Esc：键盘退出 immerse（桌面友好，跟 Lightbox / 系统模态一致体感）
+   * Body lock：iOS Safari 防滚动穿透到下层 Discover 的兜底（modal position:fixed
+   * + touch-action:none 已捕获大部分；body overflow hidden 是 belt-and-suspenders） */
+  useEffect(() => {
+    if (!isImmerseOpen) return;
+    const onKey = (e) => { if (e.key === 'Escape') exitImmerse(); };
+    window.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isImmerseOpen]); // exitImmerse 是 useCallback；依赖 isImmerseOpen 即可
 
   /* ── Perform Supabase Auth Logout ── */
   useEffect(() => {
@@ -790,30 +811,8 @@ function IndexPage() {
               visibleCards={visibleCards}
             />
 
-          ) : activeSection === 'discover' && discoverView === 'immerse' ? (
-            /* ── Discover · immerse 态（TikTok 风沉浸单条播放）───────────────
-             * initialItemId 决定挂载起点；canPrev 在 SparkMode 内限制不可回滑。
-             * 退出路径：左上角 SquaresFour / BottomTabBar Discover 再点 / URL 回退。 */
-            <Suspense fallback={null}>
-              <SparkMode
-                allItems={shuffledMediaItems}
-                initialItemId={sparkItemId}
-                sidebarMode={sidebar.mode}
-                isSmallScreen={isSmallScreen}
-                likedItems={likedItems}
-                toggleLike={toggleLike}
-                savedItems={savedItems}
-                toggleSave={toggleSave}
-                isMuted={isMuted}
-                setIsMuted={setIsMuted}
-                onBack={exitImmerse}
-                onChromeVisibleChange={setImmerseChromeVisible}
-                onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
-              />
-            </Suspense>
-
           ) : (
-            /* ── Discover grid view ─────────────────────────────────────── */
+            /* ── Discover grid view（永久挂载 — immerse 态走模态遮罩，不替换） */
             <>
             {/* Back-to-Top FAB — Discover grid only.
              * Destination = "page top" defined as Grid-aligned state where
@@ -921,6 +920,76 @@ function IndexPage() {
                 )}
               </div>
             </div>
+
+            {/* ── SparkMode 模态遮罩（2026-04-27 Leon Phase 1）─────────────────
+             * Discover 永久挂载在上面，SparkMode 浮在 viewport 之上 z-100。
+             * 退出 → modal 卸载 → 下层 Discover scroll position / hover state 全保留。
+             * 导出方式：modal 左上角 SquaresFour / Esc 键 / 浏览器返回。
+             *
+             * 用 inline style 写 inset 避开 Tailwind v4 inset-0 calc 在 iOS 16.7
+             * 的 silent-drop（详见 src/design-system/tokens/index.css fallback 注释）。
+             * touchAction:'none' 防止 iOS Safari 的滚动穿透到下层 Discover。 */}
+            {isImmerseOpen && (
+              <Suspense fallback={null}>
+                <div
+                  style={{
+                    position: 'fixed',
+                    top: 0, right: 0, bottom: 0, left: 0,
+                    zIndex: 100,
+                    background: '#0B0E15',
+                    touchAction: 'none',
+                  }}
+                >
+                  <SparkMode
+                    allItems={shuffledMediaItems}
+                    initialItemId={sparkItemId}
+                    sidebarMode={sidebar.mode}
+                    isSmallScreen={isSmallScreen}
+                    likedItems={likedItems}
+                    toggleLike={toggleLike}
+                    savedItems={savedItems}
+                    toggleSave={toggleSave}
+                    isMuted={isMuted}
+                    setIsMuted={setIsMuted}
+                    onChromeVisibleChange={setImmerseChromeVisible}
+                    /* 费 2026-04-27 加的 Branch tree overlay 入口 */
+                    onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
+                    /* onBack 不传 → SparkMode 内部 desktop X 按钮不渲染（line 1241 守卫）。
+                     * 退出 affordance 由外层 modal 的 SquaresFour 统一接管。 */
+                  />
+
+                  {/* 关闭按钮 — 固定在模态左上角，mobile/desktop 同款。
+                   * 之前 mobile 用 Header 内的 SquaresFour，但模态盖住了 Header，
+                   * 所以必须把退出 affordance 内嵌进模态。 */}
+                  <button
+                    type="button"
+                    onClick={exitImmerse}
+                    aria-label="Close immersive view"
+                    style={{
+                      position: 'absolute',
+                      top: 'max(env(safe-area-inset-top, 12px), 12px)',
+                      left: 12,
+                      zIndex: 110,
+                      width: 40, height: 40,
+                      borderRadius: '50%',
+                      background: 'rgba(0,0,0,0.45)',
+                      backdropFilter: 'blur(10px)',
+                      WebkitBackdropFilter: 'blur(10px)',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      pointerEvents: 'auto',
+                      opacity: immerseChromeVisible ? 1 : 0,
+                      transition: 'opacity 0.2s ease',
+                    }}
+                  >
+                    <SquaresFour size={20} weight="bold" style={{ color: 'white' }} />
+                  </button>
+                </div>
+              </Suspense>
+            )}
             </>
           )}
         </main>

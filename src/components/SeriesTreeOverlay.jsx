@@ -13,7 +13,7 @@ const SeriesTreeNode = ({ node, allNodes, onPlay, watchedIds }) => {
         onClick={() => onPlay(node)}
         className={`relative w-40 h-24 rounded-xl border-2 cursor-pointer transition-all hover:scale-105 group overflow-hidden ${isWatched ? 'border-background-tertiary opacity-70' : 'border-accent shadow-[0_0_15px_rgba(var(--color-accent),0.3)]'}`}
       >
-        <img src={node.cover || \`https://image.mux.com/\${node.video}/thumbnail.jpg\`} className="w-full h-full object-cover" />
+        <img src={node.cover || `https://image.mux.com/${node.video}/thumbnail.jpg`} className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
           <Play size={24} weight="fill" className="text-white" />
         </div>
