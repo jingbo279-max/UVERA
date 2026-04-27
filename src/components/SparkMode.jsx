@@ -1384,8 +1384,8 @@ export default function SparkMode({
      440px；左侧 flex-1 fill viewport，video object-contain 适配 AR
      letterbox。 */
   return (
-    <div className="flex-1 min-h-0 overflow-hidden pt-20 pb-6">
-      <div className="h-full w-full flex gap-4 px-4">
+    <div className="flex-1 min-h-0 overflow-hidden p-8">
+      <div className="h-full w-full flex gap-4">
         {/* ── Left: Video pane (fills remaining width, AR-fitted) ────── */}
         <div className="flex-1 min-w-0 relative rounded-2xl overflow-hidden bg-black">
           {(() => {
