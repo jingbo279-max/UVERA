@@ -270,10 +270,36 @@ export default function SparkMode({
   }, [item?.id, isSmallScreen]);
 
   /* ── Mobile: play / pause — snap 结束后生效 ──────────────────────────── */
+  /* 2026-04-27 fix: 原地替换 feed[index] 后，新视频元素可能需要 1-2 帧才挂载到 DOM
+   * 并拿到 ref。直接调 .play() 会静默失败 → 视频"卡住"。改为 rAF 重试最多 3 次，
+   * 确保 ref 就绪后再 play()。iOS Safari 尤其需要这个延迟。 */
   useEffect(() => {
-    if (!isSmallScreen || !mobileVideoRef.current) return;
-    if (isPlaying && !endedIds.has(item?.id)) mobileVideoRef.current.play().catch(() => {});
-    else mobileVideoRef.current.pause();
+    if (!isSmallScreen) return;
+    if (!isPlaying || endedIds.has(item?.id)) {
+      mobileVideoRef.current?.pause();
+      return;
+    }
+    let cancelled = false;
+    let retries = 0;
+    const tryPlay = () => {
+      if (cancelled) return;
+      const el = mobileVideoRef.current;
+      if (el) {
+        el.play().catch(() => {
+          // play() can fail if element just mounted — retry after a frame
+          if (!cancelled && retries < 3) {
+            retries++;
+            requestAnimationFrame(tryPlay);
+          }
+        });
+      } else if (retries < 3) {
+        retries++;
+        requestAnimationFrame(tryPlay);
+      }
+    };
+    // Delay first attempt by one frame so React can commit the new element
+    requestAnimationFrame(tryPlay);
+    return () => { cancelled = true; };
   }, [isPlaying, item?.id, isSmallScreen, endedIds]);
 
   /* ── 保持 screenH / trackY 与实际 viewport 同步 ─────────────────────────
@@ -389,7 +415,7 @@ export default function SparkMode({
     setEndedIds((s) => { const n = new Set(s); n.add(item.id); return n; });
     markAsWatched(item.id);
     setIsPlaying(false);
-  }, [item, index, feed, isSmallScreen]);
+  }, [item, index, feed, isSmallScreen, prefetchedBranch]);
 
   const handleUnifiedTimeUpdate = useCallback((t, sourceRef) => {
     if (!item) return;
