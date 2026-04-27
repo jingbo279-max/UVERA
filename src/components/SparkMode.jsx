@@ -941,7 +941,9 @@ export default function SparkMode({
                           src={cfUid}
                           poster={slotItem.cover}
                           controls={false}
-                          preload="auto"
+                          /* 2026-04-28 带宽优化：active full preload；next 只 metadata
+                           * 避免 3+ video 同时下载导致 active 卡。Branch swap 时再 buffer */
+                          preload={isActive ? 'auto' : 'metadata'}
                           autoplay={isActive && isPlaying}
                           onEnded={isActive ? handleEnded : undefined}
                           onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
@@ -950,10 +952,11 @@ export default function SparkMode({
                         />
                         {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
                           <div style={{ display: 'none' }}>
+                            {/* prefetched branch：metadata only，不抢带宽。Branch CTA 触发后再 full buffer */}
                             {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                              <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                              <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
                             ) : (
-                              <video src={prefetchedBranch.branch.video} preload="auto" />
+                              <video src={prefetchedBranch.branch.video} preload="metadata" />
                             )}
                           </div>
                         )}
@@ -975,15 +978,17 @@ export default function SparkMode({
                         }) : undefined}
                         onTimeUpdate={isActive ? ((e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, mobileVideoRef)) : undefined}
                         muted={isActive ? isMuted : true}
-                        preload="auto"
+                        /* 2026-04-28 带宽优化：active full preload；next 只 metadata */
+                        preload={isActive ? 'auto' : 'metadata'}
                         style={{ ...boxStyle, objectFit: 'cover' }}
                       />
                       {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
                         <div style={{ display: 'none' }}>
+                          {/* prefetched branch：metadata only，不抢带宽 */}
                           {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                            <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                            <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
                           ) : (
-                            <video src={prefetchedBranch.branch.video} preload="auto" />
+                            <video src={prefetchedBranch.branch.video} preload="metadata" />
                           )}
                         </div>
                       )}
@@ -1410,10 +1415,11 @@ export default function SparkMode({
                   />
                   {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
                     <div style={{ display: 'none' }}>
+                      {/* 2026-04-28 prefetched branch metadata only — Branch CTA 触发后再 buffer */}
                       {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                        <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                        <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
                       ) : (
-                        <video src={prefetchedBranch.branch.video} preload="auto" />
+                        <video src={prefetchedBranch.branch.video} preload="metadata" />
                       )}
                     </div>
                   )}
@@ -1435,10 +1441,11 @@ export default function SparkMode({
                 />
                 {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
                   <div style={{ display: 'none' }}>
+                    {/* 2026-04-28 prefetched branch metadata only */}
                     {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                      <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="auto" controls={false} />
+                      <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
                     ) : (
-                      <video src={prefetchedBranch.branch.video} preload="auto" />
+                      <video src={prefetchedBranch.branch.video} preload="metadata" />
                     )}
                   </div>
                 )}

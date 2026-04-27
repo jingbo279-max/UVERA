@@ -198,7 +198,13 @@ function IndexPage() {
     } catch {}
     return 'system';
   }); // 'system' | false | true
-  const [isMuted,        setIsMuted]       = useState(false);
+  /* isMuted 默认 true (2026-04-28 Leon)：iOS Safari 严格禁止 unmuted autoplay
+   * 即便已 user gesture 也常被 deny。muted 启动 → autoplay 立即成功 → 用户首次
+   * 看到正常播放 → 主动点 Sound 按钮 unmute（TikTok / IG Reels 行业标准）。
+   * 之前 false 默认导致 mount 时 video 无声尝试 autoplay → 被 iOS 阻止 → state
+   * 仍 isPlaying=true 但 video 实际未播 → 用户首次 tap "togglePlay"翻成 false →
+   * 视频 pause（本来就没在播）→ 用户体验"tap 没反应"，第二次 tap 才真播。 */
+  const [isMuted,        setIsMuted]       = useState(true);
   const [searchQuery,    setSearchQuery]   = useState(null);   // null = not searching, string = active search
   const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Discover home)
   const [discoverTab,     setDiscoverTab]   = useState('discover'); // SegmentedControl: follow | discover
