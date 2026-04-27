@@ -176,8 +176,10 @@ export default function SparkMode({
   const isLiked = item && likedItems?.has(item.id);
   const isSaved = item && savedItems?.has(item.id);
 
-  const mockTags = ['#Trailer', '#AI-Generated', '#SciFi'];
-  const mockDesc = 'An AI-generated film trailer — three minutes through space and time.';
+  /* 2026-04-28 Phase D: 用真实 item.tags（DB 字段）。
+   * description 暂无 DB 列，desktop 那行 <p>{mockDesc}</p> 一并去掉，等 schema
+   * 加 description 列再复活。 */
+  const itemTags = Array.isArray(item?.tags) ? item.tags : [];
 
   /* ── Fullscreen notify ────────────────────────────────────────────────── */
   useEffect(() => { onFullscreenChange?.(isFullscreen); }, [isFullscreen, onFullscreenChange]);
@@ -849,7 +851,9 @@ export default function SparkMode({
           position: 'absolute',
           top: 0, right: 0, bottom: 0, left: 0,
           zIndex: 30,
-          background: '#0B0E15', overflow: 'hidden',
+          /* 2026-04-28 Phase C: bg 由外层 modal wrapper（index.jsx）提供 #0B0E15
+           * 这里去掉重复，省一次 paint。slot div 自身 bg 兜底 letterbox。 */
+          overflow: 'hidden',
           touchAction: 'none',        /* let JS handle all gestures */
           userSelect: 'none',
           WebkitUserSelect: 'none',
@@ -1150,13 +1154,15 @@ export default function SparkMode({
                 </p>
 
                 {/* Tags — hint: swipe ← for author profile */}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                  {mockTags.map((tag) => (
-                    <span key={tag} style={{ color: 'rgba(255,255,255,0.70)', fontSize: 13, fontWeight: 500 }}>
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+                {itemTags.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                    {itemTags.map((tag) => (
+                      <span key={tag} style={{ color: 'rgba(255,255,255,0.70)', fontSize: 13, fontWeight: 500 }}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* ─ Swipe-up hint ───────────────────────────────────────── */}
@@ -1603,15 +1609,17 @@ export default function SparkMode({
           </div>
 
           <h2 className="text-2xl font-semibold text-label mb-2 leading-tight">{item.title}</h2>
-          <p className="text-sm text-label-secondary leading-relaxed mb-4">{mockDesc}</p>
+          {/* description: 暂无 DB 列，待 schema 加 description 后复活 */}
 
-          <div className="flex flex-wrap gap-2 mb-8">
-            {mockTags.map((tag) => (
-              <span key={tag} className="h-7 px-3 rounded-full bg-background-secondary text-label-secondary text-xs font-medium flex items-center">
-                {tag}
-              </span>
-            ))}
-          </div>
+          {itemTags.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-8">
+              {itemTags.map((tag) => (
+                <span key={tag} className="h-7 px-3 rounded-full bg-background-secondary text-label-secondary text-xs font-medium flex items-center">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3 mb-6">
             <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
