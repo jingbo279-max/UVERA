@@ -816,6 +816,7 @@ export default function SparkMode({
     return (
       <div
         ref={containerRef}
+        className="spark-immersive"
         style={{
           /* 2026-04-27 修：SparkMode 现在是 modal wrapper（fixed inset 0）的子元素，
            * 之前用 position:fixed inset:0 嵌套 fixed → 某些 iOS 版本 viewport
@@ -830,6 +831,8 @@ export default function SparkMode({
           background: '#0B0E15', overflow: 'hidden',
           touchAction: 'none',        /* let JS handle all gestures */
           userSelect: 'none',
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
           overscrollBehavior: 'contain', /* 阻 scroll chaining 到祖先 */
         }}
         onTouchStart={handleTouchStart}
@@ -1019,6 +1022,7 @@ export default function SparkMode({
                 position: 'absolute', inset: 0, zIndex: 3,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 gap: 14,
+                userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
               }}
             >
               <button
@@ -1073,7 +1077,7 @@ export default function SparkMode({
          *     - 上簇 social actions — fullscreen 下 visibility:hidden（保列宽）
          *     - 下簇 media chrome (Sound + Full) — 跟随 chromeVisible 切显隐
          *   底部 video controls panel — fullscreen + paused 才出现 */}
-        <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>
           {!isFullscreen && (
             <>
               {/* ─ Bottom-left: author + title + tags ──────────────────── */}
@@ -1082,6 +1086,7 @@ export default function SparkMode({
                 paddingLeft: 16, paddingRight: 8,
                 paddingBottom: BOTTOM_PAD,
                 pointerEvents: 'auto',
+                userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
               }}>
                 {/* Author row */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
@@ -1148,6 +1153,7 @@ export default function SparkMode({
             paddingBottom: BOTTOM_PAD,
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
             pointerEvents: 'auto',
+            userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
           }}>
             {/* Social actions cluster — fullscreen 下 visibility:hidden 保住列宽 */}
             <div style={{

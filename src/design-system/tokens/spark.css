@@ -67,3 +67,16 @@
   height: 100% !important;
   padding-top: 0 !important;
 }
+
+/* ── 防止 iOS Safari 在沉浸播放时弹出文字选择 / 长按菜单 / 输入光标 ──────────
+ * iOS Safari 不总是继承父级 user-select:none（尤其当子元素有
+ * pointer-events:auto 时），必须显式声明。
+ * -webkit-touch-callout:none 阻止长按弹出「复制/查找…」气泡。
+ * -webkit-tap-highlight-color:transparent 消除 iOS 点击高亮覆盖层。 */
+.spark-immersive,
+.spark-immersive * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
