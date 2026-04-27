@@ -1589,11 +1589,16 @@ export default function SparkMode({
           {/* ── Control overlay (2026-04-28 Phase 1) ─────────────────────────
            * AppleTV 风：current LEFT / progress 中间 / total RIGHT
            * Below: control row 8 项（部分 placeholder，Phase 2 接逻辑）
-           * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer */}
+           * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer
+           * 视觉：纯 dark backdrop-filter（不用 liquid-glass-prominent，避免
+           * 1px border + box-shadow inset 切边影响沉浸感） */}
           <div
             data-spark-passthrough
-            className="absolute left-4 right-4 bottom-4 liquid-glass-prominent rounded-2xl px-4 py-3"
+            className="absolute left-4 right-4 bottom-4 rounded-2xl px-4 py-3"
             style={{
+              background: 'rgba(0, 0, 0, 0.45)',
+              backdropFilter: 'blur(20px) saturate(1.2)',
+              WebkitBackdropFilter: 'blur(20px) saturate(1.2)',
               opacity: showControls ? 1 : 0,
               pointerEvents: showControls ? 'auto' : 'none',
               transition: 'opacity 0.2s ease',
