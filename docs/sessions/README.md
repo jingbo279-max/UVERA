@@ -120,6 +120,60 @@ message 理解契约；不确定停下来问 Leon）
 
 这样不用每次粘贴长 prompt，只读对应 scope 文件即可。
 
+## 运行中 session 热同步 memory（broadcast 协议）
+
+**问题**：Claude Code session 启动时读 `~/.claude/memory/MEMORY.md` + 它点名读的
+topic 文件，存进对话上下文。**之后 memory 文件被改/新增，运行中 session 不会
+自动感知**。如果主 session 在 session 3 启动后写了一条新术语规则，session 3
+继续工作时仍按旧规则跑。
+
+### 手动 relay 步骤（Leon 执行）
+
+1. **主 session** 写完新 memory 文件 + 更新 `MEMORY.md` 索引（已有 commit）
+2. **Leon 复制下面的 relay 模板**，到每个受影响的 sub-session 发一次：
+
+   ```
+   读 ~/.claude/memory/<新 memory 文件名>.md，吸收里面的规则。
+   之后所有 [描述涉及范围] 都按这条执行。
+   ```
+
+   例：
+   ```
+   读 ~/.claude/memory/project_terminology_avatar_vs_profile_pic.md，
+   吸收 Avatar（数字分身）vs Profile picture（账号头像）的区分规则。
+   Profile 相关 UI / 文案 / 命名一律按 Profile picture，不用 Avatar。
+   ```
+
+3. **Sub-session** 收到后用 `Read` 工具拉文件进上下文，从此按新规则工作
+
+### 哪些 session 需要 relay
+
+只 relay **可能涉及该规则的 session**。例：
+- 新增"出镜 Recasts"术语 → relay Session 2 (Library) + Session 4 (Create)
+- 新增"Avatar vs Profile pic" → relay Session 3 (Profile)
+- 新增"高危变更暂停规则" → relay 全部 sub-session
+
+不相关 session 不必 relay（避免对话上下文膨胀）。
+
+### 不需要 relay 的情况
+
+- **新建 docs/decisions/** 决策记录：sub-session 不会主动读 docs/，Leon 在让它做
+  涉及该决策的具体任务时再 relay 即可
+- **memory feedback_*.md 反馈规则**：通常对所有 session 都适用，可以等 session
+  自然 restart 时新启动会读到。如果当下就要生效再 relay
+- **MEMORY.md 索引行变动**：sub-session 不会主动重读 MEMORY.md。要让它读到，必须
+  直接 relay 索引指向的 topic 文件
+
+### 反模式
+
+❌ 在主 session 对话里说"我已经更新了 memory"，期待其他 session 也知道 — 它们看不到
+这个对话
+
+❌ 让 sub-session "重新读取 MEMORY.md" — Claude 会用 Read 工具读，但**已有的对话
+上下文不会清掉**，旧规则和新规则可能冲突。直接读 topic 文件更精准
+
+✅ 总是 relay 具体的新 topic 文件路径 + 适用范围，让 sub-session 拉进上下文
+
 ## 跨 session 沟通 anti-patterns
 
 ❌ **不要这样**：在 Session 2 对话里说"我刚改了 SparkMode 的 X"。其他 session
