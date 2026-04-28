@@ -1928,11 +1928,32 @@ export default function SparkMode({
           </div>
         </div>
 
-        {/* ── Right: Info / Actions pane (固定 440px) ─────────────────── */}
+        {/* ── Right: Info / Actions pane (固定 440px, Figma node 139:23912) ── */}
         <aside
-          className="flex-shrink-0 flex flex-col overflow-y-auto rounded-2xl liquid-glass p-6"
-          style={{ width: 440 }}
+          className="flex-shrink-0 flex flex-col relative overflow-hidden"
+          style={{
+            width: 440,
+            borderRadius: 20,
+            border: '1.4px solid rgba(255, 255, 255, 0.4)',
+            boxShadow: '0px 2px 4px 0px rgba(0, 0, 0, 0.1)',
+            isolation: 'isolate',
+          }}
         >
+          {/* Glass background layer (mix-blend-luminosity per Figma swatch) */}
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(128, 128, 128, 0.3)',
+              backdropFilter: 'blur(50px)',
+              WebkitBackdropFilter: 'blur(50px)',
+              mixBlendMode: 'luminosity',
+              pointerEvents: 'none',
+              zIndex: 0,
+            }}
+          />
+          <div className="relative z-[1] flex flex-col flex-1 overflow-y-auto p-6">
           <div className="flex items-center gap-3 mb-5">
             <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
               <UserCircle size={28} weight="fill" className="text-white" />
@@ -1989,6 +2010,7 @@ export default function SparkMode({
           <p className="text-xs text-label-tertiary text-center mt-4">
             Arrow keys to switch · Click video to play/pause
           </p>
+          </div>
         </aside>
       </div>
       
