@@ -1001,42 +1001,43 @@ function IndexPage() {
                     toggleSave={toggleSave}
                     isMuted={isMuted}
                     setIsMuted={setIsMuted}
+                    onBack={exitImmerse}
                     onChromeVisibleChange={setImmerseChromeVisible}
                     /* 费 2026-04-27 加的 Branch tree overlay 入口 */
                     onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
-                    /* onBack 不传 → SparkMode 内部 desktop X 按钮不渲染（line 1241 守卫）。
-                     * 退出 affordance 由外层 modal 的 SquaresFour 统一接管。 */
                   />
 
-                  {/* 关闭按钮 — 固定在模态左上角，mobile/desktop 同款。
-                   * 之前 mobile 用 Header 内的 SquaresFour，但模态盖住了 Header，
-                   * 所以必须把退出 affordance 内嵌进模态。 */}
-                  <button
-                    type="button"
-                    onClick={exitImmerse}
-                    aria-label="Close immersive view"
-                    style={{
-                      position: 'absolute',
-                      top: 'max(env(safe-area-inset-top, 12px), 12px)',
-                      left: 12,
-                      zIndex: 110,
-                      width: 40, height: 40,
-                      borderRadius: '50%',
-                      background: 'rgba(0,0,0,0.45)',
-                      backdropFilter: 'blur(10px)',
-                      WebkitBackdropFilter: 'blur(10px)',
-                      border: '1px solid rgba(255,255,255,0.18)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      pointerEvents: 'auto',
-                      opacity: immerseChromeVisible ? 1 : 0,
-                      transition: 'opacity 0.2s ease',
-                    }}
-                  >
-                    <SquaresFour size={20} weight="bold" style={{ color: 'white' }} />
-                  </button>
+                  {/* Mobile 退出按钮 — 固定在模态左上角（mobile 视频区 = viewport，
+                   * 模态左上角 = 视频左上角）。Desktop 由 SparkMode 内部在 video
+                   * pane 左上角渲染（2026-04-28 Leon 调整）。 */}
+                  {isSmallScreen && (
+                    <button
+                      type="button"
+                      onClick={exitImmerse}
+                      aria-label="Close immersive view"
+                      style={{
+                        position: 'absolute',
+                        top: 'max(env(safe-area-inset-top, 12px), 12px)',
+                        left: 12,
+                        zIndex: 110,
+                        width: 40, height: 40,
+                        borderRadius: '50%',
+                        background: 'rgba(0,0,0,0.45)',
+                        backdropFilter: 'blur(10px)',
+                        WebkitBackdropFilter: 'blur(10px)',
+                        border: '1px solid rgba(255,255,255,0.18)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        pointerEvents: 'auto',
+                        opacity: immerseChromeVisible ? 1 : 0,
+                        transition: 'opacity 0.2s ease',
+                      }}
+                    >
+                      <SquaresFour size={20} weight="bold" style={{ color: 'white' }} />
+                    </button>
+                  )}
                 </div>
               </Suspense>
             )}

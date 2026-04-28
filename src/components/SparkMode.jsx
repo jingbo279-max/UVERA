@@ -2,9 +2,9 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
   FilmStrip, SpeakerHigh, SpeakerSlash,
-  Play, Pause, UserCircle, X, CornersOut, CornersIn, ArrowCounterClockwise,
+  Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
-  PictureInPicture, Shuffle, ArrowsOut, MonitorPlay,
+  PictureInPicture, Shuffle, ArrowsOut, MonitorPlay, SquaresFour,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -1511,13 +1511,19 @@ export default function SparkMode({
             );
           })()}
 
+          {/* Desktop close button — SquaresFour 在视频 pane 左上角（2026-04-28 Leon）*/}
           {onBack && (
             <button
               onClick={onBack}
-              className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full liquid-glass-prominent flex items-center justify-center cursor-pointer opacity-40 hover:opacity-100 hover:scale-[1.05] transition-all duration-200"
+              className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 hover:scale-[1.05]"
+              style={{
+                background: 'rgba(0, 0, 0, 0.45)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+              }}
               aria-label="Close Spark"
             >
-              <X size={18} weight="bold" className="text-white" />
+              <SquaresFour size={18} weight="bold" className="text-white" />
             </button>
           )}
 
