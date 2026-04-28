@@ -165,11 +165,15 @@ export default function SparkMode({
     return () => document.removeEventListener('mousedown', handler);
   }, [speedPopupOpen]);
 
+  /* 控件自动隐藏延时 — 单一 source of truth，所有绑 showControls 的元素
+   * （控件 bar / prev-next / close 按钮）共享此值。Leon 2026-04-29 改 3000→2000。 */
+  const IDLE_HIDE_MS = 2000;
+
   const showControlsBriefly = useCallback(() => {
     setShowControls(true);
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     if (isPlaying) {
-      idleTimerRef.current = setTimeout(() => setShowControls(false), 3000);
+      idleTimerRef.current = setTimeout(() => setShowControls(false), IDLE_HIDE_MS);
     }
   }, [isPlaying]);
 
@@ -179,7 +183,7 @@ export default function SparkMode({
       setShowControls(true);
       return;
     }
-    idleTimerRef.current = setTimeout(() => setShowControls(false), 3000);
+    idleTimerRef.current = setTimeout(() => setShowControls(false), IDLE_HIDE_MS);
     return () => { if (idleTimerRef.current) clearTimeout(idleTimerRef.current); };
   }, [isPlaying]);
 
@@ -1590,7 +1594,9 @@ export default function SparkMode({
             );
           })()}
 
-          {/* Desktop close button — SquaresFour 在视频 pane 左上角（2026-04-28 Leon）*/}
+          {/* Desktop close button — SquaresFour 在视频 pane 左上角。
+           * 2026-04-29 Leon：与 prev/next + 控件 bar 同步绑 showControls，
+           * 一起 fade（playing 2s 无操作）。 */}
           {onBack && (
             <button
               onClick={onBack}
@@ -1599,6 +1605,9 @@ export default function SparkMode({
                 background: 'rgba(0, 0, 0, 0.45)',
                 backdropFilter: 'blur(10px)',
                 WebkitBackdropFilter: 'blur(10px)',
+                opacity: showControls ? 1 : 0,
+                pointerEvents: showControls ? 'auto' : 'none',
+                transition: 'opacity 0.2s ease, transform 0.2s ease',
               }}
               aria-label="Close Spark"
             >
