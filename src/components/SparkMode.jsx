@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
-  CaretLeft, CaretRight, Heart, BookmarkSimple, ShareNetwork,
+  CaretUp, CaretDown, Heart, BookmarkSimple, ShareNetwork,
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
@@ -1597,26 +1597,31 @@ export default function SparkMode({
             );
           })()}
 
-          <button
-            onClick={() => canPrev && setIndex((i) => i - 1)}
-            disabled={!canPrev}
-            className={`absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
-              canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
-            }`}
-            aria-label="Previous"
-          >
-            <CaretLeft size={20} weight="bold" className="text-white" />
-          </button>
-          <button
-            onClick={() => canNext && setIndex((i) => i + 1)}
-            disabled={!canNext}
-            className={`absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
-              canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
-            }`}
-            aria-label="Next"
-          >
-            <CaretRight size={20} weight="bold" className="text-white" />
-          </button>
+          {/* Prev/Next 切换 — 上下两个按钮叠在视频右侧（2026-04-29 Leon 调整）。
+           * 因 SparkMode feed 是垂直 navigation（上=prev、下=next 心智匹配），
+           * 改 CaretUp / CaretDown 图标 + flex-col 容器右侧 vertically 居中。 */}
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3">
+            <button
+              onClick={() => canPrev && setIndex((i) => i - 1)}
+              disabled={!canPrev}
+              className={`w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
+                canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
+              }`}
+              aria-label="Previous"
+            >
+              <CaretUp size={20} weight="bold" className="text-white" />
+            </button>
+            <button
+              onClick={() => canNext && setIndex((i) => i + 1)}
+              disabled={!canNext}
+              className={`w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
+                canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
+              }`}
+              aria-label="Next"
+            >
+              <CaretDown size={20} weight="bold" className="text-white" />
+            </button>
+          </div>
 
           {/* ── Control overlay (2026-04-28 Phase 1) ─────────────────────────
            * AppleTV 风：current LEFT / progress 中间 / total RIGHT
