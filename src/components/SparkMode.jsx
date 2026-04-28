@@ -4,7 +4,7 @@ import {
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
-  PictureInPicture, Shuffle, ArrowsOut, MonitorPlay, SquaresFour,
+  PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, MonitorPlay, SquaresFour,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -101,6 +101,76 @@ export default function SparkMode({
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
   const speedWrapperRef = useRef(null);
   const idleTimerRef = useRef(null);
+
+  /* P2-1: Browser fullscreen ─────────────────────────────────────────────
+   * 视频 pane wrapper 调 requestFullscreen() — 视频独占屏幕。
+   * 监听 fullscreenchange + webkit-prefixed 兼容旧 Safari，
+   * 用户 ESC 退出也能正确同步 state */
+  const [isBrowserFullscreen, setIsBrowserFullscreen] = useState(false);
+  const videoPaneRef = useRef(null);
+  const fullscreenSupported = typeof document !== 'undefined' &&
+    (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+
+  const toggleBrowserFullscreen = useCallback(() => {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      exit?.call(document);
+    } else {
+      const el = videoPaneRef.current;
+      if (!el) return;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      req?.call(el).catch((err) => console.warn('Fullscreen request failed:', err));
+    }
+  }, []);
+
+  useEffect(() => {
+    const handler = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      setIsBrowserFullscreen(!!fsEl);
+    };
+    document.addEventListener('fullscreenchange', handler);
+    document.addEventListener('webkitfullscreenchange', handler);
+    return () => {
+      document.removeEventListener('fullscreenchange', handler);
+      document.removeEventListener('webkitfullscreenchange', handler);
+    };
+  }, []);
+
+  /* P2-2: Picture-in-Picture ─────────────────────────────────────────────
+   * 调 video.requestPictureInPicture()。CF Stream 是 iframe 不暴露 video，
+   * disabled fallback。监听 enter/leave 事件保 state 同步（用户从 PiP 小窗
+   * 自己关也能捕捉）。 */
+  const [isPipActive, setIsPipActive] = useState(false);
+  const isCurrentVideoCF = item?.video?.includes('videodelivery.net');
+  const pipSupported = typeof document !== 'undefined' &&
+    document.pictureInPictureEnabled && !isCurrentVideoCF;
+
+  const togglePiP = useCallback(async () => {
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (videoRef.current && videoRef.current.requestPictureInPicture) {
+        await videoRef.current.requestPictureInPicture();
+      }
+    } catch (e) {
+      console.warn('PiP toggle failed:', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isSmallScreen) return;
+    const video = videoRef.current;
+    if (!video || !video.addEventListener) return;
+    const onEnter = () => setIsPipActive(true);
+    const onLeave = () => setIsPipActive(false);
+    video.addEventListener('enterpictureinpicture', onEnter);
+    video.addEventListener('leavepictureinpicture', onLeave);
+    return () => {
+      video.removeEventListener('enterpictureinpicture', onEnter);
+      video.removeEventListener('leavepictureinpicture', onLeave);
+    };
+  }, [isSmallScreen, item?.id]);
 
   /* Speed popup 点击 outside 关闭 */
   useEffect(() => {
@@ -1437,8 +1507,11 @@ export default function SparkMode({
      * 之后那俩 class 失效 — 故改 h-full w-full。 */
     <div className="h-full w-full overflow-hidden p-8">
       <div className="h-full w-full flex gap-4">
-        {/* ── Left: Video pane (fills remaining width, AR-fitted) ────── */}
+        {/* ── Left: Video pane (fills remaining width, AR-fitted) ──────
+         * videoPaneRef 用于 requestFullscreen(); browser 进入 fullscreen
+         * 时只有这个 div 独占屏幕，info pane 在 fullscreen 状态下隐藏。 */}
         <div
+          ref={videoPaneRef}
           onMouseMove={showControlsBriefly}
           className="flex-1 min-w-0 relative rounded-2xl overflow-hidden bg-black"
         >
@@ -1804,22 +1877,42 @@ export default function SparkMode({
                   : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
               </button>
 
-              {/* PiP (placeholder — Phase 2 接 requestPictureInPicture API) */}
+              {/* PiP (P2-2: Picture-in-Picture API) */}
               <button
-                disabled
-                className="w-10 h-10 rounded-full flex items-center justify-center cursor-not-allowed text-white/40"
-                title="Picture-in-Picture (Phase 2 接 API)"
+                onClick={pipSupported ? togglePiP : undefined}
+                disabled={!pipSupported}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                  pipSupported
+                    ? 'hover:bg-white/15 cursor-pointer text-white'
+                    : 'cursor-not-allowed text-white/40'
+                }`}
+                title={
+                  !pipSupported
+                    ? (isCurrentVideoCF
+                        ? 'PiP not supported for CF Stream videos'
+                        : 'PiP not supported by this browser')
+                    : (isPipActive ? 'Exit Picture-in-Picture' : 'Picture-in-Picture')
+                }
+                aria-label={isPipActive ? 'Exit PiP' : 'Picture-in-Picture'}
               >
-                <PictureInPicture size={18} weight="regular" />
+                <PictureInPicture size={18} weight={isPipActive ? 'fill' : 'regular'} />
               </button>
 
-              {/* Fullscreen (placeholder — Phase 2 接 requestFullscreen API) */}
+              {/* Fullscreen (P2-1: requestFullscreen API) */}
               <button
-                disabled
-                className="w-10 h-10 rounded-full flex items-center justify-center cursor-not-allowed text-white/40"
-                title="Fullscreen (Phase 2 接 browser API)"
+                onClick={fullscreenSupported ? toggleBrowserFullscreen : undefined}
+                disabled={!fullscreenSupported}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                  fullscreenSupported
+                    ? 'hover:bg-white/15 cursor-pointer text-white'
+                    : 'cursor-not-allowed text-white/40'
+                }`}
+                title={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
               >
-                <ArrowsOut size={18} weight="bold" />
+                {isBrowserFullscreen
+                  ? <ArrowsIn  size={18} weight="bold" />
+                  : <ArrowsOut size={18} weight="bold" />}
               </button>
             </div>
           </div>
