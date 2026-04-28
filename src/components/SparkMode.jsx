@@ -1095,6 +1095,9 @@ export default function SparkMode({
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 gap: 14,
                 userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
+                /* 2026-04-28 修：wrapper 不吃点击，让下层 close/prev-next/控件 bar
+                 * 仍可交互。inner buttons 显式 pointerEvents:auto 自己接收点击。 */
+                pointerEvents: 'none',
               }}
             >
               <button
@@ -1105,6 +1108,7 @@ export default function SparkMode({
                   background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   border: 'none', padding: 0, cursor: 'pointer',
+                  pointerEvents: 'auto',
                 }}
               >
                 <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
@@ -1118,6 +1122,7 @@ export default function SparkMode({
                   border: '1px solid rgba(255,255,255,0.28)',
                   display: 'inline-flex', alignItems: 'center', gap: 8,
                   cursor: 'pointer',
+                  pointerEvents: 'auto',
                 }}
               >
                 <TreeStructure size={16} weight="bold" />
@@ -1552,11 +1557,17 @@ export default function SparkMode({
               ? `${branchCount} branch${branchCount === 1 ? '' : 'es'} so far`
               : 'Be the first to branch';
             return (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10">
+            /* 2026-04-28 修：wrapper pointer-events:none 让下层 close/prev-next/
+             * 控件 bar 仍可交互。inner buttons 显式 pointer-events:auto。 */
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10"
+              style={{ pointerEvents: 'none' }}
+            >
               <button
                 onClick={togglePlay}
                 aria-label="Replay"
                 className="w-20 h-20 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center cursor-pointer"
+                style={{ pointerEvents: 'auto' }}
               >
                 <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
               </button>
@@ -1567,6 +1578,7 @@ export default function SparkMode({
                   background: 'rgba(255,255,255,0.14)',
                   backdropFilter: 'blur(12px)',
                   border: '1px solid rgba(255,255,255,0.28)',
+                  pointerEvents: 'auto',
                 }}
               >
                 <TreeStructure size={16} weight="bold" />
