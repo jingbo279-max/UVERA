@@ -137,15 +137,10 @@ export default function SparkMode({
     };
   }, []);
 
-  /* P2-2: Picture-in-Picture ─────────────────────────────────────────────
-   * 调 video.requestPictureInPicture()。CF Stream 是 iframe 不暴露 video，
-   * disabled fallback。监听 enter/leave 事件保 state 同步（用户从 PiP 小窗
-   * 自己关也能捕捉）。 */
+  /* P2-2 PiP state — 注意：isCurrentVideoCF / 关联 effect 引用 item，
+   * 必须在 `const item = feed[index] ?? null` 之后才能 derive。state 本身
+   * 不依赖 item 可以放这里；derive + effect 移到 item 声明之后。 */
   const [isPipActive, setIsPipActive] = useState(false);
-  const isCurrentVideoCF = item?.video?.includes('videodelivery.net');
-  const pipSupported = typeof document !== 'undefined' &&
-    document.pictureInPictureEnabled && !isCurrentVideoCF;
-
   const togglePiP = useCallback(async () => {
     try {
       if (document.pictureInPictureElement) {
@@ -157,20 +152,6 @@ export default function SparkMode({
       console.warn('PiP toggle failed:', e);
     }
   }, []);
-
-  useEffect(() => {
-    if (isSmallScreen) return;
-    const video = videoRef.current;
-    if (!video || !video.addEventListener) return;
-    const onEnter = () => setIsPipActive(true);
-    const onLeave = () => setIsPipActive(false);
-    video.addEventListener('enterpictureinpicture', onEnter);
-    video.addEventListener('leavepictureinpicture', onLeave);
-    return () => {
-      video.removeEventListener('enterpictureinpicture', onEnter);
-      video.removeEventListener('leavepictureinpicture', onLeave);
-    };
-  }, [isSmallScreen, item?.id]);
 
   /* Speed popup 点击 outside 关闭 */
   useEffect(() => {
@@ -287,6 +268,26 @@ export default function SparkMode({
 
   const isLiked = item && likedItems?.has(item.id);
   const isSaved = item && savedItems?.has(item.id);
+
+  /* P2-2 PiP — derive 部分（依赖 item）+ effect（依赖 item.id）。
+   * CF Stream iframe 不暴露 video element → 不支持 PiP，disabled fallback。 */
+  const isCurrentVideoCF = item?.video?.includes('videodelivery.net');
+  const pipSupported = typeof document !== 'undefined' &&
+    document.pictureInPictureEnabled && !isCurrentVideoCF;
+
+  useEffect(() => {
+    if (isSmallScreen) return;
+    const video = videoRef.current;
+    if (!video || !video.addEventListener) return;
+    const onEnter = () => setIsPipActive(true);
+    const onLeave = () => setIsPipActive(false);
+    video.addEventListener('enterpictureinpicture', onEnter);
+    video.addEventListener('leavepictureinpicture', onLeave);
+    return () => {
+      video.removeEventListener('enterpictureinpicture', onEnter);
+      video.removeEventListener('leavepictureinpicture', onLeave);
+    };
+  }, [isSmallScreen, item?.id]);
 
   /* 2026-04-28 Phase D: 用真实 item.tags（DB 字段）。
    * description 暂无 DB 列，desktop 那行 <p>{mockDesc}</p> 一并去掉，等 schema
