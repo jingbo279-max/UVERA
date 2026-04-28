@@ -98,7 +98,21 @@ export default function SparkMode({
    * AutoPlay state 是 placeholder，Phase 2 与费对齐后再接 handleEnded 行为。 */
   const [showControls, setShowControls] = useState(true);
   const [autoPlayEnabled, setAutoPlayEnabled] = useState(true); // placeholder, no behavior wired
+  const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
+  const speedWrapperRef = useRef(null);
   const idleTimerRef = useRef(null);
+
+  /* Speed popup 点击 outside 关闭 */
+  useEffect(() => {
+    if (!speedPopupOpen) return;
+    const handler = (e) => {
+      if (speedWrapperRef.current && !speedWrapperRef.current.contains(e.target)) {
+        setSpeedPopupOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [speedPopupOpen]);
 
   const showControlsBriefly = useCallback(() => {
     setShowControls(true);
@@ -1680,14 +1694,58 @@ export default function SparkMode({
                 HD
               </button>
 
-              {/* Speed (cycle button) */}
-              <button
-                onClick={cyclePlaybackRate}
-                className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors tabular-nums"
-                aria-label={`Playback speed ${playbackRate}x`}
-              >
-                {playbackRate}x
-              </button>
+              {/* Speed — 点击向上弹出胶囊形状选择器 */}
+              <div ref={speedWrapperRef} className="relative">
+                <button
+                  onClick={() => setSpeedPopupOpen(v => !v)}
+                  className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors tabular-nums"
+                  aria-label={`Playback speed ${playbackRate}x`}
+                  aria-expanded={speedPopupOpen}
+                >
+                  {playbackRate}x
+                </button>
+                {speedPopupOpen && (
+                  <div
+                    className="absolute left-1/2 -translate-x-1/2 flex flex-col"
+                    style={{
+                      bottom: 'calc(100% + 8px)',
+                      borderRadius: 9999, // 胶囊形状（顶/底半圆 + 直边）
+                      background: 'rgba(0, 0, 0, 0.65)',
+                      backdropFilter: 'blur(20px) saturate(1.2)',
+                      WebkitBackdropFilter: 'blur(20px) saturate(1.2)',
+                      padding: '6px',
+                      minWidth: 64,
+                    }}
+                  >
+                    {/* 高 → 低排列（用户视觉自上而下扫描）*/}
+                    {[...PLAYBACK_RATES].sort((a, b) => b - a).map((rate) => {
+                      const active = rate === playbackRate;
+                      return (
+                        <button
+                          key={rate}
+                          onClick={() => {
+                            setPlaybackRate(rate);
+                            setSpeedPopupOpen(false);
+                          }}
+                          className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors"
+                          style={{
+                            color: active ? 'white' : 'rgba(255,255,255,0.65)',
+                            background: active ? 'rgba(255,255,255,0.18)' : 'transparent',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)';
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!active) e.currentTarget.style.background = 'transparent';
+                          }}
+                        >
+                          {rate}x
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded) */}
               <button
