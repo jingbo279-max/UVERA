@@ -1929,13 +1929,23 @@ export default function SparkMode({
         </div>
 
         {/* ── Right: Info / Actions pane (固定 440px, Figma node 139:23912) ── */}
+        {/* Specular gradient border: top highlight → mid → bottom shade   */}
+        {/* via padding-box/border-box double background trick.            */}
         <aside
           className="flex-shrink-0 flex flex-col relative overflow-hidden"
           style={{
             width: 440,
             borderRadius: 20,
-            border: '1.4px solid rgba(255, 255, 255, 0.4)',
-            boxShadow: '0px 2px 4px 0px rgba(0, 0, 0, 0.1)',
+            border: '1.4px solid transparent',
+            background: [
+              'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)) padding-box',
+              'linear-gradient(170deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.55) 18%, rgba(255,255,255,0.18) 55%, rgba(255,255,255,0.10) 80%, rgba(255,255,255,0.30) 100%) border-box',
+            ].join(', '),
+            boxShadow: [
+              '0px 2px 4px rgba(0, 0, 0, 0.10)',
+              'inset 0 1px 0 rgba(255, 255, 255, 0.45)',
+              'inset 0 -1px 0 rgba(0, 0, 0, 0.06)',
+            ].join(', '),
             isolation: 'isolate',
           }}
         >
