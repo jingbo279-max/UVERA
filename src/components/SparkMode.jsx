@@ -1599,8 +1599,18 @@ export default function SparkMode({
 
           {/* Prev/Next 切换 — 上下两个按钮叠在视频右侧（2026-04-29 Leon 调整）。
            * 因 SparkMode feed 是垂直 navigation（上=prev、下=next 心智匹配），
-           * 改 CaretUp / CaretDown 图标 + flex-col 容器右侧 vertically 居中。 */}
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3">
+           * 改 CaretUp / CaretDown 图标 + flex-col 容器右侧 vertically 居中。
+           * 显隐：同 control bar 的 showControls — paused 持续显，playing 3s
+           * 无操作 fade，鼠标移动重置 timer。两者绑同一 state，未来改 timing
+           * 只动 useEffect (line ~150) 一处自动同步。 */}
+          <div
+            className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
+            style={{
+              opacity: showControls ? 1 : 0,
+              pointerEvents: showControls ? 'auto' : 'none',
+              transition: 'opacity 0.2s ease',
+            }}
+          >
             <button
               onClick={() => canPrev && setIndex((i) => i - 1)}
               disabled={!canPrev}
