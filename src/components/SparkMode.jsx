@@ -1518,7 +1518,17 @@ export default function SparkMode({
         <div
           ref={videoPaneRef}
           onMouseMove={showControlsBriefly}
-          className="flex-1 min-w-0 relative rounded-2xl overflow-hidden bg-black"
+          className="flex-1 min-w-0 relative overflow-hidden bg-black"
+          style={{
+            // A1 (2026-04-29) — Desktop visionOS 风 video container frame:
+            // 圆角 20px、极淡 specular border、ambient drop shadow 营造漂浮感。
+            // fullscreen 状态下归零，避免全屏视图出现内嵌矩形边框。
+            borderRadius: isBrowserFullscreen ? 0 : 20,
+            border: isBrowserFullscreen ? 'none' : '1px solid rgba(255, 255, 255, 0.08)',
+            boxShadow: isBrowserFullscreen
+              ? 'none'
+              : '0 24px 60px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.3)',
+          }}
         >
           {(() => {
             /* 图片条目（无 video）静态显示；多图 carousel 为后续任务。 */
