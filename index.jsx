@@ -989,7 +989,7 @@ function IndexPage() {
                      * 渐变收益为零且可能影响低端机渲染）。 */
                     background: isSmallScreen
                       ? '#0B0E15'
-                      : 'radial-gradient(ellipse 120% 100% at 50% 0%, #1F2755 0%, #0B0E15 70%)',
+                      : 'radial-gradient(ellipse 120% 100% at 50% 0%, #131726 0%, #0B0E15 70%)',
                     /* 不在外层加 touchAction:none — SparkMode 内部容器已自带，
                      * 外层重复会让 iOS Safari 认为整层 gesture-blocked，干扰
                      * <video autoPlay> 的 user-gesture 信用判定，导致视频不播。
