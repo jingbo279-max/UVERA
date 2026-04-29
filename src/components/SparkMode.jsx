@@ -194,7 +194,7 @@ export default function SparkMode({
   const [currentTime,  setCurrentTime]  = useState(0);
   const [duration,     setDuration]     = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
-  const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.5];
+  const PLAYBACK_RATES = [1, 1.5, 2, 0.5];
   const cyclePlaybackRate = useCallback(() => {
     setPlaybackRate((rate) => {
       const idx = PLAYBACK_RATES.indexOf(rate);
@@ -1903,15 +1903,16 @@ export default function SparkMode({
                   <div
                     className="absolute left-1/2 -translate-x-1/2 flex flex-col"
                     style={{
-                      bottom: 'calc(100% + 8px)',
-                      // 2026-04-30 Leon — 借鉴 macOS Tahoe 26「视频」app 沉浸式播放
-                      // 控件容器：rounded rectangle（不再 pill 全胶囊）+ light
-                      // frosted（与 control bar 同 Fill #fff 10% / blur 46 系）+
-                      // 强化顶部 specular 边 + ambient drop shadow。
+                      // 2026-04-30 Leon —
+                      // (a) 位置：原 calc(100% + 8px) 落在两 row 之间 gap，叠到
+                      //     进度条上沿；改 +56 抬到 control bar 顶之上 16px 净空。
+                      // (b) 视觉：light frosted 太亮 → 回 dark frost（保留 rounded
+                      //     rect 形状 + Tahoe 风强化 specular + ambient shadow）。
+                      bottom: 'calc(100% + 56px)',
                       borderRadius: 20,
                       border: '1px solid transparent',
                       background: [
-                        'linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)) padding-box',
+                        'linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)) padding-box',
                         'linear-gradient(180deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.08) 100%) border-box',
                       ].join(', '),
                       backdropFilter: 'blur(46px)',
@@ -1937,11 +1938,11 @@ export default function SparkMode({
                           }}
                           className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors"
                           style={{
-                            // 2026-04-30 Leon — active 改 dark well 风（参考 macOS
-                            // Tahoe 26 沉浸式控件容器内 active 状态：黑色凹槽 +
-                            // 白字），与新 light frosted 容器形成层次。
-                            color: active ? 'white' : 'rgba(255,255,255,0.75)',
-                            background: active ? 'rgba(0,0,0,0.45)' : 'transparent',
+                            // 2026-04-30 Leon — 容器回 dark frost 后，dark well
+                            // active 视觉对比丢失（dark-on-dark），改回 light pill
+                            // on dark frost 经典模式。
+                            color: active ? 'white' : 'rgba(255,255,255,0.65)',
+                            background: active ? 'rgba(255,255,255,0.20)' : 'transparent',
                           }}
                           onMouseEnter={(e) => {
                             if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)';
