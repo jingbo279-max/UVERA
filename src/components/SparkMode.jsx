@@ -1796,15 +1796,16 @@ export default function SparkMode({
            * AppleTV 风：current LEFT / progress 中间 / total RIGHT
            * Below: control row 8 项（部分 placeholder，Phase 2 接逻辑）
            * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer
-           * 视觉：纯 dark backdrop-filter（不用 liquid-glass-prominent，避免
-           * 1px border + box-shadow inset 切边影响沉浸感） */}
+           * 视觉 (2026-04-30 Leon)：light frosted（Figma spec）— Fill #fff 10%
+           * + Background Blur Uniform 92（Figma 单位换算 CSS = /2 → blur 46px）。
+           * 仍不加 border / inset / 外阴影 — 控件 bar 锚视频底部，保持简洁不抢戏。*/}
           <div
             data-spark-passthrough
             className="absolute left-4 right-4 bottom-4 rounded-2xl px-4 py-3"
             style={{
-              background: 'rgba(0, 0, 0, 0.45)',
-              backdropFilter: 'blur(20px) saturate(1.2)',
-              WebkitBackdropFilter: 'blur(20px) saturate(1.2)',
+              background: 'rgba(255, 255, 255, 0.10)',
+              backdropFilter: 'blur(46px)',
+              WebkitBackdropFilter: 'blur(46px)',
               opacity: showControls ? 1 : 0,
               pointerEvents: showControls ? 'auto' : 'none',
               transition: 'opacity 0.2s ease',
