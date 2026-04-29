@@ -1866,10 +1866,12 @@ export default function SparkMode({
 
             {/* Row 2: control buttons */}
             <div className="flex items-center gap-2">
-              {/* Play/Pause (large) */}
+              {/* Play/Pause — 2026-04-30 Leon：视频中心已有 80x80 主 Play overlay
+               * 承担 primary 交互，control bar 里这个去掉永久 white/15 底色，
+               * 与同 row 的 Mute / PiP / Fullscreen 统一为 hover-only 底色。 */}
               <button
                 onClick={togglePlay}
-                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer transition-colors"
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isPlaying
