@@ -1904,24 +1904,25 @@ export default function SparkMode({
                     className="absolute left-1/2 -translate-x-1/2 flex flex-col"
                     style={{
                       bottom: 'calc(100% + 8px)',
-                      borderRadius: 9999, // 胶囊形状（顶/底半圆 + 直边）
-                      // B1 (2026-04-30) — iOS 26 Liquid Glass spec，与 A3 close/
-                      // prev/next 装饰统一；base 保持 0.65（要压在 0.45 control bar
-                      // 上方，需更高对比避免视觉合并）。
+                      // 2026-04-30 Leon — 借鉴 macOS Tahoe 26「视频」app 沉浸式播放
+                      // 控件容器：rounded rectangle（不再 pill 全胶囊）+ light
+                      // frosted（与 control bar 同 Fill #fff 10% / blur 46 系）+
+                      // 强化顶部 specular 边 + ambient drop shadow。
+                      borderRadius: 20,
                       border: '1px solid transparent',
                       background: [
-                        'linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.65)) padding-box',
-                        'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+                        'linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.10)) padding-box',
+                        'linear-gradient(180deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.08) 100%) border-box',
                       ].join(', '),
-                      backdropFilter: 'blur(20px) saturate(1.4)',
-                      WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                      backdropFilter: 'blur(46px)',
+                      WebkitBackdropFilter: 'blur(46px)',
                       boxShadow: [
-                        '0 4px 12px rgba(0, 0, 0, 0.30)',
-                        'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
+                        '0 8px 24px rgba(0, 0, 0, 0.35)',
+                        'inset 0 1px 0 rgba(255, 255, 255, 0.45)',
                         'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
                       ].join(', '),
-                      padding: '6px',
-                      minWidth: 64,
+                      padding: '8px',
+                      minWidth: 72,
                     }}
                   >
                     {/* 高 → 低排列（用户视觉自上而下扫描）*/}
@@ -1936,8 +1937,11 @@ export default function SparkMode({
                           }}
                           className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors"
                           style={{
-                            color: active ? 'white' : 'rgba(255,255,255,0.65)',
-                            background: active ? 'rgba(255,255,255,0.18)' : 'transparent',
+                            // 2026-04-30 Leon — active 改 dark well 风（参考 macOS
+                            // Tahoe 26 沉浸式控件容器内 active 状态：黑色凹槽 +
+                            // 白字），与新 light frosted 容器形成层次。
+                            color: active ? 'white' : 'rgba(255,255,255,0.75)',
+                            background: active ? 'rgba(0,0,0,0.45)' : 'transparent',
                           }}
                           onMouseEnter={(e) => {
                             if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)';
