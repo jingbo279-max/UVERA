@@ -1511,7 +1511,7 @@ export default function SparkMode({
      * 旧的 flex-1 min-h-0 是 SparkMode 还在 main flex 里时的写法，modal 包了
      * 之后那俩 class 失效 — 故改 h-full w-full。 */
     <div className="h-full w-full overflow-hidden p-8">
-      <div className="h-full w-full flex gap-4">
+      <div className="h-full w-full flex gap-8">
         {/* ── Left: Video pane (fills remaining width, AR-fitted) ──────
          * videoPaneRef 用于 requestFullscreen(); browser 进入 fullscreen
          * 时只有这个 div 独占屏幕，info pane 在 fullscreen 状态下隐藏。 */}
