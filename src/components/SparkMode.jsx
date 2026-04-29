@@ -1648,7 +1648,24 @@ export default function SparkMode({
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
               aria-label="Play"
             >
-              <div className="w-20 h-20 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center">
+              {/* B2 (2026-04-30) — iOS 26 Liquid Glass spec（与 A3 系列统一）。 */}
+              <div
+                className="w-20 h-20 rounded-full flex items-center justify-center"
+                style={{
+                  border: '1px solid transparent',
+                  background: [
+                    'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
+                    'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+                  ].join(', '),
+                  backdropFilter: 'blur(20px) saturate(1.4)',
+                  WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                  boxShadow: [
+                    '0 4px 12px rgba(0, 0, 0, 0.30)',
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
+                    'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
+                  ].join(', '),
+                }}
+              >
                 <Play size={32} weight="fill" className="text-white ml-[3px]" />
               </div>
             </button>
@@ -1670,8 +1687,23 @@ export default function SparkMode({
               <button
                 onClick={togglePlay}
                 aria-label="Replay"
-                className="w-20 h-20 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center cursor-pointer"
-                style={{ pointerEvents: 'auto' }}
+                className="w-20 h-20 rounded-full flex items-center justify-center cursor-pointer"
+                style={{
+                  // B2 (2026-04-30) — iOS 26 Liquid Glass spec（与 center play 同形）。
+                  border: '1px solid transparent',
+                  background: [
+                    'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
+                    'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+                  ].join(', '),
+                  backdropFilter: 'blur(20px) saturate(1.4)',
+                  WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                  boxShadow: [
+                    '0 4px 12px rgba(0, 0, 0, 0.30)',
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
+                    'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
+                  ].join(', '),
+                  pointerEvents: 'auto',
+                }}
               >
                 <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
               </button>
@@ -1870,9 +1902,21 @@ export default function SparkMode({
                     style={{
                       bottom: 'calc(100% + 8px)',
                       borderRadius: 9999, // 胶囊形状（顶/底半圆 + 直边）
-                      background: 'rgba(0, 0, 0, 0.65)',
-                      backdropFilter: 'blur(20px) saturate(1.2)',
-                      WebkitBackdropFilter: 'blur(20px) saturate(1.2)',
+                      // B1 (2026-04-30) — iOS 26 Liquid Glass spec，与 A3 close/
+                      // prev/next 装饰统一；base 保持 0.65（要压在 0.45 control bar
+                      // 上方，需更高对比避免视觉合并）。
+                      border: '1px solid transparent',
+                      background: [
+                        'linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.65)) padding-box',
+                        'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+                      ].join(', '),
+                      backdropFilter: 'blur(20px) saturate(1.4)',
+                      WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                      boxShadow: [
+                        '0 4px 12px rgba(0, 0, 0, 0.30)',
+                        'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
+                        'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
+                      ].join(', '),
                       padding: '6px',
                       minWidth: 64,
                     }}
