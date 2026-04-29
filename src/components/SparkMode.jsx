@@ -1606,15 +1606,26 @@ export default function SparkMode({
 
           {/* Desktop close button — SquaresFour 在视频 pane 左上角。
            * 2026-04-29 Leon：与 prev/next + 控件 bar 同步绑 showControls，
-           * 一起 fade（playing 2s 无操作）。 */}
+           * 一起 fade（playing 2s 无操作）。
+           * A3 (2026-04-29) — 升级到 iOS 26 Liquid Glass dark overlay spec
+           * （与 prev/next 共用，待 Phase B 抽到 --control-glass-button-*）。*/}
           {onBack && (
             <button
               onClick={onBack}
               className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 hover:scale-[1.05]"
               style={{
-                background: 'rgba(0, 0, 0, 0.45)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid transparent',
+                background: [
+                  'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
+                  'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+                ].join(', '),
+                backdropFilter: 'blur(20px) saturate(1.4)',
+                WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                boxShadow: [
+                  '0 4px 12px rgba(0, 0, 0, 0.30)',
+                  'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
+                  'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
+                ].join(', '),
                 opacity: showControls ? 1 : 0,
                 pointerEvents: showControls ? 'auto' : 'none',
                 transition: 'opacity 0.2s ease, transform 0.2s ease',
@@ -1696,35 +1707,58 @@ export default function SparkMode({
            * 显隐：同 control bar 的 showControls — paused 持续显，playing 3s
            * 无操作 fade，鼠标移动重置 timer。两者绑同一 state，未来改 timing
            * 只动 useEffect (line ~150) 一处自动同步。 */}
-          <div
-            className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
-            style={{
-              opacity: showControls ? 1 : 0,
-              pointerEvents: showControls ? 'auto' : 'none',
-              transition: 'opacity 0.2s ease',
-            }}
-          >
-            <button
-              onClick={() => canPrev && setIndex((i) => i - 1)}
-              disabled={!canPrev}
-              className={`w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
-                canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
-              }`}
-              aria-label="Previous"
-            >
-              <CaretUp size={20} weight="bold" className="text-white" />
-            </button>
-            <button
-              onClick={() => canNext && setIndex((i) => i + 1)}
-              disabled={!canNext}
-              className={`w-11 h-11 rounded-full liquid-glass-prominent flex items-center justify-center transition-all ${
-                canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
-              }`}
-              aria-label="Next"
-            >
-              <CaretDown size={20} weight="bold" className="text-white" />
-            </button>
-          </div>
+          {/* A3 (2026-04-29) — Prev/Next 升级到 iOS 26 Liquid Glass dark
+           * overlay spec（与 close 按钮共用，待 Phase B 抽到 --control-glass-
+           * button-*）。disabled 态保留 opacity 0.3 + cursor not-allowed。*/}
+          {(() => {
+            const overlayCtrlStyle = {
+              border: '1px solid transparent',
+              background: [
+                'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
+                'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+              ].join(', '),
+              backdropFilter: 'blur(20px) saturate(1.4)',
+              WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+              boxShadow: [
+                '0 4px 12px rgba(0, 0, 0, 0.30)',
+                'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
+                'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
+              ].join(', '),
+            };
+            return (
+              <div
+                className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
+                style={{
+                  opacity: showControls ? 1 : 0,
+                  pointerEvents: showControls ? 'auto' : 'none',
+                  transition: 'opacity 0.2s ease',
+                }}
+              >
+                <button
+                  onClick={() => canPrev && setIndex((i) => i - 1)}
+                  disabled={!canPrev}
+                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                    canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
+                  }`}
+                  style={overlayCtrlStyle}
+                  aria-label="Previous"
+                >
+                  <CaretUp size={20} weight="bold" className="text-white" />
+                </button>
+                <button
+                  onClick={() => canNext && setIndex((i) => i + 1)}
+                  disabled={!canNext}
+                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                    canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
+                  }`}
+                  style={overlayCtrlStyle}
+                  aria-label="Next"
+                >
+                  <CaretDown size={20} weight="bold" className="text-white" />
+                </button>
+              </div>
+            );
+          })()}
 
           {/* ── Control overlay (2026-04-28 Phase 1) ─────────────────────────
            * AppleTV 风：current LEFT / progress 中间 / total RIGHT
