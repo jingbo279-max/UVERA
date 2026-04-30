@@ -5,10 +5,15 @@ import {
   Check, ArrowSquareOut, CaretRight,
 } from '@phosphor-icons/react';
 
-/* ─── Pricing data ─── */
+/* ─── Pricing data ───
+ * `price` is the per-month figure for both billings (yearly tab renders the
+ * annual total = price * 12). `save` is the dollar amount saved per year on
+ * yearly billing vs. paying monthly. Stripe / payment gateway price IDs are
+ * the backend source of truth and must be kept in sync separately.
+ */
 const PRICES = {
-  monthly: { starter: { price: 24, save: null }, creator: { price: 59, save: null }, studio: { price: 129, save: null } },
-  yearly:  { starter: { price: 19, save: '$60/yr' }, creator: { price: 47, save: '$144/yr' }, studio: { price: 103, save: '$312/yr' } },
+  monthly: { starter: { price: 25, save: null }, creator: { price: 69, save: null }, studio: { price: 189, save: null } },
+  yearly:  { starter: { price: 20, save: 60 },   creator: { price: 55, save: 168 },  studio: { price: 151, save: 456 } },
 };
 
 const PLANS = [
@@ -78,9 +83,9 @@ const PLANS = [
 
 const CTA_COPY = {
   free:     { label: "You're on the free plan",  heading: 'Unlock daily credits with a paid plan',                   desc: 'Free gives you 20 one-time welcome credits. Upgrade to Starter or above for daily credits, watermark-free exports, and advanced AI tools.', btn: 'Explore plans →', disabled: true },
-  starter:  { label: 'Upgrade to Starter',        heading: '500 fresh credits every day. $24/mo.',                    desc: 'Get 500 daily credits — enough for ~796 images or 119 videos per month. Watermark removal, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
+  starter:  { label: 'Upgrade to Starter',        heading: '500 fresh credits every day. $25/mo.',                    desc: 'Get 500 daily credits — enough for ~796 images or 119 videos per month. Watermark removal, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
   creator:  { label: 'Upgrade to Creator',         heading: '1,000 credits daily. No watermark. Pro models.',          desc: 'Upgrade to Creator for 1,000 fresh credits every day — enough to generate ~1,896 images or 284 videos per month, with watermark-free export and advanced voice tools.', btn: 'Upgrade to Creator →', disabled: false },
-  studio:   { label: 'Upgrade to Studio',          heading: '2,000 credits daily. Maximum output.',                    desc: '2,000 daily credits supports ~4,096 images or 614 videos per month — full feature access with the highest generation limits available at $129/mo.', btn: 'Upgrade to Studio →', disabled: false },
+  studio:   { label: 'Upgrade to Studio',          heading: '2,000 credits daily. Maximum output.',                    desc: '2,000 daily credits supports ~4,096 images or 614 videos per month — full feature access with the highest generation limits available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
   business: { label: 'Enterprise plan',            heading: 'Custom pricing for your studio or team.',                 desc: 'Dedicated account management, multi-user access, exclusive training content, and a private TA community. Contact us to build a plan tailored to your team.', btn: 'Contact sales →', disabled: false },
 };
 
@@ -112,9 +117,9 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
       const newProfile = await updateTierAndCredits(selectedPlan, creditsToAdd);
       setCredits(newProfile.credits);
       setCurrentTier(newProfile.tier);
-      alert(`模拟支付成功！您已升级为 ${selectedPlan} 会员，获得 ${creditsToAdd} 积分。`);
+      alert(`Simulated upgrade to ${selectedPlan} succeeded — ${creditsToAdd} credits added.`);
     } catch (e) {
-      alert('支付模拟失败: ' + e.message);
+      alert('Payment simulation failed: ' + e.message);
     } finally {
       setIsProcessing(false);
     }
@@ -208,7 +213,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
             >
               Yearly
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                Save up to 21%
+                Save up to 20%
               </span>
             </button>
           </div>
@@ -262,7 +267,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                     </div>
                     {billing === 'yearly' && priceData.save && (
                       <span className="inline-block mt-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                        {priceData.save}
+                        Save ${priceData.save}/yr
                       </span>
                     )}
                   </>
