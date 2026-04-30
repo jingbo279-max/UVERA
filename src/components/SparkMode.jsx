@@ -1648,32 +1648,33 @@ export default function SparkMode({
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
               aria-label="Play"
             >
-              {/* T2 (2026-05-01) Liquid Glass 增强版 — 仅 Center Play 试做 A/B
-               * baseline，其余 5 个控件保持 T1 spec 作对比。
-               * 增强点（vs T1）：
-               * (a) padding-box: linear → radial-gradient 偏左上 30%/25%，模拟
-               *     球面 highlight + 边缘暗化（"杯口"感）
-               * (b) border-box specular: 180° → 165° 弧光感（弱化"水平镜面"）
-               * (c) backdrop-filter: 加 brightness(1.05) + contrast(1.05) 提升
-               *     vibrancy；blur 20 → 24 + saturate 1.4 → 1.8
-               * (d) box-shadow 加 outer rim glow + 加厚 top inset + 杯底大半径
-               *     inset shadow + overall inner glow（共 5 层 vs 原 3 层）。 */}
+              {/* T2 v2 (2026-05-01) — Leon 反馈两个 gap：
+               * (1) 极细亮边不够亮 → outer rim shadow white@10 → white@55 crisp
+               * (2) 缺"扭曲带"（亮边内侧的 meniscus 折射环）→ 加一层窄 radial
+               *     dark band 在 ~88-92% 半径处压暗背景，视觉模拟边缘折射变暗
+               * 4 层 background：
+               *   (a) 顶左光源 highlight（radial 偏 30%/25%）
+               *   (b) meniscus ring（窄 dark 环，~88-92% 半径）
+               *   (c) base glass tint（180° linear，顶亮底暗）
+               *   (d) specular border 165° 弧光 stroke
+               * 仍无真折射 — 真折射要 T3 canvas/WebGL。 */}
               <div
                 className="w-20 h-20 rounded-full flex items-center justify-center"
                 style={{
                   border: '1px solid transparent',
                   background: [
-                    'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 28%, rgba(0,0,0,0.10) 65%, rgba(0,0,0,0.22) 100%) padding-box',
+                    'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 28%, transparent 50%) padding-box',
+                    'radial-gradient(circle at 50% 50%, transparent 0%, transparent 82%, rgba(0,0,0,0.22) 88%, rgba(0,0,0,0.32) 92%, rgba(0,0,0,0.12) 97%, transparent 100%) padding-box',
+                    'linear-gradient(180deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.22) 100%) padding-box',
                     'linear-gradient(165deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.30) 25%, rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.45) 100%) border-box',
                   ].join(', '),
                   backdropFilter: 'blur(24px) saturate(1.8) brightness(1.05) contrast(1.05)',
                   WebkitBackdropFilter: 'blur(24px) saturate(1.8) brightness(1.05) contrast(1.05)',
                   boxShadow: [
                     '0 8px 28px rgba(0, 0, 0, 0.35)',
-                    '0 0 0 1px rgba(255, 255, 255, 0.10)',
+                    '0 0 0 1px rgba(255, 255, 255, 0.55)',
                     'inset 0 2px 4px rgba(255, 255, 255, 0.30)',
                     'inset 0 -8px 16px rgba(0, 0, 0, 0.18)',
-                    'inset 0 0 24px rgba(255, 255, 255, 0.05)',
                   ].join(', '),
                 }}
               >
