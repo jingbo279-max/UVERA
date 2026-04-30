@@ -1741,9 +1741,15 @@ export default function SparkMode({
            * 只动 useEffect (line ~150) 一处自动同步。 */}
           {/* A3 (2026-04-29) — Prev/Next 升级到 iOS 26 Liquid Glass dark
            * overlay spec（与 close 按钮共用，待 Phase B 抽到 --control-glass-
-           * button-*）。disabled 态保留 opacity 0.3 + cursor not-allowed。*/}
+           * button-*）。disabled 态保留 opacity 0.3 + cursor not-allowed。
+           * 2026-04-30 Leon — 借鉴 macOS Music app 沉浸式播放 prev/next 的
+           * 不对称形状（一边大圆角接近半圆 → 形状本身指向方向），适配垂直
+           * feed：Prev 顶部半圆（D 朝上）/ Next 底部半圆（D 朝下）。容器从
+           * 44×44 → 44×52，让上下圆角差异在 taller silhouette 上更明显。*/}
           {(() => {
-            const overlayCtrlStyle = {
+            const overlayCtrlBaseStyle = {
+              width: 44,
+              height: 52,
               border: '1px solid transparent',
               background: [
                 'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
@@ -1757,6 +1763,10 @@ export default function SparkMode({
                 'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
               ].join(', '),
             };
+            // 22 = 容器宽度 44 的一半 → 顶/底完整半圆；10 = 标准 rounded-rect
+            // 圆角，对侧保持 cap-shape silhouette 而不是椭圆。
+            const prevStyle = { ...overlayCtrlBaseStyle, borderRadius: '22px 22px 10px 10px' };
+            const nextStyle = { ...overlayCtrlBaseStyle, borderRadius: '10px 10px 22px 22px' };
             return (
               <div
                 className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
@@ -1769,10 +1779,10 @@ export default function SparkMode({
                 <button
                   onClick={() => canPrev && setIndex((i) => i - 1)}
                   disabled={!canPrev}
-                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                  className={`flex items-center justify-center transition-all ${
                     canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
                   }`}
-                  style={overlayCtrlStyle}
+                  style={prevStyle}
                   aria-label="Previous"
                 >
                   <CaretUp size={20} weight="bold" className="text-white" />
@@ -1780,10 +1790,10 @@ export default function SparkMode({
                 <button
                   onClick={() => canNext && setIndex((i) => i + 1)}
                   disabled={!canNext}
-                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
+                  className={`flex items-center justify-center transition-all ${
                     canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
                   }`}
-                  style={overlayCtrlStyle}
+                  style={nextStyle}
                   aria-label="Next"
                 >
                   <CaretDown size={20} weight="bold" className="text-white" />
