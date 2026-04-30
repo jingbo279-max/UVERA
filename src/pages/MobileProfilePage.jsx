@@ -3,6 +3,7 @@ import { supabase } from '../api/supabaseClient';
 import { UserCircle, Wallet, GearSix, SignOut, GridFour, Heart, UserSwitch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
 import { formatCompactNumber } from '../utils/formatNumber';
+import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  MobileProfilePage                                         */
@@ -32,6 +33,8 @@ export default function MobileProfilePage({
   const [stats, setStats] = useState({ following: 0, followers: 0, likes: 0 });
   const [userWorks, setUserWorks] = useState([]);
   const [userRecasts, setUserRecasts] = useState([]);
+  const [profilePictureUrl, setProfilePictureUrl] = useState('');
+  const [uploadingPicture, setUploadingPicture] = useState(false);
 
   /* Load user info and stats */
   useEffect(() => {
@@ -40,7 +43,11 @@ export default function MobileProfilePage({
       if (u) {
         setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
         setEmail(u.email || '');
-        
+        // Supabase-side property is `avatar_url` (auto-filled by OAuth providers);
+        // product-side calls it "profile picture". Prefer our own key, fall back to
+        // the Supabase default so OAuth users see their existing picture immediately.
+        setProfilePictureUrl(u.user_metadata?.[PROFILE_PICTURE_KEY] || u.user_metadata?.avatar_url || '');
+
         const following = u.user_metadata?.following || 0;
         const followers = u.user_metadata?.followers || 0;
         
@@ -85,6 +92,20 @@ export default function MobileProfilePage({
     }
   };
 
+  const handleChangeProfilePicture = async () => {
+    if (uploadingPicture) return;
+    setUploadingPicture(true);
+    try {
+      const url = await pickAndUploadProfilePicture();
+      if (url) setProfilePictureUrl(url);
+    } catch (err) {
+      console.error('Failed to update profile picture:', err);
+      alert(err?.message || 'Failed to update profile picture');
+    } finally {
+      setUploadingPicture(false);
+    }
+  };
+
   return (
     <div className="w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10">
       
@@ -116,10 +137,27 @@ export default function MobileProfilePage({
           </button>
         </div>
 
-        {/* Avatar */}
-        <div className="w-24 h-24 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center mt-2 overflow-hidden shadow-[0_4px_16px_rgba(99,102,241,0.3)] border-2 border-background">
-          <UserCircle size={64} weight="fill" className="text-white opacity-95" />
-        </div>
+        {/* Profile Picture */}
+        <button
+          type="button"
+          onClick={handleChangeProfilePicture}
+          disabled={uploadingPicture}
+          aria-label="Change profile picture"
+          className="relative w-24 h-24 rounded-full mt-2 overflow-hidden shadow-[0_4px_16px_rgba(99,102,241,0.3)] border-2 border-background cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-60"
+        >
+          {profilePictureUrl ? (
+            <img src={profilePictureUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
+              <UserCircle size={64} weight="fill" className="text-white opacity-95" />
+            </div>
+          )}
+          {uploadingPicture && (
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+              <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
+        </button>
 
         {/* User Info */}
         <div className="mt-4 text-center">

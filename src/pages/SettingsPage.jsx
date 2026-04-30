@@ -5,12 +5,7 @@ import {
 } from '@phosphor-icons/react';
 
 import { supabase } from '../api/supabaseClient';
-
-// Pricing data from SubscriptionPage to reuse in Wallet
-const PRICES = {
-  monthly: { starter: { price: 24 }, creator: { price: 59 }, studio: { price: 129 } },
-  yearly:  { starter: { price: 19 }, creator: { price: 47 }, studio: { price: 103 } },
-};
+import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 const TABS = [
   { id: 'wallet', label: 'Wallet & Credits', icon: Wallet },
@@ -191,6 +186,33 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
 }
 
 function AccountSettingsView({ username, setUsername, email, setEmail }) {
+  const [profilePictureUrl, setProfilePictureUrl] = useState('');
+  const [uploadingPicture, setUploadingPicture] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      // Supabase-side property is `avatar_url` (OAuth providers auto-fill it);
+      // product-side calls it "profile picture". Prefer our own key, fall back
+      // to the Supabase default so OAuth users see their existing picture.
+      const meta = data?.user?.user_metadata;
+      setProfilePictureUrl(meta?.[PROFILE_PICTURE_KEY] || meta?.avatar_url || '');
+    });
+  }, []);
+
+  const handleChangeProfilePicture = async () => {
+    if (uploadingPicture) return;
+    setUploadingPicture(true);
+    try {
+      const url = await pickAndUploadProfilePicture();
+      if (url) setProfilePictureUrl(url);
+    } catch (err) {
+      console.error('Failed to update profile picture:', err);
+      alert(err?.message || 'Failed to update profile picture');
+    } finally {
+      setUploadingPicture(false);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
       <div>
@@ -199,14 +221,35 @@ function AccountSettingsView({ username, setUsername, email, setEmail }) {
       </div>
 
       <div className="flex items-center gap-6 pb-6 border-b border-background-tertiary">
-        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity">
-          <UserCircle size={44} weight="fill" className="text-white" />
-        </div>
+        <button
+          type="button"
+          onClick={handleChangeProfilePicture}
+          disabled={uploadingPicture}
+          aria-label="Change profile picture"
+          className="relative w-20 h-20 rounded-full overflow-hidden flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-60"
+        >
+          {profilePictureUrl ? (
+            <img src={profilePictureUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
+              <UserCircle size={44} weight="fill" className="text-white" />
+            </div>
+          )}
+          {uploadingPicture && (
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
+        </button>
         <div>
-          <button className="px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer mb-2">
-            Change Avatar
+          <button
+            onClick={handleChangeProfilePicture}
+            disabled={uploadingPicture}
+            className="px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer mb-2 disabled:opacity-60"
+          >
+            {uploadingPicture ? 'Uploading…' : 'Change profile picture'}
           </button>
-          <p className="text-xs text-label-secondary">JPG, GIF or PNG. 1MB max.</p>
+          <p className="text-xs text-label-secondary">JPG, PNG or WebP. Auto-cropped to a square.</p>
         </div>
       </div>
 
