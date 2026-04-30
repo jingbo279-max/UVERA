@@ -161,7 +161,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [sourceWorkId, setSourceWorkId] = useState(null);
   const [seriesId, setSeriesId] = useState(null);
   const [parentId, setParentId] = useState(null);
-  
+
+  // 2026-04-30 main-session emergency fix — handlePublishToFeed (line ~798)
+  // 与 Publish 按钮 (line ~1656) 引用 isPublishing / setIsPublishing 但漏了
+  // useState 声明，导致 ReferenceError 阻断创作页 production。Session 4
+  // scope 文件，临时跨 scope 修补；relay 让 Session 4 后续接管。
+  const [isPublishing, setIsPublishing] = useState(false);
+
   // Video generation options
   const [videoResolution, setVideoResolution] = useState('720p');
   const [videoModel, setVideoModel] = useState('ep-20260423195810-cx7nc'); // default to fast
