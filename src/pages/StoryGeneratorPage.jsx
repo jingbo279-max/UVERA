@@ -180,6 +180,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [freeAssets, setFreeAssets] = useState([]); // array of { id, url, isVideo, name }
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [freeDuration, setFreeDuration] = useState(5);
+
+  // Dynamic pricing: credits per second by resolution
+  const RESOLUTION_CREDITS_PER_SEC = { '480p': 2, '720p': 3, '1080p': 7 };
+  const computeFreeModeCredits = (dur, res) => (RESOLUTION_CREDITS_PER_SEC[res] || 3) * dur;
+  const freeModeCost = computeFreeModeCredits(freeDuration, videoResolution);
   const [videoRatio, setVideoRatio] = useState('16:9');
   const [showAssetPicker, setShowAssetPicker] = useState(false);
   const [assetPickerPos, setAssetPickerPos] = useState({ top: 0, left: 0 });
@@ -563,16 +568,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  // Deduct the dynamically computed credits for free mode
+  const handleDeductCredits = async () => {
+    const cost = computeFreeModeCredits(freeDuration, videoResolution);
+    const { credits: currentCredits } = await getUserProfile();
+    if (currentCredits < cost) {
+      return { success: false, reason: 'insufficient_credits' };
+    }
+    const newCredits = await updateCredits(-cost);
+    return { success: true, newCredits };
+  };
+
   const handleFreeModeGenerate = async () => {
     if (!freePrompt && freeAssets.length === 0) {
       alert('请输入文字或上传参考素材');
       return;
     }
     
-    // Deduct credits
+    // Deduct credits (dynamic cost)
+    const cost = freeModeCost;
+    if (credits < cost) {
+      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分，当前余额 ${credits}。`);
+      return;
+    }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`Credits check failed: ${res.reason === 'insufficient_credits' ? '积分不足，请充值。' : res.reason}`);
+      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分。`);
       return;
     }
     setCredits(res.newCredits);
@@ -1029,20 +1050,48 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <option value="1:1">1:1</option>
                   </select>
                 </div>
-                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
-                  <Clock size={16}/>
-                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={freeDuration} onChange={e => setFreeDuration(Number(e.target.value))}>
-                    <option value={5}>5s</option>
-                    <option value={10}>10s</option>
-                    <option value={15}>15s</option>
-                  </select>
+              </div>
+
+              {/* Duration Slider */}
+              <div className="w-full mt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2 text-sm text-label-secondary">
+                    <Clock size={16}/>
+                    <span className="font-medium">视频时长</span>
+                  </div>
+                  <span className="text-sm font-bold text-label tabular-nums">{freeDuration}s</span>
+                </div>
+                <input
+                  type="range"
+                  min={3}
+                  max={15}
+                  step={1}
+                  value={freeDuration}
+                  onChange={e => setFreeDuration(Number(e.target.value))}
+                  className="w-full accent-accent h-2 rounded-full appearance-none cursor-pointer"
+                  style={{
+                    background: `linear-gradient(to right, var(--color-accent, #7c3aed) 0%, var(--color-accent, #7c3aed) ${((freeDuration - 3) / 12) * 100}%, #e5e7eb ${((freeDuration - 3) / 12) * 100}%, #e5e7eb 100%)`
+                  }}
+                />
+                <div className="flex justify-between text-[10px] text-label-quaternary mt-1 px-0.5">
+                  <span>3s</span>
+                  <span>6s</span>
+                  <span>9s</span>
+                  <span>12s</span>
+                  <span>15s</span>
                 </div>
               </div>
               
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1.5 text-accent font-medium">
-                  <Coin size={18} weight="fill" />
-                  <span>20</span>
+              {/* Cost + Generate */}
+              <div className="flex items-center justify-between w-full mt-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 text-accent font-semibold text-base">
+                    <Coin size={20} weight="fill" />
+                    <span className="tabular-nums">{freeModeCost}</span>
+                  </div>
+                  <span className="text-xs text-label-quaternary">
+                    ({RESOLUTION_CREDITS_PER_SEC[videoResolution]}积分/秒 × {freeDuration}秒)
+                  </span>
                 </div>
                 <button
                   onClick={handleFreeModeGenerate}
