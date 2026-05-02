@@ -1670,8 +1670,8 @@ export default function SparkMode({
                     'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.06) 100%) padding-box',
                     'linear-gradient(165deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.30) 25%, rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.45) 100%) border-box',
                   ].join(', '),
-                  backdropFilter: 'blur(8px) saturate(1.5) brightness(1.04) contrast(1.04)',
-                  WebkitBackdropFilter: 'blur(8px) saturate(1.5) brightness(1.04) contrast(1.04)',
+                  backdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
+                  WebkitBackdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
                   boxShadow: [
                     '0 8px 28px rgba(0, 0, 0, 0.35)',
                     '0 0 0 1px rgba(255, 255, 255, 0.55)',
