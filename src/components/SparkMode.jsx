@@ -194,7 +194,7 @@ export default function SparkMode({
   const [currentTime,  setCurrentTime]  = useState(0);
   const [duration,     setDuration]     = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
-  const PLAYBACK_RATES = [1, 1.5, 2, 0.5];
+  const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.75];
   const cyclePlaybackRate = useCallback(() => {
     setPlaybackRate((rate) => {
       const idx = PLAYBACK_RATES.indexOf(rate);
@@ -1747,11 +1747,10 @@ export default function SparkMode({
            * 显隐：同 control bar 的 showControls — paused 持续显，playing 3s
            * 无操作 fade，鼠标移动重置 timer。两者绑同一 state，未来改 timing
            * 只动 useEffect (line ~150) 一处自动同步。 */}
-          {/* 2026-05-03 Leon — Tier Q2 A/B 对比：
-           *   Prev → T-1a (.glass-frosted-edge) — frosted with edge
-           *   Next → T-1b (.glass-frosted-no-edge) — frosted no edge
-           * 形状保持 horizontal capsule (64×40)，CaretUp/Down 不变。
-           * disabled 态 opacity 0.3 + cursor not-allowed 保留在 className。*/}
+          {/* 2026-05-03 Leon — Tier Q2 A/B 测试结论：Prev + Next 统一 T-1a
+           * (.glass-frosted-edge) — frosted with edge 在 floating ctrl 角色
+           * 上读起来更像"按钮"，T-1b 无边版暂无 SparkMode 应用（class 留作
+           * 未来 panel-tier 复用）。形状保持 horizontal capsule (64×40)。 */}
           {(() => {
             const sizeStyle = { width: 64, height: 40, borderRadius: 9999 };
             return (
@@ -1777,7 +1776,7 @@ export default function SparkMode({
                 <button
                   onClick={() => canNext && setIndex((i) => i + 1)}
                   disabled={!canNext}
-                  className={`glass-frosted-no-edge flex items-center justify-center transition-all ${
+                  className={`glass-frosted-edge flex items-center justify-center transition-all ${
                     canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
                   }`}
                   style={sizeStyle}
