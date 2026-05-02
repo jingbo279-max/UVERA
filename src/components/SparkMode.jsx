@@ -1648,17 +1648,19 @@ export default function SparkMode({
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
               aria-label="Play"
             >
-              {/* T2 v3 (2026-05-03) — Leon 反馈："过度磨砂、通透度不足，光是
-               * 一大片而非合理折射反射"。修方向：
-               * (a) blur 24 → 8 — 让背景能透过，从"磨砂"变"薄玻璃"
-               * (b) saturate 1.8 → 1.5 — 收回过度饱和导致的失真
-               * (c) 主高光收紧（radial 28%/22%, 半径 25%），加次高光点（右下
-               *     72%/78%）模拟二次反射 — 不再"一大片光"
-               * (d) base tint 由 black@10→@22 → near-transparent (white@4 →
-               *     black@6)，让玻璃通透
-               * (e) meniscus ring + specular border + crisp rim 保留（边缘细
-               *     节是 Liquid Glass 主要识别点）
-               * 真曲面扭曲（背景被弯）仍是 T3 canvas 才能做。 */}
+              {/* T2 v3 (2026-05-03) — Center Play 单独保留 T2 增强 spec（其他
+               * 5 LG 控件保 T1）作为 production 改进，即使未达 T0 hero 级
+               * Liquid Glass。多轮 CSS-only 尝试（T2 v1/v2/v3）后挂起进一步
+               * 打磨；T3 canvas 路线（liquid-glass-react）等空闲档期。
+               * 详见 docs/decisions/2026-05-03-liquid-glass-fidelity-deferral.md。
+               * 4 层 background：
+               *   (a) 主高光点（radial 28%/22%，紧 25% 半径）
+               *   (b) 次高光点（radial 72%/78%，模拟二次反射）
+               *   (c) Meniscus 折射环（窄 dark band 在 89-92% 半径）
+               *   (d) 极弱 base tint（near-transparent，让背景透过）
+               *   (e) Specular 165° 弧光 stroke（border-box）
+               * Backdrop blur 4px（薄玻璃）+ saturate 1.5 + brightness/
+               * contrast 1.04 微调 vibrancy。Crisp 1px white@55 outer rim。*/}
               <div
                 className="w-20 h-20 rounded-full flex items-center justify-center"
                 style={{
