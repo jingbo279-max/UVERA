@@ -1607,25 +1607,12 @@ export default function SparkMode({
           {/* Desktop close button — SquaresFour 在视频 pane 左上角。
            * 2026-04-29 Leon：与 prev/next + 控件 bar 同步绑 showControls，
            * 一起 fade（playing 2s 无操作）。
-           * A3 (2026-04-29) — 升级到 iOS 26 Liquid Glass dark overlay spec
-           * （与 prev/next 共用，待 Phase B 抽到 --control-glass-button-*）。*/}
+           * 2026-05-03 Leon — Tier Q2: Close 用 T-1a (.glass-frosted-edge)。 */}
           {onBack && (
             <button
               onClick={onBack}
-              className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 hover:scale-[1.05]"
+              className="glass-frosted-edge absolute top-4 left-4 z-10 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 hover:scale-[1.05]"
               style={{
-                border: '1px solid transparent',
-                background: [
-                  'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
-                  'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
-                ].join(', '),
-                backdropFilter: 'blur(20px) saturate(1.4)',
-                WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-                boxShadow: [
-                  '0 4px 12px rgba(0, 0, 0, 0.30)',
-                  'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
-                  'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
-                ].join(', '),
                 opacity: showControls ? 1 : 0,
                 pointerEvents: showControls ? 'auto' : 'none',
                 transition: 'opacity 0.2s ease, transform 0.2s ease',
@@ -1705,18 +1692,23 @@ export default function SparkMode({
                 aria-label="Replay"
                 className="w-20 h-20 rounded-full flex items-center justify-center cursor-pointer"
                 style={{
-                  // B2 (2026-04-30) — iOS 26 Liquid Glass spec（与 center play 同形）。
+                  // 2026-05-03 Leon — Tier system Q1: Replay 同 Center Play
+                  // 升 T0（T2 v3 hero spec），primary action 视觉一致。
                   border: '1px solid transparent',
                   background: [
-                    'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
-                    'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
+                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 12%, transparent 25%) padding-box',
+                    'radial-gradient(circle at 72% 78%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.05) 8%, transparent 18%) padding-box',
+                    'radial-gradient(circle at 50% 50%, transparent 0%, transparent 84%, rgba(0,0,0,0.20) 89%, rgba(0,0,0,0.28) 92%, rgba(0,0,0,0.10) 96%, transparent 100%) padding-box',
+                    'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.06) 100%) padding-box',
+                    'linear-gradient(165deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.30) 25%, rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.45) 100%) border-box',
                   ].join(', '),
-                  backdropFilter: 'blur(20px) saturate(1.4)',
-                  WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+                  backdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
+                  WebkitBackdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
                   boxShadow: [
-                    '0 4px 12px rgba(0, 0, 0, 0.30)',
-                    'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
-                    'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
+                    '0 8px 28px rgba(0, 0, 0, 0.35)',
+                    '0 0 0 1px rgba(255, 255, 255, 0.55)',
+                    'inset 0 2px 4px rgba(255, 255, 255, 0.30)',
+                    'inset 0 -8px 16px rgba(0, 0, 0, 0.18)',
                   ].join(', '),
                   pointerEvents: 'auto',
                 }}
@@ -1755,29 +1747,13 @@ export default function SparkMode({
            * 显隐：同 control bar 的 showControls — paused 持续显，playing 3s
            * 无操作 fade，鼠标移动重置 timer。两者绑同一 state，未来改 timing
            * 只动 useEffect (line ~150) 一处自动同步。 */}
-          {/* A3 (2026-04-29) — Prev/Next 升级到 iOS 26 Liquid Glass dark
-           * overlay spec（与 close 按钮共用，待 Phase B 抽到 --control-glass-
-           * button-*）。disabled 态保留 opacity 0.3 + cursor not-allowed。
-           * 2026-04-30 Leon — 形状改 horizontal capsule（pill, 宽>高），内含
-           * CaretUp / CaretDown。来源：macOS Music app 沉浸式播放对应 CTA 形状。*/}
+          {/* 2026-05-03 Leon — Tier Q2 A/B 对比：
+           *   Prev → T-1a (.glass-frosted-edge) — frosted with edge
+           *   Next → T-1b (.glass-frosted-no-edge) — frosted no edge
+           * 形状保持 horizontal capsule (64×40)，CaretUp/Down 不变。
+           * disabled 态 opacity 0.3 + cursor not-allowed 保留在 className。*/}
           {(() => {
-            const overlayCtrlStyle = {
-              width: 64,
-              height: 40,
-              borderRadius: 9999, // full capsule — 短边一半 = 20，自动半圆两端
-              border: '1px solid transparent',
-              background: [
-                'linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)) padding-box',
-                'linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.05) 100%) border-box',
-              ].join(', '),
-              backdropFilter: 'blur(20px) saturate(1.4)',
-              WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
-              boxShadow: [
-                '0 4px 12px rgba(0, 0, 0, 0.30)',
-                'inset 0 1px 0 rgba(255, 255, 255, 0.30)',
-                'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
-              ].join(', '),
-            };
+            const sizeStyle = { width: 64, height: 40, borderRadius: 9999 };
             return (
               <div
                 className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
@@ -1790,10 +1766,10 @@ export default function SparkMode({
                 <button
                   onClick={() => canPrev && setIndex((i) => i - 1)}
                   disabled={!canPrev}
-                  className={`flex items-center justify-center transition-all ${
+                  className={`glass-frosted-edge flex items-center justify-center transition-all ${
                     canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
                   }`}
-                  style={overlayCtrlStyle}
+                  style={sizeStyle}
                   aria-label="Previous"
                 >
                   <CaretUp size={20} weight="bold" className="text-white" />
@@ -1801,10 +1777,10 @@ export default function SparkMode({
                 <button
                   onClick={() => canNext && setIndex((i) => i + 1)}
                   disabled={!canNext}
-                  className={`flex items-center justify-center transition-all ${
+                  className={`glass-frosted-no-edge flex items-center justify-center transition-all ${
                     canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
                   }`}
-                  style={overlayCtrlStyle}
+                  style={sizeStyle}
                   aria-label="Next"
                 >
                   <CaretDown size={20} weight="bold" className="text-white" />
@@ -1922,27 +1898,13 @@ export default function SparkMode({
                 </button>
                 {speedPopupOpen && (
                   <div
-                    className="absolute left-1/2 -translate-x-1/2 flex flex-col"
+                    className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
                     style={{
-                      // 2026-04-30 Leon —
-                      // (a) 位置：原 calc(100% + 8px) 落在两 row 之间 gap，叠到
-                      //     进度条上沿；改 +56 抬到 control bar 顶之上 16px 净空。
-                      // (b) 视觉：light frosted 太亮 → 回 dark frost（保留 rounded
-                      //     rect 形状 + Tahoe 风强化 specular + ambient shadow）。
+                      // 2026-05-03 Leon — Tier Q3=A: Speed popup 用 T-1a
+                      // (.glass-frosted-edge)，归 supporting tier，不再 LG 级。
+                      // 位置（+56）/形状（rounded 20）/padding/minWidth 保留。
                       bottom: 'calc(100% + 56px)',
                       borderRadius: 20,
-                      border: '1px solid transparent',
-                      background: [
-                        'linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)) padding-box',
-                        'linear-gradient(180deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.08) 100%) border-box',
-                      ].join(', '),
-                      backdropFilter: 'blur(46px)',
-                      WebkitBackdropFilter: 'blur(46px)',
-                      boxShadow: [
-                        '0 8px 24px rgba(0, 0, 0, 0.35)',
-                        'inset 0 1px 0 rgba(255, 255, 255, 0.45)',
-                        'inset 0 -1px 0 rgba(0, 0, 0, 0.10)',
-                      ].join(', '),
                       padding: '8px',
                       minWidth: 72,
                     }}
