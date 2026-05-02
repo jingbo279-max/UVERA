@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { fetchFile } from '@ffmpeg/util';
 
 import { STYLES } from '../data/styles';
 
@@ -196,6 +198,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [videoRatio, setVideoRatio] = useState('16:9');
   const [showAssetPicker, setShowAssetPicker] = useState(false);
   const [assetPickerPos, setAssetPickerPos] = useState({ top: 0, left: 0 });
+
+  // Multi-segment Free Mode State
+  const [freeSegments, setFreeSegments] = useState([]); // array of { id, url, prompt, duration, status: 'ready'|'generating' }
+  const [freeSegmentGenerating, setFreeSegmentGenerating] = useState(false);
+  const [showLibraryPicker, setShowLibraryPicker] = useState(false);
+  const [libraryVideos, setLibraryVideos] = useState([]);
+  const [isLoadingLibrary, setIsLoadingLibrary] = useState(false);
+  const [isMergingSegments, setIsMergingSegments] = useState(false);
+  const [mergeProgress, setMergeProgress] = useState(0);
+  const ffmpegRef = useRef(null);
+  const ffmpegLoadedRef = useRef(false);
   
   const textareaRef = useRef(null);
   const [credits, setCredits] = useState(0);
@@ -585,6 +598,215 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
     const newCredits = await updateCredits(-cost);
     return { success: true, newCredits };
+  };
+
+  // Load library videos for the segment picker
+  const loadLibraryVideos = async () => {
+    setIsLoadingLibrary(true);
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session) return;
+      const { data } = await supabase.from('recommended_content')
+        .select('id, title, video, cover')
+        .eq('artist', authData.session.user.id)
+        .eq('media_kind', 'Video')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      setLibraryVideos(data || []);
+    } catch (e) {
+      console.error('Failed to load library:', e);
+    } finally {
+      setIsLoadingLibrary(false);
+    }
+  };
+
+  // Load FFmpeg.wasm lazily
+  const loadFFmpeg = async () => {
+    if (ffmpegLoadedRef.current) return ffmpegRef.current;
+    const ffmpeg = new FFmpeg();
+    ffmpegRef.current = ffmpeg;
+    ffmpeg.on('progress', ({ progress }) => {
+      setMergeProgress(Math.round(progress * 100));
+    });
+    await ffmpeg.load({
+      coreURL: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js',
+      wasmURL: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm',
+    });
+    ffmpegLoadedRef.current = true;
+    return ffmpeg;
+  };
+
+  // Generate a single segment in free mode (segment-aware)
+  const handleFreeSegmentGenerate = async (referenceVideoUrl = null) => {
+    if (!freePrompt && freeAssets.length === 0 && !referenceVideoUrl) {
+      alert('请输入文字或上传参考素材');
+      return;
+    }
+    
+    const cost = freeModeCost;
+    if (credits < cost) {
+      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分，当前余额 ${credits}。`);
+      return;
+    }
+    const res = await handleDeductCredits();
+    if (!res.success) {
+      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分。`);
+      return;
+    }
+    setCredits(res.newCredits);
+
+    setFreeSegmentGenerating(true);
+    const segId = Date.now();
+    const newSeg = { id: segId, prompt: freePrompt, duration: freeDuration, status: 'generating', url: null };
+    setFreeSegments(prev => [...prev, newSeg]);
+    
+    try {
+      const imageUrls = freeAssets.filter(a => !a.isVideo).map(a => a.url);
+      const videoUrls = freeAssets.filter(a => a.isVideo).map(a => a.url);
+      
+      // If continuing from a previous segment, use it as the video reference
+      const refVideo = referenceVideoUrl || (videoUrls.length > 0 ? videoUrls[0] : null);
+      
+      // Build prompt: if continuing, prepend continuation hint
+      let finalPrompt = freePrompt || '视频生成';
+      if (referenceVideoUrl && freeSegments.length > 0) {
+        finalPrompt = `[延续上一段视频] ${finalPrompt}`;
+      }
+      
+      const taskId = await generateVolcengineVideo({
+        prompt: finalPrompt,
+        imageUrl: (!refVideo && imageUrls.length > 0) ? imageUrls[0] : null,
+        imageUrls: (!refVideo && imageUrls.length > 0) ? imageUrls : null,
+        videoUrl: refVideo || null,
+        videoUrls: null,
+        duration: freeDuration,
+        ratio: videoRatio,
+        resolution: videoResolution,
+        model: videoModel
+      });
+
+      // Segment-aware polling
+      let isDone = false;
+      let outVideoUrl = '';
+      const startTime = Date.now();
+      const TIMEOUT_MS = 30 * 60 * 1000;
+
+      while (!isDone) {
+        if (Date.now() - startTime > TIMEOUT_MS) throw new Error('视频生成超时');
+        await new Promise(r => setTimeout(r, 6000));
+        const statusData = await pollVolcengineVideoStatus(taskId);
+        if (statusData.status === 'succeeded') {
+          isDone = true;
+          outVideoUrl = statusData.videoUrl;
+        } else if (['failed', 'cancelled', 'timeout'].includes(statusData.status)) {
+          throw new Error('生成失败: ' + (statusData.errorMessage || statusData.status));
+        }
+      }
+
+      // Upload to permanent storage
+      const permanentUrl = await uploadUrlToCloudflareStream(outVideoUrl);
+      
+      setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, status: 'ready' } : s));
+      setFreePrompt('');
+      setFreeAssets([]);
+    } catch (err) {
+      console.error('Segment generation error:', err);
+      if (err.message?.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
+        alert('生成失败：素材包含真人隐私特征，触发安全拦截。');
+      } else {
+        alert('生成失败: ' + err.message);
+      }
+      setFreeSegments(prev => prev.filter(s => s.id !== segId));
+    } finally {
+      setFreeSegmentGenerating(false);
+    }
+  };
+
+  // Add an existing library video as a segment
+  const handleAddLibrarySegment = (video) => {
+    setFreeSegments(prev => [...prev, {
+      id: Date.now(),
+      url: video.video,
+      prompt: video.title || '已有视频',
+      duration: null,
+      status: 'ready'
+    }]);
+    setShowLibraryPicker(false);
+  };
+
+  // Remove a segment
+  const handleRemoveSegment = (segId) => {
+    setFreeSegments(prev => prev.filter(s => s.id !== segId));
+  };
+
+  // Merge all segments using FFmpeg.wasm
+  const handleMergeSegments = async () => {
+    const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
+    if (readySegments.length < 2) {
+      alert('至少需要 2 个视频片段才能合并。');
+      return;
+    }
+    
+    setIsMergingSegments(true);
+    setMergeProgress(0);
+    
+    try {
+      const ffmpeg = await loadFFmpeg();
+      
+      // Download each segment and write to FFmpeg FS
+      const inputFiles = [];
+      for (let i = 0; i < readySegments.length; i++) {
+        const fileName = `seg_${i}.mp4`;
+        const data = await fetchFile(readySegments[i].url);
+        await ffmpeg.writeFile(fileName, data);
+        inputFiles.push(fileName);
+      }
+      
+      // Build concat list
+      const concatList = inputFiles.map(f => `file '${f}'`).join('\n');
+      await ffmpeg.writeFile('concat.txt', concatList);
+      
+      // Run ffmpeg concat
+      await ffmpeg.exec(['-f', 'concat', '-safe', '0', '-i', 'concat.txt', '-c', 'copy', '-movflags', '+faststart', 'output.mp4']);
+      
+      const outputData = await ffmpeg.readFile('output.mp4');
+      const blob = new Blob([outputData.buffer], { type: 'video/mp4' });
+      const file = new File([blob], `merged_${Date.now()}.mp4`, { type: 'video/mp4' });
+      
+      // Upload merged file
+      const mergedUrl = await uploadToSecureOSS(file);
+      
+      // Set as the final video
+      setPreviewVideoUrl(mergedUrl);
+      setFinalVideoUrl(mergedUrl);
+      setStep(4);
+      setRenderProgress(4);
+      
+      // Auto-save to works
+      const { data: authData } = await supabase.auth.getSession();
+      if (authData?.session) {
+        const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
+          artist: authData.session.user.id,
+          title: (freeSegments[0]?.prompt || '多段合成视频').substring(0, 50),
+          video: mergedUrl,
+          media_kind: 'Video',
+          published: false,
+          tags: ['#MultiSegment']
+        }]).select();
+        if (!error && insertedData?.length > 0) setInsertedWorkId(insertedData[0].id);
+      }
+      
+      // Cleanup FFmpeg FS
+      for (const f of inputFiles) { try { await ffmpeg.deleteFile(f); } catch {} }
+      try { await ffmpeg.deleteFile('concat.txt'); } catch {}
+      try { await ffmpeg.deleteFile('output.mp4'); } catch {}
+      
+    } catch (err) {
+      console.error('FFmpeg merge error:', err);
+      alert('视频合并失败: ' + err.message);
+    } finally {
+      setIsMergingSegments(false);
+    }
   };
 
   const handleFreeModeGenerate = async () => {
@@ -1119,6 +1341,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         </div>
 
         {generationMode === 'free' && step !== 4 && (
+          <>
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
             <h2 className="text-2xl font-bold text-label mb-2">自由模式</h2>
             <p className="text-sm text-label-secondary mb-6">直接输入提示词并上传参考，跳过剧本生成，使用 Seedance 2.0 模型直接生成视频。</p>
@@ -1303,16 +1526,95 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     ({RESOLUTION_CREDITS_PER_SEC[videoResolution]}积分/秒 × {freeDuration}秒)
                   </span>
                 </div>
-                <button
-                  onClick={handleFreeModeGenerate}
-                  disabled={!freePrompt && freeAssets.length === 0}
-                  className="bg-accent text-white px-8 py-2.5 rounded-full font-medium hover:bg-accent/90 disabled:opacity-50 transition shadow-md shadow-accent/20"
-                >
-                  视频生成
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => handleFreeSegmentGenerate(freeSegments.length > 0 ? freeSegments[freeSegments.length - 1]?.url : null)}
+                    disabled={freeSegmentGenerating || (!freePrompt && freeAssets.length === 0)}
+                    className="bg-accent text-white px-6 py-2.5 rounded-full font-medium hover:bg-accent/90 disabled:opacity-50 transition shadow-md shadow-accent/20 flex items-center gap-2"
+                  >
+                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> 生成中...</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? '续作下一段' : '生成片段'}</>}
+                  </button>
+                  {freeSegments.length === 0 && (
+                    <button
+                      onClick={handleFreeModeGenerate}
+                      disabled={!freePrompt && freeAssets.length === 0}
+                      className="bg-label text-background px-6 py-2.5 rounded-full font-medium hover:opacity-90 disabled:opacity-50 transition"
+                    >
+                      单段直出
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
+
+          {/* ── Segment Timeline ── */}
+          {freeSegments.length > 0 && (
+            <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> 片段时间线 ({freeSegments.length} 段)</h3>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => { loadLibraryVideos(); setShowLibraryPicker(true); }} className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5">
+                    <ListPlus size={16} /> 从视频库添加
+                  </button>
+                  <button
+                    onClick={handleMergeSegments}
+                    disabled={isMergingSegments || freeSegments.filter(s => s.status === 'ready').length < 2}
+                    className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 transition flex items-center gap-1.5"
+                  >
+                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> 合并中 {mergeProgress}%</> : <><MagicWand size={16} /> 合并为完整视频</>}
+                  </button>
+                </div>
+              </div>
+
+              {/* Library Picker Modal */}
+              {showLibraryPicker && (
+                <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
+                  <div className="flex justify-between items-center mb-4">
+                    <h4 className="text-sm font-bold text-label">选择已有视频</h4>
+                    <button onClick={() => setShowLibraryPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
+                  </div>
+                  {isLoadingLibrary ? (
+                    <div className="py-8 flex justify-center"><CircleNotch size={24} className="animate-spin text-accent" /></div>
+                  ) : libraryVideos.length === 0 ? (
+                    <p className="text-sm text-label-secondary text-center py-6">暂无已保存的视频</p>
+                  ) : (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto">
+                      {libraryVideos.map(v => (
+                        <button key={v.id} onClick={() => handleAddLibrarySegment(v)} className="relative aspect-video rounded-lg overflow-hidden border-2 border-transparent hover:border-accent transition-colors bg-black group">
+                          {v.cover ? <img src={v.cover} className="w-full h-full object-cover" /> : <video src={v.video} className="w-full h-full object-cover" />}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"><Plus size={20} className="text-white" /></div>
+                          <div className="absolute bottom-0 inset-x-0 bg-black/60 p-1"><p className="text-[9px] text-white truncate">{v.title || 'Untitled'}</p></div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Segment Cards */}
+              <div className="flex gap-4 overflow-x-auto pb-2">
+                {freeSegments.map((seg, idx) => (
+                  <div key={seg.id} className="relative shrink-0 w-48 rounded-xl border border-background-tertiary overflow-hidden bg-background group">
+                    {seg.status === 'ready' && seg.url ? (
+                      <video src={seg.url} className="w-full aspect-video object-cover bg-black" controls />
+                    ) : (
+                      <div className="w-full aspect-video bg-background-secondary flex items-center justify-center">
+                        <CircleNotch size={24} className="animate-spin text-accent" />
+                      </div>
+                    )}
+                    <div className="p-2">
+                      <p className="text-[11px] text-label-secondary truncate">#{idx + 1} {seg.prompt || '片段'}</p>
+                      <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? '生成中...' : '就绪'}</p>
+                    </div>
+                    <button onClick={() => handleRemoveSegment(seg.id)} className="absolute top-1 right-1 bg-black/50 p-1 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={12} /></button>
+                    {idx < freeSegments.length - 1 && <div className="absolute top-1/2 -right-3 transform -translate-y-1/2 text-label-quaternary z-10"><ArrowRight size={14} /></div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          </>
         )}
 
         {generationMode === 'quick' && (
