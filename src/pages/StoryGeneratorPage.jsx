@@ -174,6 +174,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const [promptBubbles, setPromptBubbles] = useState([]);
   
+  // Series Creation Level State
+  const [creationLevel, setCreationLevel] = useState('select'); // 'select' | 'series' | 'quick'
+  const [seriesTitle, setSeriesTitle] = useState('');
+  const [seriesDescription, setSeriesDescription] = useState('');
+  const [seriesCastIds, setSeriesCastIds] = useState([]);
+  const [showCastPicker, setShowCastPicker] = useState(false);
+  const [seriesEpisodes, setSeriesEpisodes] = useState([]);
+
   // Free Mode State
   const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free'
   const [freePrompt, setFreePrompt] = useState('');
@@ -853,8 +861,210 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  const handleUploadEpisodeVideo = async (idx, file) => {
+    if(!file) return;
+    const newEps = [...seriesEpisodes];
+    newEps[idx].status = 'uploading';
+    setSeriesEpisodes(newEps);
+    try {
+      const url = await uploadToSecureOSS(file);
+      const updatedEps = [...seriesEpisodes];
+      updatedEps[idx].url = url;
+      updatedEps[idx].status = 'ready';
+      setSeriesEpisodes(updatedEps);
+    } catch (e) {
+      alert("上传失败: " + e.message);
+      const updatedEps = [...seriesEpisodes];
+      updatedEps[idx].status = 'empty';
+      setSeriesEpisodes(updatedEps);
+    }
+  };
+
   return (
     <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
+      {creationLevel === 'select' && !(isContinuation || isRecast) ? (
+        <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
+          <h1 className="text-4xl font-bold text-label mb-12">开启您的创作之旅</h1>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
+            <button 
+              onClick={() => setCreationLevel('series')}
+              className="flex flex-col items-center p-10 bg-background-secondary border-2 border-background-tertiary rounded-3xl hover:border-accent hover:shadow-xl transition-all group"
+            >
+              <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                <TreeStructure size={40} className="text-accent" />
+              </div>
+              <h2 className="text-2xl font-bold text-label mb-3">创建剧集</h2>
+              <p className="text-sm text-label-secondary text-center">构建完整故事线，设定固定主演班底，分集上传或选择已有视频，也可AI快速生成，打造沉浸式连续剧体验。</p>
+            </button>
+
+            <button 
+              onClick={() => setCreationLevel('quick')}
+              className="flex flex-col items-center p-10 bg-background-secondary border-2 border-background-tertiary rounded-3xl hover:border-accent hover:shadow-xl transition-all group"
+            >
+              <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
+                <Sparkle size={40} className="text-accent" />
+              </div>
+              <h2 className="text-2xl font-bold text-label mb-3">快速创建</h2>
+              <p className="text-sm text-label-secondary text-center">使用自由模式或快捷向导，单次快速生成独立视频或短片片段。</p>
+            </button>
+          </div>
+        </div>
+      ) : creationLevel === 'series' && !(isContinuation || isRecast) ? (
+        <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 pt-4 pb-20 animate-fade-in">
+          <div className="flex items-center gap-4 mb-4">
+             <button onClick={() => setCreationLevel('select')} className="p-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
+               <ArrowLeft size={24} />
+             </button>
+             <h1 className="text-2xl font-bold text-label">创建剧集</h1>
+          </div>
+          
+          <div className="bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-8">
+             <div>
+               <label className="block text-sm font-medium text-label mb-2">剧集名称</label>
+               <input 
+                 type="text" 
+                 value={seriesTitle}
+                 onChange={e => setSeriesTitle(e.target.value)}
+                 placeholder="给您的剧集起个响亮的名字"
+                 className="w-full rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
+               />
+             </div>
+             <div>
+               <label className="block text-sm font-medium text-label mb-2">剧集介绍</label>
+               <textarea
+                 value={seriesDescription}
+                 onChange={e => setSeriesDescription(e.target.value)}
+                 placeholder="简要描述这个系列的世界观或故事主线..."
+                 rows={3}
+                 className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
+               />
+             </div>
+             
+             <div>
+               <label className="block text-sm font-medium text-label mb-2">出演角色</label>
+               <div className="flex flex-wrap gap-4">
+                  {seriesCastIds.map(id => {
+                     const char = characters.find(c => c.id === id);
+                     if(!char) return null;
+                     return (
+                        <div key={id} className="relative aspect-[3/4] w-20 rounded-xl overflow-hidden border-2 border-accent group">
+                          <img src={char.photo_url} className="w-full h-full object-cover" />
+                          <button onClick={() => setSeriesCastIds(prev => prev.filter(cId => cId !== id))} className="absolute top-1 right-1 bg-black/50 p-1 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                             <X size={12} />
+                          </button>
+                        </div>
+                     );
+                  })}
+                  <button onClick={() => setShowCastPicker(true)} className="aspect-[3/4] w-20 rounded-xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-secondary hover:border-accent hover:text-accent transition-colors">
+                     <Plus size={24} />
+                     <span className="text-[10px] mt-1">选择角色</span>
+                  </button>
+               </div>
+             </div>
+
+             {showCastPicker && (
+               <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
+                 <div className="flex justify-between items-center mb-4">
+                   <h4 className="text-sm font-bold text-label">选择出演角色</h4>
+                   <button onClick={() => setShowCastPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
+                 </div>
+                 <div className="flex flex-wrap gap-3">
+                   {characters.map(char => {
+                     const isSelected = seriesCastIds.includes(char.id);
+                     return (
+                       <button 
+                         key={char.id} 
+                         onClick={() => {
+                           if(isSelected) setSeriesCastIds(prev => prev.filter(id => id !== char.id));
+                           else setSeriesCastIds(prev => [...prev, char.id]);
+                         }}
+                         className={`relative w-16 aspect-[3/4] rounded-lg overflow-hidden border-2 ${isSelected ? 'border-accent' : 'border-transparent'}`}
+                       >
+                         <img src={char.photo_url} className="w-full h-full object-cover" />
+                         {isSelected && <div className="absolute inset-0 bg-accent/20 flex items-center justify-center"><CheckCircle size={20} weight="fill" className="text-accent drop-shadow-md" /></div>}
+                       </button>
+                     );
+                   })}
+                 </div>
+               </div>
+             )}
+
+             <div className="pt-6 border-t border-background-secondary">
+                <div className="flex items-center justify-between mb-4">
+                   <h3 className="text-lg font-bold text-label">剧集结构 (Episodes)</h3>
+                   <button onClick={() => setSeriesEpisodes(prev => [...prev, { id: Date.now(), title: `第 ${prev.length + 1} 集`, status: 'empty' }])} className="text-accent text-sm font-medium flex items-center gap-1 hover:opacity-80 transition-opacity">
+                      <Plus size={16} /> 添加剧集
+                   </button>
+                </div>
+                
+                <div className="space-y-4">
+                   {seriesEpisodes.length === 0 ? (
+                      <div className="text-center py-8 text-label-secondary text-sm bg-background-secondary rounded-xl border border-background-tertiary">
+                         暂无分集，请点击右上角添加。
+                      </div>
+                   ) : (
+                      seriesEpisodes.map((ep, idx) => (
+                         <div key={ep.id} className="flex items-center justify-between p-4 border border-background-tertiary rounded-xl hover:border-accent/30 transition-colors bg-background">
+                            <div className="flex items-center gap-4 flex-1">
+                               <div className="w-12 h-12 bg-background-secondary rounded-lg flex items-center justify-center font-bold text-label-secondary shrink-0">
+                                  {idx + 1}
+                               </div>
+                               <div className="flex-1">
+                                  <input 
+                                     type="text" 
+                                     value={ep.title} 
+                                     onChange={(e) => {
+                                        const newEps = [...seriesEpisodes];
+                                        newEps[idx].title = e.target.value;
+                                        setSeriesEpisodes(newEps);
+                                     }}
+                                     className="font-medium text-label bg-transparent border-none outline-none focus:border-b focus:border-accent w-full max-w-sm"
+                                  />
+                                  <div className="text-xs text-label-secondary mt-1">
+                                     {ep.status === 'empty' ? '未添加内容' : ep.status === 'uploading' ? '正在处理视频...' : '内容已准备就绪'}
+                                  </div>
+                               </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 pl-4">
+                               {ep.status === 'empty' ? (
+                                  <>
+                                     <label className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors cursor-pointer text-center">
+                                        <input type="file" className="hidden" accept="video/mp4" onChange={(e) => handleUploadEpisodeVideo(idx, e.target.files[0])} />
+                                        上传视频
+                                     </label>
+                                     <button 
+                                       onClick={() => alert("功能开发中：请先在主页资料库选择已发布的视频。")}
+                                       className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors"
+                                     >
+                                        选择视频
+                                     </button>
+                                     <button 
+                                       onClick={() => setCreationLevel('quick')}
+                                       className="px-3 py-1.5 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors flex items-center gap-1"
+                                     >
+                                        <Sparkle size={14} /> AI 生成
+                                     </button>
+                                  </>
+                               ) : ep.status === 'ready' && ep.url ? (
+                                  <video src={ep.url} className="h-10 w-16 object-cover rounded bg-black" />
+                               ) : ep.status === 'uploading' ? (
+                                  <div className="px-3 py-1.5 bg-background-secondary rounded-lg text-sm font-medium text-label-tertiary flex items-center gap-2">
+                                     <CircleNotch size={14} className="animate-spin" /> 上传中
+                                  </div>
+                               ) : null}
+                               <button onClick={() => setSeriesEpisodes(prev => prev.filter((_, i) => i !== idx))} className="p-2 text-label-secondary hover:text-red-500 transition-colors ml-2" title="移除此集">
+                                  <X size={16} />
+                               </button>
+                            </div>
+                         </div>
+                      ))
+                   )}
+                </div>
+             </div>
+          </div>
+        </div>
+      ) : (
+      <>
       {(isContinuation || isRecast) && renderProgress < 4 && step !== 4 ? (
         <div className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
           <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-accent">
@@ -1721,6 +1931,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         )}
 
       </div>
+      )}
+      </>
       )}
       <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
     </div>
