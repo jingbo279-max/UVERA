@@ -100,6 +100,12 @@ export default function SparkMode({
   const [autoPlayEnabled, setAutoPlayEnabled] = useState(true); // placeholder, no behavior wired
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
   const speedWrapperRef = useRef(null);
+  // 2026-05-03 Leon — Quality 改 popup（同 speed 模式）。UI-only：切换更新
+  // label，不实际切换视频源（real multi-quality switch 需 DB schema +
+  // backend，等费对齐 — 触发 MEMORY.md 高危规则）。
+  const [qualityPopupOpen, setQualityPopupOpen] = useState(false);
+  const qualityWrapperRef = useRef(null);
+  const [videoQuality, setVideoQuality] = useState('720p');
   const idleTimerRef = useRef(null);
 
   /* P2-1: Browser fullscreen ─────────────────────────────────────────────
@@ -165,6 +171,18 @@ export default function SparkMode({
     return () => document.removeEventListener('mousedown', handler);
   }, [speedPopupOpen]);
 
+  /* Quality popup 点击 outside 关闭（同 speed 模式） */
+  useEffect(() => {
+    if (!qualityPopupOpen) return;
+    const handler = (e) => {
+      if (qualityWrapperRef.current && !qualityWrapperRef.current.contains(e.target)) {
+        setQualityPopupOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [qualityPopupOpen]);
+
   /* 控件自动隐藏延时 — 单一 source of truth，所有绑 showControls 的元素
    * （控件 bar / prev-next / close 按钮）共享此值。Leon 2026-04-29 改 3000→2000。 */
   const IDLE_HIDE_MS = 2000;
@@ -195,6 +213,7 @@ export default function SparkMode({
   const [duration,     setDuration]     = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
   const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.75];
+  const QUALITIES = ['480p', '720p', '1080p'];
   const cyclePlaybackRate = useCallback(() => {
     setPlaybackRate((rate) => {
       const idx = PLAYBACK_RATES.indexOf(rate);
@@ -1875,15 +1894,58 @@ export default function SparkMode({
                   : <Play  size={18} weight="fill" className="text-white ml-0.5" />}
               </button>
 
-              {/* Quality (placeholder — Phase 2 wires DB video_qualities) */}
-              <button
-                disabled
-                className="px-3 h-9 rounded-full text-white/60 text-xs font-semibold cursor-not-allowed flex items-center gap-1.5"
-                title="HD (auto-selected; multi-quality 接 DB 后启用)"
-              >
-                <MonitorPlay size={14} weight="bold" />
-                HD
-              </button>
+              {/* Quality — 点击向上弹出选择器（同 Speed popup 样式）。
+               * UI-only：切换更新 label，real source switch 待 DB
+               * multi-quality schema 落地（费对齐后启用）。 */}
+              <div ref={qualityWrapperRef} className="relative">
+                <button
+                  onClick={() => setQualityPopupOpen(v => !v)}
+                  className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                  aria-label={`Video quality ${videoQuality}`}
+                  aria-expanded={qualityPopupOpen}
+                >
+                  <MonitorPlay size={14} weight="bold" />
+                  {videoQuality}
+                </button>
+                {qualityPopupOpen && (
+                  <div
+                    className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
+                    style={{
+                      bottom: 'calc(100% + 56px)',
+                      borderRadius: 20,
+                      padding: '8px',
+                      minWidth: 80,
+                    }}
+                  >
+                    {/* 高 → 低排列（与 Speed popup 一致：用户视觉自上而下扫描）*/}
+                    {[...QUALITIES].sort((a, b) => parseInt(b) - parseInt(a)).map((q) => {
+                      const active = q === videoQuality;
+                      return (
+                        <button
+                          key={q}
+                          onClick={() => {
+                            setVideoQuality(q);
+                            setQualityPopupOpen(false);
+                          }}
+                          className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors"
+                          style={{
+                            color: active ? 'white' : 'rgba(255,255,255,0.65)',
+                            background: active ? 'rgba(255,255,255,0.20)' : 'transparent',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)';
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!active) e.currentTarget.style.background = 'transparent';
+                          }}
+                        >
+                          {q}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               {/* Speed — 点击向上弹出胶囊形状选择器 */}
               <div ref={speedWrapperRef} className="relative">
