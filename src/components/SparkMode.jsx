@@ -1648,28 +1648,30 @@ export default function SparkMode({
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
               aria-label="Play"
             >
-              {/* T2 v2 (2026-05-01) — Leon 反馈两个 gap：
-               * (1) 极细亮边不够亮 → outer rim shadow white@10 → white@55 crisp
-               * (2) 缺"扭曲带"（亮边内侧的 meniscus 折射环）→ 加一层窄 radial
-               *     dark band 在 ~88-92% 半径处压暗背景，视觉模拟边缘折射变暗
-               * 4 层 background：
-               *   (a) 顶左光源 highlight（radial 偏 30%/25%）
-               *   (b) meniscus ring（窄 dark 环，~88-92% 半径）
-               *   (c) base glass tint（180° linear，顶亮底暗）
-               *   (d) specular border 165° 弧光 stroke
-               * 仍无真折射 — 真折射要 T3 canvas/WebGL。 */}
+              {/* T2 v3 (2026-05-03) — Leon 反馈："过度磨砂、通透度不足，光是
+               * 一大片而非合理折射反射"。修方向：
+               * (a) blur 24 → 8 — 让背景能透过，从"磨砂"变"薄玻璃"
+               * (b) saturate 1.8 → 1.5 — 收回过度饱和导致的失真
+               * (c) 主高光收紧（radial 28%/22%, 半径 25%），加次高光点（右下
+               *     72%/78%）模拟二次反射 — 不再"一大片光"
+               * (d) base tint 由 black@10→@22 → near-transparent (white@4 →
+               *     black@6)，让玻璃通透
+               * (e) meniscus ring + specular border + crisp rim 保留（边缘细
+               *     节是 Liquid Glass 主要识别点）
+               * 真曲面扭曲（背景被弯）仍是 T3 canvas 才能做。 */}
               <div
                 className="w-20 h-20 rounded-full flex items-center justify-center"
                 style={{
                   border: '1px solid transparent',
                   background: [
-                    'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 28%, transparent 50%) padding-box',
-                    'radial-gradient(circle at 50% 50%, transparent 0%, transparent 82%, rgba(0,0,0,0.22) 88%, rgba(0,0,0,0.32) 92%, rgba(0,0,0,0.12) 97%, transparent 100%) padding-box',
-                    'linear-gradient(180deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.22) 100%) padding-box',
+                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 12%, transparent 25%) padding-box',
+                    'radial-gradient(circle at 72% 78%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.05) 8%, transparent 18%) padding-box',
+                    'radial-gradient(circle at 50% 50%, transparent 0%, transparent 84%, rgba(0,0,0,0.20) 89%, rgba(0,0,0,0.28) 92%, rgba(0,0,0,0.10) 96%, transparent 100%) padding-box',
+                    'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.06) 100%) padding-box',
                     'linear-gradient(165deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.30) 25%, rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.45) 100%) border-box',
                   ].join(', '),
-                  backdropFilter: 'blur(24px) saturate(1.8) brightness(1.05) contrast(1.05)',
-                  WebkitBackdropFilter: 'blur(24px) saturate(1.8) brightness(1.05) contrast(1.05)',
+                  backdropFilter: 'blur(8px) saturate(1.5) brightness(1.04) contrast(1.04)',
+                  WebkitBackdropFilter: 'blur(8px) saturate(1.5) brightness(1.04) contrast(1.04)',
                   boxShadow: [
                     '0 8px 28px rgba(0, 0, 0, 0.35)',
                     '0 0 0 1px rgba(255, 255, 255, 0.55)',
