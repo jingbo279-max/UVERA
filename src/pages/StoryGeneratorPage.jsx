@@ -897,7 +897,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const inputFiles = [];
       for (let i = 0; i < readySegments.length; i++) {
         const fileName = `seg_${i}.mp4`;
-        const data = await fetchFile(readySegments[i].url);
+        const proxyUrl = `/api/proxy-asset?url=${encodeURIComponent(readySegments[i].url)}`;
+        const data = await fetchFile(proxyUrl);
         await ffmpeg.writeFile(fileName, data);
         inputFiles.push(fileName);
       }
@@ -947,6 +948,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } finally {
       setIsMergingSegments(false);
     }
+  };
+
+  const handleDownloadAll = () => {
+    const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
+    if (readySegments.length === 0) {
+      alert('没有可以下载的视频片段。');
+      return;
+    }
+    readySegments.forEach((seg, index) => {
+      const a = document.createElement('a');
+      a.href = seg.url;
+      a.download = `segment-${index + 1}.mp4`;
+      a.target = '_blank';
+      a.click();
+    });
+  };
+
+  const handleCreateNewClip = () => {
+    if (freeSegments.length > 0 && !confirm('确定要清除当前的片段并新建短片吗？')) return;
+    setFreeSegments([]);
+    setFreePrompt('');
+    setFreeAssets([]);
   };
 
   const handleFreeModeGenerate = async () => {
@@ -1942,15 +1965,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   >
                     {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> 生成中...</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? '续作下一段' : '生成片段'}</>}
                   </button>
-                  {freeSegments.length === 0 && (
-                    <button
-                      onClick={handleFreeModeGenerate}
-                      disabled={!freePrompt && freeAssets.length === 0}
-                      className="bg-label text-background px-6 py-2.5 rounded-full font-medium hover:opacity-90 disabled:opacity-50 transition"
-                    >
-                      单段直出
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
@@ -1962,16 +1976,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> 片段时间线 ({freeSegments.length} 段)</h3>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button onClick={() => { loadLibraryVideos(); setShowLibraryPicker(true); }} className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5">
                     <ListPlus size={16} /> 从视频库添加
+                  </button>
+                  <button
+                    onClick={handleDownloadAll}
+                    className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5"
+                  >
+                    <DownloadSimple size={16} /> 下载所有视频
                   </button>
                   <button
                     onClick={handleMergeSegments}
                     disabled={isMergingSegments || freeSegments.filter(s => s.status === 'ready').length < 2}
                     className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 transition flex items-center gap-1.5"
                   >
-                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> 合并中 {mergeProgress}%</> : <><MagicWand size={16} /> 合并为完整视频</>}
+                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> 合并中 {mergeProgress}%</> : <><MagicWand size={16} /> 合成视频</>}
                   </button>
                 </div>
               </div>
