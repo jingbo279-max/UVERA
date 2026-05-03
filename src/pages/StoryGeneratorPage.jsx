@@ -1493,7 +1493,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate text-center">
                       @{asset.name}
                     </div>
-                    <button onClick={() => setFreeAssets(prev => prev.filter(a => a.id !== asset.id))} className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button onClick={(e) => { e.stopPropagation(); setFreeAssets(prev => prev.filter(a => a.id !== asset.id)); }} className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
                       <X size={12} weight="bold" />
                     </button>
                   </div>
@@ -1618,9 +1618,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <p className="text-[11px] text-label-tertiary mb-2">参考图片 (可选，生成会基于此图风格)</p>
                     <div className="flex items-center gap-3">
                       {generateAssetRefUrl ? (
-                        <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-background-tertiary shrink-0">
-                          <img src={generateAssetRefUrl} className="w-full h-full object-cover" />
-                          <button onClick={() => setGenerateAssetRefUrl('')} className="absolute top-0.5 right-0.5 bg-black/50 p-0.5 rounded-full text-white"><X size={10} /></button>
+                        <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-background-tertiary shrink-0 cursor-pointer group" onClick={() => { setLightboxUrl(generateAssetRefUrl); setLightboxIsVideo(false); }}>
+                          <img src={generateAssetRefUrl} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                          <button onClick={(e) => { e.stopPropagation(); setGenerateAssetRefUrl(''); }} className="absolute top-0.5 right-0.5 bg-black/50 p-0.5 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={10} /></button>
                         </div>
                       ) : (
                         <div className="relative w-20 h-20 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white cursor-pointer hover:border-purple-300 transition shrink-0">
