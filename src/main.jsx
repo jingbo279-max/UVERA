@@ -36,6 +36,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/discover/s/:id" element={<IndexPage />} />
           <Route path="/library" element={<IndexPage />} />
           <Route path="/studio" element={<IndexPage />} />
+          <Route path="/subscription" element={<IndexPage />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           {/* Dev-only Hero AR 视觉实测页 — 决策确定后删除 */}

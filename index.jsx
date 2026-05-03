@@ -154,7 +154,7 @@ function IndexPage() {
   useEffect(() => {
     const parts = location.pathname.split('/').filter(Boolean);
     const next = parts[0];
-    if (['discover', 'create', 'create-story', 'library', 'studio'].includes(next)) {
+    if (['discover', 'create', 'create-story', 'library', 'studio', 'subscription'].includes(next)) {
       setActiveSection(prev => (prev === next ? prev : next));
     }
     /* URL → discover 形态同步：
@@ -175,6 +175,24 @@ function IndexPage() {
       }
     }
   }, [location.pathname]);
+
+  /* activeSection ↔ /subscription URL 双向同步（2026-05-03）
+   * 修：Subscription 页强刷时 URL 仍是 /discover/browse，刷新后回 discover。
+   * 仅同步 subscription 一项（Session 3 scope 决策 A）；profile / settings /
+   * wallet 等其他 internal section 仍是 known issue，下次再做系统性方案 B。
+   *
+   * 双向同步避免散点修每个 setActiveSection('subscription') 调用点。Effect
+   * 内 guard：path === target 时 noop，无循环风险。 */
+  useEffect(() => {
+    const onSubscription = activeSection === 'subscription';
+    const urlOnSubscription = location.pathname === '/subscription';
+    if (onSubscription && !urlOnSubscription) {
+      navigate('/subscription');
+    } else if (!onSubscription && urlOnSubscription) {
+      const map = { discover: '/discover', library: '/library', create: '/create' };
+      navigate(map[activeSection] || '/discover');
+    }
+  }, [activeSection, location.pathname, navigate]);
 
   /* ── Load persistent user interactions eagerly ── */
   useEffect(() => {
