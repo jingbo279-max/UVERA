@@ -3,6 +3,7 @@ export const STYLES = [
   {
     id: 'ink-wash',
     name: '水墨山水 · Ink Wash',
+    icon: '🖌️',
     category: '动画经典',
     color: 'from-slate-500/20 to-gray-400/20',
     border: 'border-slate-500/30',
@@ -15,6 +16,7 @@ export const STYLES = [
   {
     id: 'dunhuang-mural',
     name: '敦煌壁画 · Dunhuang Mural',
+    icon: '🏛️',
     category: '动画经典',
     color: 'from-amber-600/20 to-yellow-500/20',
     border: 'border-amber-600/30',
@@ -27,6 +29,7 @@ export const STYLES = [
   {
     id: 'ukiyo-e',
     name: '浮世绘 · Ukiyo-e',
+    icon: '🌊',
     category: '动画经典',
     color: 'from-blue-600/20 to-indigo-500/20',
     border: 'border-blue-600/30',
@@ -39,6 +42,7 @@ export const STYLES = [
   {
     id: 'ghibli',
     name: '吉卜力手绘 · Studio Ghibli',
+    icon: '🌿',
     category: '动画经典',
     color: 'from-green-500/20 to-emerald-400/20',
     border: 'border-green-500/30',
@@ -51,6 +55,7 @@ export const STYLES = [
   {
     id: 'pixar-disney',
     name: '皮克斯/迪士尼 3D · Pixar 3D',
+    icon: '✨',
     category: '动画经典',
     color: 'from-blue-400/20 to-sky-400/20',
     border: 'border-blue-400/30',
@@ -63,6 +68,7 @@ export const STYLES = [
   {
     id: 'arcane',
     name: '双城之战 · Arcane',
+    icon: '⚡',
     category: '动画经典',
     color: 'from-fuchsia-600/20 to-purple-600/20',
     border: 'border-fuchsia-600/30',
@@ -75,6 +81,7 @@ export const STYLES = [
   {
     id: 'spider-verse',
     name: '平行宇宙漫画 · Spider-Verse',
+    icon: '🕸️',
     category: '动画经典',
     color: 'from-rose-500/20 to-pink-500/20',
     border: 'border-rose-500/30',
@@ -87,6 +94,7 @@ export const STYLES = [
   {
     id: 'claymation',
     name: '定格黏土 · Claymation',
+    icon: '🧸',
     category: '动画经典',
     color: 'from-orange-500/20 to-yellow-600/20',
     border: 'border-orange-500/30',
@@ -99,6 +107,7 @@ export const STYLES = [
   {
     id: 'cyberpunk-80s',
     name: '80年代赛博朋克 · 80s Cyberpunk',
+    icon: '🏙️',
     category: '动画经典',
     color: 'from-red-600/20 to-orange-500/20',
     border: 'border-red-600/30',
@@ -111,6 +120,7 @@ export const STYLES = [
   {
     id: 'belleville',
     name: '佳丽村三姐妹 · Belleville',
+    icon: '🎭',
     category: '动画经典',
     color: 'from-stone-500/20 to-yellow-600/20',
     border: 'border-stone-500/30',
@@ -123,6 +133,7 @@ export const STYLES = [
   {
     id: 'origami',
     name: '折纸定格 · Origami',
+    icon: '📄',
     category: '动画经典',
     color: 'from-orange-300/20 to-stone-400/20',
     border: 'border-orange-300/30',
@@ -135,6 +146,7 @@ export const STYLES = [
   {
     id: 'klaus-3d',
     name: '克劳斯风格化 3D · Klaus',
+    icon: '🎄',
     category: '动画经典',
     color: 'from-sky-500/20 to-blue-400/20',
     border: 'border-sky-500/30',
@@ -147,6 +159,7 @@ export const STYLES = [
   {
     id: 'wes-anderson',
     name: '韦斯·安德森 · Wes Anderson',
+    icon: '🎀',
     category: '动画经典',
     color: 'from-pink-300/20 to-yellow-300/20',
     border: 'border-pink-300/30',
@@ -159,6 +172,7 @@ export const STYLES = [
   {
     id: 'laika-dark',
     name: '莱卡黑暗奇幻 · Laika Dark',
+    icon: '👻',
     category: '动画经典',
     color: 'from-indigo-800/20 to-purple-900/20',
     border: 'border-indigo-800/30',
@@ -171,6 +185,7 @@ export const STYLES = [
   {
     id: 'european-illustration',
     name: '欧洲插画绘本 · Euro Illustration',
+    icon: '📖',
     category: '动画经典',
     color: 'from-teal-600/20 to-cyan-500/20',
     border: 'border-teal-600/30',
@@ -183,6 +198,7 @@ export const STYLES = [
   {
     id: 'lego',
     name: '乐高积木风 · Lego',
+    icon: '🧱',
     category: '动画经典',
     color: 'from-yellow-400/20 to-red-500/20',
     border: 'border-yellow-400/30',
@@ -195,6 +211,7 @@ export const STYLES = [
   {
     id: 'illumination',
     name: '照明娱乐风 · Illumination',
+    icon: '💡',
     category: '动画经典',
     color: 'from-yellow-300/20 to-blue-400/20',
     border: 'border-yellow-300/30',
@@ -207,6 +224,7 @@ export const STYLES = [
   {
     id: 'waking-life',
     name: '半梦半醒人生 · Waking Life',
+    icon: '💭',
     category: '动画经典',
     color: 'from-purple-300/20 to-indigo-400/20',
     border: 'border-purple-300/30',
@@ -219,6 +237,7 @@ export const STYLES = [
   {
     id: 'scanner-darkly',
     name: '黑暗扫描风 · A Scanner Darkly',
+    icon: '🔍',
     category: '动画经典',
     color: 'from-zinc-700/20 to-stone-800/20',
     border: 'border-zinc-700/30',
@@ -233,6 +252,7 @@ export const STYLES = [
   {
     id: 'cinematic-photorealistic',
     name: '写实电影感 · Photorealistic',
+    icon: '🎬',
     category: '现代视觉与实验',
     color: 'from-stone-500/20 to-zinc-600/20',
     border: 'border-stone-500/30',
@@ -245,6 +265,7 @@ export const STYLES = [
   {
     id: 'colored-claymation',
     name: '彩粘土风 · Colored Clay',
+    icon: '🎨',
     category: '现代视觉与实验',
     color: 'from-pink-400/20 to-rose-500/20',
     border: 'border-pink-400/30',
@@ -257,6 +278,7 @@ export const STYLES = [
   {
     id: 'low-poly',
     name: '低多边形 · Low Poly',
+    icon: '💎',
     category: '现代视觉与实验',
     color: 'from-cyan-400/20 to-blue-500/20',
     border: 'border-cyan-400/30',
@@ -269,6 +291,7 @@ export const STYLES = [
   {
     id: 'blown-glass',
     name: '玻璃吹制艺术 · Blown Glass',
+    icon: '🔮',
     category: '现代视觉与实验',
     color: 'from-sky-300/20 to-teal-300/20',
     border: 'border-sky-300/30',
@@ -281,6 +304,7 @@ export const STYLES = [
   {
     id: 'neon-wireframe',
     name: '发光霓虹线框 · Neon Wireframe',
+    icon: '💠',
     category: '现代视觉与实验',
     color: 'from-cyan-400/20 to-fuchsia-500/20',
     border: 'border-cyan-400/30',
@@ -293,6 +317,7 @@ export const STYLES = [
   {
     id: 'crochet',
     name: '手工毛线编织 · Crochet',
+    icon: '🧶',
     category: '现代视觉与实验',
     color: 'from-rose-400/20 to-orange-400/20',
     border: 'border-rose-400/30',
@@ -305,6 +330,7 @@ export const STYLES = [
   {
     id: 'ceramic-art',
     name: '手工陶瓷艺术 · Ceramic Art',
+    icon: '🏺',
     category: '现代视觉与实验',
     color: 'from-emerald-600/20 to-stone-500/20',
     border: 'border-emerald-600/30',
@@ -317,6 +343,7 @@ export const STYLES = [
   {
     id: 'steampunk',
     name: '蒸汽朋克机械 · Steampunk',
+    icon: '⚙️',
     category: '现代视觉与实验',
     color: 'from-yellow-700/20 to-orange-800/20',
     border: 'border-yellow-700/30',
@@ -329,6 +356,7 @@ export const STYLES = [
   {
     id: 'voxel-pixel',
     name: '像素艺术 3D · Voxel Pixel',
+    icon: '🕹️',
     category: '现代视觉与实验',
     color: 'from-lime-400/20 to-green-500/20',
     border: 'border-lime-400/30',
@@ -341,6 +369,7 @@ export const STYLES = [
   {
     id: 'classic-comic',
     name: '经典美漫 · Classic Comic',
+    icon: '💥',
     category: '现代视觉与实验',
     color: 'from-red-600/20 to-blue-600/20',
     border: 'border-red-600/30',
@@ -353,6 +382,7 @@ export const STYLES = [
   {
     id: 'cel-animation',
     name: '赛璐珞手绘 · Cel Animation',
+    icon: '🎞️',
     category: '现代视觉与实验',
     color: 'from-pink-400/20 to-rose-400/20',
     border: 'border-pink-400/30',
@@ -365,6 +395,7 @@ export const STYLES = [
   {
     id: 'shadow-puppetry',
     name: '皮影戏质感 · Shadow Puppetry',
+    icon: '🏮',
     category: '现代视觉与实验',
     color: 'from-amber-600/20 to-orange-700/20',
     border: 'border-amber-600/30',
@@ -377,6 +408,7 @@ export const STYLES = [
   {
     id: 'miniature',
     name: '超写实微缩模型 · Miniature',
+    icon: '🔬',
     category: '现代视觉与实验',
     color: 'from-teal-500/20 to-emerald-600/20',
     border: 'border-teal-500/30',
@@ -389,6 +421,7 @@ export const STYLES = [
   {
     id: 'toon-shaded',
     name: '卡通渲染 · Toon-Shaded',
+    icon: '🖍️',
     category: '现代视觉与实验',
     color: 'from-orange-500/20 to-red-600/20',
     border: 'border-orange-500/30',
@@ -403,6 +436,7 @@ export const STYLES = [
   {
     id: 'gongbi',
     name: '工笔花鸟 · Gongbi',
+    icon: '🖼️',
     category: '传统工艺美术',
     color: 'from-green-600/20 to-emerald-700/20',
     border: 'border-green-600/30',
@@ -415,6 +449,7 @@ export const STYLES = [
   {
     id: 'blue-white-porcelain',
     name: '青花瓷艺 · Blue & White',
+    icon: '🫖',
     category: '传统工艺美术',
     color: 'from-blue-600/20 to-sky-500/20',
     border: 'border-blue-600/30',
@@ -427,6 +462,7 @@ export const STYLES = [
   {
     id: 'woodblock-prints',
     name: '木版年画 · Woodblock',
+    icon: '🧧',
     category: '传统工艺美术',
     color: 'from-red-600/20 to-orange-500/20',
     border: 'border-red-600/30',
@@ -439,6 +475,7 @@ export const STYLES = [
   {
     id: 'paper-cutting',
     name: '中国剪纸 · Paper-Cutting',
+    icon: '✂️',
     category: '传统工艺美术',
     color: 'from-red-600/20 to-rose-700/20',
     border: 'border-red-600/30',
@@ -451,6 +488,7 @@ export const STYLES = [
   {
     id: 'suzhou-embroidery',
     name: '苏式刺绣 · Embroidery',
+    icon: '🪡',
     category: '传统工艺美术',
     color: 'from-pink-400/20 to-fuchsia-500/20',
     border: 'border-pink-400/30',
@@ -463,6 +501,7 @@ export const STYLES = [
   {
     id: 'wood-carving',
     name: '古典木雕 · Wood Carving',
+    icon: '🪵',
     category: '传统工艺美术',
     color: 'from-amber-700/20 to-yellow-800/20',
     border: 'border-amber-700/30',
@@ -477,6 +516,7 @@ export const STYLES = [
   {
     id: 'retrowave',
     name: '霓虹波 · Retrowave',
+    icon: '🌆',
     category: '游戏前卫与艺术',
     color: 'from-fuchsia-600/20 to-purple-800/20',
     border: 'border-fuchsia-600/30',
@@ -489,6 +529,7 @@ export const STYLES = [
   {
     id: 'felted-puppet',
     name: '毛绒布偶 · Felted Puppet',
+    icon: '🧵',
     category: '游戏前卫与艺术',
     color: 'from-orange-300/20 to-rose-300/20',
     border: 'border-orange-300/30',
@@ -501,6 +542,7 @@ export const STYLES = [
   {
     id: 'picture-book',
     name: '绘本插画 · Picture Book',
+    icon: '📚',
     category: '游戏前卫与艺术',
     color: 'from-sky-300/20 to-indigo-300/20',
     border: 'border-sky-300/30',
@@ -513,6 +555,7 @@ export const STYLES = [
   {
     id: 'abstract',
     name: '艺术抽象 · Abstract',
+    icon: '🎆',
     category: '游戏前卫与艺术',
     color: 'from-pink-500/20 to-yellow-500/20',
     border: 'border-pink-500/30',
@@ -525,6 +568,7 @@ export const STYLES = [
   {
     id: 'psx-retro',
     name: 'PS1复古低模 · PSX Retro',
+    icon: '🎮',
     category: '游戏前卫与艺术',
     color: 'from-gray-500/20 to-zinc-600/20',
     border: 'border-gray-500/30',
@@ -537,6 +581,7 @@ export const STYLES = [
   {
     id: 'y2k-jelly',
     name: 'Y2K果冻色 · Y2K Jelly',
+    icon: '🫧',
     category: '游戏前卫与艺术',
     color: 'from-fuchsia-400/20 to-pink-400/20',
     border: 'border-fuchsia-400/30',
@@ -549,6 +594,7 @@ export const STYLES = [
   {
     id: 'hd-2d',
     name: 'HD-2D像素 · HD-2D',
+    icon: '🗺️',
     category: '游戏前卫与艺术',
     color: 'from-teal-600/20 to-emerald-700/20',
     border: 'border-teal-600/30',
@@ -561,6 +607,7 @@ export const STYLES = [
   {
     id: 'souls-dark',
     name: '暗黑幻想 · Dark Fantasy',
+    icon: '⚔️',
     category: '游戏前卫与艺术',
     color: 'from-slate-800/20 to-zinc-900/20',
     border: 'border-slate-800/30',
@@ -573,6 +620,7 @@ export const STYLES = [
   {
     id: 'liquid-metal',
     name: '液态金属风 · Liquid Metal',
+    icon: '🪞',
     category: '游戏前卫与艺术',
     color: 'from-blue-200/20 to-indigo-300/20',
     border: 'border-blue-200/30',
@@ -589,6 +637,7 @@ STYLES.push(
   {
     id: 'gritty-industrial',
     name: '硬核写实 · Industrial Realism',
+    icon: '🏗️',
     category: '游戏前卫与艺术',
     color: 'from-stone-600/20 to-zinc-700/20',
     border: 'border-stone-600/30',
@@ -601,6 +650,7 @@ STYLES.push(
   {
     id: 'painterly-npr',
     name: '唯美手绘 NPR · Painterly NPR',
+    icon: '🌸',
     category: '游戏前卫与艺术',
     color: 'from-rose-200/20 to-teal-200/20',
     border: 'border-rose-200/30',
@@ -613,6 +663,7 @@ STYLES.push(
   {
     id: 'modern-lowpoly',
     name: '极简几何 · Modern Lowpoly',
+    icon: '🧊',
     category: '游戏前卫与艺术',
     color: 'from-sky-200/20 to-indigo-100/20',
     border: 'border-sky-200/30',
@@ -625,6 +676,7 @@ STYLES.push(
   {
     id: 'vhs-horror',
     name: '录像带恐怖 · VHS Horror',
+    icon: '📼',
     category: '游戏前卫与艺术',
     color: 'from-gray-700/20 to-stone-800/20',
     border: 'border-gray-700/30',

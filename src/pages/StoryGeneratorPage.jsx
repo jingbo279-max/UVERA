@@ -212,6 +212,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [showGenerateAssetPanel, setShowGenerateAssetPanel] = useState(false);
   const [generateAssetPrompt, setGenerateAssetPrompt] = useState('');
   const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
+  const [generateAssetStyle, setGenerateAssetStyle] = useState('');
   const [savedSegments, setSavedSegments] = useState([]);
   const [savedSegmentsPage, setSavedSegmentsPage] = useState(0);
   const [hasMoreSavedSegments, setHasMoreSavedSegments] = useState(true);
@@ -660,7 +661,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
     setIsGeneratingAsset(true);
     try {
-      const result = await generateConceptDesign({ prompt: generateAssetPrompt });
+      // Build prompt with optional style
+      let fullPrompt = generateAssetPrompt;
+      const styleObj = generateAssetStyle ? STYLES.find(s => s.id === generateAssetStyle) : null;
+      if (styleObj?.prompt) {
+        fullPrompt = `[Style: ${styleObj.prompt}] ${fullPrompt}`;
+      }
+      const result = await generateConceptDesign({ prompt: fullPrompt });
       const imageUrl = result.image_urls?.[0];
       if (!imageUrl) throw new Error('图片生成失败');
       const assetId = generateAssetId(imageUrl);
@@ -1567,6 +1574,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> 生成中</> : <><MagicWand size={14} /> 生成</>}
                     </button>
                   </div>
+
+                  {/* Style Picker */}
+                  <div className="mt-3">
+                    <p className="text-[11px] text-label-tertiary mb-2">选择风格 (可选)</p>
+                    <div className="flex gap-2 overflow-x-auto pb-1.5 -mx-1 px-1">
+                      <button
+                        onClick={() => setGenerateAssetStyle('')}
+                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${!generateAssetStyle ? 'border-purple-400 bg-purple-100 text-purple-700' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
+                      >
+                        无风格
+                      </button>
+                      {STYLES.map(s => (
+                        <button
+                          key={s.id}
+                          onClick={() => setGenerateAssetStyle(s.id === generateAssetStyle ? '' : s.id)}
+                          title={s.name}
+                          className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${generateAssetStyle === s.id ? 'border-purple-400 bg-purple-100 text-purple-700' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
+                        >
+                          {s.icon || '🎨'} {s.name.split(' · ')[0]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <p className="text-[10px] text-label-quaternary mt-2">使用 Gemini 生成图片，自动保存到素材库并添加为参考素材。</p>
                 </div>
               )}
