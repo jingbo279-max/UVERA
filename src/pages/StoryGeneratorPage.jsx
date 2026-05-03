@@ -210,6 +210,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [historyAssets, setHistoryAssets] = useState([]); // previously used assets kept as shortcuts
   const ffmpegRef = useRef(null);
   const ffmpegLoadedRef = useRef(false);
+
+  // Generate a stable unique ID from a URL (short hash)
+  const generateAssetId = (url) => {
+    let hash = 0;
+    for (let i = 0; i < url.length; i++) {
+      const char = url.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    return 'asset_' + Math.abs(hash).toString(36);
+  };
   
   const textareaRef = useRef(null);
   const [credits, setCredits] = useState(0);
@@ -662,7 +673,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
     setCredits(res.newCredits);
     const segId = Date.now();
-    const newSeg = { id: segId, prompt: freePrompt, duration: freeDuration, status: 'generating', url: null };
+    const newSeg = { id: segId, prompt: freePrompt, duration: freeDuration, status: 'generating', url: null, assets: [...freeAssets] };
     setFreeSegments(prev => [...prev, newSeg]);
     
     try {
@@ -1391,9 +1402,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         for (const file of files) {
                           const url = await uploadToSecureOSS(file);
                           const isVideo = file.type.startsWith('video/');
-                          const tempId = Date.now() + Math.random();
+                          const assetId = generateAssetId(url);
                           newAssets.push({
-                            id: tempId,
+                            id: assetId,
                             url,
                             isVideo,
                             name: '识别中...'
@@ -1650,9 +1661,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {/* Segment Cards */}
               <div className="flex gap-4 overflow-x-auto pb-2">
                 {freeSegments.map((seg, idx) => (
-                  <div key={seg.id} className="relative shrink-0 w-48 rounded-xl border border-background-tertiary overflow-hidden bg-background group">
+                  <div 
+                    key={seg.id} 
+                    className="relative shrink-0 w-48 rounded-xl border border-background-tertiary overflow-hidden bg-background group cursor-pointer hover:border-accent/50 transition-colors"
+                    onClick={() => {
+                      if (seg.status === 'ready' && seg.assets) {
+                        setFreePrompt(seg.prompt || '');
+                        setFreeAssets(seg.assets.map(a => ({ ...a })));
+                      }
+                    }}
+                  >
                     {seg.status === 'ready' && seg.url ? (
-                      <video src={seg.url} className="w-full aspect-video object-cover bg-black" controls />
+                      <video src={seg.url} className="w-full aspect-video object-cover bg-black" controls onClick={e => e.stopPropagation()} />
                     ) : (
                       <div className="w-full aspect-video bg-background-secondary flex items-center justify-center">
                         <CircleNotch size={24} className="animate-spin text-accent" />
@@ -1660,9 +1680,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     )}
                     <div className="p-2">
                       <p className="text-[11px] text-label-secondary truncate">#{idx + 1} {seg.prompt || '片段'}</p>
-                      <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? '生成中...' : '就绪'}</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? '生成中...' : '就绪'}</p>
+                        {seg.status === 'ready' && seg.assets?.length > 0 && (
+                          <span className="text-[9px] text-accent">素材×{seg.assets.length}</span>
+                        )}
+                      </div>
                     </div>
-                    <button onClick={() => handleRemoveSegment(seg.id)} className="absolute top-1 right-1 bg-black/50 p-1 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={12} /></button>
+                    <button onClick={(e) => { e.stopPropagation(); handleRemoveSegment(seg.id); }} className="absolute top-1 right-1 bg-black/50 p-1 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={12} /></button>
                     {idx < freeSegments.length - 1 && <div className="absolute top-1/2 -right-3 transform -translate-y-1/2 text-label-quaternary z-10"><ArrowRight size={14} /></div>}
                   </div>
                 ))}
