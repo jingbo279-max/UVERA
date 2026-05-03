@@ -1486,15 +1486,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <button 
                         key={asset.id} 
                         onClick={() => {
-                          // Replace the @ with @asset.name
+                          // Replace the @ with @asset.name(description)
+                          const insertText = asset.name + '(' + asset.name + ')';
                           setFreePrompt(prev => {
                             const cursor = textareaRef.current?.selectionStart || prev.length;
                             const textBefore = prev.slice(0, cursor);
                             const textAfter = prev.slice(cursor);
                             if (textBefore.endsWith('@')) {
-                              return textBefore + asset.name + ' ' + textAfter;
+                              return textBefore + insertText + ' ' + textAfter;
                             }
-                            return prev + asset.name + ' ';
+                            return prev + insertText + ' ';
                           });
                           setShowAssetPicker(false);
                           setTimeout(() => textareaRef.current?.focus(), 0);
