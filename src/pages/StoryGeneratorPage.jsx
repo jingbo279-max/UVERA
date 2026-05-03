@@ -2125,7 +2125,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             {step === 1 && "Step 2/4: 描绘你的故事 (Story Idea)"}
             {step === 2 && "Step 3/4: 确定视觉风格 (Visual Style)"}
             {step === 3 && "Step 4/4: 确认剧本分镜 (Review Script)"}
-            {step === 4 && "NeoAI 渲染总控 (Render Station)"}
+            {step === 4 && "渲染总控 (Render Station)"}
           </h1>
           <div className="flex gap-2">
             {[0,1,2,3,4].map(s => (
@@ -2269,7 +2269,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {step === 1 && (
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
             <h2 className="text-2xl font-bold text-label mb-2">一句话 · 创宇宙</h2>
-            <p className="text-sm text-label-secondary mb-8">NeoAI 需要您的基础概念来召唤我们的编剧大模型。</p>
+            <p className="text-sm text-label-secondary mb-8">我们需要您的基础概念来召唤编剧大模型。</p>
             
             <div className="space-y-6">
               <div>
@@ -2403,7 +2403,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <Sparkle size={48} className="text-accent animate-spin-slow relative z-10" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-medium text-label mb-2">NeoAI 编剧模型正在生成剧本...</h3>
+                  <h3 className="text-lg font-medium text-label mb-2">编剧模型正在生成剧本...</h3>
                   <p className="text-sm text-label-secondary">正在将您的一句话扩展为专业分镜、镜头运动和合成提示词。</p>
                 </div>
               </div>
@@ -2464,7 +2464,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {step === 4 && (
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
             <h2 className="text-2xl font-bold text-label mb-2">影片渲染站</h2>
-            <p className="text-sm text-label-secondary mb-10">Neo-Video 2.0 引擎正在接管任务，请耐心等待。</p>
+            <p className="text-sm text-label-secondary mb-10">视频引擎正在接管任务，请耐心等待。</p>
 
             <div className="space-y-8 max-w-md mx-auto">
               
