@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, generateRandomIdeas } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -207,6 +207,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isLoadingLibrary, setIsLoadingLibrary] = useState(false);
   const [isMergingSegments, setIsMergingSegments] = useState(false);
   const [mergeProgress, setMergeProgress] = useState(0);
+  const [historyAssets, setHistoryAssets] = useState([]); // previously used assets kept as shortcuts
   const ffmpegRef = useRef(null);
   const ffmpegLoadedRef = useRef(false);
   
@@ -712,6 +713,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const permanentUrl = await uploadUrlToCloudflareStream(outVideoUrl);
       
       setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, status: 'ready' } : s));
+      // Save current assets to history before clearing
+      setHistoryAssets(prev => {
+        const existingUrls = new Set(prev.map(a => a.url));
+        const newHistory = freeAssets.filter(a => !existingUrls.has(a.url));
+        return [...prev, ...newHistory];
+      });
       setFreePrompt('');
       setFreeAssets([]);
     } catch (err) {
@@ -1384,14 +1391,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         for (const file of files) {
                           const url = await uploadToSecureOSS(file);
                           const isVideo = file.type.startsWith('video/');
+                          const tempId = Date.now() + Math.random();
                           newAssets.push({
-                            id: Date.now() + Math.random(),
+                            id: tempId,
                             url,
                             isVideo,
-                            name: `${isVideo ? '视频' : '图片'}${freeAssets.length + newAssets.length + 1}`
+                            name: '识别中...'
                           });
                         }
                         setFreeAssets(prev => [...prev, ...newAssets]);
+                        // Async AI description for each new asset (non-blocking)
+                        for (const asset of newAssets) {
+                          if (!asset.isVideo) {
+                            describeAsset(asset.url).then(desc => {
+                              setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: desc } : a));
+                            });
+                          } else {
+                            setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: '视频素材' } : a));
+                          }
+                        }
                       } catch(err) {
                         alert('上传失败: ' + err.message);
                       } finally {
@@ -1402,6 +1420,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </div>
                 )}
               </div>
+
+              {/* History Asset Shortcuts */}
+              {historyAssets.length > 0 && (
+                <div className="w-full">
+                  <p className="text-[11px] text-label-tertiary mb-2">历史素材 (点击快速添加)</p>
+                  <div className="flex flex-wrap gap-2">
+                    {historyAssets.map(asset => {
+                      const alreadyAdded = freeAssets.some(a => a.url === asset.url);
+                      return (
+                        <button
+                          key={asset.id}
+                          onClick={() => {
+                            if (!alreadyAdded && freeAssets.length < 12) {
+                              setFreeAssets(prev => [...prev, { ...asset, id: Date.now() + Math.random() }]);
+                            }
+                          }}
+                          disabled={alreadyAdded || freeAssets.length >= 12}
+                          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-all ${alreadyAdded ? 'border-accent/30 bg-accent/5 text-accent opacity-60' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-accent/40 hover:bg-accent/5 hover:text-accent'}`}
+                        >
+                          <div className="w-5 h-5 rounded overflow-hidden shrink-0 bg-black">
+                            {asset.isVideo ? <video src={asset.url} className="w-full h-full object-cover" /> : <img src={asset.url} className="w-full h-full object-cover" />}
+                          </div>
+                          <span className="max-w-[80px] truncate">{asset.name}</span>
+                          {alreadyAdded ? <CheckCircle size={12} weight="fill" /> : <Plus size={12} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               
               {/* Textarea with Mention */}
               <div className="relative w-full">

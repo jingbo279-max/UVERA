@@ -142,6 +142,24 @@ export const uploadToSecureOSS = async (file) => {
 };
 
 /**
+ * Get a short AI-generated description of an image (≤10 chars).
+ * Falls back gracefully if the API fails.
+ */
+export const describeAsset = async (imageUrl) => {
+  try {
+    const res = await fetch('/api/describe-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageUrl })
+    });
+    const data = await res.json();
+    return data.description || '素材';
+  } catch {
+    return '素材';
+  }
+};
+
+/**
  * Hit the Edge Function `userauth` to register the new character.
  */
 export const saveCharacterToDB = async (payload) => {
