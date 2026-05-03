@@ -213,6 +213,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [generateAssetPrompt, setGenerateAssetPrompt] = useState('');
   const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
   const [generateAssetStyle, setGenerateAssetStyle] = useState('');
+  const [generateAssetRefUrl, setGenerateAssetRefUrl] = useState('');
+  const [lightboxUrl, setLightboxUrl] = useState(null); // asset lightbox preview
+  const [lightboxIsVideo, setLightboxIsVideo] = useState(false);
   const [savedSegments, setSavedSegments] = useState([]);
   const [savedSegmentsPage, setSavedSegmentsPage] = useState(0);
   const [hasMoreSavedSegments, setHasMoreSavedSegments] = useState(true);
@@ -667,7 +670,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (styleObj?.prompt) {
         fullPrompt = `[Style: ${styleObj.prompt}] ${fullPrompt}`;
       }
-      const result = await generateConceptDesign({ prompt: fullPrompt });
+      const result = await generateConceptDesign({ prompt: fullPrompt, sourceImageUrl: generateAssetRefUrl || null });
       const imageUrl = result.image_urls?.[0];
       if (!imageUrl) throw new Error('图片生成失败');
       const assetId = generateAssetId(imageUrl);
@@ -678,6 +681,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
       });
       setGenerateAssetPrompt('');
+      setGenerateAssetRefUrl('');
       setShowGenerateAssetPanel(false);
     } catch (err) {
       alert('生成失败: ' + err.message);
@@ -1461,6 +1465,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {generationMode === 'free' && step !== 4 && (
           <>
+          {/* Asset Lightbox */}
+          {lightboxUrl && (
+            <div className="fixed inset-0 bg-black/80 z-[9999] flex items-center justify-center p-4 animate-fade-in" onClick={() => { setLightboxUrl(null); setLightboxIsVideo(false); }}>
+              <button className="absolute top-4 right-4 text-white/80 hover:text-white bg-white/10 rounded-full p-2 backdrop-blur-sm z-10" onClick={() => { setLightboxUrl(null); setLightboxIsVideo(false); }}><X size={24} /></button>
+              {lightboxIsVideo ? (
+                <video src={lightboxUrl} controls autoPlay className="max-w-full max-h-[85vh] rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
+              ) : (
+                <img src={lightboxUrl} className="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain" onClick={e => e.stopPropagation()} />
+              )}
+            </div>
+          )}
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
             <h2 className="text-2xl font-bold text-label mb-2">自由模式</h2>
             <p className="text-sm text-label-secondary mb-6">直接输入提示词并上传参考，跳过剧本生成，使用 Seedance 2.0 模型直接生成视频。</p>
@@ -1469,7 +1484,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {/* Asset List */}
               <div className="flex flex-wrap gap-4 w-full">
                 {freeAssets.map(asset => (
-                  <div key={asset.id} className="relative aspect-[3/4] w-24 shrink-0 border border-background-tertiary rounded-xl overflow-hidden bg-background-secondary group">
+                  <div key={asset.id} className="relative aspect-[3/4] w-24 shrink-0 border border-background-tertiary rounded-xl overflow-hidden bg-background-secondary group cursor-pointer" onClick={() => { setLightboxUrl(asset.url); setLightboxIsVideo(asset.isVideo); }}>
                     {asset.isVideo ? (
                       <video src={asset.url} className="w-full h-full object-cover" />
                     ) : (
@@ -1598,6 +1613,47 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </div>
                   </div>
 
+                  {/* Reference Image */}
+                  <div className="mt-3">
+                    <p className="text-[11px] text-label-tertiary mb-2">参考图片 (可选，生成会基于此图风格)</p>
+                    <div className="flex items-center gap-3">
+                      {generateAssetRefUrl ? (
+                        <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-background-tertiary shrink-0">
+                          <img src={generateAssetRefUrl} className="w-full h-full object-cover" />
+                          <button onClick={() => setGenerateAssetRefUrl('')} className="absolute top-0.5 right-0.5 bg-black/50 p-0.5 rounded-full text-white"><X size={10} /></button>
+                        </div>
+                      ) : (
+                        <div className="relative w-20 h-20 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white cursor-pointer hover:border-purple-300 transition shrink-0">
+                          <Plus size={16} className="text-label-tertiary" />
+                          <span className="text-[9px] text-label-quaternary mt-0.5">上传参考</span>
+                          <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              const url = await uploadToSecureOSS(file);
+                              setGenerateAssetRefUrl(url);
+                            } catch (err) {
+                              alert('上传失败: ' + err.message);
+                            }
+                          }} />
+                        </div>
+                      )}
+                      {freeAssets.filter(a => !a.isVideo).length > 0 && (
+                        <div className="flex gap-1.5 overflow-x-auto">
+                          {freeAssets.filter(a => !a.isVideo).map(a => (
+                            <button
+                              key={a.id}
+                              onClick={() => setGenerateAssetRefUrl(a.url)}
+                              className={`shrink-0 w-10 h-10 rounded-lg overflow-hidden border-2 transition-colors ${generateAssetRefUrl === a.url ? 'border-purple-500' : 'border-transparent hover:border-purple-300'}`}
+                            >
+                              <img src={a.url} className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   <p className="text-[10px] text-label-quaternary mt-2">使用 Gemini 生成图片，自动保存到素材库并添加为参考素材。</p>
                 </div>
               )}
@@ -1671,7 +1727,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
               )}
               
-              {/* Textarea with Mention */}
+              {/* Textarea with Mention — hidden when generate panel is open */}
+              {!showGenerateAssetPanel && (
               <div className="relative w-full">
                 <textarea
                   ref={textareaRef}
@@ -1731,8 +1788,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </div>
                 )}
               </div>
-            </div>
-            
+              )}
+            </div>            
+            {!showGenerateAssetPanel && (
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-background-tertiary pt-6 mt-6 gap-4">
               <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
@@ -1821,6 +1879,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
               </div>
             </div>
+            )}
           </div>
 
           {/* ── Segment Timeline ── */}
