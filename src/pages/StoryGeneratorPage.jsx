@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -208,6 +208,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isMergingSegments, setIsMergingSegments] = useState(false);
   const [mergeProgress, setMergeProgress] = useState(0);
   const [historyAssets, setHistoryAssets] = useState([]); // previously used assets kept as shortcuts
+  const [showCharacterAssetPicker, setShowCharacterAssetPicker] = useState(false);
   const ffmpegRef = useRef(null);
   const ffmpegLoadedRef = useRef(false);
 
@@ -1430,7 +1431,57 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     {isUploadingRef && <div className="absolute inset-0 bg-black/50 flex items-center justify-center"><CircleNotch size={16} className="animate-spin text-white" /></div>}
                   </div>
                 )}
+
+                {/* Add Character as Asset */}
+                {freeAssets.length < 12 && (
+                  <button
+                    onClick={() => setShowCharacterAssetPicker(prev => !prev)}
+                    className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showCharacterAssetPicker ? 'border-accent bg-accent/5 text-accent' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-accent hover:text-accent'}`}
+                  >
+                    <UserCirclePlus size={24} className="mb-1" />
+                    <span className="text-[10px]">选择角色</span>
+                  </button>
+                )}
               </div>
+
+              {/* Character Asset Picker Panel */}
+              {showCharacterAssetPicker && (
+                <div className="w-full p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 className="text-sm font-bold text-label">选择角色作为参考素材</h4>
+                    <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
+                  </div>
+                  {characters.length === 0 ? (
+                    <p className="text-sm text-label-secondary text-center py-4">暂无角色，请先在快捷模式中创建角色。</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-3">
+                      {characters.map(char => {
+                        const alreadyAdded = freeAssets.some(a => a.url === char.photo_url);
+                        return (
+                          <button
+                            key={char.id}
+                            onClick={() => {
+                              if (alreadyAdded || freeAssets.length >= 12) return;
+                              const assetId = generateAssetId(char.photo_url);
+                              const newAsset = { id: assetId, url: char.photo_url, isVideo: false, name: '识别中...' };
+                              setFreeAssets(prev => [...prev, newAsset]);
+                              describeAsset(char.photo_url).then(desc => {
+                                setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
+                              });
+                              setShowCharacterAssetPicker(false);
+                            }}
+                            disabled={alreadyAdded || freeAssets.length >= 12}
+                            className={`relative w-16 aspect-[3/4] rounded-lg overflow-hidden border-2 transition-colors ${alreadyAdded ? 'border-accent opacity-60' : 'border-transparent hover:border-accent'}`}
+                          >
+                            <img src={char.photo_url} className="w-full h-full object-cover" />
+                            {alreadyAdded && <div className="absolute inset-0 bg-accent/20 flex items-center justify-center"><CheckCircle size={20} weight="fill" className="text-accent drop-shadow-md" /></div>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* History Asset Shortcuts */}
               {historyAssets.length > 0 && (
