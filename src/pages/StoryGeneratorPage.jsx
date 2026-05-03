@@ -209,6 +209,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [mergeProgress, setMergeProgress] = useState(0);
   const [historyAssets, setHistoryAssets] = useState([]); // previously used assets kept as shortcuts
   const [showCharacterAssetPicker, setShowCharacterAssetPicker] = useState(false);
+  const [savedSegments, setSavedSegments] = useState([]);
+  const [savedSegmentsPage, setSavedSegmentsPage] = useState(0);
+  const [hasMoreSavedSegments, setHasMoreSavedSegments] = useState(true);
+  const [isLoadingSavedSegments, setIsLoadingSavedSegments] = useState(false);
+  const SAVED_SEG_PAGE_SIZE = 5;
   const ffmpegRef = useRef(null);
   const ffmpegLoadedRef = useRef(false);
 
@@ -613,6 +618,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     return { success: true, newCredits };
   };
 
+  // Load saved segments from DB (paginated)
+  const loadSavedSegments = async (page = 0, append = false) => {
+    setIsLoadingSavedSegments(true);
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session) return;
+      const { data } = await supabase.from('recommended_content')
+        .select('id, title, video, cover, created_at, tags')
+        .eq('artist', authData.session.user.id)
+        .contains('tags', ['#FreeSegment'])
+        .order('created_at', { ascending: false })
+        .range(page * SAVED_SEG_PAGE_SIZE, (page + 1) * SAVED_SEG_PAGE_SIZE - 1);
+      const items = data || [];
+      if (append) {
+        setSavedSegments(prev => [...prev, ...items]);
+      } else {
+        setSavedSegments(items);
+      }
+      setHasMoreSavedSegments(items.length === SAVED_SEG_PAGE_SIZE);
+      setSavedSegmentsPage(page);
+    } catch (e) {
+      console.error('Failed to load saved segments:', e);
+    } finally {
+      setIsLoadingSavedSegments(false);
+    }
+  };
+
+  // Auto-load saved segments when entering free mode
+  useEffect(() => {
+    if (generationMode === 'free' && savedSegments.length === 0) {
+      loadSavedSegments(0);
+    }
+  }, [generationMode]);
+
   // Load library videos for the segment picker
   const loadLibraryVideos = async () => {
     setIsLoadingLibrary(true);
@@ -731,6 +770,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const newHistory = freeAssets.filter(a => !existingUrls.has(a.url));
         return [...prev, ...newHistory];
       });
+
+      // Persist segment to database
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        if (authData?.session) {
+          const { data: inserted } = await supabase.from('recommended_content').insert([{
+            artist: authData.session.user.id,
+            title: (freePrompt || '自由模式片段').substring(0, 50),
+            video: permanentUrl,
+            media_kind: 'Video',
+            published: false,
+            tags: ['#FreeSegment']
+          }]).select();
+          if (inserted?.length > 0) {
+            setSavedSegments(prev => [inserted[0], ...prev]);
+          }
+        }
+      } catch (saveErr) {
+        console.warn('Failed to persist segment:', saveErr);
+      }
+
       setFreePrompt('');
       setFreeAssets([]);
     } catch (err) {
@@ -1745,6 +1805,57 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
             </div>
           )}
+
+          {/* ── Saved Segments History ── */}
+          <div className="bg-white border border-background-secondary rounded-3xl p-6 shadow-sm">
+            <h3 className="text-base font-bold text-label mb-4 flex items-center gap-2"><FilmStrip size={20} className="text-accent" /> 历史片段</h3>
+            {savedSegments.length === 0 && !isLoadingSavedSegments ? (
+              <p className="text-sm text-label-secondary text-center py-6">暂无历史片段，生成视频后将自动保存在此处。</p>
+            ) : (
+              <div className="space-y-3">
+                {savedSegments.map(seg => (
+                  <div key={seg.id} className="flex items-center gap-4 p-3 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors bg-background">
+                    <div className="w-28 shrink-0 aspect-video bg-black rounded-lg overflow-hidden">
+                      <video src={seg.video} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-label truncate">{seg.title || '片段'}</p>
+                      <p className="text-[11px] text-label-quaternary mt-0.5">{new Date(seg.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const alreadyInTimeline = freeSegments.some(s => s.url === seg.video);
+                        if (!alreadyInTimeline) {
+                          setFreeSegments(prev => [...prev, {
+                            id: Date.now(),
+                            url: seg.video,
+                            prompt: seg.title || '历史片段',
+                            duration: null,
+                            status: 'ready',
+                            assets: []
+                          }]);
+                        }
+                      }}
+                      className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-xs font-medium text-label transition-colors shrink-0"
+                    >
+                      加入时间线
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {isLoadingSavedSegments && (
+              <div className="flex justify-center py-4"><CircleNotch size={20} className="animate-spin text-accent" /></div>
+            )}
+            {hasMoreSavedSegments && !isLoadingSavedSegments && savedSegments.length > 0 && (
+              <button
+                onClick={() => loadSavedSegments(savedSegmentsPage + 1, true)}
+                className="w-full mt-4 py-2.5 bg-background-secondary hover:bg-background-tertiary rounded-xl text-sm font-medium text-label-secondary transition-colors"
+              >
+                加载更多
+              </button>
+            )}
+          </div>
           </>
         )}
 
