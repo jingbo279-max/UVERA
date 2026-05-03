@@ -638,24 +638,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Generate a single segment in free mode (segment-aware)
   const handleFreeSegmentGenerate = async (referenceVideoUrl = null) => {
+    if (freeSegmentGenerating) return; // guard against double-click
     if (!freePrompt && freeAssets.length === 0 && !referenceVideoUrl) {
       alert('请输入文字或上传参考素材');
       return;
     }
+
+    // Immediately lock the button BEFORE any async work
+    setFreeSegmentGenerating(true);
     
     const cost = freeModeCost;
     if (credits < cost) {
       alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分，当前余额 ${credits}。`);
+      setFreeSegmentGenerating(false);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
       alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分。`);
+      setFreeSegmentGenerating(false);
       return;
     }
     setCredits(res.newCredits);
-
-    setFreeSegmentGenerating(true);
     const segId = Date.now();
     const newSeg = { id: segId, prompt: freePrompt, duration: freeDuration, status: 'generating', url: null };
     setFreeSegments(prev => [...prev, newSeg]);
