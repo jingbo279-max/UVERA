@@ -214,6 +214,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
   const [generateAssetStyle, setGenerateAssetStyle] = useState('');
   const [generateAssetRefUrl, setGenerateAssetRefUrl] = useState('');
+  const [showGenerateAssetCharPicker, setShowGenerateAssetCharPicker] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState(null); // asset lightbox preview
   const [lightboxIsVideo, setLightboxIsVideo] = useState(false);
   const [savedSegments, setSavedSegments] = useState([]);
@@ -1632,12 +1633,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             try {
                               const url = await uploadToSecureOSS(file);
                               setGenerateAssetRefUrl(url);
+                              setShowGenerateAssetCharPicker(false);
                             } catch (err) {
                               alert('上传失败: ' + err.message);
                             }
                           }} />
                         </div>
                       )}
+                      
+                      {!generateAssetRefUrl && characters.length > 0 && (
+                        <div 
+                          className={`relative w-20 h-20 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition shrink-0 ${showGenerateAssetCharPicker ? 'border-purple-500 bg-purple-50 text-purple-600' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
+                          onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
+                        >
+                          <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-purple-500" : "text-label-tertiary"} />
+                          <span className="text-[9px] mt-0.5">选择角色</span>
+                        </div>
+                      )}
+
                       {freeAssets.filter(a => !a.isVideo).length > 0 && (
                         <div className="flex gap-1.5 overflow-x-auto">
                           {freeAssets.filter(a => !a.isVideo).map(a => (
@@ -1652,6 +1665,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         </div>
                       )}
                     </div>
+                    
+                    {/* Character Photos List (Collapsible) */}
+                    {showGenerateAssetCharPicker && characters.length > 0 && !generateAssetRefUrl && (
+                      <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
+                        <p className="text-[10px] text-label-secondary mb-2">选择已拍摄的角色照片作为参考：</p>
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          {characters.map(char => (
+                            <button
+                              key={char.id}
+                              onClick={() => {
+                                setGenerateAssetRefUrl(char.photo_url);
+                                setShowGenerateAssetCharPicker(false);
+                              }}
+                              className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-purple-400 transition-colors bg-background"
+                            >
+                              <img src={char.photo_url} className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <p className="text-[10px] text-label-quaternary mt-2">使用 Gemini 生成图片，自动保存到素材库并添加为参考素材。</p>
