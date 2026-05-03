@@ -13,6 +13,33 @@
 
 ## ✅ 已部署
 
+### 2026-05-03 - Create 流程移除 NeoAI / Neo-Video 品牌词
+
+**部署时间**：2026-05-03 CST（push 即触发 Cloudflare auto-deploy）
+**部署链接**：https://uvera.ai
+**负责人**：Leon + Claude
+**Notion 记录**：⏳ 待下次有意义部署节点一起同步
+**Commit**：8bc1354
+
+**总结**：
+Create 流程（StoryGeneratorPage）4 处 user-facing UI 字面量去掉 NeoAI / Neo-Video 品牌词，保持中文文案不变。内部 API 函数名 / CustomEvent 名 / import path 等程序标识符全部保留。
+
+**主要变更**：
+
+- [x] `src/pages/StoryGeneratorPage.jsx`
+  - line 2128: `"NeoAI 渲染总控 (Render Station)"` → `"渲染总控 (Render Station)"`
+  - line 2272: `NeoAI 需要您的基础概念来召唤我们的编剧大模型。` → `我们需要您的基础概念来召唤编剧大模型。`
+  - line 2406: `NeoAI 编剧模型正在生成剧本...` → `编剧模型正在生成剧本...`
+  - line 2467: `Neo-Video 2.0 引擎正在接管任务，请耐心等待。` → `视频引擎正在接管任务，请耐心等待。`
+
+**保留不动**（内部标识符 / API 契约）：
+- `generateNeoAIScript` 函数名 + `'../api/neoaiService'` import path（API 模块）
+- `'NEOAI_UPGRADE_MODAL'` CustomEvent 名（跨组件事件契约）
+
+**影响范围**：Create 流程 UI（Wizard 标题、step 1 副标题、剧本生成 loading、Render Station 副标题）
+
+---
+
 ### 2026-04-18 - 品牌更名 UVERA + Header 交互优化
 
 **部署时间**：2026-04-18 CST
