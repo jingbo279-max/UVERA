@@ -686,7 +686,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         duration: freeDuration,
         ratio: videoRatio,
         resolution: videoResolution,
-        model: videoModel
+        model: videoModel,
+        generateAudio: true
       });
 
       // Segment-aware polling
@@ -854,7 +855,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         duration: freeDuration,
         ratio: videoRatio,
         resolution: videoResolution,
-        model: videoModel
+        model: videoModel,
+        generateAudio: true
       });
 
       // Pass a dummy script
