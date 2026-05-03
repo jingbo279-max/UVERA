@@ -9,6 +9,7 @@ import AdminLogin        from './src/pages/admin/AdminLogin';
 import AdminDashboard    from './src/pages/admin/AdminDashboard';
 import { checkAdminAuth, fetchRecommendedContent } from './src/api/adminService';
 import { normalizeRecommendedList } from './src/utils/normalizeRecommended';
+import { COVER_PLACEHOLDER } from './src/utils/coverPlaceholder';
 import { VIDEO_TAG_CHIPS as HOME_CHIPS } from './src/data/videoTags';
 
 
@@ -454,7 +455,7 @@ function IndexPage() {
         })
         .map(item => ({
           ...item,
-          cover: item.cover || 'https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg'
+          cover: item.cover || COVER_PLACEHOLDER
         }));
       setShuffledMediaItems(shuffleArray(feed));
     });

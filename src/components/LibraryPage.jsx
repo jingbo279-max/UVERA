@@ -3,6 +3,7 @@ import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, 
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
+import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 
 /*
  * LibraryPage — IA-v2 §3.2
@@ -33,7 +34,7 @@ const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
         onClick={() => onPlay(node)}
       >
         <div className="aspect-video relative bg-black">
-          <img src={node.cover || "https://neoai-prod.oss-cn-shanghai.aliyuncs.com/mock.jpg"} alt={node.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-100" />
+          <img src={node.cover || COVER_PLACEHOLDER} alt={node.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-80 group-hover:opacity-100" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
           <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
             <div className="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center backdrop-blur-md">
