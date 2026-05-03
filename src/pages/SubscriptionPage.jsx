@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getUserProfile, updateTierAndCredits } from '../api/supabaseClient';
 import {
-  ArrowLeft, Crown, RocketLaunch, Lightning, Star, UsersThree,
+  ArrowLeft, Crown, RocketLaunch, Lightning, Star,
   Check, ArrowSquareOut, CaretRight,
 } from '@phosphor-icons/react';
 
@@ -66,19 +66,6 @@ const PLANS = [
     desc: null,
     features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
-  {
-    id: 'business',
-    name: 'Business',
-    icon: UsersThree,
-    color: 'text-amber-600 dark:text-amber-500',
-    accent: 'amber',
-    isFree: false,
-    isEnterprise: true,
-    credits: null,
-    gen: null,
-    desc: 'Dedicated account manager + custom service',
-    features: ['All member features', 'Multi-user management', 'Online training courses', 'Short drama practical course', 'Regular internal sharing', 'Exclusive TA community', 'Team training support'],
-  },
 ];
 
 const CTA_COPY = {
@@ -86,7 +73,6 @@ const CTA_COPY = {
   starter:  { label: 'Upgrade to Starter',        heading: '500 fresh credits every day. $25/mo.',                    desc: 'Get 500 daily credits — enough for ~796 images or 119 videos per month. Watermark removal, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
   creator:  { label: 'Upgrade to Creator',         heading: '1,000 credits daily. No watermark. Pro models.',          desc: 'Upgrade to Creator for 1,000 fresh credits every day — enough to generate ~1,896 images or 284 videos per month, with watermark-free export and advanced voice tools.', btn: 'Upgrade to Creator →', disabled: false },
   studio:   { label: 'Upgrade to Studio',          heading: '2,000 credits daily. Maximum output.',                    desc: '2,000 daily credits supports ~4,096 images or 614 videos per month — full feature access with the highest generation limits available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
-  business: { label: 'Enterprise plan',            heading: 'Custom pricing for your studio or team.',                 desc: 'Dedicated account management, multi-user access, exclusive training content, and a private TA community. Contact us to build a plan tailored to your team.', btn: 'Contact sales →', disabled: false },
 };
 
 /* ─── Component ─── */
@@ -105,7 +91,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
   }, []);
 
   const handleSimulatePayment = async () => {
-    if (selectedPlan === 'free' || selectedPlan === 'business') return;
+    if (selectedPlan === 'free') return;
     
     setIsProcessing(true);
     try {
@@ -127,7 +113,9 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
   const cta = CTA_COPY[selectedPlan];
 
-  const px = isSmallScreen ? 'px-4' : 'px-8';
+  // Desktop: align with Discover (MasonryGrid inner section uses 92/56).
+  // Mobile: matches MasonryGrid's px-4.
+  const px = isSmallScreen ? 'px-4' : 'pl-[92px] pr-[56px]';
 
   return (
     <div className="pb-16">
@@ -222,11 +210,11 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
       {/* ── Plans grid ── */}
       <div className={`${px} mb-8`}>
-        <div className={`grid ${isSmallScreen ? 'grid-cols-2 gap-2' : 'grid-cols-5 gap-2'}`}>
+        <div className={`grid ${isSmallScreen ? 'grid-cols-2 gap-2' : 'grid-cols-4 gap-2'}`}>
           {PLANS.map((plan) => {
             const isSelected = selectedPlan === plan.id;
             const isCurrent = currentTier === plan.id;
-            const priceData = !plan.isFree && !plan.isEnterprise ? PRICES[billing][plan.id] : null;
+            const priceData = !plan.isFree ? PRICES[billing][plan.id] : null;
 
             return (
               <button
@@ -248,15 +236,13 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 )}
 
                 {/* Plan name */}
-                <div className={`text-[11px] font-medium uppercase tracking-wider mb-2 ${plan.isEnterprise ? plan.color : 'text-label-secondary'}`}>
+                <div className="text-[11px] font-medium uppercase tracking-wider mb-2 text-label-secondary">
                   {plan.name}
                 </div>
 
                 {/* Price */}
                 {plan.isFree ? (
                   <div className="text-xl font-medium text-label-secondary mb-1">Free</div>
-                ) : plan.isEnterprise ? (
-                  <div className={`text-lg font-medium ${plan.color} mb-1`}>Enterprise</div>
                 ) : (
                   <>
                     <div className="text-xl font-medium text-label mb-0.5">
