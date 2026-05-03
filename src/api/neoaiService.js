@@ -289,6 +289,21 @@ export const generateRandomIdeas = async () => {
   }
 };
 
+export const optimizePrompt = async (prompt) => {
+  try {
+    const res = await fetch('/api/optimize-prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.errMessage);
+    return data.optimizedPrompt || prompt;
+  } catch (err) {
+    console.error('[optimizePrompt] Failed:', err);
+    return prompt;
+  }
+};
 /**
  * Submit a video generation task to Volcengine Ark (Seedance 2.0)
  * The imageUrl can be any public URL — asset.uvera.ai R2 URLs work directly, no OSS migration needed.

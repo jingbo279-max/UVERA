@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, PaintBrush } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -187,6 +187,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Free Mode State
   const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free'
   const [freePrompt, setFreePrompt] = useState('');
+  const [isOptimizingPrompt, setIsOptimizingPrompt] = useState(false);
+  const [isPromptOptimized, setIsPromptOptimized] = useState(false);
   const [freeAssets, setFreeAssets] = useState([]); // array of { id, url, isVideo, name }
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [freeDuration, setFreeDuration] = useState(5);
@@ -725,6 +727,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     });
     ffmpegLoadedRef.current = true;
     return ffmpeg;
+  };
+
+  const handleOptimizePrompt = async () => {
+    if (!freePrompt.trim() || isPromptOptimized || isOptimizingPrompt) return;
+    setIsOptimizingPrompt(true);
+    try {
+      const optimized = await optimizePrompt(freePrompt);
+      setFreePrompt(optimized);
+      setIsPromptOptimized(true);
+    } catch (err) {
+      console.error(err);
+      alert('优化提示词失败，请重试');
+    } finally {
+      setIsOptimizingPrompt(false);
+    }
   };
 
   // Generate a single segment in free mode (segment-aware)
@@ -1770,6 +1787,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   onChange={(e) => {
                     const val = e.target.value;
                     setFreePrompt(val);
+                    if (isPromptOptimized && val !== freePrompt) setIsPromptOptimized(false);
                     const cursor = e.target.selectionStart;
                     const textBeforeCursor = val.slice(0, cursor);
                     if (textBeforeCursor.endsWith('@')) {
@@ -1821,6 +1839,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     ))}
                   </div>
                 )}
+                
+                {/* Optimize Prompt Button */}
+                <div className="absolute bottom-3 right-3">
+                  <button
+                    onClick={handleOptimizePrompt}
+                    disabled={!freePrompt.trim() || isPromptOptimized || isOptimizingPrompt}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      isPromptOptimized 
+                        ? 'bg-green-50 text-green-600 border border-green-200 cursor-not-allowed' 
+                        : !freePrompt.trim() 
+                          ? 'bg-background-tertiary text-label-tertiary cursor-not-allowed'
+                          : 'bg-accent/10 text-accent hover:bg-accent hover:text-white border border-accent/20'
+                    }`}
+                  >
+                    {isOptimizingPrompt ? (
+                      <><CircleNotch size={14} className="animate-spin" /> 优化中...</>
+                    ) : isPromptOptimized ? (
+                      <><CheckCircle size={14} /> 已优化</>
+                    ) : (
+                      <><MagicWand size={14} /> 优化提示词</>
+                    )}
+                  </button>
+                </div>
               </div>
               )}
             </div>            
