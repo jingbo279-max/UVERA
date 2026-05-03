@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, PaintBrush } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -209,6 +209,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [mergeProgress, setMergeProgress] = useState(0);
   const [historyAssets, setHistoryAssets] = useState([]); // previously used assets kept as shortcuts
   const [showCharacterAssetPicker, setShowCharacterAssetPicker] = useState(false);
+  const [showGenerateAssetPanel, setShowGenerateAssetPanel] = useState(false);
+  const [generateAssetPrompt, setGenerateAssetPrompt] = useState('');
+  const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
   const [savedSegments, setSavedSegments] = useState([]);
   const [savedSegmentsPage, setSavedSegmentsPage] = useState(0);
   const [hasMoreSavedSegments, setHasMoreSavedSegments] = useState(true);
@@ -651,6 +654,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       loadSavedSegments(0);
     }
   }, [generationMode]);
+
+  // Generate an AI image and add it as a reference asset
+  const handleGenerateAsset = async () => {
+    if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
+    setIsGeneratingAsset(true);
+    try {
+      const result = await generateConceptDesign({ prompt: generateAssetPrompt });
+      const imageUrl = result.image_urls?.[0];
+      if (!imageUrl) throw new Error('图片生成失败');
+      const assetId = generateAssetId(imageUrl);
+      const newAsset = { id: assetId, url: imageUrl, isVideo: false, name: '识别中...' };
+      setFreeAssets(prev => [...prev, newAsset]);
+      // Get AI description
+      describeAsset(imageUrl).then(desc => {
+        setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
+      });
+      setGenerateAssetPrompt('');
+      setShowGenerateAssetPanel(false);
+    } catch (err) {
+      alert('生成失败: ' + err.message);
+    } finally {
+      setIsGeneratingAsset(false);
+    }
+  };
 
   // Load library videos for the segment picker
   const loadLibraryVideos = async () => {
@@ -1502,7 +1529,47 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <span className="text-[10px]">选择角色</span>
                   </button>
                 )}
+
+                {/* Generate Asset */}
+                {freeAssets.length < 12 && (
+                  <button
+                    onClick={() => setShowGenerateAssetPanel(prev => !prev)}
+                    className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showGenerateAssetPanel ? 'border-purple-500 bg-purple-50 text-purple-600' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-purple-400 hover:text-purple-500'}`}
+                  >
+                    <PaintBrush size={24} className="mb-1" />
+                    <span className="text-[10px]">AI 生成</span>
+                  </button>
+                )}
               </div>
+
+              {/* Generate Asset Panel */}
+              {showGenerateAssetPanel && (
+                <div className="w-full p-4 border border-purple-200 rounded-xl bg-purple-50/50 animate-fade-in">
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 className="text-sm font-bold text-label flex items-center gap-1.5"><PaintBrush size={16} className="text-purple-500" /> AI 生成参考图</h4>
+                    <button onClick={() => setShowGenerateAssetPanel(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={generateAssetPrompt}
+                      onChange={e => setGenerateAssetPrompt(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter' && !isGeneratingAsset && generateAssetPrompt.trim()) handleGenerateAsset(); }}
+                      placeholder="描述你想生成的图片，例如：在花园中微笑的少女"
+                      className="flex-1 px-3 py-2 text-sm border border-background-tertiary rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
+                      disabled={isGeneratingAsset}
+                    />
+                    <button
+                      onClick={handleGenerateAsset}
+                      disabled={isGeneratingAsset || !generateAssetPrompt.trim()}
+                      className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50 transition flex items-center gap-1.5 shrink-0"
+                    >
+                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> 生成中</> : <><MagicWand size={14} /> 生成</>}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-label-quaternary mt-2">使用 Gemini 生成图片，自动保存到素材库并添加为参考素材。</p>
+                </div>
+              )}
 
               {/* Character Asset Picker Panel */}
               {showCharacterAssetPicker && (
