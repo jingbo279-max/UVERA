@@ -932,14 +932,16 @@ export default function SparkMode({
      EMPTY / LOADING STATE
      2026-05-03 Leon — 占位用 logo 居中（替代原 "No videos to play" 文案）。
      后续换成 loading 动画（spinner / 呼吸 / morphing logo 等，待设计）。
+     w-full h-full（不用 flex-1）— 父 modal wrapper 是 fixed inset 0
+     非 flex 容器，flex-1 在此塌缩导致垂直不居中。
      ══════════════════════════════════════════════════════════════════════ */
   if (!item) {
     return (
-      <div className="flex-1 min-h-0 flex items-center justify-center">
+      <div className="w-full h-full flex items-center justify-center">
         <img
           src="/brand/uvera-logo.png"
           alt="UVERA"
-          className="w-24 h-24"
+          className="w-12 h-12"
           style={{
             filter: 'drop-shadow(0 8px 24px rgba(99,102,241,0.35)) drop-shadow(0 2px 8px rgba(0,0,0,0.40))',
           }}
