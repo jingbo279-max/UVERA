@@ -929,12 +929,21 @@ export default function SparkMode({
   }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
   /* ══════════════════════════════════════════════════════════════════════
-     EMPTY STATE
+     EMPTY / LOADING STATE
+     2026-05-03 Leon — 占位用 logo 居中（替代原 "No videos to play" 文案）。
+     后续换成 loading 动画（spinner / 呼吸 / morphing logo 等，待设计）。
      ══════════════════════════════════════════════════════════════════════ */
   if (!item) {
     return (
-      <div className="flex-1 min-h-0 flex items-center justify-center text-label-secondary">
-        <p>No videos to play</p>
+      <div className="flex-1 min-h-0 flex items-center justify-center">
+        <img
+          src="/brand/uvera-logo.png"
+          alt="UVERA"
+          className="w-24 h-24"
+          style={{
+            filter: 'drop-shadow(0 8px 24px rgba(99,102,241,0.35)) drop-shadow(0 2px 8px rgba(0,0,0,0.40))',
+          }}
+        />
       </div>
     );
   }
