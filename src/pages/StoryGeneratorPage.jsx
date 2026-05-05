@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, PaintBrush } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
