@@ -29,7 +29,8 @@ ACCOUNT_ID="d2acf946d8f80f382be77437a71c4832"
 API="https://api.cloudflare.com/client/v4"
 
 curl_cf() {
-  curl -fsS \
+  # NOTE: no -f — we want to see error bodies, not just exit codes.
+  curl -sS \
     -H "X-Auth-Email: $CF_EMAIL" \
     -H "X-Auth-Key: $CF_GLOBAL_KEY" \
     -H "Content-Type: application/json" \
@@ -39,6 +40,17 @@ curl_cf() {
 echo "→ Step 1: identify user…"
 USER_ID=$(curl_cf "$API/user" | python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["id"])')
 echo "  USER_ID=$USER_ID"
+
+echo "→ Step 1b: look up zone ID for uvera.ai…"
+ZONE_ID=$(curl_cf "$API/zones?name=uvera.ai" | python3 -c '
+import sys, json
+r = json.load(sys.stdin)
+if not r.get("success") or not r.get("result"):
+    sys.stderr.write("Could not find zone uvera.ai. Response: " + json.dumps(r) + "\n")
+    sys.exit(1)
+print(r["result"][0]["id"])
+')
+echo "  ZONE_ID=$ZONE_ID"
 
 echo "→ Step 2: fetch permission group IDs…"
 PGROUPS_JSON=$(curl_cf "$API/user/tokens/permission_groups")
@@ -56,14 +68,21 @@ print(matches[0])
 "
 }
 
-ID_WORKERS_SCRIPTS=$(pid "Workers Scripts Write")
-ID_WORKERS_R2=$(pid "Workers R2 Storage Write")
-ID_WORKERS_KV=$(pid "Workers KV Storage Write")
+ID_WORKERS_SCRIPTS_W=$(pid "Workers Scripts Write")
+ID_WORKERS_SCRIPTS_R=$(pid "Workers Scripts Read")
+ID_WORKERS_R2_W=$(pid "Workers R2 Storage Write")
+ID_WORKERS_R2_R=$(pid "Workers R2 Storage Read")
+ID_WORKERS_KV_W=$(pid "Workers KV Storage Write")
+ID_WORKERS_KV_R=$(pid "Workers KV Storage Read")
 ID_WORKERS_TAIL=$(pid "Workers Tail Read")
+ID_WORKERS_ROUTES_W=$(pid "Workers Routes Write")
+ID_WORKERS_ROUTES_R=$(pid "Workers Routes Read")
+ID_WORKERS_OBS_W=$(pid "Workers Observability Write")
+ID_ACCOUNT_CUSTOM_ASSET_W=$(pid "Account Custom Asset Write")
+ID_ACCOUNT_CUSTOM_ASSET_R=$(pid "Account Custom Asset Read")
 ID_ACCOUNT_SETTINGS=$(pid "Account Settings Read")
 ID_USER_DETAILS=$(pid "User Details Read")
-ID_WORKERS_ROUTES=$(pid "Workers Routes Write")
-echo "  found all 7 permission groups"
+echo "  found all permission groups"
 
 echo "→ Step 3: create token…"
 PAYLOAD=$(cat <<JSON
@@ -74,18 +93,25 @@ PAYLOAD=$(cat <<JSON
       "effect": "allow",
       "resources": { "com.cloudflare.api.account.${ACCOUNT_ID}": "*" },
       "permission_groups": [
-        { "id": "${ID_WORKERS_SCRIPTS}" },
-        { "id": "${ID_WORKERS_R2}" },
-        { "id": "${ID_WORKERS_KV}" },
+        { "id": "${ID_WORKERS_SCRIPTS_W}" },
+        { "id": "${ID_WORKERS_SCRIPTS_R}" },
+        { "id": "${ID_WORKERS_R2_W}" },
+        { "id": "${ID_WORKERS_R2_R}" },
+        { "id": "${ID_WORKERS_KV_W}" },
+        { "id": "${ID_WORKERS_KV_R}" },
         { "id": "${ID_WORKERS_TAIL}" },
+        { "id": "${ID_WORKERS_OBS_W}" },
+        { "id": "${ID_ACCOUNT_CUSTOM_ASSET_W}" },
+        { "id": "${ID_ACCOUNT_CUSTOM_ASSET_R}" },
         { "id": "${ID_ACCOUNT_SETTINGS}" }
       ]
     },
     {
       "effect": "allow",
-      "resources": { "com.cloudflare.api.account.${ACCOUNT_ID}.zone.*": "*" },
+      "resources": { "com.cloudflare.api.account.zone.${ZONE_ID}": "*" },
       "permission_groups": [
-        { "id": "${ID_WORKERS_ROUTES}" }
+        { "id": "${ID_WORKERS_ROUTES_W}" },
+        { "id": "${ID_WORKERS_ROUTES_R}" }
       ]
     },
     {
@@ -100,11 +126,19 @@ PAYLOAD=$(cat <<JSON
 JSON
 )
 
-RESP=$(curl_cf -X POST "$API/user/tokens" -d "$PAYLOAD")
+RESP_FILE=$(mktemp -t cf-token-resp.XXXXXX)
+trap "rm -f '$RESP_FILE'" EXIT
+curl_cf -X POST "$API/user/tokens" -d "$PAYLOAD" -o "$RESP_FILE"
 
-echo "$RESP" | python3 <<'PY'
+python3 <"$RESP_FILE" <<'PY'
 import sys, json
-r = json.load(sys.stdin)
+raw = sys.stdin.read()
+try:
+    r = json.loads(raw)
+except json.JSONDecodeError:
+    print("❌ Non-JSON response from Cloudflare:")
+    print(raw)
+    sys.exit(1)
 if r.get("success"):
     print()
     print("✅ Token created. Copy the value below into GitHub repo")
@@ -113,6 +147,10 @@ if r.get("success"):
     print(r["result"]["value"])
     print()
 else:
-    print("❌ Failed:", json.dumps(r.get("errors", []), indent=2, ensure_ascii=False))
+    print("❌ Cloudflare rejected the token-creation request:")
+    print(json.dumps(r.get("errors", r), indent=2, ensure_ascii=False))
+    print()
+    print("Full response:")
+    print(json.dumps(r, indent=2, ensure_ascii=False))
     sys.exit(1)
 PY
