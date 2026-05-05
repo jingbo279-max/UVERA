@@ -14,7 +14,6 @@ import { VIDEO_TAG_CHIPS as HOME_CHIPS } from './src/data/videoTags';
 
 
 import Header         from './src/components/Header';
-import Footer         from './src/components/Footer';
 import { fetchUserInteractions, toggleLikeStatus, toggleSaveStatus } from './src/api/interactionService';
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
@@ -1149,10 +1148,6 @@ function IndexPage() {
             }}
           />
         )}
-        {/* Footer with legal doc links — hidden in immersive views (Spark fullscreen,
-            lightbox player) which set their own backgrounds. Always present on the
-            standard browse / library / settings layouts. */}
-        {!lightboxItem && activeSection !== 'spark' && <Footer />}
     </div>
   );
 }

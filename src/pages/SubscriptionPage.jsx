@@ -4,6 +4,7 @@ import {
   ArrowLeft, Crown, RocketLaunch, Lightning, Star,
   Check, ArrowSquareOut, CaretRight,
 } from '@phosphor-icons/react';
+import Footer from '../components/Footer.jsx';
 
 /* ─── Pricing data ───
  * `price` is the per-month figure for both billings (yearly tab renders the
@@ -340,6 +341,12 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Page-bottom footer with legal-doc links — Subscription is a logical home
+          since users see legal terms before/after committing to a paid plan. */}
+      <div className="mt-12">
+        <Footer />
       </div>
     </div>
   );

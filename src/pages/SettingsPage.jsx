@@ -393,6 +393,13 @@ function HelpView() {
 }
 
 function LegalView() {
+  // Routes wired to public/legal/<slug>.md sources kept in docs/.
+  // Last-updated dates pulled from the documents' "Last Updated" frontmatter.
+  const docs = [
+    { title: "Terms of Service",     path: "/terms",            date: "Last updated May 5, 2026 · v0.1 draft" },
+    { title: "Privacy Policy",       path: "/privacy",          date: "Last updated May 5, 2026 · v0.1 draft" },
+    { title: "Content License",      path: "/content-license",  date: "Last updated May 5, 2026 · v0.1 draft" },
+  ];
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
       <div>
@@ -401,19 +408,20 @@ function LegalView() {
       </div>
 
       <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
-        {[
-          { title: "Terms of Service", date: "Last updated Oct 12, 2026" },
-          { title: "Privacy Policy", date: "Last updated Aug 24, 2026" },
-          { title: "Data Processing Agreement", date: "Last updated Mar 05, 2026" },
-          { title: "Acceptable Use Policy", date: "Last updated Jan 19, 2026" }
-        ].map((item, idx, arr) => (
-          <button key={idx} className={`w-full flex items-center justify-between p-5 hover:bg-background-tertiary transition-colors cursor-pointer text-left ${idx !== arr.length - 1 ? 'border-b border-background-tertiary' : ''}`}>
+        {docs.map((item, idx, arr) => (
+          <a
+            key={idx}
+            href={item.path}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`w-full flex items-center justify-between p-5 hover:bg-background-tertiary transition-colors cursor-pointer text-left ${idx !== arr.length - 1 ? 'border-b border-background-tertiary' : ''}`}
+          >
             <div>
               <div className="text-sm font-medium text-label">{item.title}</div>
               <div className="text-xs text-label-secondary mt-0.5">{item.date}</div>
             </div>
             <CaretRight size={16} className="text-label-tertiary" />
-          </button>
+          </a>
         ))}
       </div>
     </div>
