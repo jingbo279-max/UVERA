@@ -1,4 +1,5 @@
-import React from 'react'
+import './sentry.js'  // must run before anything else so init catches early errors
+import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
@@ -6,6 +7,9 @@ import IndexPage from '../index.jsx'
 import AdminLogin from './pages/admin/AdminLogin.jsx'
 import AdminDashboard from './pages/admin/AdminDashboard.jsx'
 import HeroARTest from './pages/HeroARTest.jsx'
+// LegalPage lazy-loaded — pulls react-markdown out of the main bundle (~130KB
+// gzipped saved on initial load; only paid for by /terms /privacy /content-license visitors).
+const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 import './design-system/tokens/index.css'
 import { Agentation } from 'agentation'
 
@@ -39,6 +43,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/subscription" element={<IndexPage />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          {/* Legal docs — slug maps to public/legal/<slug>.md.
+              Wrapped in Suspense because LegalPage is lazy-loaded. */}
+          <Route path="/terms" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
+          <Route path="/privacy" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
+          <Route path="/content-license" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
           {/* Dev-only Hero AR 视觉实测页 — 决策确定后删除 */}
           <Route path="/test/hero-ar" element={<HeroARTest />} />
           <Route path="*" element={<IndexPage />} />

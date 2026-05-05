@@ -7,6 +7,39 @@
 
 ## 📝 待部署
 
+### 2026-05-05 - Sentry 错误监控 + Footer 法务链接
+
+**总结**：
+GA 5/8 上线前的最后两件 P1 配套：
+- 接 [Sentry](https://sentry.io) 错误监控，所有未捕获 JS 错误 + ErrorBoundary 拦下的 React render 错误自动上报
+- Footer 加 Terms / Privacy / Content License 三个 legal 链接 + `/terms` `/privacy` `/content-license` 三个路由页（懒加载，react-markdown 渲染 docs/ 里的 v0.1 草稿）
+- `npm run build` 自动同步 `docs/` → `public/legal/`（避免手动 copy 漏更新）
+
+**主要变更**：
+
+- [x] [src/sentry.js](src/sentry.js) — Sentry init 模块；读 `VITE_SENTRY_DSN` env，未设则 no-op；过滤 chunk reload 错误
+- [x] [src/components/ErrorBoundary.jsx](src/components/ErrorBoundary.jsx) — `componentDidCatch` 加 `Sentry.captureException` 上报
+- [x] [src/main.jsx](src/main.jsx) — `import './sentry.js'` 置最前；`/terms` `/privacy` `/content-license` 路由（懒加载 LegalPage）
+- [x] [src/pages/LegalPage.jsx](src/pages/LegalPage.jsx) — fetch markdown + react-markdown 渲染（自带 footer + 简易 header）
+- [x] [src/components/Footer.jsx](src/components/Footer.jsx) — 简版 footer，3 个 legal 链接 + copyright
+- [x] [index.jsx](index.jsx) — 主页底部挂 Footer（Spark fullscreen 与 lightbox 时不渲染）
+- [x] [scripts/sync-legal-docs.mjs](scripts/sync-legal-docs.mjs) — 新建；`npm run build` 自动跑，把 `docs/TERMS-OF-SERVICE.md` 等复制到 `public/legal/{slug}.md`
+- [x] [package.json](package.json) — `build` 改为 `node scripts/sync-legal-docs.mjs && node scripts/generate-version.mjs && vite build`
+- [x] 新增依赖：`@sentry/react ^10.51.0`, `react-markdown ^10.1.0`
+
+**Bundle 影响**：
+- LegalPage 懒加载，单独 chunk 120KB（gzip 37KB），只在用户点 footer 链接时下载
+- 主 bundle 增加 ~13KB（Sentry 核心）
+- 总成本可接受
+
+**部署前 checklist**：
+- [ ] 注册 Sentry 账号 → 创建 React 项目 → 复制 DSN
+- [ ] Cloudflare Pages 加环境变量 `VITE_SENTRY_DSN`（Production + Preview）
+- [ ] 触发重新部署（push 或 dashboard 重跑）
+
+**影响范围**：错误监控 / 法务页面 / 主入口
+**类型**：✨ 新功能（监控） + ✨ 新功能（合规 UI）
+
 ### 2026-05-05 - CI 改 build-only check（auto-deploy 推迟到上线后）
 
 **总结**：

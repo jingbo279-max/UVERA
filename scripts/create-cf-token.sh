@@ -15,13 +15,18 @@
 # Prerequisites:
 #   1. https://dash.cloudflare.com/profile/api-tokens (in longvv.dev account)
 #   2. Scroll to bottom → "Global API Key" → View → enter password → copy
-#   3. export CF_EMAIL=longvv.dev@gmail.com
+#   3. export CLOUDFLARE_EMAIL=longvv.dev@gmail.com
 #      export CF_GLOBAL_KEY='<the global api key>'
 #   4. bash scripts/create-cf-token.sh
+#
+# Note: CLOUDFLARE_EMAIL replaces the older CF_EMAIL (still accepted by
+# wrangler but emits a deprecation warning).
 
 set -euo pipefail
 
-: "${CF_EMAIL:?Need CF_EMAIL — see header}"
+# Accept either CLOUDFLARE_EMAIL (preferred, current) or CF_EMAIL (legacy).
+CF_EMAIL="${CLOUDFLARE_EMAIL:-${CF_EMAIL:-}}"
+: "${CF_EMAIL:?Need CLOUDFLARE_EMAIL — see header}"
 : "${CF_GLOBAL_KEY:?Need CF_GLOBAL_KEY — see header}"
 
 ACCOUNT_ID="d2acf946d8f80f382be77437a71c4832"
