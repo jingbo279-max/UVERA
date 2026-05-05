@@ -131,16 +131,16 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [claimMessage, setClaimMessage] = useState(null);
   const isPaid = tier && tier !== 'free';
 
-  // Sync prop on first load and detect whether today's daily credits are still claimable.
+  // Universal daily login bonus — every user (free + paid) can claim 6 credits/day.
+  // Detect whether today's claim is still available.
   useEffect(() => {
     setLocalCredits(credits);
-    if (!isPaid) { setClaimableToday(false); return; }
     supabase.auth.getUser().then(({ data }) => {
       const meta = data?.user?.user_metadata || {};
       const today = new Date().toISOString().slice(0, 10);
-      setClaimableToday(meta.last_claim_date !== today && (meta.daily_allowance || 0) > 0);
+      setClaimableToday(meta.last_claim_date !== today);
     });
-  }, [credits, tier, isPaid]);
+  }, [credits, tier]);
 
   const handleClaim = async () => {
     if (claiming) return;
@@ -202,13 +202,13 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           </div>
         </div>
         <div className="flex flex-col gap-2 w-full md:w-auto">
-          {isPaid && claimableToday && (
+          {claimableToday && (
             <button
               onClick={handleClaim}
               disabled={claiming}
               className="w-full md:w-auto px-5 py-2.5 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
-              {claiming ? 'Claiming…' : 'Claim today’s credits'}
+              {claiming ? 'Claiming…' : 'Claim today’s credits (+6)'}
             </button>
           )}
           <a

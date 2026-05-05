@@ -17,8 +17,8 @@
 - [x] `public/_worker.js` — 4 个新端点：
   - `POST /api/stripe/checkout` — 创建 Checkout Session（接受 `tier` + `billing`，映射到 Price ID）
   - `POST /api/stripe/customer-portal` — 跳到 Stripe 托管的"我的订阅"页
-  - `POST /api/stripe/webhook` — 处理 `checkout.session.completed` / `customer.subscription.deleted`，HMAC-SHA256 签名验证，更新 user_metadata.tier + daily_allowance
-  - `POST /api/credits/claim-daily` — 用户主动触发，每 UTC 日一次，加 daily_allowance 到 credits
+  - `POST /api/stripe/webhook` — 处理 `invoice.payment_succeeded`（首次 + 续费统一入口）/ `customer.subscription.deleted`，HMAC-SHA256 签名验证，更新 user_metadata.tier + 累加月度积分
+  - `POST /api/credits/claim-daily` — **所有用户**（free + 付费）每日 +6 credits，UTC 日内幂等
 - [x] [src/api/supabaseClient.js](src/api/supabaseClient.js) — 加 `claimDailyCredits()` helper
 - [x] [src/pages/SubscriptionPage.jsx](src/pages/SubscriptionPage.jsx) — `handleSimulatePayment` → `handleCheckout`（重定向 Stripe）；新增 `handleManageSubscription` → Customer Portal；`/subscription?checkout=success` 回跳后等 webhook 处理 + 刷新 tier
 - [x] [src/pages/SettingsPage.jsx](src/pages/SettingsPage.jsx) WalletView — 加 "Claim today's credits" 按钮（仅付费用户、当日未领时显示）；"Manage Subscription" 接 Customer Portal；"Top up tokens" / "Change plan" 跳 /subscription
@@ -35,7 +35,8 @@
 4. **Developers → API keys** → 复制 test mode **Secret key**（`sk_test_...`）
 5. **Developers → Webhooks → Add endpoint**：
    - URL: `https://uvera.ai/api/stripe/webhook`
-   - Events: `checkout.session.completed` + `customer.subscription.deleted`
+   - Events: `invoice.payment_succeeded` + `customer.subscription.deleted`
+     （前者覆盖首次付款 + 后续续费，是 source of truth）
    - 复制 **Signing secret**（`whsec_...`）
 
 #### 2. Supabase Service Role Key（2 分钟）
@@ -72,9 +73,15 @@ Stripe test 卡：`4242 4242 4242 4242` 任意未来日期任意 CVC 任意邮�
 
 **影响范围**：支付链路 / 订阅管理 / credits 系统
 **类型**：✨ 新功能（核心商业化）
+**积分模型（费 2026-05-05 定）**：
+- **每日登录奖励**（universal）：所有用户每天领 +6 credits，UI 上一键领取
+- **订阅积分**（仅付费）：首次付款 + 每次续费时自动 +N 月度积分（Starter 500 / Creator 1500 / Studio 5000），通过 `invoice.payment_succeeded` webhook 触发
+- 两者**叠加**：付费用户每日还能领 +6 当登录奖励
+- 积分**不重置** — 月底用不完累积到下月（除非数值需要其他规则可后续调整）
+
 **已知 limitation（推后）**：
-- Daily credits user-triggered（不是真 cron），用户当天不登录就领不到（设计如此）
-- Plan 升级/降级（`customer.subscription.updated`）暂未处理
+- 用户当天不登录就领不到当日 +6（设计如此，UX trade-off）
+- Plan 升级/降级（`customer.subscription.updated`）暂未处理 — 当前续费逻辑是简单"加月度积分"，升级时可能短期发多份
 - Refund 走 Stripe Dashboard 手动（per TOS §8）
 
 ### 2026-05-05 - Sentry 错误监控 + Footer 法务链接

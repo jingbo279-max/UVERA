@@ -25,10 +25,10 @@ const PLANS = [
     color: 'text-label-secondary',
     accent: 'stone',
     isFree: true,
-    credits: null,
+    credits: '6 credits / day',
     gen: null,
     desc: 'Free access to basic features',
-    features: ['Basic creation features', '20 credits on sign-up (one-time)'],
+    features: ['Basic creation features', '6 daily login credits', '20 welcome credits (one-time)'],
   },
   {
     id: 'starter',
@@ -37,10 +37,10 @@ const PLANS = [
     color: 'text-blue-600 dark:text-blue-400',
     accent: 'blue',
     isFree: false,
-    credits: '500 credits / day',
-    gen: '~796 images / 119 videos per month',
+    credits: '500 credits / month',
+    gen: null,
     desc: null,
-    features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: ['+ 6 daily login credits', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
   {
     id: 'creator',
@@ -49,11 +49,11 @@ const PLANS = [
     color: 'text-violet-600 dark:text-violet-400',
     accent: 'violet',
     isFree: false,
-    credits: '1,000 credits / day',
-    gen: '~1,896 images / 284 videos per month',
+    credits: '1,500 credits / month',
+    gen: null,
     desc: null,
     popular: true,
-    features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: ['+ 6 daily login credits', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
   {
     id: 'studio',
@@ -62,18 +62,18 @@ const PLANS = [
     color: 'text-amber-600 dark:text-amber-400',
     accent: 'amber',
     isFree: false,
-    credits: '2,000 credits / day',
-    gen: '~4,096 images / 614 videos per month',
+    credits: '5,000 credits / month',
+    gen: null,
     desc: null,
-    features: ['Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: ['+ 6 daily login credits', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
 ];
 
 const CTA_COPY = {
-  free:     { label: "You're on the free plan",  heading: 'Unlock daily credits with a paid plan',                   desc: 'Free gives you 20 one-time welcome credits. Upgrade to Starter or above for daily credits, watermark-free exports, and advanced AI tools.', btn: 'Explore plans →', disabled: true },
-  starter:  { label: 'Upgrade to Starter',        heading: '500 fresh credits every day. $25/mo.',                    desc: 'Get 500 daily credits — enough for ~796 images or 119 videos per month. Watermark removal, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
-  creator:  { label: 'Upgrade to Creator',         heading: '1,000 credits daily. No watermark. Pro models.',          desc: 'Upgrade to Creator for 1,000 fresh credits every day — enough to generate ~1,896 images or 284 videos per month, with watermark-free export and advanced voice tools.', btn: 'Upgrade to Creator →', disabled: false },
-  studio:   { label: 'Upgrade to Studio',          heading: '2,000 credits daily. Maximum output.',                    desc: '2,000 daily credits supports ~4,096 images or 614 videos per month — full feature access with the highest generation limits available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
+  free:     { label: "You're on the free plan",  heading: 'Claim 6 credits every day · upgrade for monthly bulk',  desc: 'Free includes a 20-credit welcome gift plus 6 daily credits you can claim with one tap. Upgrade for a monthly credit pool plus watermark-free export, advanced voice cloning, and lip sync.', btn: 'Explore plans →', disabled: true },
+  starter:  { label: 'Upgrade to Starter',        heading: '500 monthly credits. $25/mo.',                          desc: 'Get 500 credits each month with each billing cycle — plus the 6 daily login credits available to all users. Includes watermark-free export, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
+  creator:  { label: 'Upgrade to Creator',         heading: '1,500 monthly credits. No watermark. Pro models.',     desc: '1,500 credits each month plus 6 daily login credits. Watermark-free export, advanced voice cloning, lip sync, CapCut draft export, and NanoBanana Pro model access.', btn: 'Upgrade to Creator →', disabled: false },
+  studio:   { label: 'Upgrade to Studio',          heading: '5,000 monthly credits. Maximum output.',               desc: '5,000 credits each month plus 6 daily login credits — full feature access with the highest monthly allocation available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
 };
 
 /* ─── Component ─── */
@@ -371,7 +371,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
           {/* Footnote */}
           <div className="px-6 py-3 border-t border-background-tertiary flex items-center gap-4 flex-wrap">
-            {['Cancel anytime', 'No hidden fees', 'Instant activation', 'Daily credits reset at midnight'].map((note, i) => (
+            {['Cancel anytime', 'No hidden fees', 'Monthly credits with each billing', '+6 daily login credits for everyone'].map((note, i) => (
               <span key={i} className="flex items-center gap-1.5 text-[11px] text-label-tertiary">
                 <span className="w-1 h-1 rounded-full bg-label-quaternary" />
                 {note}
