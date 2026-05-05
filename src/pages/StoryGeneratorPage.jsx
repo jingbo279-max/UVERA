@@ -65,57 +65,78 @@ const MOCK_SCRIPT = {
 
 /* ── STATIC CREATIVE PROMPTS (50 items) ── */
 const STATIC_PROMPTS = [
-  { emoji: '☕', text: '咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑' },
-  { emoji: '🌊', text: '海边悬崖上，女孩张开双臂迎着海风，裙摆飞扬' },
-  { emoji: '🍜', text: '深夜小吃摊，老板用铁锅翻炒，烟火气十足' },
-  { emoji: '🌸', text: '樱花树下，少年捡起落花，轻轻放在女孩发间' },
-  { emoji: '🏙️', text: '霓虹闪烁的城市街头，孤独的侦探点燃一根烟' },
-  { emoji: '🎻', text: '空旷音乐厅里，小提琴手闭眼演奏，泪水滑落' },
-  { emoji: '🚀', text: '宇航员第一次踏上未知星球，摘下头盔深呼吸' },
-  { emoji: '🦊', text: '森林深处的小屋，女巫调制魔法药剂，窗外雪花飘落' },
-  { emoji: '⚔️', text: '古代战场残阳如血，将军拔出满是缺口的长剑' },
-  { emoji: '🎭', text: '剧院后台，舞者对着镜子最后一次整理红裙' },
-  { emoji: '🌧️', text: '雨夜的巴士站，两个陌生人共撑一把破旧的伞' },
-  { emoji: '🐉', text: '群山之间，巨大的西方巨龙在一声咆哮中振翅起飞' },
-  { emoji: '🎸', text: '废弃工厂的地下室，地下乐队正在疯狂弹奏摇滚' },
-  { emoji: '📸', text: '战地记者躲在沙袋后，按下快门记录爆炸的瞬间' },
-  { emoji: '🐱', text: '阳光明媚的阳台上，一只橘猫伸个懒腰打翻了花盆' },
-  { emoji: '❄️', text: '极光下的雪地里，爱斯基摩犬拉着雪橇狂奔' },
-  { emoji: '🚂', text: '蒸汽火车喷吐着白烟，驶入魔法学院的站台' },
-  { emoji: '🔬', text: '实验室里，科学家看着显微镜下发光的细胞露出微笑' },
-  { emoji: '🏴‍☠️', text: '波涛汹涌的大海上，海盗船长挥舞弯刀大声下令' },
-  { emoji: '🏮', text: '元宵节灯会上，小女孩提着兔子灯笼穿梭在人群中' },
-  { emoji: '🤖', text: '赛博朋克都市的暗巷，机器人流下了一滴蓝色的眼泪' },
-  { emoji: '🎪', text: '马戏团的帐篷里，小丑摘下面具露出了疲惫的脸' },
-  { emoji: '🏹', text: '茂密的精灵森林，精灵弓箭手拉满弓弦瞄准暗影' },
-  { emoji: '🛹', text: '落日余晖下的滑板公园，少年完成了一个完美的翻板' },
-  { emoji: '🍷', text: '豪华游轮的晚宴上，名媛轻摇红酒杯眼神迷离' },
-  { emoji: '🌋', text: '火山口边缘，探险家看着翻滚的岩浆擦去汗水' },
-  { emoji: '🎹', text: '战火过后的废墟中，士兵用残破的钢琴弹起摇篮曲' },
-  { emoji: '🧜‍♀️', text: '深海的珊瑚礁间，美人鱼在五彩斑斓的鱼群中穿梭' },
-  { emoji: '🚁', text: '直升机盘旋在摩天大楼顶端，特工索降而下' },
-  { emoji: '🌻', text: '一望无际的向日葵花海里，少女戴着草帽奔跑' },
-  { emoji: '🥋', text: '道馆里，武术学徒挥汗如雨地练习着回旋踢' },
-  { emoji: '🧛‍♂️', text: '月光下的古堡阳台，吸血鬼伯爵凝视着熟睡的村庄' },
-  { emoji: '🛸', text: '麦田怪圈中央，农夫震惊地看着一束光从天而降' },
-  { emoji: '🧗‍♀️', text: '陡峭的雪山岩壁上，攀岩者艰难地扣上安全扣' },
-  { emoji: '🎨', text: '街头画师在蒙马特高地为一对恋人画下素描' },
-  { emoji: '🦈', text: '深蓝的大海深处，潜水员与庞大的大白鲨擦肩而过' },
-  { emoji: '🏥', text: '医院急诊室，疲惫的医生终于完成了长达十小时的手术' },
-  { emoji: '🧚‍♂️', text: '清晨的叶片上，小仙女扇动着透明的翅膀收集露水' },
-  { emoji: '🏎️', text: 'F1赛车呼啸着冲过终点线，车手在驾驶舱内欢呼' },
-  { emoji: '⛺', text: '星空下的篝火旁，旅人们弹着吉他唱起家乡的歌' },
-  { emoji: '🤠', text: '西部小镇的酒馆门前，牛仔按住帽檐拔出左轮手枪' },
-  { emoji: '🧶', text: '温暖的壁炉前，老奶奶打着毛线，金毛犬趴在脚边' },
-  { emoji: '🛸', text: '废土世界里，拾荒者在黄沙中挖出了一部旧手机' },
-  { emoji: '🕵️‍♀️', text: '古董店的地下室，女侦探用放大镜仔细观察着密码盒' },
-  { emoji: '🏄‍♂️', text: '夏威夷的巨浪中，冲浪者在水管通道里惊险穿梭' },
-  { emoji: '🥷', text: '竹林深处，忍者如鬼魅般在树冠间跳跃穿行' },
-  { emoji: '🏺', text: '法老陵墓内，考古学家举着火把照亮了神秘的壁画' },
-  { emoji: '🏇', text: '激烈的赛马场上，骑师俯身贴近马背向终点冲刺' },
-  { emoji: '🎢', text: '游乐园的过山车到达最高点，所有乘客屏住了呼吸' },
-  { emoji: '🧘‍♀️', text: '晨雾缭绕的寺庙庭院里，僧人敲响了悠远的古钟' }
+  { emoji: '☕', text: 'A barista pulls a perfect espresso in afternoon sunlight, then looks up and smiles' },
+  { emoji: '🌊', text: 'On a seaside cliff, a girl spreads her arms to the wind, dress fluttering' },
+  { emoji: '🍜', text: 'Late-night street food cart — the cook tosses noodles in a sizzling wok' },
+  { emoji: '🌸', text: 'Under cherry blossoms, a boy gently places a fallen petal in a girl\'s hair' },
+  { emoji: '🏙️', text: 'Neon-soaked city street — a lone detective lights a cigarette in the rain' },
+  { emoji: '🎻', text: 'In an empty concert hall, a violinist plays with closed eyes as tears fall' },
+  { emoji: '🚀', text: 'An astronaut steps onto an unknown planet, removes their helmet, breathes deep' },
+  { emoji: '🦊', text: 'Deep forest cabin — a witch brews potion as snow drifts past the window' },
+  { emoji: '⚔️', text: 'Ancient battlefield at dusk — a general unsheaths a battle-worn sword' },
+  { emoji: '🎭', text: 'Backstage at a theatre, a dancer adjusts her red dress one last time in the mirror' },
+  { emoji: '🌧️', text: 'A rainy bus stop at night — two strangers share a single broken umbrella' },
+  { emoji: '🐉', text: 'Between mountain peaks, a massive dragon roars and takes flight' },
+  { emoji: '🎸', text: 'Underground basement venue — a punk band tears through a furious set' },
+  { emoji: '📸', text: 'A war photographer crouches behind sandbags and captures the explosion' },
+  { emoji: '🐱', text: 'Sun-drenched balcony — an orange tabby stretches and topples a flowerpot' },
+  { emoji: '❄️', text: 'Beneath the aurora, a husky team pulls a sled across the snow at full speed' },
+  { emoji: '🚂', text: 'A steam train hisses smoke as it pulls into a magic academy platform' },
+  { emoji: '🔬', text: 'In a sterile lab, a scientist smiles at glowing cells under the microscope' },
+  { emoji: '🏴‍☠️', text: 'Storm-tossed seas — a pirate captain swings a cutlass and shouts orders' },
+  { emoji: '🏮', text: 'A small girl carries a paper rabbit lantern through a Lunar New Year festival crowd' },
+  { emoji: '🤖', text: 'Cyberpunk back-alley — a robot sheds a single luminous blue tear' },
+  { emoji: '🎪', text: 'Inside a circus tent, a clown removes his mask to reveal an exhausted face' },
+  { emoji: '🏹', text: 'Deep elven forest — an archer draws back her bow, aiming at unseen shadows' },
+  { emoji: '🛹', text: 'Skatepark at golden hour — a kid lands a perfect kickflip' },
+  { emoji: '🍷', text: 'Luxury cruise dinner — a socialite swirls red wine, her gaze drifting' },
+  { emoji: '🌋', text: 'On a volcano rim, an explorer wipes sweat as molten lava churns below' },
+  { emoji: '🎹', text: 'Amid post-war ruins, a soldier plays a lullaby on a battered piano' },
+  { emoji: '🧜‍♀️', text: 'A mermaid weaves through coral reefs and schools of bright fish' },
+  { emoji: '🚁', text: 'A helicopter hovers above a skyscraper as an agent rappels down' },
+  { emoji: '🌻', text: 'A girl in a straw hat runs through an endless field of sunflowers' },
+  { emoji: '🥋', text: 'A martial-arts dojo — students drenched in sweat practice spinning kicks' },
+  { emoji: '🧛‍♂️', text: 'Moonlit castle balcony — a vampire lord gazes over the sleeping village' },
+  { emoji: '🛸', text: 'A farmer stands stunned in a crop circle as a beam of light descends' },
+  { emoji: '🧗‍♀️', text: 'On a sheer snowy cliff, a climber strains to clip a safety carabiner' },
+  { emoji: '🎨', text: 'A street artist in Montmartre sketches a couple in love' },
+  { emoji: '🦈', text: 'Deep blue ocean — a diver passes within arm\'s reach of a great white shark' },
+  { emoji: '🏥', text: 'A weary surgeon finishes a ten-hour operation in a quiet ER' },
+  { emoji: '🧚‍♂️', text: 'A tiny fairy beats translucent wings, gathering dew from a leaf at dawn' },
+  { emoji: '🏎️', text: 'An F1 car screams across the finish line, the driver cheering in the cockpit' },
+  { emoji: '⛺', text: 'Travelers under a starry sky play guitar around the campfire and sing of home' },
+  { emoji: '🤠', text: 'Outside a Western saloon, a cowboy tips his hat and draws his revolver' },
+  { emoji: '🧶', text: 'A grandmother knits by a warm hearth, golden retriever asleep at her feet' },
+  { emoji: '🏜️', text: 'In a wasteland, a scavenger digs an old phone out of the yellow sand' },
+  { emoji: '🕵️‍♀️', text: 'In an antique-shop basement, a detective examines a cipher box with a magnifier' },
+  { emoji: '🏄‍♂️', text: 'A surfer threads the inside of a Hawaiian barrel wave' },
+  { emoji: '🥷', text: 'Deep bamboo grove — a ninja leaps spectrally through the canopy' },
+  { emoji: '🏺', text: 'Inside a pharaoh\'s tomb, an archaeologist\'s torch reveals mysterious murals' },
+  { emoji: '🏇', text: 'On the racetrack, a jockey leans low and sprints toward the finish' },
+  { emoji: '🎢', text: 'A rollercoaster crests the highest peak — every rider holds their breath' },
+  { emoji: '🧘‍♀️', text: 'In a misty temple courtyard at dawn, a monk strikes a deep ancient bell' }
 ];
+
+/**
+ * Categorize errors into user-friendly English messages.
+ * Used at every alert() site to give actionable hints instead of raw exceptions.
+ */
+const formatError = (err, fallback = 'Something went wrong') => {
+  const msg = err?.message || String(err);
+  if (msg.includes('SensitiveContent') || msg.includes('PrivacyInformation')) {
+    return 'Your reference media triggered our safety filter. Please try again with material that does not contain real-person likenesses.';
+  }
+  if (msg.toLowerCase().includes('insufficient') || /credits? required/i.test(msg)) {
+    return 'Not enough credits for this action. Upgrade your plan or share to earn more.';
+  }
+  if (msg.includes('429') || msg.toLowerCase().includes('rate limit')) {
+    return 'Too many requests right now. Please wait a moment and try again.';
+  }
+  if (msg.toLowerCase().includes('network') || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+    return 'Network error. Check your connection and try again.';
+  }
+  return `${fallback} (${msg})`;
+};
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const navigate = useNavigate();
@@ -130,7 +151,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [videoType, setVideoType] = useState('trailer');
   const [selectedStyle, setSelectedStyle] = useState('');
   const [styleName, setSelectedStyleName] = useState('');
-  const [stylePage, setStylePage] = useState(0); // Pagination for styles
+  const [stylePage, setStylePage] = useState(0); // legacy — retained in case other refs exist
+  const [styleCategory, setStyleCategory] = useState('all'); // 'all' or a category from STYLES[].category
   
   // Script state
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
@@ -139,6 +161,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Render station state
   const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 1.5 = concept preview, 2 = review, 3 = video, 4 = done
+  // Wall-clock tracking for the long-running video render (renderProgress=3) so
+  // the user sees something other than a spinner — typical render is 30s-3min,
+  // long enough that a static spinner reads as "frozen".
+  const [renderStartedAt, setRenderStartedAt] = useState(null);
+  const [renderElapsedSec, setRenderElapsedSec] = useState(0);
   const [finalVideoUrl, setFinalVideoUrl] = useState(null);
   const [finalConceptUrl, setFinalConceptUrl] = useState(null);
   
@@ -355,7 +382,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Global restart
   const handleRestartWorkflow = () => {
-    if (!window.confirm("确定要取消并重新开始新的创作吗？当前进度将丢失。")) return;
+    if (!window.confirm("Discard current work and start a new creation? Your progress will be lost.")) return;
     localStorage.removeItem('uvera_story_draft');
     setStep(0);
     setSelectedCharacterId('');
@@ -410,23 +437,48 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     fetchCharacters();
   }, []);
 
-  // Effect to check for pending video tasks on page load (recover from reload/navigation)
+  // Effect to check for pending video tasks on page load (recover from reload/navigation).
+  // 24h TTL: stale tasks (browser crashed yesterday, etc.) are dropped — Volcengine
+  // tasks already expire after a few hours, so recovering anything older just wastes
+  // a poll cycle and shows the user a confusing "rendering…" forever.
+  // Tick the elapsed counter while a video render is in flight so the user
+  // gets visible feedback during the 30s-3min wait.
   useEffect(() => {
+    if (renderProgress === 3 && renderStartedAt) {
+      setRenderElapsedSec(Math.floor((Date.now() - renderStartedAt) / 1000));
+      const id = setInterval(() => {
+        setRenderElapsedSec(Math.floor((Date.now() - renderStartedAt) / 1000));
+      }, 1000);
+      return () => clearInterval(id);
+    } else if (renderProgress > 3) {
+      // Render finished — freeze the elapsed display
+    } else {
+      setRenderElapsedSec(0);
+    }
+  }, [renderProgress, renderStartedAt]);
+
+  useEffect(() => {
+    const STALE_TASK_TTL_MS = 24 * 60 * 60 * 1000;
     const pendingJson = localStorage.getItem('uvera_pending_video_task');
-    if (pendingJson) {
-      try {
-        const pendingMsg = JSON.parse(pendingJson);
-        if (pendingMsg && pendingMsg.taskId) {
-           setGeneratedScript(pendingMsg.generatedScript || {});
-           setFinalConceptUrl(pendingMsg.finalConceptUrl || null);
-           setStep(3);
-           setRenderProgress(3);
-           resumeVideoPolling(pendingMsg.taskId, pendingMsg.generatedScript, pendingMsg.finalConceptUrl);
-        }
-      } catch(e) {
-        console.error('Failed to parse pending task', e);
+    if (!pendingJson) return;
+    try {
+      const pendingMsg = JSON.parse(pendingJson);
+      const age = pendingMsg?.timestamp ? Date.now() - pendingMsg.timestamp : Infinity;
+      if (!pendingMsg?.taskId || age > STALE_TASK_TTL_MS) {
+        console.warn(`[recovery] Dropping stale pending task (age ${Math.round(age / 60_000)}m)`);
         localStorage.removeItem('uvera_pending_video_task');
+        return;
       }
+      setGeneratedScript(pendingMsg.generatedScript || {});
+      setFinalConceptUrl(pendingMsg.finalConceptUrl || null);
+      setStep(3);
+      setRenderProgress(3);
+      // Resume the elapsed-time meter from the original render start
+      setRenderStartedAt(pendingMsg.timestamp || Date.now());
+      resumeVideoPolling(pendingMsg.taskId, pendingMsg.generatedScript, pendingMsg.finalConceptUrl);
+    } catch (e) {
+      console.error('Failed to parse pending task', e);
+      localStorage.removeItem('uvera_pending_video_task');
     }
   }, []);
 
@@ -476,7 +528,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setGeneratedScript(result);
     } catch (err) {
       console.error(err);
-      alert('Script generation failed: ' + err.message);
+      alert(formatError(err, 'Script generation failed.'));
       if (!isAuto) setStep(2); // fallback
     } finally {
       setIsGeneratingScript(false);
@@ -540,7 +592,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setRenderProgress(1.5);
     } catch (err) {
       console.error('Render pipeline error:', err);
-      alert('Render pipeline encountered an error: ' + err.message);
+      alert(formatError(err, 'The render pipeline failed.'));
       setRenderProgress(0);
       setStep(3); // Go back on error
     }
@@ -548,7 +600,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleGenerateVideo = async () => {
     if (credits < 15) {
-      alert('积分不足，生成视频需要 15 Credits。请升级您的订阅或分享获取积分。');
+      alert('Not enough credits. Video generation requires 15 credits. Upgrade your plan or claim daily credits to continue.');
       return;
     }
 
@@ -563,6 +615,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
       // 3. Video Render
       setRenderProgress(3);
+      setRenderStartedAt(Date.now());
       const basePrompt = generatedScript.videoPrompt || generatedScript.summary;
       
       const scriptDetails = generatedScript.shots
@@ -607,11 +660,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('Render pipeline error:', err);
-      if (err.message && err.message.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
-        alert('生成失败：您上传的素材包含真实人物的隐私特征，触发了火山引擎的安全拦截，请尝试使用不包含真人正脸的素材。');
-      } else {
-        alert('Render pipeline encountered an error: ' + err.message);
-      }
+      alert(formatError(err, 'Video generation failed.'));
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
@@ -687,7 +736,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setGenerateAssetRefUrl('');
       setShowGenerateAssetPanel(false);
     } catch (err) {
-      alert('生成失败: ' + err.message);
+      alert(formatError(err, 'Generation failed.'));
     } finally {
       setIsGeneratingAsset(false);
     }
@@ -738,7 +787,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setIsPromptOptimized(true);
     } catch (err) {
       console.error(err);
-      alert('优化提示词失败，请重试');
+      alert('Could not optimize the prompt. Please try again.');
     } finally {
       setIsOptimizingPrompt(false);
     }
@@ -748,7 +797,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleFreeSegmentGenerate = async (referenceVideoUrl = null) => {
     if (freeSegmentGenerating) return; // guard against double-click
     if (!freePrompt && freeAssets.length === 0 && !referenceVideoUrl) {
-      alert('请输入文字或上传参考素材');
+      alert('Please enter a prompt or upload reference material first.');
       return;
     }
 
@@ -757,13 +806,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     
     const cost = freeModeCost;
     if (credits < cost) {
-      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分，当前余额 ${credits}。`);
+      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits — current balance ${credits}.`);
       setFreeSegmentGenerating(false);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分。`);
+      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits.`);
       setFreeSegmentGenerating(false);
       return;
     }
@@ -852,9 +901,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (err) {
       console.error('Segment generation error:', err);
       if (err.message?.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
-        alert('生成失败：素材包含真人隐私特征，触发安全拦截。');
+        alert('Generation blocked: your reference contains real-person likenesses that trigger our safety filter.');
       } else {
-        alert('生成失败: ' + err.message);
+        alert(formatError(err, 'Generation failed.'));
       }
       setFreeSegments(prev => prev.filter(s => s.id !== segId));
     } finally {
@@ -883,7 +932,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleMergeSegments = async () => {
     const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
     if (readySegments.length < 2) {
-      alert('至少需要 2 个视频片段才能合并。');
+      alert('You need at least 2 video segments to merge.');
       return;
     }
     
@@ -944,7 +993,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('FFmpeg merge error:', err);
-      alert('视频合并失败: ' + err.message);
+      alert(formatError(err, 'Video merge failed.'));
     } finally {
       setIsMergingSegments(false);
     }
@@ -953,7 +1002,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleDownloadAll = () => {
     const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
     if (readySegments.length === 0) {
-      alert('没有可以下载的视频片段。');
+      alert('No video segments available to download.');
       return;
     }
     readySegments.forEach((seg, index) => {
@@ -974,19 +1023,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleFreeModeGenerate = async () => {
     if (!freePrompt && freeAssets.length === 0) {
-      alert('请输入文字或上传参考素材');
+      alert('Please enter a prompt or upload reference material first.');
       return;
     }
     
     // Deduct credits (dynamic cost)
     const cost = freeModeCost;
     if (credits < cost) {
-      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分，当前余额 ${credits}。`);
+      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits — current balance ${credits}.`);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`积分不足！生成 ${freeDuration}s ${videoResolution} 视频需要 ${cost} 积分。`);
+      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits.`);
       return;
     }
     setCredits(res.newCredits);
@@ -1024,7 +1073,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (err) {
       console.error('Free mode error:', err);
       if (err.message && err.message.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
-        alert('生成失败：您上传的视频/图片可能包含真实人物的隐私特征，触发了火山引擎的安全拦截，请尝试使用不包含真人正脸的素材。');
+        alert('Generation blocked: your uploaded video/image likely contains real-person likenesses that triggered our safety filter. Please try material without recognizable faces.');
       } else {
         alert('Error: ' + err.message);
       }
@@ -1187,7 +1236,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       clearPendingTask(); // task successful, clear storage lock
     } catch (err) {
       console.error('Render pipeline error:', err);
-      alert('Render pipeline encountered an error: ' + err.message);
+      alert(formatError(err, 'The render pipeline failed.'));
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
@@ -1200,16 +1249,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         await navigator.share({ title: 'UVERA.ai Video', text: shareText, url: previewVideoUrl || window.location.href });
       } else {
         await navigator.clipboard.writeText(shareText);
-        alert('分享链接已复制到剪贴板！');
+        alert('Share link copied to clipboard.');
       }
       
       const res = await handleShareCredits();
       if (res.success) {
         setCredits(res.newCredits);
         setDailyShareCount(res.newCount);
-        alert(`分享成功！获得 10 积分奖励。 (今日已分享 ${res.newCount}/3 次)`);
+        alert(`Share successful — +10 credits! (${res.newCount}/3 shares today)`);
       } else if (res.reason === 'daily_limit_reached') {
-        alert('今日分享奖励已达上限 (3/3)，明天再来分享吧！');
+        alert('Daily share reward limit reached (3/3). Come back tomorrow.');
       }
     } catch (err) {
       console.log('Share canceled or failed', err);
@@ -1259,7 +1308,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       updatedEps[idx].status = 'ready';
       setSeriesEpisodes(updatedEps);
     } catch (e) {
-      alert("上传失败: " + e.message);
+      alert(formatError(e, 'Upload failed.'));
       const updatedEps = [...seriesEpisodes];
       updatedEps[idx].status = 'empty';
       setSeriesEpisodes(updatedEps);
@@ -1270,7 +1319,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
       {creationLevel === 'select' && !(isContinuation || isRecast) ? (
         <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
-          <h1 className="text-4xl font-bold text-label mb-12">开启您的创作之旅</h1>
+          <h1 className="text-4xl font-bold text-label mb-12">Start your creation</h1>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
             <button 
               onClick={() => setCreationLevel('series')}
@@ -1279,8 +1328,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
                 <TreeStructure size={40} className="text-accent" />
               </div>
-              <h2 className="text-2xl font-bold text-label mb-3">创建剧集</h2>
-              <p className="text-sm text-label-secondary text-center">构建完整故事线，设定固定主演班底，分集上传或选择已有视频，也可AI快速生成，打造沉浸式连续剧体验。</p>
+              <h2 className="text-2xl font-bold text-label mb-3">Create a Series</h2>
+              <p className="text-sm text-label-secondary text-center">Build a full story arc with a recurring cast. Upload or generate episode by episode for an immersive serialized experience.</p>
             </button>
 
             <button 
@@ -1290,8 +1339,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
                 <Sparkle size={40} className="text-accent" />
               </div>
-              <h2 className="text-2xl font-bold text-label mb-3">快速创建</h2>
-              <p className="text-sm text-label-secondary text-center">使用自由模式或快捷向导，单次快速生成独立视频或短片片段。</p>
+              <h2 className="text-2xl font-bold text-label mb-3">Quick Create</h2>
+              <p className="text-sm text-label-secondary text-center">Use Free mode or the guided wizard to spin up a standalone video or short segment in one shot.</p>
             </button>
           </div>
         </div>
@@ -1419,7 +1468,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                         上传视频
                                      </label>
                                      <button 
-                                       onClick={() => alert("功能开发中：请先在主页资料库选择已发布的视频。")}
+                                       onClick={() => alert("Coming soon. For now, please choose a published video from the home Library.")}
                                        className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors"
                                      >
                                         选择视频
@@ -1573,7 +1622,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           }
                         }
                       } catch(err) {
-                        alert('上传失败: ' + err.message);
+                        alert(formatError(err, 'Upload failed.'));
                       } finally {
                         setIsUploadingRef(false);
                       }
@@ -1675,7 +1724,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               setGenerateAssetRefUrl(url);
                               setShowGenerateAssetCharPicker(false);
                             } catch (err) {
-                              alert('上传失败: ' + err.message);
+                              alert(formatError(err, 'Upload failed.'));
                             }
                           }} />
                         </div>
@@ -2121,11 +2170,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             </button>
           )}
           <h1 className="text-xl font-semibold text-label">
-            {step === 0 && "Step 1/4: 选择角色 (Select Character)"}
-            {step === 1 && "Step 2/4: 描绘你的故事 (Story Idea)"}
-            {step === 2 && "Step 3/4: 确定视觉风格 (Visual Style)"}
-            {step === 3 && "Step 4/4: 确认剧本分镜 (Review Script)"}
-            {step === 4 && "渲染总控 (Render Station)"}
+            {step === 0 && "Step 1/4: Select Character"}
+            {step === 1 && "Step 2/4: Story Idea"}
+            {step === 2 && "Step 3/4: Visual Style"}
+            {step === 3 && "Step 4/4: Review Script"}
+            {step === 4 && "Render Station"}
           </h1>
           <div className="flex gap-2">
             {[0,1,2,3,4].map(s => (
@@ -2133,7 +2182,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             ))}
           </div>
           {step > 0 && renderProgress !== 4 && (
-            <button onClick={handleRestartWorkflow} className="p-2 -mr-2 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors ml-4" title="取消并重新开始">
+            <button onClick={handleRestartWorkflow} className="p-2 -mr-2 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors ml-4" title="Cancel and restart">
               <X size={20} />
             </button>
           )}
@@ -2142,8 +2191,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 0: SELECT CHARACTER ── */}
         {step === 0 && (
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">选择参演角色</h2>
-            <p className="text-sm text-label-secondary mb-8">我们将提取该角色的核心身份特征用于故事演绎。</p>
+            <h2 className="text-2xl font-bold text-label mb-2">Select your cast</h2>
+            <p className="text-sm text-label-secondary mb-8">We'll extract the character's core identity features and use them to bring the story to life.</p>
             
             {isAddingCharacter ? (
               <InlineCharacterCreator 
@@ -2219,7 +2268,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             setIsAddingCharacter(true);
                           } else {
                             window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'character_slots' } }));
-                            alert(`订阅限制: 您的 ${userTier.toUpperCase()} 套餐最多只能创建 ${maxCharacters} 个角色。请升级获取更多角色槽位！`);
+                            alert(`Plan limit reached: your ${userTier.toUpperCase()} plan allows up to ${maxCharacters} characters. Upgrade to add more.`);
                           }
                         }}
                         className={`flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed transition-colors ${
@@ -2257,7 +2306,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     disabled={!selectedCharacterId}
                     className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
                   >
-                    下一步: 构思剧情 <ArrowRight size={18} />
+                    Next: Story Idea <ArrowRight size={18} />
                   </button>
                 </div>
               </div>
@@ -2268,16 +2317,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 1: TRANSCRIPT ── */}
         {step === 1 && (
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">一句话 · 创宇宙</h2>
-            <p className="text-sm text-label-secondary mb-8">我们需要您的基础概念来召唤编剧大模型。</p>
-            
+            <h2 className="text-2xl font-bold text-label mb-2">One sentence · one universe</h2>
+            <p className="text-sm text-label-secondary mb-8">We just need your seed concept — the screenwriter model takes it from there.</p>
+
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-medium text-label mb-2">故事描述 (Transcript)</label>
+                <label className="block text-sm font-medium text-label mb-2">Story description (Transcript)</label>
                 <textarea
                   value={transcript}
                   onChange={e => setTranscript(e.target.value)}
-                  placeholder="例如: 一个咖啡师在午后阳光下煮一杯特别的咖啡，最后抬头微笑..."
+                  placeholder="e.g. A barista pulls a perfect espresso in the afternoon sunlight, then looks up and smiles…"
                   rows={4}
                   className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
@@ -2299,7 +2348,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-label mb-2">成片类型 (Video Type)</label>
+                <label className="block text-sm font-medium text-label mb-2">Video type</label>
                 <div className="grid grid-cols-2 gap-3">
                   {VIDEO_TYPES.map(vt => (
                     <button
@@ -2320,7 +2369,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 disabled={!transcript.trim()}
                 className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
               >
-                下一步: 选择风格 <ArrowRight size={18} />
+                Next: Visual Style <ArrowRight size={18} />
               </button>
             </div>
           </div>
@@ -2329,56 +2378,66 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 2: STYLE ── */}
         {step === 2 && (
           <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">选择视觉语言</h2>
-            <p className="text-sm text-label-secondary mb-8">我们将以此风格为您生成角色概念图及最终成片。(部分写实风格将触发真人合规审核)</p>
+            <h2 className="text-2xl font-bold text-label mb-2">Choose your visual style</h2>
+            <p className="text-sm text-label-secondary mb-8">We'll use this style to generate concept art and the final video. (Photorealistic styles may trigger live-person safety review.)</p>
             
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {STYLES.slice(stylePage * 9, (stylePage + 1) * 9).map(style => (
-                <button
-                  key={style.id}
-                  onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
-                  className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all bg-gradient-to-br ${style.color} ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02] bg-white' : `${style.border} hover:border-label-tertiary opacity-80 hover:opacity-100`}`}
-                >
-                  {selectedStyle === style.id && (
-                    <div className="absolute top-3 right-3 text-accent"><CheckCircle weight="fill" size={20} /></div>
-                  )}
-                  <ImageIcon size={32} weight={selectedStyle === style.id ? 'duotone' : 'light'} className={selectedStyle === style.id ? 'text-accent' : 'text-label-tertiary'} />
-                  <div className="text-center">
-                    <p className="text-sm font-medium text-label">{style.name}</p>
-                    <p className="text-[11px] text-label-secondary mt-1">{style.category}</p>
+            {/* Category filter tabs — replaces 9-per-page pagination so users can
+                browse all styles in a category without paging next/prev repeatedly. */}
+            {(() => {
+              const CATEGORY_LABELS = {
+                'all': 'All',
+                '动画经典': 'Animation Classics',
+                '传统工艺美术': 'Traditional Crafts',
+                '游戏前卫与艺术': 'Avant-garde & Game Art',
+                '现代视觉与实验': 'Modern & Experimental',
+              };
+              const categories = ['all', ...Array.from(new Set(STYLES.map(s => s.category)))];
+              const filteredStyles = styleCategory === 'all'
+                ? STYLES
+                : STYLES.filter(s => s.category === styleCategory);
+              return (
+                <>
+                  <div className="mb-5 flex flex-wrap gap-2 -mx-1 px-1 overflow-x-auto no-scrollbar">
+                    {categories.map(cat => {
+                      const isActive = styleCategory === cat;
+                      const count = cat === 'all' ? STYLES.length : STYLES.filter(s => s.category === cat).length;
+                      return (
+                        <button
+                          key={cat}
+                          onClick={() => setStyleCategory(cat)}
+                          className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
+                            isActive
+                              ? 'bg-accent text-white shadow-sm'
+                              : 'bg-background-secondary text-label-secondary hover:bg-background-tertiary hover:text-label'
+                          }`}
+                        >
+                          {CATEGORY_LABELS[cat] || cat} <span className="opacity-60 ml-0.5">({count})</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </button>
-              ))}
-            </div>
 
-            {/* Pagination Controls */}
-            {STYLES.length > 9 && (
-              <div className="mt-8 flex items-center justify-center gap-4">
-                <button 
-                  onClick={() => setStylePage(p => Math.max(0, p - 1))}
-                  disabled={stylePage === 0}
-                  className="p-2 rounded-full hover:bg-background-secondary disabled:opacity-30 disabled:hover:bg-transparent transition"
-                >
-                  <ArrowLeft size={20} />
-                </button>
-                <div className="flex gap-2">
-                  {Array.from({ length: Math.ceil(STYLES.length / 9) }).map((_, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setStylePage(idx)}
-                      className={`w-2 h-2 rounded-full transition-colors ${stylePage === idx ? 'bg-accent w-6' : 'bg-background-tertiary hover:bg-background-secondary'}`}
-                    />
-                  ))}
-                </div>
-                <button 
-                  onClick={() => setStylePage(p => Math.min(Math.ceil(STYLES.length / 9) - 1, p + 1))}
-                  disabled={stylePage >= Math.ceil(STYLES.length / 9) - 1}
-                  className="p-2 rounded-full hover:bg-background-secondary disabled:opacity-30 disabled:hover:bg-transparent transition"
-                >
-                  <ArrowRight size={20} />
-                </button>
-              </div>
-            )}
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-h-[60vh] overflow-y-auto pr-1 -mr-1">
+                    {filteredStyles.map(style => (
+                      <button
+                        key={style.id}
+                        onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
+                        className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all bg-gradient-to-br ${style.color} ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02] bg-white' : `${style.border} hover:border-label-tertiary opacity-80 hover:opacity-100`}`}
+                      >
+                        {selectedStyle === style.id && (
+                          <div className="absolute top-3 right-3 text-accent"><CheckCircle weight="fill" size={20} /></div>
+                        )}
+                        <ImageIcon size={32} weight={selectedStyle === style.id ? 'duotone' : 'light'} className={selectedStyle === style.id ? 'text-accent' : 'text-label-tertiary'} />
+                        <div className="text-center">
+                          <p className="text-sm font-medium text-label">{style.name}</p>
+                          <p className="text-[11px] text-label-secondary mt-1">{CATEGORY_LABELS[style.category] || style.category}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
 
             <div className="mt-10 flex justify-end flex-wrap gap-4">
               <button
@@ -2386,7 +2445,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 disabled={!selectedStyle}
                 className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20 rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
               >
-                唤醒 AI 编剧 <Sparkle size={18} />
+                Summon the AI screenwriter <Sparkle size={18} />
               </button>
             </div>
           </div>
@@ -2529,11 +2588,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    </div>
                    
                    <button onClick={handleGenerateVideo} className="px-8 py-3.5 mt-2 bg-label text-background rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition">
-                     {isContinuation ? '确认配置，合成视频' : '确认图片，合成视频'} <VideoCamera size={18} />
+                     {isContinuation ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
                    </button>
                    {!isContinuation && (
                      <button onClick={handleNextToRender} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
-                       <ArrowsClockwise size={18} /> 不太满意，重新生成角色设定图
+                       <ArrowsClockwise size={18} /> Not quite right — regenerate concept art
                      </button>
                    )}
                 </div>
@@ -2545,8 +2604,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {renderProgress > 2 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 2 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 2 ? 'text-label' : 'text-label-tertiary'}`}>2. 真人合规审核</h4>
-                  <p className="text-xs text-label-secondary mt-1">提交至 Ark 平台核验图片合规性。</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 2 ? 'text-label' : 'text-label-tertiary'}`}>2. Live-person safety review</h4>
+                  <p className="text-xs text-label-secondary mt-1">Submitting the concept image to the Ark platform for compliance verification.</p>
                 </div>
               </div>
 
@@ -2555,9 +2614,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="mt-0.5">
                   {renderProgress > 3 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
-                <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 3 ? 'text-label' : 'text-label-tertiary'}`}>3. 渲染终端成片</h4>
-                  <p className="text-xs text-label-secondary mt-1">调用视频大模型将分镜合成为完整影片。</p>
+                <div className="flex-1">
+                  <h4 className={`text-base font-medium ${renderProgress >= 3 ? 'text-label' : 'text-label-tertiary'}`}>3. Render the final video</h4>
+                  <p className="text-xs text-label-secondary mt-1">Composing the storyboard into a finished cut. Typically takes 30 seconds to 3 minutes.</p>
+                  {renderProgress === 3 && (
+                    <div className="mt-2 flex items-center gap-3">
+                      <span className="text-xs font-mono text-accent tabular-nums">
+                        {Math.floor(renderElapsedSec / 60)}:{String(renderElapsedSec % 60).padStart(2, '0')} elapsed
+                      </span>
+                      <div className="flex-1 max-w-[180px] h-1 bg-background-tertiary rounded-full overflow-hidden">
+                        {/* Visual feedback so the static spinner doesn't read as frozen.
+                            Linear progress assuming a 3-minute upper bound — not scientifically
+                            accurate but better than nothing for keeping users patient. */}
+                        <div
+                          className="h-full bg-accent transition-all duration-1000"
+                          style={{ width: `${Math.min(95, (renderElapsedSec / 180) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2567,8 +2642,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {renderProgress > 3.5 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3.5 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 3.5 ? 'text-label' : 'text-label-tertiary'}`}>4. 自动化全球 CDN 部署</h4>
-                  <p className="text-xs text-label-secondary mt-1">同步最终成片到 Cloudflare Stream 加速网络。</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 3.5 ? 'text-label' : 'text-label-tertiary'}`}>4. Deploy to global CDN</h4>
+                  <p className="text-xs text-label-secondary mt-1">Syncing the final video to Cloudflare Stream's edge network for fast worldwide delivery.</p>
                 </div>
               </div>
 
