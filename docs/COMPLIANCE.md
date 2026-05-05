@@ -207,21 +207,41 @@ By publishing, you agree to the [Content License Terms ↗]
 
 ---
 
-## 5. 版权 & 用户协议文本（待法务定稿）
+## 5. 版权 & 用户协议文本（v0.1 draft 已落地，待律师定稿）
 
-**状态**: 🔴 未开始
+**状态**: 🟡 v0.1 草稿完成（2026-05-05），待外部律师终审
 
-Leon + 费 + 法务（待定）共同起草，覆盖以下条款：
-- 用户发布作品时的默认权利归属
-- Branch / Recast 勾选时让渡的权利边界
-- 平台使用用户内容（展示 / 推荐 / 训练）的范围
-- 官方公共 Avatar 的 model release / IP agreement 模板
-- CC-BY-SA 或自定义条款的选择
+**已落地输出物**：
+- [`docs/TERMS-OF-SERVICE.md`](./TERMS-OF-SERVICE.md) — 用户协议 v0.1（含管辖、仲裁、退款、订阅、责任限制）
+- [`docs/PRIVACY.md`](./PRIVACY.md) — 隐私政策 v0.1（GDPR + CCPA 双覆盖，含第三方处理者列表与 cookie 清单）
+- [`docs/CONTENT-LICENSE.md`](./CONTENT-LICENSE.md) — 内容授权条款 v0.1（Branch / Recast / Avatar / AI 训练边界）
 
-**输出物**：
-- `docs/TERMS-OF-SERVICE.md`（用户协议）
-- `docs/CONTENT-LICENSE.md`（内容授权条款，Publish 流 UI 中链接指向此文档）
-- `docs/PRIVACY.md`（隐私政策）
+**草稿决策原则**（费 2026-05-05 定）：
+- 主体：longVV Ltd（美国，默认 Delaware 注册，待律师确认）
+- 地理范围：c — 全球开放，**不含中国大陆**
+- AI 训练：d — 仅训练 Official Avatar 库，绝不训练用户内容
+- 退款：a — 7 天无理由全退（首次购买）
+- 最低年龄：16（GDPR-friendly）
+- 联系邮箱：legal@uvera.ai
+
+**律师 review checklist** 写在每份文档顶部（`[REVIEW NEEDED]` 标记）。涉及：
+- Delaware 注册状态确认 / 物理地址 / DMCA agent designation
+- 强制仲裁 + class waiver 在美国与 EU 的执行边界
+- SCC / DPF 数据跨境传输机制
+- 第三方处理者 DPA 是否齐备
+- 部分 EU 成员国的儿童同意年龄差异（13/14/15 vs 我们的 16）
+
+**未完成项**（律师终审前不上线生产 UI）：
+- 法律实体真实地址
+- DMCA 指定代理（向美国版权局登记）
+- EU representative 任命（如 EU 用户量触发 GDPR Art. 27）
+
+**输出物原始要求**（保留作历史记录）：
+- 用户发布作品时的默认权利归属 ✓ Content License §1-2
+- Branch / Recast 勾选时让渡的权利边界 ✓ Content License §5-6
+- 平台使用用户内容（展示 / 推荐 / 训练）的范围 ✓ Content License §2 + §4
+- 官方公共 Avatar 的 model release / IP agreement 模板 ⏳ 需另外起草（不属本期）
+- CC-BY-SA 或自定义条款的选择 → 选择自定义（更贴合 Branch / Recast 的精细授权结构）
 
 ---
 

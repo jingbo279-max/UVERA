@@ -7,6 +7,37 @@
 
 ## 📝 待部署
 
+### 2026-05-05 - 法务三件套 v0.1 草稿（TOS / Privacy / Content License）
+
+**总结**：
+GA 上线（5/8）合规前置。起草 [docs/TERMS-OF-SERVICE.md](docs/TERMS-OF-SERVICE.md) / [docs/PRIVACY.md](docs/PRIVACY.md) / [docs/CONTENT-LICENSE.md](docs/CONTENT-LICENSE.md) v0.1，每份 ~300-500 行，覆盖产品当前合规边界。**待外部律师终审后上线 UI 链接**。
+
+**关键决策**（费 2026-05-05 定，记录在 [COMPLIANCE.md §5](docs/COMPLIANCE.md)）：
+- 法律主体：longVV Ltd，美国（默认 Delaware）
+- 地理范围：全球开放，**不含中国大陆**（合同条款排除 + 待评估 IP geo-blocking）
+- AI 训练：仅训练 Official Avatar 库，绝不训练用户内容（与 [COMPLIANCE.md §1, §4](docs/COMPLIANCE.md) 红线一致）
+- 退款：7 天无理由全退（首次购买）
+- 最低年龄：16
+- 法务联系：legal@uvera.ai
+
+**主要变更**：
+- [x] [docs/TERMS-OF-SERVICE.md](docs/TERMS-OF-SERVICE.md) — 17 节，含资格 / 注册 / 订阅 / 退款 / 禁止行为 / 免责 / 责任限制 / 管辖 / 仲裁 / EU 消费者保留
+- [x] [docs/PRIVACY.md](docs/PRIVACY.md) — 15 节，含数据收集 / 第三方处理者列表（Supabase / Cloudflare / Stripe / Gemini / BytePlus / Neodomain）/ GDPR 法律基础 / CCPA 权利 / 跨境传输 / Cookie 清单
+- [x] [docs/CONTENT-LICENSE.md](docs/CONTENT-LICENSE.md) — 12 节，含限制性 license / Avatar 形象权 / AI 训练边界 / Branch & Recast 权利让渡 / DMCA / 账号删除
+- [x] [docs/COMPLIANCE.md §5](docs/COMPLIANCE.md) — 状态 🔴 → 🟡，记录决策与未完成项
+
+**Lawyer review checklist**（每份文档顶部）：
+- Delaware 注册地确认
+- 强制仲裁 + class waiver 在美 / EU 的执行边界
+- SCC / DPF 跨境传输机制
+- DMCA 代理登记（需物理地址）
+- EU representative 任命（如 EU 用户量触发 Art. 27）
+- 部分 EU 成员国儿童同意年龄（13/14/15 vs 16）
+
+**影响范围**：法务文档 | 合规
+**类型**：📋 文档（非代码变更）
+**下一步**：费转外部律师终审 → 律师改后回 v0.2 → 上线时挂 Footer + 注册流 + Publish 流
+
 ### 2026-05-05 - 严格 RLS policies（修复 P0 数据安全漏洞）
 
 **总结**：
