@@ -7,21 +7,35 @@
 
 ## 📝 待部署
 
-### 2026-05-05 - CI 自动部署：迁移到 GitHub Actions
+### 2026-05-05 - CI 改 build-only check（auto-deploy 推迟到上线后）
 
 **总结**：
-旧的 Cloudflare Workers Build 集成的 OAuth scope 不全（缺 `workers/assets/upload` 权限），5/3 起所有 push 自动 deploy 都 401。改用 GitHub Actions + 显式 API token，token 由我们控制 scope。
+原计划用 GitHub Actions 替换坏掉的 Cloudflare Workers Build 集成，做 push-to-main 自动部署。**经过约 2 小时排查**（详见下方决策日志），始终卡在 wrangler 4.87 + 自定义 API token 调 `/workers/services/uvera` 返 `code: 10000` 的鉴权错误，curl 用同 token 同 URL 又能 200。属于 wrangler / CI runner / token 之间的深层不兼容，5/8 窗口内不再深挖。
+
+**5/8 救火方案**：
+- CI 只跑 `npm run build` + `node --check public/_worker.js` 验证代码能编译
+- 实际 deploy 走本地 `npm run deploy`（`wrangler login` OAuth 已验证可用）
+- auto-deploy 进 [docs/DEFERRED-DECISIONS.md](docs/DEFERRED-DECISIONS.md) 等上线后再追
 
 **主要变更**：
-- [x] [.github/workflows/deploy.yml](.github/workflows/deploy.yml) — 新建 workflow，trigger on push to main + manual dispatch；用 `cloudflare/wrangler-action@v3` + 自定义 token 部署
-- [x] 配套外部配置（费完成）：
-  - 在 longvv.dev@gmail.com 账户创建 CF API Token（Workers Scripts: Edit / Workers R2: Edit / Account Settings: Read / Workers Routes: Edit）
-  - GitHub repo 加 3 个 secrets：`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `VITE_ADMIN_EMAILS`
-  - 在 Cloudflare dashboard 解除旧 Workers Build 集成
+- [x] `.github/workflows/build-check.yml`（rename from `deploy.yml`）— 移除 wrangler deploy step，加 build + worker syntax check
+- [x] [scripts/create-cf-token.sh](scripts/create-cf-token.sh) 保留 — 排查过程中写的工具，未来重启 CI 修复时可复用
+- [x] [wrangler.jsonc](wrangler.jsonc) 保留 `account_id` 字段 — 本地 `npm run deploy` 也用得上
 
-**影响范围**：CI/CD 部署流程
-**类型**：🔧 重构
-**验证方式**：本 commit push 即触发新 workflow，观察 GitHub Actions 输出
+**决策日志**（CI 排查时间线，留作记录）：
+- 改 GitHub Actions 用 `cloudflare/wrangler-action@v3` → action 吞错误
+- 改成 `npx wrangler deploy` 直接调用 → 暴露 `CLOUDFLARE_API_TOKEN missing`
+- secrets 加上 → 暴露 `Account tag in access policy must match tag in request uri` →
+  发现 secrets 加成了 Environment secrets 不是 Repo secrets
+- 搬到 Repo secrets → 暴露 `7003 object identifier is invalid` → 发现 token scope 不够
+- 用 Global API Key 脚本生成 token（7 → 11 → 14 → 20 个 permission groups 逐次扩） → 还是 10000
+- wrangler 4.83 → 4.87 升级 → 还是 10000
+- account_id 写进 wrangler.jsonc 而非 secret → 还是 10000（说明 secret 不是问题）
+- curl 同 URL 同 token 验证 → **本地 200，CI 10000**（关键差异）
+- 决定止损，5/8 上线后再追
+
+**影响范围**：CI/CD
+**类型**：🔧 重构（务实降级）
 
 ### 2026-05-05 - 法务三件套 v0.1 草稿（TOS / Privacy / Content License）
 
