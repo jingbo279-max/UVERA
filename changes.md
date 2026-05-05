@@ -7,6 +7,30 @@
 
 ## 📝 待部署
 
+### 2026-05-05 - 严格 RLS policies（修复 P0 数据安全漏洞）
+
+**总结**：
+RLS 审计发现 `users` / `orders` / `recommended_content` / `system_configs` / `characters` 5 张表都是 `using (true)` 全开 ALL 权限。任何匿名访客拿 bundle 里的 Supabase anon key 即可读取所有 PII / 删除所有用户 / 篡改首页 feed / 改系统配置。这是比 admin 密码更严重的 P0 漏洞。修复：替换为按行授权策略（owner-only / admin-full / public-read-published）。
+
+**主要变更**：
+
+- [x] [migrations/20260505_strict_rls_policies.up.sql](migrations/20260505_strict_rls_policies.up.sql) — 替换 5 张表的 "allow public all access" policy；新增 `is_admin()` helper（读 JWT user_metadata.is_admin flag）
+- [x] [migrations/20260505_strict_rls_policies.down.sql](migrations/20260505_strict_rls_policies.down.sql) — 配套 rollback（紧急用）
+- [x] Pre-flight 安全：UPDATE `auth.users` 给 `longvv.dev@gmail.com` / `feifeixp@gmail.com` 打 `is_admin=true` flag，跑前自检至少 1 个 admin 存在，否则整事务 abort 防止锁死
+
+**Policy 设计**：
+- `users` — 自己 + admin
+- `orders` — 自己 read，admin 全控（真支付应走 service_role）
+- `recommended_content` — public 读 published，作者管自己（artist=uid），admin 全控
+- `system_configs` — admin 唯一
+- `characters` — owner only + admin
+- `user_likes` / `user_saves` — 已是 own-only，未改动
+
+**部署方式**：手动粘贴到 Supabase Dashboard → SQL Editor → Run（项目无自动迁移框架）
+
+**影响范围**：数据库授权层 | 安全
+**类型**：🔒🔒 P0 安全修复
+
 ### 2026-05-05 - Admin 登录改造（Supabase auth + 白名单）
 
 **总结**：
