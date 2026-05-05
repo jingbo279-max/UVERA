@@ -7,7 +7,20 @@
 
 ## 📝 待部署
 
-（暂无）
+### 2026-05-05 - 修复 _worker.js 语法错误（恢复 Cloudflare 部署）
+
+**总结**：
+修复 `public/_worker.js:610` 的少缺 `}`。该 bug 在 commit `704307c` 引入，导致 5/3 起所有 Cloudflare Pages 部署在 `wrangler deploy` 阶段失败（esbuild 报 `Expected "}" but found ";"` at line 912）。该 commit 添加 `/api/proxy-asset` handler 时，`optimize-prompt` route 的 catch 关闭后，外层 `if` 缺一个闭合 brace，导致后续所有路由意外嵌套在它内部，文件末尾的 `};` 关错了块。
+
+**主要变更**：
+
+- [x] `public/_worker.js:610` — 在 `} catch (err) { ... }` 之后补回 `      }` 关闭 `if (optimize-prompt)` 外层
+- [x] `node --check` 通过；`wrangler deploy --dry-run` 通过
+
+**影响范围**：Cloudflare Pages 部署
+**类型**：🐛 严重修复（unblock 上线）
+
+
 
 ---
 
