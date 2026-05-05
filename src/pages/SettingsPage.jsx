@@ -125,6 +125,63 @@ export default function SettingsPage({
 /* ── Tab Views ── */
 
 function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
+  const [localCredits, setLocalCredits] = useState(credits);
+  const [claiming, setClaiming] = useState(false);
+  const [claimableToday, setClaimableToday] = useState(false);
+  const [claimMessage, setClaimMessage] = useState(null);
+  const isPaid = tier && tier !== 'free';
+
+  // Sync prop on first load and detect whether today's daily credits are still claimable.
+  useEffect(() => {
+    setLocalCredits(credits);
+    if (!isPaid) { setClaimableToday(false); return; }
+    supabase.auth.getUser().then(({ data }) => {
+      const meta = data?.user?.user_metadata || {};
+      const today = new Date().toISOString().slice(0, 10);
+      setClaimableToday(meta.last_claim_date !== today && (meta.daily_allowance || 0) > 0);
+    });
+  }, [credits, tier, isPaid]);
+
+  const handleClaim = async () => {
+    if (claiming) return;
+    setClaiming(true);
+    setClaimMessage(null);
+    try {
+      const { claimDailyCredits } = await import('../api/supabaseClient');
+      const r = await claimDailyCredits();
+      if (r.success && r.claimed) {
+        setLocalCredits(r.credits);
+        setClaimableToday(false);
+        setClaimMessage(`+${r.added} credits claimed for today.`);
+      } else if (r.success && !r.claimed) {
+        setClaimableToday(false);
+        setClaimMessage(r.message || 'Already claimed today.');
+      } else {
+        setClaimMessage(r.errMessage || 'Failed to claim');
+      }
+    } catch (e) {
+      setClaimMessage(e.message);
+    } finally {
+      setClaiming(false);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { alert('Please sign in first.'); return; }
+      const res = await fetch('/api/stripe/customer-portal', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${session.access_token}` },
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Portal failed');
+      window.location.href = data.url;
+    } catch (e) {
+      alert('Could not open subscription management: ' + e.message);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
@@ -140,14 +197,31 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           <div>
             <div className="text-sm text-label-secondary font-medium mb-1">Current Balance</div>
             <div className="text-3xl font-semibold text-label">
-              {credits.toLocaleString()} <span className="text-base text-label-tertiary font-normal">Tokens</span>
+              {localCredits.toLocaleString()} <span className="text-base text-label-tertiary font-normal">Tokens</span>
             </div>
           </div>
         </div>
-        <button className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap">
-          Top up tokens
-        </button>
+        <div className="flex flex-col gap-2 w-full md:w-auto">
+          {isPaid && claimableToday && (
+            <button
+              onClick={handleClaim}
+              disabled={claiming}
+              className="w-full md:w-auto px-5 py-2.5 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              {claiming ? 'Claiming…' : 'Claim today’s credits'}
+            </button>
+          )}
+          <a
+            href="/subscription"
+            className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap text-center"
+          >
+            {isPaid ? 'Change plan' : 'Top up tokens'}
+          </a>
+        </div>
       </div>
+      {claimMessage && (
+        <p className="text-xs text-label-secondary -mt-4">{claimMessage}</p>
+      )}
 
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Current Plan</h4>
@@ -172,10 +246,18 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             </div>
           </div>
           <div className="flex gap-3">
-             <button className="px-4 py-2 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer">
+             <button
+              onClick={handleManageSubscription}
+              disabled={!isPaid}
+              className="px-4 py-2 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               Manage Subscription
             </button>
-            <button className="px-4 py-2 border border-transparent text-label-secondary rounded-xl text-sm font-medium hover:bg-background-tertiary transition-colors cursor-pointer">
+            <button
+              onClick={handleManageSubscription}
+              disabled={!isPaid}
+              className="px-4 py-2 border border-transparent text-label-secondary rounded-xl text-sm font-medium hover:bg-background-tertiary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               View Invoices
             </button>
           </div>

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { getUserProfile, updateTierAndCredits } from '../api/supabaseClient';
+import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
   ArrowLeft, Crown, RocketLaunch, Lightning, Star,
-  Check, ArrowSquareOut, CaretRight,
+  Check, ArrowSquareOut, CaretRight, Gear,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
 
@@ -89,26 +89,59 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
       setCredits(profile.credits);
       setCurrentTier(profile.tier);
     });
+
+    // After Stripe Checkout, the user lands at /subscription?checkout=success.
+    // Webhook is the source of truth for the actual tier update; we just show
+    // a banner so the user knows the round-trip worked.
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('checkout') === 'success') {
+      // Allow a moment for the webhook to process, then refresh tier
+      setTimeout(() => getUserProfile().then(p => { setCredits(p.credits); setCurrentTier(p.tier); }), 2500);
+    }
   }, []);
 
-  const handleSimulatePayment = async () => {
+  const handleCheckout = async () => {
     if (selectedPlan === 'free') return;
-    
+
     setIsProcessing(true);
     try {
-      let creditsToAdd = 0;
-      if (selectedPlan === 'starter') creditsToAdd = 500;
-      else if (selectedPlan === 'creator') creditsToAdd = 1000;
-      else if (selectedPlan === 'studio') creditsToAdd = 2000;
-
-      const newProfile = await updateTierAndCredits(selectedPlan, creditsToAdd);
-      setCredits(newProfile.credits);
-      setCurrentTier(newProfile.tier);
-      alert(`Simulated upgrade to ${selectedPlan} succeeded — ${creditsToAdd} credits added.`);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        alert('Please sign in first.');
+        setIsProcessing(false);
+        return;
+      }
+      const res = await fetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ tier: selectedPlan, billing }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Checkout failed');
+      // Hand off to Stripe — Stripe handles payment, redirects back to /subscription
+      window.location.href = data.url;
     } catch (e) {
-      alert('Payment simulation failed: ' + e.message);
-    } finally {
+      alert('Checkout failed: ' + e.message);
       setIsProcessing(false);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { alert('Please sign in first.'); return; }
+      const res = await fetch('/api/stripe/customer-portal', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${session.access_token}` },
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Portal session failed');
+      window.location.href = data.url;
+    } catch (e) {
+      alert('Could not open subscription management: ' + e.message);
     }
   };
 
@@ -317,16 +350,21 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
               </div>
               <div className={`flex ${isSmallScreen ? 'flex-row' : 'flex-col'} gap-2 flex-shrink-0`}>
                 <button
-                  onClick={handleSimulatePayment}
+                  onClick={handleCheckout}
                   disabled={cta.disabled || isProcessing}
                   className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
                 >
-                  {isProcessing ? 'Processing...' : cta.btn}
+                  {isProcessing ? 'Redirecting…' : cta.btn}
                 </button>
-                <button className="px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center gap-1.5">
-                  Compare all plans
-                  <ArrowSquareOut size={12} />
-                </button>
+                {currentTier !== 'free' && (
+                  <button
+                    onClick={handleManageSubscription}
+                    className="px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center gap-1.5"
+                  >
+                    <Gear size={12} />
+                    Manage subscription
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -50,6 +50,25 @@ export const updateTierAndCredits = async (tier, creditsDelta) => {
 };
 
 /**
+ * Claim today's daily credit allowance (paid tiers only).
+ * User-triggered; the Worker enforces "once per UTC day" + tier check.
+ * Returns { success, claimed, credits, last_claim_date, added?, errMessage? }.
+ */
+export const claimDailyCredits = async () => {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { success: false, errMessage: 'Not signed in' };
+  try {
+    const res = await fetch('/api/credits/claim-daily', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${session.access_token}` },
+    });
+    return await res.json();
+  } catch (err) {
+    return { success: false, errMessage: err.message };
+  }
+};
+
+/**
  * Handle share to get credits (+10, max 30 per day)
  */
 export const handleShareCredits = async () => {

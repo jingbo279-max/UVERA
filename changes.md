@@ -7,6 +7,76 @@
 
 ## 📝 待部署
 
+### 2026-05-05 - Stripe 支付接入（Checkout + Customer Portal + 用户主动领取 daily credits）
+
+**总结**：
+取代 [SubscriptionPage](src/pages/SubscriptionPage.jsx) 里的假 `handleSimulatePayment`。完整接入 Stripe Checkout + Customer Portal + Webhook，加用户主动触发的 daily credits 领取机制（不是 cron）。**5/8 走 test mode**，5/9-10 切 live。
+
+**主要变更（代码）**：
+
+- [x] `public/_worker.js` — 4 个新端点：
+  - `POST /api/stripe/checkout` — 创建 Checkout Session（接受 `tier` + `billing`，映射到 Price ID）
+  - `POST /api/stripe/customer-portal` — 跳到 Stripe 托管的"我的订阅"页
+  - `POST /api/stripe/webhook` — 处理 `checkout.session.completed` / `customer.subscription.deleted`，HMAC-SHA256 签名验证，更新 user_metadata.tier + daily_allowance
+  - `POST /api/credits/claim-daily` — 用户主动触发，每 UTC 日一次，加 daily_allowance 到 credits
+- [x] [src/api/supabaseClient.js](src/api/supabaseClient.js) — 加 `claimDailyCredits()` helper
+- [x] [src/pages/SubscriptionPage.jsx](src/pages/SubscriptionPage.jsx) — `handleSimulatePayment` → `handleCheckout`（重定向 Stripe）；新增 `handleManageSubscription` → Customer Portal；`/subscription?checkout=success` 回跳后等 webhook 处理 + 刷新 tier
+- [x] [src/pages/SettingsPage.jsx](src/pages/SettingsPage.jsx) WalletView — 加 "Claim today's credits" 按钮（仅付费用户、当日未领时显示）；"Manage Subscription" 接 Customer Portal；"Top up tokens" / "Change plan" 跳 /subscription
+
+**部署前 checklist（费必做）**：
+
+#### 1. Stripe Dashboard 配置（test mode，~15 分钟）
+1. [Stripe Dashboard](https://dashboard.stripe.com) **右上角切到 Test mode**
+2. **Products** → 建 3 个产品：
+   - Starter — Price: $25/mo + $240/yr (=$20/mo)
+   - Creator — Price: $69/mo + $660/yr (=$55/mo)
+   - Studio — Price: $189/mo + $1812/yr (=$151/mo)
+3. 复制 6 个 Price ID（`price_...`）
+4. **Developers → API keys** → 复制 test mode **Secret key**（`sk_test_...`）
+5. **Developers → Webhooks → Add endpoint**：
+   - URL: `https://uvera.ai/api/stripe/webhook`
+   - Events: `checkout.session.completed` + `customer.subscription.deleted`
+   - 复制 **Signing secret**（`whsec_...`）
+
+#### 2. Supabase Service Role Key（2 分钟）
+Supabase Dashboard → **Settings** → **API** → 复制 **service_role secret**（**别**用 anon）
+
+⚠️ 这个 key 绕过 RLS，只能在 Worker（服务端）用，**绝不**进 frontend bundle
+
+#### 3. Cloudflare Worker secrets（5 分钟）
+Cloudflare Dashboard → Workers & Pages → uvera Worker → **Settings → Variables and Secrets**，加 9 条（全部 Encrypt）：
+
+| Name | Value |
+|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_...` |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_...` |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role |
+| `STRIPE_PRICE_STARTER_MONTHLY` | `price_...` |
+| `STRIPE_PRICE_STARTER_YEARLY` | `price_...` |
+| `STRIPE_PRICE_CREATOR_MONTHLY` | `price_...` |
+| `STRIPE_PRICE_CREATOR_YEARLY` | `price_...` |
+| `STRIPE_PRICE_STUDIO_MONTHLY` | `price_...` |
+| `STRIPE_PRICE_STUDIO_YEARLY` | `price_...` |
+
+#### 4. 部署 + 测试
+```bash
+cd /Users/ff/longVV/uvera
+git pull --ff-only feifeixp main
+npm install
+npm run deploy
+```
+
+Stripe test 卡：`4242 4242 4242 4242` 任意未来日期任意 CVC 任意邮编。
+
+测试流程：注册→`/subscription`→选 Creator→Upgrade→Stripe 页 4242 卡支付→跳回 `/subscription?checkout=success`→等 ~3s webhook→tier 显示 Creator→Settings→Wallet→"Claim today's credits" 按钮可点→1000 credits 加上→"Manage Subscription" 跳 Stripe 托管页。
+
+**影响范围**：支付链路 / 订阅管理 / credits 系统
+**类型**：✨ 新功能（核心商业化）
+**已知 limitation（推后）**：
+- Daily credits user-triggered（不是真 cron），用户当天不登录就领不到（设计如此）
+- Plan 升级/降级（`customer.subscription.updated`）暂未处理
+- Refund 走 Stripe Dashboard 手动（per TOS §8）
+
 ### 2026-05-05 - Sentry 错误监控 + Footer 法务链接
 
 **总结**：
