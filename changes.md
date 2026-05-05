@@ -7,6 +7,49 @@
 
 ## 📝 待部署
 
+### 2026-05-05 - Admin 登录改造（Supabase auth + 白名单）
+
+**总结**：
+移除硬编码密码 `123456` / `admin` 与 localStorage mock token，改用 Supabase auth + email 白名单（`VITE_ADMIN_EMAILS` env var）或 `user_metadata.is_admin` 双 gate。这是 GA 上线前 P0 安全修复。
+
+**主要变更**：
+
+- [x] `src/api/adminService.js` — 重写 `adminLogin(email, password)` / `checkAdminAuth()` / `logoutAdmin()`，全部走 Supabase；新增 `isAdminUser()` 私有 helper
+- [x] `src/pages/admin/AdminLogin.jsx` — 加 email 输入框；async session check 加 loading state
+- [x] `src/pages/admin/AdminDashboard.jsx` — `loadData` / `handleLogout` 改 await
+- [x] `index.jsx` — 兜底 `AdminPortal` 包装器改用 useEffect + checking 状态
+- [x] build 通过验证
+
+**部署前 checklist（费必做）**：
+
+1. **Cloudflare Pages 加环境变量** `VITE_ADMIN_EMAILS`
+   - 值例：`admin@uvera.ai,feifeixp@xxx.com`（逗号分隔，大小写不敏感）
+   - 设在 Production + Preview 两个环境
+2. **创建 admin Supabase user** — 走 `/auth` 注册或 Supabase Dashboard 直接建
+3. （可选）**用 SQL 直接打 admin flag** 替代 env 白名单：
+   ```sql
+   UPDATE auth.users
+   SET raw_user_meta_data = raw_user_meta_data || '{"is_admin": true}'::jsonb
+   WHERE email = 'admin@uvera.ai';
+   ```
+4. **RLS 审计** — admin UI 现在只是 UX 屏蔽，**真正护栏在 RLS**。在 Supabase SQL Editor 跑：
+   ```sql
+   SELECT tablename, policyname, cmd, qual
+   FROM pg_policies
+   WHERE schemaname='public'
+     AND tablename IN ('recommended_content','users','orders','characters','system_configs')
+   ORDER BY tablename, cmd;
+   ```
+   重点确认 INSERT/UPDATE/DELETE 都要求 `auth.role() = 'service_role'` 或
+   `(auth.jwt() -> 'user_metadata' ->> 'is_admin')::bool = true`。
+   **如果 RLS 是 `using (true)` 之类的全开策略，前端这次修复保护不了任何东西**。
+
+**影响范围**：admin 后台登录 / 鉴权 | 安全 | 部署流程
+**类型**：🔒 安全修复
+**关联**：
+- [docs/COMPLIANCE.md](docs/COMPLIANCE.md) GA 前 P0
+- 移除前的攻击面：任何人 Console 跑 `localStorage.setItem('admin_token','x')` 即可进 dashboard
+
 ### 2026-05-05 - 修复 _worker.js 语法错误（恢复 Cloudflare 部署）
 
 **总结**：

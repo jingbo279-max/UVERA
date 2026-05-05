@@ -309,20 +309,51 @@ export const setSystemConfig = async (key, value) => {
   return true;
 };
 
-// Authentication (Retaining pseudo-login per plan)
-export const adminLogin = async (password) => {
-  await new Promise(r => setTimeout(r, 500));
-  if (password === '123456' || password === 'admin') {
-    localStorage.setItem('admin_token', 'mock_jwt_token_admin');
-    return { success: true };
+/* ─── Admin authentication ────────────────────────────────────────────────────
+ *
+ * Admin access = real Supabase user + (email in VITE_ADMIN_EMAILS allowlist OR
+ * user_metadata.is_admin === true). Both gates are checked client-side for UX,
+ * but the only real protection is Supabase RLS — every admin-mutating table
+ * (recommended_content / users / orders / characters) MUST have RLS policies
+ * that require auth.role() = 'service_role' OR (auth.jwt() -> 'user_metadata' ->>
+ * 'is_admin')::bool = true. Frontend gating without RLS is theatre.
+ *
+ * 2026-05-05: replaces hardcoded password '123456' / 'admin' + localStorage
+ * mock token (CVE-class issue, anyone could `localStorage.setItem('admin_token','x')`).
+ * ────────────────────────────────────────────────────────────────────────── */
+
+const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS || '')
+  .split(',')
+  .map(s => s.trim().toLowerCase())
+  .filter(Boolean);
+
+const isAdminUser = (user) => {
+  if (!user) return false;
+  if (user.user_metadata?.is_admin === true) return true;
+  if (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) return true;
+  return false;
+};
+
+export const adminLogin = async (email, password) => {
+  if (!email || !password) {
+    return { success: false, errMessage: 'Email and password are required' };
   }
-  return { success: false, errMessage: 'Invalid password' };
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data?.user) {
+    return { success: false, errMessage: error?.message || 'Login failed' };
+  }
+  if (!isAdminUser(data.user)) {
+    await supabase.auth.signOut();
+    return { success: false, errMessage: 'Account is not authorized for admin access' };
+  }
+  return { success: true };
 };
 
-export const logoutAdmin = () => {
-  localStorage.removeItem('admin_token');
+export const logoutAdmin = async () => {
+  await supabase.auth.signOut();
 };
 
-export const checkAdminAuth = () => {
-  return !!localStorage.getItem('admin_token');
+export const checkAdminAuth = async () => {
+  const { data: { user } } = await supabase.auth.getUser();
+  return isAdminUser(user);
 };

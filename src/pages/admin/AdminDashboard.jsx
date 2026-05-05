@@ -1307,7 +1307,8 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
 
   const loadData = async (isManualRefresh = false) => {
-    if (!checkAdminAuth()) {
+    const isAdmin = await checkAdminAuth();
+    if (!isAdmin) {
       navigate('/admin');
       return;
     }
@@ -1340,8 +1341,8 @@ export default function AdminDashboard() {
     loadData(true);
   };
 
-  const handleLogout = () => {
-    logoutAdmin();
+  const handleLogout = async () => {
+    await logoutAdmin();
     navigate('/admin');
   };
 

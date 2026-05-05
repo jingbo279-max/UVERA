@@ -73,9 +73,27 @@ function shuffleArray(array) {
   return shuffled;
 }
 
-/* ── Auth gate wrapper — keeps all hooks inside IndexPage unconditional ── */
+/* ── Auth gate wrapper — keeps all hooks inside IndexPage unconditional ──
+ * Note: in the current router (src/main.jsx) /admin and /admin/dashboard
+ * route directly to the page components, so this wrapper is only reached
+ * via the catch-all `*` route when react-router is bypassed. checkAdminAuth
+ * is async (Supabase getUser), so we render a tiny loading state until it
+ * resolves. */
 function AdminPortal() {
-  const [adminView, setAdminView] = useState(checkAdminAuth() ? 'dashboard' : 'login');
+  const [adminView, setAdminView] = useState('checking'); // 'checking' | 'login' | 'dashboard'
+
+  useEffect(() => {
+    let cancelled = false;
+    checkAdminAuth().then((isAdmin) => {
+      if (cancelled) return;
+      setAdminView(isAdmin ? 'dashboard' : 'login');
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  if (adminView === 'checking') {
+    return <div className="min-h-dvh flex items-center justify-center bg-zinc-950 text-zinc-500">Checking session…</div>;
+  }
   return adminView === 'dashboard'
     ? <AdminDashboard onLogout={() => setAdminView('login')} />
     : <AdminLogin     onLogin={() => setAdminView('dashboard')} />;
