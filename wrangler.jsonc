@@ -1,6 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "uvera",
+  // longvv.dev@gmail.com's account — pinned here so deploys (local + CI)
+  // always target the right account without depending on env vars / secrets.
+  // Account ID is not sensitive (visible in any dashboard URL).
+  "account_id": "d2acf946d8f80f382be77437a71c4832",
   "main": "./public/_worker.js",
   "compatibility_date": "2026-04-19",
   "observability": {
