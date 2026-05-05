@@ -1,0 +1,53 @@
+name: Deploy to Cloudflare Workers
+
+# Triggers:
+#   - push to main: auto-deploy on every commit landing on main
+#   - workflow_dispatch: manual run from GitHub UI Actions tab (for first-time
+#     verification or recovery deploys)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Prevent concurrent deploys racing each other. Queue rather than cancel —
+# cancel-in-progress would skip a commit's deploy if pushes come fast.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Build-time env vars (must include all VITE_* secrets the bundle
+      # reads via import.meta.env). Add new entries here when introducing
+      # new build-time configuration.
+      - name: Build
+        env:
+          VITE_ADMIN_EMAILS: ${{ secrets.VITE_ADMIN_EMAILS }}
+        run: npm run build
+
+      # Deploy via Cloudflare's official wrangler action. It handles the
+      # auth dance via the apiToken + accountId inputs — no need to set
+      # CLOUDFLARE_API_TOKEN env var manually.
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

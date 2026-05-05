@@ -7,6 +7,22 @@
 
 ## 📝 待部署
 
+### 2026-05-05 - CI 自动部署：迁移到 GitHub Actions
+
+**总结**：
+旧的 Cloudflare Workers Build 集成的 OAuth scope 不全（缺 `workers/assets/upload` 权限），5/3 起所有 push 自动 deploy 都 401。改用 GitHub Actions + 显式 API token，token 由我们控制 scope。
+
+**主要变更**：
+- [x] [.github/workflows/deploy.yml](.github/workflows/deploy.yml) — 新建 workflow，trigger on push to main + manual dispatch；用 `cloudflare/wrangler-action@v3` + 自定义 token 部署
+- [x] 配套外部配置（费完成）：
+  - 在 longvv.dev@gmail.com 账户创建 CF API Token（Workers Scripts: Edit / Workers R2: Edit / Account Settings: Read / Workers Routes: Edit）
+  - GitHub repo 加 3 个 secrets：`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` / `VITE_ADMIN_EMAILS`
+  - 在 Cloudflare dashboard 解除旧 Workers Build 集成
+
+**影响范围**：CI/CD 部署流程
+**类型**：🔧 重构
+**验证方式**：本 commit push 即触发新 workflow，观察 GitHub Actions 输出
+
 ### 2026-05-05 - 法务三件套 v0.1 草稿（TOS / Privacy / Content License）
 
 **总结**：
