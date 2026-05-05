@@ -6,6 +6,16 @@
   "observability": {
     "enabled": true
   },
+  // Custom domain — preserves uvera.ai routing across deploys.
+  // Without this entry, `wrangler deploy` warns it would wipe the
+  // remote-only route config. Locked in 2026-05-05 after initial GA push.
+  "routes": [
+    {
+      "pattern": "uvera.ai",
+      "zone_name": "uvera.ai",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
