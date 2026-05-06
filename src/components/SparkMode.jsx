@@ -58,6 +58,8 @@ export default function SparkMode({
   onBranchClick,         // (item) => void
   onTagFilter,           // (tag: string) => void — desktop right pane tag chip click → discover with filter applied
   onUserProfile,         // (userId: string) => void — desktop right pane avatar/username click → /u/:userId
+  followingUsers,        // Set<userId> | undefined — current user's following set (UUIDs)
+  onToggleFollow,        // (targetUserId: string) => void — toggle follow on target
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
@@ -89,7 +91,9 @@ export default function SparkMode({
   /* ── Shared state ─────────────────────────────────────────────────────── */
   const [index,       setIndex]       = useState(0);
   const [isPlaying,   setIsPlaying]   = useState(true);
-  const [isFollowing, setIsFollowing] = useState(false);
+  // isFollowing now derived from `followingUsers` Set (passed from IndexPage,
+  // sourced from public.follows table). Local state removed — kept persistent
+  // across navigation + browser refresh.
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoadingBranch, setIsLoadingBranch] = useState(false);
 
@@ -1296,18 +1300,29 @@ export default function SparkMode({
                   }}>
                     {item.artist ?? 'Creator'}
                   </span>
-                  <button
-                    onClick={() => setIsFollowing((v) => !v)}
-                    style={{
-                      height: 24, padding: '0 10px', borderRadius: 12,
-                      background: 'transparent',
-                      border: `1.5px solid ${isFollowing ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.95)'}`,
-                      color: 'white',
-                      fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0,
-                    }}
-                  >
-                    {isFollowing ? 'Following' : '+ Follow'}
-                  </button>
+                  {/* 2026-05-06 Leon — Follow 持久化（同 desktop right pane）。 */}
+                  {(() => {
+                    const isFollowing = item.artistId && followingUsers?.has(item.artistId);
+                    const canFollow = !!(item.artistId && onToggleFollow);
+                    return (
+                      <button
+                        onClick={() => canFollow && onToggleFollow(item.artistId)}
+                        disabled={!canFollow}
+                        style={{
+                          height: 24, padding: '0 10px', borderRadius: 12,
+                          background: 'transparent',
+                          border: `1.5px solid ${isFollowing ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.95)'}`,
+                          color: 'white',
+                          fontSize: 12, fontWeight: 600,
+                          cursor: canFollow ? 'pointer' : 'default',
+                          opacity: canFollow ? 1 : 0.5,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {isFollowing ? 'Following' : '+ Follow'}
+                      </button>
+                    );
+                  })()}
                 </div>
 
                 {/* Title */}
@@ -2164,16 +2179,27 @@ export default function SparkMode({
                     </p>
                   </div>
                 </button>
-                <button
-                  onClick={() => setIsFollowing((v) => !v)}
-                  className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    isFollowing
-                      ? 'bg-white/[0.10] text-vision-secondary'
-                      : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                  }`}
-                >
-                  {isFollowing ? 'Following' : '+ Follow'}
-                </button>
+                {/* 2026-05-06 Leon — Follow 持久化（migration 20260506_follows_table）。
+                 * isFollowing 从 followingUsers Set 派生，不在本地维护。
+                 * 仅当 item.artistId (UUID) 存在时按钮 enabled — legacy 字符串
+                 * 作者无 auth.users FK 链路，无法 follow。 */}
+                {(() => {
+                  const isFollowing = item.artistId && followingUsers?.has(item.artistId);
+                  const canFollow = !!(item.artistId && onToggleFollow);
+                  return (
+                    <button
+                      onClick={() => canFollow && onToggleFollow(item.artistId)}
+                      disabled={!canFollow}
+                      className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default disabled:opacity-50 ${
+                        isFollowing
+                          ? 'bg-white/[0.10] text-vision-secondary'
+                          : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                      }`}
+                    >
+                      {isFollowing ? 'Following' : '+ Follow'}
+                    </button>
+                  );
+                })()}
               </div>
             </div>
 

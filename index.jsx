@@ -15,6 +15,7 @@ import { VIDEO_TAG_CHIPS as HOME_CHIPS } from './src/data/videoTags';
 
 import Header         from './src/components/Header';
 import { fetchUserInteractions, toggleLikeStatus, toggleSaveStatus } from './src/api/interactionService';
+import { fetchUserFollowing, toggleFollowStatus } from './src/api/followService';
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
 import MasonryGrid    from './src/components/MasonryGrid';
@@ -164,6 +165,7 @@ function IndexPage() {
   const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || defaultSection);
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
+  const [followingUsers, setFollowingUsers] = useState(new Set()); // Set<userId> of users I follow
 
   /* SPA URL → activeSection 同步（2026-04-21）
    * 过去只在初始挂载读 pathname；useNavigate('/create') 改 URL 但 state 不跟，
@@ -219,7 +221,32 @@ function IndexPage() {
       setLikedItems(initialLikes);
       setSavedItems(initialSaves);
     }).catch(console.warn);
+    fetchUserFollowing().then(setFollowingUsers).catch(console.warn);
   }, []);
+
+  /* Toggle follow on a target user (UUID). Optimistic update +
+   * server sync; revert on failure. */
+  const toggleFollow = async (targetUserId) => {
+    if (!targetUserId) return;
+    const isFollowing = followingUsers.has(targetUserId);
+    setFollowingUsers(prev => {
+      const next = new Set(prev);
+      if (isFollowing) next.delete(targetUserId);
+      else next.add(targetUserId);
+      return next;
+    });
+    try {
+      await toggleFollowStatus(targetUserId, isFollowing);
+    } catch (err) {
+      // Revert
+      setFollowingUsers(prev => {
+        const next = new Set(prev);
+        if (isFollowing) next.add(targetUserId);
+        else next.delete(targetUserId);
+        return next;
+      });
+    }
+  };
 
   const [hoveredCard,    setHoveredCard]   = useState(null);
   const [visibleCards,   setVisibleCards]  = useState(new Set());
@@ -1061,6 +1088,9 @@ function IndexPage() {
                       exitImmerse();
                       navigate(`/u/${userId}`);
                     }}
+                    /* 2026-05-06 Leon — Follow 真实化（migration 20260506_follows_table）。 */
+                    followingUsers={followingUsers}
+                    onToggleFollow={toggleFollow}
                   />
 
                   {/* Mobile 退出按钮 — 固定在模态左上角（mobile 视频区 = viewport，
