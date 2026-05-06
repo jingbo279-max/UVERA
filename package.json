@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/sync-legal-docs.mjs && node scripts/generate-version.mjs && vite build",
+    "build": "node scripts/copy-ffmpeg.mjs && node scripts/sync-legal-docs.mjs && node scripts/generate-version.mjs && vite build",
     "preview": "npm run build && wrangler dev",
     "preview:static": "npm run build && cd dist && python3 -m http.server 4173 --bind 0.0.0.0",
     "deploy": "npm run build && wrangler deploy",
@@ -15,6 +15,7 @@
     "@aws-sdk/client-s3": "^3.1032.0",
     "@aws-sdk/s3-request-presigner": "^3.1032.0",
     "@cloudflare/stream-react": "^1.9.3",
+    "@ffmpeg/core": "^0.12.10",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@phosphor-icons/react": "^2.1.10",

@@ -958,9 +958,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     ffmpeg.on('progress', ({ progress }) => {
       setMergeProgress(Math.round(progress * 100));
     });
+    // Self-hosted FFmpeg core (copied from node_modules to public/ffmpeg/ at
+    // build time by scripts/copy-ffmpeg.mjs). Loading from same origin avoids
+    // the cross-origin failures we hit with unpkg/jsdelivr where the FFmpeg-
+    // spawned worker couldn't import the core script.
     await ffmpeg.load({
-      coreURL: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js',
-      wasmURL: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm',
+      coreURL: '/ffmpeg/ffmpeg-core.js',
+      wasmURL: '/ffmpeg/ffmpeg-core.wasm',
     });
     ffmpegLoadedRef.current = true;
     return ffmpeg;

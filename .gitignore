@@ -47,3 +47,6 @@ wrangler.log
 debug_*.js
 query_*.js
 test_*.js
+
+# FFmpeg core copied from node_modules at build time (32 MB wasm; do not commit)
+public/ffmpeg/
