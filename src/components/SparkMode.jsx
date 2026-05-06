@@ -1991,6 +1991,17 @@ export default function SparkMode({
                 )}
               </div>
 
+              {/* Recast — 2026-05-06 Leon: 从 right pane 迁到这里。Mute 左侧。
+               * 唯一 accent 着色按钮（indigo），signal 主创作动作。 */}
+              <button
+                onClick={handleRecast}
+                className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                aria-label="Recast"
+              >
+                <UserSwitch size={14} weight="bold" />
+                Recast
+              </button>
+
               {/* Mute */}
               <button
                 onClick={() => setIsMuted?.(!isMuted)}
@@ -2132,16 +2143,13 @@ export default function SparkMode({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3 mb-6">
-            <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
-              <UserSwitch size={18} weight="bold" /> Recast
-            </button>
-            <button onClick={handleQuickBranch} className="h-12 rounded-full liquid-glass-prominent text-vision-primary text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
-              <TreeStructure size={18} weight="bold" /> Branch
-            </button>
-          </div>
+          {/* 2026-05-06 Leon — 去掉 Recast/Branch grid:
+           * (a) Branch 与视频结尾 end-of-play CTA "Branch of the story" 功能
+           *     重叠 → 删除
+           * (b) Recast 失去同伴后单独立在右侧"孤单" → 迁到 control bar Mute
+           *     左侧（commit 同 PR），统一为浮岛控件而不是右栏 hero CTA */}
 
-          <div className="flex items-center justify-around py-3 border-t border-white/[0.10]">
+          <div className="flex items-center justify-around py-3 mt-2 border-t border-white/[0.10]">
             <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}   onClick={() => toggleLike?.(item.id)} />
             <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}   onClick={() => toggleSave?.(item.id)} />
             <DesktopActionBtn Icon={ShareNetwork}   label="Share" />
