@@ -29,6 +29,7 @@ import AuthPage          from './src/pages/AuthPage';
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 import SettingsPage      from './src/pages/SettingsPage';
 import MobileProfilePage from './src/pages/MobileProfilePage';
+import UserProfilePage   from './src/pages/UserProfilePage';
 import VersionUpdater    from './src/components/VersionUpdater';
 import InstallAppBanner  from './src/components/InstallAppBanner';
 
@@ -141,9 +142,11 @@ function IndexPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
-  const defaultSection = ['discover', 'create', 'create-story', 'library', 'studio'].includes(pathSection)
-    ? pathSection
-    : 'discover';
+  const defaultSection = pathSection === 'u'
+    ? 'user-profile'
+    : ['discover', 'create', 'create-story', 'library', 'studio'].includes(pathSection)
+      ? pathSection
+      : 'discover';
   /* URL → discover 频道形态解析。
    *   /discover            → device default：mobile immerse / desktop browse
    *   /discover/s/:id      → immerse 定位到指定条目（跨设备一致）
@@ -165,6 +168,11 @@ function IndexPage() {
   const [activeSection,  setActiveSection]  = useState(location.state?.activeSection || defaultSection);
   const [likedItems,     setLikedItems]    = useState(new Set());
   const [savedItems,     setSavedItems]    = useState(new Set());
+  /* /u/:userId target — initial value reads from path so first paint can query */
+  const [userProfileId,  setUserProfileId]  = useState(() => {
+    const parts = location.pathname.split('/').filter(Boolean);
+    return parts[0] === 'u' && parts[1] ? parts[1] : null;
+  });
   const [followingUsers, setFollowingUsers] = useState(new Set()); // Set<userId> of users I follow
 
   /* SPA URL → activeSection 同步（2026-04-21）
@@ -177,6 +185,11 @@ function IndexPage() {
     const next = parts[0];
     if (['discover', 'create', 'create-story', 'library', 'studio', 'subscription'].includes(next)) {
       setActiveSection(prev => (prev === next ? prev : next));
+    }
+    /* /u/:userId — UserProfilePage route (Session 3, 2026-05-06) */
+    if (next === 'u' && parts[1]) {
+      setUserProfileId(parts[1]);
+      setActiveSection(prev => (prev === 'user-profile' ? prev : 'user-profile'));
     }
     /* URL → discover 形态同步：
      *   /discover/browse  → browse 瀑布流（跨设备一致）
@@ -899,6 +912,36 @@ function IndexPage() {
               setHoveredCard={setHoveredCard}
               visibleCards={visibleCards}
             />
+
+          ) : activeSection === 'user-profile' ? (
+            /* ── User Profile page (/u/:userId) — 看别人的主页 ── */
+            <div
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
+              style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
+            >
+              <UserProfilePage
+                userId={userProfileId}
+                isSmallScreen={isSmallScreen}
+                onBack={() => navigate(-1)}
+                allItems={shuffledMediaItems}
+                isMuted={isMuted}
+                likedItems={likedItems}
+                toggleLike={toggleLike}
+                savedItems={savedItems}
+                toggleSave={toggleSave}
+                onPlay={(item) => setLightboxItem(item)}
+                onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
+                onCardHover={setGridPlayerItem}
+                cardRefs={cardRefs}
+                videoRefs={videoRefs}
+                audioRefs={audioRefs}
+                hoveredCard={hoveredCard}
+                setHoveredCard={setHoveredCard}
+                visibleCards={visibleCards}
+                followingUsers={followingUsers}
+                toggleFollow={toggleFollow}
+              />
+            </div>
 
           ) : activeSection === 'search' ? (
             /* ── Search results page ───────────────────────────────────── */
