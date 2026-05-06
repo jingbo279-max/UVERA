@@ -50,6 +50,16 @@ if (dsn) {
       // Browser extension noise
       /chrome-extension:\/\//,
       /moz-extension:\/\//,
+      // Supabase auth uses Web Locks API to coordinate token refresh across
+      // tabs. When two tabs race, the loser sees an AbortError as the winner
+      // steals the lock. Harmless — auth still succeeds in the winner. See
+      // https://github.com/supabase/auth-js/issues/762 for upstream tracking.
+      /Lock broken by another request with the 'steal' option/,
+      /Lock acquired with the 'steal' option/,
+      // Cross-tab navigation cancellations — Network errors on aborted fetches
+      // when a user navigates away mid-request. Not actionable.
+      /AbortError: signal is aborted without reason/,
+      /AbortError: The operation was aborted/,
     ],
   });
 }
