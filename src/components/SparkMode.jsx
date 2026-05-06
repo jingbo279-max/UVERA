@@ -1979,7 +1979,20 @@ export default function SparkMode({
                 AutoPlay
               </button>
 
-              <div className="flex-1" />
+              {/* 2026-05-06 Leon — 加载状态 inline 在 spacer 居中显示，
+               * 替代原右下浮动 indicator (mobile 仍用 floating)。次一级亮度
+               * white@65 与 AutoPlay disabled state 同 convention。*/}
+              <div className="flex-1 flex items-center justify-center min-w-0">
+                {isLoadingBranch && (
+                  <span
+                    className="inline-flex items-center gap-1.5 text-xs font-medium truncate"
+                    style={{ color: 'rgba(255,255,255,0.65)' }}
+                  >
+                    <CircleNotch size={12} className="animate-spin flex-shrink-0" />
+                    下段视频加载中...
+                  </span>
+                )}
+              </div>
 
               {/* Mute */}
               <button
@@ -2129,9 +2142,10 @@ export default function SparkMode({
         </aside>
       </div>
       
-      {/* Loading Branch Indicator */}
-      {isLoadingBranch && (
-        <div className={`absolute z-[100] flex items-center gap-2 bg-black/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/20 animate-fade-in shadow-2xl ${isSmallScreen ? 'bottom-24 right-4' : 'bottom-8 right-[420px]'}`}>
+      {/* Loading Branch Indicator — 2026-05-06 Leon: 改 mobile-only。
+       * Desktop 改在 control bar AutoPlay-Mute 之间 inline 显示（line ~1982）。*/}
+      {isLoadingBranch && isSmallScreen && (
+        <div className="absolute z-[100] flex items-center gap-2 bg-black/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/20 animate-fade-in shadow-2xl bottom-24 right-4">
           <CircleNotch size={18} className="text-white animate-spin" />
           <span className="text-white text-sm font-medium tracking-wide">下段视频加载中...</span>
         </div>
