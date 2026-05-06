@@ -13,15 +13,19 @@
  */
 import * as Sentry from '@sentry/react';
 
-const dsn = import.meta.env.VITE_SENTRY_DSN;
+// Sentry DSN — public by design. Sentry DSNs only grant the client permission
+// to send events to this specific project; they're meant to live in frontend
+// bundles. Hardcoded here so deploys work without the operator needing to
+// remember a build-time env var; can still be overridden via VITE_SENTRY_DSN
+// if a fork wants to send to a different Sentry project.
+const FALLBACK_DSN = 'https://21a3c47a7693d64560407794714ca82f@o4511337293479936.ingest.us.sentry.io/4511341588316160';
+
+const dsn = import.meta.env.VITE_SENTRY_DSN || FALLBACK_DSN;
 
 if (dsn) {
   Sentry.init({
     dsn,
     environment: import.meta.env.MODE, // 'production' | 'development'
-    // Tag the build so multiple deploys are distinguishable in Sentry.
-    // generate-version.mjs writes the package.json version to public/version.json;
-    // we read package.json's version at build time via Vite's define.
     release: import.meta.env.VITE_APP_VERSION || 'unknown',
 
     // Performance monitoring — keep low until we know traffic shape.
@@ -31,6 +35,13 @@ if (dsn) {
     // Enable later if we need to see user interactions before a crash.
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 0,
+
+    // PII handling: DON'T auto-send IP addresses, emails, or other user
+    // identifiers by default — that conflicts with our privacy posture
+    // (docs/PRIVACY.md doesn't list Sentry as a PII recipient). When we
+    // need to debug a specific user's issue, attach context per-event
+    // via Sentry.setUser({ id: ... }) explicitly.
+    sendDefaultPii: false,
 
     // Filter out known noise to keep error budget meaningful.
     ignoreErrors: [
