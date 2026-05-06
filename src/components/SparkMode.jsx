@@ -1755,10 +1755,15 @@ export default function SparkMode({
                   <TreeStructure size={14} weight="bold" />
                   Branch of the story
                 </button>
+                {/* 2026-05-06 Leon — proof text 加 subtle chip bg（不升 CTA，
+                 * 仅给"边界感"避免裸文字"忘记设计"观感）。bg @5 / size 24 vs
+                 * Branch CTA @10 / size 32 — 同 rounded-full family 视觉血缘
+                 * 一致，但重量低一档清楚区分次级。 */}
                 <span
-                  className="text-xs font-medium"
+                  className="text-xs font-medium px-2.5 py-1 rounded-full"
                   style={{
                     color: 'rgba(255,255,255,0.65)',
+                    background: 'rgba(255,255,255,0.05)',
                     textShadow: '0 1px 3px rgba(0,0,0,0.55)',
                   }}
                 >
