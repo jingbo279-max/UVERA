@@ -143,6 +143,33 @@ const detectInputLanguage = (text) => {
 };
 
 /**
+ * Free Mode @-mention asset tag — format and parse helpers.
+ *
+ * Inserted as a single atomic unit: `[@Image1: 樱花]`. Brackets are the
+ * unambiguous boundaries (much more reliable than parsing `@Image1`
+ * with arbitrary description text) and they let onKeyDown / onBeforeInput
+ * detect when the cursor sits inside a tag and refuse to break it.
+ */
+const ASSET_TAG_PATTERN = /\[@(?:Image|Video|Audio)\d+(?::[^\]]*)?\]/g;
+
+const buildAssetReference = (asset, allAssets) => {
+  const type = asset.isVideo ? 'Video' : 'Image';
+  // Index within same-type assets (1-based) so users can disambiguate
+  // multiple uploads of the same kind.
+  const sameType = allAssets.filter(a => a.isVideo === asset.isVideo);
+  const idx = sameType.findIndex(a => a.id === asset.id) + 1;
+  // Truncate description to keep tags compact. asset.name comes from
+  // describeAsset() and may be Chinese, English, or the placeholder
+  // "Recognizing…" — strip the latter so the tag stays clean.
+  const rawName = (asset.name || '')
+    .replace(/Recognizing…?/i, '')
+    .replace(/[\n\r]/g, '')
+    .trim();
+  const desc = rawName.length > 10 ? rawName.slice(0, 10) + '…' : rawName;
+  return desc ? `[@${type}${idx}: ${desc}]` : `[@${type}${idx}]`;
+};
+
+/**
  * Categorize errors into user-friendly English messages.
  * Used at every alert() site to give actionable hints instead of raw exceptions.
  */
@@ -459,6 +486,59 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     });
     return () => { cancelled = true; };
   }, []);
+
+  // ── Atomic asset-tag protection in the Free Mode prompt textarea ────────
+  // Tags inserted via the asset picker live as a single unit `[@Image1: …]`.
+  // These two handlers refuse to let users break them: backspace/delete near
+  // a tag removes the whole tag, and typing or pasting inside a tag is a
+  // no-op. Combined, this gives near-contenteditable atomic-tag behavior
+  // without rewriting the textarea into a contenteditable div.
+
+  const findAssetTagAt = (text, pos) => {
+    ASSET_TAG_PATTERN.lastIndex = 0;
+    let m;
+    while ((m = ASSET_TAG_PATTERN.exec(text)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (pos > start && pos < end) return { start, end, text: m[0], inside: true };
+      if (pos === end) return { start, end, text: m[0], atRightEdge: true };
+      if (pos === start) return { start, end, text: m[0], atLeftEdge: true };
+    }
+    return null;
+  };
+
+  const handleFreePromptKeyDown = (e) => {
+    if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+    const ta = e.currentTarget;
+    if (ta.selectionStart !== ta.selectionEnd) return; // user has a selection — let normal delete work
+
+    const cursor = ta.selectionStart;
+    const text = ta.value;
+    const hit = findAssetTagAt(text, cursor);
+    if (!hit) return;
+
+    // Only swallow the keystroke when the cursor is touching the tag in a
+    // way that would otherwise damage it.
+    const isBackspaceTouching = e.key === 'Backspace' && (hit.inside || hit.atRightEdge);
+    const isDeleteTouching    = e.key === 'Delete'    && (hit.inside || hit.atLeftEdge);
+    if (!isBackspaceTouching && !isDeleteTouching) return;
+
+    e.preventDefault();
+    const newText = text.slice(0, hit.start) + text.slice(hit.end);
+    setFreePrompt(newText);
+    if (isPromptOptimized) setIsPromptOptimized(false);
+    setTimeout(() => {
+      ta.focus();
+      ta.setSelectionRange(hit.start, hit.start);
+    }, 0);
+  };
+
+  const handleFreePromptBeforeInput = (e) => {
+    const ta = e.currentTarget;
+    if (ta.selectionStart !== ta.selectionEnd) return;
+    const hit = findAssetTagAt(ta.value, ta.selectionStart);
+    if (hit && hit.inside) e.preventDefault();
+  };
 
   const handleRequestCreativeCanvas = async () => {
     if (creativeCanvasRequested || isRequestingBeta) return;
@@ -2003,6 +2083,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <textarea
                   ref={textareaRef}
                   value={freePrompt}
+                  onKeyDown={handleFreePromptKeyDown}
+                  onBeforeInput={handleFreePromptBeforeInput}
                   onChange={(e) => {
                     const val = e.target.value;
                     setFreePrompt(val);
@@ -2017,7 +2099,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       setShowAssetPicker(false);
                     }
                   }}
-                  placeholder="Upload 1-12 references and write a prompt freely combining image, text, audio, and video elements. e.g. @Image1 mimics the motion of @Video1, with voice tone matching @Audio1."
+                  placeholder="Upload references and write a prompt — tap @ to insert a reference, e.g. [@Image1: 樱花] mimics motion of [@Video1: 滑板] …"
                   className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
                 {showAssetPicker && freeAssets.length > 0 && (
@@ -2030,32 +2112,42 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     }}
                   >
                     <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1">Choose an asset to reference</div>
-                    {freeAssets.map(asset => (
-                      <button 
-                        key={asset.id} 
-                        onClick={() => {
-                          // Replace the @ with @asset.name(description)
-                          const insertText = asset.name + '(' + asset.name + ')';
-                          setFreePrompt(prev => {
-                            const cursor = textareaRef.current?.selectionStart || prev.length;
-                            const textBefore = prev.slice(0, cursor);
-                            const textAfter = prev.slice(cursor);
-                            if (textBefore.endsWith('@')) {
-                              return textBefore + insertText + ' ' + textAfter;
-                            }
-                            return prev + insertText + ' ';
-                          });
-                          setShowAssetPicker(false);
-                          setTimeout(() => textareaRef.current?.focus(), 0);
-                        }}
-                        className="flex items-center gap-2 hover:bg-background-secondary p-1.5 rounded-lg text-left"
-                      >
-                        <div className="w-6 h-6 rounded overflow-hidden shrink-0 bg-black">
-                          {asset.isVideo ? <video src={asset.url} className="w-full h-full object-cover" /> : <img src={asset.url} className="w-full h-full object-cover" />}
-                        </div>
-                        <span className="text-sm font-medium">@{asset.name}</span>
-                      </button>
-                    ))}
+                    {freeAssets.map(asset => {
+                      const refLabel = buildAssetReference(asset, freeAssets);
+                      return (
+                        <button
+                          key={asset.id}
+                          onClick={() => {
+                            // Insert atomic tag — strips the trigger '@' and
+                            // places cursor right after the inserted text + space.
+                            const cursor = textareaRef.current?.selectionStart ?? freePrompt.length;
+                            const before = freePrompt.slice(0, cursor);
+                            const after = freePrompt.slice(cursor);
+                            const insertion = refLabel + ' ';
+                            const stripTrigger = before.endsWith('@');
+                            const newBefore = stripTrigger ? before.slice(0, -1) : before;
+                            const newText = newBefore + insertion + after;
+                            const newCursor = newBefore.length + insertion.length;
+
+                            setFreePrompt(newText);
+                            if (isPromptOptimized) setIsPromptOptimized(false);
+                            setShowAssetPicker(false);
+                            setTimeout(() => {
+                              if (textareaRef.current) {
+                                textareaRef.current.focus();
+                                textareaRef.current.setSelectionRange(newCursor, newCursor);
+                              }
+                            }, 0);
+                          }}
+                          className="flex items-center gap-2 hover:bg-background-secondary p-1.5 rounded-lg text-left"
+                        >
+                          <div className="w-6 h-6 rounded overflow-hidden shrink-0 bg-black">
+                            {asset.isVideo ? <video src={asset.url} className="w-full h-full object-cover" /> : <img src={asset.url} className="w-full h-full object-cover" />}
+                          </div>
+                          <span className="text-sm font-medium font-mono">{refLabel}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 
