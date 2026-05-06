@@ -337,7 +337,7 @@ function IndexPage() {
   }, [activeSection]);
 
   /* ── Clear player when navigating to non-playback pages ── */
-  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
+  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'user-profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
   useEffect(() => {
     if (NO_PLAYER_SECTIONS.has(activeSection) && lightboxItem) {
       setLightboxItem(null);
