@@ -2086,13 +2086,15 @@ export default function SparkMode({
             width: 440,
             borderRadius: 20,
             border: '1.4px solid transparent',
+            // 2026-05-06 Leon — 背板顶部过亮 → 收弱 specular gradient 顶 stops
+            // (white@85 → @50) + 收弱 top inset highlight (@45 → @20)。
             background: [
               'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)) padding-box',
-              'linear-gradient(170deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.55) 18%, rgba(255,255,255,0.18) 55%, rgba(255,255,255,0.10) 80%, rgba(255,255,255,0.30) 100%) border-box',
+              'linear-gradient(170deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.28) 18%, rgba(255,255,255,0.12) 55%, rgba(255,255,255,0.08) 80%, rgba(255,255,255,0.20) 100%) border-box',
             ].join(', '),
             boxShadow: [
               '0px 2px 4px rgba(0, 0, 0, 0.10)',
-              'inset 0 1px 0 rgba(255, 255, 255, 0.45)',
+              'inset 0 1px 0 rgba(255, 255, 255, 0.20)',
               'inset 0 -1px 0 rgba(0, 0, 0, 0.06)',
             ].join(', '),
             isolation: 'isolate',
@@ -2222,9 +2224,17 @@ export default function SparkMode({
                     value={commentDraft}
                     onChange={(e) => setCommentDraft(e.target.value)}
                     placeholder="Say something..."
-                    className="w-full bg-white/[0.06] rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none focus:bg-white/[0.10] transition-colors"
+                    className="w-full rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none transition-colors"
                     rows={3}
-                    style={{ minHeight: 80 }}
+                    style={{
+                      // 同 collapsed input 的下沉效果（visionOS carved-in 风）。
+                      background: 'rgba(0, 0, 0, 0.18)',
+                      boxShadow: [
+                        'inset 0 2px 4px rgba(0, 0, 0, 0.30)',
+                        'inset 0 -1px 0 rgba(255, 255, 255, 0.05)',
+                      ].join(', '),
+                      minHeight: 80,
+                    }}
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -2246,7 +2256,16 @@ export default function SparkMode({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setCommentExpanded(true)}
-                    className="flex-1 min-w-0 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.10] px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
+                    className="flex-1 min-w-0 h-9 rounded-full px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
+                    style={{
+                      // 2026-05-06 Leon — visionOS 风 "carved into surface"
+                      // 下沉效果：暗 bg + 顶部内阴影（受压）+ 底部微高光（concave）。
+                      background: 'rgba(0, 0, 0, 0.18)',
+                      boxShadow: [
+                        'inset 0 2px 4px rgba(0, 0, 0, 0.30)',
+                        'inset 0 -1px 0 rgba(255, 255, 255, 0.05)',
+                      ].join(', '),
+                    }}
                     type="button"
                     aria-label="Open comment editor"
                   >
