@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, logoutAdmin,
@@ -27,6 +27,135 @@ const StatCard = ({ title, value, icon: Icon, color }) => (
 );
 
 // Tab Views
+
+/**
+ * Beta-access requests management. Lists all `beta_requests` rows with
+ * approve / decline actions. RLS enforces admin-only access from
+ * Supabase side, so a regular user navigating to /admin/dashboard
+ * can't read this even if they bypass the UI gate.
+ */
+import { supabase } from '../../api/supabaseClient';
+
+const BetaRequestsView = () => {
+  const [requests, setRequests] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Fetch requests + the requesting user's email/contact for display.
+      // We can't easily join to auth.users from anon client, so the row
+      // shape is just (id, user_id, feature, status, created_at, notes).
+      // For now show user_id; a future migration can add a denormalized
+      // user_email column or use a Supabase database view.
+      const { data, error } = await supabase
+        .from('beta_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setRequests(data || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); }, []);
+
+  const updateStatus = async (id, status) => {
+    try {
+      const { error } = await supabase
+        .from('beta_requests')
+        .update({ status })
+        .eq('id', id);
+      if (error) throw error;
+      setRequests(prev => prev.map(r => (r.id === id ? { ...r, status } : r)));
+    } catch (e) {
+      alert('Could not update status: ' + e.message);
+    }
+  };
+
+  if (loading) return <div className="text-zinc-400 p-6">Loading…</div>;
+  if (error) return <div className="text-red-400 p-6">Failed: {error}</div>;
+  if (requests.length === 0) {
+    return (
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+        <PaintBrush size={32} className="mx-auto text-zinc-600 mb-3" />
+        <p className="text-zinc-400 text-sm">No beta requests yet.</p>
+        <p className="text-zinc-500 text-xs mt-1">Users can request access from the Create page → Creative Canvas card.</p>
+      </div>
+    );
+  }
+
+  const statusColor = {
+    pending:  'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    approved: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    declined: 'bg-red-500/15 text-red-300 border-red-500/30',
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      <table className="w-full text-left text-sm text-zinc-300">
+        <thead className="bg-zinc-950 text-zinc-500 text-xs uppercase tracking-wider">
+          <tr>
+            <th className="px-6 py-4 font-medium">User ID</th>
+            <th className="px-6 py-4 font-medium">Feature</th>
+            <th className="px-6 py-4 font-medium">Requested</th>
+            <th className="px-6 py-4 font-medium">Status</th>
+            <th className="px-6 py-4 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-800">
+          {requests.map(r => (
+            <tr key={r.id} className="hover:bg-zinc-800/50">
+              <td className="px-6 py-4 font-mono text-xs text-zinc-400">{r.user_id?.substring(0, 12)}…</td>
+              <td className="px-6 py-4 text-white">{r.feature}</td>
+              <td className="px-6 py-4 text-zinc-400">{new Date(r.created_at).toLocaleDateString()}</td>
+              <td className="px-6 py-4">
+                <span className={`px-2.5 py-1 rounded-full text-xs font-medium border capitalize ${statusColor[r.status] || 'bg-zinc-700/40 text-zinc-300 border-zinc-700'}`}>
+                  {r.status}
+                </span>
+              </td>
+              <td className="px-6 py-4 text-right">
+                {r.status === 'pending' && (
+                  <div className="flex gap-1 justify-end">
+                    <button
+                      onClick={() => updateStatus(r.id, 'approved')}
+                      className="px-2 py-1 text-xs bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 rounded transition-colors flex items-center gap-1"
+                      title="Approve"
+                    >
+                      <Check size={12} weight="bold" /> Approve
+                    </button>
+                    <button
+                      onClick={() => updateStatus(r.id, 'declined')}
+                      className="px-2 py-1 text-xs bg-red-500/20 text-red-300 hover:bg-red-500/30 rounded transition-colors flex items-center gap-1"
+                      title="Decline"
+                    >
+                      <XCircle size={12} weight="bold" /> Decline
+                    </button>
+                  </div>
+                )}
+                {r.status !== 'pending' && (
+                  <button
+                    onClick={() => updateStatus(r.id, 'pending')}
+                    className="px-2 py-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+                    title="Reset to pending"
+                  >
+                    Reset
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 const UsersView = ({ users, setUsers }) => {
   const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to delete this user?')) {
@@ -1351,6 +1480,7 @@ export default function AdminDashboard() {
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
     { id: 'config', label: 'Homepage Feed', icon: Database },
+    { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'system', label: 'System Settings', icon: GearSix },
   ];
 
@@ -1421,6 +1551,7 @@ export default function AdminDashboard() {
           {/* Conditional Views */}
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} />}
           {activeTab === 'orders' && <OrdersView orders={orders} setOrders={setOrders} />}
+          {activeTab === 'beta' && <BetaRequestsView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
             <WorksView 

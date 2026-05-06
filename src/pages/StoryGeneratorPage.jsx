@@ -201,6 +201,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Render Station shows a success card with "Go home" / "Continue creating"
   // CTAs instead of the previous blocking alert().
   const [publishComplete, setPublishComplete] = useState(false);
+  // Creative Canvas beta-access request state. The card on the mode-selection
+  // screen reflects: not-requested → requesting → requested.
+  const [isRequestingBeta, setIsRequestingBeta] = useState(false);
+  const [creativeCanvasRequested, setCreativeCanvasRequested] = useState(false);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
 
   // Publish-time authorization opt-in (persisted to recommended_content.allow_branch /
@@ -434,6 +438,56 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleRestartWorkflow = () => {
     if (!window.confirm("Discard current work and start a new creation? Your progress will be lost.")) return;
     resetWorkflowState();
+  };
+
+  // Check whether the current user has already submitted a Creative Canvas
+  // beta request — used to show the right card state without making them
+  // re-click and hit a duplicate-key error.
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled || !data?.user) return;
+      supabase
+        .from('beta_requests')
+        .select('id')
+        .eq('user_id', data.user.id)
+        .eq('feature', 'creative_canvas')
+        .limit(1)
+        .then(({ data: rows }) => {
+          if (!cancelled && rows && rows.length > 0) setCreativeCanvasRequested(true);
+        });
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleRequestCreativeCanvas = async () => {
+    if (creativeCanvasRequested || isRequestingBeta) return;
+    setIsRequestingBeta(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        alert('Please sign in first to request access.');
+        return;
+      }
+      const { error } = await supabase
+        .from('beta_requests')
+        .insert({ user_id: user.id, feature: 'creative_canvas' });
+      if (error) {
+        // Postgres unique-violation code; user already has a pending request.
+        if (error.code === '23505') {
+          setCreativeCanvasRequested(true);
+          alert("You've already requested access. We'll reach out when Creative Canvas is ready.");
+          return;
+        }
+        throw error;
+      }
+      setCreativeCanvasRequested(true);
+      alert('Request submitted — thanks! We\'ll email you when Creative Canvas is open for testing.');
+    } catch (err) {
+      alert(formatError(err, 'Could not submit your request.'));
+    } finally {
+      setIsRequestingBeta(false);
+    }
   };
 
   // Sanitize a photo_url at the source — fixes any wlpaas.weilitech.cn domain in-memory
@@ -1391,7 +1445,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               Choose a flow that fits the work you have in mind.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <button
               onClick={() => setCreationLevel('series')}
               className="flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group"
@@ -1412,6 +1466,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
               <h3 className="text-base font-medium text-label mb-1.5">Quick Create</h3>
               <p className="text-xs text-label-secondary leading-relaxed">Use Free mode or the guided wizard to spin up a standalone video or short segment in one shot.</p>
+            </button>
+
+            <button
+              onClick={handleRequestCreativeCanvas}
+              disabled={isRequestingBeta}
+              className="relative flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <span className="absolute top-4 right-4 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                {creativeCanvasRequested ? 'Requested' : 'Beta'}
+              </span>
+              <div className="w-11 h-11 rounded-xl bg-purple-500/10 flex items-center justify-center mb-4 group-hover:bg-purple-500/15 transition-colors">
+                <PaintBrush size={22} className="text-purple-500" />
+              </div>
+              <h3 className="text-base font-medium text-label mb-1.5">Creative Canvas</h3>
+              <p className="text-xs text-label-secondary leading-relaxed">
+                Professional creative tools — still under construction.{' '}
+                {creativeCanvasRequested
+                  ? "We've recorded your request and will reach out when it's ready."
+                  : isRequestingBeta
+                    ? 'Submitting…'
+                    : 'Tap to request early-access testing.'}
+              </p>
             </button>
           </div>
         </div>
