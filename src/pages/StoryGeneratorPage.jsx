@@ -1318,29 +1318,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   return (
     <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
       {creationLevel === 'select' && !(isContinuation || isRecast) ? (
-        <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
-          <h1 className="text-4xl font-bold text-label mb-12">Start your creation</h1>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full">
-            <button 
-              onClick={() => setCreationLevel('series')}
-              className="flex flex-col items-center p-10 bg-background-secondary border-2 border-background-tertiary rounded-3xl hover:border-accent hover:shadow-xl transition-all group"
+        <div className="w-full max-w-3xl mx-auto pt-12 pb-20 animate-fade-in">
+          <div className="mb-10">
+            <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Create</p>
+            <h2
+              className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
+              style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
             >
-              <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
-                <TreeStructure size={40} className="text-accent" />
+              Start your creation
+            </h2>
+            <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
+              Choose a flow that fits the work you have in mind.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <button
+              onClick={() => setCreationLevel('series')}
+              className="flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group"
+            >
+              <div className="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-4 group-hover:bg-accent/15 transition-colors">
+                <TreeStructure size={22} className="text-accent" />
               </div>
-              <h2 className="text-2xl font-bold text-label mb-3">Create a Series</h2>
-              <p className="text-sm text-label-secondary text-center">Build a full story arc with a recurring cast. Upload or generate episode by episode for an immersive serialized experience.</p>
+              <h3 className="text-base font-medium text-label mb-1.5">Create a Series</h3>
+              <p className="text-xs text-label-secondary leading-relaxed">Build a full story arc with a recurring cast. Upload or generate episode by episode for an immersive serialized experience.</p>
             </button>
 
-            <button 
+            <button
               onClick={() => setCreationLevel('quick')}
-              className="flex flex-col items-center p-10 bg-background-secondary border-2 border-background-tertiary rounded-3xl hover:border-accent hover:shadow-xl transition-all group"
+              className="flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group"
             >
-              <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center mb-6 group-hover:bg-accent/20 transition-colors">
-                <Sparkle size={40} className="text-accent" />
+              <div className="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-4 group-hover:bg-accent/15 transition-colors">
+                <Sparkle size={22} className="text-accent" />
               </div>
-              <h2 className="text-2xl font-bold text-label mb-3">Quick Create</h2>
-              <p className="text-sm text-label-secondary text-center">Use Free mode or the guided wizard to spin up a standalone video or short segment in one shot.</p>
+              <h3 className="text-base font-medium text-label mb-1.5">Quick Create</h3>
+              <p className="text-xs text-label-secondary leading-relaxed">Use Free mode or the guided wizard to spin up a standalone video or short segment in one shot.</p>
             </button>
           </div>
         </div>
@@ -1353,7 +1364,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              <h1 className="text-2xl font-bold text-label">创建剧集</h1>
           </div>
           
-          <div className="bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-8">
+          <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
              <div>
                <label className="block text-sm font-medium text-label mb-2">剧集名称</label>
                <input 
@@ -1566,8 +1577,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               )}
             </div>
           )}
-          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
-            <h2 className="text-2xl font-bold text-label mb-2">自由模式</h2>
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
+            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
             <p className="text-sm text-label-secondary mb-6">直接输入提示词并上传参考，跳过剧本生成，使用 Seedance 2.0 模型直接生成视频。</p>
             
             <div className="flex flex-col gap-4 items-start">
@@ -2022,7 +2033,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
           {/* ── Segment Timeline ── */}
           {freeSegments.length > 0 && (
-            <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm space-y-6">
+            <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> 片段时间线 ({freeSegments.length} 段)</h3>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2162,36 +2173,46 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {generationMode === 'quick' && (
           <>
-            {/* Wizard Header / Breadcrumbs */}
-            <div className="flex items-center justify-between mb-2">
-          {step > 0 && step < 4 && (
-            <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
-              <ArrowLeft size={20} />
-            </button>
-          )}
-          <h1 className="text-xl font-semibold text-label">
-            {step === 0 && "Step 1/4: Select Character"}
-            {step === 1 && "Step 2/4: Story Idea"}
-            {step === 2 && "Step 3/4: Visual Style"}
-            {step === 3 && "Step 4/4: Review Script"}
-            {step === 4 && "Render Station"}
-          </h1>
-          <div className="flex gap-2">
-            {[0,1,2,3,4].map(s => (
-              <div key={s} className={`h-1.5 w-6 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
-            ))}
-          </div>
-          {step > 0 && renderProgress !== 4 && (
-            <button onClick={handleRestartWorkflow} className="p-2 -mr-2 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors ml-4" title="Cancel and restart">
-              <X size={20} />
-            </button>
-          )}
-        </div>
+            {/* Wizard Header / Breadcrumbs — Leon-style: eyebrow chip + serif title +
+                progress dots + side controls. */}
+            <div className="flex items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-2 min-w-0">
+                {step > 0 && step < 4 && (
+                  <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-tertiary text-label-secondary transition-colors flex-shrink-0">
+                    <ArrowLeft size={18} />
+                  </button>
+                )}
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold text-accent tracking-widest uppercase">
+                    {step === 4 ? 'Render' : `Step ${step + 1} of 4`}
+                  </p>
+                  <h1 className="text-lg md:text-xl font-medium text-label tracking-tight truncate" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
+                    {step === 0 && 'Select Character'}
+                    {step === 1 && 'Story Idea'}
+                    {step === 2 && 'Visual Style'}
+                    {step === 3 && 'Review Script'}
+                    {step === 4 && 'Render Station'}
+                  </h1>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 flex-shrink-0">
+                <div className="hidden sm:flex gap-1.5">
+                  {[0,1,2,3,4].map(s => (
+                    <div key={s} className={`h-1 w-5 rounded-full transition-colors ${step >= s ? 'bg-accent' : 'bg-background-tertiary'}`} />
+                  ))}
+                </div>
+                {step > 0 && renderProgress !== 4 && (
+                  <button onClick={handleRestartWorkflow} className="p-2 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors" title="Cancel and restart">
+                    <X size={18} />
+                  </button>
+                )}
+              </div>
+            </div>
 
         {/* ── STEP 0: SELECT CHARACTER ── */}
         {step === 0 && (
-          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">Select your cast</h2>
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
+            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select your cast</h2>
             <p className="text-sm text-label-secondary mb-8">We'll extract the character's core identity features and use them to bring the story to life.</p>
             
             {isAddingCharacter ? (
@@ -2304,7 +2325,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <button
                     onClick={handleNextToIdea}
                     disabled={!selectedCharacterId}
-                    className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+                    className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
                   >
                     Next: Story Idea <ArrowRight size={18} />
                   </button>
@@ -2316,8 +2337,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {/* ── STEP 1: TRANSCRIPT ── */}
         {step === 1 && (
-          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">One sentence · one universe</h2>
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
+            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>One sentence · one universe</h2>
             <p className="text-sm text-label-secondary mb-8">We just need your seed concept — the screenwriter model takes it from there.</p>
 
             <div className="space-y-6">
@@ -2367,7 +2388,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               <button
                 onClick={handleNextToStyle}
                 disabled={!transcript.trim()}
-                className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
+                className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
               >
                 Next: Visual Style <ArrowRight size={18} />
               </button>
@@ -2377,8 +2398,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {/* ── STEP 2: STYLE ── */}
         {step === 2 && (
-          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">Choose your visual style</h2>
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
+            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Choose your visual style</h2>
             <p className="text-sm text-label-secondary mb-8">We'll use this style to generate concept art and the final video. (Photorealistic styles may trigger live-person safety review.)</p>
             
             {/* Category filter tabs — replaces 9-per-page pagination so users can
@@ -2453,7 +2474,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {/* ── STEP 3: SCREENWRITER ── */}
         {step === 3 && (
-          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             
             {isGeneratingScript ? (
               <div className="flex flex-col items-center justify-center py-20 text-center space-y-6">
@@ -2507,7 +2528,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </button>
                   <button
                     onClick={handleNextToRender}
-                    className="px-8 py-3 bg-label text-background rounded-xl font-medium flex items-center gap-2 hover:opacity-90 transition"
+                    className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     确认，进入渲染总控 <VideoCamera size={18} />
                   </button>
@@ -2521,8 +2542,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {/* ── STEP 4: RENDER STATION ── */}
         {step === 4 && (
-          <div className="animate-fade-in bg-white border border-background-secondary rounded-3xl p-8 shadow-sm">
-            <h2 className="text-2xl font-bold text-label mb-2">影片渲染站</h2>
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
+            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Render station</h2>
             <p className="text-sm text-label-secondary mb-10">视频引擎正在接管任务，请耐心等待。</p>
 
             <div className="space-y-8 max-w-md mx-auto">
@@ -2587,7 +2608,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    </div>
                    
-                   <button onClick={handleGenerateVideo} className="px-8 py-3.5 mt-2 bg-label text-background rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition">
+                   <button onClick={handleGenerateVideo} className="px-6 py-3 mt-2 bg-accent text-white rounded-xl text-sm font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer">
                      {isContinuation ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
                    </button>
                    {!isContinuation && (
