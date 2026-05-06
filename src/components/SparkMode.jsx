@@ -2112,7 +2112,7 @@ export default function SparkMode({
           {itemTags.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-8">
               {itemTags.map((tag) => (
-                <span key={tag} className="h-7 px-3 rounded-full bg-white/[0.06] text-vision-secondary text-xs font-medium flex items-center">
+                <span key={tag} className="h-7 px-3 rounded-md bg-white/[0.06] text-vision-secondary text-xs font-medium flex items-center">
                   {tag}
                 </span>
               ))}
