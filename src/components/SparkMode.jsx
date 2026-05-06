@@ -1755,14 +1755,12 @@ export default function SparkMode({
                   <TreeStructure size={14} weight="bold" />
                   Branch of the story
                 </button>
-                {/* 2026-05-06 Leon — proof text 加 subtle chip bg（不升 CTA，
-                 * 仅给"边界感"避免裸文字"忘记设计"观感）。bg @5 / size 24 vs
-                 * Branch CTA @10 / size 32 — 同 rounded-full family 视觉血缘
-                 * 一致，但重量低一档清楚区分次级。 */}
+                {/* 2026-05-06 Leon — proof text 加 subtle chip bg + visionOS
+                 * Tertiary 文字（@25）— 比 loading text (@55) 再低一档，
+                 * 反映其纯 metadata 角色（非状态信息）。 */}
                 <span
-                  className="text-xs font-medium px-2.5 py-1 rounded-full"
+                  className="text-xs font-medium px-2.5 py-1 rounded-full text-vision-tertiary"
                   style={{
-                    color: 'rgba(255,255,255,0.65)',
                     background: 'rgba(255,255,255,0.05)',
                     textShadow: '0 1px 3px rgba(0,0,0,0.55)',
                   }}
@@ -1945,12 +1943,12 @@ export default function SparkMode({
                             setPlaybackRate(rate);
                             setSpeedPopupOpen(false);
                           }}
-                          className="px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors"
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
                           style={{
                             // 2026-04-30 Leon — 容器回 dark frost 后，dark well
                             // active 视觉对比丢失（dark-on-dark），改回 light pill
                             // on dark frost 经典模式。
-                            color: active ? 'white' : 'rgba(255,255,255,0.65)',
+                            // 2026-05-06: 文字 color 转 vision-* tokens。
                             background: active ? 'rgba(255,255,255,0.20)' : 'transparent',
                           }}
                           onMouseEnter={(e) => {
@@ -1968,11 +1966,11 @@ export default function SparkMode({
                 )}
               </div>
 
-              {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded) */}
+              {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded)
+               * 2026-05-06: on → vision-primary, off → vision-tertiary */}
               <button
                 onClick={() => setAutoPlayEnabled(v => !v)}
-                className="px-3 h-9 rounded-full hover:bg-white/15 text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
-                style={{ color: autoPlayEnabled ? 'white' : 'rgba(255,255,255,0.5)' }}
+                className={`px-3 h-9 rounded-full hover:bg-white/15 text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 ${autoPlayEnabled ? 'text-vision-primary' : 'text-vision-tertiary'}`}
                 title={`AutoPlay ${autoPlayEnabled ? 'on' : 'off'} (Phase 2 wires actual behavior)`}
               >
                 <Shuffle size={14} weight="bold" />
@@ -1980,14 +1978,12 @@ export default function SparkMode({
               </button>
 
               {/* 2026-05-06 Leon — 加载状态 inline 在 spacer 居中显示，
-               * 替代原右下浮动 indicator (mobile 仍用 floating)。次一级亮度
-               * white@65 与 AutoPlay disabled state 同 convention。*/}
+               * 替代原右下浮动 indicator (mobile 仍用 floating)。
+               * 文字层级用 visionOS Text Secondary（text-vision-secondary @55）—
+               * 比 iOS Labels Secondary 略低，适配 dark glass vibrancy。*/}
               <div className="flex-1 flex items-center justify-center min-w-0">
                 {isLoadingBranch && (
-                  <span
-                    className="inline-flex items-center gap-1.5 text-xs font-medium truncate"
-                    style={{ color: 'rgba(255,255,255,0.65)' }}
-                  >
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium truncate text-vision-secondary">
                     <CircleNotch size={12} className="animate-spin flex-shrink-0" />
                     下段视频加载中...
                   </span>

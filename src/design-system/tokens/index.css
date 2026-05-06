@@ -207,6 +207,17 @@
   --color-label-secondary:    #78716c;
   --color-label-tertiary:     #a8a29e;
   --color-label-quaternary:   #d6d3d1;
+
+  /* ── visionOS Text vibrancy on dark / glass surfaces ──────────────────
+   * Apple visionOS Materials text spec — slightly lower opacity than iOS
+   * Labels（更适合 dark glass 上的 vibrancy 层次）。专用于 Spark 等 dark
+   * 沉浸式 / glass-heavy 场景；与 --color-label-* (iOS spec) 并行存在。
+   * 通过 dual-track design system Phase B 桌面体系自动启用。
+   * Tailwind classes: text-vision-primary / -secondary / -tertiary / -quaternary */
+  --color-vision-primary:     rgba(255, 255, 255, 1.00);   /* visionOS Primary  */
+  --color-vision-secondary:   rgba(255, 255, 255, 0.55);   /* visionOS Secondary */
+  --color-vision-tertiary:    rgba(255, 255, 255, 0.25);   /* visionOS Tertiary  */
+  --color-vision-quaternary:  rgba(255, 255, 255, 0.10);   /* visionOS Quaternary */
   --color-background:         var(--color-raw-stone-50);
   --color-background-secondary: #f5f5f4;
   --color-background-tertiary:  #e7e5e4;
