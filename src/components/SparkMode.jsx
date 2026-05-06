@@ -56,6 +56,7 @@ export default function SparkMode({
   onChromeVisibleChange, // (bool) => void — derived: !isFullscreen || !isPlaying；驱动 Header / BottomTabBar
   onAuthorProfile,       // (item) => void — left-swipe navigate to author
   onBranchClick,         // (item) => void
+  onTagFilter,           // (tag: string) => void — desktop right pane tag chip click → discover with filter applied
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
@@ -2112,9 +2113,16 @@ export default function SparkMode({
           {itemTags.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-8">
               {itemTags.map((tag) => (
-                <span key={tag} className="h-7 px-3 rounded-md bg-white/[0.06] text-vision-secondary text-xs font-medium flex items-center">
+                <button
+                  key={tag}
+                  onClick={() => onTagFilter?.(tag)}
+                  disabled={!onTagFilter}
+                  className="h-7 px-3 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-vision-secondary hover:text-vision-primary text-xs font-medium flex items-center transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-white/[0.06] disabled:hover:text-vision-secondary"
+                  aria-label={`Filter by ${tag}`}
+                  type="button"
+                >
                   {tag}
-                </span>
+                </button>
               ))}
             </div>
           )}

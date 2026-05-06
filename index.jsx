@@ -1048,6 +1048,12 @@ function IndexPage() {
                     onChromeVisibleChange={setImmerseChromeVisible}
                     /* 费 2026-04-27 加的 Branch tree overlay 入口 */
                     onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
+                    /* 2026-05-06 Leon — right pane tag chip 点击：设 filter +
+                     * 退 immerse → 落到 Discover browse 视图 + tag 已过滤。 */
+                    onTagFilter={(tag) => {
+                      setActiveFilter(tag);
+                      exitImmerse();
+                    }}
                   />
 
                   {/* Mobile 退出按钮 — 固定在模态左上角（mobile 视频区 = viewport，
