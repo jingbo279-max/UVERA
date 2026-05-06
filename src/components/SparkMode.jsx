@@ -1537,13 +1537,14 @@ export default function SparkMode({
           className="flex-1 min-w-0 relative overflow-hidden bg-black"
           style={{
             // A1 (2026-04-29) — Desktop visionOS 风 video container frame:
-            // 圆角 20px、极淡 specular border、ambient drop shadow 营造漂浮感。
-            // fullscreen 状态下归零，避免全屏视图出现内嵌矩形边框。
+            // 圆角 20px、极淡 specular border 营造漂浮感。
+            // 2026-05-06 Leon — #4 黑色 ambient shadow 在 dark bg 上不可见
+            // 移除（节约 GPU compositing），specular border 单层支持 lift 信号
+            // 已足够。如果后续视觉太平，加回 indigo accent halo: '0 4px 40px
+            // rgba(99,102,241,0.10)'（与 brand accent + modal halo 同色系）。
+            // fullscreen 状态下 border 也归零，避免全屏视图出现内嵌矩形边框。
             borderRadius: isBrowserFullscreen ? 0 : 20,
             border: isBrowserFullscreen ? 'none' : '1px solid rgba(255, 255, 255, 0.08)',
-            boxShadow: isBrowserFullscreen
-              ? 'none'
-              : '0 24px 60px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.3)',
           }}
         >
           {(() => {
