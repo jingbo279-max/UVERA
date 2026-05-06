@@ -189,6 +189,64 @@
 
 ---
 
+## D-008 · Publish to YouTube / TikTok / Bilibili（视频分发）
+
+**记录日期**：2026-05-06
+**当前状态**：Spark Share 按钮（commit `227a745`）走 `navigator.share` +
+clipboard fallback，仅"分享链接"，**没有**"发布到外部视频平台"功能。
+讨论由 Leon 提出"作为 AI 视频平台 YouTube 是否要放" 引发；澄清：YouTube /
+TikTok / Bilibili 不是 share target（无 web intent URL），只能作为
+**Publish destination**（用户授权后从 Uvera 上传作品到外部平台）。
+
+**触发条件**（任一满足）：
+- [ ] 用户调研显示"想把 Uvera 生成视频转发到 YouTube / TikTok / Bilibili"
+      是高频诉求
+- [ ] 平台进入流量增长期，distribution 成为 KPI（用户主动外部分发增加平台
+      品牌曝光）
+- [ ] 现有 Library / Studio 完整后，需要"完整作品工作流"闭环（生成 →
+      预览 → 发布到外部）
+- [ ] 商业化阶段，distribution funnel 是 retention / conversion 关键
+
+**触发后的动作**（按 publish target 排优先级）：
+
+| 平台 | API 状态 | OAuth | 工作量 |
+|---|---|---|---|
+| YouTube | ✅ Data API v3（quota 申请） | Google OAuth 2.0 | 中（~2-3 天） |
+| TikTok | ⚠️ Content Posting API（需企业开发者） | TikTok Developer Portal | 大（~1 周，需审核） |
+| Bilibili | ⚠️ 个人开发者门槛 | Bilibili Open Platform | 大（合规 + 审核） |
+| Vimeo | ✅ API v3.4 | Vimeo OAuth | 中 |
+
+**前置工作**：
+1. **Google Cloud Console** 申请 YouTube Data API v3 quota（默认 10K
+   units/day，上传 ~6 次/天，需提交 quota increase 申请到 1M unit/day）
+2. **OAuth client** 配置（client_id / client_secret 存 `wrangler.jsonc`
+   secrets）
+3. **DB schema**：`user_oauth_tokens` 表存用户 access_token + refresh_token
+   per platform（高危 — 触发 MEMORY.md 高危规则，必须费 align）
+4. **后端 endpoint**：上传 endpoint 需要 stream video file 到 platform
+   API（受限于 CF Workers timeout，可能需 Workers Durable Object 或
+   外部 worker job queue）
+5. **前端 UI**：Library / Studio 加 "Publish to ..." 按钮 + 平台 picker +
+   metadata 编辑（标题/描述/tags，每个平台格式略不同）+ 进度反馈
+
+**风险点**：
+- 各平台**频繁改 API + 政策**（特别是 TikTok / Bilibili），维护成本持续
+- 上传配额限制（YouTube 默认每天 6 次，超出需申请；TikTok 限制更严）
+- **内容审核**：发布到外部 = 平台合规由我们承担一部分（用户名义但走我们
+  系统）— 法律 / 内容审核策略需 align
+- **Token 安全**：长期存外部平台 access_token 需妥善加密存储（高危区）
+
+**位置（功能存放位置 vs Share button）**：
+- Share button（当前）→ "分享链接给朋友看"（read-side）
+- "Publish to ..."（未来）→ "把作品发到外部平台让全网看到"（write-side）
+- 两者**不应混淆** — Publish 应在 Library / Studio 的作品详情页，独立按钮
+
+**相关讨论原文**：2026-05-06 Leon 询问 Share menu 是否含 YouTube
+**相关规则**：MEMORY.md "⚠️ 高危变更提醒规则"（OAuth tokens / 外部 API
+contract / 上传流程）
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
