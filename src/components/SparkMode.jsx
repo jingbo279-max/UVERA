@@ -2243,34 +2243,36 @@ export default function SparkMode({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <button
                     onClick={() => setCommentExpanded(true)}
-                    className="flex-1 min-w-0 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.10] px-4 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
+                    className="flex-1 min-w-0 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.10] px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
                     type="button"
                     aria-label="Open comment editor"
                   >
                     Say something...
                   </button>
+                  {/* 2026-05-06 Leon — like/save 加 min-w 预留 count 数字变化
+                   * 空间，避免 count 1→12→1.2K 时整行 layout 抖动。 */}
                   <button
                     onClick={() => toggleLike?.(item.id)}
-                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
+                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group min-w-[3rem]"
                     aria-label={isLiked ? 'Unlike' : 'Like'}
                   >
                     <Heart size={20} weight={isLiked ? 'fill' : 'regular'} className={isLiked ? 'text-red-500' : 'text-vision-secondary group-hover:text-vision-primary'} />
-                    {item.likesCount > 0 && (
-                      <span className="text-xs text-vision-secondary tabular-nums">{formatCompactNumber(item.likesCount)}</span>
-                    )}
+                    <span className="text-xs text-vision-secondary tabular-nums">
+                      {item.likesCount > 0 ? formatCompactNumber(item.likesCount) : ''}
+                    </span>
                   </button>
                   <button
                     onClick={() => toggleSave?.(item.id)}
-                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
+                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group min-w-[3rem]"
                     aria-label={isSaved ? 'Unsave' : 'Save'}
                   >
                     <BookmarkSimple size={20} weight={isSaved ? 'fill' : 'regular'} className={isSaved ? 'text-amber-400' : 'text-vision-secondary group-hover:text-vision-primary'} />
-                    {item.savesCount > 0 && (
-                      <span className="text-xs text-vision-secondary tabular-nums">{formatCompactNumber(item.savesCount)}</span>
-                    )}
+                    <span className="text-xs text-vision-secondary tabular-nums">
+                      {item.savesCount > 0 ? formatCompactNumber(item.savesCount) : ''}
+                    </span>
                   </button>
                   <button
                     className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
