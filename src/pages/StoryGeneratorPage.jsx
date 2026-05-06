@@ -11,10 +11,10 @@ import { fetchFile } from '@ffmpeg/util';
 import { STYLES } from '../data/styles';
 
 const VIDEO_TYPES = [
-  { id: 'trailer', name: 'Trailer (电影预告片)' },
-  { id: 'vlog', name: 'Vlog (生活记录)' },
-  { id: 'mv', name: 'MV (音乐录影带)' },
-  { id: 'short-drama', name: 'Short Drama (短剧)' },
+  { id: 'trailer', name: 'Trailer' },
+  { id: 'vlog', name: 'Vlog' },
+  { id: 'mv', name: 'Music Video' },
+  { id: 'short-drama', name: 'Short Drama' },
 ];
 
 const getCaretCoordinates = (element, position) => {
@@ -518,7 +518,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
       const result = await generateNeoAIScript({
         style: targetStyle,
-        styleName: styleName || '电影感',
+        styleName: styleName || 'Cinematic',
         stylePrompt: STYLES.find(s => s.id === targetStyle)?.prompt, // Target the specific detailed prompt
         transcript: transcript + " (IMPORTANT: Generate explicit character dialogue and emotional narration/voiceover for key shots. Include them in the output.)",
         videoType: videoType || 'trailer',
@@ -724,9 +724,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
       const result = await generateConceptDesign({ prompt: fullPrompt, sourceImageUrl: generateAssetRefUrl || null });
       const imageUrl = result.image_urls?.[0];
-      if (!imageUrl) throw new Error('图片生成失败');
+      if (!imageUrl) throw new Error('Image generation failed');
       const assetId = generateAssetId(imageUrl);
-      const newAsset = { id: assetId, url: imageUrl, isVideo: false, name: '识别中...' };
+      const newAsset = { id: assetId, url: imageUrl, isVideo: false, name: 'Recognizing…' };
       setFreeAssets(prev => [...prev, newAsset]);
       // Get AI description
       describeAsset(imageUrl).then(desc => {
@@ -829,9 +829,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const refVideo = referenceVideoUrl || (videoUrls.length > 0 ? videoUrls[0] : null);
       
       // Build prompt: if continuing, prepend continuation hint
-      let finalPrompt = freePrompt || '视频生成';
+      let finalPrompt = freePrompt || 'Video generation';
       if (referenceVideoUrl && freeSegments.length > 0) {
-        finalPrompt = `[延续上一段视频] ${finalPrompt}`;
+        finalPrompt = `[Continuing from previous segment] ${finalPrompt}`;
       }
       
       const taskId = await generateVolcengineVideo({
@@ -854,14 +854,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const TIMEOUT_MS = 30 * 60 * 1000;
 
       while (!isDone) {
-        if (Date.now() - startTime > TIMEOUT_MS) throw new Error('视频生成超时');
+        if (Date.now() - startTime > TIMEOUT_MS) throw new Error('Video generation timed out');
         await new Promise(r => setTimeout(r, 6000));
         const statusData = await pollVolcengineVideoStatus(taskId);
         if (statusData.status === 'succeeded') {
           isDone = true;
           outVideoUrl = statusData.videoUrl;
         } else if (['failed', 'cancelled', 'timeout'].includes(statusData.status)) {
-          throw new Error('生成失败: ' + (statusData.errorMessage || statusData.status));
+          throw new Error('Generation failed: ' + (statusData.errorMessage || statusData.status));
         }
       }
 
@@ -882,7 +882,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         if (authData?.session) {
           const { data: inserted } = await supabase.from('recommended_content').insert([{
             artist: authData.session.user.id,
-            title: (freePrompt || '自由模式片段').substring(0, 50),
+            title: (freePrompt || 'Free Mode segment').substring(0, 50),
             video: permanentUrl,
             media_kind: 'Video',
             published: false,
@@ -916,7 +916,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setFreeSegments(prev => [...prev, {
       id: Date.now(),
       url: video.video,
-      prompt: video.title || '已有视频',
+      prompt: video.title || 'Existing video',
       duration: null,
       status: 'ready'
     }]);
@@ -977,7 +977,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (authData?.session) {
         const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
           artist: authData.session.user.id,
-          title: (freeSegments[0]?.prompt || '多段合成视频').substring(0, 50),
+          title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
           video: mergedUrl,
           media_kind: 'Video',
           published: false,
@@ -1015,7 +1015,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   const handleCreateNewClip = () => {
-    if (freeSegments.length > 0 && !confirm('确定要清除当前的片段并新建短片吗？')) return;
+    if (freeSegments.length > 0 && !confirm('Discard current segments and start a new short?')) return;
     setFreeSegments([]);
     setFreePrompt('');
     setFreeAssets([]);
@@ -1054,7 +1054,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const videoUrls = freeAssets.filter(a => a.isVideo).map(a => a.url);
       
       const taskId = await generateVolcengineVideo({
-        prompt: freePrompt || '视频生成',
+        prompt: freePrompt || 'Video generation',
         imageUrl: imageUrls.length > 0 ? imageUrls[0] : null,
         imageUrls: imageUrls.length > 0 ? imageUrls : null,
         videoUrl: videoUrls.length > 0 ? videoUrls[0] : null,
@@ -1095,7 +1095,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       while(!isDone) {
         if (Date.now() - startTime > TIMEOUT_MS) {
-          throw new Error('视频生成已超时（超过30分钟）。请重试或检查系统状态。');
+          throw new Error('Video generation timed out (over 30 minutes). Please retry or check system status.');
         }
 
         await new Promise(r => setTimeout(r, 6000));
@@ -1361,33 +1361,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              <button onClick={() => setCreationLevel('select')} className="p-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
                <ArrowLeft size={24} />
              </button>
-             <h1 className="text-2xl font-bold text-label">创建剧集</h1>
+             <h1 className="text-2xl md:text-3xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Create a Series</h1>
           </div>
           
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
              <div>
-               <label className="block text-sm font-medium text-label mb-2">剧集名称</label>
+               <label className="block text-sm font-medium text-label mb-2">Series title</label>
                <input 
                  type="text" 
                  value={seriesTitle}
                  onChange={e => setSeriesTitle(e.target.value)}
-                 placeholder="给您的剧集起个响亮的名字"
+                 placeholder="Give your series a memorable name"
                  className="w-full rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                />
              </div>
              <div>
-               <label className="block text-sm font-medium text-label mb-2">剧集介绍</label>
+               <label className="block text-sm font-medium text-label mb-2">Series description</label>
                <textarea
                  value={seriesDescription}
                  onChange={e => setSeriesDescription(e.target.value)}
-                 placeholder="简要描述这个系列的世界观或故事主线..."
+                 placeholder="Briefly describe the world or central storyline of this series…"
                  rows={3}
                  className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                />
              </div>
              
              <div>
-               <label className="block text-sm font-medium text-label mb-2">出演角色</label>
+               <label className="block text-sm font-medium text-label mb-2">Cast</label>
                <div className="flex flex-wrap gap-4">
                   {seriesCastIds.map(id => {
                      const char = characters.find(c => c.id === id);
@@ -1403,7 +1403,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   })}
                   <button onClick={() => setShowCastPicker(true)} className="aspect-[3/4] w-20 rounded-xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-secondary hover:border-accent hover:text-accent transition-colors">
                      <Plus size={24} />
-                     <span className="text-[10px] mt-1">选择角色</span>
+                     <span className="text-[10px] mt-1">Pick character</span>
                   </button>
                </div>
              </div>
@@ -1411,7 +1411,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              {showCastPicker && (
                <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                  <div className="flex justify-between items-center mb-4">
-                   <h4 className="text-sm font-bold text-label">选择出演角色</h4>
+                   <h4 className="text-sm font-medium text-label">Choose cast members</h4>
                    <button onClick={() => setShowCastPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                  </div>
                  <div className="flex flex-wrap gap-3">
@@ -1437,16 +1437,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
              <div className="pt-6 border-t border-background-secondary">
                 <div className="flex items-center justify-between mb-4">
-                   <h3 className="text-lg font-bold text-label">剧集结构 (Episodes)</h3>
-                   <button onClick={() => setSeriesEpisodes(prev => [...prev, { id: Date.now(), title: `第 ${prev.length + 1} 集`, status: 'empty' }])} className="text-accent text-sm font-medium flex items-center gap-1 hover:opacity-80 transition-opacity">
-                      <Plus size={16} /> 添加剧集
+                   <h3 className="text-lg font-medium text-label">Episodes</h3>
+                   <button onClick={() => setSeriesEpisodes(prev => [...prev, { id: Date.now(), title: `Episode ${prev.length + 1}`, status: 'empty' }])} className="text-accent text-sm font-medium flex items-center gap-1 hover:opacity-80 transition-opacity">
+                      <Plus size={16} /> Add episode
                    </button>
                 </div>
                 
                 <div className="space-y-4">
                    {seriesEpisodes.length === 0 ? (
                       <div className="text-center py-8 text-label-secondary text-sm bg-background-secondary rounded-xl border border-background-tertiary">
-                         暂无分集，请点击右上角添加。
+                         No episodes yet — tap the button at the top right to add one.
                       </div>
                    ) : (
                       seriesEpisodes.map((ep, idx) => (
@@ -1467,7 +1467,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                      className="font-medium text-label bg-transparent border-none outline-none focus:border-b focus:border-accent w-full max-w-sm"
                                   />
                                   <div className="text-xs text-label-secondary mt-1">
-                                     {ep.status === 'empty' ? '未添加内容' : ep.status === 'uploading' ? '正在处理视频...' : '内容已准备就绪'}
+                                     {ep.status === 'empty' ? 'No content added' : ep.status === 'uploading' ? 'Processing video…' : 'Content ready'}
                                   </div>
                                </div>
                             </div>
@@ -1476,29 +1476,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   <>
                                      <label className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors cursor-pointer text-center">
                                         <input type="file" className="hidden" accept="video/mp4" onChange={(e) => handleUploadEpisodeVideo(idx, e.target.files[0])} />
-                                        上传视频
+                                        Upload video
                                      </label>
                                      <button 
                                        onClick={() => alert("Coming soon. For now, please choose a published video from the home Library.")}
                                        className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors"
                                      >
-                                        选择视频
+                                        Pick video
                                      </button>
                                      <button 
                                        onClick={() => setCreationLevel('quick')}
                                        className="px-3 py-1.5 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors flex items-center gap-1"
                                      >
-                                        <Sparkle size={14} /> AI 生成
+                                        <Sparkle size={14} /> AI generate
                                      </button>
                                   </>
                                ) : ep.status === 'ready' && ep.url ? (
                                   <video src={ep.url} className="h-10 w-16 object-cover rounded bg-black" />
                                ) : ep.status === 'uploading' ? (
                                   <div className="px-3 py-1.5 bg-background-secondary rounded-lg text-sm font-medium text-label-tertiary flex items-center gap-2">
-                                     <CircleNotch size={14} className="animate-spin" /> 上传中
+                                     <CircleNotch size={14} className="animate-spin" /> Uploading
                                   </div>
                                ) : null}
-                               <button onClick={() => setSeriesEpisodes(prev => prev.filter((_, i) => i !== idx))} className="p-2 text-label-secondary hover:text-red-500 transition-colors ml-2" title="移除此集">
+                               <button onClick={() => setSeriesEpisodes(prev => prev.filter((_, i) => i !== idx))} className="p-2 text-label-secondary hover:text-red-500 transition-colors ml-2" title="Remove episode">
                                   <X size={16} />
                                </button>
                             </div>
@@ -1516,13 +1516,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-accent">
             <FilmStrip size={36} weight="duotone" className="animate-pulse" />
           </div>
-          <h2 className="text-2xl font-bold mb-3 text-label">
-            正在为您{isRecast ? '重铸' : '续写'} {continuationTitle ? `《${continuationTitle}》` : '故事'}...
+          <h2 className="text-2xl md:text-3xl font-medium mb-3 text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
+            {isRecast ? 'Recasting' : 'Continuing'} {continuationTitle ? `“${continuationTitle}”` : 'your story'}…
           </h2>
           <p className="text-sm text-label-secondary mb-8">
-            {isGeneratingScript 
-               ? 'AI 正在沿着上一集构想接下来的剧情走向...' 
-               : (generatedScript ? '准备生成视频资源...' : '剧本生成未完成或发生错误')}
+            {isGeneratingScript
+               ? 'AI is sketching where the story heads next…'
+               : (generatedScript ? 'Preparing video assets…' : 'Script generation did not finish — please retry.')}
           </p>
           <div className="w-full max-w-md bg-background-secondary h-2 rounded-full overflow-hidden">
             <div 
@@ -1539,7 +1539,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               }}
               className="mt-6 px-6 py-2 bg-background-secondary hover:bg-background-tertiary rounded-full text-label-secondary text-sm font-medium transition flex items-center gap-2"
             >
-              <ArrowsClockwise size={16} /> 重试剧本生成
+              <ArrowsClockwise size={16} /> Retry script generation
             </button>
           )}
         </div>
@@ -1553,13 +1553,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               onClick={() => { setGenerationMode('quick'); setStep(0); }}
               className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'quick' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
             >
-              快捷模式 (Quick Mode)
+              Quick Mode
             </button>
             <button
               onClick={() => { setGenerationMode('free'); setStep(0); }}
               className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'free' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
             >
-              自由模式 (Free Mode)
+              Free Mode
             </button>
           </div>
         </div>
@@ -1579,7 +1579,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           )}
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
             <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
-            <p className="text-sm text-label-secondary mb-6">直接输入提示词并上传参考，跳过剧本生成，使用 Seedance 2.0 模型直接生成视频。</p>
+            <p className="text-sm text-label-secondary mb-6">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
             
             <div className="flex flex-col gap-4 items-start">
               {/* Asset List */}
@@ -1603,7 +1603,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {freeAssets.length < 12 && (
                   <div className="relative aspect-[3/4] w-24 shrink-0 border-2 border-dashed border-background-tertiary rounded-xl flex flex-col items-center justify-center bg-background-secondary cursor-pointer hover:border-accent hover:bg-accent/5 transition overflow-hidden">
                     <Plus size={24} className="text-label-tertiary mb-2" />
-                    <span className="text-[10px] text-label-secondary">上传素材</span>
+                    <span className="text-[10px] text-label-secondary">Upload</span>
                     <input type="file" accept="image/*,video/mp4" multiple className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
                       const files = Array.from(e.target.files);
                       if (!files.length) return;
@@ -1618,7 +1618,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             id: assetId,
                             url,
                             isVideo,
-                            name: '识别中...'
+                            name: 'Recognizing…'
                           });
                         }
                         setFreeAssets(prev => [...prev, ...newAssets]);
@@ -1629,7 +1629,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: desc } : a));
                             });
                           } else {
-                            setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: '视频素材' } : a));
+                            setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: 'Video asset' } : a));
                           }
                         }
                       } catch(err) {
@@ -1649,7 +1649,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showCharacterAssetPicker ? 'border-accent bg-accent/5 text-accent' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-accent hover:text-accent'}`}
                   >
                     <UserCirclePlus size={24} className="mb-1" />
-                    <span className="text-[10px]">选择角色</span>
+                    <span className="text-[10px]">Pick character</span>
                   </button>
                 )}
 
@@ -1660,7 +1660,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showGenerateAssetPanel ? 'border-purple-500 bg-purple-50 text-purple-600' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-purple-400 hover:text-purple-500'}`}
                   >
                     <PaintBrush size={24} className="mb-1" />
-                    <span className="text-[10px]">AI 生成</span>
+                    <span className="text-[10px]">AI generate</span>
                   </button>
                 )}
               </div>
@@ -1669,7 +1669,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showGenerateAssetPanel && (
                 <div className="w-full p-4 border border-purple-200 rounded-xl bg-purple-50/50 animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-bold text-label flex items-center gap-1.5"><PaintBrush size={16} className="text-purple-500" /> AI 生成参考图</h4>
+                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><PaintBrush size={16} className="text-purple-500" /> AI-generate reference image</h4>
                     <button onClick={() => setShowGenerateAssetPanel(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
                   <div className="flex gap-2">
@@ -1678,7 +1678,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       value={generateAssetPrompt}
                       onChange={e => setGenerateAssetPrompt(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter' && !isGeneratingAsset && generateAssetPrompt.trim()) handleGenerateAsset(); }}
-                      placeholder="描述你想生成的图片，例如：在花园中微笑的少女"
+                      placeholder="Describe the image you want to generate — e.g. a girl smiling in a garden"
                       className="flex-1 px-3 py-2 text-sm border border-background-tertiary rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
                       disabled={isGeneratingAsset}
                     />
@@ -1687,19 +1687,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       disabled={isGeneratingAsset || !generateAssetPrompt.trim()}
                       className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50 transition flex items-center gap-1.5 shrink-0"
                     >
-                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> 生成中</> : <><MagicWand size={14} /> 生成</>}
+                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> Generating</> : <><MagicWand size={14} /> Generate</>}
                     </button>
                   </div>
 
                   {/* Style Picker */}
                   <div className="mt-3">
-                    <p className="text-[11px] text-label-tertiary mb-2">选择风格 (可选)</p>
+                    <p className="text-[11px] text-label-tertiary mb-2">Style (optional)</p>
                     <div className="flex gap-2 overflow-x-auto pb-1.5 -mx-1 px-1">
                       <button
                         onClick={() => setGenerateAssetStyle('')}
                         className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${!generateAssetStyle ? 'border-purple-400 bg-purple-100 text-purple-700' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
                       >
-                        无风格
+                        No style
                       </button>
                       {STYLES.map(s => (
                         <button
@@ -1716,7 +1716,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                   {/* Reference Image */}
                   <div className="mt-3">
-                    <p className="text-[11px] text-label-tertiary mb-2">参考图片 (可选，生成会基于此图风格)</p>
+                    <p className="text-[11px] text-label-tertiary mb-2">Reference image (optional — generation will inherit its style)</p>
                     <div className="flex items-center gap-3">
                       {generateAssetRefUrl ? (
                         <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-background-tertiary shrink-0 cursor-pointer group" onClick={() => { setLightboxUrl(generateAssetRefUrl); setLightboxIsVideo(false); }}>
@@ -1726,7 +1726,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       ) : (
                         <div className="relative w-20 h-20 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white cursor-pointer hover:border-purple-300 transition shrink-0">
                           <Plus size={16} className="text-label-tertiary" />
-                          <span className="text-[9px] text-label-quaternary mt-0.5">上传参考</span>
+                          <span className="text-[9px] text-label-quaternary mt-0.5">Upload</span>
                           <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
@@ -1747,7 +1747,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
                           <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-purple-500" : "text-label-tertiary"} />
-                          <span className="text-[9px] mt-0.5">选择角色</span>
+                          <span className="text-[9px] mt-0.5">Pick character</span>
                         </div>
                       )}
 
@@ -1769,7 +1769,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     {/* Character Photos List (Collapsible) */}
                     {showGenerateAssetCharPicker && characters.length > 0 && !generateAssetRefUrl && (
                       <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
-                        <p className="text-[10px] text-label-secondary mb-2">选择已拍摄的角色照片作为参考：</p>
+                        <p className="text-[10px] text-label-secondary mb-2">Pick a captured character photo as reference:</p>
                         <div className="flex gap-2 overflow-x-auto pb-1">
                           {characters.map(char => (
                             <button
@@ -1788,7 +1788,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     )}
                   </div>
 
-                  <p className="text-[10px] text-label-quaternary mt-2">使用 Gemini 生成图片，自动保存到素材库并添加为参考素材。</p>
+                  <p className="text-[10px] text-label-quaternary mt-2">Generates the image with Gemini, auto-saves to your asset library, and attaches it as a reference.</p>
                 </div>
               )}
 
@@ -1796,11 +1796,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showCharacterAssetPicker && (
                 <div className="w-full p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-bold text-label">选择角色作为参考素材</h4>
+                    <h4 className="text-sm font-medium text-label">Choose a character as reference</h4>
                     <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
                   {characters.length === 0 ? (
-                    <p className="text-sm text-label-secondary text-center py-4">暂无角色，请先在快捷模式中创建角色。</p>
+                    <p className="text-sm text-label-secondary text-center py-4">No characters yet — create one in Quick mode first.</p>
                   ) : (
                     <div className="flex flex-wrap gap-3">
                       {characters.map(char => {
@@ -1811,7 +1811,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             onClick={() => {
                               if (alreadyAdded || freeAssets.length >= 12) return;
                               const assetId = generateAssetId(char.photo_url);
-                              const newAsset = { id: assetId, url: char.photo_url, isVideo: false, name: '识别中...' };
+                              const newAsset = { id: assetId, url: char.photo_url, isVideo: false, name: 'Recognizing…' };
                               setFreeAssets(prev => [...prev, newAsset]);
                               describeAsset(char.photo_url).then(desc => {
                                 setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
@@ -1834,7 +1834,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {/* History Asset Shortcuts */}
               {historyAssets.length > 0 && (
                 <div className="w-full">
-                  <p className="text-[11px] text-label-tertiary mb-2">历史素材 (点击快速添加)</p>
+                  <p className="text-[11px] text-label-tertiary mb-2">Recent assets (tap to add)</p>
                   <div className="flex flex-wrap gap-2">
                     {historyAssets.map(asset => {
                       const alreadyAdded = freeAssets.some(a => a.url === asset.url);
@@ -1881,7 +1881,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       setShowAssetPicker(false);
                     }
                   }}
-                  placeholder="上传1-12个参考素材、输入文字，自由组合图、文、音、视频多元素，定义精彩互动。例如：@图片1 模仿 @视频1 的动作，音色参考 @音频1。"
+                  placeholder="Upload 1-12 references and write a prompt freely combining image, text, audio, and video elements. e.g. @Image1 mimics the motion of @Video1, with voice tone matching @Audio1."
                   className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
                 {showAssetPicker && freeAssets.length > 0 && (
@@ -1893,7 +1893,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       transform: 'translateY(calc(-100% - 10px))' 
                     }}
                   >
-                    <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1">选择要引用的素材</div>
+                    <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1">Choose an asset to reference</div>
                     {freeAssets.map(asset => (
                       <button 
                         key={asset.id} 
@@ -1937,11 +1937,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     }`}
                   >
                     {isOptimizingPrompt ? (
-                      <><CircleNotch size={14} className="animate-spin" /> 优化中...</>
+                      <><CircleNotch size={14} className="animate-spin" /> Optimizing…</>
                     ) : isPromptOptimized ? (
-                      <><CheckCircle size={14} /> 已优化</>
+                      <><CheckCircle size={14} /> Optimized</>
                     ) : (
-                      <><MagicWand size={14} /> 优化提示词</>
+                      <><MagicWand size={14} /> Optimize prompt</>
                     )}
                   </button>
                 </div>
@@ -1981,7 +1981,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2 text-sm text-label-secondary">
                     <Clock size={16}/>
-                    <span className="font-medium">视频时长</span>
+                    <span className="font-medium">Duration</span>
                   </div>
                   <span className="text-sm font-bold text-label tabular-nums">{freeDuration}s</span>
                 </div>
@@ -2014,7 +2014,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <span className="tabular-nums">{freeModeCost}</span>
                   </div>
                   <span className="text-xs text-label-quaternary">
-                    ({RESOLUTION_CREDITS_PER_SEC[videoResolution]}积分/秒 × {freeDuration}秒)
+                    ({RESOLUTION_CREDITS_PER_SEC[videoResolution]} credits/sec × {freeDuration}s)
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -2023,7 +2023,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     disabled={freeSegmentGenerating || (!freePrompt && freeAssets.length === 0)}
                     className="bg-accent text-white px-6 py-2.5 rounded-full font-medium hover:bg-accent/90 disabled:opacity-50 transition shadow-md shadow-accent/20 flex items-center gap-2"
                   >
-                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> 生成中...</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? '续作下一段' : '生成片段'}</>}
+                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> Generating…</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? 'Continue next segment' : 'Generate segment'}</>}
                   </button>
                 </div>
               </div>
@@ -2035,23 +2035,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           {freeSegments.length > 0 && (
             <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> 片段时间线 ({freeSegments.length} 段)</h3>
+                <h3 className="text-lg font-medium text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> Segment timeline ({freeSegments.length})</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <button onClick={() => { loadLibraryVideos(); setShowLibraryPicker(true); }} className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5">
-                    <ListPlus size={16} /> 从视频库添加
+                    <ListPlus size={16} /> Add from library
                   </button>
                   <button
                     onClick={handleDownloadAll}
                     className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5"
                   >
-                    <DownloadSimple size={16} /> 下载所有视频
+                    <DownloadSimple size={16} /> Download all
                   </button>
                   <button
                     onClick={handleMergeSegments}
                     disabled={isMergingSegments || freeSegments.filter(s => s.status === 'ready').length < 2}
                     className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 transition flex items-center gap-1.5"
                   >
-                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> 合并中 {mergeProgress}%</> : <><MagicWand size={16} /> 合成视频</>}
+                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> Merging {mergeProgress}%</> : <><MagicWand size={16} /> Merge into video</>}
                   </button>
                 </div>
               </div>
@@ -2060,13 +2060,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showLibraryPicker && (
                 <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                   <div className="flex justify-between items-center mb-4">
-                    <h4 className="text-sm font-bold text-label">选择已有视频</h4>
+                    <h4 className="text-sm font-medium text-label">Pick from existing videos</h4>
                     <button onClick={() => setShowLibraryPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
                   {isLoadingLibrary ? (
                     <div className="py-8 flex justify-center"><CircleNotch size={24} className="animate-spin text-accent" /></div>
                   ) : libraryVideos.length === 0 ? (
-                    <p className="text-sm text-label-secondary text-center py-6">暂无已保存的视频</p>
+                    <p className="text-sm text-label-secondary text-center py-6">No saved videos yet.</p>
                   ) : (
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto">
                       {libraryVideos.map(v => (
@@ -2102,11 +2102,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </div>
                     )}
                     <div className="p-2">
-                      <p className="text-[11px] text-label-secondary truncate">#{idx + 1} {seg.prompt || '片段'}</p>
+                      <p className="text-[11px] text-label-secondary truncate">#{idx + 1} {seg.prompt || 'Segment'}</p>
                       <div className="flex items-center justify-between">
-                        <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? '生成中...' : '就绪'}</p>
+                        <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? 'Generating…' : 'Ready'}</p>
                         {seg.status === 'ready' && seg.assets?.length > 0 && (
-                          <span className="text-[9px] text-accent">素材×{seg.assets.length}</span>
+                          <span className="text-[9px] text-accent">{seg.assets.length} ref{seg.assets.length === 1 ? '' : 's'}</span>
                         )}
                       </div>
                     </div>
@@ -2120,9 +2120,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
           {/* ── Saved Segments History ── */}
           <div className="bg-white border border-background-secondary rounded-3xl p-6 shadow-sm">
-            <h3 className="text-base font-bold text-label mb-4 flex items-center gap-2"><FilmStrip size={20} className="text-accent" /> 历史片段</h3>
+            <h3 className="text-base font-medium text-label mb-4 flex items-center gap-2"><FilmStrip size={20} className="text-accent" /> Recent segments</h3>
             {savedSegments.length === 0 && !isLoadingSavedSegments ? (
-              <p className="text-sm text-label-secondary text-center py-6">暂无历史片段，生成视频后将自动保存在此处。</p>
+              <p className="text-sm text-label-secondary text-center py-6">No recent segments yet — once you generate a video it will appear here automatically.</p>
             ) : (
               <div className="space-y-3">
                 {savedSegments.map(seg => (
@@ -2131,7 +2131,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <video src={seg.video} className="w-full h-full object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-label truncate">{seg.title || '片段'}</p>
+                      <p className="text-sm font-medium text-label truncate">{seg.title || 'Segment'}</p>
                       <p className="text-[11px] text-label-quaternary mt-0.5">{new Date(seg.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                     </div>
                     <button
@@ -2141,7 +2141,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           setFreeSegments(prev => [...prev, {
                             id: Date.now(),
                             url: seg.video,
-                            prompt: seg.title || '历史片段',
+                            prompt: seg.title || 'Recent segment',
                             duration: null,
                             status: 'ready',
                             assets: []
@@ -2150,7 +2150,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       }}
                       className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-xs font-medium text-label transition-colors shrink-0"
                     >
-                      加入时间线
+                      Add to timeline
                     </button>
                   </div>
                 ))}
@@ -2164,7 +2164,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 onClick={() => loadSavedSegments(savedSegmentsPage + 1, true)}
                 className="w-full mt-4 py-2.5 bg-background-secondary hover:bg-background-tertiary rounded-xl text-sm font-medium text-label-secondary transition-colors"
               >
-                加载更多
+                Load more
               </button>
             )}
           </div>
@@ -2229,13 +2229,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             ) : characters.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
                 <ImageIcon size={48} className="text-label-quaternary mb-4" />
-                <h3 className="text-lg font-medium text-label mb-2">尚无角色</h3>
-                <p className="text-sm text-label-secondary mb-6 max-w-sm">您需要先通过拍摄照片建立一个角色，才能开始生成故事。</p>
+                <h3 className="text-lg font-medium text-label mb-2">No characters yet</h3>
+                <p className="text-sm text-label-secondary mb-6 max-w-sm">Capture a photo to create your first character — you'll need one before you can generate a story.</p>
                 <button 
                   onClick={() => setIsAddingCharacter(true)} 
                   className="px-6 py-3 bg-label text-background rounded-full font-medium"
                 >
-                  打开摄像头建立角色
+                  Open camera to create character
                 </button>
               </div>
             ) : (
@@ -2259,7 +2259,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            const feats = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
                            return feats.createdVia === 'generated_concept' ? (
                              <div className="absolute bottom-0 left-0 right-0 bg-black/60 backdrop-blur text-white text-[10px] py-1 text-center font-medium">
-                               AI 衍生模型
+                               AI-derived
                              </div>
                            ) : null;
                          } catch(e) { return null; }
@@ -2297,12 +2297,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             ? 'border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer'
                             : 'border-background-tertiary/50 bg-background-secondary/30 text-label-quaternary cursor-not-allowed opacity-60'
                         }`}
-                        title={!canAddMore ? '已达您的订阅套餐上限' : '创建新角色'}
+                        title={!canAddMore ? 'You have reached your plan limit' : 'Create new character'}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-1 ${canAddMore ? 'bg-background-tertiary' : 'bg-background-tertiary/30'}`}>
                           <span className="text-xl leading-none font-medium">+</span>
                         </div>
-                        <span className="text-sm font-medium">新建角色</span>
+                        <span className="text-sm font-medium">New character</span>
                         <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{maxCharacters})</span>
                       </button>
                     );
@@ -2317,7 +2317,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       onChange={e => setShowGeneratedChars(e.target.checked)} 
                       className="rounded accent-accent h-4 w-4 border-background-tertiary"
                     />
-                    显示历史 AI 生成角色
+                    Show past AI-generated characters
                   </label>
                 </div>
 
@@ -2483,24 +2483,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <Sparkle size={48} className="text-accent animate-spin-slow relative z-10" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-medium text-label mb-2">编剧模型正在生成剧本...</h3>
-                  <p className="text-sm text-label-secondary">正在将您的一句话扩展为专业分镜、镜头运动和合成提示词。</p>
+                  <h3 className="text-lg font-medium text-label mb-2">Screenwriter model is drafting your script…</h3>
+                  <p className="text-sm text-label-secondary">Expanding your one-line idea into professional shots, camera moves, and rendering prompts.</p>
                 </div>
               </div>
             ) : generatedScript ? (
               <div className="space-y-6">
                 <div>
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs font-semibold uppercase tracking-wider rounded-full mb-3">
-                     <CheckCircle size={14} /> 剧本生成成功
+                     <CheckCircle size={14} /> Script ready
                   </div>
-                  <h2 className="text-xl font-bold text-label mb-2">剧情摘要</h2>
+                  <h2 className="text-xl font-medium text-label mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Story summary</h2>
                   <p className="text-sm text-label-secondary leading-relaxed p-4 bg-background-secondary rounded-xl border border-background-tertiary">
                     {generatedScript.summary}
                   </p>
                 </div>
 
                 <div>
-                  <h2 className="text-lg font-bold text-label mb-4">生成的分镜拆解 (Shots)</h2>
+                  <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Generated shots</h2>
                   <div className="space-y-3">
                     {generatedScript.shots.map(shot => (
                       <div key={shot.number} className="flex gap-4 p-4 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors">
@@ -2521,16 +2521,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                 <div className="mt-8 flex justify-end flex-wrap gap-4">
                   <button onClick={() => setStep(2)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition">
-                    重新调整
+                    Adjust again
                   </button>
                   <button onClick={() => handleGenerateScript(true)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition flex items-center gap-2">
-                    <ArrowsClockwise size={18} /> 重新生成剧本
+                    <ArrowsClockwise size={18} /> Regenerate script
                   </button>
                   <button
                     onClick={handleNextToRender}
                     className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
                   >
-                    确认，进入渲染总控 <VideoCamera size={18} />
+                    Confirm and enter Render Station <VideoCamera size={18} />
                   </button>
                 </div>
               </div>
@@ -2544,7 +2544,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {step === 4 && (
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Render station</h2>
-            <p className="text-sm text-label-secondary mb-10">视频引擎正在接管任务，请耐心等待。</p>
+            <p className="text-sm text-label-secondary mb-10">The video engine is taking over from here — please bear with us.</p>
 
             <div className="space-y-8 max-w-md mx-auto">
               
@@ -2554,8 +2554,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {renderProgress > 1 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 1 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>1. 角色设定图生成</h4>
-                  <p className="text-xs text-label-secondary mt-1">融合 Source Character 与 {selectedStyle} 风格。</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>1. Generate concept art</h4>
+                  <p className="text-xs text-label-secondary mt-1">Fusing your source character with the {selectedStyle} style.</p>
                 </div>
               </div>
 
@@ -2566,10 +2566,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      <CheckCircle size={24} weight="fill" />
                    </div>
                    <h3 className="text-lg font-bold text-label mb-2">
-                     {isContinuation ? '准备生成分支视频' : '图片生成完毕'}
+                     {isContinuation ? 'Ready to generate branch video' : 'Concept image ready'}
                    </h3>
                    <p className="text-sm text-label-secondary mb-6">
-                     {isContinuation ? '请配置视频生成选项，无误后启动全自动视频渲染流水线。' : '请预览并确认首帧参考图，无误后启动全自动视频渲染流水线。'}
+                     {isContinuation ? 'Configure your video generation options, then start the automated render pipeline.' : 'Preview the first-frame reference. When you\'re happy, start the automated render pipeline.'}
                    </p>
                    
                    {finalConceptUrl && (
@@ -2580,10 +2580,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    
                    {/* Advanced Options for Video */}
                    <div className="mb-6 bg-background-secondary/50 rounded-xl p-4 text-left border border-background-tertiary">
-                     <h4 className="text-sm font-semibold text-label mb-3 flex items-center gap-2"><Sparkle size={16} className="text-accent" /> 视频生成选项</h4>
+                     <h4 className="text-sm font-semibold text-label mb-3 flex items-center gap-2"><Sparkle size={16} className="text-accent" /> Video generation options</h4>
                      <div className="grid grid-cols-2 gap-4">
                        <div>
-                         <label className="block text-xs text-label-secondary mb-1">分辨率 (Resolution)</label>
+                         <label className="block text-xs text-label-secondary mb-1">Resolution</label>
                          <select 
                            value={videoResolution} 
                            onChange={e => setVideoResolution(e.target.value)}
@@ -2595,7 +2595,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          </select>
                        </div>
                        <div>
-                         <label className="block text-xs text-label-secondary mb-1">模型引擎 (Model Engine)</label>
+                         <label className="block text-xs text-label-secondary mb-1">Model engine</label>
                          <select 
                            value={videoModel} 
                            onChange={e => setVideoModel(e.target.value)}
