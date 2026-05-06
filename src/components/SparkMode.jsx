@@ -1719,40 +1719,10 @@ export default function SparkMode({
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
               aria-label="Play"
             >
-              {/* T2 v3 (2026-05-03) — Center Play 单独保留 T2 增强 spec（其他
-               * 5 LG 控件保 T1）作为 production 改进，即使未达 T0 hero 级
-               * Liquid Glass。多轮 CSS-only 尝试（T2 v1/v2/v3）后挂起进一步
-               * 打磨；T3 canvas 路线（liquid-glass-react）等空闲档期。
-               * 详见 docs/decisions/2026-05-03-liquid-glass-fidelity-deferral.md。
-               * 4 层 background：
-               *   (a) 主高光点（radial 28%/22%，紧 25% 半径）
-               *   (b) 次高光点（radial 72%/78%，模拟二次反射）
-               *   (c) Meniscus 折射环（窄 dark band 在 89-92% 半径）
-               *   (d) 极弱 base tint（near-transparent，让背景透过）
-               *   (e) Specular 165° 弧光 stroke（border-box）
-               * Backdrop blur 4px（薄玻璃）+ saturate 1.5 + brightness/
-               * contrast 1.04 微调 vibrancy。Crisp 1px white@55 outer rim。*/}
-              <div
-                className="w-20 h-20 rounded-full flex items-center justify-center"
-                style={{
-                  border: '1px solid transparent',
-                  background: [
-                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 12%, transparent 25%) padding-box',
-                    'radial-gradient(circle at 72% 78%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.05) 8%, transparent 18%) padding-box',
-                    'radial-gradient(circle at 50% 50%, transparent 0%, transparent 84%, rgba(0,0,0,0.20) 89%, rgba(0,0,0,0.28) 92%, rgba(0,0,0,0.10) 96%, transparent 100%) padding-box',
-                    'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.06) 100%) padding-box',
-                    'linear-gradient(165deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.30) 25%, rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.45) 100%) border-box',
-                  ].join(', '),
-                  backdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
-                  WebkitBackdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
-                  boxShadow: [
-                    '0 8px 28px rgba(0, 0, 0, 0.35)',
-                    '0 0 0 1px rgba(255, 255, 255, 0.55)',
-                    'inset 0 2px 4px rgba(255, 255, 255, 0.30)',
-                    'inset 0 -8px 16px rgba(0, 0, 0, 0.18)',
-                  ].join(', '),
-                }}
-              >
+              {/* T0 hero — .glass-liquid-hero utility (Phase 1 refactor 2026-05-06).
+               * Spec 详见 glass.css + decision doc 2026-05-03-liquid-glass-
+               * fidelity-deferral.md (4-layer bg + 5-shadow recipe). */}
+              <div className="glass-liquid-hero w-20 h-20 rounded-full flex items-center justify-center">
                 <Play size={32} weight="fill" className="text-white ml-[3px]" />
               </div>
             </button>
@@ -1780,28 +1750,8 @@ export default function SparkMode({
               <button
                 onClick={togglePlay}
                 aria-label="Replay"
-                className="w-20 h-20 rounded-full flex items-center justify-center cursor-pointer"
-                style={{
-                  // 2026-05-03 Leon — Tier system Q1: Replay 同 Center Play
-                  // 升 T0（T2 v3 hero spec），primary action 视觉一致。
-                  border: '1px solid transparent',
-                  background: [
-                    'radial-gradient(circle at 28% 22%, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 12%, transparent 25%) padding-box',
-                    'radial-gradient(circle at 72% 78%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.05) 8%, transparent 18%) padding-box',
-                    'radial-gradient(circle at 50% 50%, transparent 0%, transparent 84%, rgba(0,0,0,0.20) 89%, rgba(0,0,0,0.28) 92%, rgba(0,0,0,0.10) 96%, transparent 100%) padding-box',
-                    'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.06) 100%) padding-box',
-                    'linear-gradient(165deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.30) 25%, rgba(255,255,255,0.05) 60%, rgba(255,255,255,0.45) 100%) border-box',
-                  ].join(', '),
-                  backdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
-                  WebkitBackdropFilter: 'blur(4px) saturate(1.5) brightness(1.04) contrast(1.04)',
-                  boxShadow: [
-                    '0 8px 28px rgba(0, 0, 0, 0.35)',
-                    '0 0 0 1px rgba(255, 255, 255, 0.55)',
-                    'inset 0 2px 4px rgba(255, 255, 255, 0.30)',
-                    'inset 0 -8px 16px rgba(0, 0, 0, 0.18)',
-                  ].join(', '),
-                  pointerEvents: 'auto',
-                }}
+                className="glass-liquid-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ pointerEvents: 'auto' }}
               >
                 <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
               </button>
@@ -1887,19 +1837,15 @@ export default function SparkMode({
           })()}
 
           {/* ── Control overlay (2026-04-28 Phase 1) ─────────────────────────
-           * AppleTV 风：current LEFT / progress 中间 / total RIGHT
-           * Below: control row 8 项（部分 placeholder，Phase 2 接逻辑）
-           * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer
-           * 视觉 (2026-04-30 Leon)：light frosted（Figma spec）— Fill #fff 10%
-           * + Background Blur Uniform 92（Figma 单位换算 CSS = /2 → blur 46px）。
-           * 仍不加 border / inset / 外阴影 — 控件 bar 锚视频底部，保持简洁不抢戏。*/}
+           * AppleTV 风 layout：current LEFT / progress 中间 / total RIGHT
+           * 视觉：.glass-frosted-no-edge-light utility class (Figma spec
+           * Fill #fff 10% + Background Blur Uniform 92). 锚视频底部，
+           * 仍无 border / inset / 外阴影 — 简洁不抢戏。
+           * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer。 */}
           <div
             data-spark-passthrough
-            className="absolute left-4 right-4 bottom-4 rounded-2xl px-4 py-3"
+            className="glass-frosted-no-edge-light absolute left-4 right-4 bottom-4 rounded-2xl px-4 py-3"
             style={{
-              background: 'rgba(255, 255, 255, 0.10)',
-              backdropFilter: 'blur(46px)',
-              WebkitBackdropFilter: 'blur(46px)',
               opacity: showControls ? 1 : 0,
               pointerEvents: showControls ? 'auto' : 'none',
               transition: 'opacity 0.2s ease',
@@ -2120,48 +2066,15 @@ export default function SparkMode({
           </div>
         </div>
 
-        {/* ── Right: Info / Actions pane (固定 440px, Figma node 139:23912) ── */}
-        {/* Specular gradient border: top highlight → mid → bottom shade   */}
-        {/* via padding-box/border-box double background trick.            */}
+        {/* ── Right: Info / Actions pane (440 wide, Figma node 139:23912) ──
+         * 2026-05-06 Phase 1 refactor: outer styling extracted to
+         * .glass-pane-container utility class (glass.css). Class includes
+         * specular gradient stroke + drop shadow + ::before bg layer
+         * (rgba(128,128,128,0.3) + blur 50px, no luminosity). */}
         <aside
-          className="flex-shrink-0 flex flex-col relative overflow-hidden"
-          style={{
-            width: 440,
-            borderRadius: 20,
-            border: '1.4px solid transparent',
-            // 2026-05-06 Leon — 背板顶部过亮 → 收弱 specular gradient 顶 stops
-            // (white@85 → @50) + 收弱 top inset highlight (@45 → @20)。
-            background: [
-              'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)) padding-box',
-              'linear-gradient(170deg, rgba(255,255,255,0.50) 0%, rgba(255,255,255,0.28) 18%, rgba(255,255,255,0.12) 55%, rgba(255,255,255,0.08) 80%, rgba(255,255,255,0.20) 100%) border-box',
-            ].join(', '),
-            boxShadow: [
-              '0px 2px 4px rgba(0, 0, 0, 0.10)',
-              'inset 0 1px 0 rgba(255, 255, 255, 0.20)',
-              'inset 0 -1px 0 rgba(0, 0, 0, 0.06)',
-            ].join(', '),
-            isolation: 'isolate',
-          }}
+          className="glass-pane-container flex-shrink-0 flex flex-col"
+          style={{ width: 440 }}
         >
-          {/* Glass background layer
-           * 2026-05-06 Leon — 移除 mix-blend-luminosity（Figma swatch 原 spec
-           * 含此项，但 spec 假设 backdrop 是局部纹理 + 全局均匀亮度的木纹；
-           * 我们 prod backdrop 是 modal radial halo（顶 #131726 → 底 #0B0E15
-           * 渐变），luminosity 直接放大此梯度 → 面板视觉与 Figma "平滑面板"
-           * 完全不符。改用普通 translucent overlay，bg/blur 不变。
-           * 牺牲：失去 "follow backdrop 局部颜色" 的 visionOS material 行为。 */}
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(128, 128, 128, 0.3)',
-              backdropFilter: 'blur(50px)',
-              WebkitBackdropFilter: 'blur(50px)',
-              pointerEvents: 'none',
-              zIndex: 0,
-            }}
-          />
           {/* 2026-05-06 Leon — Right pane 三段式 layout（XHS 风格）：
            *   [Header sticky 顶]   Avatar + Username + Follow
            *   [Scroll 中段]        Title + 时间 + Tags + Comments
@@ -2278,17 +2191,9 @@ export default function SparkMode({
                     value={commentDraft}
                     onChange={(e) => setCommentDraft(e.target.value)}
                     placeholder="Say something..."
-                    className="w-full rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none transition-colors"
+                    className="surface-sunken w-full rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none transition-colors"
                     rows={3}
-                    style={{
-                      // 同 collapsed input 的下沉效果（visionOS carved-in 风）。
-                      background: 'rgba(0, 0, 0, 0.18)',
-                      boxShadow: [
-                        'inset 0 2px 4px rgba(0, 0, 0, 0.30)',
-                        'inset 0 -1px 0 rgba(255, 255, 255, 0.05)',
-                      ].join(', '),
-                      minHeight: 80,
-                    }}
+                    style={{ minHeight: 80 }}
                   />
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -2310,16 +2215,7 @@ export default function SparkMode({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setCommentExpanded(true)}
-                    className="flex-1 min-w-0 h-9 rounded-full px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
-                    style={{
-                      // 2026-05-06 Leon — visionOS 风 "carved into surface"
-                      // 下沉效果：暗 bg + 顶部内阴影（受压）+ 底部微高光（concave）。
-                      background: 'rgba(0, 0, 0, 0.18)',
-                      boxShadow: [
-                        'inset 0 2px 4px rgba(0, 0, 0, 0.30)',
-                        'inset 0 -1px 0 rgba(255, 255, 255, 0.05)',
-                      ].join(', '),
-                    }}
+                    className="surface-sunken flex-1 min-w-0 h-9 rounded-full px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
                     type="button"
                     aria-label="Open comment editor"
                   >
