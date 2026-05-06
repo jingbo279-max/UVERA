@@ -1,0 +1,21 @@
+{
+  "$comment": "Curated release notes shown to users via VersionUpdater toast and Settings → What's New. Newest entry first. The first entry is mirrored into version.json at build time so the in-app prompt knows what changed when nudging users to refresh.",
+  "releases": [
+    {
+      "version": "1.0.5",
+      "date": "2026-05-06",
+      "title": "GA-ready: payments, polish, and personalization",
+      "highlights": [
+        "Stripe subscriptions are live — pick a plan from /subscription and pay with card",
+        "Daily +6 credits for everyone — claim from Wallet once per day",
+        "Create flow rebuilt to match the rest of the app's visual language",
+        "AI script now matches your input language (write Chinese / Japanese / English; get scripts in the same)",
+        "Style picker replaced 9-page pagination with category filters (Animation / Traditional / Avant-garde / Modern)",
+        "Video render now shows live elapsed time + progress bar instead of a frozen-looking spinner",
+        "Stricter per-row authorization on user data (RLS) — your characters and orders are now actually private",
+        "Legal docs available — Terms, Privacy, Content License linked from Subscription and Settings",
+        "Creative Canvas beta-access card on the Create page — pro tools coming, request early access"
+      ]
+    }
+  ]
+}
