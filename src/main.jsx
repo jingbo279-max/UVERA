@@ -41,6 +41,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/library" element={<IndexPage />} />
           <Route path="/studio" element={<IndexPage />} />
           <Route path="/subscription" element={<IndexPage />} />
+          {/* 2026-05-06 Leon — User profile route stub. UserProfilePage
+              组件由 Session 3 (scope-3-profile.md) 实现；当前 IndexPage
+              fallback 走 catch-all 逻辑落到 discover，等 Session 3 加
+              activeSection='user-profile' 处理 + 渲染 UserProfilePage。 */}
+          <Route path="/u/:userId" element={<IndexPage />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           {/* Legal docs — slug maps to public/legal/<slug>.md.

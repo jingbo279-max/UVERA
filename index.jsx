@@ -1054,6 +1054,13 @@ function IndexPage() {
                       setActiveFilter(tag);
                       exitImmerse();
                     }}
+                    /* 2026-05-06 Leon — right pane avatar/username 点击：跳
+                     * /u/:userId (UserProfilePage by Session 3 scope)。当前
+                     * 路由 fallback IndexPage discover 直至 Session 3 接管。 */
+                    onUserProfile={(userId) => {
+                      exitImmerse();
+                      navigate(`/u/${userId}`);
+                    }}
                   />
 
                   {/* Mobile 退出按钮 — 固定在模态左上角（mobile 视频区 = viewport，

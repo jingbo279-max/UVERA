@@ -50,7 +50,8 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
   const tags = Array.isArray(dbItem.tags) ? dbItem.tags : [];
   const mediaKind = dbItem.media_kind || 'Video';
 
-  let artistName = dbItem.artist ? String(dbItem.artist) : '';
+  const rawArtist = dbItem.artist ? String(dbItem.artist) : '';
+  let artistName = rawArtist;
   // Prefer profile.username (decorated by adminService.decorateWithProfiles)
   // over CREATOR_ALIASES legacy mapping or UUID truncation fallback.
   if (dbItem.artist_username) {
@@ -61,10 +62,16 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     artistName = `user_${artistName.substring(0, 8)}`;
   }
 
+  // artistId: only set when raw artist is a UUID. Used by Spark right pane
+  // to navigate to /u/:userId (UserProfilePage by Session 3 scope-3-profile).
+  const artistId =
+    rawArtist.length === 36 && rawArtist.includes('-') ? rawArtist : null;
+
   return {
     id:          dbItem.id,
     title:       dbItem.title   || 'Untitled',
     artist:      artistName     || '',
+    artistId,
     /* artistAvatarUrl: from profiles table via adminService decoration.
      * null when artist is legacy display-name string or profile has no
      * avatar set. UI must fallback gracefully (gradient + UserCircle). */

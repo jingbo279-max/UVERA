@@ -57,6 +57,7 @@ export default function SparkMode({
   onAuthorProfile,       // (item) => void — left-swipe navigate to author
   onBranchClick,         // (item) => void
   onTagFilter,           // (tag: string) => void — desktop right pane tag chip click → discover with filter applied
+  onUserProfile,         // (userId: string) => void — desktop right pane avatar/username click → /u/:userId
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
@@ -2127,31 +2128,40 @@ export default function SparkMode({
             {/* ── Header (sticky 顶) ─────────────────────────────────── */}
             <div className="flex-shrink-0 px-6 pt-5 pb-3">
               <div className="flex items-center gap-3">
-                {/* 2026-05-06 Leon — Avatar 真实化（migration 20260506_profiles_table）。
-                 * `artistAvatarUrl` 来自 profiles 表 (auth.users metadata
-                 * mirror)，由 adminService.decorateWithProfiles 注入。
-                 * Fallback：gradient + UserCircle icon（legacy 行 / 未上传头像）。 */}
-                {item.artistAvatarUrl ? (
-                  <img
-                    src={item.artistAvatarUrl}
-                    alt={item.artist ?? 'avatar'}
-                    className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06]"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-                    <UserCircle size={24} weight="fill" className="text-white" />
+                {/* 2026-05-06 Leon — Avatar + Username 可点击跳 user profile
+                 * (/u/:userId)。仅当 item.artistId (UUID) 存在时生效；legacy
+                 * 字符串作者无 profile 链路 → button 但 onClick noop。
+                 * UserProfilePage 实际页面由 Session 3 (scope-3-profile.md)
+                 * 后续实现 — 当前路由会 fallback 到 IndexPage discover。 */}
+                <button
+                  onClick={() => item.artistId && onUserProfile?.(item.artistId)}
+                  disabled={!item.artistId || !onUserProfile}
+                  className="flex items-center gap-3 flex-1 min-w-0 group cursor-pointer disabled:cursor-default text-left"
+                  type="button"
+                  aria-label={`View ${item.artist ?? 'creator'} profile`}
+                >
+                  {item.artistAvatarUrl ? (
+                    <img
+                      src={item.artistAvatarUrl}
+                      alt={item.artist ?? 'avatar'}
+                      className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06] group-hover:opacity-80 transition-opacity"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0 group-hover:opacity-80 transition-opacity">
+                      <UserCircle size={24} weight="fill" className="text-white" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-vision-primary truncate group-hover:underline underline-offset-2">
+                      {item.artist ?? 'Anonymous Creator'}
+                    </p>
+                    <p className="text-xs text-vision-secondary truncate">
+                      @{(item.artist ?? 'creator').toLowerCase().replace(/\s+/g, '')}
+                    </p>
                   </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-vision-primary truncate">
-                    {item.artist ?? 'Anonymous Creator'}
-                  </p>
-                  <p className="text-xs text-vision-secondary truncate">
-                    @{(item.artist ?? 'creator').toLowerCase().replace(/\s+/g, '')}
-                  </p>
-                </div>
+                </button>
                 <button
                   onClick={() => setIsFollowing((v) => !v)}
                   className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer ${
