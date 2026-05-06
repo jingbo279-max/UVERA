@@ -2127,9 +2127,23 @@ export default function SparkMode({
             {/* ── Header (sticky 顶) ─────────────────────────────────── */}
             <div className="flex-shrink-0 px-6 pt-5 pb-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-                  <UserCircle size={24} weight="fill" className="text-white" />
-                </div>
+                {/* 2026-05-06 Leon — Avatar 真实化（migration 20260506_profiles_table）。
+                 * `artistAvatarUrl` 来自 profiles 表 (auth.users metadata
+                 * mirror)，由 adminService.decorateWithProfiles 注入。
+                 * Fallback：gradient + UserCircle icon（legacy 行 / 未上传头像）。 */}
+                {item.artistAvatarUrl ? (
+                  <img
+                    src={item.artistAvatarUrl}
+                    alt={item.artist ?? 'avatar'}
+                    className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06]"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
+                    <UserCircle size={24} weight="fill" className="text-white" />
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-vision-primary truncate">
                     {item.artist ?? 'Anonymous Creator'}

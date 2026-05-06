@@ -31,6 +31,29 @@ function applyVisualPool(item, idx) {
  * published_at/createdAt. Backward compatible: backfill migration set every
  * existing row to published=true, so no row drops out of the feed.
  * ────────────────────────────────────────────────────────────────────────── */
+/* Lookup artist profiles in batch and decorate items with artist_avatar_url
+ * + artist_username. Items whose `artist` is not a UUID-like string are
+ * skipped (legacy rows with display-name strings). */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const decorateWithProfiles = async (rows) => {
+  const ids = [...new Set(rows.map(r => r.artist).filter(a => typeof a === 'string' && UUID_RE.test(a)))];
+  if (ids.length === 0) return rows;
+  const { data: profiles, error } = await supabase
+    .from('profiles')
+    .select('id, username, avatar_url')
+    .in('id', ids);
+  if (error) {
+    console.warn('Profiles lookup failed (right pane avatars will use fallback):', error.message);
+    return rows;
+  }
+  const byId = Object.fromEntries(profiles.map(p => [p.id, p]));
+  return rows.map(r => {
+    const p = byId[r.artist];
+    if (!p) return r;
+    return { ...r, artist_avatar_url: p.avatar_url, artist_username: p.username };
+  });
+};
+
 export const fetchRecommendedContent = async () => {
   const { data, error } = await supabase
     .from('recommended_content')
@@ -46,7 +69,8 @@ export const fetchRecommendedContent = async () => {
     return [];
   }
 
-  return data.map(applyVisualPool);
+  const decorated = await decorateWithProfiles(data);
+  return decorated.map(applyVisualPool);
 };
 
 /* ─── Admin feed (dashboard) ──────────────────────────────────────────────────

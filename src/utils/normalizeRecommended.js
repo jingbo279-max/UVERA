@@ -51,7 +51,11 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
   const mediaKind = dbItem.media_kind || 'Video';
 
   let artistName = dbItem.artist ? String(dbItem.artist) : '';
-  if (CREATOR_ALIASES[artistName]) {
+  // Prefer profile.username (decorated by adminService.decorateWithProfiles)
+  // over CREATOR_ALIASES legacy mapping or UUID truncation fallback.
+  if (dbItem.artist_username) {
+    artistName = dbItem.artist_username;
+  } else if (CREATOR_ALIASES[artistName]) {
     artistName = CREATOR_ALIASES[artistName];
   } else if (artistName.length === 36 && artistName.includes('-')) {
     artistName = `user_${artistName.substring(0, 8)}`;
@@ -61,6 +65,10 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     id:          dbItem.id,
     title:       dbItem.title   || 'Untitled',
     artist:      artistName     || '',
+    /* artistAvatarUrl: from profiles table via adminService decoration.
+     * null when artist is legacy display-name string or profile has no
+     * avatar set. UI must fallback gracefully (gradient + UserCircle). */
+    artistAvatarUrl: dbItem.artist_avatar_url || null,
     cover:       dbItem.cover   || null,
     video:       dbItem.video   || null,
     audio:       dbItem.audio   || null,
