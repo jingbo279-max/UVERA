@@ -1175,7 +1175,7 @@ function IndexPage() {
         </main>
 
         {/* ── GridPlayer (Mini Player): shown on channel pages only, not discover / studio / lightbox / profile ── */}
-        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'discover' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && activeSection !== 'profile' && !['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) && (
+        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'discover' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && activeSection !== 'profile' && activeSection !== 'user-profile' && !['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) && (
           <Suspense fallback={null}>
             <GridPlayer
               isSmallScreen={isSmallScreen}
