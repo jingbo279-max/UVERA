@@ -106,6 +106,11 @@ export default function SparkMode({
   // multi-quality 切换无底层数据。CF Stream 迁移完成后再 cherry-pick 回
   // commit 08d6929 即可。决策见 docs/decisions/2026-05-03-cf-stream-
   // multi-quality-pending.md。
+
+  // 2026-05-06 Leon — Right pane comment input state（Phase 1 UI shell;
+  // 真实 comments 表 / API / RLS Phase 2 高危需费对齐）。
+  const [commentDraft, setCommentDraft] = useState('');
+  const [commentExpanded, setCommentExpanded] = useState(false);
   const idleTimerRef = useRef(null);
 
   /* P2-1: Browser fullscreen ─────────────────────────────────────────────
@@ -212,6 +217,23 @@ export default function SparkMode({
     const m = Math.floor(s / 60);
     const sec = Math.floor(s % 60).toString().padStart(2, '0');
     return `${m}:${sec}`;
+  };
+
+  // Relative-time formatter for right pane post timestamp. Returns null
+  // if input is missing/invalid so caller can conditionally skip render.
+  const formatPostTime = (iso) => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    const diff = Date.now() - d.getTime();
+    const min = Math.floor(diff / 60000);
+    if (min < 1)   return 'Just now';
+    if (min < 60)  return `${min}m ago`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24)   return `${hr}h ago`;
+    const day = Math.floor(hr / 24);
+    if (day < 7)   return `${day}d ago`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
   /* initialIndexRef：记录进入 immerse 态的起点 index。
@@ -2094,71 +2116,148 @@ export default function SparkMode({
               zIndex: 0,
             }}
           />
-          <div className="relative z-[1] flex flex-col flex-1 overflow-y-auto p-6">
-          {/* 2026-05-06 Leon — Phase A: 文字 token 统一到 visionOS spec
-           * (text-vision-*)，与 SparkMode 其他部分（loading / proof / popup
-           * items / AutoPlay）同 family。Background / button bg 色留 Phase B
-           * (CTA 收敛) 处理。 */}
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-              <UserCircle size={28} weight="fill" className="text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[15px] font-semibold text-vision-primary truncate">
-                {item.artist ?? 'Anonymous Creator'}
-              </p>
-              <p className="text-xs text-vision-secondary truncate">
-                @{(item.artist ?? 'creator').toLowerCase().replace(/\s+/g, '')}
-              </p>
-            </div>
-            <button
-              onClick={() => setIsFollowing((v) => !v)}
-              className={`h-9 px-4 rounded-full text-[13px] font-semibold transition-all cursor-pointer ${
-                isFollowing
-                  ? 'bg-background-secondary text-label-secondary'
-                  : 'bg-indigo-600 text-white hover:bg-indigo-700'
-              }`}
-            >
-              {isFollowing ? 'Following' : '+ Follow'}
-            </button>
-          </div>
+          {/* 2026-05-06 Leon — Right pane 三段式 layout（XHS 风格）：
+           *   [Header sticky 顶]   Avatar + Username + Follow
+           *   [Scroll 中段]        Title + 时间 + Tags + Comments
+           *   [Bottom sticky 底]   Comment input + Like/Save/Share counts
+           * Comments 真实功能（schema/API/RLS）Phase 2 高危需费对齐 — 当前
+           * 仅 UI shell + empty state placeholder。 */}
+          <div className="relative z-[1] flex flex-col flex-1 min-h-0">
 
-          <h2 className="text-2xl font-semibold text-vision-primary mb-2 leading-tight">{item.title}</h2>
-          {/* description: 暂无 DB 列，待 schema 加 description 后复活 */}
-
-          {itemTags.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-8">
-              {itemTags.map((tag) => (
+            {/* ── Header (sticky 顶) ─────────────────────────────────── */}
+            <div className="flex-shrink-0 px-6 pt-5 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
+                  <UserCircle size={24} weight="fill" className="text-white" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-vision-primary truncate">
+                    {item.artist ?? 'Anonymous Creator'}
+                  </p>
+                  <p className="text-xs text-vision-secondary truncate">
+                    @{(item.artist ?? 'creator').toLowerCase().replace(/\s+/g, '')}
+                  </p>
+                </div>
                 <button
-                  key={tag}
-                  onClick={() => onTagFilter?.(tag)}
-                  disabled={!onTagFilter}
-                  className="h-7 px-3 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-vision-secondary hover:text-vision-primary text-xs font-medium flex items-center transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-white/[0.06] disabled:hover:text-vision-secondary"
-                  aria-label={`Filter by ${tag}`}
-                  type="button"
+                  onClick={() => setIsFollowing((v) => !v)}
+                  className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    isFollowing
+                      ? 'bg-white/[0.10] text-vision-secondary'
+                      : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                  }`}
                 >
-                  {tag}
+                  {isFollowing ? 'Following' : '+ Follow'}
                 </button>
-              ))}
+              </div>
             </div>
-          )}
 
-          {/* 2026-05-06 Leon — 去掉 Recast/Branch grid:
-           * (a) Branch 与视频结尾 end-of-play CTA "Branch of the story" 功能
-           *     重叠 → 删除
-           * (b) Recast 失去同伴后单独立在右侧"孤单" → 迁到 control bar Mute
-           *     左侧（commit 同 PR），统一为浮岛控件而不是右栏 hero CTA */}
+            {/* ── Scrollable 中段 (title + meta + tags + comments) ───── */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-3">
+              <h2 className="text-lg font-semibold text-vision-primary mb-1.5 leading-snug">
+                {item.title}
+              </h2>
+              {/* Post time meta — null 时不渲染 */}
+              {formatPostTime(item.publishedAt) && (
+                <p className="text-xs text-vision-tertiary mb-3">
+                  {formatPostTime(item.publishedAt)}
+                </p>
+              )}
 
-          <div className="flex items-center justify-around py-3 mt-2 border-t border-white/[0.10]">
-            <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}   onClick={() => toggleLike?.(item.id)} />
-            <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}   onClick={() => toggleSave?.(item.id)} />
-            <DesktopActionBtn Icon={ShareNetwork}   label="Share" />
-          </div>
+              {itemTags.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-5">
+                  {itemTags.map((tag) => (
+                    <button
+                      key={tag}
+                      onClick={() => onTagFilter?.(tag)}
+                      disabled={!onTagFilter}
+                      className="h-7 px-3 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-vision-secondary hover:text-vision-primary text-xs font-medium flex items-center transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-white/[0.06] disabled:hover:text-vision-secondary"
+                      aria-label={`Filter by ${tag}`}
+                      type="button"
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-          <div className="flex-1" />
-          <p className="text-xs text-vision-tertiary text-center mt-4">
-            Arrow keys to switch · Click video to play/pause
-          </p>
+              {/* Comments section — Phase 2 接 backend 后渲染真实评论 */}
+              <div className="border-t border-white/[0.08] pt-4">
+                <p className="text-xs text-vision-secondary mb-4">Comments · 0</p>
+                <div className="py-12 text-center text-vision-tertiary text-sm">
+                  No comments yet.<br/>Be the first to comment.
+                </div>
+              </div>
+            </div>
+
+            {/* ── Bottom bar (sticky 底) ──────────────────────────────── */}
+            <div className="flex-shrink-0 px-4 py-3 border-t border-white/[0.10]">
+              {commentExpanded ? (
+                <div className="flex flex-col gap-2">
+                  <textarea
+                    autoFocus
+                    value={commentDraft}
+                    onChange={(e) => setCommentDraft(e.target.value)}
+                    placeholder="Say something..."
+                    className="w-full bg-white/[0.06] rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none focus:bg-white/[0.10] transition-colors"
+                    rows={3}
+                    style={{ minHeight: 80 }}
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      onClick={() => { setCommentDraft(''); setCommentExpanded(false); }}
+                      className="px-4 h-8 rounded-full text-vision-secondary text-xs font-medium hover:text-vision-primary transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => { /* Phase 2: post comment via API */ setCommentDraft(''); setCommentExpanded(false); }}
+                      disabled={!commentDraft.trim()}
+                      className="px-4 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Send
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setCommentExpanded(true)}
+                    className="flex-1 min-w-0 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.10] px-4 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
+                    type="button"
+                    aria-label="Open comment editor"
+                  >
+                    Say something...
+                  </button>
+                  <button
+                    onClick={() => toggleLike?.(item.id)}
+                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
+                    aria-label={isLiked ? 'Unlike' : 'Like'}
+                  >
+                    <Heart size={20} weight={isLiked ? 'fill' : 'regular'} className={isLiked ? 'text-red-500' : 'text-vision-secondary group-hover:text-vision-primary'} />
+                    {item.likesCount > 0 && (
+                      <span className="text-xs text-vision-secondary tabular-nums">{formatCompactNumber(item.likesCount)}</span>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => toggleSave?.(item.id)}
+                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
+                    aria-label={isSaved ? 'Unsave' : 'Save'}
+                  >
+                    <BookmarkSimple size={20} weight={isSaved ? 'fill' : 'regular'} className={isSaved ? 'text-amber-400' : 'text-vision-secondary group-hover:text-vision-primary'} />
+                    {item.savesCount > 0 && (
+                      <span className="text-xs text-vision-secondary tabular-nums">{formatCompactNumber(item.savesCount)}</span>
+                    )}
+                  </button>
+                  <button
+                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
+                    aria-label="Share"
+                  >
+                    <ShareNetwork size={20} weight="regular" className="text-vision-secondary group-hover:text-vision-primary" />
+                  </button>
+                </div>
+              )}
+            </div>
+
           </div>
         </aside>
       </div>
@@ -2175,22 +2274,9 @@ export default function SparkMode({
   );
 }
 
-/* ── Desktop secondary action button ─────────────────────────────────────
- * 2026-05-06 Leon — Phase A token 迁移：default activeColor + inactive 态
- * 都换 vision-* tokens。activeColor 实际由 caller 覆盖（Like → text-red-500
- * / Save → text-amber-400 等 brand semantic 色），仅 Share 不传走默认。
- * Hover bg 用 white/[0.10] 替代 bg-background-secondary（dark glass 友好）。 */
-function DesktopActionBtn({ Icon, active = false, activeColor = 'text-vision-primary', label, onClick }) {
-  return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1 px-3 py-1 cursor-pointer group">
-      <div className="w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-white/[0.10] transition-colors">
-        <Icon size={22} weight={active ? 'fill' : 'regular'}
-          className={active ? activeColor : 'text-vision-secondary group-hover:text-vision-primary'} />
-      </div>
-      <span className="text-[11px] text-vision-tertiary">{label}</span>
-    </button>
-  );
-}
+/* DesktopActionBtn removed 2026-05-06 — Right pane bottom bar now inline
+ * Like/Save/Share with horizontal counts (XHS-style). Component was used
+ * only there. */
 
 /* ── Mobile TikTok-style action button ─────────────────────────────────── */
 function MobileActionBtn({ icon, label, onClick }) {
