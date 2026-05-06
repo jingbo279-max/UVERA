@@ -639,6 +639,34 @@ export default function SparkMode({
     window.location.href = '/create';
   }, [item]);
 
+  /* 2026-05-06 Leon — Share 真实化。canonical URL 用 immerse permalink
+   * (/discover/s/:id) 这样接收方点击会打开同一条视频的 immerse 态。
+   * Web Share API 优先（mobile + supported desktop）→ 系统原生 share 表
+   * fallback clipboard + alert（IE/旧 Safari/桌面无 share）— mirror
+   * LibraryPage handleShare 模式（line 238-258）。 */
+  const [shareToast, setShareToast] = useState(null);
+  const handleShare = useCallback(async () => {
+    if (!item) return;
+    const shareUrl = `${window.location.origin}/discover/s/${item.id}`;
+    const shareTitle = item.title || 'Uvera';
+    const shareText = `Check out this video on Uvera: ${shareTitle}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareToast('Link copied to clipboard');
+        setTimeout(() => setShareToast(null), 2000);
+      } else {
+        // Last resort fallback
+        prompt('Copy this link:', shareUrl);
+      }
+    } catch (err) {
+      // AbortError = user dismissed share sheet — silent. Other errors log only.
+      if (err && err.name !== 'AbortError') console.warn('Share failed:', err);
+    }
+  }, [item]);
+
   /* ── Navigation helpers ───────────────────────────────────────────────── */
   /* togglePlay：若当前 item 已 ended → 走"重播"路径（清 ended、reset currentTime、play）；
    * 否则走普通 toggle。让 tap 视频在 ended 态等价于点中央"重播"按钮（Primary）。*/
@@ -2320,6 +2348,7 @@ export default function SparkMode({
                     </span>
                   </button>
                   <button
+                    onClick={handleShare}
                     className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
                     aria-label="Share"
                   >
@@ -2339,6 +2368,14 @@ export default function SparkMode({
         <div className="absolute z-[100] flex items-center gap-2 bg-black/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/20 animate-fade-in shadow-2xl bottom-24 right-4">
           <CircleNotch size={18} className="text-white animate-spin" />
           <span className="text-white text-sm font-medium tracking-wide">下段视频加载中...</span>
+        </div>
+      )}
+
+      {/* Share toast (2026-05-06) — clipboard fallback feedback when
+       * navigator.share unavailable (most desktop browsers). Auto-dismiss 2s. */}
+      {shareToast && (
+        <div className="absolute z-[100] bottom-12 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-black/80 backdrop-blur-md text-white text-xs font-medium animate-fade-in shadow-2xl">
+          {shareToast}
         </div>
       )}
     </div>
