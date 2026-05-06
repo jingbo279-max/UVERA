@@ -1698,11 +1698,17 @@ export default function SparkMode({
               : 'Be the first to branch';
             return (
             /* 2026-04-28 修：wrapper pointer-events:none 让下层 close/prev-next/
-             * 控件 bar 仍可交互。inner buttons 显式 pointer-events:auto。 */
+             * 控件 bar 仍可交互。inner buttons 显式 pointer-events:auto。
+             * 2026-05-06 Leon — End-of-play 布局重组：
+             * (a) Replay (T0 hero) 单独 group，与下方拉开间距 (gap-7 = 28px)
+             * (b) Branch CTA + proof text 成组（紧凑 gap-2 = 8px）
+             * (c) Branch CTA spec 收紧（更"次级"）— h 40→32, font 14→13, icon
+             *     16→14, padding 5→4, bg @14→@10, border @28→@20, blur 12→10 */
             <div
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-7 z-10"
               style={{ pointerEvents: 'none' }}
             >
+              {/* Group 1: Replay hero (alone) */}
               <button
                 onClick={togglePlay}
                 aria-label="Replay"
@@ -1731,28 +1737,33 @@ export default function SparkMode({
               >
                 <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
               </button>
-              <button
-                onClick={handleViewBranchTree}
-                className="px-5 h-10 rounded-full text-white text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
-                style={{
-                  background: 'rgba(255,255,255,0.14)',
-                  backdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(255,255,255,0.28)',
-                  pointerEvents: 'auto',
-                }}
-              >
-                <TreeStructure size={16} weight="bold" />
-                Branch of the story
-              </button>
-              <span
-                className="text-xs font-medium"
-                style={{
-                  color: 'rgba(255,255,255,0.72)',
-                  textShadow: '0 1px 3px rgba(0,0,0,0.55)',
-                }}
-              >
-                {proof}
-              </span>
+
+              {/* Group 2: Branch CTA + proof text (bound, secondary) */}
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  onClick={handleViewBranchTree}
+                  className="px-4 h-8 rounded-full text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5"
+                  style={{
+                    background: 'rgba(255,255,255,0.10)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255,255,255,0.20)',
+                    pointerEvents: 'auto',
+                  }}
+                >
+                  <TreeStructure size={14} weight="bold" />
+                  Branch of the story
+                </button>
+                <span
+                  className="text-xs font-medium"
+                  style={{
+                    color: 'rgba(255,255,255,0.65)',
+                    textShadow: '0 1px 3px rgba(0,0,0,0.55)',
+                  }}
+                >
+                  {proof}
+                </span>
+              </div>
             </div>
             );
           })()}
