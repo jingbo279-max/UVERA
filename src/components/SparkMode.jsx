@@ -2064,7 +2064,13 @@ export default function SparkMode({
             isolation: 'isolate',
           }}
         >
-          {/* Glass background layer (mix-blend-luminosity per Figma swatch) */}
+          {/* Glass background layer
+           * 2026-05-06 Leon — 移除 mix-blend-luminosity（Figma swatch 原 spec
+           * 含此项，但 spec 假设 backdrop 是局部纹理 + 全局均匀亮度的木纹；
+           * 我们 prod backdrop 是 modal radial halo（顶 #131726 → 底 #0B0E15
+           * 渐变），luminosity 直接放大此梯度 → 面板视觉与 Figma "平滑面板"
+           * 完全不符。改用普通 translucent overlay，bg/blur 不变。
+           * 牺牲：失去 "follow backdrop 局部颜色" 的 visionOS material 行为。 */}
           <div
             aria-hidden
             style={{
@@ -2073,7 +2079,6 @@ export default function SparkMode({
               background: 'rgba(128, 128, 128, 0.3)',
               backdropFilter: 'blur(50px)',
               WebkitBackdropFilter: 'blur(50px)',
-              mixBlendMode: 'luminosity',
               pointerEvents: 'none',
               zIndex: 0,
             }}
