@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -197,6 +197,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // States newly added for Draft history filtering and Feed Publishing
   const [showGeneratedChars, setShowGeneratedChars] = useState(false);
   const [insertedWorkId, setInsertedWorkId] = useState(null);
+  // Tracks whether the just-finished work has been published. When true, the
+  // Render Station shows a success card with "Go home" / "Continue creating"
+  // CTAs instead of the previous blocking alert().
+  const [publishComplete, setPublishComplete] = useState(false);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
 
   // Publish-time authorization opt-in (persisted to recommended_content.allow_branch /
@@ -383,6 +387,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     // Only save if the user has actually started setting up
     if (step === 0 && !selectedCharacterId) return;
     if (renderProgress === 4) return; // Don't save completed runs
+    if (publishComplete) return;       // Already published — no resume needed
     
     const draft = {
       step,
@@ -403,11 +408,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       parentId
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
-  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isContinuation, isRecast, referenceVideoUrl, continuationTitle, sourceWorkId, seriesId, parentId]);
+  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isContinuation, isRecast, referenceVideoUrl, continuationTitle, sourceWorkId, seriesId, parentId, publishComplete]);
 
-  // Global restart
-  const handleRestartWorkflow = () => {
-    if (!window.confirm("Discard current work and start a new creation? Your progress will be lost.")) return;
+  // Reset all wizard state to step 0. Used by both the cancel button (with
+  // confirm prompt) and the post-publish "Continue creating" CTA (no prompt
+  // since the work has already been published).
+  const resetWorkflowState = () => {
     localStorage.removeItem('uvera_story_draft');
     setStep(0);
     setSelectedCharacterId('');
@@ -421,6 +427,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setFinalVideoUrl(null);
     setInsertedWorkId(null);
     setIsPublishing(false);
+    setPublishComplete(false);
+  };
+
+  // Global restart (cancel button — guards against accidental data loss)
+  const handleRestartWorkflow = () => {
+    if (!window.confirm("Discard current work and start a new creation? Your progress will be lost.")) return;
+    resetWorkflowState();
   };
 
   // Sanitize a photo_url at the source — fixes any wlpaas.weilitech.cn domain in-memory
@@ -1327,7 +1340,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         .eq('id', insertedWorkId);
 
       if (error) throw error;
-      alert('Published! Others can now discover your work in the World Feed.');
+      // Clear persisted wizard state so the user doesn't get a ghost "still
+      // rendering" UI if they leave /create and come back later — the work is
+      // published, there's nothing to resume.
+      localStorage.removeItem('uvera_story_draft');
+      localStorage.removeItem('uvera_pending_video_task');
+      // Show in-app success card — replaces the old blocking alert().
+      setPublishComplete(true);
       setInsertedWorkId(null); // Prevent re-publishing
     } catch (err) {
       console.error('Publish error:', err);
@@ -2779,10 +2798,43 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
 
+                   {/* Post-publish success card — shown after Publish to World Feed succeeds.
+                     * Replaces the previous blocking alert() with two clear next-step CTAs. */}
+                   {publishComplete && (
+                     <div className="mt-6 mb-6 max-w-lg mx-auto text-left bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 rounded-2xl p-6 animate-fade-in">
+                       <div className="flex items-start gap-3 mb-4">
+                         <div className="w-10 h-10 rounded-full bg-emerald-500/15 flex items-center justify-center flex-shrink-0">
+                           <Confetti size={20} weight="fill" className="text-emerald-600 dark:text-emerald-400" />
+                         </div>
+                         <div>
+                           <h4 className="text-base font-medium text-label mb-1">Published to the World Feed</h4>
+                           <p className="text-sm text-label-secondary leading-relaxed">
+                             Your work is now discoverable by other UVERA users. You can keep creating, or head home to see how it looks in the feed.
+                           </p>
+                         </div>
+                       </div>
+                       <div className="flex flex-wrap gap-2">
+                         <button
+                           onClick={() => navigate('/')}
+                           className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-1.5"
+                         >
+                           <House size={16} weight="fill" /> Go home
+                         </button>
+                         <button
+                           onClick={resetWorkflowState}
+                           className="px-5 py-2.5 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:bg-background-secondary transition-colors cursor-pointer flex items-center gap-1.5"
+                         >
+                           <Plus size={16} /> Continue creating
+                         </button>
+                       </div>
+                     </div>
+                   )}
+
                    {/* Publishing Settings — authorization opt-ins persisted to
                      * recommended_content.allow_branch / .allow_recast. Backend RLS
-                     * + Branch/Recast creation校验 仍待费完成（docs/COMPLIANCE.md §2/§3）. */}
-                   {insertedWorkId && (
+                     * + Branch/Recast creation校验 仍待费完成（docs/COMPLIANCE.md §2/§3）.
+                     * Hidden once publishComplete=true (success card shown above instead). */}
+                   {insertedWorkId && !publishComplete && (
                      <div className="mt-6 mb-6 max-w-lg mx-auto text-left liquid-glass rounded-2xl p-5">
                        <h4 className="text-[11px] font-semibold text-label-secondary uppercase tracking-wider mb-4">
                          Publishing Settings
@@ -2846,16 +2898,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
 
-                   <div className="flex flex-wrap justify-center gap-4">
-                     <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
-                       Start a new creation
-                     </button>
-                     {insertedWorkId && (
-                       <button onClick={handlePublishToFeed} disabled={isPublishing} className="px-6 py-2.5 flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium transition disabled:opacity-50">
-                         {isPublishing ? 'Publishing…' : 'Publish to World Feed'} <ArrowRight size={18} />
+                   {/* Bottom action row — hidden after publish since the success card
+                       above already provides Go home / Continue creating CTAs. */}
+                   {!publishComplete && (
+                     <div className="flex flex-wrap justify-center gap-4">
+                       <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
+                         Start a new creation
                        </button>
-                     )}
-                   </div>
+                       {insertedWorkId && (
+                         <button onClick={handlePublishToFeed} disabled={isPublishing} className="px-6 py-2.5 flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium transition disabled:opacity-50">
+                           {isPublishing ? 'Publishing…' : 'Publish to World Feed'} <ArrowRight size={18} />
+                         </button>
+                       )}
+                     </div>
+                   )}
                 </div>
               )}
 
