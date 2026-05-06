@@ -2078,15 +2078,19 @@ export default function SparkMode({
             }}
           />
           <div className="relative z-[1] flex flex-col flex-1 overflow-y-auto p-6">
+          {/* 2026-05-06 Leon — Phase A: 文字 token 统一到 visionOS spec
+           * (text-vision-*)，与 SparkMode 其他部分（loading / proof / popup
+           * items / AutoPlay）同 family。Background / button bg 色留 Phase B
+           * (CTA 收敛) 处理。 */}
           <div className="flex items-center gap-3 mb-5">
             <div className="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
               <UserCircle size={28} weight="fill" className="text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[15px] font-semibold text-label truncate">
+              <p className="text-[15px] font-semibold text-vision-primary truncate">
                 {item.artist ?? 'Anonymous Creator'}
               </p>
-              <p className="text-xs text-label-secondary truncate">
+              <p className="text-xs text-vision-secondary truncate">
                 @{(item.artist ?? 'creator').toLowerCase().replace(/\s+/g, '')}
               </p>
             </div>
@@ -2102,13 +2106,13 @@ export default function SparkMode({
             </button>
           </div>
 
-          <h2 className="text-2xl font-semibold text-label mb-2 leading-tight">{item.title}</h2>
+          <h2 className="text-2xl font-semibold text-vision-primary mb-2 leading-tight">{item.title}</h2>
           {/* description: 暂无 DB 列，待 schema 加 description 后复活 */}
 
           {itemTags.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-8">
               {itemTags.map((tag) => (
-                <span key={tag} className="h-7 px-3 rounded-full bg-background-secondary text-label-secondary text-xs font-medium flex items-center">
+                <span key={tag} className="h-7 px-3 rounded-full bg-white/[0.06] text-vision-secondary text-xs font-medium flex items-center">
                   {tag}
                 </span>
               ))}
@@ -2119,19 +2123,19 @@ export default function SparkMode({
             <button onClick={handleRecast} className="h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
               <UserSwitch size={18} weight="bold" /> Recast
             </button>
-            <button onClick={handleQuickBranch} className="h-12 rounded-full liquid-glass-prominent text-label text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
+            <button onClick={handleQuickBranch} className="h-12 rounded-full liquid-glass-prominent text-vision-primary text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10 transition-colors">
               <TreeStructure size={18} weight="bold" /> Branch
             </button>
           </div>
 
-          <div className="flex items-center justify-around py-3 border-t border-background-tertiary">
+          <div className="flex items-center justify-around py-3 border-t border-white/[0.10]">
             <DesktopActionBtn Icon={Heart}          active={isLiked} activeColor="text-red-500"  label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}   onClick={() => toggleLike?.(item.id)} />
             <DesktopActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400" label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}   onClick={() => toggleSave?.(item.id)} />
             <DesktopActionBtn Icon={ShareNetwork}   label="Share" />
           </div>
 
           <div className="flex-1" />
-          <p className="text-xs text-label-tertiary text-center mt-4">
+          <p className="text-xs text-vision-tertiary text-center mt-4">
             Arrow keys to switch · Click video to play/pause
           </p>
           </div>
@@ -2150,15 +2154,19 @@ export default function SparkMode({
   );
 }
 
-/* ── Desktop secondary action button ───────────────────────────────────── */
-function DesktopActionBtn({ Icon, active = false, activeColor = 'text-label', label, onClick }) {
+/* ── Desktop secondary action button ─────────────────────────────────────
+ * 2026-05-06 Leon — Phase A token 迁移：default activeColor + inactive 态
+ * 都换 vision-* tokens。activeColor 实际由 caller 覆盖（Like → text-red-500
+ * / Save → text-amber-400 等 brand semantic 色），仅 Share 不传走默认。
+ * Hover bg 用 white/[0.10] 替代 bg-background-secondary（dark glass 友好）。 */
+function DesktopActionBtn({ Icon, active = false, activeColor = 'text-vision-primary', label, onClick }) {
   return (
     <button onClick={onClick} className="flex flex-col items-center gap-1 px-3 py-1 cursor-pointer group">
-      <div className="w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-background-secondary transition-colors">
+      <div className="w-10 h-10 rounded-full flex items-center justify-center group-hover:bg-white/[0.10] transition-colors">
         <Icon size={22} weight={active ? 'fill' : 'regular'}
-          className={active ? activeColor : 'text-label-secondary group-hover:text-label'} />
+          className={active ? activeColor : 'text-vision-secondary group-hover:text-vision-primary'} />
       </div>
-      <span className="text-[11px] text-label-tertiary">{label}</span>
+      <span className="text-[11px] text-vision-tertiary">{label}</span>
     </button>
   );
 }
