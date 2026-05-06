@@ -24,7 +24,12 @@ if (!fs.existsSync(SRC_DIR)) {
 
 fs.mkdirSync(DST_DIR, { recursive: true });
 
-const files = ['ffmpeg-core.js', 'ffmpeg-core.wasm'];
+// Only copy the .js into public/ffmpeg/ for Vite static-asset packaging.
+// The .wasm is 32 MB — larger than Cloudflare Workers Assets' 25 MiB
+// per-file limit — so we serve it from R2 via a Worker route instead
+// (see /ffmpeg/ffmpeg-core.wasm handler in public/_worker.js, and
+// scripts/upload-ffmpeg-wasm.sh for the one-time R2 upload step).
+const files = ['ffmpeg-core.js'];
 for (const f of files) {
   const src = path.resolve(SRC_DIR, f);
   const dst = path.resolve(DST_DIR, f);
@@ -33,6 +38,15 @@ for (const f of files) {
     continue;
   }
   fs.copyFileSync(src, dst);
-  const size = (fs.statSync(dst).size / 1024 / 1024).toFixed(1);
+  const size = (fs.statSync(dst).size / 1024 / 1024).toFixed(2);
   console.log(`[copy-ffmpeg] ${f} → public/ffmpeg/ (${size} MB)`);
+}
+
+// Sanity-check that the .wasm exists in node_modules — operator needs
+// to upload it to R2 separately. Surface a friendly reminder if it's
+// missing so the build doesn't silently produce a broken merge step.
+const wasmPath = path.resolve(SRC_DIR, 'ffmpeg-core.wasm');
+if (fs.existsSync(wasmPath)) {
+  const size = (fs.statSync(wasmPath).size / 1024 / 1024).toFixed(1);
+  console.log(`[copy-ffmpeg] ffmpeg-core.wasm (${size} MB) — served from R2 via Worker, NOT copied to public/. See scripts/upload-ffmpeg-wasm.sh.`);
 }
