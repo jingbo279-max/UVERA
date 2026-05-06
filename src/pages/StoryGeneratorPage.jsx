@@ -118,6 +118,31 @@ const STATIC_PROMPTS = [
 ];
 
 /**
+ * Detect the dominant language of a transcript by character ranges.
+ * Returns a label suitable for embedding in an LLM instruction so the
+ * screenwriter outputs dialogue + narration in the user's language and
+ * cultural register, not whatever the model defaults to.
+ *
+ * Heuristic only — covers the common non-Latin scripts. Latin-script
+ * inputs (English, Spanish, French, German, Portuguese, Italian, etc.)
+ * fall through to "English" by default; users who specifically want a
+ * Romance language can mention it inline ("…escribe los diálogos en
+ * español") and the LLM will follow.
+ */
+const detectInputLanguage = (text) => {
+  if (!text) return 'English';
+  if (/[぀-ゟ゠-ヿ]/.test(text)) return 'Japanese';
+  if (/[가-힯]/.test(text)) return 'Korean';
+  if (/[一-鿿]/.test(text)) return 'Chinese (Simplified or Traditional, matching the user input)';
+  if (/[؀-ۿ]/.test(text)) return 'Arabic';
+  if (/[֐-׿]/.test(text)) return 'Hebrew';
+  if (/[Ѐ-ӿ]/.test(text)) return 'Russian (or the appropriate Cyrillic-script language)';
+  if (/[฀-๿]/.test(text)) return 'Thai';
+  if (/[ऀ-ॿ]/.test(text)) return 'Hindi';
+  return 'English';
+};
+
+/**
  * Categorize errors into user-friendly English messages.
  * Used at every alert() site to give actionable hints instead of raw exceptions.
  */
@@ -516,13 +541,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
       const targetStyle = selectedStyle || 'cinematic-photorealistic';
       
+      // Detect the user's input language so the LLM outputs dialogue + narration
+      // in the same register. Without this hint the model tends to output
+      // whatever its default language is, regardless of what the user typed in.
+      const detectedLanguage = detectInputLanguage(transcript);
+
+      const augmentedTranscript = (
+        `${transcript}\n\n` +
+        `[OUTPUT LANGUAGE]: ${detectedLanguage}\n` +
+        `Write the entire script — including the summary, all character dialogue, ` +
+        `narration / voiceover, and any on-screen text — in ${detectedLanguage}. ` +
+        `Use natural local idioms, register, and cultural conventions for that language; ` +
+        `do not translate literally. ` +
+        `(IMPORTANT: Generate explicit character dialogue and emotional narration/voiceover ` +
+        `for key shots. Include them in the output.)`
+      );
+
       const result = await generateNeoAIScript({
         style: targetStyle,
         styleName: styleName || 'Cinematic',
         stylePrompt: STYLES.find(s => s.id === targetStyle)?.prompt, // Target the specific detailed prompt
-        transcript: transcript + " (IMPORTANT: Generate explicit character dialogue and emotional narration/voiceover for key shots. Include them in the output.)",
+        transcript: augmentedTranscript,
         videoType: videoType || 'trailer',
-        hasPhoto: true, 
+        hasPhoto: true,
         photoData: cleanPhotoUrl,
       });
       setGeneratedScript(result);
