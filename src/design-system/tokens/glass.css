@@ -252,27 +252,32 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* T-1a: simple edge for floating controls that need button-ness over video.
-   Edge style is a placeholder (1px solid white@22) pending Q4 final call
-   between (A) linear gradient / (B) fade / (C) solid. */
+   2026-05-06 Leon — Q4 选 A: linear gradient border (180° 顶亮底暗，模拟
+   光从上来)，比 T0 specular 简化但仍有方向感。padding-box / border-box
+   双层背景把 gradient 锁在 stroke 上。 */
 .glass-frosted-edge {
   --_glass-bg:       rgba(0, 0, 0, 0.40);
   --_glass-blur:     18px;
   --_glass-saturate: 1.2;
-  --_glass-border:   rgba(255, 255, 255, 0.22);
 
-  background:              var(--_glass-bg);
+  background:
+    linear-gradient(var(--_glass-bg), var(--_glass-bg)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.10) 100%) border-box;
   backdrop-filter:         blur(var(--_glass-blur)) saturate(var(--_glass-saturate));
   -webkit-backdrop-filter: blur(var(--_glass-blur)) saturate(var(--_glass-saturate));
-  border:                  1px solid var(--_glass-border);
+  border:                  1px solid transparent;
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.20),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  transition: background 0.5s ease, box-shadow 0.5s ease, border-color 0.5s ease;
+  transition: background 0.5s ease, box-shadow 0.5s ease;
 }
 .dark .glass-frosted-edge {
   --_glass-bg:       rgba(0, 0, 0, 0.50);
   --_glass-saturate: 1.1;
-  --_glass-border:   rgba(255, 255, 255, 0.18);
+
+  background:
+    linear-gradient(var(--_glass-bg), var(--_glass-bg)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 100%) border-box;
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.30),
     inset 0 1px 0 rgba(255, 255, 255, 0.10);
@@ -543,7 +548,7 @@
   .glass-chip            { background: rgba(0,   0,   0,   0.60); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .glass-icon-muted      { background: rgba(255, 255, 255, 0.25); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .glass-icon-ghost      { background: rgba(0,   0,   0,   0.20); }
-  .glass-frosted-edge    { background: rgba(28,  28,  30,  0.88); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass-frosted-edge    { background: rgba(28,  28,  30,  0.88); backdrop-filter: none; -webkit-backdrop-filter: none; border: 1px solid rgba(255, 255, 255, 0.30); }
   .glass-frosted-no-edge { background: rgba(28,  28,  30,  0.88); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
@@ -560,4 +565,6 @@
   .glass-ctrl-icon-on    { --_glass-border: rgba(0,   0,   0,   0.40); }
   .glass-ctrl-icon-off   { --_glass-border: rgba(255, 255, 255, 0.35); }
   .glass-overlay         { --_glass-border: rgba(255, 255, 255, 0.30); }
+  /* gradient border 在 prefers-contrast: more 退回 solid 高对比 */
+  .glass-frosted-edge    { background: var(--_glass-bg); border: 1px solid rgba(255, 255, 255, 0.55); }
 }
