@@ -152,10 +152,15 @@ export default function UserProfilePage({
   const displayName = profile.username || 'Creator';
 
   return (
-    <div className="w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10">
+    /* 2026-05-08 Leon — desktop 主内容区 padding 与 Discover MasonryGrid /
+     * Library 统一：pl 92 / pr 56。Mobile 各 children 保留 px-4 自身。 */
+    <div
+      className="w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10"
+      style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
+    >
 
       {/* ── Header Area ── */}
-      <div className="flex flex-col items-center px-4 pt-4 pb-6 border-b border-background-tertiary relative">
+      <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6 border-b border-background-tertiary relative`}>
 
         {/* Back button (top left) */}
         {onBack && (
@@ -234,7 +239,7 @@ export default function UserProfilePage({
 
       {/* ── Tabs Segmented Control ── */}
       <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md border-b border-background-tertiary">
-        <div className="flex items-center px-4">
+        <div className={`flex items-center ${isSmallScreen ? 'px-4' : ''}`}>
           <button
             onClick={() => setProfileTab('works')}
             className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
@@ -263,7 +268,7 @@ export default function UserProfilePage({
       {/* ── Content Grid ── */}
       <div className="flex-1 bg-background pt-4">
         {activeItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-center px-4">
+          <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
             <p className="text-label text-base font-medium mb-1">
               {profileTab === 'works' ? 'No works yet' : 'No recasts'}
             </p>
