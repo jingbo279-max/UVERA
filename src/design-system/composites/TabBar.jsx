@@ -137,7 +137,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
        *   outer 60px = p-2 (8px) + 44px content + p-2 (8px)
        *   icon zone 44 (button h-11 w-full) — 两 pill content 距 outer 8px 一致 */}
       <aside
-        className={`${PILL} group top-1/2 w-[60px] hover:w-48`}
+        className={`${PILL} group top-1/2 w-[60px] hover:w-[158px]`}
         style={{ transform: `translate(${slideX}, -50%)` }}
       >
         <nav className="flex flex-col gap-3 p-2">
@@ -169,8 +169,11 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                   />
                 </span>
 
-                {/* Label — text-[19px] per Figma, pr-7 (28px) matches Figma pr-[28px] */}
-                <span className="font-medium text-[19px] leading-6 whitespace-nowrap overflow-hidden text-ellipsis pl-11 pr-7 opacity-0 group-hover:opacity-100 transition-opacity duration-200 delay-150">
+                {/* Label — text-[19px] per Figma.
+                 * 2026-05-08 Leon — pr-7 (28) → pr-3 (12) 让 label 距 pill 右
+                 * 边缘 = p-2 (8) + pr-3 (12) = 20px，与 icon 距 pill 左边缘
+                 * (p-2 8 + icon-center-buffer 12 = 20) 对称。 */}
+                <span className="font-medium text-[19px] leading-6 whitespace-nowrap overflow-hidden text-ellipsis pl-11 pr-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 delay-150">
                   {item.label}
                 </span>
               </button>
