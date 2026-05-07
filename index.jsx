@@ -1127,18 +1127,22 @@ function IndexPage() {
                       exitImmerse();
                     }}
                     /* 2026-05-06 Leon — right pane avatar/username 点击：跳
-                     * /u/:userId (UserProfilePage by Session 3 scope)。当前
-                     * 路由 fallback IndexPage discover 直至 Session 3 接管。 */
+                     * /u/:userId (UserProfilePage by Session 3 scope)。
+                     * 2026-05-08 Leon — 不调 exitImmerse() 因其内部 navigate
+                     * '/discover/browse' 后再 navigate('/u/...') 留下中间
+                     * history entry，refresh 时 URL 不稳定。直接 reset state
+                     * + 单次 navigate /u/:userId 干净。 */
                     onUserProfile={(userId) => {
-                      exitImmerse();
+                      setDiscoverView('browse');
+                      setSparkItemId(null);
                       navigate(`/u/${userId}`);
                     }}
-                    /* 2026-05-08 Leon — mobile 左滑手势 / bottom-left
-                     * author bar 点击共用入口：同样跳 /u/:userId。
+                    /* mobile 左滑手势 / bottom-left author bar 点击共用入口。
                      * Item 含 artistId (UUID) 才生效；legacy 字符串作者无 FK。 */
                     onAuthorProfile={(it) => {
                       if (!it?.artistId) return;
-                      exitImmerse();
+                      setDiscoverView('browse');
+                      setSparkItemId(null);
                       navigate(`/u/${it.artistId}`);
                     }}
                     /* 2026-05-06 Leon — Follow 真实化（migration 20260506_follows_table）。 */
