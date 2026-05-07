@@ -825,11 +825,23 @@ export default function MasonryGrid({
                 </div>
 
                 {/* Badge — top-left
-                 * 显示优先级：tags[0] (运营手动打的 #MV/#Trailer/#Vlog ...) > mediaKind (Video/Image/Live 兜底)
-                 * 2026-04-23 决策：tag-first 徽章；tags 空则降级到 mediaKind（legacy `category` 派生已下线） */}
+                 * 显示优先级：
+                 *   - 若是 series 卡片（tags 含 'series'）→ "Series · N eps"
+                 *     依赖 Worker /api/series/publish 写入 'episodes:N' tag
+                 *   - tags[0]（运营手动打的 #MV/#Trailer/#Vlog ...）
+                 *   - mediaKind（Video/Image/Live 兜底）
+                 * 2026-04-23 决策：tag-first 徽章；2026-05-08 增 series 增强支线 */}
                 <div className="absolute top-2 left-2">
                   <span className="px-2 py-1 rounded glass-chip text-xs font-medium text-white">
-                    {item.tags?.[0] || item.mediaKind}
+                    {(() => {
+                      const isSeries = item.tags?.includes('series');
+                      if (isSeries) {
+                        const epTag = item.tags?.find(t => typeof t === 'string' && t.startsWith('episodes:'));
+                        const count = epTag ? Number(epTag.split(':')[1]) : null;
+                        return count ? `Series · ${count} ep${count === 1 ? '' : 's'}` : 'Series';
+                      }
+                      return item.tags?.[0] || item.mediaKind;
+                    })()}
                   </span>
                 </div>
 

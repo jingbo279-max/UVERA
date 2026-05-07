@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
@@ -211,6 +211,7 @@ const formatError = (err, fallback = 'Something went wrong') => {
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [step, setStep] = useState(0); // Step 0 = Character Select
   const [characters, setCharacters] = useState([]);
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
@@ -377,7 +378,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setCredits(profile.credits);
       setTier(profile.tier);
       setDailyShareCount(profile.dailyShareCount || 0);
-      
+
       // Auto-enforce tier restrictions
       if (profile.tier === 'free') {
         setVideoResolution('480p');
@@ -386,6 +387,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         setVideoResolution('720p');
       }
     });
+  }, []);
+
+  // Load existing series when navigated from /my-series Continue link
+  // (?series=<id>). Auto-switches creationLevel to 'series' and hydrates
+  // all form fields. Owner-scoped via RLS — if a user pastes someone
+  // else's series id into the URL, the query returns nothing and we
+  // silently no-op (no security concern, just a stale link).
+  useEffect(() => {
+    const seriesIdFromUrl = searchParams.get('series');
+    if (!seriesIdFromUrl) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('series')
+          .select('*')
+          .eq('id', seriesIdFromUrl)
+          .maybeSingle();
+        if (error || !data || cancelled) return;
+        setCreationLevel('series');
+        setCurrentSeriesId(data.id);
+        setSeriesTitle(data.title || '');
+        setSeriesDescription(data.description || '');
+        setSeriesCastIds(Array.isArray(data.cast_ids) ? data.cast_ids : []);
+        setSeriesEpisodes(Array.isArray(data.episodes) ? data.episodes : []);
+        setSeriesStatus(data.status || 'draft');
+        if (data.updated_at) setLastSavedAt(new Date(data.updated_at));
+      } catch (err) {
+        console.warn('[load series from URL]', err);
+      }
+    })();
+    return () => { cancelled = true; };
+    // searchParams excluded so we only run on initial mount param
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
   // Auto-restore Draft on Mount
