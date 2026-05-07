@@ -27,11 +27,11 @@ const navItems = [
  * 2026-05-07 Leon — 移除 'Preferences' 项。计划：Preferences 内容由 Session 3
  * 并入 Account Settings 页面右栏（Account Settings 内容改 2 列布局）。
  * 这里去掉避免菜单项过多导致 expanded pill 过高。 */
+/* 2026-05-07 Leon — Help 移到 bottom row 与 Sign Out 平行（小按钮，
+ * pill 底部左右成对）。Divider 同时移除（剩 3 主菜单项，不需分组）。*/
 const userMenuItems = [
   { Icon: Wallet,     label: 'Wallet & Credits', id: 'wallet'      },
   { Icon: GearSix,    label: 'Account Settings', id: 'settings'    },
-  { type: 'divider' },
-  { Icon: Question,   label: 'Help',             id: 'help'        },
   { Icon: FileText,   label: 'Terms & Legal',    id: 'legal'       },
 ];
 
@@ -249,12 +249,32 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
 
           </div>
 
-          {/* Sign Out — own row at very bottom of expandable section.
-           * Sits inside the pill with px-3 pb-3 = same as pill's rounding
-           * inset (34px outer − 12px pad = 22px inner radius = perfect corner).
-           * Default: transparent bg (content-only). Hover: bg fades in.      */}
+          {/* Bottom row — Help (left) + Sign Out (right) 平行
+           * (2026-05-07 Leon: Help 从 menu 移下来与 Sign Out 成对)。
+           * 两者同 secondary style：transparent bg, hover fill。 */}
           <Separator mx={20} />
-          <div className="px-3 pb-3 pt-[6px] flex justify-end">
+          <div className="px-3 pb-3 pt-[6px] flex justify-between items-center">
+            <button
+              onClick={() => setActiveSection('help')}
+              className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
+              style={{
+                background: 'transparent',
+                border: '1px solid transparent',
+                borderRadius: '22px',
+                transition: 'background 0.2s ease, border-color 0.2s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'var(--color-fill)';
+                e.currentTarget.style.borderColor = 'var(--color-separator)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent';
+                e.currentTarget.style.borderColor = 'transparent';
+              }}
+            >
+              <Question size={15} className="text-label-secondary" />
+              <span className="text-[13px] font-medium text-label-secondary whitespace-nowrap">Help</span>
+            </button>
             <button
               onClick={() => setActiveSection('logout')}
               className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
