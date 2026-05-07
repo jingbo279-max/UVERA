@@ -204,30 +204,33 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
              * 走 internal section state 而非 URL（与 mobile BottomTabBar
              * Profile tab 同 navigation pattern）。
              * Hover: avatar opacity + name underline。 */}
-            {/* 2026-05-08 Leon — avatar 中心需与下方 menu icon 中心对齐：
-             *   Menu icon: pill_left + wrapper-px-3 (12) + icon-zone-44/2 = pill_left + 34
-             *   故 avatar w-10 (40) → w-11 (44)，button px-2 → pr-2 去掉 left padding，
-             *   让 avatar 在 wrapper px-3 后直接占据与 menu icon zone 同位置。
-             *   avatar center = pill_left + 12 + 44/2 = pill_left + 34 ✓ 对齐 */}
+            {/* 2026-05-08 Leon — avatar 中心与 menu icon 中心对齐 + 视觉 breathing：
+             *   外层 wrapper-px-3 (12) 后是 44-wide content slot（与下方 menu icon
+             *   zone 同尺寸），slot 内 avatar 40 居中 → 2px breathing 每边
+             *   slot center X = pill_left + 12 + 44/2 = pill_left + 34
+             *   avatar center 也在 X = slot_center ✓ 与 menu icon center 对齐 */}
             <button
               type="button"
               onClick={() => setActiveSection('profile')}
               className="flex items-center gap-3 pr-2 py-2 w-full text-left cursor-pointer group"
               aria-label="My profile and account settings"
             >
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="w-11 h-11 rounded-full object-cover flex-shrink-0 bg-white/[0.06] group-hover:opacity-80 transition-opacity"
-                  referrerPolicy="no-referrer"
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0 group-hover:opacity-80 transition-opacity">
-                  <UserCircle size={26} weight="fill" className="text-white" />
-                </div>
-              )}
+              {/* 44-wide avatar slot (= menu icon zone width)，inside avatar 40 centered */}
+              <span className="w-11 h-11 flex items-center justify-center flex-shrink-0">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    className="w-10 h-10 rounded-full object-cover bg-white/[0.06] group-hover:opacity-80 transition-opacity"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center group-hover:opacity-80 transition-opacity">
+                    <UserCircle size={22} weight="fill" className="text-white" />
+                  </div>
+                )}
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] group-hover:underline underline-offset-2">
                   {displayName}
