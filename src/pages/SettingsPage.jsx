@@ -440,13 +440,24 @@ function PreferencesView({ darkMode, setDarkMode, isMuted, setIsMuted }) {
 }
 
 /**
- * Help Center — 顶部 inline What's New section（合并自原独立 tab，2026-05-07）。
+ * Help Center — master-detail（2026-05-07 方案）：
+ * 左 1/3：5 个分类 cards（What's New 在最上，默认选中）
+ * 右 2/3：根据选中项渲染对应内容
  * Release notes 来源 public/release-notes.json（编辑后 `npm run build` 会
  * 把最新条目镜像到 version.json 供 in-app update prompt 使用）。
  */
+const HELP_ITEMS = [
+  { id: 'whats-new',       title: "What's New",            desc: 'Recent updates and improvements to UVERA.' },
+  { id: 'getting-started', title: 'Getting Started Guide', desc: 'Learn the basics of creating content with Neodomain AI tools.' },
+  { id: 'billing',         title: 'Billing & Subscriptions', desc: 'Answers to common questions about plans and tokens.' },
+  { id: 'voice-cloning',   title: 'Voice Cloning FAQ',     desc: 'Best practices for using the advanced voice and lip sync tools.' },
+  { id: 'report-issue',    title: 'Report an Issue',       desc: 'Encountered a bug? Let our engineering team know.' },
+];
+
 function HelpView() {
   const [releases, setReleases] = useState(null);
   const [releasesError, setReleasesError] = useState(null);
+  const [activeItem, setActiveItem] = useState('whats-new'); // default selection
 
   useEffect(() => {
     let cancelled = false;
@@ -457,9 +468,11 @@ function HelpView() {
     return () => { cancelled = true; };
   }, []);
 
+  const activeMeta = HELP_ITEMS.find(i => i.id === activeItem) || HELP_ITEMS[0];
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
-      {/* Page header — title 左 · Contact Support CTA 右（2026-05-07 方案 B） */}
+      {/* Page header — title 左 · Contact Support CTA 右 */}
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-lg font-medium text-label mb-1">Help Center</h3>
@@ -470,74 +483,99 @@ function HelpView() {
         </button>
       </div>
 
-      {/* ── 2-col layout (md+): What's New 2/3 left · Help cards 1/3 right
-       *    Mobile: single column stack — What's New first, then cards. */}
+      {/* ── master-detail layout (md+): nav 1/3 left · content 2/3 right
+       *    Mobile (single col): nav stacks above content. */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-        {/* ── What's New (left, col-span-2 on md+) ── */}
+        {/* ── Left nav: clickable category cards ── */}
+        <aside className="space-y-3">
+          {HELP_ITEMS.map(item => {
+            const isActive = activeItem === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveItem(item.id)}
+                className={`w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-accent bg-accent/5'
+                    : 'border-background-tertiary bg-background-secondary hover:border-label-quaternary'
+                }`}
+              >
+                <h4 className={`text-sm font-medium mb-1 transition-colors ${isActive ? 'text-accent' : 'text-label'}`}>
+                  {item.title}
+                </h4>
+                <p className="text-xs text-label-secondary leading-relaxed">{item.desc}</p>
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* ── Right detail: content for the selected item ── */}
         <section className="md:col-span-2 space-y-4">
+          {/* Detail header — repeats selected item's title for clarity */}
           <div>
-            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">What's New</h4>
-            <p className="text-xs text-label-secondary">Recent updates and improvements to UVERA.</p>
+            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">{activeMeta.title}</h4>
+            <p className="text-xs text-label-secondary">{activeMeta.desc}</p>
           </div>
 
-          {releasesError && (
-            <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
-              Couldn't load release notes: {releasesError}
-            </div>
-          )}
-
-          {!releases && !releasesError && (
-            <div className="text-sm text-label-tertiary">Loading…</div>
-          )}
-
-          {releases && releases.length === 0 && (
-            <div className="text-sm text-label-tertiary">No release notes yet.</div>
-          )}
-
-          {releases && releases.map((rel, idx) => (
-            <article
-              key={rel.version}
-              className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
-            >
-              <div className="flex items-baseline gap-3 mb-1.5">
-                <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
-                <span className="text-[11px] text-label-quaternary">{rel.date}</span>
-                {idx === 0 && (
-                  <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
-                    Latest
-                  </span>
-                )}
-              </div>
-              <h5 className="text-base font-medium text-label mb-3">{rel.title}</h5>
-              {rel.highlights && rel.highlights.length > 0 && (
-                <ul className="space-y-1.5">
-                  {rel.highlights.map((h, i) => (
-                    <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
-                      <span className="text-accent flex-shrink-0">·</span>
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
+          {/* What's New: render release notes */}
+          {activeItem === 'whats-new' && (
+            <>
+              {releasesError && (
+                <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
+                  Couldn't load release notes: {releasesError}
+                </div>
               )}
-            </article>
-          ))}
-        </section>
 
-        {/* ── Right rail (1/3 on md+): help cards stacked + Contact CTA ── */}
-        <aside className="space-y-3">
-          {[
-            { title: "Getting Started Guide", desc: "Learn the basics of creating content with Neodomain AI tools." },
-            { title: "Billing & Subscriptions", desc: "Answers to common questions about plans and tokens." },
-            { title: "Voice Cloning FAQ", desc: "Best practices for using the advanced voice and lip sync tools." },
-            { title: "Report an Issue", desc: "Encountered a bug? Let our engineering team know." }
-          ].map((item, idx) => (
-            <div key={idx} className="p-4 rounded-2xl border border-background-tertiary bg-background-secondary hover:border-label-quaternary transition-colors cursor-pointer group">
-              <h4 className="text-sm font-medium text-label mb-1 group-hover:text-accent transition-colors">{item.title}</h4>
-              <p className="text-xs text-label-secondary leading-relaxed">{item.desc}</p>
+              {!releases && !releasesError && (
+                <div className="text-sm text-label-tertiary">Loading…</div>
+              )}
+
+              {releases && releases.length === 0 && (
+                <div className="text-sm text-label-tertiary">No release notes yet.</div>
+              )}
+
+              {releases && releases.map((rel, idx) => (
+                <article
+                  key={rel.version}
+                  className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
+                >
+                  <div className="flex items-baseline gap-3 mb-1.5">
+                    <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
+                    <span className="text-[11px] text-label-quaternary">{rel.date}</span>
+                    {idx === 0 && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
+                        Latest
+                      </span>
+                    )}
+                  </div>
+                  <h5 className="text-base font-medium text-label mb-3">{rel.title}</h5>
+                  {rel.highlights && rel.highlights.length > 0 && (
+                    <ul className="space-y-1.5">
+                      {rel.highlights.map((h, i) => (
+                        <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
+                          <span className="text-accent flex-shrink-0">·</span>
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
+              ))}
+            </>
+          )}
+
+          {/* Other items: documentation placeholder until written */}
+          {activeItem !== 'whats-new' && (
+            <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
+              <p className="text-sm text-label-secondary mb-1">Documentation coming soon.</p>
+              <p className="text-xs text-label-tertiary">
+                In the meantime, click <span className="font-medium text-indigo-600 dark:text-indigo-400">Contact Support</span> above for help.
+              </p>
             </div>
-          ))}
-        </aside>
+          )}
+        </section>
 
       </div>
     </div>
