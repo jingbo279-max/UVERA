@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
-  checkAdminAuth, logoutAdmin,
+  checkAdminAuth, checkSuperAdmin, logoutAdmin,
   fetchRegisteredUsers, fetchPaymentOrders,
   fetchUserWorks, fetchRecommendedContentAdmin,
   updateRecommendedContentList, deleteRegisteredUser,
@@ -549,6 +549,199 @@ const BetaRequestsView = () => {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+};
+
+/**
+ * Review queue for user-uploaded videos. Each row in user_video_uploads
+ * with status='pending_review' shows up here. Admin can:
+ *   - Preview the video via embedded Cloudflare Stream player
+ *   - Approve  → status='approved' + insert into recommended_content
+ *               (so the video is published on Discover per 2026-05-07 product call)
+ *   - Reject   → status='rejected' with required reason (returned to user)
+ *
+ * Backend: /api/admin/user-videos/list, /api/admin/user-videos/review
+ * Schema: migrations/20260507_user_video_uploads.up.sql
+ */
+const UserVideosReviewView = () => {
+  const [items, setItems] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [filter, setFilter] = React.useState('pending_review'); // pending_review | approved | rejected | all
+  const [reviewingId, setReviewingId] = React.useState(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch(`/api/admin/user-videos/list?status=${filter}`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      setItems(data.items || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [filter]);
+
+  const review = async (id, action) => {
+    let rejectionReason = null;
+    if (action === 'reject') {
+      rejectionReason = window.prompt('Reason for rejection (visible to the user):');
+      if (!rejectionReason || rejectionReason.trim().length < 5) {
+        if (rejectionReason !== null) alert('Reason must be at least 5 characters.');
+        return;
+      }
+    } else if (!window.confirm('Approve this video and publish it to Discover?')) {
+      return;
+    }
+
+    setReviewingId(id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/user-videos/review', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ recordId: id, action, rejectionReason })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      // Optimistic local update — also reload to reflect any backend-side edits
+      setItems(prev => prev.filter(i => i.id !== id));
+      // small delay to let DB settle, then reload counts
+      setTimeout(() => load(), 250);
+    } catch (e) {
+      alert(`Review failed: ${e.message}`);
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const FILTERS = [
+    { id: 'pending_review', label: 'Pending' },
+    { id: 'approved',       label: 'Approved' },
+    { id: 'rejected',       label: 'Rejected' },
+    { id: 'all',            label: 'All' },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Filter tabs */}
+      <div className="flex gap-2">
+        {FILTERS.map(f => (
+          <button
+            key={f.id}
+            onClick={() => setFilter(f.id)}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              filter === f.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+        <button
+          onClick={load}
+          className="ml-auto px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-lg transition-colors"
+        >
+          Refresh
+        </button>
+      </div>
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {!loading && !error && items.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <VideoCamera size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No videos in this queue.</p>
+        </div>
+      )}
+
+      {/* Cards */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {items.map(item => {
+          const sizeMB = item.file_size_bytes ? (item.file_size_bytes / 1024 / 1024).toFixed(1) : '?';
+          const isPending = item.status === 'pending_review';
+          const isReviewing = reviewingId === item.id;
+          return (
+            <div key={item.id} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+              {/* Stream player */}
+              {item.stream_uid ? (
+                <div className="aspect-video bg-black">
+                  <iframe
+                    src={`https://iframe.cloudflarestream.com/${item.stream_uid}?preload=metadata`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                    allowFullScreen
+                  />
+                </div>
+              ) : (
+                <div className="aspect-video bg-black flex items-center justify-center text-zinc-600 text-xs">
+                  (Stream UID not yet assigned)
+                </div>
+              )}
+
+              <div className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <h4 className="font-medium text-white text-sm leading-snug">{item.title}</h4>
+                  <span className={`px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold border shrink-0 ${
+                    item.status === 'pending_review' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' :
+                    item.status === 'approved' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' :
+                    item.status === 'rejected' ? 'bg-red-500/15 text-red-300 border-red-500/30' :
+                    'bg-zinc-700 text-zinc-300 border-zinc-600'
+                  }`}>
+                    {item.status.replace('_', ' ')}
+                  </span>
+                </div>
+
+                {item.description && (
+                  <p className="text-xs text-zinc-400 leading-relaxed line-clamp-3">{item.description}</p>
+                )}
+
+                <div className="text-[11px] text-zinc-500 space-y-0.5 pt-2 border-t border-zinc-800">
+                  <div><span className="text-zinc-600">Submitter:</span> {item.user_email || item.user_id}</div>
+                  <div><span className="text-zinc-600">Size:</span> {sizeMB} MB · <span className="text-zinc-600">Filename:</span> {item.original_filename || '—'}</div>
+                  <div><span className="text-zinc-600">Submitted:</span> {new Date(item.created_at).toLocaleString()}</div>
+                  <div><span className="text-zinc-600">Copyright ack:</span> {new Date(item.copyright_acknowledged_at).toLocaleString()} <span className="text-zinc-600">({item.copyright_text_version})</span></div>
+                  {item.submitter_ip && <div><span className="text-zinc-600">IP:</span> {item.submitter_ip}</div>}
+                  {item.rejection_reason && (
+                    <div className="text-red-400 mt-1"><span className="text-zinc-600">Rejection:</span> {item.rejection_reason}</div>
+                  )}
+                </div>
+
+                {isPending && (
+                  <div className="flex gap-2 pt-3">
+                    <button
+                      onClick={() => review(item.id, 'approve')}
+                      disabled={isReviewing}
+                      className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
+                    >
+                      <Check size={14} weight="bold" /> Approve & Publish
+                    </button>
+                    <button
+                      onClick={() => review(item.id, 'reject')}
+                      disabled={isReviewing}
+                      className="flex-1 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
+                    >
+                      <XCircle size={14} weight="bold" /> Reject
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -1778,7 +1971,8 @@ const SystemSettingsView = () => {
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('users');
-  
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
   // Data states
   const [users, setUsers] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -1792,6 +1986,10 @@ export default function AdminDashboard() {
       navigate('/admin');
       return;
     }
+    // Two-tier role: super admins also see System Settings.
+    // Resolved before first render so the tab list is stable.
+    const superAdmin = await checkSuperAdmin();
+    setIsSuperAdmin(superAdmin);
     if (isManualRefresh) {
       setLoading(true);
     }
@@ -1817,6 +2015,14 @@ export default function AdminDashboard() {
     loadData();
   }, [navigate]);
 
+  // Defensive: if a non-super admin somehow lands on the System tab
+  // (e.g. role downgrade in another tab), bounce them back to Users.
+  useEffect(() => {
+    if (!isSuperAdmin && activeTab === 'system') {
+      setActiveTab('users');
+    }
+  }, [isSuperAdmin, activeTab]);
+
   const handleRefresh = () => {
     loadData(true);
   };
@@ -1826,15 +2032,21 @@ export default function AdminDashboard() {
     navigate('/admin');
   };
 
-  const menuItems = [
+  // System Settings is super-admin-only. Regular admins (the 6 ops
+  // accounts seeded in migrations/20260507_admin_roles.up.sql) get
+  // every other tab. The tab is also rendered conditionally below
+  // so a stale `activeTab` state can't surface SystemSettingsView.
+  const allMenuItems = [
     { id: 'users', label: 'Users', icon: Users },
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
+    { id: 'videos', label: 'User Videos (Review)', icon: VideoCamera },
     { id: 'config', label: 'Homepage Feed', icon: Database },
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
-    { id: 'system', label: 'System Settings', icon: GearSix },
+    { id: 'system', label: 'System Settings', icon: GearSix, requiresSuper: true },
   ];
+  const menuItems = allMenuItems.filter(m => !m.requiresSuper || isSuperAdmin);
 
   if (loading) {
     return <div className="min-h-screen bg-black flex items-center justify-center text-zinc-500">Loading dashboard...</div>;
@@ -1936,6 +2148,7 @@ export default function AdminDashboard() {
           {activeTab === 'orders' && <OrdersView orders={orders} setOrders={setOrders} />}
           {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
+          {activeTab === 'videos' && <UserVideosReviewView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
             <WorksView 
@@ -1952,7 +2165,7 @@ export default function AdminDashboard() {
               }}
             />
           )}
-          {activeTab === 'system' && <SystemSettingsView />}
+          {activeTab === 'system' && isSuperAdmin && <SystemSettingsView />}
         </div>
       </main>
     </div>

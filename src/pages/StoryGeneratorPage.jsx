@@ -17,6 +17,21 @@ const VIDEO_TYPES = [
   { id: 'short-drama', name: 'Short Drama' },
 ];
 
+// Copyright affirmation shown in the Upload Video flow. The version string
+// is persisted with each user_video_uploads row (copyright_text_version) so
+// that future revisions of this text don't undermine evidentiary value of
+// older records — we can prove exactly which disclaimer the user clicked.
+// IMPORTANT: do NOT mutate this string in-place. If you need to change the
+// language, bump the version too (e.g. 'v2-2026-MM-DD').
+const COPYRIGHT_TEXT_VERSION = 'v1-2026-05-07';
+const COPYRIGHT_TEXT =
+  "I confirm that I own the copyright to this video, or have full authorization from the rights holder to upload and distribute it on uvera.ai. I understand that any upload that infringes third-party rights will be removed without notice and may result in legal action — including civil and criminal liability under applicable copyright law in the user's jurisdiction. uvera.ai will preserve and disclose upload metadata (including IP address and account information) in response to lawful takedown notices and subpoenas.";
+
+// Hard cap mirrors the Cloudflare Stream `maxDurationSeconds` we set in the
+// Worker (see /api/user-videos/init-upload). Longer videos would also exceed
+// our legal-review SLA budget per submission.
+const UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+
 const getCaretCoordinates = (element, position) => {
   const div = document.createElement('div');
   const style = div.style;
@@ -272,7 +287,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [seriesEpisodes, setSeriesEpisodes] = useState([]);
 
   // Free Mode State
-  const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free'
+  const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free' | 'upload'
+
+  // Upload Video Mode state — submits user-owned video to Cloudflare Stream
+  // (via /api/user-videos/init-upload), records pending_review row in DB,
+  // and surfaces success message instructing user to wait for admin review.
+  // See migrations/20260507_user_video_uploads.up.sql for full pipeline.
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadCopyrightChecked, setUploadCopyrightChecked] = useState(false);
+  const [uploadIsSubmitting, setUploadIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadResult, setUploadResult] = useState(null); // null | { ok: true } | { ok: false, message }
+
   const [freePrompt, setFreePrompt] = useState('');
   const [isOptimizingPrompt, setIsOptimizingPrompt] = useState(false);
   const [isPromptOptimized, setIsPromptOptimized] = useState(false);
@@ -1213,6 +1241,135 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setFreeAssets([]);
   };
 
+  /**
+   * Submit a user-owned video for admin review.
+   *
+   * Three-step pipeline:
+   *   1. POST /api/user-videos/init-upload  — Worker validates auth + copyright
+   *      acknowledgement, creates a Cloudflare Stream Direct Upload URL, inserts
+   *      a row in user_video_uploads (status='uploading').
+   *   2. POST <uploadURL> as multipart/form-data  — browser sends the file
+   *      DIRECTLY to Cloudflare Stream, bypassing the Worker 100 MB body limit.
+   *      Stream supports up to 30 GB per video.
+   *   3. POST /api/user-videos/finalize  — Worker flips the row to
+   *      status='pending_review' so it appears in the admin queue.
+   *
+   * Why three round-trips: a single upload-through-worker would cap us at
+   * 100 MB and route gigs of bytes through CF's Worker compute budget. The
+   * Direct Upload pattern is what Cloudflare itself recommends for video.
+   *
+   * Errors at any stage surface as `uploadResult: { ok: false, message }` so
+   * the user can retry without losing form state. We deliberately do NOT
+   * roll back the DB row on step-2 / step-3 failure: the row stays as
+   * 'uploading' which admin can clean up, and the user can resubmit.
+   */
+  const handleVideoSubmitForReview = async () => {
+    if (!uploadFile) {
+      setUploadResult({ ok: false, message: 'Please select a video file first.' });
+      return;
+    }
+    if (!uploadTitle || uploadTitle.trim().length < 1) {
+      setUploadResult({ ok: false, message: 'Title is required.' });
+      return;
+    }
+    if (!uploadCopyrightChecked) {
+      setUploadResult({ ok: false, message: 'You must acknowledge the copyright statement to upload.' });
+      return;
+    }
+    if (uploadFile.size > UPLOAD_MAX_BYTES) {
+      const sizeMB = (uploadFile.size / 1024 / 1024).toFixed(0);
+      const maxGB = (UPLOAD_MAX_BYTES / 1024 / 1024 / 1024).toFixed(0);
+      setUploadResult({ ok: false, message: `File too large (${sizeMB} MB). Max ${maxGB} GB.` });
+      return;
+    }
+    if (!uploadFile.type.startsWith('video/')) {
+      setUploadResult({ ok: false, message: 'File must be a video (mp4, webm, mov, etc.).' });
+      return;
+    }
+
+    setUploadIsSubmitting(true);
+    setUploadResult(null);
+    setUploadProgress(0);
+
+    try {
+      // Step 1: get session token + init upload
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('You must be logged in to upload videos.');
+
+      const initResp = await fetch('/api/user-videos/init-upload', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: uploadTitle.trim(),
+          description: uploadDescription.trim() || null,
+          copyrightAcknowledged: true,
+          copyrightTextVersion: COPYRIGHT_TEXT_VERSION,
+        })
+      });
+      const initData = await initResp.json();
+      if (!initResp.ok || !initData.success) {
+        throw new Error(initData.errMessage || `init-upload failed (HTTP ${initResp.status})`);
+      }
+      const { uploadURL, recordId } = initData;
+
+      // Step 2: PUT file to Stream via XMLHttpRequest so we get progress events.
+      // (fetch() lacks upload progress in browsers — XHR is the only way today.)
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', uploadURL);
+        xhr.upload.addEventListener('progress', (e) => {
+          if (e.lengthComputable) {
+            setUploadProgress(Math.round((e.loaded / e.total) * 100));
+          }
+        });
+        xhr.addEventListener('load', () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`Stream upload failed: HTTP ${xhr.status} ${xhr.responseText.substring(0, 200)}`));
+        });
+        xhr.addEventListener('error', () => reject(new Error('Stream upload network error')));
+        xhr.addEventListener('abort', () => reject(new Error('Stream upload aborted')));
+
+        const formData = new FormData();
+        formData.append('file', uploadFile);
+        xhr.send(formData);
+      });
+
+      // Step 3: finalize — flip status to pending_review
+      const finalizeResp = await fetch('/api/user-videos/finalize', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          recordId,
+          fileSize: uploadFile.size,
+          originalFilename: uploadFile.name,
+        })
+      });
+      const finalizeData = await finalizeResp.json();
+      if (!finalizeResp.ok || !finalizeData.success) {
+        throw new Error(finalizeData.errMessage || `finalize failed (HTTP ${finalizeResp.status})`);
+      }
+
+      setUploadResult({ ok: true });
+      // Clear form for next submission
+      setUploadFile(null);
+      setUploadTitle('');
+      setUploadDescription('');
+      setUploadCopyrightChecked(false);
+      setUploadProgress(0);
+    } catch (err) {
+      console.error('[handleVideoSubmitForReview]', err);
+      setUploadResult({ ok: false, message: err.message || 'Upload failed' });
+    } finally {
+      setUploadIsSubmitting(false);
+    }
+  };
+
   const handleFreeModeGenerate = async () => {
     if (!freePrompt && freeAssets.length === 0) {
       alert('Please enter a prompt or upload reference material first.');
@@ -1781,6 +1938,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             >
               Free Mode
             </button>
+            <button
+              onClick={() => { setGenerationMode('upload'); setStep(0); setUploadResult(null); }}
+              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'upload' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
+            >
+              Upload Video
+            </button>
           </div>
         </div>
 
@@ -1831,7 +1994,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       try {
                         const newAssets = [];
                         for (const file of files) {
-                          const url = await uploadToSecureOSS(file);
+                          // Reference videos are passed to Seedance which caps
+                          // input clips at 15s — enforce the same on the client
+                          // so users get a clear error instead of a downstream
+                          // model rejection. The standalone Upload Video mode
+                          // is unaffected (it goes through Stream Direct Upload).
+                          const url = await uploadToSecureOSS(file, { maxVideoDurationSec: 15 });
                           const isVideo = file.type.startsWith('video/');
                           const assetId = generateAssetId(url);
                           newAssets.push({
@@ -2401,6 +2569,172 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             )}
           </div>
           </>
+        )}
+
+        {/* ─── Upload Video Mode ─────────────────────────────────────────────
+            User submits an existing video they own the rights to. After admin
+            approval (SLA 48h) the video is published to Discover. Pipeline:
+            init-upload → Stream Direct Upload → finalize → admin review queue.
+            See migrations/20260507_user_video_uploads.up.sql for full schema. */}
+        {generationMode === 'upload' && (
+          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
+            <div>
+              <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
+              <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mt-1" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
+              <p className="text-sm text-label-secondary mt-2">
+                Upload a video you own the rights to. After admin review (typically within <span className="font-medium text-label">48 hours</span>) it will be published on Discover.
+              </p>
+            </div>
+
+            {uploadResult?.ok ? (
+              // ─── Success state ─────────────────────────────────────────
+              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-6 text-center space-y-3">
+                <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
+                <h3 className="text-lg font-medium text-label">Submitted for review</h3>
+                <p className="text-sm text-label-secondary max-w-md mx-auto">
+                  Your video is in our admin queue. We'll review it within 48 hours and notify you of the result.
+                  You can submit another video below.
+                </p>
+                <button
+                  onClick={() => setUploadResult(null)}
+                  className="mt-2 px-5 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
+                >
+                  Upload another
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* ─── Title ─────────────────────────────────────────────── */}
+                <div>
+                  <label className="block text-sm font-medium text-label mb-2">
+                    Title <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadTitle}
+                    onChange={(e) => setUploadTitle(e.target.value)}
+                    maxLength={200}
+                    disabled={uploadIsSubmitting}
+                    placeholder="A short, descriptive title (e.g. 'Sunset over Tokyo Tower')"
+                    className="w-full px-4 py-3 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+                  />
+                  <div className="text-xs text-label-tertiary mt-1">{uploadTitle.length} / 200</div>
+                </div>
+
+                {/* ─── Description ──────────────────────────────────────── */}
+                <div>
+                  <label className="block text-sm font-medium text-label mb-2">Description <span className="text-label-tertiary text-xs">(optional)</span></label>
+                  <textarea
+                    value={uploadDescription}
+                    onChange={(e) => setUploadDescription(e.target.value)}
+                    maxLength={2000}
+                    rows={3}
+                    disabled={uploadIsSubmitting}
+                    placeholder="Tell viewers what this video is about."
+                    className="w-full px-4 py-3 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
+                  />
+                  <div className="text-xs text-label-tertiary mt-1">{uploadDescription.length} / 2000</div>
+                </div>
+
+                {/* ─── File picker ──────────────────────────────────────── */}
+                <div>
+                  <label className="block text-sm font-medium text-label mb-2">
+                    Video file <span className="text-red-500">*</span>
+                  </label>
+                  <label className={`relative flex flex-col items-center justify-center w-full min-h-[140px] px-4 py-8 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-background-tertiary bg-background opacity-60 cursor-not-allowed' : 'border-background-tertiary bg-background hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                    <CloudArrowUp size={32} className="text-label-secondary mb-2" />
+                    {uploadFile ? (
+                      <>
+                        <span className="text-sm font-medium text-label">{uploadFile.name}</span>
+                        <span className="text-xs text-label-tertiary mt-1">
+                          {(uploadFile.size / 1024 / 1024).toFixed(1)} MB · {uploadFile.type || 'video'}
+                        </span>
+                        <span className="text-xs text-accent mt-2">Click to change</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-sm font-medium text-label">Click to select a video</span>
+                        <span className="text-xs text-label-tertiary mt-1">MP4, WebM, MOV — up to 2 GB</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="video/*"
+                      disabled={uploadIsSubmitting}
+                      className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          setUploadFile(f);
+                          setUploadResult(null);
+                          // Auto-fill title from filename if empty
+                          if (!uploadTitle) {
+                            setUploadTitle(f.name.replace(/\.[^.]+$/, '').substring(0, 200));
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {/* ─── Copyright affirmation ────────────────────────────── */}
+                <div className="bg-background border border-orange-500/30 rounded-xl p-4">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={uploadCopyrightChecked}
+                      onChange={(e) => setUploadCopyrightChecked(e.target.checked)}
+                      disabled={uploadIsSubmitting}
+                      className="mt-1 w-4 h-4 rounded border-background-tertiary text-accent focus:ring-2 focus:ring-accent shrink-0"
+                    />
+                    <span className="text-xs text-label-secondary leading-relaxed">
+                      <span className="font-medium text-label block mb-1">Copyright Acknowledgement (required)</span>
+                      {COPYRIGHT_TEXT}
+                    </span>
+                  </label>
+                </div>
+
+                {/* ─── Progress / error ─────────────────────────────────── */}
+                {uploadIsSubmitting && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs text-label-secondary">
+                      <span>Uploading… please keep this tab open</span>
+                      <span className="font-medium text-label">{uploadProgress}%</span>
+                    </div>
+                    <div className="w-full h-2 bg-background-tertiary rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-accent transition-[width] duration-200"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {uploadResult && !uploadResult.ok && (
+                  <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-500">
+                    {uploadResult.message}
+                  </div>
+                )}
+
+                {/* ─── Submit ───────────────────────────────────────────── */}
+                <button
+                  onClick={handleVideoSubmitForReview}
+                  disabled={uploadIsSubmitting || !uploadFile || !uploadTitle.trim() || !uploadCopyrightChecked}
+                  className="w-full py-3 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                >
+                  {uploadIsSubmitting ? (
+                    <><CircleNotch size={16} className="animate-spin" /> Uploading…</>
+                  ) : (
+                    <>Submit for review</>
+                  )}
+                </button>
+
+                <p className="text-xs text-label-tertiary text-center">
+                  By submitting, you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> and <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. Infringing uploads will be removed and may be reported to the rights holder.
+                </p>
+              </>
+            )}
+          </div>
         )}
 
         {generationMode === 'quick' && (

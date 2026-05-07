@@ -381,3 +381,22 @@ export const checkAdminAuth = async () => {
   const { data: { user } } = await supabase.auth.getUser();
   return isAdminUser(user);
 };
+
+/**
+ * Two-tier admin model:
+ *   user_metadata.is_admin       → can access AdminDashboard
+ *   user_metadata.is_super_admin → ALSO can access System Settings tab
+ *
+ * Super admin is a strict subset of admin — every super_admin should also
+ * have is_admin=true (set by migrations/20260507_admin_roles.up.sql).
+ * Returns false on any failure so non-super admins never accidentally
+ * see the System Settings tab.
+ */
+export const checkSuperAdmin = async () => {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    return user?.user_metadata?.is_super_admin === true;
+  } catch {
+    return false;
+  }
+};

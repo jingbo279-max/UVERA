@@ -106,15 +106,92 @@ const getNeoAIAccessToken = async () => {
 };
 
 /**
+ * Read a video file's duration in seconds without uploading it.
+ * Returns NaN if the browser can't decode the file (e.g. unsupported codec).
+ * Times out at 5s in case the metadata never resolves.
+ */
+const probeVideoDuration = (file) => new Promise((resolve) => {
+  const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.preload = 'metadata';
+  let done = false;
+  const finish = (val) => {
+    if (done) return;
+    done = true;
+    URL.revokeObjectURL(url);
+    resolve(val);
+  };
+  v.onloadedmetadata = () => finish(v.duration);
+  v.onerror = () => finish(NaN);
+  setTimeout(() => finish(NaN), 5000);
+  v.src = url;
+});
+
+/**
  * Uploads a file via the Cloudflare Worker proxy to R2.
  * Worker has a native R2 binding — no CORS restrictions.
+ *
+ * Timeout scales with file size — was a fixed 15s which routinely
+ * killed video uploads (a 30 MB clip on a 5 Mbps link is ~50s, on
+ * Chinese mainland → CF often slower). Now: 30s base + 4s/MB,
+ * capped at 5min. abort() is called with an explicit Error so the
+ * surfaced message identifies *why* the request died (was generic
+ * "signal is aborted without reason" before).
+ *
+ * Workers have a hard 100 MB request body limit on the bundled plan
+ * (and we run paid). We reject anything over 90 MB client-side so the
+ * user gets a clear error instead of an opaque 413/upstream failure.
+ *
+ * @param {File} file
+ * @param {object} [opts]
+ * @param {number} [opts.maxVideoDurationSec] — when set, video files longer
+ *   than this are rejected before upload. Used by Free Mode @-asset uploads
+ *   where the AI generation model (Seedance) caps reference video at 15s;
+ *   *not* set for the standalone "Upload Video" mode which goes to Stream.
  */
-export const uploadToSecureOSS = async (file) => {
+export const uploadToSecureOSS = async (file, opts = {}) => {
+  const sizeMB = file.size / (1024 * 1024);
+  if (sizeMB > 90) {
+    throw new Error(
+      `File too large (${sizeMB.toFixed(1)} MB). Max 90 MB. ` +
+      `For videos, please compress or trim first.`
+    );
+  }
+
+  // Duration cap (videos only). We probe locally — no upload happens until
+  // duration is verified, saving bandwidth when the user picks an episode-length
+  // file by mistake. NaN means "couldn't decode" — we let those through rather
+  // than block legitimate uploads on a codec edge case (worst case the Worker
+  // accepts it and the AI model rejects it downstream with a clearer error).
+  const cap = opts.maxVideoDurationSec;
+  if (cap && file.type.startsWith('video/')) {
+    const dur = await probeVideoDuration(file);
+    if (Number.isFinite(dur) && dur > cap) {
+      throw new Error(
+        `Video too long (${dur.toFixed(1)}s). Reference videos must be ≤ ${cap}s. ` +
+        `Trim it first, or use the standalone Upload Video mode for full-length clips.`
+      );
+    }
+  }
+
   const fileExt = file.name.split('.').pop() || 'jpg';
   const objectKey = `characters/temp_user_${Date.now()}/${Math.random().toString(36).substring(2)}.${fileExt}`;
 
+  // 30s base for handshake/TLS + 4s per MB upstream + 30s ceiling for
+  // R2 write. Min 30s (small images) / max 5min (large videos on slow links).
+  const timeoutMs = Math.min(
+    Math.max(30_000, 30_000 + Math.ceil(sizeMB * 4_000) + 30_000),
+    5 * 60_000
+  );
+
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(
+    () => controller.abort(new Error(
+      `Upload timed out after ${(timeoutMs / 1000).toFixed(0)}s ` +
+      `for ${sizeMB.toFixed(1)} MB file. Check connection or retry.`
+    )),
+    timeoutMs
+  );
 
   try {
     const res = await fetch(`${UPLOAD_WORKER_URL}/${objectKey}`, {
@@ -137,6 +214,13 @@ export const uploadToSecureOSS = async (file) => {
     return sanitizeNeoUrl(finalUrl);
   } catch (err) {
     clearTimeout(timeoutId);
+    // AbortError surfaces as DOMException with name='AbortError' — its
+    // message is empty by default, so we fall through to controller.signal.reason
+    // which carries the explicit Error we attached above.
+    if (err.name === 'AbortError') {
+      const reason = controller.signal.reason;
+      throw new Error(`uploadToSecureOSS timed out: ${reason?.message || 'unknown'}`);
+    }
     throw new Error(`uploadToSecureOSS failed: ${err.message}`);
   }
 };
