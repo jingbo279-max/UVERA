@@ -332,7 +332,7 @@ export default function Header({
         {UPGRADE_LABEL[tier] ? (
           <div className="flex items-center" style={{ height: '32px' }}>
             <button
-              onClick={() => setActiveSection?.('token-detail')}
+              onClick={() => setActiveSection?.('wallet')}
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
               style={{
                 height: '28px',
@@ -370,7 +370,7 @@ export default function Header({
         ) : (
           /* Top tier — only token pill, no upsell to overlap with */
           <button
-            onClick={() => setActiveSection?.('token-detail')}
+            onClick={() => setActiveSection?.('wallet')}
             className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
             style={{
               height: '28px',
