@@ -189,7 +189,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
        * 2026-05-08 Leon — PILL 基类已统一 left-4 (16px) 让 60-wide pill 中线
        * 在 X=46，profile 不再需要 inline left: 16 override。 */}
       <div
-        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[244px]`}
+        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[292px]`}
         style={{ transform: `translateX(${slideX})` }}
       >
 
@@ -238,10 +238,10 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                 )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[160px] group-hover:underline underline-offset-2">
+                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[210px] group-hover:underline underline-offset-2">
                   {displayName}
                 </p>
-                <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[160px]">
+                <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[210px]">
                   {displayEmail}
                 </p>
               </div>
