@@ -336,14 +336,16 @@ export default function Header({
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
               style={{
                 height: '28px',
-                padding: '0 22px 0 12px',  // extra right padding for overlap clearance
+                // 2026-05-07 Leon — overlap match right padding 避免 void
+                // 露出（之前 padding-right 22 + margin -14 = 8px 空隙）
+                padding: '0 18px 0 12px',
                 gap: '5px',
                 borderRadius: '9999px',
                 background: 'rgba(255,255,255,0.10)',
                 border: '1px solid rgba(255,255,255,0.20)',
                 backdropFilter: 'blur(10px)',
                 WebkitBackdropFilter: 'blur(10px)',
-                marginRight: '-14px',  // overlap into upgrade pill from left
+                marginRight: '-18px',
                 zIndex: 1,
                 position: 'relative',
               }}
