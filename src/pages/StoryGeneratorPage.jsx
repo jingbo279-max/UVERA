@@ -1672,16 +1672,81 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  /**
+   * Upload an episode video file. Routes by size:
+   *   - ≤ 90 MB  → R2 via uploadToSecureOSS (fast, direct .mp4 URL works
+   *                with the existing <video> tag thumbnail preview)
+   *   - > 90 MB  → Cloudflare Stream via tus protocol (resumable, up to
+   *                500 MB; playback uses Stream's iframe / HLS, thumbnail
+   *                preview uses Stream's auto-generated JPG)
+   *
+   * Server-side route /api/internal-video/init-upload mints the Stream tus
+   * URL — no admin review queue (these are user's working files, not
+   * Discover-bound).
+   */
   const handleUploadEpisodeVideo = async (idx, file) => {
     if(!file) return;
+    if (!file.type.startsWith('video/')) {
+      alert('Please select a video file (mp4 / webm / mov).');
+      return;
+    }
+    const HARD_MAX = 500 * 1024 * 1024;
+    if (file.size > HARD_MAX) {
+      alert(`File too large (${(file.size / 1024 / 1024).toFixed(0)} MB). Max 500 MB.`);
+      return;
+    }
     const newEps = [...seriesEpisodes];
     newEps[idx].status = 'uploading';
     setSeriesEpisodes(newEps);
     try {
-      const url = await uploadToSecureOSS(file);
+      const isLarge = file.size > 90 * 1024 * 1024;
+      let updatedEpisode;
+
+      if (!isLarge) {
+        // Small file: existing R2 path. Direct .mp4 URL plays in <video>.
+        const url = await uploadToSecureOSS(file);
+        updatedEpisode = { url, streamUid: null, thumbnailUrl: null };
+      } else {
+        // Big file: Stream tus protocol via internal-video endpoint.
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('You must be logged in to upload videos.');
+
+        const initResp = await fetch('/api/internal-video/init-upload', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ fileSize: file.size }),
+        });
+        const initData = await initResp.json();
+        if (!initResp.ok || !initData.success) {
+          throw new Error(initData.errMessage || `init-upload failed (HTTP ${initResp.status})`);
+        }
+        const { uploadURL, streamUid, playbackUrl, thumbnailUrl } = initData;
+
+        await new Promise((resolve, reject) => {
+          const upload = new tus.Upload(file, {
+            endpoint: uploadURL,
+            uploadUrl: uploadURL,
+            chunkSize: 50 * 1024 * 1024,
+            retryDelays: [0, 1000, 3000, 5000, 10000],
+            metadata: { filename: file.name, filetype: file.type },
+            onError: (err) => reject(new Error(`Stream upload failed: ${err?.message || err}`)),
+            onSuccess: resolve,
+          });
+          upload.start();
+        });
+
+        // Note: thumbnailUrl returns 404 for ~10–30s while Stream processes
+        // the video. The <img> tag below will lazy-retry until it loads;
+        // we accept this brief gap as a UX trade-off vs the much more
+        // complex alternative of polling /stream/<uid> for ready status.
+        updatedEpisode = { url: playbackUrl, streamUid, thumbnailUrl };
+      }
+
       const updatedEps = [...seriesEpisodes];
-      updatedEps[idx].url = url;
-      updatedEps[idx].status = 'ready';
+      updatedEps[idx] = { ...updatedEps[idx], ...updatedEpisode, status: 'ready' };
       setSeriesEpisodes(updatedEps);
     } catch (e) {
       alert(formatError(e, 'Upload failed.'));
@@ -1890,7 +1955,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                      </button>
                                   </>
                                ) : ep.status === 'ready' && ep.url ? (
-                                  <video src={ep.url} className="h-10 w-16 object-cover rounded bg-black" />
+                                  // Stream-hosted episodes (large files) render via the auto-thumbnail JPG.
+                                  // R2-hosted episodes (small files, direct .mp4) render via <video>.
+                                  ep.streamUid ? (
+                                    <img
+                                      src={ep.thumbnailUrl}
+                                      alt="Episode thumbnail"
+                                      className="h-10 w-16 object-cover rounded bg-black"
+                                      onError={(e) => {
+                                        // Stream thumbnail can 404 for ~30s while video is processing.
+                                        // Schedule one retry; if still 404, leave the broken-img placeholder.
+                                        if (!e.target.dataset.retried) {
+                                          e.target.dataset.retried = '1';
+                                          setTimeout(() => { e.target.src = ep.thumbnailUrl + '?t=' + Date.now(); }, 5000);
+                                        }
+                                      }}
+                                    />
+                                  ) : (
+                                    <video src={ep.url} className="h-10 w-16 object-cover rounded bg-black" />
+                                  )
                                ) : ep.status === 'uploading' ? (
                                   <div className="px-3 py-1.5 bg-background-secondary rounded-lg text-sm font-medium text-label-tertiary flex items-center gap-2">
                                      <CircleNotch size={14} className="animate-spin" /> Uploading
