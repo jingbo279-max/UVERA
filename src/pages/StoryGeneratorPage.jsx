@@ -289,6 +289,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [seriesCastIds, setSeriesCastIds] = useState([]);
   const [showCastPicker, setShowCastPicker] = useState(false);
   const [seriesEpisodes, setSeriesEpisodes] = useState([]);
+  // Series save state. currentSeriesId is null until first save (then UPDATE
+  // path). lastSavedAt drives the "Saved" eyebrow under the Save button.
+  const [currentSeriesId, setCurrentSeriesId] = useState(null);
+  const [isSavingSeries, setIsSavingSeries] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState(null);
+  const [seriesSaveError, setSeriesSaveError] = useState(null);
 
   // Free Mode State
   const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free' | 'upload'
@@ -1673,6 +1679,58 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   /**
+   * Persist the current Series form state (title, description, cast,
+   * episodes) to public.series. First save INSERTs and remembers the
+   * id; subsequent saves UPDATE the same row. RLS scopes both paths to
+   * the current user.
+   *
+   * v1.0.6 GA only writes status='draft'. Publishing is v1.1 — when we
+   * ship it, this same handler will accept a `publish: true` flag.
+   */
+  const handleSaveSeries = async () => {
+    if (!seriesTitle.trim()) {
+      setSeriesSaveError('Please give your series a title before saving.');
+      return;
+    }
+    setSeriesSaveError(null);
+    setIsSavingSeries(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('You must be logged in to save a series.');
+
+      const res = await fetch('/api/series/save', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          seriesId: currentSeriesId,        // null = create new
+          title: seriesTitle.trim(),
+          description: seriesDescription.trim() || null,
+          castIds: seriesCastIds,
+          // Persist the full episode shape so reload + future Stream
+          // playback can reconstruct rendering decisions.
+          episodes: seriesEpisodes,
+          status: 'draft',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.errMessage || `Save failed (HTTP ${res.status})`);
+      }
+
+      setCurrentSeriesId(data.id);
+      setLastSavedAt(new Date());
+    } catch (err) {
+      console.error('[handleSaveSeries]', err);
+      setSeriesSaveError(err.message || 'Save failed');
+    } finally {
+      setIsSavingSeries(false);
+    }
+  };
+
+  /**
    * Upload an episode video file. Routes by size:
    *   - ≤ 90 MB  → R2 via uploadToSecureOSS (fast, direct .mp4 URL works
    *                with the existing <video> tag thumbnail preview)
@@ -1986,6 +2044,45 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          </div>
                       ))
                    )}
+                </div>
+             </div>
+
+             {/* ─── Save bar ───────────────────────────────────────────────
+                 Sticks to the bottom of the form card. Save Draft is the
+                 only action wired up in v1.0.6 GA — Publish is v1.1.
+                 We deliberately render the Publish button as disabled +
+                 "Coming soon" copy so users know the feature is on the
+                 roadmap rather than thinking it's broken. */}
+             <div className="pt-6 border-t border-background-secondary">
+                {seriesSaveError && (
+                  <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-500">
+                    {seriesSaveError}
+                  </div>
+                )}
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+                   <div className="flex-1 text-xs text-label-tertiary">
+                      {lastSavedAt
+                        ? <>Saved as draft · {lastSavedAt.toLocaleTimeString()}</>
+                        : <>Drafts save to your account — come back later to finish.</>}
+                   </div>
+                   <button
+                      onClick={handleSaveSeries}
+                      disabled={isSavingSeries || !seriesTitle.trim()}
+                      className="px-5 py-2.5 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 min-w-[140px]"
+                   >
+                      {isSavingSeries
+                        ? <><CircleNotch size={14} className="animate-spin" /> Saving…</>
+                        : currentSeriesId
+                          ? <>Update draft</>
+                          : <>Save draft</>}
+                   </button>
+                   <button
+                      disabled
+                      title="Publishing series to Discover is coming in v1.1"
+                      className="px-5 py-2.5 bg-background-secondary text-label-tertiary rounded-xl text-sm font-medium cursor-not-allowed border border-background-tertiary"
+                   >
+                      Publish · soon
+                   </button>
                 </div>
              </div>
           </div>
