@@ -303,6 +303,57 @@
   box-shadow:        0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
+/* ── Segmented Control (dual-track: iOS for mobile/iPad, visionOS for desktop)
+ * Token-based theming via CSS custom properties:
+ *   --segctrl-bg                  container background
+ *   --segctrl-selected-bg         selected pill bg
+ *   --segctrl-selected-shadow     selected pill drop shadow
+ *   --segctrl-selected-border     selected pill border (visionOS hairline)
+ *   --segctrl-text                label text color
+ *   --segctrl-separator           separator line color
+ *
+ * Mode matrix:
+ *   default:                      iOS Light (mobile/iPad light theme)
+ *   .dark:                        iOS Dark (mobile/iPad dark theme)
+ *   @media desktop visionOS:      visionOS Light (desktop light theme)
+ *   .dark @media desktop:         visionOS Dark (desktop dark theme)
+ *
+ * Per dual-track design system decision (2026-04-29). */
+.segmented-control {
+  --segctrl-bg:              rgba(118, 118, 128, 0.12);   /* iOS Fills/Tertiary */
+  --segctrl-selected-bg:     #ffffff;                     /* iOS segmented selected fill */
+  --segctrl-selected-shadow: 0 2px 20px rgba(0, 0, 0, 0.06);
+  --segctrl-selected-border: none;
+  --segctrl-text:            rgba(0, 0, 0, 1);            /* iOS Labels/Primary */
+  --segctrl-separator:       #8e8e93;                     /* iOS gray */
+}
+.dark .segmented-control {
+  --segctrl-bg:              rgba(118, 118, 128, 0.24);
+  --segctrl-selected-bg:     rgba(118, 118, 128, 0.36);
+  --segctrl-text:            rgba(255, 255, 255, 1);
+  --segctrl-separator:       rgba(84, 84, 88, 0.65);
+}
+@media (pointer: fine) and (min-width: 1312px) {
+  .segmented-control {
+    /* Desktop visionOS Light */
+    --segctrl-bg:              rgba(0, 0, 0, 0.05);
+    --segctrl-selected-bg:     rgba(255, 255, 255, 0.92);
+    --segctrl-selected-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
+    --segctrl-selected-border: 0.5px solid rgba(0, 0, 0, 0.20);
+    --segctrl-text:            rgba(0, 0, 0, 0.96);
+    --segctrl-separator:       rgba(0, 0, 0, 0.18);
+  }
+  .dark .segmented-control {
+    /* Desktop visionOS Dark */
+    --segctrl-bg:              rgba(255, 255, 255, 0.08);
+    --segctrl-selected-bg:     rgba(255, 255, 255, 0.16);
+    --segctrl-selected-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
+    --segctrl-selected-border: 0.5px solid rgba(255, 255, 255, 0.40);
+    --segctrl-text:            rgba(255, 255, 255, 0.96);
+    --segctrl-separator:       rgba(255, 255, 255, 0.30);
+  }
+}
+
 /* T-1b light: frosted-no-edge variant with white tint (vs black tint of
    T-1b dark). Used by Spark bottom control bar — Figma-spec'd light
    frosted (Fill #fff 10% + Background Blur Uniform 92, Figma → CSS /2).
