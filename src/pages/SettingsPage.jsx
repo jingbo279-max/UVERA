@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Wallet, GearSix, Palette, Question, FileText, ArrowLeft,
-  UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken,
-  Confetti
+  UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken
 } from '@phosphor-icons/react';
 
 import { supabase } from '../api/supabaseClient';
@@ -12,7 +11,6 @@ const TABS = [
   { id: 'wallet', label: 'Wallet & Credits', icon: Wallet },
   { id: 'settings', label: 'Account Settings', icon: GearSix },
   { id: 'preferences', label: 'Preferences', icon: Palette },
-  { id: 'whats-new', label: "What's New", icon: Confetti },
   { id: 'help', label: 'Help Center', icon: Question },
   { id: 'legal', label: 'Terms & Legal', icon: FileText },
 ];
@@ -57,7 +55,6 @@ export default function SettingsPage({
       case 'wallet': return <WalletView isSmallScreen={isSmallScreen} credits={credits} tier={tier} />;
       case 'settings': return <AccountSettingsView username={username} setUsername={setUsername} email={email} setEmail={setEmail} />;
       case 'preferences': return <PreferencesView darkMode={darkMode} setDarkMode={setDarkMode} isMuted={isMuted} setIsMuted={setIsMuted} />;
-      case 'whats-new': return <WhatsNewView />;
       case 'help': return <HelpView />;
       case 'legal': return <LegalView />;
       default: return null;
@@ -442,7 +439,24 @@ function PreferencesView({ darkMode, setDarkMode, isMuted, setIsMuted }) {
   );
 }
 
+/**
+ * Help Center — 顶部 inline What's New section（合并自原独立 tab，2026-05-07）。
+ * Release notes 来源 public/release-notes.json（编辑后 `npm run build` 会
+ * 把最新条目镜像到 version.json 供 in-app update prompt 使用）。
+ */
 function HelpView() {
+  const [releases, setReleases] = useState(null);
+  const [releasesError, setReleasesError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/release-notes.json?t=${Date.now()}`)
+      .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
+      .then((data) => { if (!cancelled) setReleases(data.releases || []); })
+      .catch((e) => { if (!cancelled) setReleasesError(String(e)); });
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-3xl">
       <div>
@@ -450,6 +464,57 @@ function HelpView() {
         <p className="text-sm text-label-secondary">Find answers and get support from our team.</p>
       </div>
 
+      {/* ── What's New (top of page, 2026-05-07) ── */}
+      <section className="space-y-4">
+        <div>
+          <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">What's New</h4>
+          <p className="text-xs text-label-secondary">Recent updates and improvements to UVERA.</p>
+        </div>
+
+        {releasesError && (
+          <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
+            Couldn't load release notes: {releasesError}
+          </div>
+        )}
+
+        {!releases && !releasesError && (
+          <div className="text-sm text-label-tertiary">Loading…</div>
+        )}
+
+        {releases && releases.length === 0 && (
+          <div className="text-sm text-label-tertiary">No release notes yet.</div>
+        )}
+
+        {releases && releases.map((rel, idx) => (
+          <article
+            key={rel.version}
+            className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
+          >
+            <div className="flex items-baseline gap-3 mb-1.5">
+              <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
+              <span className="text-[11px] text-label-quaternary">{rel.date}</span>
+              {idx === 0 && (
+                <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
+                  Latest
+                </span>
+              )}
+            </div>
+            <h5 className="text-base font-medium text-label mb-3">{rel.title}</h5>
+            {rel.highlights && rel.highlights.length > 0 && (
+              <ul className="space-y-1.5">
+                {rel.highlights.map((h, i) => (
+                  <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
+                    <span className="text-accent flex-shrink-0">·</span>
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        ))}
+      </section>
+
+      {/* ── Help cards ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
           { title: "Getting Started Guide", desc: "Learn the basics of creating content with Neodomain AI tools." },
@@ -473,77 +538,6 @@ function HelpView() {
           Contact Support
         </button>
       </div>
-    </div>
-  );
-}
-
-/**
- * Reads /release-notes.json and renders a chronological list of releases.
- * Source of truth is public/release-notes.json — edit that file to add a
- * new entry, then `npm run build` mirrors the latest entry into version.json
- * so the in-app update prompt picks it up too.
- */
-function WhatsNewView() {
-  const [releases, setReleases] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/release-notes.json?t=${Date.now()}`)
-      .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
-      .then((data) => { if (!cancelled) setReleases(data.releases || []); })
-      .catch((e) => { if (!cancelled) setError(String(e)); });
-    return () => { cancelled = true; };
-  }, []);
-
-  return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
-      <div>
-        <h3 className="text-lg font-medium text-label mb-1">What's New</h3>
-        <p className="text-sm text-label-secondary">Recent updates and improvements to UVERA.</p>
-      </div>
-
-      {error && (
-        <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
-          Couldn't load release notes: {error}
-        </div>
-      )}
-
-      {!releases && !error && (
-        <div className="text-sm text-label-tertiary">Loading…</div>
-      )}
-
-      {releases && releases.length === 0 && (
-        <div className="text-sm text-label-tertiary">No release notes yet.</div>
-      )}
-
-      {releases && releases.map((rel, idx) => (
-        <article
-          key={rel.version}
-          className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
-        >
-          <div className="flex items-baseline gap-3 mb-1.5">
-            <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
-            <span className="text-[11px] text-label-quaternary">{rel.date}</span>
-            {idx === 0 && (
-              <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
-                Latest
-              </span>
-            )}
-          </div>
-          <h4 className="text-base font-medium text-label mb-3">{rel.title}</h4>
-          {rel.highlights && rel.highlights.length > 0 && (
-            <ul className="space-y-1.5">
-              {rel.highlights.map((h, i) => (
-                <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
-                  <span className="text-accent flex-shrink-0">·</span>
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </article>
-      ))}
     </div>
   );
 }
