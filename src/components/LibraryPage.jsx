@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight } from '@phosphor-icons/react';
+import { Link } from 'react-router-dom';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
@@ -21,6 +22,7 @@ const TABS = [
   { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
   { value: 'recasts',     label: 'Recasts',     icon: VideoCamera  },
+  { value: 'series',      label: 'Series',      icon: FilmStrip    },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
 
@@ -189,6 +191,41 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         setDrafts([]);
       }
     }
+  }, [tab]);
+
+  // Series State — pulls user's drafts + published + archived from public.series.
+  // Lazy-loaded: only fetched when the Series tab is active. RLS scopes to
+  // own rows via series_owner_full policy.
+  const [seriesItems, setSeriesItems] = useState([]);
+  const [seriesLoading, setSeriesLoading] = useState(false);
+  const [seriesError, setSeriesError] = useState(null);
+
+  useEffect(() => {
+    if (tab !== 'series') return;
+    let cancelled = false;
+    (async () => {
+      setSeriesLoading(true);
+      setSeriesError(null);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          setSeriesItems([]);
+          return;
+        }
+        const { data, error } = await supabase
+          .from('series')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('updated_at', { ascending: false });
+        if (error) throw error;
+        if (!cancelled) setSeriesItems(data || []);
+      } catch (e) {
+        if (!cancelled) setSeriesError(e.message);
+      } finally {
+        if (!cancelled) setSeriesLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [tab]);
 
   useEffect(() => {
@@ -582,6 +619,146 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+        ) : tab === 'series' ? (
+          /* ─── Series tab ─────────────────────────────────────────────────
+             User's drafts + published + archived series. Mirrors the
+             standalone /my-series page so users have two ways to find their
+             work: from Library (default landing) or via direct URL.
+             View → /series/:id, Continue → /create?series=<id>. */
+          <div className="animate-fade-in">
+            {seriesLoading ? (
+              <div className="min-h-[40vh] flex items-center justify-center text-label-secondary">
+                <CircleNotch size={20} className="animate-spin mr-2" /> Loading…
+              </div>
+            ) : seriesError ? (
+              <div className="min-h-[40vh] flex items-center justify-center text-red-500 text-sm">
+                Failed to load series: {seriesError}
+              </div>
+            ) : seriesItems.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <FilmStrip size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">No series yet</p>
+                <p className="text-sm text-label-secondary mb-6 max-w-md">
+                  Build a multi-episode story with a recurring cast. Save drafts and publish when ready.
+                </p>
+                <Link
+                  to="/create"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
+                >
+                  <Plus size={14} /> Create a Series
+                </Link>
+              </div>
+            ) : (
+              <div>
+                {/* Status counts header */}
+                <div className="flex items-center gap-4 mb-4 text-xs text-label-tertiary">
+                  <span>{seriesItems.length} total</span>
+                  <span className="inline-flex items-center gap-1">
+                    <PencilSimple size={11} /> {seriesItems.filter(s => s.status === 'draft').length} draft
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle size={11} /> {seriesItems.filter(s => s.status === 'published').length} published
+                  </span>
+                  {seriesItems.filter(s => s.status === 'archived').length > 0 && (
+                    <span className="inline-flex items-center gap-1">
+                      <Archive size={11} /> {seriesItems.filter(s => s.status === 'archived').length} archived
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {seriesItems.map(s => {
+                    const eps = Array.isArray(s.episodes) ? s.episodes : [];
+                    const epCount = eps.filter(e => e?.status === 'ready').length;
+                    const totalEp = eps.length;
+                    const isEditable = s.status === 'draft' || s.status === 'archived';
+                    return (
+                      <div
+                        key={s.id}
+                        className="bg-background-secondary border border-background-tertiary rounded-2xl overflow-hidden hover:border-accent/40 transition-colors group"
+                      >
+                        <Link to={`/series/${s.id}`} className="block">
+                          <div className="aspect-video bg-black relative overflow-hidden">
+                            {s.cover_url ? (
+                              <img
+                                src={s.cover_url}
+                                alt={s.title}
+                                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                                onError={(e) => {
+                                  if (!e.target.dataset.retried) {
+                                    e.target.dataset.retried = '1';
+                                    setTimeout(() => { e.target.src = s.cover_url + '?t=' + Date.now(); }, 5000);
+                                  }
+                                }}
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-label-tertiary">
+                                <FilmStrip size={40} />
+                              </div>
+                            )}
+                            <div className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-black/70 text-white border border-white/10">
+                              {s.status}
+                            </div>
+                            {epCount > 0 && (
+                              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-[10px] font-medium bg-black/70 text-white">
+                                {epCount} ep{epCount === 1 ? '' : 's'}
+                              </div>
+                            )}
+                          </div>
+                        </Link>
+                        <div className="p-4">
+                          <Link to={`/series/${s.id}`} className="block">
+                            <h3 className="text-base font-medium text-label mb-1 hover:text-accent transition-colors line-clamp-1">
+                              {s.title || 'Untitled series'}
+                            </h3>
+                          </Link>
+                          {s.description && (
+                            <p className="text-xs text-label-secondary line-clamp-2 mb-3">{s.description}</p>
+                          )}
+                          <div className="flex items-center justify-between text-[11px] text-label-tertiary mb-3">
+                            <span>
+                              {totalEp > 0 && epCount < totalEp
+                                ? `${epCount}/${totalEp} ready`
+                                : `${epCount} episode${epCount === 1 ? '' : 's'}`}
+                            </span>
+                            <span>{new Date(s.updated_at).toLocaleDateString()}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <Link
+                              to={`/series/${s.id}`}
+                              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-background hover:bg-background-tertiary rounded-lg text-xs font-medium text-label transition-colors border border-background-tertiary"
+                            >
+                              <Eye size={12} /> View
+                            </Link>
+                            {isEditable && (
+                              <Link
+                                to={`/create?series=${s.id}`}
+                                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
+                              >
+                                <PencilSimple size={12} /> Continue
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-8 flex justify-center">
+                  <Link
+                    to="/create"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-label-secondary hover:text-accent transition-colors"
+                  >
+                    <Plus size={14} /> Create another series
+                  </Link>
+                </div>
               </div>
             )}
           </div>
