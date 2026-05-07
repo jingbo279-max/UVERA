@@ -56,6 +56,11 @@ const CreditGrantsView = () => {
     stripeInvoiceId: '',
   });
 
+  // Reconciliation state — orders that don't have a matching credit_grants row.
+  const [unreconciled, setUnreconciled] = React.useState([]);
+  const [reconLoading, setReconLoading] = React.useState(true);
+  const [fixingId, setFixingId] = React.useState(null);
+
   const loadGrants = async () => {
     setLoading(true);
     setError(null);
@@ -74,7 +79,86 @@ const CreditGrantsView = () => {
     }
   };
 
-  React.useEffect(() => { loadGrants(); }, []);
+  // Find orders that don't have a credit_grants row keyed by stripe_invoice_id.
+  // These are payments where the webhook delivered the credit successfully OR
+  // failed silently — we can't tell which without checking individual events.
+  // The "Auto-fix" button assumes the latter and grants the matching credits.
+  const loadReconciliation = async () => {
+    setReconLoading(true);
+    try {
+      const [ordersRes, grantsRes] = await Promise.all([
+        supabase
+          .from('orders')
+          .select('"orderNo", "userId", amount, "createdAt", subject')
+          .order('"createdAt"', { ascending: false })
+          .limit(200),
+        supabase
+          .from('credit_grants')
+          .select('stripe_invoice_id')
+          .not('stripe_invoice_id', 'is', null),
+      ]);
+      const orders = ordersRes.data || [];
+      const grantedInvoices = new Set((grantsRes.data || []).map(g => g.stripe_invoice_id));
+      setUnreconciled(orders.filter(o => !grantedInvoices.has(o.orderNo)));
+    } catch (e) {
+      console.warn('reconciliation load failed:', e.message);
+    } finally {
+      setReconLoading(false);
+    }
+  };
+
+  React.useEffect(() => { loadGrants(); loadReconciliation(); }, []);
+
+  // Map order subject like "UVERA starter (monthly)" → tier + credits.
+  const TIER_CREDITS = { starter: 500, creator: 1500, studio: 5000 };
+  const inferTier = (subject) => {
+    if (!subject) return null;
+    if (/starter/i.test(subject)) return 'starter';
+    if (/creator/i.test(subject)) return 'creator';
+    if (/studio/i.test(subject))  return 'studio';
+    return null;
+  };
+
+  const handleAutoFix = async (order) => {
+    const tier = inferTier(order.subject);
+    if (!tier) {
+      alert(`Cannot auto-resolve tier from subject "${order.subject}". Use the form above to grant manually.`);
+      return;
+    }
+    const credits = TIER_CREDITS[tier];
+    if (!confirm(`Grant ${credits} credits + set tier=${tier} for invoice ${order.orderNo}?`)) return;
+
+    setFixingId(order.orderNo);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/admin/grant-credits', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: order.userId,
+          credits,
+          tier,
+          reason: `Reconciliation auto-fix for ${order.subject} (Stripe invoice ${order.orderNo})`,
+          stripeInvoiceId: order.orderNo,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage);
+      setMessage({
+        type: 'success',
+        text: `✅ Fixed ${order.orderNo}: granted ${credits} credits to ${data.userEmail}.`,
+      });
+      loadGrants();
+      loadReconciliation();
+    } catch (err) {
+      setMessage({ type: 'error', text: '❌ ' + err.message });
+    } finally {
+      setFixingId(null);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -108,6 +192,7 @@ const CreditGrantsView = () => {
       });
       setForm({ userEmail: '', credits: '', tier: '', reason: '', stripeInvoiceId: '' });
       loadGrants();
+      loadReconciliation();
     } catch (err) {
       setMessage({ type: 'error', text: '❌ ' + err.message });
     } finally {
@@ -207,6 +292,90 @@ const CreditGrantsView = () => {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Reconciliation — orders without matching credit_grants */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+        <div className="p-5 border-b border-zinc-800 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-medium text-white flex items-center gap-2">
+              Reconciliation
+              {!reconLoading && unreconciled.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-red-500/15 text-red-400 border border-red-500/30">
+                  {unreconciled.length} missing
+                </span>
+              )}
+              {!reconLoading && unreconciled.length === 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  All clear
+                </span>
+              )}
+            </h3>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Stripe payments without a corresponding credit grant. Click <span className="text-white">Auto-fix</span> to issue the matching credits + tier in one step.
+            </p>
+          </div>
+          <button
+            onClick={loadReconciliation}
+            className="text-zinc-400 hover:text-white p-2 rounded-lg hover:bg-zinc-800 transition-colors"
+            title="Refresh reconciliation"
+          >
+            <ArrowsClockwise size={16} />
+          </button>
+        </div>
+
+        {reconLoading && <div className="text-zinc-400 p-6 text-sm">Checking…</div>}
+
+        {!reconLoading && unreconciled.length === 0 && (
+          <div className="text-zinc-500 p-6 text-sm text-center">
+            ✓ Every payment has a matching credit grant. Nothing to reconcile.
+          </div>
+        )}
+
+        {!reconLoading && unreconciled.length > 0 && (
+          <table className="w-full text-left text-sm text-zinc-300">
+            <thead className="bg-zinc-950 text-zinc-500 text-xs uppercase tracking-wider">
+              <tr>
+                <th className="px-4 py-3 font-medium">Stripe invoice</th>
+                <th className="px-4 py-3 font-medium">Subject</th>
+                <th className="px-4 py-3 font-medium">User</th>
+                <th className="px-4 py-3 font-medium">Paid</th>
+                <th className="px-4 py-3 font-medium">When</th>
+                <th className="px-4 py-3 font-medium text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800">
+              {unreconciled.map(o => {
+                const tier = inferTier(o.subject);
+                const credits = tier ? TIER_CREDITS[tier] : null;
+                const fixing = fixingId === o.orderNo;
+                return (
+                  <tr key={o.orderNo} className="hover:bg-zinc-800/50">
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-400">{o.orderNo}</td>
+                    <td className="px-4 py-3 text-xs">{o.subject || <span className="text-zinc-600">—</span>}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-500">{o.userId?.substring(0, 12)}…</td>
+                    <td className="px-4 py-3 text-emerald-300">${Number(o.amount || 0).toFixed(2)}</td>
+                    <td className="px-4 py-3 text-zinc-400 whitespace-nowrap text-xs">{o.createdAt ? new Date(o.createdAt).toLocaleString() : '—'}</td>
+                    <td className="px-4 py-3 text-right">
+                      {tier ? (
+                        <button
+                          onClick={() => handleAutoFix(o)}
+                          disabled={fixing}
+                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-medium rounded transition-colors"
+                          title={`Grant ${credits} credits + set tier=${tier}`}
+                        >
+                          {fixing ? 'Fixing…' : `Auto-fix (+${credits})`}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-zinc-600">Manual (subject not parsable)</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {/* Audit log */}
