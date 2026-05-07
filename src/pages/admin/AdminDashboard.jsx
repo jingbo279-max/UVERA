@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, logoutAdmin,
@@ -35,6 +35,234 @@ const StatCard = ({ title, value, icon: Icon, color }) => (
  * can't read this even if they bypass the UI gate.
  */
 import { supabase } from '../../api/supabaseClient';
+
+/**
+ * Manual credit-grant tool. Used when a Stripe payment succeeded but
+ * the webhook didn't reach our worker (e.g. live-mode webhook misconfigured),
+ * or for one-off promo credits. Every grant is audit-logged in
+ * credit_grants — admins (and the recipient user) can see the trail.
+ */
+const CreditGrantsView = () => {
+  const [grants, setGrants] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [message, setMessage] = React.useState(null);
+  const [form, setForm] = React.useState({
+    userEmail: '',
+    credits: '',
+    tier: '',
+    reason: '',
+    stripeInvoiceId: '',
+  });
+
+  const loadGrants = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data, error } = await supabase
+        .from('credit_grants')
+        .select('*')
+        .order('granted_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      setGrants(data || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { loadGrants(); }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+
+      const res = await fetch('/api/admin/grant-credits', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userEmail: form.userEmail.trim(),
+          credits: Number(form.credits),
+          tier: form.tier || undefined,
+          reason: form.reason.trim() || undefined,
+          stripeInvoiceId: form.stripeInvoiceId.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.errMessage || 'Grant failed');
+
+      setMessage({
+        type: 'success',
+        text: `✅ Granted ${form.credits} credits to ${data.userEmail}. New balance: ${data.newCredits}.${data.newTier ? ' Tier set to ' + data.newTier + '.' : ''}`,
+      });
+      setForm({ userEmail: '', credits: '', tier: '', reason: '', stripeInvoiceId: '' });
+      loadGrants();
+    } catch (err) {
+      setMessage({ type: 'error', text: '❌ ' + err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-5xl">
+      {/* Form */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+        <div className="p-6 border-b border-zinc-800">
+          <h3 className="text-lg font-medium text-white">Grant credits</h3>
+          <p className="text-sm text-zinc-400 mt-1">
+            Adds credits to a user's balance and (optionally) sets their tier. Every grant is logged below for reconciliation against Stripe.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">User email</label>
+              <input
+                type="email"
+                value={form.userEmail}
+                onChange={e => setForm(f => ({ ...f, userEmail: e.target.value }))}
+                required
+                placeholder="user@example.com"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Credits to add</label>
+              <input
+                type="number"
+                min="1"
+                value={form.credits}
+                onChange={e => setForm(f => ({ ...f, credits: e.target.value }))}
+                required
+                placeholder="500"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Tier <span className="text-zinc-600">(optional)</span></label>
+              <select
+                value={form.tier}
+                onChange={e => setForm(f => ({ ...f, tier: e.target.value }))}
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+              >
+                <option value="">— Don't change tier —</option>
+                <option value="free">free</option>
+                <option value="starter">starter</option>
+                <option value="creator">creator</option>
+                <option value="studio">studio</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Stripe invoice ID <span className="text-zinc-600">(optional, for reconciliation)</span></label>
+              <input
+                type="text"
+                value={form.stripeInvoiceId}
+                onChange={e => setForm(f => ({ ...f, stripeInvoiceId: e.target.value }))}
+                placeholder="in_1Pxxxx..."
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500 font-mono"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Reason</label>
+              <textarea
+                value={form.reason}
+                onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}
+                rows={2}
+                placeholder="Compensating Starter Monthly $25 — webhook missed (Stripe live mode webhook not configured at the time)"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500 resize-none"
+              />
+            </div>
+          </div>
+
+          {message && (
+            <div className={`p-3 rounded-lg text-sm border ${
+              message.type === 'success'
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                : 'bg-red-500/10 border-red-500/20 text-red-300'
+            }`}>
+              {message.text}
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={submitting || !form.userEmail || !form.credits}
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors"
+            >
+              {submitting ? 'Granting…' : 'Grant credits'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Audit log */}
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+        <div className="p-5 border-b border-zinc-800 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-medium text-white">Recent grants</h3>
+            <p className="text-xs text-zinc-500 mt-0.5">Audit log — {grants.length} entries shown</p>
+          </div>
+          <button
+            onClick={loadGrants}
+            className="text-zinc-400 hover:text-white p-2 rounded-lg hover:bg-zinc-800 transition-colors"
+            title="Refresh"
+          >
+            <ArrowsClockwise size={16} />
+          </button>
+        </div>
+
+        {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
+        {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+        {!loading && !error && grants.length === 0 && (
+          <div className="text-zinc-500 p-6 text-sm text-center">
+            No grants yet. Use the form above to issue your first.
+          </div>
+        )}
+
+        {grants.length > 0 && (
+          <table className="w-full text-left text-sm text-zinc-300">
+            <thead className="bg-zinc-950 text-zinc-500 text-xs uppercase tracking-wider">
+              <tr>
+                <th className="px-4 py-3 font-medium">When</th>
+                <th className="px-4 py-3 font-medium">User</th>
+                <th className="px-4 py-3 font-medium text-right">+Credits</th>
+                <th className="px-4 py-3 font-medium">Tier</th>
+                <th className="px-4 py-3 font-medium">Stripe invoice</th>
+                <th className="px-4 py-3 font-medium">Reason</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800">
+              {grants.map(g => (
+                <tr key={g.id} className="hover:bg-zinc-800/50">
+                  <td className="px-4 py-3 text-zinc-400 whitespace-nowrap text-xs">{new Date(g.granted_at).toLocaleString()}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-400">{g.user_id?.substring(0, 8)}…</td>
+                  <td className="px-4 py-3 text-right font-medium text-emerald-300">+{g.amount}</td>
+                  <td className="px-4 py-3 text-xs">{g.tier || <span className="text-zinc-600">—</span>}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-zinc-500">{g.stripe_invoice_id || <span className="text-zinc-600">—</span>}</td>
+                  <td className="px-4 py-3 text-xs text-zinc-400 max-w-[280px] truncate" title={g.reason || ''}>{g.reason || <span className="text-zinc-600">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const BetaRequestsView = () => {
   const [requests, setRequests] = React.useState([]);
@@ -1434,6 +1662,7 @@ export default function AdminDashboard() {
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
     { id: 'config', label: 'Homepage Feed', icon: Database },
+    { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'system', label: 'System Settings', icon: GearSix },
   ];
@@ -1536,6 +1765,7 @@ export default function AdminDashboard() {
           {/* Conditional Views */}
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} />}
           {activeTab === 'orders' && <OrdersView orders={orders} setOrders={setOrders} />}
+          {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
