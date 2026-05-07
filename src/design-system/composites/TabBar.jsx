@@ -197,10 +197,12 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
          * 2026-05-08 Leon — wrapper px-3 → px-2 满足 R-007 concentric:
          *   pill rounded 30 = inner button rounded-full (22 @ h-11) + 8 gap
          *   px-2 = 8 gap ✓
-         * 同步 avatar / menu icon center 从 X=51 → X=46（与 collapsed 中线一致）。 */}
+         * 同步 avatar / menu icon center 从 X=51 → X=46（与 collapsed 中线一致）。
+         * pt-3 → pt-2: avatar 顶部 padding 与左侧对称（avatar top 距 pill top
+         *   = 8 + 2 = 10 ≈ avatar 距 pill 左 10）。 */}
         <div className="transition-all duration-300 ease-in-out overflow-hidden max-h-0 opacity-0 group-hover:max-h-[520px] group-hover:opacity-100">
           {/* ── User identity block ── */}
-          <div className="pt-3 px-2">
+          <div className="pt-2 px-2">
             {/* Avatar + name row — 2026-05-07 Leon: wrap into clickable
              * button → 自己的 profile / 账号设置（MobileProfilePage，
              * activeSection === 'profile'）。
@@ -216,7 +218,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
             <button
               type="button"
               onClick={() => setActiveSection('profile')}
-              className="flex items-center gap-3 pr-2 py-2 w-full text-left cursor-pointer group"
+              className="flex items-center gap-3 pr-2 w-full text-left cursor-pointer group"
               aria-label="My profile and account settings"
             >
               {/* 44-wide avatar slot (= menu icon zone width)，inside avatar 40 centered */}
