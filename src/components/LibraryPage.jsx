@@ -441,7 +441,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   return (
     <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebarMode)} pt-20`}>
-      <div className={`${isSmallScreen ? 'px-4' : 'px-8'} pt-8 pb-6 max-w-[1280px] mx-auto`}>
+      {/* Padding 与 Discover MasonryGrid 对齐 — desktop paddingLeft 92 / paddingRight 56，
+          无 max-w + mx-auto 居中（撑满 viewport 贴 sidebar）。mobile 用 px-4。 */}
+      <div
+        className={`${isSmallScreen ? 'px-4' : ''} pt-8 pb-6`}
+        style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
+      >
         {/* Page title */}
         <div className="mb-6">
           <h1 className="text-3xl font-semibold text-label">Library</h1>
