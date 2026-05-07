@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Wallet, GearSix, Palette, Question, FileText, ArrowLeft,
+  Wallet, GearSix, Question, FileText, ArrowLeft,
   UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken
 } from '@phosphor-icons/react';
 
@@ -10,7 +10,6 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 const TABS = [
   { id: 'wallet', label: 'Wallet & Credits', icon: Wallet },
   { id: 'settings', label: 'Account Settings', icon: GearSix },
-  { id: 'preferences', label: 'Preferences', icon: Palette },
   { id: 'help', label: 'Help Center', icon: Question },
   { id: 'legal', label: 'Terms & Legal', icon: FileText },
 ];
@@ -53,8 +52,14 @@ export default function SettingsPage({
   const renderTabContent = () => {
     switch (activeTab) {
       case 'wallet': return <WalletView isSmallScreen={isSmallScreen} credits={credits} tier={tier} />;
-      case 'settings': return <AccountSettingsView username={username} setUsername={setUsername} email={email} setEmail={setEmail} />;
-      case 'preferences': return <PreferencesView darkMode={darkMode} setDarkMode={setDarkMode} isMuted={isMuted} setIsMuted={setIsMuted} />;
+      case 'preferences': // backward-compat: 旧 'preferences' activeSection redirect 到合并后的 Account Settings
+      case 'settings':
+        return <AccountSettingsView
+          username={username} setUsername={setUsername}
+          email={email} setEmail={setEmail}
+          darkMode={darkMode} setDarkMode={setDarkMode}
+          isMuted={isMuted} setIsMuted={setIsMuted}
+        />;
       case 'help': return <HelpView />;
       case 'legal': return <LegalView />;
       default: return null;
@@ -267,7 +272,21 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   );
 }
 
-function AccountSettingsView({ username, setUsername, email, setEmail }) {
+/**
+ * Account Settings — 2-col layout（2026-05-07 Leon 决策）：
+ *   Desktop: 左 account info / 右 Preferences（合并自原 Preferences tab，
+ *            Profile pill 已移除独立菜单，统一入口在此）
+ *   Mobile:  单列堆叠，Account 在上 / Preferences 在下
+ *
+ * 旧 'preferences' activeSection 仍 route 到 SettingsPage，由 renderTabContent
+ * fallthrough 到本视图 — 保持外部 link backward-compat。
+ */
+function AccountSettingsView({
+  username, setUsername,
+  email, setEmail,
+  darkMode, setDarkMode,
+  isMuted, setIsMuted,
+}) {
   const [profilePictureUrl, setProfilePictureUrl] = useState('');
   const [uploadingPicture, setUploadingPicture] = useState(false);
 
@@ -296,143 +315,145 @@ function AccountSettingsView({ username, setUsername, email, setEmail }) {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
       <div>
         <h3 className="text-lg font-medium text-label mb-1">Account Settings</h3>
-        <p className="text-sm text-label-secondary">Update your profile details and private information.</p>
+        <p className="text-sm text-label-secondary">Update your profile details, private information, and preferences.</p>
       </div>
 
-      <div className="flex items-center gap-6 pb-6 border-b border-background-tertiary">
-        <button
-          type="button"
-          onClick={handleChangeProfilePicture}
-          disabled={uploadingPicture}
-          aria-label="Change profile picture"
-          className="relative w-20 h-20 rounded-full overflow-hidden flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-60"
-        >
-          {profilePictureUrl ? (
-            <img src={profilePictureUrl} alt="" className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
-              <UserCircle size={44} weight="fill" className="text-white" />
-            </div>
-          )}
-          {uploadingPicture && (
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            </div>
-          )}
-        </button>
-        <div>
-          <button
-            onClick={handleChangeProfilePicture}
-            disabled={uploadingPicture}
-            className="px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer mb-2 disabled:opacity-60"
-          >
-            {uploadingPicture ? 'Uploading…' : 'Change profile picture'}
-          </button>
-          <p className="text-xs text-label-secondary">JPG, PNG or WebP. Auto-cropped to a square.</p>
-        </div>
-      </div>
+      {/* 2-col layout (md+): Account left / Preferences right
+       *   Mobile (single col): Account stacks above Preferences. */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-label">Display Name</label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="w-full px-4 py-2.5 bg-background-secondary border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-label">Email Address</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-2.5 bg-background-secondary border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
-          />
-        </div>
-      </div>
-
-      <div className="pt-4 flex items-center gap-3">
-        <button className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer">
-          Save Changes
-        </button>
-        <button className="px-5 py-2.5 border border-transparent text-label-secondary hover:bg-background-secondary rounded-xl text-sm font-medium transition-colors cursor-pointer">
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function PreferencesView({ darkMode, setDarkMode, isMuted, setIsMuted }) {
-  return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
-      <div>
-        <h3 className="text-lg font-medium text-label mb-1">Preferences</h3>
-        <p className="text-sm text-label-secondary">Customize your Neodomain experience.</p>
-      </div>
-
-      <div className="space-y-6">
-        {/* Theme Settings */}
-        <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
-           <h4 className="text-sm font-medium text-label mb-3">Appearance</h4>
-           <div className="flex gap-3 relative">
-             {['system', false, true].map(mode => {
-               const isActive = darkMode === mode;
-               const label = mode === 'system' ? 'System' : mode ? 'Dark' : 'Light';
-               return (
-                 <button
-                   key={String(mode)}
-                   onClick={() => setDarkMode && setDarkMode(mode)}
-                   className={`flex-1 py-3 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
-                     isActive
-                       ? 'bg-background border-accent text-accent shadow-sm'
-                       : 'bg-background hover:bg-background-tertiary border-background-tertiary text-label-secondary'
-                   }`}
-                 >
-                   {label}
-                 </button>
-               )
-             })}
-           </div>
-        </div>
-
-        {/* Playback Settings */}
-        <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
-          <h4 className="text-sm font-medium text-label mb-4">Playback & Audio</h4>
-          <label className="flex items-center justify-between cursor-pointer group">
+        {/* ── Left: Account info ────────────────────────────── */}
+        <section className="space-y-6">
+          <div className="flex items-center gap-6 pb-6 border-b border-background-tertiary">
+            <button
+              type="button"
+              onClick={handleChangeProfilePicture}
+              disabled={uploadingPicture}
+              aria-label="Change profile picture"
+              className="relative w-20 h-20 rounded-full overflow-hidden flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-60"
+            >
+              {profilePictureUrl ? (
+                <img src={profilePictureUrl} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
+                  <UserCircle size={44} weight="fill" className="text-white" />
+                </div>
+              )}
+              {uploadingPicture && (
+                <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                </div>
+              )}
+            </button>
             <div>
-              <div className="text-sm font-medium text-label group-hover:text-accent transition-colors">Start videos muted</div>
-              <div className="text-xs text-label-secondary mt-0.5">Videos will not auto-play audio until clicked.</div>
+              <button
+                onClick={handleChangeProfilePicture}
+                disabled={uploadingPicture}
+                className="px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer mb-2 disabled:opacity-60"
+              >
+                {uploadingPicture ? 'Uploading…' : 'Change profile picture'}
+              </button>
+              <p className="text-xs text-label-secondary">JPG, PNG or WebP. Auto-cropped to a square.</p>
             </div>
-            {/* Custom Toggle Switch */}
-            <div className={`relative w-11 h-6 rounded-full transition-colors duration-300 ${isMuted ? 'bg-accent' : 'bg-background-tertiary'}`}>
-              <div className={`absolute top-1 bottom-1 w-4 bg-white rounded-full transition-transform duration-300 ${isMuted ? 'translate-x-6' : 'translate-x-1'}`} />
-            </div>
-            <input
-              type="checkbox"
-              className="hidden"
-              checked={isMuted || false}
-              onChange={(e) => setIsMuted && setIsMuted(e.target.checked)}
-            />
-          </label>
-        </div>
-        
-        {/* Localization Settings */}
-        <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
-          <h4 className="text-sm font-medium text-label mb-4">Language & Region</h4>
-           <div className="space-y-1.5 w-full">
-            <select className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent transition-all cursor-pointer appearance-none">
-              <option value="en">English (US)</option>
-              <option value="zh">中文 (Simplified)</option>
-              <option value="ja">日本語 (Japanese)</option>
-            </select>
           </div>
-        </div>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-label">Display Name</label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-4 py-2.5 bg-background-secondary border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-label">Email Address</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-2.5 bg-background-secondary border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+              />
+            </div>
+          </div>
+
+          <div className="pt-2 flex items-center gap-3">
+            <button className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer">
+              Save Changes
+            </button>
+            <button className="px-5 py-2.5 border border-transparent text-label-secondary hover:bg-background-secondary rounded-xl text-sm font-medium transition-colors cursor-pointer">
+              Cancel
+            </button>
+          </div>
+        </section>
+
+        {/* ── Right: Preferences (inlined from former PreferencesView) ── */}
+        <section className="space-y-6">
+          <div>
+            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">Preferences</h4>
+            <p className="text-xs text-label-secondary">Customize your Uvera experience.</p>
+          </div>
+
+          {/* Theme Settings */}
+          <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
+            <h5 className="text-sm font-medium text-label mb-3">Appearance</h5>
+            <div className="flex gap-3 relative">
+              {['system', false, true].map(mode => {
+                const isActive = darkMode === mode;
+                const label = mode === 'system' ? 'System' : mode ? 'Dark' : 'Light';
+                return (
+                  <button
+                    key={String(mode)}
+                    onClick={() => setDarkMode && setDarkMode(mode)}
+                    className={`flex-1 py-3 rounded-xl border text-sm font-medium transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-background border-accent text-accent shadow-sm'
+                        : 'bg-background hover:bg-background-tertiary border-background-tertiary text-label-secondary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Playback Settings */}
+          <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
+            <h5 className="text-sm font-medium text-label mb-4">Playback & Audio</h5>
+            <label className="flex items-center justify-between cursor-pointer group gap-4">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-label group-hover:text-accent transition-colors">Start videos muted</div>
+                <div className="text-xs text-label-secondary mt-0.5">Videos will not auto-play audio until clicked.</div>
+              </div>
+              <div className={`relative w-11 h-6 flex-shrink-0 rounded-full transition-colors duration-300 ${isMuted ? 'bg-accent' : 'bg-background-tertiary'}`}>
+                <div className={`absolute top-1 bottom-1 w-4 bg-white rounded-full transition-transform duration-300 ${isMuted ? 'translate-x-6' : 'translate-x-1'}`} />
+              </div>
+              <input
+                type="checkbox"
+                className="hidden"
+                checked={isMuted || false}
+                onChange={(e) => setIsMuted && setIsMuted(e.target.checked)}
+              />
+            </label>
+          </div>
+
+          {/* Localization Settings */}
+          <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
+            <h5 className="text-sm font-medium text-label mb-4">Language & Region</h5>
+            <div className="space-y-1.5 w-full">
+              <select className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent transition-all cursor-pointer appearance-none">
+                <option value="en">English (US)</option>
+                <option value="zh">中文 (Simplified)</option>
+                <option value="ja">日本語 (Japanese)</option>
+              </select>
+            </div>
+          </div>
+        </section>
 
       </div>
     </div>
