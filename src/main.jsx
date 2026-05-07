@@ -14,7 +14,6 @@ const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
 import './design-system/tokens/index.css'
-import { Agentation } from 'agentation'
 
 // Automatically reload when Vite chunk loading fails (usually due to a new deployment)
 window.addEventListener('vite:preloadError', (event) => {
@@ -65,6 +64,5 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         </Routes>
       </BrowserRouter>
     </ErrorBoundary>
-    {import.meta.env.DEV && <Agentation />}
   </React.StrictMode>,
 )
