@@ -24,6 +24,16 @@ if (!fs.existsSync(SRC_DIR)) {
 
 fs.mkdirSync(DST_DIR, { recursive: true });
 
+// Remove any leftover ffmpeg-core.wasm from a prior build run. The wasm is
+// served from R2, NOT bundled into dist/ (it's larger than the 25 MiB
+// Workers Assets limit). If a stale copy is in public/, Vite copies it into
+// dist/ and wrangler refuses to deploy.
+const stalewasm = path.resolve(DST_DIR, 'ffmpeg-core.wasm');
+if (fs.existsSync(stalewasm)) {
+  fs.unlinkSync(stalewasm);
+  console.log('[copy-ffmpeg] removed stale ffmpeg-core.wasm from public/ffmpeg/ (served from R2 instead)');
+}
+
 // Only copy the .js into public/ffmpeg/ for Vite static-asset packaging.
 // The .wasm is 32 MB — larger than Cloudflare Workers Assets' 25 MiB
 // per-file limit — so we serve it from R2 via a Worker route instead
