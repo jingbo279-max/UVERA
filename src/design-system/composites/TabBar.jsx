@@ -88,10 +88,15 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
     ? 'text-white/50 hover:text-white/80'
     : 'text-label-secondary hover:text-label';
 
-  /* Slide-in/out for mobile overlay mode */
-  const slideCls = isOverlay
-    ? (sidebar.isOpen ? 'translate-x-0' : '-translate-x-[calc(100%+12px)]')
-    : 'translate-x-0';
+  /* Slide-in/out for overlay mode (mobile + desktop forced overlay e.g. /create).
+   * Inline style 而非 Tailwind className — 因为 v4 对
+   * `-translate-x-[calc(100%+12px)]` 的 arbitrary value 解析不稳，computed
+   * transform 会变成 "none"，导致 collapse 失败露 4px 在屏幕左边缘。
+   * 仅导出 X 偏移，让 nav pill / profile pill 各自合成 Y（前者 -50% 居中，
+   * 后者 bottom-4 不需 Y）。 */
+  const slideX = isOverlay && !sidebar.isOpen
+    ? 'calc(-100% - 24px)'  // 完全藏到屏幕左边外（额外 -12px buffer）
+    : '0';
 
   const [sessionUser, setSessionUser] = useState(null);
 
@@ -127,7 +132,10 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
 
       {/* ── Nav pill — Collapsed 68px, Expanded on hover ─────────── */}
       {/* p-3 (12px) + 44px button = 68px collapsed width */}
-      <aside className={`${PILL} group top-1/2 -translate-y-1/2 w-[68px] hover:w-48 ${slideCls}`}>
+      <aside
+        className={`${PILL} group top-1/2 w-[68px] hover:w-48`}
+        style={{ transform: `translate(${slideX}, -50%)` }}
+      >
         <nav className="flex flex-col gap-3 p-3">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -172,8 +180,8 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
        * `left: 16` 覆盖 PILL 基类的 left-3 (12)：profile 60px 中心需在 46
        * 才能与 nav sidebar (68px @ left-3) 中线对齐。 */}
       <div
-        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px] ${slideCls}`}
-        style={{ left: 16 }}
+        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px]`}
+        style={{ left: 16, transform: `translateX(${slideX})` }}
       >
 
         {/* Expandable user info + menu — opens/closes with pill hover */}
