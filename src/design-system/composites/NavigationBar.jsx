@@ -257,7 +257,7 @@ export default function Header({
                   value={discoverTab}
                   onChange={val => setDiscoverTab?.(val)}
                   className="w-full"
-                  overDark={onDarkBg}
+                  overDark={overDarkBg}
                 />
               )}
             </div>
@@ -322,7 +322,7 @@ export default function Header({
             value={discoverTab}
             onChange={val => setDiscoverTab?.(val)}
             className="w-[300px]"
-            overDark={onDarkBg}
+            overDark={overDarkBg}
           />
         )}
       </div>
