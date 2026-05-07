@@ -471,8 +471,8 @@ const HELP_ITEMS = [
   { id: 'whats-new',       title: "What's New",            desc: 'Recent updates and improvements to UVERA.' },
   { id: 'getting-started', title: 'Getting Started Guide', desc: 'Learn the basics of creating content with Neodomain AI tools.' },
   { id: 'billing',         title: 'Billing & Subscriptions', desc: 'Answers to common questions about plans and tokens.' },
-  { id: 'voice-cloning',   title: 'Voice Cloning FAQ',     desc: 'Best practices for using the advanced voice and lip sync tools.' },
   { id: 'report-issue',    title: 'Report an Issue',       desc: 'Encountered a bug? Let our engineering team know.' },
+  { id: 'about',           title: 'About us',              desc: 'The story, team, and mission behind Uvera.' },
 ];
 
 function HelpView() {
