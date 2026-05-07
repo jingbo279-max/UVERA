@@ -337,7 +337,11 @@ export default function Header({
               style={{
                 height: '28px',
                 // 2026-05-07 Leon — overlap match right padding 避免 void
-                // 露出（之前 padding-right 22 + margin -14 = 8px 空隙）
+                // 露出（之前 padding-right 22 + margin -14 = 8px 空隙）。
+                // 加 mask-image 渐隐右 18px：dark theme 下 upgrade pill
+                // 是 clear glass（8% 白），token pill 不透明边/底无法被覆盖；
+                // mask 让 overlap 区域 alpha 0 → 任意 backdrop / theme 都不
+                // 露出。
                 padding: '0 18px 0 12px',
                 gap: '5px',
                 borderRadius: '9999px',
@@ -345,6 +349,8 @@ export default function Header({
                 border: '1px solid rgba(255,255,255,0.20)',
                 backdropFilter: 'blur(10px)',
                 WebkitBackdropFilter: 'blur(10px)',
+                maskImage: 'linear-gradient(to right, black calc(100% - 18px), transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 18px), transparent 100%)',
                 marginRight: '-18px',
                 zIndex: 1,
                 position: 'relative',
