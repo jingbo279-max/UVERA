@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -1872,6 +1872,61 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   /**
+   * Archive (unpublish) a published series. Removes the corresponding
+   * card from Discover and flips status to 'archived'. The series row
+   * itself is preserved — owner can republish later.
+   */
+  const handleArchiveSeries = async () => {
+    if (!currentSeriesId) return;
+    if (!window.confirm(
+      `Unpublish "${seriesTitle.trim()}" from Discover?\n\n` +
+      `Viewers will no longer see this series. You can republish anytime.`
+    )) {
+      return;
+    }
+    setSeriesSaveError(null);
+    setIsPublishingSeries(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('You must be logged in.');
+      const res = await fetch('/api/series/archive', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ seriesId: currentSeriesId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.errMessage || `Archive failed (HTTP ${res.status})`);
+      }
+      setSeriesStatus('archived');
+      setLastSavedAt(new Date());
+    } catch (err) {
+      console.error('[handleArchiveSeries]', err);
+      setSeriesSaveError(err.message || 'Archive failed');
+    } finally {
+      setIsPublishingSeries(false);
+    }
+  };
+
+  /**
+   * Move an episode up or down in the ordered list. Used by the
+   * up/down arrow buttons in the series episode editor. Edge cases
+   * (first/last) are guarded by button disabled state.
+   */
+  const moveEpisode = (idx, direction) => {
+    setSeriesEpisodes(prev => {
+      const next = [...prev];
+      const newIdx = idx + direction;
+      if (newIdx < 0 || newIdx >= next.length) return prev;
+      [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
+      return next;
+    });
+  };
+
+  /**
    * Upload an episode video file. Routes by size:
    *   - ≤ 90 MB  → R2 via uploadToSecureOSS (fast, direct .mp4 URL works
    *                with the existing <video> tag thumbnail preview)
@@ -2178,9 +2233,37 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                      <CircleNotch size={14} className="animate-spin" /> Uploading
                                   </div>
                                ) : null}
-                               <button onClick={() => setSeriesEpisodes(prev => prev.filter((_, i) => i !== idx))} className="p-2 text-label-secondary hover:text-red-500 transition-colors ml-2" title="Remove episode">
-                                  <X size={16} />
-                               </button>
+                               {/* Reorder + delete controls. Up/down disabled at list edges.
+                                   Delete is destructive — confirm if episode has uploaded content. */}
+                               <div className="flex items-center ml-2">
+                                  <button
+                                     onClick={() => moveEpisode(idx, -1)}
+                                     disabled={idx === 0}
+                                     className="p-1.5 text-label-secondary hover:text-label disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                     title="Move up"
+                                  >
+                                     <CaretUp size={14} weight="bold" />
+                                  </button>
+                                  <button
+                                     onClick={() => moveEpisode(idx, 1)}
+                                     disabled={idx === seriesEpisodes.length - 1}
+                                     className="p-1.5 text-label-secondary hover:text-label disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                     title="Move down"
+                                  >
+                                     <CaretDown size={14} weight="bold" />
+                                  </button>
+                                  <button
+                                     onClick={() => {
+                                       const hasContent = ep.url || ep.streamUid;
+                                       if (hasContent && !window.confirm('Remove this episode? The uploaded video will be detached but not deleted from storage.')) return;
+                                       setSeriesEpisodes(prev => prev.filter((_, i) => i !== idx));
+                                     }}
+                                     className="p-2 text-label-secondary hover:text-red-500 transition-colors"
+                                     title="Remove episode"
+                                  >
+                                     <X size={16} />
+                                  </button>
+                               </div>
                             </div>
                          </div>
                       ))
@@ -2200,11 +2283,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     {seriesSaveError}
                   </div>
                 )}
-                <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
+                {seriesStatus === 'published' && (
+                  <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700">
+                    ⚠️ This series is currently <strong>published on Discover</strong>. Saving / republishing will update what viewers see immediately. To temporarily hide it, use Unpublish.
+                  </div>
+                )}
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3 flex-wrap">
                    <div className="flex-1 text-xs text-label-tertiary">
                       {seriesStatus === 'published' ? (
                         <span className="inline-flex items-center gap-1.5 text-emerald-600">
                           <CheckCircle size={14} weight="fill" /> Published to Discover · {lastSavedAt?.toLocaleTimeString()}
+                        </span>
+                      ) : seriesStatus === 'archived' ? (
+                        <span className="inline-flex items-center gap-1.5 text-label-tertiary">
+                          <Archive size={14} /> Archived · republish anytime
                         </span>
                       ) : lastSavedAt ? (
                         <>Saved as draft · {lastSavedAt.toLocaleTimeString()}</>
@@ -2212,6 +2304,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         <>Drafts save to your account — come back later to finish.</>
                       )}
                    </div>
+                   {seriesStatus === 'published' && (
+                     <button
+                        onClick={handleArchiveSeries}
+                        disabled={isPublishingSeries || isSavingSeries}
+                        className="px-4 py-2.5 bg-background-secondary hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 disabled:opacity-50 disabled:cursor-not-allowed text-label-secondary rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1.5 border border-background-tertiary"
+                        title="Remove this series from Discover (you can republish later)"
+                     >
+                        <Archive size={14} /> Unpublish
+                     </button>
+                   )}
                    <button
                       onClick={handleSaveSeries}
                       disabled={isSavingSeries || isPublishingSeries || !seriesTitle.trim()}
@@ -2235,7 +2337,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         ? <><CircleNotch size={14} className="animate-spin" /> Publishing…</>
                         : seriesStatus === 'published'
                           ? <>Republish</>
-                          : <>Publish to Discover</>}
+                          : seriesStatus === 'archived'
+                            ? <>Republish to Discover</>
+                            : <>Publish to Discover</>}
                    </button>
                 </div>
              </div>

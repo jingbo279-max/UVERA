@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
@@ -23,6 +23,7 @@ const TABS = [
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
   { value: 'recasts',     label: 'Recasts',     icon: VideoCamera  },
   { value: 'series',      label: 'Series',      icon: FilmStrip    },
+  { value: 'uploads',     label: 'My Uploads',  icon: CloudArrowUp },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
 
@@ -223,6 +224,43 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         if (!cancelled) setSeriesError(e.message);
       } finally {
         if (!cancelled) setSeriesLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [tab]);
+
+  // My Uploads — user's submissions to Upload Video mode (the standalone
+  // user_video_uploads table, not Series episodes). Shows admin review
+  // status (pending_review / approved / rejected) so users know whether
+  // their video is on Discover yet.
+  // RLS user_video_uploads_select_own scopes to own rows.
+  const [uploadsItems, setUploadsItems] = useState([]);
+  const [uploadsLoading, setUploadsLoading] = useState(false);
+  const [uploadsError, setUploadsError] = useState(null);
+
+  useEffect(() => {
+    if (tab !== 'uploads') return;
+    let cancelled = false;
+    (async () => {
+      setUploadsLoading(true);
+      setUploadsError(null);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          setUploadsItems([]);
+          return;
+        }
+        const { data, error } = await supabase
+          .from('user_video_uploads')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        if (!cancelled) setUploadsItems(data || []);
+      } catch (e) {
+        if (!cancelled) setUploadsError(e.message);
+      } finally {
+        if (!cancelled) setUploadsLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -677,7 +715,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     const eps = Array.isArray(s.episodes) ? s.episodes : [];
                     const epCount = eps.filter(e => e?.status === 'ready').length;
                     const totalEp = eps.length;
-                    const isEditable = s.status === 'draft' || s.status === 'archived';
+                    // All statuses editable now — published series can be
+                    // updated and re-saved (republish updates the same Discover
+                    // card via series:<id> tag lookup).
+                    const isEditable = true;
+                    const editLabel = s.status === 'published' ? 'Edit' : 'Continue';
                     return (
                       <div
                         key={s.id}
@@ -741,7 +783,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                                 to={`/create?series=${s.id}`}
                                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
                               >
-                                <PencilSimple size={12} /> Continue
+                                <PencilSimple size={12} /> {editLabel}
                               </Link>
                             )}
                           </div>
@@ -757,6 +799,139 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-label-secondary hover:text-accent transition-colors"
                   >
                     <Plus size={14} /> Create another series
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+
+        ) : tab === 'uploads' ? (
+          /* ─── My Uploads ─────────────────────────────────────────────────
+             User-facing view of /api/user-videos pipeline. Shows status
+             (pending_review / approved / rejected) so users know whether
+             their submitted video is live on Discover. Admin acts on these
+             from /admin/dashboard → User Videos (Review). */
+          <div className="animate-fade-in">
+            {uploadsLoading ? (
+              <div className="min-h-[40vh] flex items-center justify-center text-label-secondary">
+                <CircleNotch size={20} className="animate-spin mr-2" /> Loading…
+              </div>
+            ) : uploadsError ? (
+              <div className="min-h-[40vh] flex items-center justify-center text-red-500 text-sm">
+                Failed to load uploads: {uploadsError}
+              </div>
+            ) : uploadsItems.length === 0 ? (
+              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
+                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                  <CloudArrowUp size={36} weight="regular" />
+                </div>
+                <p className="text-xl font-medium text-label mb-2">Nothing uploaded yet</p>
+                <p className="text-sm text-label-secondary mb-6 max-w-md">
+                  Upload your own videos for review and publishing to Discover. We review submissions within 48 hours.
+                </p>
+                <Link
+                  to="/create"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
+                >
+                  <CloudArrowUp size={14} /> Upload a video
+                </Link>
+              </div>
+            ) : (
+              <div>
+                {/* Status counts header */}
+                <div className="flex items-center gap-4 mb-4 text-xs text-label-tertiary flex-wrap">
+                  <span>{uploadsItems.length} total</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Hourglass size={11} /> {uploadsItems.filter(u => u.status === 'pending_review').length} pending
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-600">
+                    <CheckCircle size={11} /> {uploadsItems.filter(u => u.status === 'approved').length} approved
+                  </span>
+                  {uploadsItems.filter(u => u.status === 'rejected').length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-red-500">
+                      <XCircle size={11} /> {uploadsItems.filter(u => u.status === 'rejected').length} rejected
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {uploadsItems.map(u => {
+                    const sizeMB = u.file_size_bytes ? (u.file_size_bytes / 1024 / 1024).toFixed(1) : null;
+                    const statusBadge = {
+                      uploading:      { label: 'Uploading',     cls: 'bg-blue-500/15 text-blue-600 border-blue-500/30',          icon: CloudArrowUp },
+                      pending_review: { label: 'In Review',     cls: 'bg-amber-500/15 text-amber-600 border-amber-500/30',       icon: Hourglass },
+                      approved:       { label: 'Approved · Live', cls: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30', icon: CheckCircle },
+                      rejected:       { label: 'Rejected',      cls: 'bg-red-500/15 text-red-500 border-red-500/30',             icon: XCircle },
+                    }[u.status] || { label: u.status, cls: 'bg-zinc-500/15 text-label border-zinc-500/30', icon: FilmStrip };
+                    const StatusIcon = statusBadge.icon;
+                    return (
+                      <div
+                        key={u.id}
+                        className="bg-background-secondary border border-background-tertiary rounded-2xl overflow-hidden"
+                      >
+                        <div className="aspect-video bg-black relative overflow-hidden">
+                          {u.thumbnail_url ? (
+                            <img
+                              src={u.thumbnail_url}
+                              alt={u.title}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                if (!e.target.dataset.retried) {
+                                  e.target.dataset.retried = '1';
+                                  setTimeout(() => { e.target.src = u.thumbnail_url + '?t=' + Date.now(); }, 5000);
+                                }
+                              }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-label-tertiary">
+                              <CloudArrowUp size={40} />
+                            </div>
+                          )}
+                          <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] uppercase tracking-wider font-semibold border flex items-center gap-1 ${statusBadge.cls}`}>
+                            <StatusIcon size={10} /> {statusBadge.label}
+                          </div>
+                        </div>
+                        <div className="p-4">
+                          <h3 className="text-base font-medium text-label mb-1 line-clamp-1">
+                            {u.title || 'Untitled upload'}
+                          </h3>
+                          {u.description && (
+                            <p className="text-xs text-label-secondary line-clamp-2 mb-3">{u.description}</p>
+                          )}
+                          <div className="flex items-center justify-between text-[11px] text-label-tertiary mb-2">
+                            <span>{sizeMB ? `${sizeMB} MB` : '—'}{u.duration_seconds ? ` · ${u.duration_seconds}s` : ''}</span>
+                            <span>{new Date(u.created_at).toLocaleDateString()}</span>
+                          </div>
+                          {u.status === 'rejected' && u.rejection_reason && (
+                            <div className="mt-2 p-2 rounded-lg bg-red-500/10 border border-red-500/30 text-[11px] text-red-500">
+                              <strong>Rejection reason:</strong> {u.rejection_reason}
+                            </div>
+                          )}
+                          {u.status === 'pending_review' && (
+                            <p className="text-[11px] text-label-tertiary italic">
+                              We typically review within 48 hours. You'll be notified when this is approved or rejected.
+                            </p>
+                          )}
+                          {u.status === 'approved' && u.recommended_content_id && (
+                            <Link
+                              to="/"
+                              className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:opacity-80"
+                            >
+                              <Eye size={11} /> View on Discover
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-8 flex justify-center">
+                  <Link
+                    to="/create"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-label-secondary hover:text-accent transition-colors"
+                  >
+                    <CloudArrowUp size={14} /> Upload another video
                   </Link>
                 </div>
               </div>

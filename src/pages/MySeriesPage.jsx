@@ -216,14 +216,12 @@ export default function MySeriesPage() {
                       >
                         <Eye size={12} /> View
                       </Link>
-                      {(s.status === 'draft' || s.status === 'archived') && (
-                        <Link
-                          to={`/create?series=${s.id}`}
-                          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
-                        >
-                          <PencilSimple size={12} /> Continue
-                        </Link>
-                      )}
+                      <Link
+                        to={`/create?series=${s.id}`}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
+                      >
+                        <PencilSimple size={12} /> {s.status === 'published' ? 'Edit' : 'Continue'}
+                      </Link>
                     </div>
                   </div>
                 </div>
