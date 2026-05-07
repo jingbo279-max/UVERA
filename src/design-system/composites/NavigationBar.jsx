@@ -344,11 +344,10 @@ export default function Header({
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
               style={{
                 height: '28px',
-                // 2026-05-07 Leon — overlap match right padding 避免 void
-                // 露出。clip-path inset 硬切右 18px（之前 mask gradient
-                // fade 区域有 50% alpha 残留，在 dark theme transparent
-                // upgrade pill 下仍可见）。clip-path 0/100 instant cut，
-                // 在任意 backdrop / theme 都干净。
+                // 2026-05-07 Leon — clip-path 切断 token pill 右圆弧 vs
+                // upgrade pill 左圆弧 → 上下边出现 wedge 空隙，效果反而更糟。
+                // 回到 clean overlap，接受 Discover 静态 dark bg 上少量 peek
+                // 作为权衡（其他页面 hero/card backdrop 上下面无问题）。
                 padding: '0 18px 0 12px',
                 gap: '5px',
                 borderRadius: '9999px',
@@ -356,8 +355,6 @@ export default function Header({
                 border: '1px solid rgba(255,255,255,0.20)',
                 backdropFilter: 'blur(10px)',
                 WebkitBackdropFilter: 'blur(10px)',
-                clipPath: 'inset(0 18px 0 0)',
-                WebkitClipPath: 'inset(0 18px 0 0)',
                 marginRight: '-18px',
                 zIndex: 1,
                 position: 'relative',
