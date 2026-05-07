@@ -324,22 +324,22 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         {/* Profile avatar — collapsed-only anchor.
          * Collapses to zero height when the pill is expanded so Sign Out
          * sits flush at the pill's bottom edge with no dead space.
-         * 2026-05-08 Leon — 统一两 pill 内容尺寸：avatar w-10 h-10 (40) → w-11
-         * h-11 (44)，与 nav button h-11 w-11 一致。pill 60 = p-2 (8) + 44 + p-2 (8)
-         * → 内容距 outer 边 8px 完全一致。 */}
+         * 2026-05-08 Leon — pill 60 + p-2 (8) → content area 44×44；avatar 自身
+         * 收回 w-10 h-10 (40) 让头像有 2px breathing 在 content area 内居中
+         * （视觉上不贴 pill 边）。 */}
         <div className="overflow-hidden transition-all duration-300 ease-in-out max-h-[60px] group-hover:max-h-0">
           <div className="p-2 flex justify-center">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
                 alt={displayName}
-                className="w-11 h-11 rounded-full object-cover bg-white/[0.06]"
+                className="w-10 h-10 rounded-full object-cover bg-white/[0.06]"
                 referrerPolicy="no-referrer"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             ) : (
-              <div className="w-11 h-11 flex items-center justify-center">
-                <UserCircle size={26} weight="regular" className="text-indigo-600" />
+              <div className="w-10 h-10 flex items-center justify-center">
+                <UserCircle size={24} weight="regular" className="text-indigo-600" />
               </div>
             )}
           </div>
