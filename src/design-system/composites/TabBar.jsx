@@ -286,9 +286,12 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           {/* Bottom row — Help (left) + Sign Out (right) 平行
            * (2026-05-07 Leon: Help 从 menu 移下来与 Sign Out 成对)。
            * 两者同 secondary style：transparent bg, hover fill。
-           * 2026-05-08 Leon — wrapper px-3 → px-2 满足 R-007 concentric。 */}
+           * 2026-05-08 Leon — wrapper px-3 → px-2 满足 R-007 concentric。
+           * pt-[6px] → pt-2, pb-3 → pb-2: 上/下 padding = 左/右 padding = 8
+           *   让 button outline 距 pill 底 与 距 pill 右 对称 (与 avatar 顶部
+           *   padding 修复同理)。 */}
           <Separator mx={20} />
-          <div className="px-2 pb-3 pt-[6px] flex justify-between items-center">
+          <div className="px-2 pb-2 pt-2 flex justify-between items-center">
             <button
               onClick={() => setActiveSection('help')}
               className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
