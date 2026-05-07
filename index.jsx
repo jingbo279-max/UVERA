@@ -1133,6 +1133,14 @@ function IndexPage() {
                       exitImmerse();
                       navigate(`/u/${userId}`);
                     }}
+                    /* 2026-05-08 Leon — mobile 左滑手势 / bottom-left
+                     * author bar 点击共用入口：同样跳 /u/:userId。
+                     * Item 含 artistId (UUID) 才生效；legacy 字符串作者无 FK。 */
+                    onAuthorProfile={(it) => {
+                      if (!it?.artistId) return;
+                      exitImmerse();
+                      navigate(`/u/${it.artistId}`);
+                    }}
                     /* 2026-05-06 Leon — Follow 真实化（migration 20260506_follows_table）。 */
                     followingUsers={followingUsers}
                     onToggleFollow={toggleFollow}

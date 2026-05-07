@@ -1315,22 +1315,56 @@ export default function SparkMode({
                 pointerEvents: 'auto',
                 userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
               }}>
-                {/* Author row */}
+                {/* Author row — 2026-05-08 Leon: avatar + name 包成 button
+                 *   onClick → onUserProfile(artistId) (与 desktop 右栏一致)。
+                 *   item.artistId (UUID) 不存在则 button disabled — legacy
+                 *   字符串作者无 FK 链路。Tap 只在 button 区域响应；视频外
+                 *   layer 的 tap-to-pause 由 button stopPropagation 隔离。
+                 *   左滑手势单独由 video container handleTouchEnd 处理 (line ~795)。 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <div style={{
-                    width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                    background: 'linear-gradient(135deg, #6366f1, #a855f7)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
-                  </div>
-                  <span style={{
-                    color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600,
-                    flexShrink: 0, maxWidth: 130,
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  }}>
-                    {item.artist ?? 'Creator'}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (item.artistId) onUserProfile?.(item.artistId);
+                    }}
+                    disabled={!item.artistId || !onUserProfile}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      background: 'transparent', border: 'none', padding: 0,
+                      cursor: item.artistId && onUserProfile ? 'pointer' : 'default',
+                      flexShrink: 0,
+                    }}
+                    aria-label={`View ${item.artist ?? 'creator'} profile`}
+                  >
+                    {item.artistAvatarUrl ? (
+                      <img
+                        src={item.artistAvatarUrl}
+                        alt={item.artist ?? 'avatar'}
+                        style={{
+                          width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                          objectFit: 'cover', background: 'rgba(255,255,255,0.06)',
+                        }}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    ) : (
+                      <div style={{
+                        width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                        background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}>
+                        <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
+                      </div>
+                    )}
+                    <span style={{
+                      color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600,
+                      flexShrink: 0, maxWidth: 130,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}>
+                      {item.artist ?? 'Creator'}
+                    </span>
+                  </button>
                   {/* 2026-05-06 Leon — Follow 持久化（同 desktop right pane）。 */}
                   {(() => {
                     const isFollowing = item.artistId && followingUsers?.has(item.artistId);
