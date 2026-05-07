@@ -299,7 +299,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
          * w-10 h-10 inner (40) = 56 outer + 4 visual breathing。Avatar
          * 真实化（与 right pane 一致）。 */}
         <div className="overflow-hidden transition-all duration-300 ease-in-out max-h-[60px] group-hover:max-h-0">
-          <div className="p-2">
+          <div className="p-2 flex justify-center">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
