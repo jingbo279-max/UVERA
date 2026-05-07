@@ -193,6 +193,50 @@ clip（0/100），不是 fade。**
 
 ---
 
+## R-006 · 测试 system theme mode 必须三层对齐
+
+### 规则
+
+**`prefers-color-scheme` 测试时 OS / 浏览器 / DevTools 三层任一不对齐都失效。**
+QA 验收 system theme 时必须三层全核。
+
+### 反面案例（2026-05-08）
+
+报告 "desktop 选 System Default + OS dark mode → 页面浅色"。
+
+排查链：
+1. **代码层正确** — useEffect / matchMedia / .dark class 切换逻辑都对
+2. **DevTools emulation** = "No emulation"（OK）
+3. **macOS Appearance** = Dark（OK）
+4. **Chrome `Settings → Appearance → Theme`** 是 "Light"（BUG！）
+
+Chrome 浏览器的 Theme 设置 **凌驾于** OS prefers-color-scheme 之上。即便 OS
+是 Dark，浏览器 Theme 设 Light 时 `window.matchMedia(...).matches` 返回
+`false`。
+
+### 检查清单（QA / 验收）
+
+| Layer | Check |
+|---|---|
+| OS | `System Settings → Appearance` = Dark? |
+| 浏览器 | Chrome: `chrome://settings/appearance` Theme = "Use system theme" / Edge: 类似 / Safari: 自动跟随 OS（无独立设置）|
+| DevTools | `Show Rendering → Emulate CSS prefers-color-scheme` = "No emulation" |
+| 验证 | DevTools console: `window.matchMedia('(prefers-color-scheme: dark)').matches` 返回 `true` |
+| Auto OS 模式注意 | macOS Appearance 选 "Auto" 时跟时段切换。day 时段 = light，不论看上去 night 时间到没到 |
+
+### 衍生规则
+
+- 系统 theme bug 报告时**第一步**让用户在 console 跑 `window.matchMedia('(prefers-color-scheme: dark)').matches` 验证浏览器是否识别 OS dark
+- 不要预设代码 bug 直接改代码 — 先验环境，再推代码
+
+### 关联
+
+- 项目用 `@custom-variant dark (&:where(.dark, .dark *))` 让 Tailwind v4 dark:
+  类跟随 `.dark` class（与 CSS vars 同步）
+- IndexPage useEffect 监听 matchMedia change 实时跟随 OS
+
+---
+
 ## 待补充规则
 
 （每次发现新的"低级错误"或"通用规律"补一条 R-XXX。）
