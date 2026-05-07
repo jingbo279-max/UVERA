@@ -237,6 +237,82 @@ Chrome 浏览器的 Theme 设置 **凌驾于** OS prefers-color-scheme 之上。
 
 ---
 
+## R-007 · 嵌套圆角必须 concentric（同心）
+
+### 规则
+
+**任何嵌套的 rounded container（外层 pill / card / panel + 内层 button /
+chip / pill）的圆角必须满足 concentric 公式：**
+
+```
+outer_radius = inner_radius + padding_gap
+```
+
+外层圆心与内层圆心重合 → 外内圆弧从**同一圆心**展开 → 视觉上 nested 完美，
+不会出现外圆"过尖"或"过钝"的违和感。
+
+### 反面案例（2026-05-08 Sidebar nav pill）
+
+**症状**：外层 pill `rounded-[34px]` (Figma spec) 包内层 active button
+`rounded-full` (r=22 @ 44×44 square)，padding `p-2` (8)。Hover 展开看
+"Discover" active 状态，外层 pill 左上角弧与内层 button 左上角弧明显
+**圆心不重合**。
+
+**根因**：
+
+```
+应满足：outer_r = inner_r + gap
+                = 22 + 8 = 30
+
+实际：outer_r = 34（多 4px）
+→ 外圆比理论值"扁/钝"，相当于把外圆心往左上拉了 4px
+→ 内外圆弧不同心 → 视觉违和
+```
+
+### 检查清单（嵌套 rounded UI）
+
+| Check | Why |
+|---|---|
+| Inner element 是 rounded-full / 完美圆？计算实际 r = `min(width, height) / 2` | rounded-full 在非正方形上等于短边一半，不是"50%" |
+| Padding gap = 外内 box 之间的实际距离（含 border / margin）| 多层嵌套时累加（pill p-2 + button border-1 = 9） |
+| 应用公式 `outer_r = inner_r + gap`，得目标外层 radius | 缺一不可：少 padding 或不算 inner_r 都会得错值 |
+| Inner 边长 < 2× outer_r 时，inner_r 上限 = inner 短边 / 2 | rounded-[26px] 在 44×44 square 上会被 clip 到 22 |
+
+### 反例：方形按钮配错圆角
+
+```jsx
+{/* ❌ Wrong — outer rounded 太大，inner 被外圈"包住"过松 */}
+<div className="p-3 rounded-[20px]">
+  <button className="w-10 h-10 rounded-full" />  {/* r=20，但 gap=12 */}
+</div>
+{/* outer 应 = 20 + 12 = 32，所以 rounded-[32px] 才对 */}
+
+{/* ✅ Correct */}
+<div className="p-3 rounded-[32px]">
+  <button className="w-10 h-10 rounded-full" />
+</div>
+```
+
+### 例外
+
+仅当 **设计明确要求外层"包裹感"更松** 时（比如 hero card 框 + 内部 chip
+不强调 nested 关系），可放弃 concentric。但 sidebar / nav pill / button
+group / segmented control 等紧密嵌套场景必须 concentric。
+
+### 与 Figma spec 冲突时
+
+Figma 设计稿可能给定 outer radius（如 Tab Bar `rounded-[34px]`），但若
+Figma 自己的 inner 元素 + padding 不满足 concentric 公式，**优先 concentric**
+（视觉准则）而非 Figma 数值。设计 lead （Leon）拍板。
+
+### 关联
+
+- `src/design-system/composites/TabBar.jsx` — Sidebar pill 实例
+  （outer 30 / inner 22 / gap 8）
+- commit `6747408` — Sidebar concentric 修复
+
+---
+
 ## 待补充规则
 
 （每次发现新的"低级错误"或"通用规律"补一条 R-XXX。）
