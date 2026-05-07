@@ -295,6 +295,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isSavingSeries, setIsSavingSeries] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [seriesSaveError, setSeriesSaveError] = useState(null);
+  const [isPublishingSeries, setIsPublishingSeries] = useState(false);
+  const [seriesStatus, setSeriesStatus] = useState('draft'); // draft | published
 
   // Free Mode State
   const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free' | 'upload'
@@ -1731,6 +1733,110 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   /**
+   * Publish the series to Discover. Two-step under the hood:
+   *   1. If we don't have a currentSeriesId yet (user clicked Publish
+   *      before Save), do an implicit save first so the series exists
+   *      in the DB. UX: never make the user click two buttons.
+   *   2. POST /api/series/publish — server validates ≥1 ready episode,
+   *      flips status='published', and upserts a recommended_content
+   *      row tagged 'series:<id>' so the card appears on Discover.
+   *
+   * The Discover card auto-republishes (UPDATE not INSERT) if the user
+   * publishes again after edits, keyed by the series:<id> tag.
+   */
+  const handlePublishSeries = async () => {
+    if (!seriesTitle.trim()) {
+      setSeriesSaveError('Please give your series a title before publishing.');
+      return;
+    }
+    const readyCount = seriesEpisodes.filter(ep => ep.status === 'ready' && ep.url).length;
+    if (readyCount === 0) {
+      setSeriesSaveError('Add at least one episode with a video before publishing.');
+      return;
+    }
+    if (!window.confirm(
+      `Publish "${seriesTitle.trim()}" to Discover?\n\n` +
+      `${readyCount} episode${readyCount === 1 ? '' : 's'} will be visible.\n` +
+      `You can edit and republish later — viewers will see the latest version.`
+    )) {
+      return;
+    }
+
+    setSeriesSaveError(null);
+    setIsPublishingSeries(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('You must be logged in to publish.');
+
+      // Step 1: ensure the series is saved (implicit save if first publish)
+      let seriesIdToPublish = currentSeriesId;
+      if (!seriesIdToPublish) {
+        const saveRes = await fetch('/api/series/save', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            seriesId: null,
+            title: seriesTitle.trim(),
+            description: seriesDescription.trim() || null,
+            castIds: seriesCastIds,
+            episodes: seriesEpisodes,
+            status: 'draft',
+          }),
+        });
+        const saveData = await saveRes.json();
+        if (!saveRes.ok || !saveData.success) {
+          throw new Error(saveData.errMessage || `Implicit save failed (HTTP ${saveRes.status})`);
+        }
+        seriesIdToPublish = saveData.id;
+        setCurrentSeriesId(saveData.id);
+      } else {
+        // Always re-save current state right before publishing to make
+        // sure the published card reflects the latest edits.
+        await fetch('/api/series/save', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            seriesId: seriesIdToPublish,
+            title: seriesTitle.trim(),
+            description: seriesDescription.trim() || null,
+            castIds: seriesCastIds,
+            episodes: seriesEpisodes,
+            status: 'draft',  // server flips to 'published' below
+          }),
+        });
+      }
+
+      // Step 2: publish
+      const pubRes = await fetch('/api/series/publish', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ seriesId: seriesIdToPublish }),
+      });
+      const pubData = await pubRes.json();
+      if (!pubRes.ok || !pubData.success) {
+        throw new Error(pubData.errMessage || `Publish failed (HTTP ${pubRes.status})`);
+      }
+
+      setSeriesStatus('published');
+      setLastSavedAt(new Date());
+    } catch (err) {
+      console.error('[handlePublishSeries]', err);
+      setSeriesSaveError(err.message || 'Publish failed');
+    } finally {
+      setIsPublishingSeries(false);
+    }
+  };
+
+  /**
    * Upload an episode video file. Routes by size:
    *   - ≤ 90 MB  → R2 via uploadToSecureOSS (fast, direct .mp4 URL works
    *                with the existing <video> tag thumbnail preview)
@@ -2061,14 +2167,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 )}
                 <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3">
                    <div className="flex-1 text-xs text-label-tertiary">
-                      {lastSavedAt
-                        ? <>Saved as draft · {lastSavedAt.toLocaleTimeString()}</>
-                        : <>Drafts save to your account — come back later to finish.</>}
+                      {seriesStatus === 'published' ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-600">
+                          <CheckCircle size={14} weight="fill" /> Published to Discover · {lastSavedAt?.toLocaleTimeString()}
+                        </span>
+                      ) : lastSavedAt ? (
+                        <>Saved as draft · {lastSavedAt.toLocaleTimeString()}</>
+                      ) : (
+                        <>Drafts save to your account — come back later to finish.</>
+                      )}
                    </div>
                    <button
                       onClick={handleSaveSeries}
-                      disabled={isSavingSeries || !seriesTitle.trim()}
-                      className="px-5 py-2.5 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 min-w-[140px]"
+                      disabled={isSavingSeries || isPublishingSeries || !seriesTitle.trim()}
+                      className="px-5 py-2.5 bg-background-secondary hover:bg-background-tertiary disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-label rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 min-w-[140px] border border-background-tertiary"
                    >
                       {isSavingSeries
                         ? <><CircleNotch size={14} className="animate-spin" /> Saving…</>
@@ -2077,11 +2189,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           : <>Save draft</>}
                    </button>
                    <button
-                      disabled
-                      title="Publishing series to Discover is coming in v1.1"
-                      className="px-5 py-2.5 bg-background-secondary text-label-tertiary rounded-xl text-sm font-medium cursor-not-allowed border border-background-tertiary"
+                      onClick={handlePublishSeries}
+                      disabled={isPublishingSeries || isSavingSeries || !seriesTitle.trim() || seriesEpisodes.filter(e => e.status === 'ready').length === 0}
+                      title={seriesEpisodes.filter(e => e.status === 'ready').length === 0
+                        ? 'Add at least one episode with a video to publish'
+                        : 'Publish this series to Discover'}
+                      className="px-5 py-2.5 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 min-w-[140px]"
                    >
-                      Publish · soon
+                      {isPublishingSeries
+                        ? <><CircleNotch size={14} className="animate-spin" /> Publishing…</>
+                        : seriesStatus === 'published'
+                          ? <>Republish</>
+                          : <>Publish to Discover</>}
                    </button>
                 </div>
              </div>
