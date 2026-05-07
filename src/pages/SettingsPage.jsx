@@ -115,7 +115,7 @@ export default function SettingsPage({
       </div>
 
       {/* ── Settings Content ── */}
-      <div className={`flex-1 min-w-0 ${isSmallScreen ? px : 'pl-8 py-8'}`}>
+      <div className={`flex-1 min-w-0 ${isSmallScreen ? px : 'px-8 py-8'}`}>
         {renderTabContent()}
       </div>
     </div>
