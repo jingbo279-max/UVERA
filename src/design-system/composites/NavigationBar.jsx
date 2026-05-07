@@ -28,20 +28,28 @@ export default function Header({
   const [langMenuOpen,  setLangMenuOpen]  = useState(false);
   const [language,      setLanguage]      = useState('en');
   /* 2026-05-07 Leon — Token + Upgrade segmented pill in header.
-   * 自己 fetch profile（mirror TabBar 模式，避免 prop drilling）。 */
+   * Fetch credits/tier。Mirror TabBar 模式：unconditional initial fetch
+   * (getUserProfile 内部自己 getUser，无 session race 问题) + auth state
+   * change 订阅。之前 getSession-gated 写法在 session 未 hydrated 时 return
+   * early 导致 credits 一直是 0。 */
   const [credits, setCredits] = useState(0);
   const [tier,    setTier]    = useState('free');
   useEffect(() => {
     let cancelled = false;
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session?.user || cancelled) return;
-      getUserProfile(session.user.id).then(profile => {
-        if (cancelled || !profile) return;
-        setCredits(profile.credits ?? 0);
-        setTier(profile.tier ?? 'free');
-      }).catch(() => {});
+    const apply = (profile) => {
+      if (cancelled || !profile) return;
+      setCredits(profile.credits ?? 0);
+      setTier(profile.tier ?? 'free');
+    };
+    getUserProfile().then(apply).catch(() => {});
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (cancelled || !session?.user) return;
+      getUserProfile().then(apply).catch(() => {});
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      subscription?.unsubscribe();
+    };
   }, []);
 
   /* Mobile search state */
