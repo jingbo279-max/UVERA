@@ -326,8 +326,17 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                 e.currentTarget.style.borderColor = 'transparent';
               }}
             >
-              <SignOut size={15} className="text-label-secondary" />
-              <span className="text-[13px] font-medium text-label-secondary whitespace-nowrap">Sign Out</span>
+              {/* 2026-05-08 Leon — Sign Out 用 destructive 色（Apple HIG 标准）：
+               *   --color-destructive 自动 light/dark 切换（systemRed）
+               *   light: #ef4444 / dark: #ff453a
+               *   红色对比强，无论 backdrop（hero / video / 实色）都清晰可读。 */}
+              <SignOut size={15} style={{ color: 'var(--color-destructive)' }} />
+              <span
+                className="text-[13px] font-medium whitespace-nowrap"
+                style={{ color: 'var(--color-destructive)' }}
+              >
+                Sign Out
+              </span>
             </button>
           </div>
         </div>
