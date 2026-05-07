@@ -8,6 +8,9 @@ import {
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
+import TagChip from '../design-system/composites/TagChip';
+import CountActionBtn from '../design-system/composites/CountActionBtn';
+import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
@@ -1693,18 +1696,18 @@ export default function SparkMode({
            * 一起 fade（playing 2s 无操作）。
            * 2026-05-03 Leon — Tier Q2: Close 用 T-1a (.glass-frosted-edge)。 */}
           {onBack && (
-            <button
+            <OverlayCtrlBtn
               onClick={onBack}
-              className="glass-frosted-edge absolute top-4 left-4 z-10 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 hover:scale-[1.05]"
+              ariaLabel="Close Spark"
+              className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full"
               style={{
                 opacity: showControls ? 1 : 0,
                 pointerEvents: showControls ? 'auto' : 'none',
                 transition: 'opacity 0.2s ease, transform 0.2s ease',
               }}
-              aria-label="Close Spark"
             >
               <SquaresFour size={18} weight="bold" className="text-white" />
-            </button>
+            </OverlayCtrlBtn>
           )}
 
           <div
@@ -1800,7 +1803,7 @@ export default function SparkMode({
            * 上读起来更像"按钮"，T-1b 无边版暂无 SparkMode 应用（class 留作
            * 未来 panel-tier 复用）。形状保持 horizontal capsule (64×40)。 */}
           {(() => {
-            const sizeStyle = { width: 64, height: 40, borderRadius: 9999 };
+            const capsuleSize = { width: 64, height: 40, borderRadius: 9999 };
             return (
               <div
                 className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
@@ -1810,28 +1813,22 @@ export default function SparkMode({
                   transition: 'opacity 0.2s ease',
                 }}
               >
-                <button
-                  onClick={() => canPrev && setIndex((i) => i - 1)}
+                <OverlayCtrlBtn
+                  onClick={() => setIndex((i) => i - 1)}
                   disabled={!canPrev}
-                  className={`glass-frosted-edge flex items-center justify-center transition-all ${
-                    canPrev ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
-                  }`}
-                  style={sizeStyle}
-                  aria-label="Previous"
+                  ariaLabel="Previous"
+                  style={capsuleSize}
                 >
                   <CaretUp size={20} weight="bold" className="text-white" />
-                </button>
-                <button
-                  onClick={() => canNext && setIndex((i) => i + 1)}
+                </OverlayCtrlBtn>
+                <OverlayCtrlBtn
+                  onClick={() => setIndex((i) => i + 1)}
                   disabled={!canNext}
-                  className={`glass-frosted-edge flex items-center justify-center transition-all ${
-                    canNext ? 'hover:scale-105 cursor-pointer opacity-100' : 'opacity-30 cursor-not-allowed'
-                  }`}
-                  style={sizeStyle}
-                  aria-label="Next"
+                  ariaLabel="Next"
+                  style={capsuleSize}
                 >
                   <CaretDown size={20} weight="bold" className="text-white" />
-                </button>
+                </OverlayCtrlBtn>
               </div>
             );
           })()}
@@ -2159,16 +2156,7 @@ export default function SparkMode({
               {itemTags.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-5">
                   {itemTags.map((tag) => (
-                    <button
-                      key={tag}
-                      onClick={() => onTagFilter?.(tag)}
-                      disabled={!onTagFilter}
-                      className="h-7 px-3 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-vision-secondary hover:text-vision-primary text-xs font-medium flex items-center transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-white/[0.06] disabled:hover:text-vision-secondary"
-                      aria-label={`Filter by ${tag}`}
-                      type="button"
-                    >
-                      {tag}
-                    </button>
+                    <TagChip key={tag} tag={tag} onClick={onTagFilter} />
                   ))}
                 </div>
               )}
@@ -2221,35 +2209,14 @@ export default function SparkMode({
                   >
                     Say something...
                   </button>
-                  {/* 2026-05-06 Leon — like/save 加 min-w 预留 count 数字变化
-                   * 空间，避免 count 1→12→1.2K 时整行 layout 抖动。 */}
-                  <button
-                    onClick={() => toggleLike?.(item.id)}
-                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group min-w-[3rem]"
-                    aria-label={isLiked ? 'Unlike' : 'Like'}
-                  >
-                    <Heart size={20} weight={isLiked ? 'fill' : 'regular'} className={isLiked ? 'text-red-500' : 'text-vision-secondary group-hover:text-vision-primary'} />
-                    <span className="text-xs text-vision-secondary tabular-nums">
-                      {item.likesCount > 0 ? formatCompactNumber(item.likesCount) : ''}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => toggleSave?.(item.id)}
-                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group min-w-[3rem]"
-                    aria-label={isSaved ? 'Unsave' : 'Save'}
-                  >
-                    <BookmarkSimple size={20} weight={isSaved ? 'fill' : 'regular'} className={isSaved ? 'text-amber-400' : 'text-vision-secondary group-hover:text-vision-primary'} />
-                    <span className="text-xs text-vision-secondary tabular-nums">
-                      {item.savesCount > 0 ? formatCompactNumber(item.savesCount) : ''}
-                    </span>
-                  </button>
-                  <button
-                    onClick={handleShare}
-                    className="flex items-center gap-1 px-1 py-1 cursor-pointer group"
-                    aria-label="Share"
-                  >
-                    <ShareNetwork size={20} weight="regular" className="text-vision-secondary group-hover:text-vision-primary" />
-                  </button>
+                  <CountActionBtn Icon={Heart} active={isLiked} activeColor="text-red-500"
+                    count={item.likesCount} onClick={() => toggleLike?.(item.id)}
+                    ariaLabel={isLiked ? 'Unlike' : 'Like'} />
+                  <CountActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400"
+                    count={item.savesCount} onClick={() => toggleSave?.(item.id)}
+                    ariaLabel={isSaved ? 'Unsave' : 'Save'} />
+                  <CountActionBtn Icon={ShareNetwork} hasCount={false}
+                    onClick={handleShare} ariaLabel="Share" />
                 </div>
               )}
             </div>
