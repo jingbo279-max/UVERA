@@ -4,8 +4,9 @@
  * iOS mapping: UINavigationBar + glass buttons (.thinMaterial / .thickMaterial)
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
+import { supabase, getUserProfile } from '../../api/supabaseClient';
 
 const LANGUAGES = [
   { value: 'en',    label: 'English' },
@@ -26,6 +27,22 @@ export default function Header({
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
   const [langMenuOpen,  setLangMenuOpen]  = useState(false);
   const [language,      setLanguage]      = useState('en');
+  /* 2026-05-07 Leon — Token + Upgrade segmented pill in header.
+   * 自己 fetch profile（mirror TabBar 模式，避免 prop drilling）。 */
+  const [credits, setCredits] = useState(0);
+  const [tier,    setTier]    = useState('free');
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session?.user || cancelled) return;
+      getUserProfile(session.user.id).then(profile => {
+        if (cancelled || !profile) return;
+        setCredits(profile.credits ?? 0);
+        setTier(profile.tier ?? 'free');
+      }).catch(() => {});
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   /* Mobile search state */
   const [mobileSearchOpen,  setMobileSearchOpen]  = useState(false);
@@ -307,22 +324,63 @@ export default function Header({
         className="justify-self-end flex items-center"
         style={{ pointerEvents: 'auto', alignSelf: 'center', position: 'relative', zIndex: 20, gridColumn: '3', gap: '8px' }}
       >
-        {/* Upgrade CTA */}
-        {UPGRADE_LABEL[subscriptionTier] && (
+        {/* Token + Upgrade segmented pill (2026-05-07 Leon) — moved from
+         * Profile pill to header; tier-aware: Free/中级 tier 显 [Token | UPGRADE]
+         * 段化，顶级 tier (UPGRADE_LABEL 为 null) 显 [Token | PRO] 单段 + 小 badge。
+         * 颜色保持现有 glass 系（无 gold accent，per Leon 反馈）。 */}
+        <div
+          className={`${glassBtn} flex items-stretch rounded-full overflow-hidden`}
+          style={{ height: '32px' }}
+        >
+          {/* Token segment — clickable → token-detail section */}
           <button
-            ref={ctaRef}
-            onClick={() => setActiveSection?.('subscription')}
-            className={`flex items-center cursor-pointer ${glassBtn} rounded-full transition-all duration-300 upgrade-glow`}
-            style={{ height: '32px', padding: '0 14px', gap: '6px', border: 'none' }}
+            onClick={() => setActiveSection?.('token-detail')}
+            className="flex items-center gap-1.5 cursor-pointer transition-colors"
+            style={{ padding: '0 12px', border: 'none', background: 'transparent' }}
             onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = ''; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
           >
-            <RocketLaunch size={16} weight="fill" style={{ color: ctaColor }} />
-            <span style={{ fontSize: '13px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>
-              {UPGRADE_LABEL[subscriptionTier]}
+            <SparkleToken size={14} weight="fill" style={{ color: ctaColor }} />
+            <span style={{ fontSize: '13px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              {credits.toLocaleString()}
             </span>
           </button>
-        )}
+
+          {UPGRADE_LABEL[tier] ? (
+            /* Upgrade segment with vertical divider */
+            <button
+              ref={ctaRef}
+              onClick={() => setActiveSection?.('subscription')}
+              className="flex items-center gap-1.5 cursor-pointer transition-colors upgrade-glow"
+              style={{
+                padding: '0 12px',
+                background: 'transparent',
+                borderTop: 'none', borderBottom: 'none', borderRight: 'none',
+                borderLeft: '1px solid rgba(255,255,255,0.10)',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+            >
+              <RocketLaunch size={14} weight="fill" style={{ color: ctaColor }} />
+              <span style={{ fontSize: '13px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>
+                {UPGRADE_LABEL[tier]}
+              </span>
+            </button>
+          ) : (
+            /* Top-tier badge — non-interactive PRO indicator (no upsell) */
+            <div
+              className="flex items-center"
+              style={{
+                padding: '0 12px',
+                borderLeft: '1px solid rgba(255,255,255,0.10)',
+              }}
+            >
+              <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: ctaColor }}>
+                PRO
+              </span>
+            </div>
+          )}
+        </div>
 
         {/* Language */}
         <div className="lang-menu-area" style={{ position: 'relative' }}>
