@@ -8,7 +8,7 @@ import {
   fetchUserWorks, fetchRecommendedContentAdmin,
   updateRecommendedContentList, deleteRegisteredUser,
   updateRecommendedContent, deleteRecommendedContent,
-  getSystemConfig, setSystemConfig, deleteUserWork,
+  deleteUserWork,
   deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
 import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
@@ -1271,37 +1271,19 @@ const ConfigView = ({ items, setItems }) => {
 };
 
 const SystemSettingsView = () => {
-  const [arkKey, setArkKey] = useState('');
-  const [showKey, setShowKey] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [message, setMessage] = useState('');
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
 
-  useEffect(() => {
-    const loadConfig = async () => {
-      const cfg = await getSystemConfig('ark_api_key');
-      if (cfg?.key) setArkKey(cfg.key);
-    };
-    loadConfig();
-  }, []);
-
-  const handleSave = async () => {
-    setIsSaving(true);
-    setMessage('');
-    try {
-      await setSystemConfig('ark_api_key', { key: arkKey });
-      setMessage('✅ Saved. Remember to also update the Cloudflare Worker secret ARK_API_KEY via wrangler CLI for it to take effect server-side.');
-    } catch {
-      setMessage('❌ Failed to save.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  // No input / show / save UI for the ARK key — the key only lives in
+  // Cloudflare Worker secrets (set via `wrangler secret put ARK_API_KEY`).
+  // Storing or echoing it from the dashboard creates a leak vector for any
+  // admin session that gets compromised. This view exposes only the read-
+  // only "test the configured key" action, which never returns the key
+  // itself, just whether the deployed Worker can reach BytePlus with it.
 
   const handleTest = async () => {
     setIsTesting(true);
-    setTestResult('⏳ Submitting test task to BytePlus Dreamina Seedance 2.0...');
+    setTestResult('⏳ Submitting a tiny test task to BytePlus Dreamina Seedance 2.0…');
     try {
       const res = await fetch('/api/volcengine/video/submit', {
         method: 'POST',
@@ -1316,7 +1298,7 @@ const SystemSettingsView = () => {
       });
       const data = await res.json();
       if (data.success && data.taskId) {
-        setTestResult(`✅ API key valid! Task ID: ${data.taskId}\nModel: dreamina-seedance-2-0`);
+        setTestResult(`✅ Worker secret is configured and BytePlus accepted the task. Task ID: ${data.taskId}`);
       } else {
         setTestResult('❌ Test failed: ' + (data.errMessage || JSON.stringify(data)));
       }
@@ -1327,65 +1309,35 @@ const SystemSettingsView = () => {
     }
   };
 
-
   return (
     <div className="max-w-[672px] space-y-6">
-      {/* ARK API Key Card */}
+      {/* ARK API Key — no input, no display, just a connectivity test. */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
           <h3 className="text-lg font-medium text-white flex items-center gap-2">
             🔑 BytePlus ARK API Key
           </h3>
           <p className="text-sm text-zinc-400 mt-1">
-            用于调用 BytePlus Dreamina Seedance 2.0 视频生成。Key 以 Cloudflare Worker Secret 形式注入，此处仅供记录参考。
+            The key is stored only as a Cloudflare Worker secret. It cannot be viewed or edited here — that's intentional, to keep the secret out of any admin session. To rotate, run{' '}
+            <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">npx wrangler secret put ARK_API_KEY</code>{' '}
+            from the project root.
           </p>
         </div>
 
         <div className="p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-2">API Key</label>
-            <div className="flex gap-2">
-              <input
-                type={showKey ? 'text' : 'password'}
-                value={arkKey}
-                onChange={e => setArkKey(e.target.value)}
-                placeholder="f8858401-aa58-49b7-bff9-..."
-                className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-white font-mono text-sm outline-none focus:border-blue-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey(v => !v)}
-                className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm rounded-lg border border-zinc-700 transition-colors whitespace-nowrap"
-              >
-                {showKey ? '隐藏' : '显示'}
-              </button>
-            </div>
-          </div>
-
           <div className="flex gap-3 items-center">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={isSaving || !arkKey}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-            >
-              {isSaving ? '保存中...' : '保存记录'}
-            </button>
             <button
               type="button"
               onClick={handleTest}
               disabled={isTesting}
               className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
             >
-              {isTesting ? '测试中...' : '🚀 测试接口'}
+              {isTesting ? 'Testing…' : '🚀 Test connectivity'}
             </button>
+            <span className="text-xs text-zinc-500">
+              Submits a 5s 480p test render to verify the deployed key works.
+            </span>
           </div>
-
-          {message && (
-            <div className={`p-3 rounded-lg text-xs border ${message.startsWith('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
-              {message}
-            </div>
-          )}
 
           {testResult && (
             <pre className={`p-3 rounded-lg text-xs font-mono whitespace-pre-wrap border ${testResult.startsWith('✅') ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300' : testResult.startsWith('⏳') ? 'bg-zinc-950 border-zinc-700 text-zinc-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
@@ -1397,17 +1349,17 @@ const SystemSettingsView = () => {
 
       {/* Config Info Card */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-3">
-        <h4 className="text-sm font-medium text-white">当前视频生成配置</h4>
+        <h4 className="text-sm font-medium text-white">Current video generation config</h4>
         <div className="grid grid-cols-2 gap-3 text-xs">
           {[
-            ['模型', 'dreamina-seedance-2-0'],
-            ['分辨率', '480p'],
-            ['时长', '5 秒'],
-            ['比例', '16:9'],
-            ['音频', '关闭'],
-            ['图片生成模型', 'gemini-3.1-flash-image-preview'],
-            ['图片中继', 'ga.neodomain.cn'],
-            ['视频存储', 'Cloudflare R2 (asset.uvera.ai)'],
+            ['Model',          'dreamina-seedance-2-0'],
+            ['Resolution',     '480p'],
+            ['Duration',       '5 s'],
+            ['Aspect ratio',   '16:9'],
+            ['Audio',          'off'],
+            ['Image model',    'gemini-3.1-flash-image-preview'],
+            ['Image relay',    'ga.neodomain.cn'],
+            ['Video storage',  'Cloudflare R2 (asset.uvera.ai)'],
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between py-2 border-b border-zinc-800">
               <span className="text-zinc-500">{label}</span>
@@ -1416,7 +1368,9 @@ const SystemSettingsView = () => {
           ))}
         </div>
         <p className="text-[11px] text-zinc-600 pt-1">
-          修改分辨率/时长等参数请直接编辑 <code className="text-zinc-400">StoryGeneratorPage.jsx</code> 和 <code className="text-zinc-400">_worker.js</code>。
+          To change resolution / duration / etc., edit{' '}
+          <code className="text-zinc-400">StoryGeneratorPage.jsx</code> and{' '}
+          <code className="text-zinc-400">_worker.js</code> directly.
         </p>
       </div>
     </div>
