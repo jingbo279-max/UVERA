@@ -338,7 +338,7 @@ export default function Header({
          * (bg white@10 + 1px white@20 + blur 10)。颜色保持 glass 系（per
          * Leon: 颜色不发生变化）。 */}
         {UPGRADE_LABEL[tier] ? (
-          <div className="flex items-center">
+          <div className="flex items-center" style={{ height: '32px' }}>
             <button
               onClick={() => setActiveSection?.('wallet')}
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
@@ -369,8 +369,13 @@ export default function Header({
               </span>
             </button>
             {/* Upgrade Plan — Figma node 139:10057 (Apple HIG Segmented Control
-             * Selected). Multi-layer mix-blend bg + 0.5px border + drop shadow.
-             * upgrade-glow rainbow underglow 保留。 */}
+             * Selected) styling，**尺寸保持原 32h / padding 14 / font 13**
+             * 不变（per Leon: 尺寸不要变化）。Figma 部分仅取：
+             *   - 0.5px white@40 border (替代原 glassBtn 边)
+             *   - 2 层 mix-blend bg（white@6 lighten + grey@18 color-dodge）
+             *   - drop shadow 0 2 4 black@10
+             *   - text color rgba(255,255,255,0.96)
+             * upgrade-glow rainbow underglow 保留不动。 */}
             <button
               ref={ctaRef}
               onClick={() => setActiveSection?.('subscription')}
@@ -378,9 +383,9 @@ export default function Header({
               style={{
                 position: 'relative',
                 isolation: 'isolate',
-                height: '36px',
-                padding: '0 8px',
-                gap: '3px',
+                height: '32px',
+                padding: '0 14px',
+                gap: '6px',
                 borderRadius: '9999px',
                 border: '0.5px solid rgba(255,255,255,0.40)',
                 boxShadow: '0 2px 4px rgba(0,0,0,0.10)',
@@ -410,9 +415,8 @@ export default function Header({
                 style={{ color: 'rgba(255,255,255,0.96)', position: 'relative', zIndex: 1 }}
               />
               <span style={{
-                fontSize: '15px',
-                fontWeight: 590,
-                lineHeight: '20px',
+                fontSize: '13px',
+                fontWeight: 600,
                 color: 'rgba(255,255,255,0.96)',
                 whiteSpace: 'nowrap',
                 letterSpacing: '0.02em',
