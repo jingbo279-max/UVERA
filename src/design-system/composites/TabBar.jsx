@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
@@ -73,7 +72,6 @@ function GlassOverlay({ visible }) {
 }
 
 export default function Sidebar({ sidebar, activeSection, setActiveSection, overDarkBg = false }) {
-  const navigate = useNavigate();
   /* Profile pill — pure hover-driven expand (matches nav pill pattern above).
    * Earlier click-to-expand state caused a layout bug: hover ended → pill
    * width collapsed to 68px via CSS, but content stayed expanded because
@@ -194,15 +192,17 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           {/* ── User identity block ── */}
           <div className="pt-3 px-3">
             {/* Avatar + name row — 2026-05-07 Leon: wrap into clickable
-             * button → /u/{sessionUser.id} (own profile page; UserProfilePage
-             * 由 Session 3 接管). Hover: avatar opacity + name underline,
-             * 与 Spark right pane header 同 convention. */}
+             * button → 自己的 profile / 账号设置（MobileProfilePage，
+             * activeSection === 'profile'）。
+             * 区别：/u/:userId 是第三方查看的 UserProfilePage，自己的设置页
+             * 走 internal section state 而非 URL（与 mobile BottomTabBar
+             * Profile tab 同 navigation pattern）。
+             * Hover: avatar opacity + name underline。 */}
             <button
               type="button"
-              onClick={() => sessionUser?.id && navigate(`/u/${sessionUser.id}`)}
-              disabled={!sessionUser?.id}
-              className="flex items-center gap-3 px-2 py-2 w-full text-left cursor-pointer disabled:cursor-default group"
-              aria-label="View my profile"
+              onClick={() => setActiveSection('profile')}
+              className="flex items-center gap-3 px-2 py-2 w-full text-left cursor-pointer group"
+              aria-label="My profile and account settings"
             >
               {avatarUrl ? (
                 <img
