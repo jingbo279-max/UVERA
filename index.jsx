@@ -138,15 +138,47 @@ export default function App() {
   return <IndexPage />;
 }
 
+/* 2026-05-08 Leon — 方案 B 全面 activeSection ↔ URL 双向同步。
+ * 之前只 discover/create/library/studio/subscription/u 同步，profile/wallet/
+ * settings/preferences/help/legal/search/create-music 等刷新都回 /discover。
+ *
+ * SECTION_PATHS: 单向真理来源。null 表示该 section 不直接 navigate（如
+ * user-profile 由 /u/:userId 单独处理）。subscription 走自己的 path。 */
+const SECTION_PATHS = {
+  discover:        '/discover',
+  library:         '/library',
+  create:          '/create',
+  'create-story':  '/create-story',
+  'create-music':  '/create-music',
+  studio:          '/studio',
+  subscription:    '/subscription',
+  profile:         '/profile',
+  search:          '/search',
+  wallet:          '/wallet',
+  settings:        '/settings',
+  preferences:     '/preferences',
+  help:            '/help',
+  legal:           '/legal',
+  logout:          '/logout',
+  'user-profile':  null, // 由 /u/:userId 处理，不直接 navigate
+};
+
+/** Reverse lookup: pathname → section（或 null 表示无对应 section） */
+function pathToSection(pathname) {
+  const parts = pathname.split('/').filter(Boolean);
+  const first = parts[0];
+  if (!first) return 'discover';
+  if (first === 'u' && parts[1]) return 'user-profile';
+  // 找 SECTION_PATHS 里 path 第一段匹配的 section
+  const match = Object.entries(SECTION_PATHS).find(([, p]) => p === '/' + first);
+  return match?.[0] || null;
+}
+
 function IndexPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
-  const defaultSection = pathSection === 'u'
-    ? 'user-profile'
-    : ['discover', 'create', 'create-story', 'library', 'studio'].includes(pathSection)
-      ? pathSection
-      : 'discover';
+  const defaultSection = pathToSection(location.pathname) || 'discover';
   /* URL → discover 频道形态解析。
    *   /discover            → device default：mobile immerse / desktop browse
    *   /discover/s/:id      → immerse 定位到指定条目（跨设备一致）
@@ -180,14 +212,15 @@ function IndexPage() {
    * 结果 HeroCard / 任意卡片 CTA 调 navigate('/create') 看起来"点了没反应"。
    * 此处让 pathname 变化时同步 activeSection，一次根治所有 SPA 内部路由。
    * 白名单复用 defaultSection 的验证集；未命中路径（如 '/'）忽略不覆盖。 */
+  /* URL → activeSection 同步（pathname 变化时） */
   useEffect(() => {
     const parts = location.pathname.split('/').filter(Boolean);
-    const next = parts[0];
-    if (['discover', 'create', 'create-story', 'library', 'studio', 'subscription'].includes(next)) {
+    const next = pathToSection(location.pathname);
+    if (next && next !== 'user-profile') {
       setActiveSection(prev => (prev === next ? prev : next));
     }
     /* /u/:userId — UserProfilePage route (Session 3, 2026-05-06) */
-    if (next === 'u' && parts[1]) {
+    if (parts[0] === 'u' && parts[1]) {
       setUserProfileId(parts[1]);
       setActiveSection(prev => (prev === 'user-profile' ? prev : 'user-profile'));
     }
@@ -210,22 +243,20 @@ function IndexPage() {
     }
   }, [location.pathname]);
 
-  /* activeSection ↔ /subscription URL 双向同步（2026-05-03）
-   * 修：Subscription 页强刷时 URL 仍是 /discover/browse，刷新后回 discover。
-   * 仅同步 subscription 一项（Session 3 scope 决策 A）；profile / settings /
-   * wallet 等其他 internal section 仍是 known issue，下次再做系统性方案 B。
+  /* activeSection → URL 同步（方案 B 通用版，2026-05-08）
+   * 替代之前 subscription-only 的双向同步；现在所有 SECTION_PATHS 中的
+   * section 都自动同步 URL。
    *
-   * 双向同步避免散点修每个 setActiveSection('subscription') 调用点。Effect
-   * 内 guard：path === target 时 noop，无循环风险。 */
+   * Guards：
+   * - 'user-profile' 由 /u/:userId 单独处理（targetPath null）
+   * - discover sub-paths /discover/browse, /discover/s/:id 不被覆盖
+   * - URL 已是 target 时 noop，无循环 */
   useEffect(() => {
-    const onSubscription = activeSection === 'subscription';
-    const urlOnSubscription = location.pathname === '/subscription';
-    if (onSubscription && !urlOnSubscription) {
-      navigate('/subscription');
-    } else if (!onSubscription && urlOnSubscription) {
-      const map = { discover: '/discover', library: '/library', create: '/create' };
-      navigate(map[activeSection] || '/discover');
-    }
+    const targetPath = SECTION_PATHS[activeSection];
+    if (!targetPath) return; // user-profile 等不映射的 section
+    if (activeSection === 'discover' && location.pathname.startsWith('/discover')) return;
+    if (location.pathname === targetPath) return;
+    navigate(targetPath);
   }, [activeSection, location.pathname, navigate]);
 
   /* ── Load persistent user interactions eagerly ── */
