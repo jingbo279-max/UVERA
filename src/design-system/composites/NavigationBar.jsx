@@ -344,18 +344,21 @@ export default function Header({
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
               style={{
                 height: '28px',
-                // 2026-05-07 Leon — clip-path 切断 token pill 右圆弧 vs
-                // upgrade pill 左圆弧 → 上下边出现 wedge 空隙，效果反而更糟。
-                // 回到 clean overlap，接受 Discover 静态 dark bg 上少量 peek
-                // 作为权衡（其他页面 hero/card backdrop 上下面无问题）。
-                padding: '0 18px 0 12px',
+                // 2026-05-07 Leon — Discover dark theme peek 真因：两 pill
+                // 圆弧 tessellation 数学上不可能完美。Token pill 顶/底的右
+                // 圆弧 recede 到 x=bbox-14，upgrade pill 顶/底的左圆弧 recede
+                // 到 x=bbox+14；overlap 18 时顶/底间留 10px wedge gap。
+                // Fix: overlap 改 28 (= 2 × radius 14)，顶/底圆弧 apex 恰好
+                // 接触，无 gap。padding-right 同步到 28 防 upgrade pill 覆盖
+                // token content。
+                padding: '0 28px 0 12px',
                 gap: '5px',
                 borderRadius: '9999px',
                 background: 'rgba(255,255,255,0.10)',
                 border: '1px solid rgba(255,255,255,0.20)',
                 backdropFilter: 'blur(10px)',
                 WebkitBackdropFilter: 'blur(10px)',
-                marginRight: '-18px',
+                marginRight: '-28px',
                 zIndex: 1,
                 position: 'relative',
               }}
