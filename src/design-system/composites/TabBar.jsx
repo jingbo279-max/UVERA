@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
@@ -72,6 +73,7 @@ function GlassOverlay({ visible }) {
 }
 
 export default function Sidebar({ sidebar, activeSection, setActiveSection, overDarkBg = false }) {
+  const navigate = useNavigate();
   /* Profile pill — pure hover-driven expand (matches nav pill pattern above).
    * Earlier click-to-expand state caused a layout bug: hover ended → pill
    * width collapsed to 68px via CSS, but content stayed expanded because
@@ -191,30 +193,39 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         <div className="transition-all duration-300 ease-in-out overflow-hidden max-h-0 opacity-0 group-hover:max-h-[520px] group-hover:opacity-100">
           {/* ── User identity block ── */}
           <div className="pt-3 px-3">
-            {/* Avatar + name row */}
-            <div className="flex items-center gap-3 px-2 py-2">
+            {/* Avatar + name row — 2026-05-07 Leon: wrap into clickable
+             * button → /u/{sessionUser.id} (own profile page; UserProfilePage
+             * 由 Session 3 接管). Hover: avatar opacity + name underline,
+             * 与 Spark right pane header 同 convention. */}
+            <button
+              type="button"
+              onClick={() => sessionUser?.id && navigate(`/u/${sessionUser.id}`)}
+              disabled={!sessionUser?.id}
+              className="flex items-center gap-3 px-2 py-2 w-full text-left cursor-pointer disabled:cursor-default group"
+              aria-label="View my profile"
+            >
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={displayName}
-                  className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06]"
+                  className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06] group-hover:opacity-80 transition-opacity"
                   referrerPolicy="no-referrer"
                   onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0 group-hover:opacity-80 transition-opacity">
                   <UserCircle size={22} weight="fill" className="text-white" />
                 </div>
               )}
-              <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] group-hover:underline underline-offset-2">
                   {displayName}
                 </p>
                 <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
                   {displayEmail}
                 </p>
               </div>
-            </div>
+            </button>
 
             {/* Token + Pro Plan — combined pill row (iOS .systemFill bg) */}
             <button
