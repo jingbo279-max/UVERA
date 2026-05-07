@@ -107,35 +107,35 @@ export default function MobileProfilePage({
   };
 
   return (
-    <div className="w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10">
-      
+    <div className="relative w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10">
+
+      {/* Actions row — pinned to viewport top-right; padding 与 right-4 对称 (top-4 right-4 = 16px each) */}
+      <div className="absolute top-4 right-4 z-10 flex items-center gap-1">
+        <button
+          onClick={() => setActiveSection('wallet')}
+          className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+          aria-label="Wallet"
+        >
+          <Wallet size={20} />
+        </button>
+        <button
+          onClick={() => setActiveSection('settings')}
+          className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+          aria-label="Settings"
+        >
+          <GearSix size={20} />
+        </button>
+        <button
+          onClick={handleLogout}
+          className="w-10 h-10 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+          aria-label="Sign Out"
+        >
+          <SignOut size={20} />
+        </button>
+      </div>
+
       {/* ── Header Area ── */}
-      <div className="flex flex-col items-center px-4 pt-4 pb-6 border-b border-background-tertiary relative">
-        
-        {/* Actions row (top right) */}
-        <div className="absolute top-2 right-4 flex items-center gap-1">
-          <button 
-            onClick={() => setActiveSection('wallet')} 
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
-            aria-label="Wallet"
-          >
-            <Wallet size={20} />
-          </button>
-          <button 
-            onClick={() => setActiveSection('settings')} 
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
-            aria-label="Settings"
-          >
-            <GearSix size={20} />
-          </button>
-          <button 
-            onClick={handleLogout}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
-            aria-label="Sign Out"
-          >
-            <SignOut size={20} />
-          </button>
-        </div>
+      <div className="flex flex-col items-center px-4 pt-4 pb-6 border-b border-background-tertiary">
 
         {/* Profile Picture */}
         <button
