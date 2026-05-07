@@ -741,10 +741,12 @@ function IndexPage() {
         <VersionUpdater />
         <InstallAppBanner />
 
-        {/* ── Sidebar (includes overlay backdrop for mobile) ──
-         * Discover immerse 模式下完全隐藏（desktop 沉浸态不需要 nav；mobile 本来
-         * 就被 modal 盖住，但 conditional render 也省 DOM）。 */}
-        {!isImmerseOpen && (
+        {/* ── Sidebar — desktop / tablet only ──
+         * Mobile (< 792px) 用 BottomTabBar 处理导航，Sidebar 完全不渲染
+         * （overlay 模式无 hamburger trigger，永远 collapsed 还会因 Tailwind v4
+         * 对 -translate-x-[calc(100%+12px)] 的解析问题露 4px 在屏幕左边）。
+         * Discover immerse 模式下也隐藏（desktop 沉浸态不需要 nav）。 */}
+        {!isImmerseOpen && !isSmallScreen && (
           <Sidebar
             sidebar={effectiveSidebar}
             activeSection={activeSection}
