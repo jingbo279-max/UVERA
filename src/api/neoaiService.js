@@ -398,9 +398,19 @@ export const generateVolcengineVideo = async (payload) => {
 
   console.log('[generateVolcengineVideo] Submitting task. Image:', imageUrl || '(none)', 'ImageUrls:', imageUrls || '(none)', 'VideoUrls:', videoUrls || '(none)');
 
+  // Attach JWT so the Worker can record user identity in generation_logs.
+  // This isn't a hard auth gate (the Worker still accepts anonymous calls
+  // and logs user_id=NULL), but for any logged-in user we want correct
+  // attribution for cost analysis and the admin "Generation Logs" tab.
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  } catch { /* anonymous fallback OK */ }
+
   const res = await fetch('/api/volcengine/video/submit', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       prompt,
       imageUrl: imageUrl || null,

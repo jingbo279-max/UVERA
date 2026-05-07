@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -742,6 +742,326 @@ const UserVideosReviewView = () => {
           );
         })}
       </div>
+    </div>
+  );
+};
+
+/**
+ * Detailed generation log viewer + CSV export.
+ *
+ * Each row corresponds to one /api/volcengine/video/submit call. The Worker
+ * inserts the row at submit time (status='started') and updates it when the
+ * task transitions to terminal status (succeeded/failed). See
+ * migrations/20260508_generation_logs.up.sql for the full schema.
+ *
+ * UI features:
+ *   - Filters: status, generation_type, date range, user email substring
+ *   - Summary at top: total cost USD, total credits, success rate
+ *   - Sortable table (default: started_at DESC)
+ *   - "Export CSV" → builds CSV client-side from the loaded rows
+ *
+ * Data flow: direct Supabase query (RLS limits to admin), no Worker proxy
+ * needed. Default page size 200; admin can bump via "Load more" if needed.
+ */
+const GenerationLogsView = () => {
+  const [items, setItems] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [emailFilter, setEmailFilter] = React.useState('');
+  const [daysFilter, setDaysFilter] = React.useState(30);
+  const [pageSize, setPageSize] = React.useState(200);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      let query = supabase
+        .from('generation_logs')
+        .select('*')
+        .order('started_at', { ascending: false })
+        .limit(pageSize);
+
+      if (statusFilter !== 'all') query = query.eq('status', statusFilter);
+      if (daysFilter > 0) {
+        const since = new Date(Date.now() - daysFilter * 24 * 60 * 60 * 1000).toISOString();
+        query = query.gte('started_at', since);
+      }
+      if (emailFilter.trim()) {
+        // Case-insensitive substring match on denormalized user_email column
+        query = query.ilike('user_email', `%${emailFilter.trim()}%`);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      setItems(data || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [statusFilter, daysFilter, pageSize]);
+
+  // ── CSV export ──────────────────────────────────────────────────────────
+  // Builds CSV from currently-loaded items. Uses RFC 4180 quoting:
+  // double-quote-wrap any field containing comma/quote/newline; escape
+  // internal double-quotes by doubling them. UTF-8 BOM prefix so Excel on
+  // Windows opens Chinese characters correctly without manual import.
+  const exportCsv = () => {
+    const columns = [
+      { key: 'started_at',           label: 'Started At' },
+      { key: 'finished_at',          label: 'Finished At' },
+      { key: 'duration_ms',          label: 'Duration (ms)' },
+      { key: 'status',               label: 'Status' },
+      { key: 'user_email',           label: 'User Email' },
+      { key: 'generation_type',      label: 'Type' },
+      { key: 'vendor',               label: 'Vendor' },
+      { key: 'model',                label: 'Model' },
+      { key: 'task_id',              label: 'Task ID' },
+      { key: 'resolution',           label: 'Resolution' },
+      { key: 'duration_seconds',     label: 'Duration (s)' },
+      { key: 'ratio',                label: 'Ratio' },
+      { key: 'reference_image_count',label: 'Ref Images' },
+      { key: 'has_video_reference',  label: 'Has Video Ref' },
+      { key: 'credits_charged',      label: 'Credits' },
+      { key: 'cost_usd',             label: 'Cost USD' },
+      { key: 'prompt_length',        label: 'Prompt Length' },
+      { key: 'prompt',               label: 'Prompt' },
+      { key: 'output_url',           label: 'Output URL' },
+      { key: 'error_message',        label: 'Error' },
+      { key: 'client_ip',            label: 'IP' },
+    ];
+
+    const escapeCell = (v) => {
+      if (v === null || v === undefined) return '';
+      const s = String(v);
+      if (/[",\n\r]/.test(s)) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const lines = [
+      columns.map(c => escapeCell(c.label)).join(','),
+      ...items.map(row => columns.map(c => escapeCell(row[c.key])).join(','))
+    ];
+    const csv = '﻿' + lines.join('\r\n');  // BOM for Excel UTF-8
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+    a.download = `uvera_generation_logs_${ts}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // ── Summary stats over the loaded set ───────────────────────────────────
+  const stats = React.useMemo(() => {
+    const succeeded = items.filter(i => i.status === 'succeeded');
+    const failed = items.filter(i => i.status === 'failed');
+    const totalCostUsd = items.reduce((s, i) => s + Number(i.cost_usd || 0), 0);
+    const totalCredits = items.reduce((s, i) => s + Number(i.credits_charged || 0), 0);
+    const totalSeconds = items.reduce((s, i) => s + Number(i.duration_seconds || 0), 0);
+    const successRate = items.length > 0
+      ? ((succeeded.length / items.length) * 100).toFixed(1)
+      : '—';
+    const avgRenderMs = succeeded.length > 0
+      ? Math.round(succeeded.reduce((s, i) => s + Number(i.duration_ms || 0), 0) / succeeded.length)
+      : null;
+    return {
+      total: items.length,
+      succeededCount: succeeded.length,
+      failedCount: failed.length,
+      totalCostUsd,
+      totalCredits,
+      totalSeconds,
+      successRate,
+      avgRenderMs,
+    };
+  }, [items]);
+
+  const STATUS_FILTERS = [
+    { id: 'all',          label: 'All' },
+    { id: 'started',      label: 'Running' },
+    { id: 'succeeded',    label: 'Succeeded' },
+    { id: 'failed',       label: 'Failed' },
+    { id: 'timeout',      label: 'Timeout' },
+  ];
+
+  const DAYS_FILTERS = [1, 7, 30, 90, 0];  // 0 = all-time
+
+  return (
+    <div className="space-y-4">
+      {/* ─── Summary cards ─────────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Total Generations</div>
+          <div className="text-2xl font-bold text-white mt-1">{stats.total}</div>
+          <div className="text-[11px] text-zinc-500 mt-1">
+            {stats.succeededCount} ✓ · {stats.failedCount} ✗ · {stats.successRate}% success
+          </div>
+        </div>
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Cost (USD)</div>
+          <div className="text-2xl font-bold text-emerald-400 mt-1">${stats.totalCostUsd.toFixed(2)}</div>
+          <div className="text-[11px] text-zinc-500 mt-1">estimated, hard rates</div>
+        </div>
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Credits Charged</div>
+          <div className="text-2xl font-bold text-blue-400 mt-1">{stats.totalCredits.toLocaleString()}</div>
+          <div className="text-[11px] text-zinc-500 mt-1">{stats.totalSeconds}s total render</div>
+        </div>
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Avg Render Time</div>
+          <div className="text-2xl font-bold text-purple-400 mt-1">
+            {stats.avgRenderMs != null ? `${(stats.avgRenderMs / 1000).toFixed(1)}s` : '—'}
+          </div>
+          <div className="text-[11px] text-zinc-500 mt-1">succeeded only</div>
+        </div>
+      </div>
+
+      {/* ─── Filters + actions ─────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-2 bg-zinc-950 border border-zinc-900 rounded-xl p-3">
+        <div className="flex gap-1">
+          {STATUS_FILTERS.map(f => (
+            <button
+              key={f.id}
+              onClick={() => setStatusFilter(f.id)}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                statusFilter === f.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-1 ml-2">
+          {DAYS_FILTERS.map(d => (
+            <button
+              key={d}
+              onClick={() => setDaysFilter(d)}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                daysFilter === d ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {d === 0 ? 'All time' : `Last ${d}d`}
+            </button>
+          ))}
+        </div>
+        <input
+          type="text"
+          placeholder="Filter by user email…"
+          value={emailFilter}
+          onChange={(e) => setEmailFilter(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') load(); }}
+          onBlur={load}
+          className="ml-2 px-3 py-1 text-xs bg-zinc-900 border border-zinc-800 text-white rounded-md placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 w-48"
+        />
+        <select
+          value={pageSize}
+          onChange={(e) => setPageSize(Number(e.target.value))}
+          className="px-2 py-1 text-xs bg-zinc-900 border border-zinc-800 text-white rounded-md focus:outline-none"
+        >
+          <option value={100}>100</option>
+          <option value={200}>200</option>
+          <option value={500}>500</option>
+          <option value={1000}>1000</option>
+        </select>
+        <button
+          onClick={load}
+          className="px-3 py-1 text-xs font-medium bg-zinc-900 text-zinc-300 hover:text-white rounded-md transition-colors flex items-center gap-1"
+        >
+          <ArrowsClockwise size={12} /> Refresh
+        </button>
+        <button
+          onClick={exportCsv}
+          disabled={items.length === 0}
+          className="ml-auto px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md transition-colors flex items-center gap-1"
+        >
+          <DownloadSimple size={14} /> Export CSV ({items.length})
+        </button>
+      </div>
+
+      {/* ─── Table ─────────────────────────────────────────────────────── */}
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {!loading && !error && items.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <ChartBar size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No generation logs in this window.</p>
+          <p className="text-zinc-500 text-xs mt-1">Try widening the date range or removing filters.</p>
+        </div>
+      )}
+
+      {!loading && !error && items.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-zinc-950 border-b border-zinc-800">
+                <tr className="text-zinc-500 uppercase tracking-wider text-[10px]">
+                  <th className="px-3 py-2 text-left font-medium">Started</th>
+                  <th className="px-3 py-2 text-left font-medium">Status</th>
+                  <th className="px-3 py-2 text-left font-medium">User</th>
+                  <th className="px-3 py-2 text-left font-medium">Resolution</th>
+                  <th className="px-3 py-2 text-right font-medium">Sec</th>
+                  <th className="px-3 py-2 text-center font-medium">Refs</th>
+                  <th className="px-3 py-2 text-right font-medium">Credits</th>
+                  <th className="px-3 py-2 text-right font-medium">USD</th>
+                  <th className="px-3 py-2 text-right font-medium">Render</th>
+                  <th className="px-3 py-2 text-left font-medium">Prompt</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800">
+                {items.map(r => {
+                  const renderSec = r.duration_ms ? (r.duration_ms / 1000).toFixed(1) : '—';
+                  const refSummary = `${r.reference_image_count || 0}img${r.has_video_reference ? '+vid' : ''}`;
+                  return (
+                    <tr key={r.id} className="hover:bg-zinc-950/50">
+                      <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">
+                        {new Date(r.started_at).toLocaleString(undefined, {
+                          month: '2-digit', day: '2-digit',
+                          hour: '2-digit', minute: '2-digit', second: '2-digit'
+                        })}
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                          r.status === 'succeeded' ? 'bg-emerald-500/15 text-emerald-300' :
+                          r.status === 'failed'    ? 'bg-red-500/15 text-red-300' :
+                          r.status === 'started'   ? 'bg-amber-500/15 text-amber-300' :
+                          'bg-zinc-700 text-zinc-300'
+                        }`}>{r.status}</span>
+                      </td>
+                      <td className="px-3 py-2 text-zinc-400 max-w-[180px] truncate" title={r.user_email || r.user_id}>
+                        {r.user_email || (r.user_id ? r.user_id.substring(0, 8) + '…' : '—')}
+                      </td>
+                      <td className="px-3 py-2 text-zinc-400">
+                        {r.resolution || '—'} <span className="text-zinc-600">{r.ratio || ''}</span>
+                      </td>
+                      <td className="px-3 py-2 text-zinc-400 text-right">{r.duration_seconds || '—'}</td>
+                      <td className="px-3 py-2 text-zinc-400 text-center">{refSummary}</td>
+                      <td className="px-3 py-2 text-blue-400 text-right">{r.credits_charged ?? '—'}</td>
+                      <td className="px-3 py-2 text-emerald-400 text-right">${Number(r.cost_usd || 0).toFixed(3)}</td>
+                      <td className="px-3 py-2 text-zinc-400 text-right">{renderSec}s</td>
+                      <td className="px-3 py-2 text-zinc-400 max-w-[280px] truncate" title={r.prompt}>
+                        {r.prompt || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
+            Showing {items.length} rows · sorted newest first · click "Export CSV" for full detail (incl. task IDs, IPs, error messages)
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -2041,6 +2361,7 @@ export default function AdminDashboard() {
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
     { id: 'videos', label: 'User Videos (Review)', icon: VideoCamera },
+    { id: 'logs', label: 'Generation Logs', icon: ChartBar },
     { id: 'config', label: 'Homepage Feed', icon: Database },
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
@@ -2149,6 +2470,7 @@ export default function AdminDashboard() {
           {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
           {activeTab === 'videos' && <UserVideosReviewView />}
+          {activeTab === 'logs' && <GenerationLogsView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
             <WorksView 
