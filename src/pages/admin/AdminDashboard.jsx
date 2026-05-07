@@ -234,7 +234,7 @@ const OrdersView = ({ orders, setOrders }) => {
               <td className="px-6 py-4 font-mono text-zinc-400">{order.orderNo}</td>
               <td className="px-6 py-4">{order.userId}</td>
               <td className="px-6 py-4 text-white">{order.subject}</td>
-              <td className="px-6 py-4 text-emerald-400">¥{order.amount.toFixed(2)}</td>
+              <td className="px-6 py-4 text-emerald-400">${Number(order.amount || 0).toFixed(2)}</td>
               <td className="px-6 py-4">
                 {order.status === 1 
                   ? <span className="text-emerald-400 text-xs px-2 py-1 bg-emerald-400/10 rounded">Paid</span>
@@ -1540,13 +1540,44 @@ export default function AdminDashboard() {
         </header>
 
         <div className="flex-1 overflow-y-auto p-8 relative">
-          {/* Top Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <StatCard title="Total Users" value={users.length} icon={Users} color="blue" />
-            <StatCard title="Total Revenue" value={`¥${orders.reduce((acc, curr) => acc + curr.amount, 0).toFixed(2)}`} icon={CreditCard} color="emerald" />
-            <StatCard title="Total Assets" value={works.length} icon={Database} color="purple" />
-            <StatCard title="Feed Items" value={items.length} icon={PlayCircle} color="orange" />
-          </div>
+          {/* Top Stats — real metrics derived from orders + users tables.
+              Stripe webhook (public/_worker.js) inserts a row into `orders`
+              on every successful invoice.payment_succeeded, so all
+              currency-denominated stats reflect actual paid revenue. */}
+          {(() => {
+            const now = Date.now();
+            const D30 = 30 * 24 * 60 * 60 * 1000;
+            const D35 = 35 * 24 * 60 * 60 * 1000;
+
+            const successfulOrders = orders.filter(o => Number(o.status) === 1 || o.status == null);
+            const totalRevenue = successfulOrders.reduce((sum, o) => sum + Number(o.amount || 0), 0);
+
+            const recentOrders = successfulOrders.filter(o => {
+              const t = o.createdAt ? new Date(o.createdAt).getTime() : 0;
+              return now - t <= D30;
+            });
+            const mrr = recentOrders.reduce((sum, o) => sum + Number(o.amount || 0), 0);
+
+            // Active subscribers = distinct userIds with a successful order in
+            // the last ~35 days (one billing cycle + buffer for late renewals).
+            const activeSubscribers = new Set(
+              successfulOrders
+                .filter(o => o.createdAt && now - new Date(o.createdAt).getTime() <= D35)
+                .map(o => o.userId)
+                .filter(Boolean)
+            ).size;
+
+            return (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+                <StatCard title="Total Users"        value={users.length}                    icon={Users}      color="blue"    />
+                <StatCard title="Active Subscribers" value={activeSubscribers}                icon={Users}      color="blue"    />
+                <StatCard title="MRR (last 30d)"     value={`$${mrr.toFixed(2)}`}             icon={CreditCard} color="emerald" />
+                <StatCard title="Total Revenue"      value={`$${totalRevenue.toFixed(2)}`}    icon={CreditCard} color="emerald" />
+                <StatCard title="Total Assets"       value={works.length}                    icon={Database}   color="purple"  />
+                <StatCard title="Feed Items"         value={items.length}                    icon={PlayCircle} color="orange"  />
+              </div>
+            );
+          })()}
 
           {/* Conditional Views */}
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} />}
