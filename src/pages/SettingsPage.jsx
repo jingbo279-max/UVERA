@@ -458,85 +458,91 @@ function HelpView() {
   }, []);
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-3xl">
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
       <div>
         <h3 className="text-lg font-medium text-label mb-1">Help Center</h3>
         <p className="text-sm text-label-secondary">Find answers and get support from our team.</p>
       </div>
 
-      {/* ── What's New (top of page, 2026-05-07) ── */}
-      <section className="space-y-4">
-        <div>
-          <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">What's New</h4>
-          <p className="text-xs text-label-secondary">Recent updates and improvements to UVERA.</p>
-        </div>
+      {/* ── 2-col layout (md+): What's New 2/3 left · Help cards + CTA 1/3 right
+       *    Mobile: single column stack — What's New first, then cards, then CTA. */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-        {releasesError && (
-          <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
-            Couldn't load release notes: {releasesError}
+        {/* ── What's New (left, col-span-2 on md+) ── */}
+        <section className="md:col-span-2 space-y-4">
+          <div>
+            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">What's New</h4>
+            <p className="text-xs text-label-secondary">Recent updates and improvements to UVERA.</p>
           </div>
-        )}
 
-        {!releases && !releasesError && (
-          <div className="text-sm text-label-tertiary">Loading…</div>
-        )}
-
-        {releases && releases.length === 0 && (
-          <div className="text-sm text-label-tertiary">No release notes yet.</div>
-        )}
-
-        {releases && releases.map((rel, idx) => (
-          <article
-            key={rel.version}
-            className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
-          >
-            <div className="flex items-baseline gap-3 mb-1.5">
-              <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
-              <span className="text-[11px] text-label-quaternary">{rel.date}</span>
-              {idx === 0 && (
-                <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
-                  Latest
-                </span>
-              )}
+          {releasesError && (
+            <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
+              Couldn't load release notes: {releasesError}
             </div>
-            <h5 className="text-base font-medium text-label mb-3">{rel.title}</h5>
-            {rel.highlights && rel.highlights.length > 0 && (
-              <ul className="space-y-1.5">
-                {rel.highlights.map((h, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
-                    <span className="text-accent flex-shrink-0">·</span>
-                    <span>{h}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </article>
-        ))}
-      </section>
+          )}
 
-      {/* ── Help cards ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {[
-          { title: "Getting Started Guide", desc: "Learn the basics of creating content with Neodomain AI tools." },
-          { title: "Billing & Subscriptions", desc: "Answers to common questions about plans and tokens." },
-          { title: "Voice Cloning FAQ", desc: "Best practices for using the advanced voice and lip sync tools." },
-          { title: "Report an Issue", desc: "Encountered a bug? Let our engineering team know." }
-        ].map((item, idx) => (
-          <div key={idx} className="p-5 rounded-2xl border border-background-tertiary bg-background-secondary hover:border-label-quaternary transition-colors cursor-pointer group">
-            <h4 className="text-sm font-medium text-label mb-1 group-hover:text-accent transition-colors">{item.title}</h4>
-            <p className="text-xs text-label-secondary">{item.desc}</p>
+          {!releases && !releasesError && (
+            <div className="text-sm text-label-tertiary">Loading…</div>
+          )}
+
+          {releases && releases.length === 0 && (
+            <div className="text-sm text-label-tertiary">No release notes yet.</div>
+          )}
+
+          {releases && releases.map((rel, idx) => (
+            <article
+              key={rel.version}
+              className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
+            >
+              <div className="flex items-baseline gap-3 mb-1.5">
+                <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
+                <span className="text-[11px] text-label-quaternary">{rel.date}</span>
+                {idx === 0 && (
+                  <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
+                    Latest
+                  </span>
+                )}
+              </div>
+              <h5 className="text-base font-medium text-label mb-3">{rel.title}</h5>
+              {rel.highlights && rel.highlights.length > 0 && (
+                <ul className="space-y-1.5">
+                  {rel.highlights.map((h, i) => (
+                    <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
+                      <span className="text-accent flex-shrink-0">·</span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
+        </section>
+
+        {/* ── Right rail (1/3 on md+): help cards stacked + Contact CTA ── */}
+        <aside className="space-y-3">
+          {[
+            { title: "Getting Started Guide", desc: "Learn the basics of creating content with Neodomain AI tools." },
+            { title: "Billing & Subscriptions", desc: "Answers to common questions about plans and tokens." },
+            { title: "Voice Cloning FAQ", desc: "Best practices for using the advanced voice and lip sync tools." },
+            { title: "Report an Issue", desc: "Encountered a bug? Let our engineering team know." }
+          ].map((item, idx) => (
+            <div key={idx} className="p-4 rounded-2xl border border-background-tertiary bg-background-secondary hover:border-label-quaternary transition-colors cursor-pointer group">
+              <h4 className="text-sm font-medium text-label mb-1 group-hover:text-accent transition-colors">{item.title}</h4>
+              <p className="text-xs text-label-secondary leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+
+          <div className="rounded-2xl bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 p-5 flex flex-col gap-3">
+            <div>
+              <h4 className="text-sm font-medium text-indigo-900 dark:text-indigo-400 mb-1">Still need help?</h4>
+              <p className="text-xs text-indigo-700/80 dark:text-indigo-400/80 leading-relaxed">Our support team is available 24/7 to assist you.</p>
+            </div>
+            <button className="self-start whitespace-nowrap px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-medium transition-colors cursor-pointer">
+              Contact Support
+            </button>
           </div>
-        ))}
-      </div>
+        </aside>
 
-      <div className="rounded-2xl bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div>
-          <h4 className="text-base font-medium text-indigo-900 dark:text-indigo-400 mb-1">Still need help?</h4>
-          <p className="text-sm text-indigo-700/80 dark:text-indigo-400/80">Our support team is available 24/7 to assist you.</p>
-        </div>
-        <button className="whitespace-nowrap px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">
-          Contact Support
-        </button>
       </div>
     </div>
   );
