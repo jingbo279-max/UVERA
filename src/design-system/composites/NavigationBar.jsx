@@ -338,7 +338,7 @@ export default function Header({
          * (bg white@10 + 1px white@20 + blur 10)。颜色保持 glass 系（per
          * Leon: 颜色不发生变化）。 */}
         {UPGRADE_LABEL[tier] ? (
-          <div className="flex items-center" style={{ height: '32px' }}>
+          <div className="flex items-center">
             <button
               onClick={() => setActiveSection?.('wallet')}
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
@@ -368,16 +368,57 @@ export default function Header({
                 {credits.toLocaleString()}
               </span>
             </button>
+            {/* Upgrade Plan — Figma node 139:10057 (Apple HIG Segmented Control
+             * Selected). Multi-layer mix-blend bg + 0.5px border + drop shadow.
+             * upgrade-glow rainbow underglow 保留。 */}
             <button
               ref={ctaRef}
               onClick={() => setActiveSection?.('subscription')}
-              className={`flex items-center cursor-pointer ${glassBtn} rounded-full transition-all duration-300 upgrade-glow`}
-              style={{ height: '32px', padding: '0 14px', gap: '6px', border: 'none', position: 'relative', zIndex: 2 }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = ''; }}
+              className="upgrade-glow flex items-center cursor-pointer transition-all duration-300"
+              style={{
+                position: 'relative',
+                isolation: 'isolate',
+                height: '36px',
+                padding: '0 8px',
+                gap: '3px',
+                borderRadius: '9999px',
+                border: '0.5px solid rgba(255,255,255,0.40)',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.10)',
+                zIndex: 2,
+              }}
             >
-              <RocketLaunch size={16} weight="fill" style={{ color: ctaColor }} />
-              <span style={{ fontSize: '13px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>
+              {/* Mix-blend bg layers — 内 wrapper overflow:hidden 让 layers
+               * clip 到 pill 形状；button 保持 overflow:visible 让 upgrade-glow
+               * ::before rainbow 能延伸到下方。 */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: 'inherit',
+                  overflow: 'hidden',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+              >
+                <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.06)', mixBlendMode: 'lighten' }} />
+                <div style={{ position: 'absolute', inset: 0, background: 'rgba(94,94,94,0.18)', mixBlendMode: 'color-dodge' }} />
+              </div>
+              <RocketLaunch
+                size={16}
+                weight="fill"
+                style={{ color: 'rgba(255,255,255,0.96)', position: 'relative', zIndex: 1 }}
+              />
+              <span style={{
+                fontSize: '15px',
+                fontWeight: 590,
+                lineHeight: '20px',
+                color: 'rgba(255,255,255,0.96)',
+                whiteSpace: 'nowrap',
+                letterSpacing: '0.02em',
+                position: 'relative',
+                zIndex: 1,
+              }}>
                 {UPGRADE_LABEL[tier]}
               </span>
             </button>
