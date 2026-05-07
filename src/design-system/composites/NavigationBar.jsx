@@ -14,7 +14,7 @@ const LANGUAGES = [
   { value: 'zh-TW', label: '繁體中文' },
 ];
 
-const UPGRADE_LABEL = { free: 'UPGRADE Plan', starter: 'Go Creator', creator: 'Go Studio', studio: 'Go Business' };
+const UPGRADE_LABEL = { free: 'Upgrade Plan', starter: 'Go Creator', creator: 'Go Studio', studio: 'Go Business' };
 
 export default function Header({
   sidebar, isSmallScreen, isMuted, setIsMuted, darkMode, setDarkMode,
