@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* 2026-05-08 — Tailwind v4 class-based dark mode strategy.
+ * 默认 Tailwind v4 的 dark: 工具类走 @media (prefers-color-scheme: dark)，
+ * 与项目 .dark class（IndexPage useEffect 添加）不同步。声明 @custom-variant
+ * 让 dark: 工具类跟随 .dark class，与 CSS 变量 (.dark { --color-... }) 行为
+ * 一致 — 用户选 'Dark Mode' / 'Light Mode' / 'System Default' 都生效。 */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ═══════════════════════════════════════════════════════════════════════════
    iOS 16.x Safari fallback — Tailwind v4 base tokens
    ───────────────────────────────────────────────────────────────────────────
