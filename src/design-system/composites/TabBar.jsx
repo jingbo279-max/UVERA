@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Palette, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
+import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Question, SignOut, CaretRight, FileText, Sparkle as SparkleToken } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 
@@ -23,11 +23,13 @@ const navItems = [
   { id: 'create',  icon: PlusCircle,  label: 'Create',  activeText: 'text-label'  },
 ];
 
-/* Profile Popover menu — Sign Out is rendered separately as a pill at bottom-right */
+/* Profile Popover menu — Sign Out is rendered separately as a pill at bottom-right
+ * 2026-05-07 Leon — 移除 'Preferences' 项。计划：Preferences 内容由 Session 3
+ * 并入 Account Settings 页面右栏（Account Settings 内容改 2 列布局）。
+ * 这里去掉避免菜单项过多导致 expanded pill 过高。 */
 const userMenuItems = [
   { Icon: Wallet,     label: 'Wallet & Credits', id: 'wallet'      },
   { Icon: GearSix,    label: 'Account Settings', id: 'settings'    },
-  { Icon: Palette,    label: 'Preferences',      id: 'preferences' },
   { type: 'divider' },
   { Icon: Question,   label: 'Help',             id: 'help'        },
   { Icon: FileText,   label: 'Terms & Legal',    id: 'legal'       },
