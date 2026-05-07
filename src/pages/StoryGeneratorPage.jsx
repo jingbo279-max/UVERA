@@ -7,6 +7,7 @@ import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNo
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
+import * as tus from 'tus-js-client';
 
 import { STYLES } from '../data/styles';
 
@@ -27,10 +28,13 @@ const COPYRIGHT_TEXT_VERSION = 'v1-2026-05-07';
 const COPYRIGHT_TEXT =
   "I confirm that I own the copyright to this video, or have full authorization from the rights holder to upload and distribute it on uvera.ai. I understand that any upload that infringes third-party rights will be removed without notice and may result in legal action — including civil and criminal liability under applicable copyright law in the user's jurisdiction. uvera.ai will preserve and disclose upload metadata (including IP address and account information) in response to lawful takedown notices and subpoenas.";
 
-// Hard cap mirrors the Cloudflare Stream `maxDurationSeconds` we set in the
-// Worker (see /api/user-videos/init-upload). Longer videos would also exceed
-// our legal-review SLA budget per submission.
-const UPLOAD_MAX_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+// Hard cap on user-uploaded videos. Server enforces the same limit
+// (see /api/user-videos/init-upload). 500 MB is a deliberate sweet spot:
+// large enough for a ~10-minute 1080p clip, small enough to stay
+// reviewable within the 48h SLA without burning admin bandwidth on
+// 30-minute uploads. Cloudflare Stream tus protocol supports up to 30 GB,
+// so this is purely a product / SLA decision, not a technical limit.
+const UPLOAD_MAX_BYTES = 500 * 1024 * 1024; // 500 MB
 
 const getCaretCoordinates = (element, position) => {
   const div = document.createElement('div');
@@ -1278,8 +1282,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
     if (uploadFile.size > UPLOAD_MAX_BYTES) {
       const sizeMB = (uploadFile.size / 1024 / 1024).toFixed(0);
-      const maxGB = (UPLOAD_MAX_BYTES / 1024 / 1024 / 1024).toFixed(0);
-      setUploadResult({ ok: false, message: `File too large (${sizeMB} MB). Max ${maxGB} GB.` });
+      const maxMB = (UPLOAD_MAX_BYTES / 1024 / 1024).toFixed(0);
+      setUploadResult({ ok: false, message: `File too large (${sizeMB} MB). Max ${maxMB} MB.` });
       return;
     }
     if (!uploadFile.type.startsWith('video/')) {
@@ -1307,6 +1311,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           description: uploadDescription.trim() || null,
           copyrightAcknowledged: true,
           copyrightTextVersion: COPYRIGHT_TEXT_VERSION,
+          // Required for tus protocol — Worker passes through to Stream
+          // as Upload-Length header. Server enforces same 500 MB cap.
+          fileSize: uploadFile.size,
         })
       });
       const initData = await initResp.json();
@@ -1315,26 +1322,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
       const { uploadURL, recordId } = initData;
 
-      // Step 2: PUT file to Stream via XMLHttpRequest so we get progress events.
-      // (fetch() lacks upload progress in browsers — XHR is the only way today.)
+      // Step 2: tus resumable upload to the one-time URL Stream returned.
+      //
+      // Why tus instead of basic POST:
+      //   - CF Stream's basic upload caps at 200 MB; we need 500 MB.
+      //   - tus is resumable across network drops — for big files on flaky
+      //     connections this is the difference between "works" and "user
+      //     gives up after 2 retries".
+      //   - Standard chunk size 50 MB; for 500 MB max file = 10 chunks,
+      //     each retried independently if needed.
+      //
+      // The endpoint returned by Worker IS already authorized (it's a
+      // one-time URL minted on our CF account), so the browser sends no
+      // auth headers — that's by design.
       await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', uploadURL);
-        xhr.upload.addEventListener('progress', (e) => {
-          if (e.lengthComputable) {
-            setUploadProgress(Math.round((e.loaded / e.total) * 100));
-          }
+        const upload = new tus.Upload(uploadFile, {
+          endpoint: uploadURL,
+          uploadUrl: uploadURL,        // pre-created URL — skip the create step
+          chunkSize: 50 * 1024 * 1024, // 50 MB chunks
+          retryDelays: [0, 1000, 3000, 5000, 10000],
+          metadata: {
+            filename: uploadFile.name,
+            filetype: uploadFile.type,
+          },
+          onError: (err) => {
+            reject(new Error(`Stream upload failed: ${err?.message || err}`));
+          },
+          onProgress: (bytesUploaded, bytesTotal) => {
+            setUploadProgress(Math.round((bytesUploaded / bytesTotal) * 100));
+          },
+          onSuccess: () => {
+            resolve();
+          },
         });
-        xhr.addEventListener('load', () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error(`Stream upload failed: HTTP ${xhr.status} ${xhr.responseText.substring(0, 200)}`));
-        });
-        xhr.addEventListener('error', () => reject(new Error('Stream upload network error')));
-        xhr.addEventListener('abort', () => reject(new Error('Stream upload aborted')));
-
-        const formData = new FormData();
-        formData.append('file', uploadFile);
-        xhr.send(formData);
+        upload.start();
       });
 
       // Step 3: finalize — flip status to pending_review
@@ -2654,7 +2675,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     ) : (
                       <>
                         <span className="text-sm font-medium text-label">Click to select a video</span>
-                        <span className="text-xs text-label-tertiary mt-1">MP4, WebM, MOV — up to 2 GB</span>
+                        <span className="text-xs text-label-tertiary mt-1">MP4, WebM, MOV — up to 500 MB</span>
                       </>
                     )}
                     <input

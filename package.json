@@ -28,7 +28,8 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.14.1"
+    "react-router-dom": "^7.14.1",
+    "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.32.3",
