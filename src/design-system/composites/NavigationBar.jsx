@@ -344,9 +344,15 @@ export default function Header({
               className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
               style={{
                 height: '28px',
-                // 2026-05-08 Leon — sharp mask（step function，0/100 cut）
-                // 在 overlap 边界完全切断 token pill。28px 内的 token pill
-                // 完全不渲染（alpha 0），不依赖 upgrade pill 不透明度遮盖。
+                // 2026-05-08 Leon — overlap 区域按 upgrade pill 圆角形状蒙版
+                // 切（不是粗暴矩形）。dual-layer mask：
+                //   layer 1: 左 (100%-28px) solid white 全可见
+                //   layer 2: 右 28px SVG 蒙版 — 白底 + 黑圆角矩形（rx=16
+                //     模拟 upgrade pill h=32 radius=16，y=-2 to 30 vertically
+                //     centered relative to token h=28）
+                // 结果：token 在 upgrade pill 圆角覆盖范围内 invisible，
+                //       upgrade pill recede 留出的顶/底 wedge 区域 token
+                //       自然可见（其圆角与 upgrade pill 圆角对接，gap = 0）。
                 padding: '0 28px 0 12px',
                 gap: '5px',
                 borderRadius: '9999px',
@@ -354,8 +360,15 @@ export default function Header({
                 border: '1px solid rgba(255,255,255,0.20)',
                 backdropFilter: 'blur(10px)',
                 WebkitBackdropFilter: 'blur(10px)',
-                maskImage: 'linear-gradient(to right, black calc(100% - 28px), transparent calc(100% - 28px))',
-                WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 28px), transparent calc(100% - 28px))',
+                maskImage: "linear-gradient(white,white), url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' preserveAspectRatio='none'><rect width='28' height='28' fill='white'/><rect x='0' y='-2' width='28' height='32' rx='16' fill='black'/></svg>\")",
+                WebkitMaskImage: "linear-gradient(white,white), url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' preserveAspectRatio='none'><rect width='28' height='28' fill='white'/><rect x='0' y='-2' width='28' height='32' rx='16' fill='black'/></svg>\")",
+                maskSize: 'calc(100% - 28px) 100%, 28px 100%',
+                WebkitMaskSize: 'calc(100% - 28px) 100%, 28px 100%',
+                maskPosition: 'left center, right center',
+                WebkitMaskPosition: 'left center, right center',
+                maskRepeat: 'no-repeat, no-repeat',
+                WebkitMaskRepeat: 'no-repeat, no-repeat',
+                maskMode: 'luminance',
                 marginRight: '-28px',
                 zIndex: 1,
                 position: 'relative',
