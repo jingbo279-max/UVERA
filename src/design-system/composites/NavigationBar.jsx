@@ -324,63 +324,71 @@ export default function Header({
         className="justify-self-end flex items-center"
         style={{ pointerEvents: 'auto', alignSelf: 'center', position: 'relative', zIndex: 20, gridColumn: '3', gap: '8px' }}
       >
-        {/* Token + Upgrade segmented pill (2026-05-07 Leon) — moved from
-         * Profile pill to header; tier-aware: Free/中级 tier 显 [Token | UPGRADE]
-         * 段化，顶级 tier (UPGRADE_LABEL 为 null) 显 [Token | PRO] 单段 + 小 badge。
-         * 颜色保持现有 glass 系（无 gold accent，per Leon 反馈）。 */}
-        <div
-          className={`${glassBtn} flex items-stretch rounded-full overflow-hidden`}
-          style={{ height: '32px' }}
-        >
-          {/* Token segment — clickable → token-detail section */}
-          <button
-            onClick={() => setActiveSection?.('token-detail')}
-            className="flex items-center gap-1.5 cursor-pointer transition-colors"
-            style={{ padding: '0 12px', border: 'none', background: 'transparent' }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            <SparkleToken size={14} weight="fill" style={{ color: ctaColor }} />
-            <span style={{ fontSize: '13px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              {credits.toLocaleString()}
-            </span>
-          </button>
-
-          {UPGRADE_LABEL[tier] ? (
-            /* Upgrade segment with vertical divider */
+        {/* Token pill (smaller, secondary CTA spec) + Upgrade pill (primary,
+         * unchanged), 错位重叠 — token pill 右段被 Upgrade pill 压盖。
+         * Spec: 镜像 Spark end-of-play "Branch of the story" 的次级样式
+         * (bg white@10 + 1px white@20 + blur 10)。颜色保持 glass 系（per
+         * Leon: 颜色不发生变化）。 */}
+        {UPGRADE_LABEL[tier] ? (
+          <div className="flex items-center" style={{ height: '32px' }}>
+            <button
+              onClick={() => setActiveSection?.('token-detail')}
+              className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
+              style={{
+                height: '28px',
+                padding: '0 22px 0 12px',  // extra right padding for overlap clearance
+                gap: '5px',
+                borderRadius: '9999px',
+                background: 'rgba(255,255,255,0.10)',
+                border: '1px solid rgba(255,255,255,0.20)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                marginRight: '-14px',  // overlap into upgrade pill from left
+                zIndex: 1,
+                position: 'relative',
+              }}
+            >
+              <SparkleToken size={12} weight="fill" style={{ color: ctaColor }} />
+              <span style={{ fontSize: '12px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                {credits.toLocaleString()}
+              </span>
+            </button>
             <button
               ref={ctaRef}
               onClick={() => setActiveSection?.('subscription')}
-              className="flex items-center gap-1.5 cursor-pointer transition-colors upgrade-glow"
-              style={{
-                padding: '0 12px',
-                background: 'transparent',
-                borderTop: 'none', borderBottom: 'none', borderRight: 'none',
-                borderLeft: '1px solid rgba(255,255,255,0.10)',
-              }}
+              className={`flex items-center cursor-pointer ${glassBtn} rounded-full transition-all duration-300 upgrade-glow`}
+              style={{ height: '32px', padding: '0 14px', gap: '6px', border: 'none', position: 'relative', zIndex: 2 }}
               onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = ''; }}
             >
-              <RocketLaunch size={14} weight="fill" style={{ color: ctaColor }} />
+              <RocketLaunch size={16} weight="fill" style={{ color: ctaColor }} />
               <span style={{ fontSize: '13px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>
                 {UPGRADE_LABEL[tier]}
               </span>
             </button>
-          ) : (
-            /* Top-tier badge — non-interactive PRO indicator (no upsell) */
-            <div
-              className="flex items-center"
-              style={{
-                padding: '0 12px',
-                borderLeft: '1px solid rgba(255,255,255,0.10)',
-              }}
-            >
-              <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: ctaColor }}>
-                PRO
-              </span>
-            </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          /* Top tier — only token pill, no upsell to overlap with */
+          <button
+            onClick={() => setActiveSection?.('token-detail')}
+            className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
+            style={{
+              height: '28px',
+              padding: '0 12px',
+              gap: '5px',
+              borderRadius: '9999px',
+              background: 'rgba(255,255,255,0.10)',
+              border: '1px solid rgba(255,255,255,0.20)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+            }}
+          >
+            <SparkleToken size={12} weight="fill" style={{ color: ctaColor }} />
+            <span style={{ fontSize: '12px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+              {credits.toLocaleString()}
+            </span>
+          </button>
+        )}
 
         {/* Language */}
         <div className="lang-menu-area" style={{ position: 'relative' }}>
