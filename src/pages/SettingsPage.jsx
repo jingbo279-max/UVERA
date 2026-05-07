@@ -532,14 +532,15 @@ function HelpView() {
             </div>
           ))}
 
-          <div className="rounded-2xl bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 p-5 flex flex-col gap-3">
-            <div>
-              <h4 className="text-sm font-medium text-indigo-900 dark:text-indigo-400 mb-1">Still need help?</h4>
-              <p className="text-xs text-indigo-700/80 dark:text-indigo-400/80 leading-relaxed">Our support team is available 24/7 to assist you.</p>
+          <div className="rounded-2xl bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-500/20 p-5">
+            {/* Top row: title (left) + Contact CTA (right) */}
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <h4 className="text-sm font-medium text-indigo-900 dark:text-indigo-400">Still need help?</h4>
+              <button className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-medium transition-colors cursor-pointer">
+                Contact Support
+              </button>
             </div>
-            <button className="self-start whitespace-nowrap px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-medium transition-colors cursor-pointer">
-              Contact Support
-            </button>
+            <p className="text-xs text-indigo-700/80 dark:text-indigo-400/80 leading-relaxed">Our support team is available 24/7 to assist you.</p>
           </div>
         </aside>
 
