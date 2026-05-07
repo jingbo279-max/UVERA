@@ -189,14 +189,18 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
        * 2026-05-08 Leon — PILL 基类已统一 left-4 (16px) 让 60-wide pill 中线
        * 在 X=46，profile 不再需要 inline left: 16 override。 */}
       <div
-        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px]`}
+        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[244px]`}
         style={{ transform: `translateX(${slideX})` }}
       >
 
-        {/* Expandable user info + menu — opens/closes with pill hover */}
+        {/* Expandable user info + menu — opens/closes with pill hover.
+         * 2026-05-08 Leon — wrapper px-3 → px-2 满足 R-007 concentric:
+         *   pill rounded 30 = inner button rounded-full (22 @ h-11) + 8 gap
+         *   px-2 = 8 gap ✓
+         * 同步 avatar / menu icon center 从 X=51 → X=46（与 collapsed 中线一致）。 */}
         <div className="transition-all duration-300 ease-in-out overflow-hidden max-h-0 opacity-0 group-hover:max-h-[520px] group-hover:opacity-100">
           {/* ── User identity block ── */}
-          <div className="pt-3 px-3">
+          <div className="pt-3 px-2">
             {/* Avatar + name row — 2026-05-07 Leon: wrap into clickable
              * button → 自己的 profile / 账号设置（MobileProfilePage，
              * activeSection === 'profile'）。
@@ -232,10 +236,10 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                 )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px] group-hover:underline underline-offset-2">
+                <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[160px] group-hover:underline underline-offset-2">
                   {displayName}
                 </p>
-                <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
+                <p className="text-[13px] text-label-secondary whitespace-nowrap overflow-hidden text-ellipsis max-w-[160px]">
                   {displayEmail}
                 </p>
               </div>
@@ -246,7 +250,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           </div>
 
           {/* ── Menu items ── */}
-          <div className="pt-1 flex flex-col gap-0 px-3">
+          <div className="pt-1 flex flex-col gap-0 px-2">
             {userMenuItems.map((mi, idx) => {
               if (mi.type === 'divider') {
                 return <Separator key={`div-${idx}`} mx={8} />;
@@ -265,7 +269,10 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                   <span className="absolute left-0 top-0 bottom-0 w-11 flex items-center justify-center">
                     <Icon className={`w-5 h-5 transition-all duration-300 ${isActive ? 'scale-110' : ''}`} />
                   </span>
-                  <span className="font-medium text-[15px] leading-5 pl-11 pr-4 whitespace-nowrap overflow-hidden text-ellipsis">
+                  {/* 2026-05-08 Leon — pr-4 → pr-3 让 label 距 pill 右
+                   * = wrapper px-2 (8) + pr-3 (12) = 20，与 icon 距 pill 左
+                   * (wrapper 8 + icon-zone-buffer 12 = 20) 对称 */}
+                  <span className="font-medium text-[15px] leading-5 pl-11 pr-3 whitespace-nowrap overflow-hidden text-ellipsis">
                     {label}
                   </span>
                 </button>
@@ -276,9 +283,10 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
 
           {/* Bottom row — Help (left) + Sign Out (right) 平行
            * (2026-05-07 Leon: Help 从 menu 移下来与 Sign Out 成对)。
-           * 两者同 secondary style：transparent bg, hover fill。 */}
+           * 两者同 secondary style：transparent bg, hover fill。
+           * 2026-05-08 Leon — wrapper px-3 → px-2 满足 R-007 concentric。 */}
           <Separator mx={20} />
-          <div className="px-3 pb-3 pt-[6px] flex justify-between items-center">
+          <div className="px-2 pb-3 pt-[6px] flex justify-between items-center">
             <button
               onClick={() => setActiveSection('help')}
               className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
