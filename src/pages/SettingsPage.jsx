@@ -468,8 +468,6 @@ function HelpView() {
     return () => { cancelled = true; };
   }, []);
 
-  const activeMeta = HELP_ITEMS.find(i => i.id === activeItem) || HELP_ITEMS[0];
-
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
       {/* Page header — title 左 · Contact Support CTA 右 */}
@@ -511,14 +509,10 @@ function HelpView() {
           })}
         </aside>
 
-        {/* ── Right detail: content for the selected item ── */}
-        <section className="md:col-span-2 space-y-4">
-          {/* Detail header — repeats selected item's title for clarity */}
-          <div>
-            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">{activeMeta.title}</h4>
-            <p className="text-xs text-label-secondary">{activeMeta.desc}</p>
-          </div>
-
+        {/* ── Right detail: content for the selected item.
+         *    Desktop: 内部滚动（左 nav 保持可见），底部 pb-8。
+         *    Mobile: 跟随页面整体滚动，无 max-height 限制。 */}
+        <section className="md:col-span-2 space-y-4 md:max-h-[calc(100vh-260px)] md:overflow-y-auto md:pb-8 md:pr-2">
           {/* What's New: render release notes */}
           {activeItem === 'whats-new' && (
             <>
