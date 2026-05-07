@@ -30,7 +30,7 @@ export default function MobileProfilePage({
   const [username, setUsername] = useState('Creator');
   const [email, setEmail]       = useState('');
   const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked'
-  const [stats, setStats] = useState({ following: 0, followers: 0, likes: 0 });
+  const [stats, setStats] = useState({ works: 0, followers: 0, following: 0 });
   const [userWorks, setUserWorks] = useState([]);
   const [userRecasts, setUserRecasts] = useState([]);
   const [profilePictureUrl, setProfilePictureUrl] = useState('');
@@ -50,8 +50,7 @@ export default function MobileProfilePage({
 
         const following = u.user_metadata?.following || 0;
         const followers = u.user_metadata?.followers || 0;
-        
-        let totalLikes = 0;
+
         let fetchedWorks = [];
         try {
           const { data: worksData } = await supabase
@@ -59,19 +58,18 @@ export default function MobileProfilePage({
             .select('*')
             .eq('artist', u.id)
             .order('createdAt', { ascending: false });
-            
+
           if (worksData) {
             fetchedWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
             const fetchedRecasts = worksData.filter(w => (w.tags || []).includes('#Recast'));
             setUserRecasts(fetchedRecasts);
-            totalLikes = worksData.reduce((sum, work) => sum + (work.likes_count || 0), 0);
           }
         } catch (err) {
           console.error('Failed to fetch user works:', err);
         }
-        
+
         setUserWorks(fetchedWorks);
-        setStats({ following, followers, likes: totalLikes });
+        setStats({ works: fetchedWorks.length, followers, following });
       }
     });
   }, []);
@@ -165,11 +163,11 @@ export default function MobileProfilePage({
           {email && <p className="text-sm text-label-secondary mt-0.5">{email}</p>}
         </div>
 
-        {/* Stats Row */}
+        {/* Stats Row — order: Works · Followers · Following (2026-05-08) */}
         <div className="flex items-center gap-6 mt-5 text-center">
           <div className="flex flex-col">
-            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.following)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
+            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.works)}</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Works</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
@@ -178,8 +176,8 @@ export default function MobileProfilePage({
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
-            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.likes)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Likes</span>
+            <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.following)}</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
           </div>
         </div>
 
