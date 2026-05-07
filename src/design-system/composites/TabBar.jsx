@@ -38,8 +38,10 @@ const userMenuItems = [
 /* Pill base — rounded-[34px] per Figma Tab Bar spec
  * Uses `liquid-glass` (default, more opaque) instead of `liquid-glass-clear`
  * so the glass provides consistent contrast for theme-aware text colors
- * regardless of whether the background behind is dark or light. */
-const PILL = 'fixed left-3 z-[60] liquid-glass rounded-[34px] transition-all duration-500 ease-in-out';
+ * regardless of whether the background behind is dark or light.
+ * 2026-05-08 Leon — left-3 → left-4 (12 → 16px) 以让 60-wide pill 中线在
+ * X=46，与原 nav 68@left-3 的中线对齐保持不变。 */
+const PILL = 'fixed left-4 z-[60] liquid-glass rounded-[34px] transition-all duration-500 ease-in-out';
 
 /*
  * visionOS glass overlay for tab buttons (selected / hover).
@@ -130,13 +132,15 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         />
       )}
 
-      {/* ── Nav pill — Collapsed 68px, Expanded on hover ─────────── */}
-      {/* p-3 (12px) + 44px button = 68px collapsed width */}
+      {/* ── Nav pill — Collapsed 60px, Expanded on hover ─────────── */}
+      {/* 2026-05-08 Leon — 统一 nav / profile pill 规格：
+       *   outer 60px = p-2 (8px) + 44px content + p-2 (8px)
+       *   icon zone 44 (button h-11 w-full) — 两 pill content 距 outer 8px 一致 */}
       <aside
-        className={`${PILL} group top-1/2 w-[68px] hover:w-48`}
+        className={`${PILL} group top-1/2 w-[60px] hover:w-48`}
         style={{ transform: `translate(${slideX}, -50%)` }}
       >
-        <nav className="flex flex-col gap-3 p-3">
+        <nav className="flex flex-col gap-3 p-2">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
@@ -175,13 +179,12 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         </nav>
       </aside>
 
-      {/* ── Profile pill — collapsed 60px (2026-05-07 Leon: 68 → 60 减视觉
-       * 占比), expands to 280px on hover.
-       * `left: 16` 覆盖 PILL 基类的 left-3 (12)：profile 60px 中心需在 46
-       * 才能与 nav sidebar (68px @ left-3) 中线对齐。 */}
+      {/* ── Profile pill — collapsed 60px, expands to 280px on hover.
+       * 2026-05-08 Leon — PILL 基类已统一 left-4 (16px) 让 60-wide pill 中线
+       * 在 X=46，profile 不再需要 inline left: 16 override。 */}
       <div
         className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px]`}
-        style={{ left: 16, transform: `translateX(${slideX})` }}
+        style={{ transform: `translateX(${slideX})` }}
       >
 
         {/* Expandable user info + menu — opens/closes with pill hover */}
@@ -310,22 +313,22 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         {/* Profile avatar — collapsed-only anchor.
          * Collapses to zero height when the pill is expanded so Sign Out
          * sits flush at the pill's bottom edge with no dead space.
-         * 2026-05-07 Leon — pill 60×60 collapsed (was 68): p-2 (8px) +
-         * w-10 h-10 inner (40) = 56 outer + 4 visual breathing。Avatar
-         * 真实化（与 right pane 一致）。 */}
+         * 2026-05-08 Leon — 统一两 pill 内容尺寸：avatar w-10 h-10 (40) → w-11
+         * h-11 (44)，与 nav button h-11 w-11 一致。pill 60 = p-2 (8) + 44 + p-2 (8)
+         * → 内容距 outer 边 8px 完全一致。 */}
         <div className="overflow-hidden transition-all duration-300 ease-in-out max-h-[60px] group-hover:max-h-0">
           <div className="p-2 flex justify-center">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
                 alt={displayName}
-                className="w-10 h-10 rounded-full object-cover bg-white/[0.06]"
+                className="w-11 h-11 rounded-full object-cover bg-white/[0.06]"
                 referrerPolicy="no-referrer"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             ) : (
-              <div className="w-10 h-10 flex items-center justify-center">
-                <UserCircle size={24} weight="regular" className="text-indigo-600" />
+              <div className="w-11 h-11 flex items-center justify-center">
+                <UserCircle size={26} weight="regular" className="text-indigo-600" />
               </div>
             )}
           </div>
