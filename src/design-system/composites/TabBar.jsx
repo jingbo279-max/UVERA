@@ -116,6 +116,14 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
 
   const displayName = sessionUser?.user_metadata?.username || sessionUser?.email?.split('@')[0] || 'User';
   const displayEmail = sessionUser?.email || '@guest';
+  // 2026-05-07 Leon — Profile pill avatar 真实化。当前用户 metadata 已含
+  // avatar 字段；OAuth (Google) 走 avatar_url/picture，本地用户走
+  // profile_picture_url (base64)。null 时 fallback 到 UserCircle icon。
+  const avatarUrl =
+    sessionUser?.user_metadata?.avatar_url ||
+    sessionUser?.user_metadata?.picture ||
+    sessionUser?.user_metadata?.profile_picture_url ||
+    null;
 
   return (
     <>
@@ -170,8 +178,9 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         </nav>
       </aside>
 
-      {/* ── Profile pill — collapsed 68px, expands to 280px on hover ───── */}
-      <div className={`${PILL} group bottom-4 overflow-hidden w-[68px] hover:w-[280px] ${slideCls}`}>
+      {/* ── Profile pill — collapsed 60px (2026-05-07 Leon: 68 → 60 减视觉
+       * 占比), expands to 280px on hover ───────────────────────────────── */}
+      <div className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px] ${slideCls}`}>
 
         {/* Expandable user info + menu — opens/closes with pill hover */}
         <div className="transition-all duration-300 ease-in-out overflow-hidden max-h-0 opacity-0 group-hover:max-h-[520px] group-hover:opacity-100">
@@ -179,9 +188,19 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           <div className="pt-3 px-3">
             {/* Avatar + name row */}
             <div className="flex items-center gap-3 px-2 py-2">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-                <UserCircle size={22} weight="fill" className="text-white" />
-              </div>
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06]"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
+                  <UserCircle size={22} weight="fill" className="text-white" />
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-[15px] font-semibold text-label whitespace-nowrap overflow-hidden text-ellipsis max-w-[180px]">
                   {displayName}
@@ -275,12 +294,25 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
 
         {/* Profile avatar — collapsed-only anchor.
          * Collapses to zero height when the pill is expanded so Sign Out
-         * sits flush at the pill's bottom edge with no dead space.        */}
-        <div className="overflow-hidden transition-all duration-300 ease-in-out max-h-[68px] group-hover:max-h-0">
-          <div className="p-3">
-            <div className="w-11 h-11 flex items-center justify-center">
-              <UserCircle size={24} weight="regular" className="text-indigo-600" />
-            </div>
+         * sits flush at the pill's bottom edge with no dead space.
+         * 2026-05-07 Leon — pill 60×60 collapsed (was 68): p-2 (8px) +
+         * w-10 h-10 inner (40) = 56 outer + 4 visual breathing。Avatar
+         * 真实化（与 right pane 一致）。 */}
+        <div className="overflow-hidden transition-all duration-300 ease-in-out max-h-[60px] group-hover:max-h-0">
+          <div className="p-2">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="w-10 h-10 rounded-full object-cover bg-white/[0.06]"
+                referrerPolicy="no-referrer"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            ) : (
+              <div className="w-10 h-10 flex items-center justify-center">
+                <UserCircle size={24} weight="regular" className="text-indigo-600" />
+              </div>
+            )}
           </div>
         </div>
       </div>
