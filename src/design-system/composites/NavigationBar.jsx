@@ -350,10 +350,10 @@ export default function Header({
                 //   layer 2: 右 28px SVG 蒙版 — 白底 + 黑圆角矩形（rx=16
                 //     模拟 upgrade pill h=32 radius=16，y=-2 to 30 vertically
                 //     centered relative to token h=28）
-                // 结果：token 在 upgrade pill 圆角覆盖范围内 invisible，
-                //       upgrade pill recede 留出的顶/底 wedge 区域 token
-                //       自然可见（其圆角与 upgrade pill 圆角对接，gap = 0）。
-                padding: '0 28px 0 12px',
+                // padding-right=40：12px effective right pad（content end 到
+                // upgrade_left = mask cut 位置）+ 28px mask region. 让数字
+                // 与可见 pill 右边缘有合理空隙（vs 之前 1px）。
+                padding: '0 40px 0 12px',
                 gap: '5px',
                 borderRadius: '9999px',
                 background: 'rgba(255,255,255,0.10)',
