@@ -179,8 +179,13 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
       </aside>
 
       {/* ── Profile pill — collapsed 60px (2026-05-07 Leon: 68 → 60 减视觉
-       * 占比), expands to 280px on hover ───────────────────────────────── */}
-      <div className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px] ${slideCls}`}>
+       * 占比), expands to 280px on hover.
+       * `left: 16` 覆盖 PILL 基类的 left-3 (12)：profile 60px 中心需在 46
+       * 才能与 nav sidebar (68px @ left-3) 中线对齐。 */}
+      <div
+        className={`${PILL} group bottom-4 overflow-hidden w-[60px] hover:w-[280px] ${slideCls}`}
+        style={{ left: 16 }}
+      >
 
         {/* Expandable user info + menu — opens/closes with pill hover */}
         <div className="transition-all duration-300 ease-in-out overflow-hidden max-h-0 opacity-0 group-hover:max-h-[520px] group-hover:opacity-100">
