@@ -158,73 +158,47 @@
     radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
 }
 
-/* ── Create · 舞台感 v4 (Leon 6 点反馈精修) ─────────────────────────
-   2026-05-08 Leon — v3 (cfbec2a) 后反馈微调:
-   1. 左上 + 左下 corner vignette 稍加强 (orriso 第一张 ref 风格)
-   2. 中心大椭圆下降到 2/3 处 (50% 67% 替代 50% 42%)
-   3. 范围扩大约 80px (76%×58% 替代 70%×55%)
-   4. 整体弱化些 (alpha 降，light/dark 差异减小利于跨模式一致)
-   5. 顶部中心 弱舞台灯光 漫射向下到中心 (上窄下大柔和 cone, 但不要明显看出形状)
-   6. 底部 horizon line + floor 下降约 100px (88%/92% Y 替代 78%/88%) */
+/* ── Create · 舞台感 v3 (Gemini ref aligned) ─────────────────────────
+   2026-05-08 Leon — 第三版重做参照 Gemini 生成的 ref:
+   · 冷蓝灰 surroundings (cool framing without harsh corner vignette)
+   · 大块 warm cream center spotlight (大椭圆 70%×55%, 上偏 42%)
+   · 底部 horizon line (~78% Y, 稍深) + floor 稍亮 (stage 后墙/地板交界)
+   · 整体 atmospheric, 像 ambient lighting 主导的舞台 backdrop。 */
 [data-channel="create"] > .bg-base { background: #a8b4bd; }
 .dark [data-channel="create"] > .bg-base { background: #2c3138; }
 
 [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Top-center 弱舞台灯光 — 上窄下大柔漫射 (cone 但不显形状) */
-    radial-gradient(ellipse 32% 48% at 50% 0%,
-      rgba(252,245,225,0.18) 0%,
-      rgba(248,238,215,0.08) 35%,
-      transparent 75%
-    ),
-    /* 2. Center 大椭圆 spotlight — 下降 2/3, 扩大, 弱化 */
-    radial-gradient(ellipse 76% 58% at 50% 67%,
-      rgba(252,242,215,0.42) 0%,
-      rgba(245,232,205,0.22) 35%,
-      rgba(235,222,195,0.10) 60%,
-      transparent 80%
-    ),
-    /* 3. Bottom horizon line + floor surface — 下降 100px */
+    /* 1. Bottom horizon line + floor surface (subtle 纵深) */
     linear-gradient(to bottom,
-      transparent 84%,
-      rgba(95,102,110,0.20) 88%,        /* horizon line */
-      rgba(140,148,155,0.08) 94%,       /* floor 稍亮 */
+      transparent 72%,
+      rgba(95,102,110,0.25) 78%,        /* horizon line (稍深 stage 后墙底缘) */
+      rgba(140,148,155,0.10) 88%,       /* floor surface 稍亮 (lit by spotlight) */
       transparent 100%
     ),
-    /* 4. 左上 corner vignette */
-    radial-gradient(circle 60% at 0% 0%,
-      rgba(70,78,86,0.16) 0%, transparent 60%),
-    /* 5. 左下 corner vignette */
-    radial-gradient(circle 60% at 0% 100%,
-      rgba(70,78,86,0.14) 0%, transparent 60%);
+    /* 2. Center warm cream spotlight (大椭圆，prominent) */
+    radial-gradient(ellipse 70% 55% at 50% 42%,
+      rgba(252,242,215,0.85) 0%,
+      rgba(245,232,205,0.55) 25%,
+      rgba(235,222,195,0.20) 50%,
+      transparent 75%
+    );
 }
 .dark [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Top-center 弱光 (dim warm, 可见但不抢戏) */
-    radial-gradient(ellipse 32% 48% at 50% 0%,
-      rgba(255,240,200,0.12) 0%,
-      rgba(245,225,180,0.06) 35%,
-      transparent 75%
-    ),
-    /* 2. Center spotlight 弱化 */
-    radial-gradient(ellipse 76% 58% at 50% 67%,
-      rgba(255,235,195,0.16) 0%,
-      rgba(245,225,185,0.09) 35%,
-      transparent 80%
-    ),
-    /* 3. Bottom horizon + floor */
+    /* 1. Bottom horizon + floor (dark) */
     linear-gradient(to bottom,
-      transparent 84%,
-      rgba(0,0,0,0.28) 88%,
-      rgba(60,68,76,0.10) 94%,
+      transparent 72%,
+      rgba(0,0,0,0.30) 78%,             /* horizon line */
+      rgba(60,68,76,0.15) 88%,          /* floor */
       transparent 100%
     ),
-    /* 4. 左上 corner */
-    radial-gradient(circle 60% at 0% 0%,
-      rgba(0,0,0,0.30) 0%, transparent 60%),
-    /* 5. 左下 corner */
-    radial-gradient(circle 60% at 0% 100%,
-      rgba(0,0,0,0.28) 0%, transparent 60%);
+    /* 2. Warm spotlight (dim 但仍温暖) */
+    radial-gradient(ellipse 70% 55% at 50% 42%,
+      rgba(255,235,195,0.22) 0%,
+      rgba(245,225,185,0.12) 30%,
+      transparent 75%
+    );
 }
 
 /* ── Live · pink-50 / pink-950 ───────────────────────────────────────── */
