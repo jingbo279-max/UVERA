@@ -926,11 +926,12 @@ function IndexPage() {
 
           ) : activeSection === 'profile' ? (
             /* ── Profile page — (mobile BottomTabBar 方案B) ────── */
-            /* 2026-05-08 Leon — 加 outer wrapper 与 Discover/Library/UserProfile
-             * 一致：getMainPaddingLeft (pl-20=80) + UserProfilePage 顶层 paddingLeft 92
-             * → 内容左 = 172px 对齐 discover masonry / library h1。 */
+            /* 2026-05-08 Leon — outer wrapper 与 Discover/Library/UserProfile
+             * 一致：getMainPaddingLeft (pl-20=80) + pt-20 让出 NavigationBar
+             * 净空（否则 SelfProfilePage 右上角 Wallet/Settings/SignOut action
+             * row 被 fixed NavigationBar 遮住）。 */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)}`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <SelfProfilePage
