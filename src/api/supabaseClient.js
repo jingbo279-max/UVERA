@@ -57,9 +57,21 @@ export const updateTierAndCredits = async (tier, creditsDelta) => {
 };
 
 /**
- * Claim today's daily credit allowance (paid tiers only).
- * User-triggered; the Worker enforces "once per UTC day" + tier check.
+ * Claim today's daily credit allowance (universal, all tiers).
+ * User-triggered; the Worker enforces "once per UTC day" + actually
+ * persists the new balance via service_role admin API.
  * Returns { success, claimed, credits, last_claim_date, added?, errMessage? }.
+ *
+ * 2026-05-09 bug fix: Worker correctly persists user_metadata.credits
+ * via the Supabase admin API, but the client-side JWT (cached in
+ * localStorage) still encodes the OLD credits. After a successful
+ * claim, on next page reload getUserProfile() → getSession() returned
+ * the stale cached value, so the +6 looked like it never happened.
+ *
+ * Fix: refreshSession() forces a brand-new access token whose payload
+ * encodes the up-to-date user_metadata. updateUser() in the same SDK
+ * does this automatically, but Worker-side service_role mutations
+ * bypass the client SDK entirely so we have to refresh manually.
  */
 export const claimDailyCredits = async () => {
   const { data: { session } } = await supabase.auth.getSession();
@@ -69,7 +81,16 @@ export const claimDailyCredits = async () => {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${session.access_token}` },
     });
-    return await res.json();
+    const body = await res.json();
+    // Refresh local session so the new credits are visible on every
+    // subsequent getUserProfile() / getSession() call. Skip if the
+    // worker reported nothing changed (idempotent re-claim) — no point
+    // burning a refresh round-trip.
+    if (body?.success && body?.claimed) {
+      try { await supabase.auth.refreshSession(); }
+      catch (e) { console.warn('[claimDailyCredits] refreshSession failed:', e?.message); }
+    }
+    return body;
   } catch (err) {
     return { success: false, errMessage: err.message };
   }
