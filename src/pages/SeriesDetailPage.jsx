@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple } from '@phosphor-icons/react';
+import { ArrowLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
+import ReportContentModal from '../components/ReportContentModal';
 
 /**
  * Public-facing detail page for a Series. Reached by:
@@ -33,6 +34,7 @@ export default function SeriesDetailPage() {
   const [error, setError] = useState(null);
   const [activeEpIdx, setActiveEpIdx] = useState(0);
   const [currentUser, setCurrentUser] = useState(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,9 +134,27 @@ export default function SeriesDetailPage() {
                 <PencilSimple size={14} /> Edit
               </Link>
             )}
+            {!isOwner && (
+              <button
+                onClick={() => setReportOpen(true)}
+                className="flex items-center gap-1.5 text-xs text-label-tertiary hover:text-red-500 transition-colors"
+                title="Report this series"
+              >
+                <Flag size={14} /> Report
+              </button>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Report-content modal — series detail page entry point */}
+      <ReportContentModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        contentType="series"
+        contentId={id}
+        contentTitle={series?.title}
+      />
 
       <div className="max-w-5xl mx-auto px-4 py-6 md:py-10">
         {/* ─── Header ──────────────────────────────────────────────────── */}

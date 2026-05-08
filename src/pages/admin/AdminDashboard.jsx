@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -1062,6 +1062,235 @@ const GenerationLogsView = () => {
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/**
+ * Content Reports triage view. Each row in public.content_reports
+ * with status='open' shows up here for admin action.
+ *
+ * Workflow:
+ *   - Filter by status (open / investigating / resolved / dismissed / all)
+ *   - For each report: see reporter (or 'anonymous'), reason category,
+ *     detail text, IP, plus a quick link to the reported content
+ *   - Admin actions:
+ *     - Investigate: status='investigating' (no resolution yet)
+ *     - Resolve:    status='resolved'   (action taken)
+ *     - Dismiss:    status='dismissed'  (no violation)
+ *
+ * Backend: /api/admin/content-reports/resolve
+ * Schema: migrations/20260508_content_reports.up.sql
+ */
+const ContentReportsView = () => {
+  const [items, setItems] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [statusFilter, setStatusFilter] = React.useState('open');
+  const [resolvingId, setResolvingId] = React.useState(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      let query = supabase
+        .from('content_reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') query = query.eq('status', statusFilter);
+      const { data, error } = await query.limit(200);
+      if (error) throw error;
+      setItems(data || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [statusFilter]);
+
+  const resolve = async (id, status) => {
+    let resolutionNote = null;
+    let actionTaken = null;
+    if (status === 'resolved') {
+      actionTaken = window.prompt('What action did you take? (e.g. unpublished, archived, no_action)') || 'no_action';
+      resolutionNote = window.prompt('Resolution note (optional, visible to reporter):') || null;
+    } else if (status === 'dismissed') {
+      resolutionNote = window.prompt('Why dismissing? (optional, visible to reporter):') || null;
+    }
+
+    setResolvingId(id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/content-reports/resolve', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reportId: id, status, resolutionNote, actionTaken })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      setItems(prev => prev.filter(i => i.id !== id));
+      setTimeout(() => load(), 250);
+    } catch (e) {
+      alert(`Action failed: ${e.message}`);
+    } finally {
+      setResolvingId(null);
+    }
+  };
+
+  const FILTERS = [
+    { id: 'open',          label: 'Open' },
+    { id: 'investigating', label: 'Investigating' },
+    { id: 'resolved',      label: 'Resolved' },
+    { id: 'dismissed',     label: 'Dismissed' },
+    { id: 'all',           label: 'All' },
+  ];
+
+  const REASON_LABEL = {
+    copyright:     'Copyright',
+    inappropriate: 'Inappropriate',
+    impersonation: 'Impersonation',
+    spam:          'Spam',
+    dangerous:     'Dangerous',
+    other:         'Other',
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        {FILTERS.map(f => (
+          <button
+            key={f.id}
+            onClick={() => setStatusFilter(f.id)}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              statusFilter === f.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+        <button
+          onClick={load}
+          className="ml-auto px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-lg transition-colors flex items-center gap-1"
+        >
+          <ArrowsClockwise size={12} /> Refresh
+        </button>
+      </div>
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {!loading && !error && items.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <Flag size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No reports in this queue.</p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {items.map(r => {
+          const isResolving = resolvingId === r.id;
+          const isOpen = r.status === 'open' || r.status === 'investigating';
+          // Best-effort link to the reported content
+          const targetLink = r.content_type === 'series'
+            ? `/series/${r.reported_content_id}`
+            : null;
+          return (
+            <div key={r.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <span className={`px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold border ${
+                      r.reason === 'copyright'     ? 'bg-orange-500/15 text-orange-300 border-orange-500/30' :
+                      r.reason === 'inappropriate' ? 'bg-red-500/15 text-red-300 border-red-500/30' :
+                      r.reason === 'impersonation' ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' :
+                      r.reason === 'dangerous'     ? 'bg-red-700/30 text-red-300 border-red-700/50' :
+                      r.reason === 'spam'          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' :
+                                                     'bg-zinc-700/30 text-zinc-300 border-zinc-700/50'
+                    }`}>
+                      {REASON_LABEL[r.reason] || r.reason}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold border ${
+                      r.status === 'open'          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' :
+                      r.status === 'investigating' ? 'bg-blue-500/15 text-blue-300 border-blue-500/30' :
+                      r.status === 'resolved'      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' :
+                                                     'bg-zinc-700/30 text-zinc-300 border-zinc-700/50'
+                    }`}>
+                      {r.status}
+                    </span>
+                    <span className="text-[11px] text-zinc-500">
+                      {new Date(r.created_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="text-sm font-medium text-white mb-0.5">
+                    {r.reported_title || `${r.content_type} ${r.reported_content_id?.substring(0, 8)}…`}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {r.content_type} · id <code className="font-mono">{r.reported_content_id?.substring(0, 12)}…</code>
+                    {targetLink && (
+                      <> · <a href={targetLink} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">view content ↗</a></>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {r.detail && (
+                <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-zinc-300 mb-3 leading-relaxed whitespace-pre-wrap">
+                  {r.detail}
+                </div>
+              )}
+
+              <div className="text-[11px] text-zinc-500 space-y-0.5 mb-3 pt-2 border-t border-zinc-800">
+                <div>
+                  <span className="text-zinc-600">Reporter:</span>{' '}
+                  {r.reporter_email || (r.reporter_user_id ? r.reporter_user_id.substring(0, 8) + '…' : <span className="italic">anonymous</span>)}
+                </div>
+                {r.reporter_ip && <div><span className="text-zinc-600">IP:</span> {r.reporter_ip}</div>}
+                {r.reported_url && (
+                  <div className="truncate"><span className="text-zinc-600">From:</span> <span title={r.reported_url}>{r.reported_url}</span></div>
+                )}
+                {r.resolution_note && (
+                  <div className="text-zinc-400 mt-1"><span className="text-zinc-600">Resolution:</span> {r.resolution_note}</div>
+                )}
+                {r.action_taken && (
+                  <div className="text-zinc-400"><span className="text-zinc-600">Action:</span> <code className="font-mono">{r.action_taken}</code></div>
+                )}
+              </div>
+
+              {isOpen && (
+                <div className="flex gap-2">
+                  {r.status === 'open' && (
+                    <button
+                      onClick={() => resolve(r.id, 'investigating')}
+                      disabled={isResolving}
+                      className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors"
+                    >
+                      Investigating
+                    </button>
+                  )}
+                  <button
+                    onClick={() => resolve(r.id, 'resolved')}
+                    disabled={isResolving}
+                    className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
+                  >
+                    <Check size={12} weight="bold" /> Resolve
+                  </button>
+                  <button
+                    onClick={() => resolve(r.id, 'dismissed')}
+                    disabled={isResolving}
+                    className="flex-1 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-300 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
+                  >
+                    <XCircle size={12} weight="bold" /> Dismiss
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -2361,6 +2590,7 @@ export default function AdminDashboard() {
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
     { id: 'videos', label: 'User Videos (Review)', icon: VideoCamera },
+    { id: 'reports', label: 'Reports', icon: Flag },
     { id: 'logs', label: 'Generation Logs', icon: ChartBar },
     { id: 'config', label: 'Homepage Feed', icon: Database },
     { id: 'credits', label: 'Credit Grants', icon: Coins },
@@ -2470,6 +2700,7 @@ export default function AdminDashboard() {
           {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
           {activeTab === 'videos' && <UserVideosReviewView />}
+          {activeTab === 'reports' && <ContentReportsView />}
           {activeTab === 'logs' && <GenerationLogsView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (

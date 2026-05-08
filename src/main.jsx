@@ -13,6 +13,7 @@ import HeroARTest from './pages/HeroARTest.jsx'
 // Mounting at the Router root means every route gets it, including
 // freshly-added pages without each having to remember to import it.
 import VersionUpdater from './components/VersionUpdater.jsx'
+import CookieBanner from './components/CookieBanner.jsx'
 // LegalPage lazy-loaded — pulls react-markdown out of the main bundle (~130KB
 // gzipped saved on initial load; only paid for by /terms /privacy /content-license visitors).
 const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
@@ -40,8 +41,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
-        {/* Global update toast — appears on top of any route */}
+        {/* Global overlays — render on top of any route */}
         <VersionUpdater />
+        <CookieBanner />
         <Routes>
           <Route path="/" element={<IndexPage />} />
           <Route path="/create" element={<IndexPage />} />

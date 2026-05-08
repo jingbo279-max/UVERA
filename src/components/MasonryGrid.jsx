@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch } from '@phosphor-icons/react';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
+import ReportContentModal from './ReportContentModal';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -613,6 +614,12 @@ export default function MasonryGrid({
 }) {
   const navigate = useNavigate();
 
+  /* ── Report-content modal state ──
+   * Single state for any card's flag click; modal renders via portal-like
+   * absolutely-positioned div at the end of the JSX. We only track the
+   * minimum needed to render — type / id / display title. */
+  const [reportingItem, setReportingItem] = useState(null);
+
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -891,6 +898,36 @@ export default function MasonryGrid({
                       </span>
                     )}
                   </button>
+
+                  {/* Report (flag) — DMCA + abuse reporting entry point.
+                   * Visible only on hover (group-hover) to avoid clutter,
+                   * always tappable on touch devices via opacity-100 below.
+                   * Tag-aware: for series cards we'll prefer the series row
+                   * as the report target (lets admin trace back to source),
+                   * otherwise we report the recommended_content row directly.
+                   * 2026-05-08 added in v1.0.7 P0 compliance push. */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const seriesTag = item.tags?.find(t => typeof t === 'string' && t.startsWith('series:'));
+                      const seriesId = seriesTag?.split(':')[1];
+                      setReportingItem({
+                        contentType: seriesId ? 'series' : 'recommended_content',
+                        contentId: seriesId || item.id,
+                        title: item.title,
+                      });
+                    }}
+                    className="flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer group/flag opacity-0 group-hover:opacity-90 md:opacity-90 transition-opacity"
+                    style={{ width: 36, padding: '2px 4px' }}
+                    aria-label="Report this content"
+                    title="Report content"
+                  >
+                    <Flag
+                      size={16}
+                      className="text-white/85 group-hover/flag:scale-110 transition-transform flex-shrink-0"
+                      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.55))' }}
+                    />
+                  </button>
                 </div>
               </div>
 
@@ -972,6 +1009,17 @@ export default function MasonryGrid({
           ));
         })()}
       </div>
+
+      {/* Report-content modal — single instance, driven by reportingItem state.
+       * Lives at section root so its fixed-positioned overlay isn't clipped
+       * by parent overflow / transform contexts. */}
+      <ReportContentModal
+        open={!!reportingItem}
+        onClose={() => setReportingItem(null)}
+        contentType={reportingItem?.contentType}
+        contentId={reportingItem?.contentId}
+        contentTitle={reportingItem?.title}
+      />
     </section>
   );
 }
