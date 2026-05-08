@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
-  ArrowLeft, Crown, RocketLaunch, Lightning, Star,
+  ArrowLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
   Check, ArrowSquareOut, CaretRight, Gear,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
@@ -29,6 +29,32 @@ const PLANS = [
     gen: null,
     desc: 'Free access to basic features',
     features: ['Basic creation features', '6 daily login tokens', '20 welcome tokens (one-time)'],
+  },
+  /* 2026-05-08 Leon — Lite trial plan: $3.99 7 天体验，到期默认转 Starter $25/月。
+   * Frontend 视觉先行，checkout 暂 disabled 等费侧 backend 完成 Stripe trial
+   * + auto-conversion 流程（详见 docs/decisions/2026-05-08-lite-trial-plan.md）。
+   * Token 额度 100/7天为占位，待甲方/费定数值。 */
+  {
+    id: 'lite',
+    name: 'Lite',
+    icon: Sparkle,
+    color: 'text-indigo-500 dark:text-indigo-400',
+    accent: 'indigo',
+    isFree: false,
+    isTrial: true,
+    trialPrice: 3.99,
+    trialDays: 7,
+    backendReady: false,  // 后端 Stripe trial 流程未实现，checkout 按钮 disabled
+    credits: '100 tokens / 7-day trial',
+    gen: null,
+    desc: '7-day taste · auto-converts to Starter ($25/mo)',
+    features: [
+      '100 trial tokens',
+      'Watermark-free export',
+      'Voice cloning (Basic)',
+      'Auto-converts to Starter $25/mo after 7 days',
+      'Cancel anytime in 7 days to avoid the charge',
+    ],
   },
   {
     id: 'starter',
@@ -71,6 +97,7 @@ const PLANS = [
 
 const CTA_COPY = {
   free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Upgrade for a monthly token pool plus watermark-free export, advanced voice cloning, and lip sync.', btn: 'Explore plans →', disabled: true },
+  lite:     { label: 'Try Lite — $3.99',          heading: '100 tokens · 7-day trial then $25/mo Starter',         desc: 'Quick taste of paid features for $3.99. After 7 days, auto-converts to Starter at $25/mo. Cancel anytime in the 7-day window to avoid the charge.', btn: 'Coming soon', disabled: true },
   starter:  { label: 'Upgrade to Starter',        heading: '500 monthly tokens. $25/mo.',                          desc: 'Get 500 tokens each month with each billing cycle — plus the 6 daily login tokens available to all users. Includes watermark-free export, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
   creator:  { label: 'Upgrade to Creator',         heading: '1,500 monthly tokens. No watermark. Pro models.',     desc: '1,500 tokens each month plus 6 daily login tokens. Watermark-free export, advanced voice cloning, lip sync, CapCut draft export, and NanoBanana Pro model access.', btn: 'Upgrade to Creator →', disabled: false },
   studio:   { label: 'Upgrade to Studio',          heading: '5,000 monthly tokens. Maximum output.',               desc: '5,000 tokens each month plus 6 daily login tokens — full feature access with the highest monthly allocation available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
@@ -194,7 +221,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
             </div>
             <div className="text-right">
               <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary">
-                {currentTier === 'free' ? 'Basic plan' : currentTier.charAt(0).toUpperCase() + currentTier.slice(1)} plan
+                {currentTier === 'free' ? 'Basic' : currentTier.charAt(0).toUpperCase() + currentTier.slice(1)} plan
               </span>
               <div className="text-xs text-label-secondary mt-1.5">Free access</div>
             </div>
