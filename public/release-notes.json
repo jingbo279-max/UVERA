@@ -2,6 +2,19 @@
   "$comment": "Curated release notes shown to users via VersionUpdater toast and Settings → What's New. Newest entry first. The first entry is mirrored into version.json at build time so the in-app prompt knows what changed when nudging users to refresh.",
   "releases": [
     {
+      "version": "1.0.7",
+      "date": "2026-05-08",
+      "title": "Series + uploads + content management",
+      "highlights": [
+        "New 'Create a Series' mode — multi-episode stories with a recurring cast, save drafts, publish to Discover",
+        "New 'Upload Video' mode — submit your own video (up to 500 MB) for review, published on approval",
+        "All uploads reviewed within 48 hours — track status anytime from Library → My Uploads",
+        "Library now has Series and My Uploads tabs so you can manage all your work in one place",
+        "Series detail page with full episode list — viewers can browse every episode, not just the first",
+        "Reorder, edit, and unpublish your published series at any time without losing your work"
+      ]
+    },
+    {
       "version": "1.0.5",
       "date": "2026-05-06",
       "title": "GA-ready: payments, polish, and personalization",

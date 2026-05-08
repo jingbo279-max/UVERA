@@ -30,7 +30,8 @@ import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 import SettingsPage      from './src/pages/SettingsPage';
 import SelfProfilePage from './src/pages/SelfProfilePage';
 import UserProfilePage   from './src/pages/UserProfilePage';
-import VersionUpdater    from './src/components/VersionUpdater';
+// VersionUpdater moved to src/main.jsx (mounted at Router root) so
+// every route gets the update toast, not just IndexPage-served paths.
 import InstallAppBanner  from './src/components/InstallAppBanner';
 
 /* GridPlayer is lazy-loaded: not needed on the home landing page */
@@ -769,7 +770,7 @@ function IndexPage() {
         <div className="bg-vignette" />
         <div className="bg-grain" />
 
-        <VersionUpdater />
+        {/* VersionUpdater is now mounted at the Router root in src/main.jsx */}
         <InstallAppBanner />
 
         {/* ── Sidebar — desktop / tablet only ──
