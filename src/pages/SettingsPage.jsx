@@ -8,7 +8,7 @@ import { supabase } from '../api/supabaseClient';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 const TABS = [
-  { id: 'wallet', label: 'Wallet & Credits', icon: Wallet },
+  { id: 'wallet', label: 'Wallet & Tokens', icon: Wallet },
   { id: 'settings', label: 'Account Settings', icon: GearSix },
   { id: 'help', label: 'Help Center', icon: Question },
   { id: 'legal', label: 'Terms & Legal', icon: FileText },
@@ -157,7 +157,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       if (r.success && r.claimed) {
         setLocalCredits(r.credits);
         setClaimableToday(false);
-        setClaimMessage(`+${r.added} credits claimed for today.`);
+        setClaimMessage(`+${r.added} tokens claimed for today.`);
       } else if (r.success && !r.claimed) {
         setClaimableToday(false);
         setClaimMessage(r.message || 'Already claimed today.');
@@ -190,7 +190,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
-        <h3 className="text-lg font-medium text-label mb-1">Wallet & Credits</h3>
+        <h3 className="text-lg font-medium text-label mb-1">Wallet & Tokens</h3>
         <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
       </div>
 
@@ -213,7 +213,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               disabled={claiming}
               className="w-full md:w-auto px-5 py-2.5 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
-              {claiming ? 'Claiming…' : 'Claim today’s credits (+6)'}
+              {claiming ? 'Claiming…' : 'Claim today’s tokens (+6)'}
             </button>
           )}
           <a

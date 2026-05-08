@@ -30,7 +30,7 @@ const navItems = [
 /* 2026-05-07 Leon — Help 移到 bottom row 与 Sign Out 平行（小按钮，
  * pill 底部左右成对）。Divider 同时移除（剩 3 主菜单项，不需分组）。*/
 const userMenuItems = [
-  { Icon: Wallet,     label: 'Wallet & Credits', id: 'wallet'      },
+  { Icon: Wallet,     label: 'Wallet & Tokens', id: 'wallet'      },
   { Icon: GearSix,    label: 'Account Settings', id: 'settings'    },
   { Icon: FileText,   label: 'Terms & Legal',    id: 'legal'       },
 ];

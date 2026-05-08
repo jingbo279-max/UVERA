@@ -25,10 +25,10 @@ const PLANS = [
     color: 'text-label-secondary',
     accent: 'stone',
     isFree: true,
-    credits: '6 credits / day',
+    credits: '6 tokens / day',
     gen: null,
     desc: 'Free access to basic features',
-    features: ['Basic creation features', '6 daily login credits', '20 welcome credits (one-time)'],
+    features: ['Basic creation features', '6 daily login tokens', '20 welcome tokens (one-time)'],
   },
   {
     id: 'starter',
@@ -37,10 +37,10 @@ const PLANS = [
     color: 'text-blue-600 dark:text-blue-400',
     accent: 'blue',
     isFree: false,
-    credits: '500 credits / month',
+    credits: '500 tokens / month',
     gen: null,
     desc: null,
-    features: ['+ 6 daily login credits', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: ['+ 6 daily login tokens', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
   {
     id: 'creator',
@@ -49,11 +49,11 @@ const PLANS = [
     color: 'text-violet-600 dark:text-violet-400',
     accent: 'violet',
     isFree: false,
-    credits: '1,500 credits / month',
+    credits: '1,500 tokens / month',
     gen: null,
     desc: null,
     popular: true,
-    features: ['+ 6 daily login credits', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: ['+ 6 daily login tokens', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
   {
     id: 'studio',
@@ -62,18 +62,18 @@ const PLANS = [
     color: 'text-amber-600 dark:text-amber-400',
     accent: 'amber',
     isFree: false,
-    credits: '5,000 credits / month',
+    credits: '5,000 tokens / month',
     gen: null,
     desc: null,
-    features: ['+ 6 daily login credits', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: ['+ 6 daily login tokens', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
   },
 ];
 
 const CTA_COPY = {
-  free:     { label: "You're on the free plan",  heading: 'Claim 6 credits every day · upgrade for monthly bulk',  desc: 'Free includes a 20-credit welcome gift plus 6 daily credits you can claim with one tap. Upgrade for a monthly credit pool plus watermark-free export, advanced voice cloning, and lip sync.', btn: 'Explore plans →', disabled: true },
-  starter:  { label: 'Upgrade to Starter',        heading: '500 monthly credits. $25/mo.',                          desc: 'Get 500 credits each month with each billing cycle — plus the 6 daily login credits available to all users. Includes watermark-free export, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
-  creator:  { label: 'Upgrade to Creator',         heading: '1,500 monthly credits. No watermark. Pro models.',     desc: '1,500 credits each month plus 6 daily login credits. Watermark-free export, advanced voice cloning, lip sync, CapCut draft export, and NanoBanana Pro model access.', btn: 'Upgrade to Creator →', disabled: false },
-  studio:   { label: 'Upgrade to Studio',          heading: '5,000 monthly credits. Maximum output.',               desc: '5,000 credits each month plus 6 daily login credits — full feature access with the highest monthly allocation available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
+  free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Upgrade for a monthly token pool plus watermark-free export, advanced voice cloning, and lip sync.', btn: 'Explore plans →', disabled: true },
+  starter:  { label: 'Upgrade to Starter',        heading: '500 monthly tokens. $25/mo.',                          desc: 'Get 500 tokens each month with each billing cycle — plus the 6 daily login tokens available to all users. Includes watermark-free export, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
+  creator:  { label: 'Upgrade to Creator',         heading: '1,500 monthly tokens. No watermark. Pro models.',     desc: '1,500 tokens each month plus 6 daily login tokens. Watermark-free export, advanced voice cloning, lip sync, CapCut draft export, and NanoBanana Pro model access.', btn: 'Upgrade to Creator →', disabled: false },
+  studio:   { label: 'Upgrade to Studio',          heading: '5,000 monthly tokens. Maximum output.',               desc: '5,000 tokens each month plus 6 daily login tokens — full feature access with the highest monthly allocation available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
 };
 
 /* ─── Component ─── */
@@ -173,17 +173,17 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
           Subscription
         </h2>
         <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
-          Manage your plan and credits
+          Manage your plan and tokens
         </p>
       </div>
 
-      {/* ── Credits status ── */}
+      {/* ── Tokens status ── */}
       <div className={`${px} mb-8`}>
         <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
               <div className="text-xs text-label-secondary mb-1">
-                Credits remaining
+                Tokens remaining
                 <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
                   One-time gift
                 </span>
@@ -205,7 +205,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
             <div className="h-full bg-accent rounded-full" style={{ width: '100%' }} />
           </div>
           <p className="text-xs text-label-tertiary mt-2">
-            Welcome gift · credits do not reset — upgrade for daily credits
+            Welcome gift · tokens do not reset — upgrade for daily tokens
           </p>
         </div>
       </div>
@@ -293,7 +293,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                   </>
                 )}
 
-                {/* Credits */}
+                {/* Tokens */}
                 {plan.credits && (
                   <div className="text-[11px] font-medium text-accent mt-2 mb-0.5">{plan.credits}</div>
                 )}
@@ -371,7 +371,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
           {/* Footnote */}
           <div className="px-6 py-3 border-t border-background-tertiary flex items-center gap-4 flex-wrap">
-            {['Cancel anytime', 'No hidden fees', 'Monthly credits with each billing', '+6 daily login credits for everyone'].map((note, i) => (
+            {['Cancel anytime', 'No hidden fees', 'Monthly tokens with each billing', '+6 daily login tokens for everyone'].map((note, i) => (
               <span key={i} className="flex items-center gap-1.5 text-[11px] text-label-tertiary">
                 <span className="w-1 h-1 rounded-full bg-label-quaternary" />
                 {note}
