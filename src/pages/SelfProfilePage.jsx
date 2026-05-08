@@ -130,7 +130,7 @@ export default function SelfProfilePage({
        *   right-4 = 16px viewport edge。z-[15] 高于 sticky tabs (z-40 是
        *   tabs 但 fixed action bar 应在最上层；用 z-[45] 与 sticky tabs 同级
        *   或 higher 以免 scroll 时被 tabs 盖）。 */}
-      <div className={`fixed z-[45] right-4 flex items-center gap-1 ${isSmallScreen ? 'top-[60px]' : 'top-[100px]'}`}>
+      <div className={`fixed z-[45] right-4 flex items-center gap-1 ${isSmallScreen ? 'top-3' : 'top-[100px]'}`}>
         <button
           onClick={() => setActiveSection('wallet')}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
