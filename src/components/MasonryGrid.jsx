@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
 import ReportContentModal from './ReportContentModal';
+import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 import { Stream } from '@cloudflare/stream-react';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -766,13 +767,21 @@ export default function MasonryGrid({
 
                 {/* Video (rendered lazily when card enters viewport) */}
                 {item.video && visibleCards.has(item.id) && (() => {
-                  const isCF = item.video.includes('videodelivery.net');
-                  const cfUid = isCF ? item.video.split('/').pop() : null;
+                  // Detection now matches both URL forms — videodelivery.net
+                  // (legacy HLS path) and iframe.cloudflarestream.com (new
+                  // canonical form written by /api/admin/user-videos/review
+                  // and /api/series/publish). Without this, user-uploaded
+                  // videos rendered as broken <video src=iframe-html-page>.
+                  const isCF = isStreamUrl(item.video);
+                  const cfUid = isCF ? extractStreamUid(item.video) : null;
                   const className = `absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id ? 'opacity-100' : 'opacity-0'
                   }`;
                   
-                  if (isCF) {
+                  // Fall through to <video> if isCF but UID extraction
+                  // failed (malformed URL). <Stream src={null}> would render
+                  // a blank iframe — better to attempt the original URL.
+                  if (isCF && cfUid) {
                     return (
                       <Stream
                         streamRef={el => {

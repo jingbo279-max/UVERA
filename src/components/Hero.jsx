@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useRef, useEffect, useCallback, useState } from 'react';
 import { Play, CaretDown } from '@phosphor-icons/react';
+import { Stream } from '@cloudflare/stream-react';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
+import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 
 const Spline = lazy(() => import('@splinetool/react-spline'));
 
@@ -76,10 +78,36 @@ function GradientFallback({ gradient }) {
   );
 }
 
-/* ─── Video slide with error fallback ─── */
+/* ─── Video slide with error fallback ───
+ * Renders Cloudflare Stream-hosted videos via the Stream React component
+ * (handles HLS / iframe / adaptive bitrate transparently); plain mp4 URLs
+ * (e.g. R2 self-hosted) fall through to <video>. Without this Stream
+ * detection the Hero would silently render a blank slide for any user-
+ * uploaded video that got published to Discover. */
 function VideoSlide({ src }) {
   const [error, setError] = useState(false);
   if (error) return <GradientFallback gradient="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)" />;
+
+  if (isStreamUrl(src)) {
+    const uid = extractStreamUid(src);
+    if (uid) {
+      return (
+        <Stream
+          src={uid}
+          autoplay
+          loop
+          muted
+          controls={false}
+          preload="auto"
+          className="absolute inset-0 w-full h-full"
+          // Stream-react renders its own <iframe>; there's no onError prop
+          // — failures surface as a black frame which is acceptable for
+          // hero (next slide takes over after the dwell timer).
+        />
+      );
+    }
+  }
+
   return (
     <video
       src={src}

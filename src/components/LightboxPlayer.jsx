@@ -9,6 +9,7 @@ import { formatCompactNumber } from '../utils/formatNumber';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { markAsWatched } from '../utils/watchedHistory';
+import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 
 /* Shared style for glass control buttons */
 const ctrlBtn = {
@@ -291,11 +292,15 @@ export default function LightboxPlayer({
             style={mediaStyle(videoAR || item.aspectRatio, '16/9')}
           >
             {(() => {
-              const isCF = item.video.includes('videodelivery.net');
-              const cfUid = isCF ? item.video.split('/').pop() : null;
+              // Detection now matches both URL forms; see src/utils/streamUrl.js.
+              // Pre-fix this only matched videodelivery.net, which broke
+              // playback for the iframe.cloudflarestream.com URLs that
+              // /api/admin/user-videos/review and /api/series/publish write.
+              const isCF = isStreamUrl(item.video);
+              const cfUid = isCF ? extractStreamUid(item.video) : null;
               const className = "w-full h-full object-cover";
 
-              if (isCF) {
+              if (isCF && cfUid) {
                 return (
                   <Stream
                     streamRef={videoRef}
