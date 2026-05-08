@@ -123,8 +123,14 @@ export default function SelfProfilePage({
       style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
     >
 
-      {/* Actions row — pinned to viewport top-right; padding 与 right-4 对称 (top-4 right-4 = 16px each) */}
-      <div className="absolute top-4 right-4 z-10 flex items-center gap-1">
+      {/* Actions row — 2026-05-08 Leon: fixed viewport-anchored 置顶（贴
+       * NavigationBar 下方）。
+       *   mobile NavigationBar ~52 高 → top-[60px] (8px breathing)
+       *   desktop NavigationBar ~96 高 → top-[100px] (4px breathing)
+       *   right-4 = 16px viewport edge。z-[15] 高于 sticky tabs (z-40 是
+       *   tabs 但 fixed action bar 应在最上层；用 z-[45] 与 sticky tabs 同级
+       *   或 higher 以免 scroll 时被 tabs 盖）。 */}
+      <div className={`fixed z-[45] right-4 flex items-center gap-1 ${isSmallScreen ? 'top-[60px]' : 'top-[100px]'}`}>
         <button
           onClick={() => setActiveSection('wallet')}
           className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
