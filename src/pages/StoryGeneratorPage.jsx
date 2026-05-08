@@ -472,12 +472,37 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     if ((isContinuation || isRecast) && transcript && !generatedScript && !isGeneratingScript && (step === 0 || step === 3)) {
       if (scriptGenAttemptedRef.current) return;
       scriptGenAttemptedRef.current = true;
-      
+
       console.log("[Continuation/Recast] Auto-generating script...");
       setStep(3); // Prevents infinite loop by moving out of step 0
       handleGenerateScript(true);
     }
   }, [isContinuation, isRecast, transcript, generatedScript, isGeneratingScript, step]);
+
+  // Auto-advance to render after script generation completes for
+  // Recast / Continuation. Without this the user sits forever on the
+  // "Preparing video assets…" loading screen because the normal
+  // Quick Mode handoff (user clicks "Confirm and enter Render Station"
+  // at step 3) is hidden behind the loading overlay for these flows.
+  //
+  // Guard with renderProgress === 0 so we only fire once — the render
+  // pipeline itself moves renderProgress to 1+ inside handleNextToRender.
+  // Use a separate ref so a Recast restart (back-button) re-arms.
+  const autoRenderTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (
+      (isContinuation || isRecast) &&
+      generatedScript &&
+      !isGeneratingScript &&
+      renderProgress === 0 &&
+      !autoRenderTriggeredRef.current
+    ) {
+      autoRenderTriggeredRef.current = true;
+      console.log("[Continuation/Recast] Script ready — auto-advancing to render…");
+      handleNextToRender();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isContinuation, isRecast, generatedScript, isGeneratingScript, renderProgress]);
 
   // The script generation now pauses at step 3 for user review.
 
@@ -2381,7 +2406,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           </div>
           
           {!isGeneratingScript && !generatedScript && (
-            <button 
+            <button
               onClick={() => {
                 scriptGenAttemptedRef.current = false;
                 setStep(0);
@@ -2389,6 +2414,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               className="mt-6 px-6 py-2 bg-background-secondary hover:bg-background-tertiary rounded-full text-label-secondary text-sm font-medium transition flex items-center gap-2"
             >
               <ArrowsClockwise size={16} /> Retry script generation
+            </button>
+          )}
+
+          {/* Fallback: if auto-advance to render didn't fire (e.g. user
+              navigated away mid-flow, network blip, etc.) the script will
+              be ready but renderProgress stays 0. Give the user an escape
+              hatch so they can manually trigger the render pipeline. */}
+          {!isGeneratingScript && generatedScript && renderProgress === 0 && (
+            <button
+              onClick={() => {
+                autoRenderTriggeredRef.current = true;
+                handleNextToRender();
+              }}
+              className="mt-6 px-6 py-2 bg-accent hover:bg-accent/90 rounded-full text-white text-sm font-medium transition flex items-center gap-2"
+            >
+              Start render now
             </button>
           )}
         </div>
