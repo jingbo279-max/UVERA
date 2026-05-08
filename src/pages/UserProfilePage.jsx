@@ -256,7 +256,9 @@ export default function UserProfilePage({
       </div>
 
       {/* ── Content Grid ── */}
-      <div className="flex-1 bg-background pt-4">
+      {/* 2026-05-08 Leon — 去掉 bg-background：内容区直接浮在页面渐变上，
+          避免 empty state 时显得是个 dark rectangle backdrop。 */}
+      <div className="flex-1 pt-4">
         {activeItems.length === 0 ? (
           <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
             <p className="text-label text-base font-medium mb-1">
