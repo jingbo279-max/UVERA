@@ -119,7 +119,7 @@ export default function SelfProfilePage({
      * Library / UserProfilePage 统一：pl 92 / pr 56。Mobile 各 children 保留
      * px-4 自身。 */
     <div
-      className="relative w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10"
+      className={`relative w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col ${isSmallScreen ? 'pt-2' : 'pt-10'}`}
       style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
     >
 
@@ -208,18 +208,16 @@ export default function SelfProfilePage({
        * visionOS 双轨 + light/dark 自动）。无 sticky bg backdrop — 让 segmented
        * control 自身玻璃 pill 直接浮在页面渐变上，避免矩形 backdrop 破坏视觉。 */}
       <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto">
-          <SegmentedControl
-            segments={[
-              { value: 'works',   label: 'Works' },
-              { value: 'recasts', label: 'Recasts' },
-              { value: 'liked',   label: 'Liked' },
-            ]}
-            value={profileTab}
-            onChange={setProfileTab}
-            className={isSmallScreen ? 'w-full max-w-[320px]' : 'w-[360px]'}
-          />
-        </div>
+        <SegmentedControl
+          segments={[
+            { value: 'works',   label: 'Works' },
+            { value: 'recasts', label: 'Recasts' },
+            { value: 'liked',   label: 'Liked' },
+          ]}
+          value={profileTab}
+          onChange={setProfileTab}
+          className="pointer-events-auto w-full max-w-[360px] mx-4"
+        />
       </div>
 
       {/* ── Content Grid ── */}

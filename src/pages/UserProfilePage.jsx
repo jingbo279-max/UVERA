@@ -242,17 +242,15 @@ export default function UserProfilePage({
        * 2026-05-08 Leon — 与 SelfProfilePage 同样：design-system SegmentedControl，
        * 无 sticky bg backdrop（让 segmented pill 直接浮在页面渐变上）。 */}
       <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto">
-          <SegmentedControl
-            segments={[
-              { value: 'works',   label: 'Works' },
-              { value: 'recasts', label: 'Recasts' },
-            ]}
-            value={profileTab}
-            onChange={setProfileTab}
-            className={isSmallScreen ? 'w-full max-w-[280px]' : 'w-[280px]'}
-          />
-        </div>
+        <SegmentedControl
+          segments={[
+            { value: 'works',   label: 'Works' },
+            { value: 'recasts', label: 'Recasts' },
+          ]}
+          value={profileTab}
+          onChange={setProfileTab}
+          className="pointer-events-auto w-full max-w-[280px] mx-4"
+        />
       </div>
 
       {/* ── Content Grid ── */}
