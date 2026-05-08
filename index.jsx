@@ -438,7 +438,12 @@ function IndexPage() {
      auto-resets isOpen=false on non-mobile viewports. */
   const [forcedOverlayOpen, setForcedOverlayOpen] = useState(false);
 
-  const isForced = !!(lightboxItem || activeSection === 'create-music' || activeSection === 'create');
+  /* 2026-05-08 Leon — 'create' 从 forced overlay 列表移除：
+   * Create 频道 (StoryGenerator 入口) 是 section page，非 modal/immerse，
+   * sidebar + profile pill 应正常 render 方便调试时切其他频道。
+   * lightboxItem (沉浸态 video modal) + create-music (VideoEditor 全屏)
+   * 仍 forced overlay。 */
+  const isForced = !!(lightboxItem || activeSection === 'create-music');
 
   const effectiveSidebar = isForced
     ? {
