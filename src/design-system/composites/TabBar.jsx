@@ -204,7 +204,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           {/* ── User identity block ── */}
           <div className="pt-2 px-2">
             {/* Avatar + name row — 2026-05-07 Leon: wrap into clickable
-             * button → 自己的 profile / 账号设置（MobileProfilePage，
+             * button → 自己的 profile / 账号设置（SelfProfilePage，
              * activeSection === 'profile'）。
              * 区别：/u/:userId 是第三方查看的 UserProfilePage，自己的设置页
              * 走 internal section state 而非 URL（与 mobile BottomTabBar

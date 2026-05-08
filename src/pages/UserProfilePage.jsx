@@ -7,7 +7,7 @@ import { formatCompactNumber } from '../utils/formatNumber';
 /* ─────────────────────────────────────────────────────────── */
 /*  UserProfilePage — 看别人的主页（route: /u/:userId）         */
 /*                                                            */
-/*  与 MobileProfilePage 的区别：                              */
+/*  与 SelfProfilePage 的区别（2026-05-08 重命名）：            */
 /*   - 无 Edit Profile / Wallet / Settings / SignOut          */
 /*   - 无 Liked tab（用户私域偏好不公开）                       */
 /*   - 不展示 characters / Avatars 库（§1 红线 — 私有 Avatar    */

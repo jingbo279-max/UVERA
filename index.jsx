@@ -28,7 +28,7 @@ import AuthPage          from './src/pages/AuthPage';
 // SegmentedControl now rendered inside NavigationBar (Header) for both mobile & desktop
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
 import SettingsPage      from './src/pages/SettingsPage';
-import MobileProfilePage from './src/pages/MobileProfilePage';
+import SelfProfilePage from './src/pages/SelfProfilePage';
 import UserProfilePage   from './src/pages/UserProfilePage';
 import VersionUpdater    from './src/components/VersionUpdater';
 import InstallAppBanner  from './src/components/InstallAppBanner';
@@ -933,7 +933,7 @@ function IndexPage() {
               className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
-              <MobileProfilePage
+              <SelfProfilePage
                 isSmallScreen={isSmallScreen}
                 setActiveSection={setActiveSection}
                 allItems={shuffledMediaItems}

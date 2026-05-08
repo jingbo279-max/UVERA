@@ -6,9 +6,18 @@ import { formatCompactNumber } from '../utils/formatNumber';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 /* ─────────────────────────────────────────────────────────── */
-/*  MobileProfilePage                                         */
+/*  SelfProfilePage — 自己的个人主页 (route: /profile)          */
+/*                                                            */
+/*  原 MobileProfilePage 重命名 (2026-05-08 Leon)。命名对仗：  */
+/*    SelfProfilePage  /profile     看自己（含 Edit / Wallet  */
+/*                                  / Settings / SignOut /    */
+/*                                  Liked tab）               */
+/*    UserProfilePage  /u/:userId   看别人（无私域操作；含    */
+/*                                  Back / Follow）           */
+/*  Desktop + Mobile 共用此组件（按 isSmallScreen 切 mobile-  */
+/*  only 行为，如 px-4 / safe-area padding）。                 */
 /* ─────────────────────────────────────────────────────────── */
-export default function MobileProfilePage({
+export default function SelfProfilePage({
   isSmallScreen,
   setActiveSection,
   allItems,
