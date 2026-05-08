@@ -926,25 +926,33 @@ function IndexPage() {
 
           ) : activeSection === 'profile' ? (
             /* ── Profile page — (mobile BottomTabBar 方案B) ────── */
-            <MobileProfilePage
-              isSmallScreen={isSmallScreen}
-              setActiveSection={setActiveSection}
-              allItems={shuffledMediaItems}
-              isMuted={isMuted}
-              likedItems={likedItems}
-              toggleLike={toggleLike}
-              savedItems={savedItems}
-              toggleSave={toggleSave}
-              onPlay={(item) => setLightboxItem(item)}
-              onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
-              onCardHover={setGridPlayerItem}
-              cardRefs={cardRefs}
-              videoRefs={videoRefs}
-              audioRefs={audioRefs}
-              hoveredCard={hoveredCard}
-              setHoveredCard={setHoveredCard}
-              visibleCards={visibleCards}
-            />
+            /* 2026-05-08 Leon — 加 outer wrapper 与 Discover/Library/UserProfile
+             * 一致：getMainPaddingLeft (pl-20=80) + UserProfilePage 顶层 paddingLeft 92
+             * → 内容左 = 172px 对齐 discover masonry / library h1。 */
+            <div
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)}`}
+              style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
+            >
+              <MobileProfilePage
+                isSmallScreen={isSmallScreen}
+                setActiveSection={setActiveSection}
+                allItems={shuffledMediaItems}
+                isMuted={isMuted}
+                likedItems={likedItems}
+                toggleLike={toggleLike}
+                savedItems={savedItems}
+                toggleSave={toggleSave}
+                onPlay={(item) => setLightboxItem(item)}
+                onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
+                onCardHover={setGridPlayerItem}
+                cardRefs={cardRefs}
+                videoRefs={videoRefs}
+                audioRefs={audioRefs}
+                hoveredCard={hoveredCard}
+                setHoveredCard={setHoveredCard}
+                visibleCards={visibleCards}
+              />
+            </div>
 
           ) : activeSection === 'user-profile' ? (
             /* ── User Profile page (/u/:userId) — 看别人的主页 ── */
