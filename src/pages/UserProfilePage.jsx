@@ -161,7 +161,7 @@ export default function UserProfilePage({
     >
 
       {/* ── Header Area ── */}
-      <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6 border-b border-background-tertiary relative`}>
+      <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6 relative`}>
 
         {/* Back button (top left) */}
         {onBack && (
@@ -239,18 +239,20 @@ export default function UserProfilePage({
       </div>
 
       {/* ── Tabs SegmentedControl ──
-       * 2026-05-08 Leon — 与 SelfProfilePage 同样换成 design-system
-       * SegmentedControl 组件（iOS / visionOS 双轨 + light/dark 自动）。 */}
-      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md py-3 flex justify-center">
-        <SegmentedControl
-          segments={[
-            { value: 'works',   label: 'Works' },
-            { value: 'recasts', label: 'Recasts' },
-          ]}
-          value={profileTab}
-          onChange={setProfileTab}
-          className={isSmallScreen ? 'w-full max-w-[280px]' : 'w-[280px]'}
-        />
+       * 2026-05-08 Leon — 与 SelfProfilePage 同样：design-system SegmentedControl，
+       * 无 sticky bg backdrop（让 segmented pill 直接浮在页面渐变上）。 */}
+      <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto">
+          <SegmentedControl
+            segments={[
+              { value: 'works',   label: 'Works' },
+              { value: 'recasts', label: 'Recasts' },
+            ]}
+            value={profileTab}
+            onChange={setProfileTab}
+            className={isSmallScreen ? 'w-full max-w-[280px]' : 'w-[280px]'}
+          />
+        </div>
       </div>
 
       {/* ── Content Grid ── */}

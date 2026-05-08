@@ -149,7 +149,7 @@ export default function SelfProfilePage({
       </div>
 
       {/* ── Header Area ── */}
-      <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6 border-b border-background-tertiary`}>
+      <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6`}>
 
         {/* Profile Picture */}
         <button
@@ -207,20 +207,22 @@ export default function SelfProfilePage({
       </div>
 
       {/* ── Tabs SegmentedControl ──
-       * 2026-05-08 Leon — 替代 underline 自定义 tabs，统一用 design-system
-       * SegmentedControl 组件（iOS / visionOS 双轨规格 + light/dark mode 自动）。
-       * Centered + max-w 限宽，避免 desktop 上 segment 撑满整宽视觉过散。 */}
-      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md py-3 flex justify-center">
-        <SegmentedControl
-          segments={[
-            { value: 'works',   label: 'Works' },
-            { value: 'recasts', label: 'Recasts' },
-            { value: 'liked',   label: 'Liked' },
-          ]}
-          value={profileTab}
-          onChange={setProfileTab}
-          className={isSmallScreen ? 'w-full max-w-[320px]' : 'w-[360px]'}
-        />
+       * 2026-05-08 Leon — 用 design-system SegmentedControl 组件（iOS /
+       * visionOS 双轨 + light/dark 自动）。无 sticky bg backdrop — 让 segmented
+       * control 自身玻璃 pill 直接浮在页面渐变上，避免矩形 backdrop 破坏视觉。 */}
+      <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto">
+          <SegmentedControl
+            segments={[
+              { value: 'works',   label: 'Works' },
+              { value: 'recasts', label: 'Recasts' },
+              { value: 'liked',   label: 'Liked' },
+            ]}
+            value={profileTab}
+            onChange={setProfileTab}
+            className={isSmallScreen ? 'w-full max-w-[320px]' : 'w-[360px]'}
+          />
+        </div>
       </div>
 
       {/* ── Content Grid ── */}
