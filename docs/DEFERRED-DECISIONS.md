@@ -247,6 +247,55 @@ contract / 上传流程）
 
 ---
 
+## D-009 · 法律主体名称从 longVV Ltd 批量替换为甲方提供的正式名称
+
+**记录日期**：2026-05-08
+**当前状态**：所有用户面向 + 内部文档仍写 `longVV Ltd`（约 35 处），其中
+- `docs/TERMS-OF-SERVICE.md:10` 自带 `[REVIEW NEEDED — Delaware]` 标注，说明法律主体本身就还没最终确认
+- 用户实际能看到的位置：Footer / LegalPage 渲染的 3 个 markdown
+**触发条件**（任一满足即可执行）：
+- [ ] 甲方提供正式公司名 + 注册州（如 "Uvera Inc, Delaware"）
+- [ ] 律师确认主体名称定稿
+
+**触发后的动作**（一次 sed 批量替换）：
+
+1. **用户面向（LegalPage 渲染，3 文件，~23 处）**：
+   - `public/legal/terms.md` — 12 处 `longVV Ltd` / `longVV LTD` / `longVV` 单独
+   - `public/legal/privacy.md` — 3 处
+   - `public/legal/content-license.md` — 8 处
+
+2. **Footer（全站可见）**：
+   - `src/components/Footer.jsx:13` — `© {year} longVV Ltd`
+
+3. **内部文档源稿（团队参考用，~10 处）**：
+   - `docs/TERMS-OF-SERVICE.md` — 同 public 镜像
+   - `docs/PRIVACY.md` — 同 public 镜像
+   - `docs/CONTENT-LICENSE.md` — 同 public 镜像
+   - `docs/COMPLIANCE.md:220` — `主体：longVV Ltd（美国，默认 Delaware...）`
+   - `docs/GA-DELIVERABLES.md:362` — `主体：美国 longVV ltd`
+   - `docs/PRODUCT-NARRATIVE.md:14, 475` — 项目叙述里 2 处
+
+4. **变更记录**：
+   - `changes.md:156` — 历史记录里 1 处（也可保留作历史档案）
+
+5. **同步更新 [REVIEW NEEDED] 标注**：
+   - `docs/TERMS-OF-SERVICE.md:10` `public/legal/terms.md:10` 删除 `[REVIEW NEEDED — Delaware]` 标注
+   - `docs/{TERMS,PRIVACY,CONTENT-LICENSE}.md` 顶部 metadata 改 v0.1 draft → v1.0
+
+**保留不动**（基础设施 / 后端 API 真实名，与公司主体无关）：
+- `vite.config.js` `/neodomain-api` proxy
+- `public/_worker.js` `dev.neodomain.cn` / `ga.neodomain.cn` / `story.neodomain.cn`
+- `src/api/neoaiService.js` 注释 + log + error msg
+- `src/api/adminService.js:290` admin 历史 seed filter
+- `scripts/sync-notion.js` Notion sync 工具
+
+**估算成本**：单次 grep + sed 批量替换 + 1 次 build verify + 1 次 commit + 1 次 push，~10 分钟
+
+**相关讨论原文**：2026-05-08 Leon 在 Profile session 看 LegalPage 时发现 `Longvv ltd` 文本，提议替换为 UVERA.ai。Claude 警告"域名不是法律实体不能签合同"，Leon 决定保留待甲方提供正式名称
+**相关规则**：MEMORY.md "品牌更名记录"（longvv → Uvera 2026-04-18，公司主体未跟随）
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
