@@ -197,13 +197,10 @@ export default function SelfProfilePage({
           </div>
         </div>
 
-        {/* Action Call */}
-        <button 
-          onClick={() => setActiveSection('settings')}
-          className="mt-6 px-8 py-2.5 rounded-full border border-background-tertiary bg-background hover:bg-background-secondary text-[14px] font-medium text-label transition-colors w-full max-w-[200px]"
-        >
-          Edit Profile
-        </button>
+        {/* 2026-05-08 Leon — Edit Profile button 移除：与右上角 GearSix
+         * 齿轮（同样 setActiveSection('settings')）+ desktop Sidebar profile
+         * pill 内 "Account Settings" menu 项功能重复。Header 区简化为
+         * avatar + name + email + stats，无 redundant CTA。 */}
       </div>
 
       {/* ── Tabs SegmentedControl ──
