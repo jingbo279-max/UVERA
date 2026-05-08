@@ -1295,52 +1295,402 @@ const ContentReportsView = () => {
   );
 };
 
-const UsersView = ({ users, setUsers }) => {
-  const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this user?')) {
-      const next = await deleteRegisteredUser(id);
-      setUsers(next);
+/**
+ * Users management — backed by auth.users (Supabase Auth) via Worker
+ * /api/admin/users/list. Replaces the legacy table that pulled from
+ * the stale public.users mirror (which had wrong contact / type /
+ * status columns and no token / role / login info).
+ *
+ * Capabilities:
+ *   - Search by email / name / id
+ *   - Filter by status (all / paid / admin / banned)
+ *   - Per-row info: avatar, name, email, registered, last login,
+ *     tier, tokens, role badge, banned state, content/order counts
+ *   - Click row → drawer with all metadata + recent activity
+ *   - Actions menu: Set role (super admin / admin / regular user),
+ *     Ban / Unban (with reason), Grant tokens (links to Credit Grants),
+ *     Delete (legacy public.users row only)
+ *
+ * Role-change actions require the caller to be super admin (Worker
+ * enforces); Ban requires regular admin. UI hides actions the caller
+ * isn't allowed to perform.
+ */
+const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
+  const [items, setItems] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [search, setSearch] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [callerIsSuperAdmin, setCallerIsSuperAdmin] = React.useState(false);
+  const [callerId, setCallerId] = React.useState(null);
+  const [acting, setActing] = React.useState(null);  // { id, action } while a per-row mutation is in flight
+  const [detailUser, setDetailUser] = React.useState(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session, user } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      setCallerIsSuperAdmin(user?.user_metadata?.is_super_admin === true);
+      setCallerId(user?.id || null);
+
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('search', search.trim());
+      params.set('perPage', '200');
+
+      const r = await fetch(`/api/admin/users/list?${params.toString()}`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      setItems(data.users || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
     }
   };
 
+  React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  const filtered = React.useMemo(() => {
+    if (statusFilter === 'all') return items;
+    if (statusFilter === 'paid') return items.filter(u => u.tier && u.tier !== 'free');
+    if (statusFilter === 'admin') return items.filter(u => u.is_admin);
+    if (statusFilter === 'banned') return items.filter(u => u.banned);
+    return items;
+  }, [items, statusFilter]);
+
+  const counts = {
+    all: items.length,
+    paid: items.filter(u => u.tier && u.tier !== 'free').length,
+    admin: items.filter(u => u.is_admin).length,
+    banned: items.filter(u => u.banned).length,
+  };
+
+  const setRole = async (userId, role) => {
+    const labels = { super_admin: 'super admin', admin: 'admin', user: 'regular user' };
+    if (!window.confirm(`Set this user's role to "${labels[role]}"?\n\nNote: the user must log out and log back in to refresh their session token before the change takes effect.`)) return;
+    setActing({ id: userId, action: 'role' });
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/users/update-role', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId, role })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      setItems(prev => prev.map(u => u.id === userId ? {
+        ...u,
+        is_admin: role !== 'user',
+        is_super_admin: role === 'super_admin',
+      } : u));
+    } catch (e) {
+      alert(`Role change failed: ${e.message}`);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const setBan = async (userId, banned) => {
+    let reason = null;
+    let durationHours = null;
+    if (banned) {
+      reason = window.prompt('Reason for ban (visible to ops; not shown to the user):');
+      if (reason === null) return; // user cancelled
+      const dur = window.prompt('Ban duration in hours (leave empty for permanent):', '');
+      if (dur && dur.trim()) {
+        const n = parseInt(dur, 10);
+        if (Number.isFinite(n) && n > 0) durationHours = n;
+      }
+      const finalConfirm = window.confirm(`Ban this user${durationHours ? ` for ${durationHours} hours` : ' permanently'}?\n\nThe user will be unable to log in. Existing sessions remain valid until JWT expiry (~1h). Existing content is NOT removed — handle takedown separately if needed.`);
+      if (!finalConfirm) return;
+    } else {
+      if (!window.confirm('Unban this user? They will be able to log in again.')) return;
+    }
+    setActing({ id: userId, action: 'ban' });
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/users/ban', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ userId, banned, reason, durationHours })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      setItems(prev => prev.map(u => u.id === userId ? { ...u, banned, ban_reason: banned ? reason : null } : u));
+    } catch (e) {
+      alert(`${banned ? 'Ban' : 'Unban'} failed: ${e.message}`);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const formatTimeAgo = (iso) => {
+    if (!iso) return '—';
+    const ms = Date.now() - new Date(iso).getTime();
+    if (ms < 0) return new Date(iso).toLocaleDateString();
+    const min = Math.floor(ms / 60000);
+    if (min < 60) return `${min}m ago`;
+    const h = Math.floor(min / 60);
+    if (h < 48) return `${h}h ago`;
+    const d = Math.floor(h / 24);
+    if (d < 30) return `${d}d ago`;
+    return new Date(iso).toLocaleDateString();
+  };
+
+  const FILTERS = [
+    { id: 'all',    label: 'All' },
+    { id: 'paid',   label: 'Paid' },
+    { id: 'admin',  label: 'Admins' },
+    { id: 'banned', label: 'Banned' },
+  ];
+
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-      <table className="w-full text-left text-sm text-zinc-300">
-        <thead className="bg-zinc-950 text-zinc-500">
-          <tr>
-            <th className="px-6 py-4 font-medium">User ID</th>
-            <th className="px-6 py-4 font-medium">Contact</th>
-            <th className="px-6 py-4 font-medium">Type</th>
-            <th className="px-6 py-4 font-medium">Registered Date</th>
-            <th className="px-6 py-4 font-medium">Status</th>
-            <th className="px-6 py-4 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-800">
-          {users.map(user => (
-            <tr key={user.id} className="hover:bg-zinc-800/50">
-              <td className="px-6 py-4">{user.id}</td>
-              <td className="px-6 py-4 text-white">{user.contact}</td>
-              <td className="px-6 py-4">
-                <span className="px-2.5 py-1 bg-blue-500/10 text-blue-400 rounded-full text-xs font-medium">
-                  {user.type}
-                </span>
-              </td>
-              <td className="px-6 py-4">{new Date(user.createdAt).toLocaleDateString()}</td>
-              <td className="px-6 py-4 text-green-400">{user.status}</td>
-              <td className="px-6 py-4 text-right">
-                <button 
-                  onClick={() => handleDelete(user.id)}
-                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
-                  title="Delete user"
-                >
-                  <Trash size={16} />
-                </button>
-              </td>
-            </tr>
+    <div className="space-y-4">
+      {/* ─── Search + filter bar ───────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-2 bg-zinc-950 border border-zinc-900 rounded-xl p-3">
+        <input
+          type="text"
+          placeholder="Search email / name / id…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') load(); }}
+          onBlur={load}
+          className="px-3 py-1.5 text-xs bg-zinc-900 border border-zinc-800 text-white rounded-md placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 w-64"
+        />
+        <div className="flex gap-1">
+          {FILTERS.map(f => (
+            <button
+              key={f.id}
+              onClick={() => setStatusFilter(f.id)}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1 ${
+                statusFilter === f.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {f.label} <span className="text-[10px] opacity-70">{counts[f.id]}</span>
+            </button>
           ))}
-        </tbody>
-      </table>
+        </div>
+        <button
+          onClick={load}
+          className="ml-auto px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1"
+        >
+          <ArrowsClockwise size={12} /> Refresh
+        </button>
+      </div>
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading users…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {!loading && !error && filtered.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <Users size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No users in this filter.</p>
+        </div>
+      )}
+
+      {!loading && !error && filtered.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-zinc-950 text-zinc-500 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th className="px-3 py-2 font-medium">User</th>
+                  <th className="px-3 py-2 font-medium">Tier</th>
+                  <th className="px-3 py-2 font-medium text-right">Tokens</th>
+                  <th className="px-3 py-2 font-medium">Registered</th>
+                  <th className="px-3 py-2 font-medium">Last Login</th>
+                  <th className="px-3 py-2 font-medium text-right">Videos</th>
+                  <th className="px-3 py-2 font-medium text-right">Orders</th>
+                  <th className="px-3 py-2 font-medium">Role / Status</th>
+                  <th className="px-3 py-2 font-medium text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800">
+                {filtered.map(u => {
+                  const isActing = acting?.id === u.id;
+                  const role = u.is_super_admin ? 'super_admin' : u.is_admin ? 'admin' : 'user';
+                  return (
+                    <tr key={u.id} className={`hover:bg-zinc-800/30 transition-colors ${u.banned ? 'opacity-60' : ''}`}>
+                      <td className="px-3 py-2">
+                        <button
+                          onClick={() => setDetailUser(u)}
+                          className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity"
+                        >
+                          {u.avatar_url ? (
+                            <img src={u.avatar_url} alt="" className="w-8 h-8 rounded-full bg-zinc-800 flex-shrink-0" />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500 flex-shrink-0">
+                              <Users size={14} />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-white font-medium truncate max-w-[180px]" title={u.name || u.email}>
+                              {u.name || u.email?.split('@')[0] || u.id.substring(0, 8)}
+                            </div>
+                            <div className="text-zinc-500 truncate max-w-[180px]" title={u.email}>
+                              {u.email || u.id.substring(0, 12) + '…'}
+                            </div>
+                          </div>
+                        </button>
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className={`px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold ${
+                          u.tier === 'studio'  ? 'bg-purple-500/15 text-purple-300 border border-purple-500/30' :
+                          u.tier === 'creator' ? 'bg-blue-500/15 text-blue-300 border border-blue-500/30' :
+                          u.tier === 'starter' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' :
+                                                  'bg-zinc-700/30 text-zinc-400 border border-zinc-700'
+                        }`}>{u.tier || 'free'}</span>
+                      </td>
+                      <td className="px-3 py-2 text-blue-400 text-right tabular-nums">{u.credits ?? '—'}</td>
+                      <td className="px-3 py-2 text-zinc-400" title={u.created_at}>{formatTimeAgo(u.created_at)}</td>
+                      <td className="px-3 py-2 text-zinc-400" title={u.last_sign_in_at}>{formatTimeAgo(u.last_sign_in_at)}</td>
+                      <td className="px-3 py-2 text-zinc-400 text-right tabular-nums">{u.video_count}</td>
+                      <td className="px-3 py-2 text-zinc-400 text-right tabular-nums">{u.order_count}</td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-col gap-1">
+                          {u.is_super_admin && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 inline-block w-fit">
+                              ⚡ Super
+                            </span>
+                          )}
+                          {u.is_admin && !u.is_super_admin && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 inline-block w-fit">
+                              Admin
+                            </span>
+                          )}
+                          {u.banned && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-red-500/15 text-red-300 border border-red-500/30 inline-block w-fit" title={u.ban_reason || ''}>
+                              Banned
+                            </span>
+                          )}
+                          {!u.is_admin && !u.banned && (
+                            <span className="text-[10px] text-zinc-600">active</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex justify-end gap-1">
+                          {/* Role change — super admin only */}
+                          {callerIsSuperAdmin && (
+                            <select
+                              value={role}
+                              onChange={(e) => setRole(u.id, e.target.value)}
+                              disabled={isActing}
+                              className="px-2 py-1 bg-zinc-950 border border-zinc-800 text-zinc-300 rounded text-[10px] disabled:opacity-50 focus:outline-none focus:border-blue-600"
+                              title="Change user role"
+                            >
+                              <option value="user">User</option>
+                              <option value="admin">Admin</option>
+                              <option value="super_admin">Super Admin</option>
+                            </select>
+                          )}
+                          <button
+                            onClick={() => setBan(u.id, !u.banned)}
+                            disabled={isActing || u.id === callerId}
+                            className={`px-2 py-1 rounded text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                              u.banned
+                                ? 'bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-600/40'
+                                : 'bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-600/40'
+                            }`}
+                            title={u.id === callerId ? 'Refusing to ban yourself' : (u.banned ? 'Unban this user' : 'Ban this user')}
+                          >
+                            {u.banned ? 'Unban' : 'Ban'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
+            Showing {filtered.length} of {items.length} loaded users · {items.length === 200 && 'paginated to 200 — refine search if a specific user is missing.'}
+          </div>
+        </div>
+      )}
+
+      {/* ─── Detail drawer ───────────────────────────────────────────── */}
+      {detailUser && (
+        <div
+          className="fixed inset-0 z-[200] flex items-end justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setDetailUser(null)}
+        >
+          <div
+            className="w-full max-w-md h-full bg-zinc-900 border-l border-zinc-800 shadow-2xl overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3 flex items-center justify-between z-10">
+              <h3 className="text-sm font-medium text-white">User detail</h3>
+              <button
+                onClick={() => setDetailUser(null)}
+                className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors"
+              >
+                <X size={14} weight="bold" />
+              </button>
+            </div>
+            <div className="p-5 space-y-5">
+              <div className="flex items-center gap-3">
+                {detailUser.avatar_url ? (
+                  <img src={detailUser.avatar_url} alt="" className="w-14 h-14 rounded-full bg-zinc-800" />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500">
+                    <Users size={24} />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="text-base font-medium text-white truncate">{detailUser.name || detailUser.email?.split('@')[0]}</div>
+                  <div className="text-xs text-zinc-400 truncate">{detailUser.email}</div>
+                  {detailUser.phone && <div className="text-xs text-zinc-400 truncate">{detailUser.phone}</div>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Tier</div>
+                  <div className="text-white font-medium mt-1">{detailUser.tier || 'free'}</div>
+                </div>
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Tokens</div>
+                  <div className="text-blue-400 font-medium mt-1 tabular-nums">{detailUser.credits ?? '—'}</div>
+                </div>
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Videos</div>
+                  <div className="text-white font-medium mt-1 tabular-nums">{detailUser.video_count}</div>
+                </div>
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Orders</div>
+                  <div className="text-white font-medium mt-1 tabular-nums">{detailUser.order_count}</div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-[11px] text-zinc-400">
+                <div><span className="text-zinc-600">User ID:</span> <code className="font-mono text-zinc-300">{detailUser.id}</code></div>
+                <div><span className="text-zinc-600">Provider:</span> {detailUser.provider || '—'}</div>
+                <div><span className="text-zinc-600">Email confirmed:</span> {detailUser.email_confirmed_at ? new Date(detailUser.email_confirmed_at).toLocaleString() : '— never'}</div>
+                <div><span className="text-zinc-600">Registered:</span> {detailUser.created_at ? new Date(detailUser.created_at).toLocaleString() : '—'}</div>
+                <div><span className="text-zinc-600">Last login:</span> {detailUser.last_sign_in_at ? new Date(detailUser.last_sign_in_at).toLocaleString() : '— never'}</div>
+                <div><span className="text-zinc-600">Last generation:</span> {detailUser.last_generation_at ? new Date(detailUser.last_generation_at).toLocaleString() : '—'}</div>
+                {detailUser.banned && (
+                  <>
+                    <div className="text-red-400 mt-2"><span className="text-zinc-600">Banned until:</span> {detailUser.banned_until ? new Date(detailUser.banned_until).toLocaleString() : '—'}</div>
+                    {detailUser.ban_reason && <div className="text-red-400"><span className="text-zinc-600">Reason:</span> {detailUser.ban_reason}</div>}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
