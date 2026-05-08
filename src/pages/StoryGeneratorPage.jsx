@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
@@ -211,6 +211,7 @@ const formatError = (err, fallback = 'Something went wrong') => {
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(0); // Step 0 = Character Select
   const [characters, setCharacters] = useState([]);
@@ -391,6 +392,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Load existing series when navigated from /my-series Continue link
   // (?series=<id>). Auto-switches creationLevel to 'series' and hydrates
+  /* 2026-05-08 Leon — sidebar Create click 时 IndexPage navigate('/create',
+   * { state: { freshNav: ts } }) 触发此 effect。重置 creationLevel 回 'select'
+   * 让用户从 series/quick 子流程返回 landing 选择页。 */
+  useEffect(() => {
+    if (location.state?.freshNav) {
+      setCreationLevel('select');
+    }
+  }, [location.state?.freshNav]);
+
   // all form fields. Owner-scoped via RLS — if a user pastes someone
   // else's series id into the URL, the query returns nothing and we
   // silently no-op (no security concern, just a stale link).

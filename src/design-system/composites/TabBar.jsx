@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Question, SignOut, CaretRight, FileText } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
 import { supabase } from '../../api/supabaseClient';
@@ -85,6 +86,26 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
    * userMenuExpanded was still true → menu text squished on top of avatar.
    * Pure hover keeps width + content in lockstep.                           */
   const [bouncingId, setBouncingId] = useState(null);
+  const navigate = useNavigate();
+
+  /* 2026-05-08 Leon — Sidebar nav 点击 dispatch 'sidebar-nav-reset' event +
+   * navigate state freshNav，让 section page 内部 sub-flow state (如
+   * StoryGeneratorPage creationLevel='series'/'quick') 能 reset 回 landing。
+   *
+   * Bug fix: Create 频道在 'Create a Series' / 'Quick Create' 子流程下点
+   * sidebar Create 不触发 setActiveSection state change（已在 'create'），
+   * StoryGeneratorPage internal creationLevel 不重置 → 卡在子流程。 */
+  const handleNavClick = (id) => {
+    setActiveSection(id);
+    setBouncingId(id);
+    /* 任意 nav click → fire freshNav signal。即使 activeSection 没变，
+     * 让 section page useEffect 监听 location.state.freshNav reset sub-state。 */
+    const targetPath = id === 'create' ? '/create'
+                     : id === 'library' ? '/library'
+                     : id === 'discover' ? '/discover'
+                     : `/${id}`;
+    navigate(targetPath, { state: { freshNav: Date.now() } });
+  };
 
   const isOverlay = sidebar.mode === SIDEBAR_MODE.OVERLAY;
 
@@ -166,7 +187,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveSection(item.id)}
+                onClick={() => handleNavClick(item.id)}
                 onMouseEnter={() => setBouncingId(item.id)}
                 className={`group/btn relative flex items-center transition-all duration-500 overflow-hidden cursor-pointer h-11 w-full rounded-full ${
                   isActive ? item.activeText : inactiveText
