@@ -8,6 +8,7 @@ import {
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
+import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
@@ -310,8 +311,9 @@ export default function SparkMode({
   const isSaved = item && savedItems?.has(item.id);
 
   /* P2-2 PiP — derive 部分（依赖 item）+ effect（依赖 item.id）。
-   * CF Stream iframe 不暴露 video element → 不支持 PiP，disabled fallback。 */
-  const isCurrentVideoCF = item?.video?.includes('videodelivery.net');
+   * CF Stream iframe 不暴露 video element → 不支持 PiP，disabled fallback。
+   * Detection 走共用 helper：videodelivery.net + iframe.cloudflarestream.com 都覆盖。 */
+  const isCurrentVideoCF = isStreamUrl(item?.video);
   const pipSupported = typeof document !== 'undefined' &&
     document.pictureInPictureEnabled && !isCurrentVideoCF;
 
@@ -1107,8 +1109,11 @@ export default function SparkMode({
                 {/* Render active slot + next slot (pos===2) for preload；prev (pos===0) 跳过以省带宽。
                  * non-active slot：autoplay=false、muted、无 ref/onEnded/onTimeUpdate，让浏览器仅下载不播放。 */}
                 {slotItem && slotItem.video && (isActive || pos === 2) && (() => {
-                  const isCF = slotItem.video.includes('videodelivery.net');
-                  const cfUid = isCF ? slotItem.video.split('/').pop() : null;
+                  // Detection via shared helper — pre-fix only matched
+                  // videodelivery.net, missed iframe.cloudflarestream.com
+                  // URLs that user-uploaded videos use.
+                  const isCF = isStreamUrl(slotItem.video);
+                  const cfUid = isCF ? extractStreamUid(slotItem.video) : null;
 
                   /* ════════════════════════════════════════════════════════
                    * Hybrid fit policy (Leon 2026-04-23)：
@@ -1137,7 +1142,9 @@ export default function SparkMode({
                     transform: 'translate(-50%, -50%)',
                   };
 
-                  if (isCF) {
+                  // Fall through to <video> if isCF but UID extraction failed
+                  // (malformed Stream URL) — better than rendering an empty Stream.
+                  if (isCF && cfUid) {
                     return (
                       <div className="spark-stream-cover" style={boxStyle}>
                         <Stream
@@ -1156,9 +1163,10 @@ export default function SparkMode({
                         />
                         {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
                           <div style={{ display: 'none' }}>
-                            {/* prefetched branch：metadata only，不抢带宽。Branch CTA 触发后再 full buffer */}
-                            {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                              <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
+                            {/* prefetched branch：metadata only，不抢带宽。Branch CTA 触发后再 full buffer.
+                               Detection now via shared helper to handle iframe.cloudflarestream.com URL form too. */}
+                            {isStreamUrl(prefetchedBranch.branch.video) ? (
+                              <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
                             ) : (
                               <video src={prefetchedBranch.branch.video} preload="metadata" />
                             )}
@@ -1188,9 +1196,10 @@ export default function SparkMode({
                       />
                       {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
                         <div style={{ display: 'none' }}>
-                          {/* prefetched branch：metadata only，不抢带宽 */}
-                          {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                            <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
+                          {/* prefetched branch：metadata only，不抢带宽。
+                             Detection via shared helper for iframe.cloudflarestream.com URLs. */}
+                          {isStreamUrl(prefetchedBranch.branch.video) ? (
+                            <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
                           ) : (
                             <video src={prefetchedBranch.branch.video} preload="metadata" />
                           )}
@@ -1665,13 +1674,15 @@ export default function SparkMode({
               );
             }
             if (!item.video) return null;
-            const isCF = item.video.includes('videodelivery.net');
-            const cfUid = isCF ? item.video.split('/').pop() : null;
+            // Detection via shared helper — covers both videodelivery.net
+            // and iframe.cloudflarestream.com URL forms.
+            const isCF = isStreamUrl(item.video);
+            const cfUid = isCF ? extractStreamUid(item.video) : null;
             const commonProps = {
               className: "absolute inset-0 w-full h-full object-contain",
               muted: isMuted,
             };
-            if (isCF) {
+            if (isCF && cfUid) {
               return (
                 <div onClick={togglePlay} className="absolute inset-0 z-0">
                   <Stream
@@ -1687,9 +1698,11 @@ export default function SparkMode({
                   />
                   {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
                     <div style={{ display: 'none' }}>
-                      {/* 2026-04-28 prefetched branch metadata only — Branch CTA 触发后再 buffer */}
-                      {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                        <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
+                      {/* 2026-04-28 prefetched branch metadata only — Branch CTA 触发后再 buffer.
+                         Detection now goes through shared helper to avoid the
+                         legacy split.pop() that mis-extracted HLS path segments. */}
+                      {isStreamUrl(prefetchedBranch.branch.video) ? (
+                        <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
                       ) : (
                         <video src={prefetchedBranch.branch.video} preload="metadata" />
                       )}
@@ -1713,9 +1726,10 @@ export default function SparkMode({
                 />
                 {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
                   <div style={{ display: 'none' }}>
-                    {/* 2026-04-28 prefetched branch metadata only */}
-                    {prefetchedBranch.branch.video.includes('cloudflare') || prefetchedBranch.branch.video.length === 32 ? (
-                      <Stream src={prefetchedBranch.branch.video.split('/').pop()} preload="metadata" controls={false} />
+                    {/* 2026-04-28 prefetched branch metadata only.
+                       Detection via shared helper for iframe.cloudflarestream.com URLs. */}
+                    {isStreamUrl(prefetchedBranch.branch.video) ? (
+                      <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
                     ) : (
                       <video src={prefetchedBranch.branch.video} preload="metadata" />
                     )}
