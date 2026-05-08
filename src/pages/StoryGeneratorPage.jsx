@@ -197,8 +197,11 @@ const formatError = (err, fallback = 'Something went wrong') => {
   if (msg.includes('SensitiveContent') || msg.includes('PrivacyInformation')) {
     return 'Your reference media triggered our safety filter. Please try again with material that does not contain real-person likenesses.';
   }
-  if (msg.toLowerCase().includes('insufficient') || /credits? required/i.test(msg)) {
-    return 'Not enough credits for this action. Upgrade your plan or share to earn more.';
+  // Worker / DB still call them 'credits' internally (column name in
+  // user_metadata) — match both spellings in the matcher so future
+  // renames don't break this branch silently.
+  if (msg.toLowerCase().includes('insufficient') || /credits?|tokens? required/i.test(msg)) {
+    return 'Not enough tokens for this action. Upgrade your plan or share to earn more.';
   }
   if (msg.includes('429') || msg.toLowerCase().includes('rate limit')) {
     return 'Too many requests right now. Please wait a moment and try again.';
@@ -873,7 +876,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleGenerateVideo = async () => {
     if (credits < 15) {
-      alert('Not enough credits. Video generation requires 15 credits. Upgrade your plan or claim daily credits to continue.');
+      alert('Not enough tokens. Video generation requires 15 tokens. Upgrade your plan or claim daily tokens to continue.');
       return;
     }
 
@@ -1083,13 +1086,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     
     const cost = freeModeCost;
     if (credits < cost) {
-      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits — current balance ${credits}.`);
+      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens — current balance ${credits}.`);
       setFreeSegmentGenerating(false);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits.`);
+      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens.`);
       setFreeSegmentGenerating(false);
       return;
     }
@@ -1453,12 +1456,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     // Deduct credits (dynamic cost)
     const cost = freeModeCost;
     if (credits < cost) {
-      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits — current balance ${credits}.`);
+      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens — current balance ${credits}.`);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`Not enough credits. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} credits.`);
+      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens.`);
       return;
     }
     setCredits(res.newCredits);
@@ -1679,7 +1682,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (res.success) {
         setCredits(res.newCredits);
         setDailyShareCount(res.newCount);
-        alert(`Share successful — +10 credits! (${res.newCount}/3 shares today)`);
+        alert(`Share successful — +10 tokens! (${res.newCount}/3 shares today)`);
       } else if (res.reason === 'daily_limit_reached') {
         alert('Daily share reward limit reached (3/3). Come back tomorrow.');
       }

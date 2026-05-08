@@ -91,9 +91,9 @@
 
 | 功能 | 状态 |
 |---|---|
-| 当前 credits 余额展示 | ✅ |
+| 当前 tokens 余额展示 | ✅ |
 | 当前 tier 展示 | ✅ |
-| **每日 +6 credits 主动领取** | ✅ |
+| **每日 +6 tokens 主动领取** | ✅ |
 | 已领取状态记忆 | ✅（防重复领）|
 | 订阅状态 | ✅ |
 | Stripe Customer Portal 跳转 | ✅ |
@@ -112,7 +112,7 @@
 |---|---|
 | Stripe Checkout（live mode）| ✅ |
 | Customer Portal（升降级 / 退订）| ✅ |
-| Webhook → 自动加 credits + 写 orders | ✅ |
+| Webhook → 自动加 tokens + 写 orders | ✅ |
 | Webhook 兜底（email fallback）| ✅（v1.0.5 修复）|
 | 手动补发审计（Credit Grants）| ✅（v1.0.6 完善对账 UI）|
 
@@ -175,7 +175,7 @@
 
 | Tab | 功能 | 谁能看 |
 |---|---|---|
-| **Users** | 用户列表 / tier / credits / 删除 | 全员 admin |
+| **Users** | 用户列表 / tier / tokens（DB 列名 credits）/ 删除 | 全员 admin |
 | **Payments & Orders** | Stripe 订单 + 删除 | 全员 admin |
 | **User Works** | 所有用户作品列表 + 删除 | 全员 admin |
 | **User Videos (Review)**（v1.0.6 新）| 用户上传视频审核队列 | 全员 admin |
@@ -242,7 +242,7 @@
 
 | Endpoint | 用途 |
 |---|---|
-| `/api/credits/claim-daily` | 每日 +6 credits |
+| `/api/credits/claim-daily` | 每日 +6 tokens（端点名内部仍 `credits`）|
 | `/api/stripe/webhook` | Stripe webhook（HMAC 校验）|
 | `/api/stripe/create-checkout-session` | Checkout |
 | `/api/stripe/create-portal-session` | Customer Portal |

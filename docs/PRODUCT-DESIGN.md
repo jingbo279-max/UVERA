@@ -230,6 +230,8 @@
 
 ## 6. 商业模式
 
+> **命名约定（2026-05-08 起）**：用户可见的"信用点"统一称作 **Tokens**（Leon 在 commit `8b4826e` 决定）。代码内部的字段名 / 函数名 / 数据库列保留 `credits`：`user_metadata.credits`、`credit_grants` 表、`/api/admin/grant-credits` 端点等。**用户文案 = Tokens，工程实现 = credits**。这种 split 是常见做法（类似 "Like" UI vs `favorite` 数据库表），避免重命名后端的痛苦。
+
 ### 6.1 订阅四档
 
 | 档位 | 价格（USD/月）| 信用点 | 解锁能力 |
@@ -249,11 +251,12 @@ RESOLUTION_CREDITS_PER_SEC = {
 }
 ```
 
-例：`5s × 1080p = 35 credits`、`10s × 720p = 30 credits`。
+例：`5s × 1080p = 35 tokens`、`10s × 720p = 30 tokens`。
+（用户可见文案统一为 Tokens；DB 内部列名 `credits` 保留。）
 
 ### 6.3 转化漏斗设计
 
-**Free 用户每日 6 credits = 一段 3 秒 480p 或 2 秒 720p**：
+**Free 用户每日 6 tokens = 一段 3 秒 480p 或 2 秒 720p**：
 - 够"试一下"，**不够"做一个完整作品"**
 - 用户每天回来领免费额度 → 留存
 - 当用户感受到"想做更长 / 更高清的"时，自然引导付费
@@ -440,7 +443,7 @@ RESOLUTION_CREDITS_PER_SEC = {
 | 国内访问 CF 慢 | 🟡 中 | 主战场海外，国内不是首要市场 |
 | 6 位 Ops 审核能力不足应对增长 | 🟡 中 | 监控 pending_review 队列长度，> 50 时启动招聘 |
 | AI 生成内容版权争议 | 🟡 中 | TOS 明确"用户拥有使用权，UVERA 保留训练许可" |
-| Free tier 用户烧 API 不付费 | 🟢 低 | 6 credits/天 = $0.10 成本，可控 |
+| Free tier 用户烧 API 不付费 | 🟢 低 | 6 tokens/天 = $0.10 成本，可控 |
 | GA 当天 traffic spike | 🟡 中 | CF Workers 自动扩容，Supabase 已升至 Pro tier |
 
 ---

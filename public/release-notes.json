@@ -20,7 +20,7 @@
       "title": "GA-ready: payments, polish, and personalization",
       "highlights": [
         "Stripe subscriptions are live — pick a plan from /subscription and pay with card",
-        "Daily +6 credits for everyone — claim from Wallet once per day",
+        "Daily +6 tokens for everyone — claim from Wallet once per day",
         "Create flow rebuilt to match the rest of the app's visual language",
         "AI script now matches your input language (write Chinese / Japanese / English; get scripts in the same)",
         "Style picker replaced 9-page pagination with category filters (Animation / Traditional / Avant-garde / Modern)",
