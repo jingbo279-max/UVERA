@@ -44,8 +44,8 @@
 .dark [data-channel="story"]  { --page-bg: #0f172a; }
 [data-channel="sound"]  { --page-bg: #f5f3ff; }
 .dark [data-channel="sound"]  { --page-bg: #2e1065; }
-[data-channel="create"] { --page-bg: #dde0e3; }
-.dark [data-channel="create"] { --page-bg: #1c1e22; }
+[data-channel="create"] { --page-bg: #a8b4bd; }
+.dark [data-channel="create"] { --page-bg: #2c3138; }
 [data-channel="live"]   { --page-bg: #fdf2f8; }
 .dark [data-channel="live"]   { --page-bg: #500724; }
 
@@ -158,34 +158,47 @@
     radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
 }
 
-/* ── Create · 舞台感 (light atmospheric, orriso-style) ────────────────
-   2026-05-08 Leon — 重做 v2: 更接近 orriso.com ref —
-   light 高调灰 + 柔和 ambient 光 + 极轻 vignette + 微纵深。
-   不是"dark theater + 强 spotlight"，而是"被 ambient 灯光柔照的 light stage"。 */
-[data-channel="create"] > .bg-base { background: #dde0e3; }
-.dark [data-channel="create"] > .bg-base { background: #1c1e22; }
+/* ── Create · 舞台感 v3 (Gemini ref aligned) ─────────────────────────
+   2026-05-08 Leon — 第三版重做参照 Gemini 生成的 ref:
+   · 冷蓝灰 surroundings (cool framing without harsh corner vignette)
+   · 大块 warm cream center spotlight (大椭圆 70%×55%, 上偏 42%)
+   · 底部 horizon line (~78% Y, 稍深) + floor 稍亮 (stage 后墙/地板交界)
+   · 整体 atmospheric, 像 ambient lighting 主导的舞台 backdrop。 */
+[data-channel="create"] > .bg-base { background: #a8b4bd; }
+.dark [data-channel="create"] > .bg-base { background: #2c3138; }
 
 [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Top → bottom 三段渐变 (顶冷 + 中暖 + 底稍深) */
+    /* 1. Bottom horizon line + floor surface (subtle 纵深) */
     linear-gradient(to bottom,
-      #d6d9dd 0%,        /* top: 冷蓝灰 */
-      #e1ddd7 45%,       /* middle: 暖 cream (有暖光感) */
-      #c8cbcf 100%       /* bottom: 稍深 (floor depth) */
+      transparent 72%,
+      rgba(95,102,110,0.25) 78%,        /* horizon line (稍深 stage 后墙底缘) */
+      rgba(140,148,155,0.10) 88%,       /* floor surface 稍亮 (lit by spotlight) */
+      transparent 100%
     ),
-    /* 2. 极轻 edge vignette (柔聚焦) */
-    radial-gradient(ellipse 105% 95% at 50% 50%, transparent 65%, rgba(80,85,95,0.08) 100%);
+    /* 2. Center warm cream spotlight (大椭圆，prominent) */
+    radial-gradient(ellipse 70% 55% at 50% 42%,
+      rgba(252,242,215,0.85) 0%,
+      rgba(245,232,205,0.55) 25%,
+      rgba(235,222,195,0.20) 50%,
+      transparent 75%
+    );
 }
 .dark [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Same vertical gradient pattern dark mode (顶冷 / 中暖 / 底深) */
+    /* 1. Bottom horizon + floor (dark) */
     linear-gradient(to bottom,
-      #1f2125 0%,        /* top */
-      #25221e 45%,       /* middle (warm cream tint translated to dark) */
-      #15171a 100%       /* bottom (floor depth) */
+      transparent 72%,
+      rgba(0,0,0,0.30) 78%,             /* horizon line */
+      rgba(60,68,76,0.15) 88%,          /* floor */
+      transparent 100%
     ),
-    /* 2. 极轻 edge vignette */
-    radial-gradient(ellipse 105% 95% at 50% 50%, transparent 65%, rgba(0,0,0,0.20) 100%);
+    /* 2. Warm spotlight (dim 但仍温暖) */
+    radial-gradient(ellipse 70% 55% at 50% 42%,
+      rgba(255,235,195,0.22) 0%,
+      rgba(245,225,185,0.12) 30%,
+      transparent 75%
+    );
 }
 
 /* ── Live · pink-50 / pink-950 ───────────────────────────────────────── */
