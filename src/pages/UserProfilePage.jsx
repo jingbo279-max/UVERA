@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
-import { ArrowLeft, UserCircle, GridFour, UserSwitch, CircleNotch } from '@phosphor-icons/react';
+import { ArrowLeft, UserCircle, CircleNotch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
+import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
 
 /* ─────────────────────────────────────────────────────────── */
@@ -237,32 +238,19 @@ export default function UserProfilePage({
         )}
       </div>
 
-      {/* ── Tabs Segmented Control ── */}
-      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md border-b border-background-tertiary">
-        <div className={`flex items-center ${isSmallScreen ? 'px-4' : ''}`}>
-          <button
-            onClick={() => setProfileTab('works')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
-              profileTab === 'works'
-                ? 'border-accent text-label'
-                : 'border-transparent text-label-secondary hover:text-label-tertiary'
-            }`}
-          >
-            <GridFour size={18} weight={profileTab === 'works' ? 'fill' : 'regular'} />
-            Works
-          </button>
-          <button
-            onClick={() => setProfileTab('recasts')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
-              profileTab === 'recasts'
-                ? 'border-accent text-label'
-                : 'border-transparent text-label-secondary hover:text-label-tertiary'
-            }`}
-          >
-            <UserSwitch size={18} weight={profileTab === 'recasts' ? 'fill' : 'regular'} />
-            Recasts
-          </button>
-        </div>
+      {/* ── Tabs SegmentedControl ──
+       * 2026-05-08 Leon — 与 SelfProfilePage 同样换成 design-system
+       * SegmentedControl 组件（iOS / visionOS 双轨 + light/dark 自动）。 */}
+      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md py-3 flex justify-center">
+        <SegmentedControl
+          segments={[
+            { value: 'works',   label: 'Works' },
+            { value: 'recasts', label: 'Recasts' },
+          ]}
+          value={profileTab}
+          onChange={setProfileTab}
+          className={isSmallScreen ? 'w-full max-w-[280px]' : 'w-[280px]'}
+        />
       </div>
 
       {/* ── Content Grid ── */}

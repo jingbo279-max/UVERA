@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
-import { UserCircle, Wallet, GearSix, SignOut, GridFour, Heart, UserSwitch } from '@phosphor-icons/react';
+import { UserCircle, Wallet, GearSix, SignOut } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
+import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
@@ -205,43 +206,21 @@ export default function SelfProfilePage({
         </button>
       </div>
 
-      {/* ── Tabs Segmented Control ── */}
-      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md border-b border-background-tertiary">
-        <div className={`flex items-center ${isSmallScreen ? 'px-4' : ''}`}>
-          <button 
-            onClick={() => setProfileTab('works')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
-              profileTab === 'works' 
-                ? 'border-accent text-label' 
-                : 'border-transparent text-label-secondary hover:text-label-tertiary'
-            }`}
-          >
-            <GridFour size={18} weight={profileTab === 'works' ? 'fill' : 'regular'} />
-            Works
-          </button>
-          <button 
-            onClick={() => setProfileTab('recasts')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
-              profileTab === 'recasts' 
-                ? 'border-accent text-label' 
-                : 'border-transparent text-label-secondary hover:text-label-tertiary'
-            }`}
-          >
-            <UserSwitch size={18} weight={profileTab === 'recasts' ? 'fill' : 'regular'} />
-            Recasts
-          </button>
-          <button 
-            onClick={() => setProfileTab('liked')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 border-b-2 text-[14px] font-medium cursor-pointer transition-colors ${
-              profileTab === 'liked' 
-                ? 'border-accent text-label' 
-                : 'border-transparent text-label-secondary hover:text-label-tertiary'
-            }`}
-          >
-            <Heart size={18} weight={profileTab === 'liked' ? 'fill' : 'regular'} />
-            Liked
-          </button>
-        </div>
+      {/* ── Tabs SegmentedControl ──
+       * 2026-05-08 Leon — 替代 underline 自定义 tabs，统一用 design-system
+       * SegmentedControl 组件（iOS / visionOS 双轨规格 + light/dark mode 自动）。
+       * Centered + max-w 限宽，避免 desktop 上 segment 撑满整宽视觉过散。 */}
+      <div className="sticky top-[40px] z-[40] w-full bg-background/80 backdrop-blur-md py-3 flex justify-center">
+        <SegmentedControl
+          segments={[
+            { value: 'works',   label: 'Works' },
+            { value: 'recasts', label: 'Recasts' },
+            { value: 'liked',   label: 'Liked' },
+          ]}
+          value={profileTab}
+          onChange={setProfileTab}
+          className={isSmallScreen ? 'w-full max-w-[320px]' : 'w-[360px]'}
+        />
       </div>
 
       {/* ── Content Grid ── */}
