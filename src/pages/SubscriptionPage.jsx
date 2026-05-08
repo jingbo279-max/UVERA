@@ -275,7 +275,9 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
           {PLANS.map((plan) => {
             const isSelected = selectedPlan === plan.id;
             const isCurrent = currentTier === plan.id;
-            const priceData = !plan.isFree ? PRICES[billing][plan.id] : null;
+            /* 2026-05-08 Leon — Lite trial plan 不在 PRICES table 里
+             * (它有自己的 trialPrice/trialDays)，跳过 PRICES lookup。 */
+            const priceData = !plan.isFree && !plan.isTrial ? PRICES[billing][plan.id] : null;
 
             return (
               <button
@@ -304,6 +306,16 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 {/* Price */}
                 {plan.isFree ? (
                   <div className="text-xl font-medium text-label-secondary mb-1">Free</div>
+                ) : plan.isTrial ? (
+                  <>
+                    <div className="text-xl font-medium text-label mb-0.5">
+                      <span className="text-sm">$</span>{plan.trialPrice}
+                      <span className="text-sm font-normal text-label-secondary">/{plan.trialDays}-day trial</span>
+                    </div>
+                    <div className="text-[11px] text-label-tertiary">
+                      Auto-renews to Starter $25/mo
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div className="text-xl font-medium text-label mb-0.5">
