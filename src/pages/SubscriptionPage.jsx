@@ -271,7 +271,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
       {/* ── Plans grid ── */}
       <div className={`${px} mb-8`}>
-        <div className={`grid ${isSmallScreen ? 'grid-cols-2 gap-2' : 'grid-cols-4 gap-2'}`}>
+        <div className={`grid ${isSmallScreen ? 'grid-cols-2 gap-2' : 'grid-cols-5 gap-2'}`}>
           {PLANS.map((plan) => {
             const isSelected = selectedPlan === plan.id;
             const isCurrent = currentTier === plan.id;
