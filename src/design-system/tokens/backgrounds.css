@@ -44,8 +44,8 @@
 .dark [data-channel="story"]  { --page-bg: #0f172a; }
 [data-channel="sound"]  { --page-bg: #f5f3ff; }
 .dark [data-channel="sound"]  { --page-bg: #2e1065; }
-[data-channel="create"] { --page-bg: #d8dadd; }
-.dark [data-channel="create"] { --page-bg: #15171a; }
+[data-channel="create"] { --page-bg: #dde0e3; }
+.dark [data-channel="create"] { --page-bg: #1c1e22; }
 [data-channel="live"]   { --page-bg: #fdf2f8; }
 .dark [data-channel="live"]   { --page-bg: #500724; }
 
@@ -158,30 +158,34 @@
     radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
 }
 
-/* ── Create · 舞台感 (stage backdrop) ─────────────────────────────────
-   2026-05-08 Leon — Create 频道改成"舞台感"：边缘暗角 + 中心亮 spotlight
-   + 下部纵深感。Reference: orriso.com 浏览器窗口大块灰白渐变 + 整体光感。
-   不再用 cyan mesh（太彩色，与"工作 stage"语义不匹配）。 */
-[data-channel="create"] > .bg-base { background: #d8dadd; }
-.dark [data-channel="create"] > .bg-base { background: #15171a; }
+/* ── Create · 舞台感 (light atmospheric, orriso-style) ────────────────
+   2026-05-08 Leon — 重做 v2: 更接近 orriso.com ref —
+   light 高调灰 + 柔和 ambient 光 + 极轻 vignette + 微纵深。
+   不是"dark theater + 强 spotlight"，而是"被 ambient 灯光柔照的 light stage"。 */
+[data-channel="create"] > .bg-base { background: #dde0e3; }
+.dark [data-channel="create"] > .bg-base { background: #1c1e22; }
 
 [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Bottom depth — 下部纵深 (stage floor 感觉) */
-    linear-gradient(to bottom, transparent 55%, rgba(80,80,90,0.16) 100%),
-    /* 2. Center spotlight — 暖白聚光 (上偏中心) */
-    radial-gradient(ellipse 55% 45% at 50% 38%, rgba(255,250,235,0.55) 0%, transparent 65%),
-    /* 3. Edge vignette — 边缘暗角 */
-    radial-gradient(ellipse 90% 80% at 50% 50%, transparent 50%, rgba(40,40,50,0.18) 100%);
+    /* 1. Top → bottom 三段渐变 (顶冷 + 中暖 + 底稍深) */
+    linear-gradient(to bottom,
+      #d6d9dd 0%,        /* top: 冷蓝灰 */
+      #e1ddd7 45%,       /* middle: 暖 cream (有暖光感) */
+      #c8cbcf 100%       /* bottom: 稍深 (floor depth) */
+    ),
+    /* 2. 极轻 edge vignette (柔聚焦) */
+    radial-gradient(ellipse 105% 95% at 50% 50%, transparent 65%, rgba(80,85,95,0.08) 100%);
 }
 .dark [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Bottom depth */
-    linear-gradient(to bottom, transparent 55%, rgba(0,0,0,0.45) 100%),
-    /* 2. Center spotlight (warm light glow) */
-    radial-gradient(ellipse 55% 45% at 50% 38%, rgba(255,235,200,0.16) 0%, transparent 65%),
-    /* 3. Edge vignette (强 dark) */
-    radial-gradient(ellipse 90% 80% at 50% 50%, transparent 40%, rgba(0,0,0,0.6) 100%);
+    /* 1. Same vertical gradient pattern dark mode (顶冷 / 中暖 / 底深) */
+    linear-gradient(to bottom,
+      #1f2125 0%,        /* top */
+      #25221e 45%,       /* middle (warm cream tint translated to dark) */
+      #15171a 100%       /* bottom (floor depth) */
+    ),
+    /* 2. 极轻 edge vignette */
+    radial-gradient(ellipse 105% 95% at 50% 50%, transparent 65%, rgba(0,0,0,0.20) 100%);
 }
 
 /* ── Live · pink-50 / pink-950 ───────────────────────────────────────── */
