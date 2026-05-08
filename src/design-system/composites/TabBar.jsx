@@ -104,17 +104,32 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
     : '0';
 
   const [sessionUser, setSessionUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setSessionUser(data?.user));
+    /* 2026-05-08 Leon — getUser() (network 4-8s) → getSession() (localStorage,
+     * sync). 修复甲方反馈：刷 /subscription 时 sidebar 显示 'User/@guest/0'
+     * 占位 → paid user 付完跳回看到 @guest 怀疑被骗。Session 已含 user
+     * metadata (avatar/email/credits/tier)，立即可用无 network roundtrip。 */
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSessionUser(session?.user || null);
+      setAuthLoading(false);
+    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setSessionUser(session?.user || null);
+      setAuthLoading(false);
     });
     return () => subscription?.unsubscribe();
   }, []);
 
-  const displayName = sessionUser?.user_metadata?.username || sessionUser?.email?.split('@')[0] || 'User';
-  const displayEmail = sessionUser?.email || '@guest';
+  /* authLoading 期间 (~50ms) 不显示 'User/@guest' 占位，用   (non-breaking
+   * space) 占位维持 layout，避免 paid user 付费回跳看到 guest 怀疑被骗。 */
+  const displayName = authLoading
+    ? ' '
+    : (sessionUser?.user_metadata?.username || sessionUser?.email?.split('@')[0] || 'Sign in');
+  const displayEmail = authLoading
+    ? ' '
+    : (sessionUser?.email || 'Not signed in');
   // 2026-05-07 Leon — Profile pill avatar 真实化。当前用户 metadata 已含
   // avatar 字段；OAuth (Google) 走 avatar_url/picture，本地用户走
   // profile_picture_url (base64)。null 时 fallback 到 UserCircle icon。

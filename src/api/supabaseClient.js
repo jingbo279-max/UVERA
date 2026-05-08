@@ -8,10 +8,17 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 /**
  * Ensures the user has a tier and credits initialized in user_metadata.
  * Returns { credits, tier }.
+ *
+ * 2026-05-08 Leon — getUser() (network call to /auth/v1/user) → getSession()
+ * (从 localStorage 读 cached session，zero network). Session.user 已含完整
+ * user_metadata，无需 server roundtrip。修复甲方冒烟测试反馈：直接刷新
+ * /subscription 时 sidebar 4-8 秒内显示 'User / @guest / 0 Token' 占位
+ * (paid user 看到这个会怀疑被骗)。
  */
 export const getUserProfile = async () => {
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) return { credits: 0, tier: 'free' };
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) return { credits: 0, tier: 'free' };
 
   let { credits, tier, lastShareDate, dailyShareCount } = user.user_metadata || {};
   let needsUpdate = false;
