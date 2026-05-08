@@ -158,46 +158,90 @@
     radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
 }
 
-/* ── Create · 舞台感 v3 (Gemini ref aligned) ─────────────────────────
-   2026-05-08 Leon — 第三版重做参照 Gemini 生成的 ref:
-   · 冷蓝灰 surroundings (cool framing without harsh corner vignette)
-   · 大块 warm cream center spotlight (大椭圆 70%×55%, 上偏 42%)
-   · 底部 horizon line (~78% Y, 稍深) + floor 稍亮 (stage 后墙/地板交界)
-   · 整体 atmospheric, 像 ambient lighting 主导的舞台 backdrop。 */
-[data-channel="create"] > .bg-base { background: #a8b4bd; }
-.dark [data-channel="create"] > .bg-base { background: #2c3138; }
+/* ── Create · 舞台感 v5 (6 step parametric, Claude.ai design ready) ─────
+   2026-05-08~05-09 Leon — 把 6 步反馈全部参数化为 CSS custom properties，
+   方便 Claude.ai design tool 直接调 6 个 knob 即时 preview。
+   各 var 默认值已落地，调试时只覆盖 var，无需重写 gradient。
 
-[data-channel="create"] > .bg-mesh {
-  background:
-    /* 1. Bottom horizon line + floor surface (subtle 纵深) */
-    linear-gradient(to bottom,
-      transparent 72%,
-      rgba(95,102,110,0.25) 78%,        /* horizon line (稍深 stage 后墙底缘) */
-      rgba(140,148,155,0.10) 88%,       /* floor surface 稍亮 (lit by spotlight) */
-      transparent 100%
-    ),
-    /* 2. Center warm cream spotlight (大椭圆，prominent) */
-    radial-gradient(ellipse 70% 55% at 50% 42%,
-      rgba(252,242,215,0.85) 0%,
-      rgba(245,232,205,0.55) 25%,
-      rgba(235,222,195,0.20) 50%,
-      transparent 75%
-    );
+   ⚙️ 6 个调节器 (knobs):
+   --create-corner-vignette-alpha   ← Step 1: 左上 + 左下 corner 暗角强度
+   --create-spotlight-y             ← Step 2: 中心椭圆 Y 位置 (从顶 0% → 底 100%)
+   --create-spotlight-w / -h        ← Step 3: 椭圆 宽 / 高 百分比
+   --create-spotlight-alpha         ← Step 4: 整体弱化 — spotlight 主 alpha
+   --create-top-light-alpha         ← Step 5: 顶部中心 弱漫射光 alpha
+   --create-fog-start               ← Step 6: 雾起点 Y 位置 (% from top)
+   --create-fog-end-alpha           ← Step 6: 雾底部 alpha (modulates depth) */
+
+[data-channel="create"] {
+  /* Light mode defaults */
+  --create-bg:                     #a8b4bd;
+  --create-corner-vignette-alpha:  0.12;
+  --create-corner-color:           60, 70, 80;        /* RGB triplet */
+  --create-spotlight-y:            67%;               /* Step 2: 2/3 处 */
+  --create-spotlight-w:            76%;               /* Step 3: 扩大约 80px */
+  --create-spotlight-h:            58%;
+  --create-spotlight-alpha:        0.42;              /* Step 4: 弱化 */
+  --create-spotlight-color:        252, 242, 215;     /* warm cream */
+  --create-top-light-alpha:        0.18;              /* Step 5: 顶部漫射 */
+  --create-top-light-color:        252, 245, 225;
+  --create-fog-start:              75%;               /* Step 6: 雾起点 */
+  --create-fog-end-alpha:          0.32;
+  --create-fog-color:              80, 88, 95;
+  --create-grain-opacity:          0.06;              /* 雾颗粒感 */
 }
+.dark [data-channel="create"] {
+  --create-bg:                     #2c3138;
+  --create-corner-vignette-alpha:  0.22;
+  --create-corner-color:           0, 0, 0;
+  --create-spotlight-alpha:        0.16;
+  --create-spotlight-color:        255, 235, 195;
+  --create-top-light-alpha:        0.12;
+  --create-top-light-color:        255, 240, 200;
+  --create-fog-end-alpha:          0.42;
+  --create-fog-color:              0, 0, 0;
+}
+
+/* Grain layer override — 雾颗粒感 */
+[data-channel="create"] > .bg-grain { opacity: var(--create-grain-opacity); }
+
+[data-channel="create"] > .bg-base { background: var(--create-bg); }
+
+/* ── 6-layer mesh (reads CSS vars) ─────────────────────────────────── */
+[data-channel="create"] > .bg-mesh,
 .dark [data-channel="create"] > .bg-mesh {
   background:
-    /* 1. Bottom horizon + floor (dark) */
-    linear-gradient(to bottom,
-      transparent 72%,
-      rgba(0,0,0,0.30) 78%,             /* horizon line */
-      rgba(60,68,76,0.15) 88%,          /* floor */
-      transparent 100%
-    ),
-    /* 2. Warm spotlight (dim 但仍温暖) */
-    radial-gradient(ellipse 70% 55% at 50% 42%,
-      rgba(255,235,195,0.22) 0%,
-      rgba(245,225,185,0.12) 30%,
+    /* Step 5: 顶部中心 弱舞台灯光 漫射向下 (上窄下大柔 cone, 但形状不显) */
+    radial-gradient(ellipse 32% 48% at 50% 0%,
+      rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.4)) 35%,
       transparent 75%
+    ),
+    /* Step 1: 左上 corner vignette */
+    radial-gradient(ellipse 50% 50% at 0% 0%,
+      rgba(var(--create-corner-color), var(--create-corner-vignette-alpha)) 0%,
+      transparent 60%
+    ),
+    /* Step 1: 左下 corner vignette (alpha × 0.85 让下角略弱) */
+    radial-gradient(ellipse 50% 50% at 0% 100%,
+      rgba(var(--create-corner-color), calc(var(--create-corner-vignette-alpha) * 0.85)) 0%,
+      transparent 60%
+    ),
+    /* Step 6: 地面雾化渐变 (smooth fade, NOT sharp horizon) */
+    linear-gradient(to bottom,
+      transparent var(--create-fog-start),
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.20)) 80%,
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.45)) 88%,
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.75)) 95%,
+      rgba(var(--create-fog-color), var(--create-fog-end-alpha))            100%
+    ),
+    /* Step 2/3/4: Center warm cream spotlight (位置/尺寸/alpha 全可调) */
+    radial-gradient(
+      ellipse var(--create-spotlight-w) var(--create-spotlight-h)
+      at 50% var(--create-spotlight-y),
+      rgba(var(--create-spotlight-color), var(--create-spotlight-alpha)) 0%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.55)) 30%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.22)) 55%,
+      transparent 80%
     );
 }
 
