@@ -2155,10 +2155,45 @@ const RefundModal = ({ order, onClose, onDone }) => {
 
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState(null);
+  const [context, setContext] = React.useState(null);
+  const [contextLoading, setContextLoading] = React.useState(true);
 
   React.useEffect(() => {
     setTokensToDeduct(String(grantedTokens));
   }, [grantedTokens]);
+
+  // Fetch abuse-detection context: how much of the granted tokens has the
+  // user already consumed? Are they a serial refunder? Worker queries
+  // generation_logs.credits_charged + counts prior refunded orders.
+  React.useEffect(() => {
+    if (!order?.orderNo) return;
+    let cancelled = false;
+    (async () => {
+      setContextLoading(true);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('Not signed in');
+        const r = await fetch(`/api/admin/orders/refund-context?orderNo=${encodeURIComponent(order.orderNo)}`, {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const data = await r.json();
+        if (!cancelled && r.ok && data.success) {
+          setContext(data.context);
+          // Pre-fill amount with the suggested pro-rated value if usage is non-trivial
+          if (data.context.usagePct >= 0.30 && data.context.suggestedRefundUsd > 0) {
+            setAmount(String(data.context.suggestedRefundUsd));
+          }
+        }
+      } catch (e) {
+        // Non-fatal — modal still works without context, just no risk hint
+        console.warn('refund-context fetch failed:', e.message);
+      } finally {
+        if (!cancelled) setContextLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.orderNo]);
 
   if (!order) return null;
 
@@ -2255,6 +2290,87 @@ const RefundModal = ({ order, onClose, onDone }) => {
             <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-md px-3 py-2 flex items-start gap-2">
               <WarningCircle size={14} className="flex-shrink-0 mt-0.5" />
               <span>Manual orders (ORD-xxx) have no Stripe payment to refund. Use the <strong>Void</strong> action instead — it removes the order from KPIs without touching payment systems.</span>
+            </div>
+          )}
+
+          {/* Abuse-detection context — fetched from /api/admin/orders/refund-context.
+              Shows token consumption since this purchase + prior refund history,
+              with a color-coded risk level so admin can spot users who already used
+              most of what they're trying to refund. */}
+          {contextLoading && isStripeOrder && (
+            <div className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-500 flex items-center gap-2">
+              <ArrowsClockwise size={12} className="animate-spin" />
+              Loading usage signals…
+            </div>
+          )}
+
+          {context && isStripeOrder && (
+            <div className={`border rounded-lg px-3 py-2.5 text-xs space-y-1.5 ${
+              context.riskLevel === 'high'   ? 'bg-red-500/10 border-red-500/40' :
+              context.riskLevel === 'medium' ? 'bg-amber-500/10 border-amber-500/30' :
+                                                'bg-emerald-500/5 border-emerald-500/20'
+            }`}>
+              <div className={`flex items-center justify-between font-semibold ${
+                context.riskLevel === 'high'   ? 'text-red-300' :
+                context.riskLevel === 'medium' ? 'text-amber-300' :
+                                                  'text-emerald-300'
+              }`}>
+                <span className="flex items-center gap-1.5">
+                  {context.riskLevel === 'high'
+                    ? <><WarningCircle size={12} weight="fill" /> High refund-abuse risk</>
+                    : context.riskLevel === 'medium'
+                      ? <><WarningCircle size={12} /> Review carefully</>
+                      : <><CheckCircle size={12} /> Low risk — safe to refund</>
+                  }
+                </span>
+                {context.usagePct > 0 && (
+                  <span className="font-mono tabular-nums">{Math.round(context.usagePct * 100)}% used</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                <div className="text-zinc-400">Granted by this order</div>
+                <div className="text-white text-right tabular-nums">{context.grantedTokens.toLocaleString()} tokens ({context.tier || '—'})</div>
+
+                <div className="text-zinc-400">Used since purchase</div>
+                <div className={`text-right tabular-nums ${
+                  context.usagePct >= 0.7 ? 'text-red-300' :
+                  context.usagePct >= 0.3 ? 'text-amber-300' :
+                                            'text-zinc-200'
+                }`}>
+                  {context.usageTokens.toLocaleString()} tokens · {context.generationCount} generations
+                </div>
+
+                <div className="text-zinc-400">Current balance</div>
+                <div className="text-white text-right tabular-nums">{context.currentBalance.toLocaleString()} tokens</div>
+
+                {context.priorRefunds > 0 && (
+                  <>
+                    <div className="text-zinc-400">Prior refunds by this user</div>
+                    <div className={`text-right tabular-nums font-medium ${context.priorRefunds >= 2 ? 'text-red-300' : 'text-amber-300'}`}>
+                      {context.priorRefunds} ⚠
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {context.riskReasons.length > 0 && (
+                <div className="pt-1.5 mt-1.5 border-t border-current/10 text-[11px] text-zinc-300 leading-relaxed">
+                  {context.riskReasons.map((r, i) => <div key={i}>· {r}</div>)}
+                </div>
+              )}
+
+              {context.suggestedRefundUsd < context.orderAmount && (
+                <div className="pt-1.5 mt-1.5 border-t border-current/10">
+                  <button
+                    type="button"
+                    onClick={() => setAmount(String(context.suggestedRefundUsd))}
+                    className="text-[11px] font-medium text-blue-400 hover:text-blue-300 underline cursor-pointer"
+                  >
+                    Use suggested refund: ${context.suggestedRefundUsd.toFixed(2)} (unused portion only)
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
