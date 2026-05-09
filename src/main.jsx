@@ -22,9 +22,48 @@ const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
 import './design-system/tokens/index.css'
 
-// Automatically reload when Vite chunk loading fails (usually due to a new deployment)
-window.addEventListener('vite:preloadError', (event) => {
-  console.warn('Vite preload error (chunk missing). Reloading to fetch new version...');
+// Automatically reload when Vite chunk loading fails (usually due to a new
+// deployment). Guarded against reload loops: if we've reloaded > 2 times
+// in the last 30s for the same reason, the cache is probably stuck (stale
+// SW or proxy serving old chunks) and another reload won't help. In that
+// case unregister the SW, clear caches, then reload — that almost always
+// breaks the loop. Without this guard, a Cloudflare cache lag + new build
+// can put a user in an infinite reload state and they'll see the page
+// flashing forever.
+window.addEventListener('vite:preloadError', async (event) => {
+  console.warn('Vite preload error (chunk missing). Reload count check…');
+  const KEY = 'uvera_reload_attempts';
+  const now = Date.now();
+  let attempts = [];
+  try {
+    attempts = JSON.parse(sessionStorage.getItem(KEY) || '[]')
+      .filter(ts => now - ts < 30_000);  // last 30s only
+  } catch { attempts = []; }
+  attempts.push(now);
+  try { sessionStorage.setItem(KEY, JSON.stringify(attempts)); } catch { /* full storage */ }
+
+  if (attempts.length > 2) {
+    console.warn('Reload loop detected (>2 in 30s). Clearing SW + caches before reloading…');
+    try {
+      // Unregister all service workers
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      // Clear all caches
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+    } catch (err) {
+      console.warn('SW/cache cleanup failed:', err);
+    }
+    try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
+    window.location.reload();
+    return;
+  }
+
+  // First / second occurrence — just reload normally
   window.location.reload();
 });
 

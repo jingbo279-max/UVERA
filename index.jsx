@@ -114,7 +114,7 @@ export default function App() {
 
   useEffect(() => {
     if (devPreview) return;
-    
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setIsAuthenticated(!!session);
       setAuthChecked(true);
@@ -124,11 +124,36 @@ export default function App() {
       }
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(!!session);
-      setAuthChecked(true);
-      if (session && window.location.hash.includes('access_token')) {
-        window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    // 2026-05-09 reported flashing fix: previously this listener
+    // unconditionally `setIsAuthenticated(!!session)` on every event.
+    // Token refresh transient failures + INITIAL_SESSION races could
+    // briefly emit session=null even though the user was still logged
+    // in, which swapped the page between IndexPage and AuthPage —
+    // visible to the user as flashing.
+    //
+    // Now we only treat the explicit SIGNED_OUT event (or USER_DELETED)
+    // as a real logout. SIGNED_IN / TOKEN_REFRESHED / USER_UPDATED with
+    // a real session promote to authenticated. Other events (e.g.
+    // INITIAL_SESSION with null after a transient network blip) leave
+    // current state intact rather than ping-ponging.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+        setIsAuthenticated(false);
+        setAuthChecked(true);
+        return;
+      }
+      if (session) {
+        setIsAuthenticated(true);
+        setAuthChecked(true);
+        if (window.location.hash.includes('access_token')) {
+          window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+        }
+      } else {
+        // No session AND not an explicit signed-out event → could be a
+        // network blip or initial state before getSession() resolved.
+        // Just mark auth check done so we stop showing the splash, but
+        // don't force-flip isAuthenticated to false (avoids flashing).
+        setAuthChecked(true);
       }
     });
     return () => subscription.unsubscribe();
