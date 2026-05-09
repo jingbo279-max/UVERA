@@ -1,8 +1,12 @@
-# Lite Trial Plan — 后端协作清单（费）
+# Lite Plan — 后端协作清单（费）
 
-> **Status**: Frontend 视觉先行（commit `${COMMIT}`），checkout disabled
-> 等费侧 backend 完成 Stripe trial + auto-conversion 流程后联调。
-> **Decision date**: 2026-05-08
+> **Status**: ✅ **SHIPPED 2026-05-09** — pivoted from "paid trial that
+> auto-converts to Starter" → **simple one-time $3.99 purchase** (no
+> trial, no auto-conversion). Stripe `mode='payment'`, webhook handles
+> `checkout.session.completed`. See "Implementation 2026-05-09 (pivot)"
+> section at bottom.
+> **Decision date**: 2026-05-08 (frontend stub) / 2026-05-09 (pivot to
+> one-time purchase per Leon: 自动跳转高级会员 unreasonable)
 > **Stakeholders**: Leon (frontend / design), 费 (backend / Stripe / DB)
 
 ## 概览
@@ -142,3 +146,109 @@ App 层 enum 检查点（费需更新）：
 - `src/api/supabaseClient.js` — backend metadata 读写
 - `wrangler.jsonc` — Cloudflare Workers env vars (Stripe price IDs)
 - `docs/decisions/2026-04-29-subscription-into-session-3.md` — Subscription scope 上下文
+
+---
+
+## Implementation 2026-05-09 (pivot to one-time purchase)
+
+### Why we pivoted
+
+Initially shipped the canonical Stripe paid-trial pattern (subscription
+mode + `trial_period_days=7` + `add_invoice_items[$3.99]`). Leon flagged
+that the auto-conversion to $25/mo Starter "对用户不合理" — users buying
+a $3.99 product don't expect to be auto-enrolled in a $25 recurring
+charge, even with a 7-day cancellation window. High refund / dispute
+risk, also bad ToS optics.
+
+Pivoted same-day to a **clean one-time purchase**: $3.99 buys 100 tokens,
+sets tier='lite', no subscription is ever created. User can re-purchase
+or upgrade to Starter/Creator/Studio (which DO become subscriptions) at
+their own initiative.
+
+### Implementation
+
+```js
+// public/_worker.js — /api/stripe/checkout when tier === 'lite'
+const sessionParams = {
+  mode: 'payment',  // ← key change: not 'subscription'
+  customer: stripeCustomerId,
+  'line_items[0][price]': env.STRIPE_PRICE_LITE_TRIAL,  // $3.99 one-time price
+  'line_items[0][quantity]': '1',
+  'metadata[uvera_plan]': 'lite',
+  // ...success_url / cancel_url
+};
+// (No subscription_data, no trial_period_days, no add_invoice_items)
+```
+
+```js
+// public/_worker.js — webhook
+else if (event.type === 'checkout.session.completed') {
+  const session = event.data.object;
+  if (session.mode !== 'payment') return ok;  // subs go through invoice.payment_succeeded
+  if (session.payment_status !== 'paid') return ok;
+  // Resolve plan: metadata.uvera_plan='lite' → +100 tokens, tier='lite'
+  // Idempotency: dedup on session.id (no invoice exists for one-time)
+  // Same orders-table insert (orderNo = session.id)
+}
+```
+
+Subscription tiers (Starter/Creator/Studio) still flow through
+`invoice.payment_succeeded` exactly as before — that path is unchanged.
+
+### Webhook line-scanning fix (defensive, kept from earlier work)
+
+Subscription invoices may have multiple lines (plan changes, prorations).
+Switched from `invoice.lines.data[0]` to scanning for the line whose
+amount matches `invoice.amount_paid`:
+
+```js
+const matchingLine =
+  lines.find(l => l.amount === amountPaidCents) ||
+  lines.find(l => l.amount > 0) ||
+  lines[0];
+```
+
+Less critical now that Lite is one-time (one-time invoices have a single
+line), but a good general-purpose defensive fix kept in.
+
+### ⚙️ Required Stripe Dashboard setup
+
+Before this can be used in production:
+
+1. **Stripe Dashboard → Products** → create a product "UVERA Lite" (or
+   add a price to an existing product).
+2. **Add a price**:
+   - Pricing model: **One-time** (NOT recurring)
+   - Price: USD **$3.99**
+   - Description: "100 tokens — one-time top-up"
+3. **Copy the price ID** (starts with `price_…`)
+4. **Cloudflare Dashboard → Workers → uvera-pages → Settings → Variables**:
+   - Add encrypted env var `STRIPE_PRICE_LITE_TRIAL` = the price ID
+   - (Env var name kept for backward compat with the trial-pattern
+     attempt; semantically it's now "Lite one-time price".)
+5. **Stripe Dashboard → Webhooks**: ensure the webhook endpoint listens
+   for `checkout.session.completed` in addition to `invoice.payment_succeeded`
+   and `customer.subscription.deleted`.
+
+If env var is missing, checkout returns:
+> "STRIPE_PRICE_LITE_TRIAL not configured — create a $3.99 one-time
+> price in Stripe Dashboard and set the env var"
+
+so you'll know immediately on the first attempted Lite checkout.
+
+### What's NOT done (deferred to later)
+
+- **Re-buy throttling**. User can buy Lite as many times as they want,
+  no rate limit. If we see abuse (someone buying 50x to spam tokens at
+  cost-effective price), add a per-user-per-day cap.
+- **Lite-restricted features**. Currently Lite users get the same
+  feature access as paid tiers (no `tier === 'free'` gate anywhere
+  blocks them). Acceptable — they paid $3.99 for tokens, not for a
+  feature subset.
+
+### Reconciliation for failed webhook
+
+If for any reason the webhook misses a Lite payment, the
+amount-fallback in priceMap recognizes 399 cents → lite/100 tokens. Plus
+the admin can use the new "+ Tokens" button in Users tab to manually
+grant 100 + set tier='lite' with the Stripe invoice ID for audit.

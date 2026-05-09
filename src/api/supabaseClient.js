@@ -31,11 +31,11 @@ export const getUserProfile = async () => {
     credits = 20; // Welcome gift
     needsUpdate = true;
   }
-  
+
   if (needsUpdate) {
     await supabase.auth.updateUser({ data: { tier, credits } });
   }
-  
+
   return { credits, tier, lastShareDate, dailyShareCount };
 };
 

@@ -30,10 +30,12 @@ const PLANS = [
     desc: 'Free access to basic features',
     features: ['Basic creation features', '6 daily login tokens', '20 welcome tokens (one-time)'],
   },
-  /* 2026-05-08 Leon — Lite trial plan: $3.99 7 天体验，到期默认转 Starter $25/月。
-   * Frontend 视觉先行，checkout 暂 disabled 等费侧 backend 完成 Stripe trial
-   * + auto-conversion 流程（详见 docs/decisions/2026-05-08-lite-trial-plan.md）。
-   * Token 额度 100/7天为占位，待甲方/费定数值。 */
+  /* 2026-05-08 Leon — Lite intro plan ($3.99 / 100 tokens).
+   * 2026-05-09 费 — pivoted from "paid trial that auto-converts to Starter"
+   * to a clean ONE-TIME purchase: $3.99 buys 100 tokens, no subscription,
+   * no trial, no auto-conversion. Stripe mode='payment'. Webhook handles
+   * checkout.session.completed → grants tokens + sets tier='lite'.
+   * User can re-buy Lite or upgrade to a recurring plan whenever. */
   {
     id: 'lite',
     name: 'Lite',
@@ -41,19 +43,18 @@ const PLANS = [
     color: 'text-indigo-500 dark:text-indigo-400',
     accent: 'indigo',
     isFree: false,
-    isTrial: true,
-    trialPrice: 3.99,
-    trialDays: 7,
-    backendReady: false,  // 后端 Stripe trial 流程未实现，checkout 按钮 disabled
-    credits: '100 tokens / 7-day trial',
+    isOneTime: true,
+    oneTimePrice: 3.99,
+    backendReady: true,
+    credits: '100 tokens · one-time',
     gen: null,
-    desc: '7-day taste · auto-converts to Starter ($25/mo)',
+    desc: 'One-time purchase · no recurring charge',
     features: [
-      '100 trial tokens',
+      '100 tokens (no expiry)',
       'Watermark-free export',
       'Voice cloning (Basic)',
-      'Auto-converts to Starter $25/mo after 7 days',
-      'Cancel anytime in 7 days to avoid the charge',
+      'No auto-renewal — you only pay once',
+      'Re-buy or upgrade anytime',
     ],
   },
   {
@@ -97,7 +98,7 @@ const PLANS = [
 
 const CTA_COPY = {
   free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Upgrade for a monthly token pool plus watermark-free export, advanced voice cloning, and lip sync.', btn: 'Explore plans →', disabled: true },
-  lite:     { label: 'Try Lite — $3.99',          heading: '100 tokens · 7-day trial then $25/mo Starter',         desc: 'Quick taste of paid features for $3.99. After 7 days, auto-converts to Starter at $25/mo. Cancel anytime in the 7-day window to avoid the charge.', btn: 'Coming soon', disabled: true },
+  lite:     { label: 'Buy Lite — $3.99',          heading: '100 tokens · one-time purchase',                       desc: 'A simple $3.99 top-up: 100 tokens added to your account, no recurring charge, no auto-conversion. Buy it again whenever you need more, or upgrade to a monthly plan for ongoing token allowance.', btn: 'Buy 100 tokens — $3.99', disabled: false },
   starter:  { label: 'Upgrade to Starter',        heading: '500 monthly tokens. $25/mo.',                          desc: 'Get 500 tokens each month with each billing cycle — plus the 6 daily login tokens available to all users. Includes watermark-free export, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
   creator:  { label: 'Upgrade to Creator',         heading: '1,500 monthly tokens. No watermark. Pro models.',     desc: '1,500 tokens each month plus 6 daily login tokens. Watermark-free export, advanced voice cloning, lip sync, CapCut draft export, and NanoBanana Pro model access.', btn: 'Upgrade to Creator →', disabled: false },
   studio:   { label: 'Upgrade to Studio',          heading: '5,000 monthly tokens. Maximum output.',               desc: '5,000 tokens each month plus 6 daily login tokens — full feature access with the highest monthly allocation available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
@@ -123,7 +124,10 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
     const params = new URLSearchParams(window.location.search);
     if (params.get('checkout') === 'success') {
       // Allow a moment for the webhook to process, then refresh tier
-      setTimeout(() => getUserProfile().then(p => { setCredits(p.credits); setCurrentTier(p.tier); }), 2500);
+      setTimeout(() => getUserProfile().then(p => {
+        setCredits(p.credits);
+        setCurrentTier(p.tier);
+      }), 2500);
     }
   }, []);
 
@@ -275,9 +279,8 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
           {PLANS.map((plan) => {
             const isSelected = selectedPlan === plan.id;
             const isCurrent = currentTier === plan.id;
-            /* 2026-05-08 Leon — Lite trial plan 不在 PRICES table 里
-             * (它有自己的 trialPrice/trialDays)，跳过 PRICES lookup。 */
-            const priceData = !plan.isFree && !plan.isTrial ? PRICES[billing][plan.id] : null;
+            /* Lite is a one-time plan (its own price), not in PRICES table. */
+            const priceData = !plan.isFree && !plan.isOneTime ? PRICES[billing][plan.id] : null;
 
             return (
               <button
@@ -306,14 +309,14 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 {/* Price */}
                 {plan.isFree ? (
                   <div className="text-xl font-medium text-label-secondary mb-1">Free</div>
-                ) : plan.isTrial ? (
+                ) : plan.isOneTime ? (
                   <>
                     <div className="text-xl font-medium text-label mb-0.5">
-                      <span className="text-sm">$</span>{plan.trialPrice}
-                      <span className="text-sm font-normal text-label-secondary">/{plan.trialDays}-day trial</span>
+                      <span className="text-sm">$</span>{plan.oneTimePrice}
+                      <span className="text-sm font-normal text-label-secondary"> one-time</span>
                     </div>
                     <div className="text-[11px] text-label-tertiary">
-                      Auto-renews to Starter $25/mo
+                      No recurring charge
                     </div>
                   </>
                 ) : (
@@ -395,7 +398,10 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 >
                   {isProcessing ? 'Redirecting…' : cta.btn}
                 </button>
-                {currentTier !== 'free' && (
+                {/* Manage subscription only for actual subscriptions —
+                    Lite is a one-time purchase with no recurring charge,
+                    so there's nothing to "manage" in the Stripe portal. */}
+                {currentTier !== 'free' && currentTier !== 'lite' && (
                   <button
                     onClick={handleManageSubscription}
                     className="px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center gap-1.5"
