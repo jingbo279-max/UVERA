@@ -4,18 +4,21 @@
 > Claude design 进入项目后通过 `docs/design-iterations/DESIGN_SYSTEM_CONTEXT.md`
 > 索引到这里读取参考图。
 
-## 推荐文件命名
+## 文件清单
 
-按用途 + 内容描述命名（kebab-case）：
+### Reference inspiration
+- `ref-orriso-browser-window.png` — orriso.com 浏览器窗口背景（Leon 第一张参考）
+- `ref-gemini-fog-stage.png` — Gemini 生成的雾化舞台 ref
 
-```
-ref-orriso-browser-window.{png|jpg}      ← Leon 第一张参考 (orriso.com 浏览器窗口背景)
-ref-gemini-fog-stage.{png|jpg}           ← Gemini 生成的雾化舞台 ref
-baseline-create-light-1440.{png|jpg}     ← 当前 /create 实测截图 (desktop light)
-baseline-create-dark-1440.{png|jpg}      ← 当前 /create 实测截图 (desktop dark)
-baseline-create-mobile-light.{png|jpg}   ← mobile light (390 viewport)
-baseline-create-mobile-dark.{png|jpg}    ← mobile dark
-```
+### Baseline (current build, mobile iPhone-class viewport)
+- `baseline-mobile-discover-light.png` — `/discover` mobile light
+- `baseline-mobile-discover-dark.png` — `/discover` mobile dark
+- `baseline-mobile-create-light.png` — `/create` mobile light
+- `baseline-mobile-create-dark.png` — `/create` mobile dark
+- `baseline-mobile-library-light.png` — `/library` mobile light
+- `baseline-mobile-library-dark.png` — `/library` mobile dark
+- `baseline-mobile-profile-light.png` — `/profile` (SelfProfilePage) mobile light
+- `baseline-mobile-profile-dark.png` — `/profile` mobile dark
 
 ## 使用流程
 
