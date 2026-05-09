@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -2124,55 +2124,361 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
   );
 };
 
-const OrdersView = ({ orders, setOrders }) => {
-  const handleDelete = async (orderNo) => {
-    if (window.confirm('Are you sure you want to delete this order?')) {
-      const next = await deletePaymentOrder(orderNo);
-      setOrders(next);
+/**
+ * Payments & Orders — backed by /api/admin/orders/list, which enriches
+ * each row with the payer's email/name so admins don't have to translate
+ * UUIDs by hand. Stripe-sourced orders (orderNo starts with `in_`) get
+ * a one-click "Open in Stripe Dashboard" button for cross-system audit.
+ *
+ * Filters (all server-side):
+ *   - Search: orderNo, subject, or payer email (substring, case-insensitive)
+ *   - Status: paid / pending / all
+ *   - Date range: 7d / 30d / 90d / all
+ *   - Voided: hidden by default; toggle to show them
+ *
+ * Soft-delete: replaces the legacy hard-delete (which destroyed audit
+ * trail). Voided rows persist with `voided_at`/`voided_by`/`voided_reason`
+ * — restorable, and excluded from KPIs.
+ */
+const OrdersView = ({ onTotalsChange }) => {
+  const [items, setItems] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [search, setSearch] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [dateFilter, setDateFilter] = React.useState('all');
+  const [showVoided, setShowVoided] = React.useState(false);
+  const [page, setPage] = React.useState(1);
+  const [perPage] = React.useState(50);
+  const [total, setTotal] = React.useState(0);
+  const [acting, setActing] = React.useState(null);
+
+  const dateRangeFromFilter = (f) => {
+    if (f === 'all') return { from: null, to: null };
+    const now = new Date();
+    const from = new Date(now);
+    if (f === '7d')  from.setDate(from.getDate() - 7);
+    if (f === '30d') from.setDate(from.getDate() - 30);
+    if (f === '90d') from.setDate(from.getDate() - 90);
+    return { from: from.toISOString(), to: null };
+  };
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+
+      const { from, to } = dateRangeFromFilter(dateFilter);
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('search', search.trim());
+      if (statusFilter !== 'all') params.set('status', statusFilter);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+      if (showVoided) params.set('voided', 'include');
+      params.set('page', String(page));
+      params.set('perPage', String(perPage));
+
+      const r = await fetch(`/api/admin/orders/list?${params.toString()}`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      setItems(data.orders || []);
+      setTotal(data.total || 0);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
     }
   };
 
+  // Reload when filters change (debounce search)
+  React.useEffect(() => {
+    const t = setTimeout(load, search ? 350 : 0);
+    return () => clearTimeout(t);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [search, statusFilter, dateFilter, showVoided, page]);
+
+  // Reset to page 1 when filters change (but not when page itself changes)
+  React.useEffect(() => { setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, statusFilter, dateFilter, showVoided]);
+
+  // Visible (non-voided) totals — computed from the current page's data
+  const totals = React.useMemo(() => {
+    const active = items.filter(o => !o.voided_at);
+    const paid = active.filter(o => Number(o.status) === 1);
+    return {
+      visibleCount: items.length,
+      activeCount: active.length,
+      voidedCount: items.length - active.length,
+      paidSum: paid.reduce((s, o) => s + Number(o.amount || 0), 0),
+    };
+  }, [items]);
+
+  React.useEffect(() => {
+    if (onTotalsChange) onTotalsChange(totals);
+  }, [totals, onTotalsChange]);
+
+  const handleVoid = async (order) => {
+    if (order.voided_at) {
+      // Unvoid path — just confirm
+      if (!window.confirm(`Restore order ${order.orderNo}?\n\nIt will be re-counted in revenue and KPIs.`)) return;
+      setActing(order.orderNo);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const r = await fetch('/api/admin/orders/void', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderNo: order.orderNo, void: false })
+        });
+        const data = await r.json();
+        if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+        load();
+      } catch (e) {
+        alert(`Restore failed: ${e.message}`);
+      } finally {
+        setActing(null);
+      }
+      return;
+    }
+    // Void path — require reason
+    const reason = window.prompt(
+      `Void order ${order.orderNo}?\n\nThis is a soft-delete: the row stays in the database (audit trail) but is excluded from revenue and KPIs.\n\nReason (required, e.g. "test charge", "duplicate", "refunded out-of-band"):`
+    );
+    if (reason === null) return;
+    if (!reason.trim()) { alert('A reason is required.'); return; }
+    setActing(order.orderNo);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/orders/void', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderNo: order.orderNo, void: true, reason: reason.trim() })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      load();
+    } catch (e) {
+      alert(`Void failed: ${e.message}`);
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const STATUS_FILTERS = [
+    { id: 'all',     label: 'All' },
+    { id: 'paid',    label: 'Paid' },
+    { id: 'pending', label: 'Pending' },
+  ];
+  const DATE_FILTERS = [
+    { id: 'all', label: 'All time' },
+    { id: '7d',  label: 'Last 7d' },
+    { id: '30d', label: 'Last 30d' },
+    { id: '90d', label: 'Last 90d' },
+  ];
+
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-      <table className="w-full text-left text-sm text-zinc-300">
-        <thead className="bg-zinc-950 text-zinc-500">
-          <tr>
-            <th className="px-6 py-4 font-medium">Order No</th>
-            <th className="px-6 py-4 font-medium">User ID</th>
-            <th className="px-6 py-4 font-medium">Subject</th>
-            <th className="px-6 py-4 font-medium">Amount</th>
-            <th className="px-6 py-4 font-medium">Status</th>
-            <th className="px-6 py-4 font-medium">Date</th>
-            <th className="px-6 py-4 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-800">
-          {orders.map(order => (
-            <tr key={order.orderNo} className="hover:bg-zinc-800/50">
-              <td className="px-6 py-4 font-mono text-zinc-400">{order.orderNo}</td>
-              <td className="px-6 py-4">{order.userId}</td>
-              <td className="px-6 py-4 text-white">{order.subject}</td>
-              <td className="px-6 py-4 text-emerald-400">${Number(order.amount || 0).toFixed(2)}</td>
-              <td className="px-6 py-4">
-                {order.status === 1 
-                  ? <span className="text-emerald-400 text-xs px-2 py-1 bg-emerald-400/10 rounded">Paid</span>
-                  : <span className="text-amber-400 text-xs px-2 py-1 bg-amber-400/10 rounded">Pending</span>
-                }
-              </td>
-              <td className="px-6 py-4">{new Date(order.createdAt).toLocaleDateString()}</td>
-              <td className="px-6 py-4 text-right">
-                <button 
-                  onClick={() => handleDelete(order.orderNo)}
-                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"
-                  title="Delete order"
-                >
-                  <Trash size={16} />
-                </button>
-              </td>
-            </tr>
+    <div className="space-y-4">
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-2 bg-zinc-950 border border-zinc-900 rounded-xl p-3">
+        <div className="relative">
+          <MagnifyingGlass size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <input
+            type="text"
+            placeholder="Search orderNo / subject / email…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-7 pr-3 py-1.5 text-xs bg-zinc-900 border border-zinc-800 text-white rounded-md placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 w-72"
+          />
+        </div>
+        <div className="flex gap-1">
+          {STATUS_FILTERS.map(f => (
+            <button
+              key={f.id}
+              onClick={() => setStatusFilter(f.id)}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                statusFilter === f.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {f.label}
+            </button>
           ))}
-        </tbody>
-      </table>
+        </div>
+        <select
+          value={dateFilter}
+          onChange={(e) => setDateFilter(e.target.value)}
+          className="px-2.5 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md focus:outline-none focus:border-blue-600"
+        >
+          {DATE_FILTERS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+        <label className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-zinc-400 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showVoided}
+            onChange={(e) => setShowVoided(e.target.checked)}
+            className="accent-blue-600"
+          />
+          Show voided
+        </label>
+        <button
+          onClick={load}
+          className="ml-auto px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1"
+        >
+          <ArrowsClockwise size={12} /> Refresh
+        </button>
+      </div>
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading orders…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {!loading && !error && items.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <CreditCard size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No orders match these filters.</p>
+        </div>
+      )}
+
+      {!loading && !error && items.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-zinc-950 text-zinc-500 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Order</th>
+                  <th className="px-3 py-2 font-medium">Payer</th>
+                  <th className="px-3 py-2 font-medium">Subject</th>
+                  <th className="px-3 py-2 font-medium text-right">Amount</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium">Date</th>
+                  <th className="px-3 py-2 font-medium text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800">
+                {items.map(o => {
+                  const isVoided = !!o.voided_at;
+                  const isActing = acting === o.orderNo;
+                  return (
+                    <tr key={o.orderNo} className={`hover:bg-zinc-800/30 transition-colors ${isVoided ? 'opacity-50' : ''}`}>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-semibold ${
+                            o.source === 'stripe'
+                              ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                              : 'bg-zinc-700/30 text-zinc-400 border border-zinc-700'
+                          }`} title={o.source === 'stripe' ? 'Stripe webhook' : 'Manually entered'}>
+                            {o.source === 'stripe' ? 'Stripe' : 'Manual'}
+                          </span>
+                          <span className="font-mono text-zinc-400 text-[11px] truncate max-w-[180px]" title={o.orderNo}>
+                            {o.orderNo}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        {o.userEmail ? (
+                          <div className="flex items-center gap-2">
+                            {o.userAvatar ? (
+                              <img src={o.userAvatar} alt="" className="w-6 h-6 rounded-full bg-zinc-800 flex-shrink-0" />
+                            ) : (
+                              <div className="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500 flex-shrink-0">
+                                <Users size={10} />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              {o.userName && <div className="text-white truncate max-w-[160px]" title={o.userName}>{o.userName}</div>}
+                              <div className="text-zinc-500 truncate max-w-[160px]" title={o.userEmail}>{o.userEmail}</div>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="font-mono text-zinc-600 text-[11px] truncate" title={o.userId}>
+                            {o.userId ? o.userId.substring(0, 8) + '…' : '—'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-white truncate max-w-[200px]" title={o.subject}>{o.subject}</td>
+                      <td className="px-3 py-2 text-emerald-400 text-right tabular-nums font-medium">${Number(o.amount || 0).toFixed(2)}</td>
+                      <td className="px-3 py-2">
+                        {isVoided ? (
+                          <span className="text-zinc-500 text-[10px] px-1.5 py-0.5 bg-zinc-800/50 rounded uppercase tracking-wider font-semibold border border-zinc-700" title={`Voided ${new Date(o.voided_at).toLocaleString()}${o.voidedByEmail ? ' by ' + o.voidedByEmail : ''}${o.voided_reason ? ': ' + o.voided_reason : ''}`}>
+                            Voided
+                          </span>
+                        ) : Number(o.status) === 1 ? (
+                          <span className="text-emerald-400 text-[10px] px-1.5 py-0.5 bg-emerald-400/10 rounded uppercase tracking-wider font-semibold border border-emerald-500/20">Paid</span>
+                        ) : (
+                          <span className="text-amber-400 text-[10px] px-1.5 py-0.5 bg-amber-400/10 rounded uppercase tracking-wider font-semibold border border-amber-500/20">Pending</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-zinc-400" title={o.createdAt}>{o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—'}</td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex justify-end gap-1">
+                          {o.source === 'stripe' && (
+                            <a
+                              href={`https://dashboard.stripe.com/invoices/${o.orderNo}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2 py-1 rounded text-[10px] font-medium bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center gap-1"
+                              title="Open in Stripe Dashboard"
+                            >
+                              <ArrowSquareOut size={10} weight="bold" /> Stripe
+                            </a>
+                          )}
+                          <button
+                            onClick={() => handleVoid(o)}
+                            disabled={isActing}
+                            className={`px-2 py-1 rounded text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 ${
+                              isVoided
+                                ? 'bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-600/40'
+                                : 'bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-600/40'
+                            }`}
+                            title={isVoided ? 'Restore this order (re-count in KPIs)' : 'Void this order (soft-delete with audit trail)'}
+                          >
+                            {isVoided ? <><ArrowCounterClockwise size={10} weight="bold" /> Restore</> : <><Prohibit size={10} weight="bold" /> Void</>}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot className="bg-zinc-950 border-t border-zinc-800">
+                <tr>
+                  <td colSpan="3" className="px-3 py-2 text-[11px] text-zinc-500">
+                    Showing {items.length} of {total} · {totals.activeCount} active, {totals.voidedCount} voided on this page
+                  </td>
+                  <td className="px-3 py-2 text-emerald-400 text-right tabular-nums font-medium text-xs">${totals.paidSum.toFixed(2)}</td>
+                  <td colSpan="3" className="px-3 py-2 text-[11px] text-zinc-500">
+                    paid this page
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 flex items-center justify-between text-[11px] text-zinc-500">
+              <div>Page {page} of {totalPages}</div>
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  disabled={page === 1 || loading}
+                  className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  ‹ Prev
+                </button>
+                <button
+                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages || loading}
+                  className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Next ›
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -3475,7 +3781,7 @@ export default function AdminDashboard() {
 
           {/* Conditional Views */}
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} />}
-          {activeTab === 'orders' && <OrdersView orders={orders} setOrders={setOrders} />}
+          {activeTab === 'orders' && <OrdersView />}
           {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
           {activeTab === 'videos' && <UserVideosReviewView />}
