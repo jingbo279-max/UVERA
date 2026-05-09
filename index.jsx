@@ -983,8 +983,12 @@ function IndexPage() {
 
           ) : activeSection === 'create-story' || activeSection === 'create' ? (
             /* ── Story Generator page ──────────────────────────────────── */
+            /* 2026-05-09 Leon — outer pt mobile-only：mobile pt-[56px]
+             * (NavigationBar ~52 + 4 breathing) / desktop pt-20 (NavigationBar
+             * ~96 + breathing)。之前 mobile pt-20 让内容偏下出屏幕，与
+             * SelfProfile/UserProfile 同模式 (Discover MasonryGrid 也是 52/96)。 */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none pt-20 ${getMainPaddingLeft(effectiveSidebar.mode)}`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${isSmallScreen ? 'pt-[56px]' : 'pt-20'} ${getMainPaddingLeft(effectiveSidebar.mode)}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <Suspense fallback={null}>
