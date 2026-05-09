@@ -282,72 +282,48 @@
      v3 (f1489fb) outer filter:blur + ::before clip-path → 仍可见梯形边
      v4 (97964f8) ellipse 中心推视口外 → 光向下收窄 (反向)
      v5 (现在)    ellipse 中心放视口内 + 越下越宽 → 真正 diverging cone */
-/* v6 cone geometry (5 stacked ellipses, y 0/15/35/55/75, widths 5/14/28/48/70%):
-   模拟 3D 锥光从屏幕外上方照下来到 y=75% (假设 horizon),上小下大,边缘消融。
-   每层 ellipse 中心 y 单调下移 + 宽度单调递增 → 视觉合成 diverging cone:
-     L1 y=0%   w=5%   beam 顶 (源点近视口顶)
-     L2 y=15%  w=14%  beam 上段
-     L3 y=35%  w=28%  beam 中段
-     L4 y=55%  w=48%  beam 下段
-     L5 y=75%  w=70%  beam 底 (horizon 消失点),宽且淡
-   y>75% 区域无 cone 层 → 光自然衰减到 0,fog noise 接管做地面感 */
+/* v8 cone — single trapezoid + heavy parent blur:
+   Leon 反馈 v6 (5 stacked ellipse) 视觉上能看出"球串"瑕疵 (每层 ellipse 各自
+   有亮度中心,堆叠时边界可见)。改用 ::before clip-path 单梯形 (上窄下宽到
+   y=75% horizon) + 父级 .create-cone heavy filter:blur(40px),让 blur
+   在 clip 之后应用 (CSS 渲染顺序: 子级 clip → 父级 filter),硬梯形边被
+   父级 blur 真彻底软化为连续 cone,无堆叠瑕疵。
+
+   ⚠️ 关键: filter:blur 必须在 PARENT 上,不能跟 clip-path 在同元素 (CSS
+   渲染顺序在同元素内是 filter → clip,filter 先应用 blur 后 clip 又是硬边,
+   等于 blur 被丢弃)
+
+   梯形几何:
+     · 顶 (y=-3%)  宽 8%  (46-54%): 源点近视口顶外,narrow
+     · 底 (y=75%)  宽 76% (12-88%): horizon vanishing point,widest
+     · y>75% 无 cone 层 → 光自然衰减,fog noise 接 ground 感
+   父级 blur 40px 软化梯形边为完全无形,但梯形 base 76% wide 保证 blur 后
+   仍能识别 "上小下大" 的 cone 形状 */
 [data-channel="create"] .create-cone {
   position: fixed; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(ellipse 5% 10% at 50% 0%,
-      rgba(var(--create-top-light-color), 0.55) 0%,
-      rgba(var(--create-top-light-color), 0.32) 40%,
-      rgba(var(--create-top-light-color), 0.12) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 14% 22% at 50% 15%,
-      rgba(var(--create-top-light-color), 0.32) 0%,
-      rgba(var(--create-top-light-color), 0.18) 40%,
-      rgba(var(--create-top-light-color), 0.07) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 28% 30% at 50% 35%,
-      rgba(var(--create-top-light-color), 0.22) 0%,
-      rgba(var(--create-top-light-color), 0.12) 40%,
-      rgba(var(--create-top-light-color), 0.05) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 48% 32% at 50% 55%,
-      rgba(var(--create-top-light-color), 0.16) 0%,
-      rgba(var(--create-top-light-color), 0.09) 40%,
-      rgba(var(--create-top-light-color), 0.03) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 70% 28% at 50% 75%,
-      rgba(var(--create-top-light-color), 0.10) 0%,
-      rgba(var(--create-top-light-color), 0.05) 50%,
-      transparent 90%);
+  background: transparent;
+  filter: blur(40px);
 }
-/* Dark mode 同几何 (5 层位置/宽度都一致),只 alpha 加大:
-   Light 的 alpha (white over 浅灰) 自带高对比,Dark 的 cool-blue over 深灰
-   contrast 弱,需 ~1.7x alpha 才视觉等价。已 1440 dark mode 实测对照 */
-.dark [data-channel="create"] .create-cone {
-  background:
-    radial-gradient(ellipse 5% 10% at 50% 0%,
-      rgba(var(--create-top-light-color), 0.95) 0%,
-      rgba(var(--create-top-light-color), 0.55) 40%,
-      rgba(var(--create-top-light-color), 0.20) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 14% 22% at 50% 15%,
-      rgba(var(--create-top-light-color), 0.55) 0%,
-      rgba(var(--create-top-light-color), 0.32) 40%,
-      rgba(var(--create-top-light-color), 0.12) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 28% 30% at 50% 35%,
-      rgba(var(--create-top-light-color), 0.40) 0%,
-      rgba(var(--create-top-light-color), 0.22) 40%,
-      rgba(var(--create-top-light-color), 0.08) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 48% 32% at 50% 55%,
-      rgba(var(--create-top-light-color), 0.28) 0%,
-      rgba(var(--create-top-light-color), 0.15) 40%,
-      rgba(var(--create-top-light-color), 0.05) 75%,
-      transparent 100%),
-    radial-gradient(ellipse 70% 28% at 50% 75%,
-      rgba(var(--create-top-light-color), 0.18) 0%,
-      rgba(var(--create-top-light-color), 0.08) 50%,
-      transparent 90%);
+[data-channel="create"] .create-cone::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom,
+    rgba(var(--create-top-light-color), 0.65) 0%,
+    rgba(var(--create-top-light-color), 0.42) 25%,
+    rgba(var(--create-top-light-color), 0.25) 50%,
+    rgba(var(--create-top-light-color), 0.10) 70%,
+    transparent 80%);
+  clip-path: polygon(46% -3%, 54% -3%, 88% 75%, 12% 75%);
+}
+/* Dark: same trapezoid + same parent blur,alpha bumped to 1.5x for cool-blue
+   over dark bg contrast (white over 浅灰自带高对比,Dark contrast 弱) */
+.dark [data-channel="create"] .create-cone::before {
+  background: linear-gradient(to bottom,
+    rgba(var(--create-top-light-color), 1.00) 0%,
+    rgba(var(--create-top-light-color), 0.65) 25%,
+    rgba(var(--create-top-light-color), 0.40) 50%,
+    rgba(var(--create-top-light-color), 0.18) 70%,
+    transparent 80%);
 }
 
 /* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
