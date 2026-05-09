@@ -307,6 +307,35 @@
       transparent 100%
     );
 }
+/* Dark mode override:
+   Light alpha 0.18 of white over light-gray bg = visibly bright (high contrast)
+   Dark  alpha 0.18 of cool-blue over dark bg = barely perceptible
+   → Dark needs significantly higher alphas + bigger L3 to actually "bathe cards"
+   v5b 实测参数 (1440 dark mode 浏览器内确认 cards 被光沐浴): */
+.dark [data-channel="create"] .create-cone {
+  background:
+    /* L1: brighter pinpoint */
+    radial-gradient(ellipse 8% 22% at 50% 0%,
+      rgba(var(--create-top-light-color), 0.95) 0%,
+      rgba(var(--create-top-light-color), 0.65) 30%,
+      rgba(var(--create-top-light-color), 0.30) 60%,
+      transparent 100%
+    ),
+    /* L2: stronger mid beam */
+    radial-gradient(ellipse 45% 65% at 50% 18%,
+      rgba(var(--create-top-light-color), 0.55) 0%,
+      rgba(var(--create-top-light-color), 0.32) 35%,
+      rgba(var(--create-top-light-color), 0.12) 70%,
+      transparent 100%
+    ),
+    /* L3: huge ambient, centered closer to cards (38% y), covers most of viewport */
+    radial-gradient(ellipse 90% 100% at 50% 38%,
+      rgba(var(--create-top-light-color), 0.32) 0%,
+      rgba(var(--create-top-light-color), 0.18) 35%,
+      rgba(var(--create-top-light-color), 0.06) 70%,
+      transparent 100%
+    );
+}
 
 /* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
    Turbulence SVG tile,纵向 mask 限制到 fog-start ~ fog-end-y 区间。
