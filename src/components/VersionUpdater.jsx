@@ -59,7 +59,17 @@ export default function VersionUpdater() {
   if (!show) return null;
 
   const handleUpdate = () => {
-    localStorage.removeItem(LOCAL_STORAGE_KEY_DISMISSED);
+    /* 2026-05-09 Leon — 修复：之前 removeItem(dismissed) + reload 在 dev mode
+     * (__APP_VERSION__ 未注入 → fallback '1.0.0') 或 prod hard-reload 失败时
+     * 会再次弹 (dismissed 已清 + CURRENT_VERSION 仍旧 != latestVersion).
+     *
+     * 改为 set dismissed = remoteVersion 再 reload:
+     * - 成功 reload (bundle 升级)：CURRENT_VERSION === latestVersion → 不弹
+     * - 失败 / dev (bundle 未升)：dismissed === latestVersion → 不弹
+     * 下次 deploy version.json 提升 → 新 latestVersion → dismissed 不匹配 → 弹 ✓ */
+    if (remoteVersion) {
+      localStorage.setItem(LOCAL_STORAGE_KEY_DISMISSED, remoteVersion);
+    }
     // Hard reload to fetch the new bundle and re-register the service worker
     window.location.reload(true);
   };
