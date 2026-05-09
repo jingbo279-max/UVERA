@@ -4,10 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>UVERA</title>
-    <!-- Google Fonts: preconnect + preload for zero-FOUT -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" />
+    <!-- 2026-05-09 Leon — self-hosted fonts (Latin only)
+         Inter + Crimson Pro 自托管在 /fonts/，避免 fonts.googleapis.com 被墙
+         (中国境内访问), 并消除跨域 RTT。
+         CJK 走 system fallback (PingFang SC / Microsoft YaHei / Noto CJK 等)，
+         详见 src/design-system/tokens/index.css 字体 stack。
+         @font-face declarations 在 index.css，preload 在此让 first paint 更快。 -->
+    <link rel="preload" href="/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/CrimsonPro-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#0B0E15" />
