@@ -698,8 +698,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
-  // Fetch Characters on Mount
+  // Fetch Characters lazily — only when user enters a flow that actually
+  // uses character data. The /create landing page is a 3-mode picker
+  // (Quick / Free / Upload Video) that doesn't need any user data; firing
+  // a Supabase request on mount was wasteful + surfaced spurious console
+  // CORS errors to users with privacy extensions / strict ITP since
+  // there's nothing for the page to actually do with the data yet.
+  //
+  // Trigger now: when creationLevel transitions away from 'select', OR
+  // when we're in a continuation/recast flow (those need the original
+  // character to be loaded immediately for auto-script generation), OR
+  // when Free Mode opens its asset picker. Guard with a ref so we only
+  // fetch once per page mount even if creationLevel toggles.
+  const charactersFetchedRef = useRef(false);
   useEffect(() => {
+    const needsCharacters =
+      creationLevel === 'quick' ||
+      creationLevel === 'series' ||
+      isContinuation ||
+      isRecast ||
+      generationMode === 'free';
+    if (!needsCharacters) return;
+    if (charactersFetchedRef.current) return;
+    charactersFetchedRef.current = true;
+
     async function fetchCharacters() {
       setIsLoadingCharacters(true);
       try {
@@ -715,12 +737,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
       } catch (err) {
         console.error('Error fetching characters:', err);
+        // Reset ref so a manual retry (e.g. user switches mode away+back)
+        // can re-attempt once the network / extension settles.
+        charactersFetchedRef.current = false;
       } finally {
         setIsLoadingCharacters(false);
       }
     }
     fetchCharacters();
-  }, []);
+  }, [creationLevel, generationMode, isContinuation, isRecast]);
 
   // Effect to check for pending video tasks on page load (recover from reload/navigation).
   // 24h TTL: stale tasks (browser crashed yesterday, etc.) are dropped — Volcengine
