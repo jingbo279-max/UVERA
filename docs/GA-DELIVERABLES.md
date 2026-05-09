@@ -344,6 +344,10 @@ USING (auth.uid() = user_id OR public.is_admin())
 | `STRIPE_WEBHOOK_SECRET` | Worker env | Webhook HMAC 校验 |
 | `VITE_SENTRY_DSN` | 前端 build env | Sentry 客户端上报 |
 | `VITE_ADMIN_EMAILS` | 前端 build env | 管理员 email allowlist |
+| `NEODOMAIN_GA_API_KEY` | Worker env | Neodomain Gemini relay 认证 |
+| `GEMINI_TEXT_MODEL` | Worker env (optional) | Gemini 文本模型名（默认 `gemini-3.1-flash`）—— 可热切（无需 redeploy）|
+| `GEMINI_IMAGE_MODEL` | Worker env (optional) | Gemini 图像模型名（默认 `gemini-3.1-flash-image-preview`）—— 可热切 |
+| `ARK_API_KEY` | Worker env | BytePlus Volcengine Seedance 视频生成 API |
 
 ---
 
