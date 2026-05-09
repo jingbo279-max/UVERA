@@ -67,6 +67,10 @@ const decorateWithProfiles = async (rows) => {
  * cause Supabase JWT validation 400s) have a way out without quitting.
  */
 export const fetchRecommendedContent = async () => {
+  // Try the full sorted query first. If Supabase returns 4xx/5xx (often
+  // happens when a middlebox mangles the URL on cross-border networks,
+  // or when a column we're sorting on doesn't exist), fall back to a
+  // simpler query that still returns content even if ordering is wrong.
   try {
     const { data, error } = await supabase
       .from('recommended_content')
@@ -78,8 +82,33 @@ export const fetchRecommendedContent = async () => {
       .order('createdAt',    { ascending: false });
 
     if (error) {
-      console.error('Fetch recommended_content error:', error);
-      return new Error(error.message || 'Could not load content');
+      // Surface code + details so admin can see in DevTools what really
+      // failed (PostgREST returns code like 'PGRST204' / Postgres '42703'
+      // etc). Then try the simpler fallback query before giving up.
+      console.error('Fetch recommended_content error (full query):', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      });
+      // Fallback: drop the multi-column sort, just published+createdAt
+      try {
+        const fb = await supabase
+          .from('recommended_content')
+          .select('*')
+          .eq('published', true)
+          .order('createdAt', { ascending: false });
+        if (!fb.error) {
+          console.warn('Fetch recommended_content fallback succeeded');
+          const dec = await decorateWithProfiles(fb.data);
+          return dec.map(applyVisualPool);
+        }
+        console.error('Fetch recommended_content fallback also failed:', fb.error);
+      } catch (fbErr) {
+        console.error('Fetch recommended_content fallback threw:', fbErr);
+      }
+      const detail = error.code ? ` (${error.code})` : '';
+      return new Error((error.message || 'Could not load content') + detail);
     }
 
     const decorated = await decorateWithProfiles(data);
