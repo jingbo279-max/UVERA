@@ -583,22 +583,42 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Check whether the current user has already submitted a Creative Canvas
   // beta request — used to show the right card state without making them
   // re-click and hit a duplicate-key error.
+  //
+  // 2026-05-09 fixes (reported "Start creating still flashing"):
+  //   - Switched supabase.auth.getUser() (NETWORK call to /auth/v1/user)
+  //     to getSession() (cache read, zero network). Previous getUser()
+  //     fired on every /create mount and caused console CORS errors when
+  //     users had Brave Shields / Safari ITP / privacy extensions.
+  //   - Deferred until user actually lands on the mode-picker screen
+  //     (creationLevel === 'select') — Recast/Continuation flows skip
+  //     the picker entirely so they don't need this check.
+  //   - Wrapped both calls in .catch so any failure stays out of console.
+  const betaCheckedRef = useRef(false);
   useEffect(() => {
+    if (creationLevel !== 'select' || isContinuation || isRecast) return;
+    if (betaCheckedRef.current) return;
     let cancelled = false;
-    supabase.auth.getUser().then(({ data }) => {
-      if (cancelled || !data?.user) return;
-      supabase
-        .from('beta_requests')
-        .select('id')
-        .eq('user_id', data.user.id)
-        .eq('feature', 'creative_canvas')
-        .limit(1)
-        .then(({ data: rows }) => {
-          if (!cancelled && rows && rows.length > 0) setCreativeCanvasRequested(true);
-        });
-    });
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (cancelled || !session?.user) return;
+        betaCheckedRef.current = true;
+        const { data: rows, error } = await supabase
+          .from('beta_requests')
+          .select('id')
+          .eq('user_id', session.user.id)
+          .eq('feature', 'creative_canvas')
+          .limit(1);
+        if (cancelled || error) return;
+        if (rows && rows.length > 0) setCreativeCanvasRequested(true);
+      } catch {
+        // Network blocked / extension intercepted — UI just shows the
+        // default "Request access" state. User can still click it; the
+        // server-side dedup will handle the duplicate gracefully.
+      }
+    })();
     return () => { cancelled = true; };
-  }, []);
+  }, [creationLevel, isContinuation, isRecast]);
 
   // ── Atomic asset-tag protection in the Free Mode prompt textarea ────────
   // Tags inserted via the asset picker live as a single unit `[@Image1: …]`.
