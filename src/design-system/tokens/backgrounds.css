@@ -44,8 +44,8 @@
 .dark [data-channel="story"]  { --page-bg: #0f172a; }
 [data-channel="sound"]  { --page-bg: #f5f3ff; }
 .dark [data-channel="sound"]  { --page-bg: #2e1065; }
-[data-channel="create"] { --page-bg: #a8b4bd; }
-.dark [data-channel="create"] { --page-bg: #2c3138; }
+[data-channel="create"]      { --page-bg: #c7c7c7; }
+.dark [data-channel="create"] { --page-bg: #131516; }
 [data-channel="live"]   { --page-bg: #fdf2f8; }
 .dark [data-channel="live"]   { --page-bg: #500724; }
 
@@ -158,83 +158,160 @@
     radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
 }
 
-/* ── Create · 舞台感 v5 (6 step parametric, Claude.ai design ready) ─────
-   2026-05-08~05-09 Leon — 把 6 步反馈全部参数化为 CSS custom properties，
-   方便 Claude.ai design tool 直接调 6 个 knob 即时 preview。
-   各 var 默认值已落地，调试时只覆盖 var，无需重写 gradient。
+/* ── Create · 舞台感 v6 (16 knob parametric, Claude design tuner ready) ──
+   2026-05-10 — Claude design Background Tuner 输出 v6: 在 v5 6 个 knob 基础上
+   再加 8 个 (top-light geometry/blur 5 个 + fog-end-y/noise-amount/scale 3 个)
+   并新增 2 个 sibling layer:
+     · .create-cone        (top-light cone, clip-path 梯形 + blur 软化)
+     · .create-fog-noise   (turbulence noise overlay, 受 fog-start/end-y mask)
+   两个 layer 由 ChannelBg 在 [data-channel="create"] 时渲染,其它频道无副作用。
 
-   ⚙️ 6 个调节器 (knobs):
-   --create-corner-vignette-alpha   ← Step 1: 左上 + 左下 corner 暗角强度
-   --create-spotlight-y             ← Step 2: 中心椭圆 Y 位置 (从顶 0% → 底 100%)
-   --create-spotlight-w / -h        ← Step 3: 椭圆 宽 / 高 百分比
-   --create-spotlight-alpha         ← Step 4: 整体弱化 — spotlight 主 alpha
-   --create-top-light-alpha         ← Step 5: 顶部中心 弱漫射光 alpha
-   --create-fog-start               ← Step 6: 雾起点 Y 位置 (% from top)
-   --create-fog-end-alpha           ← Step 6: 雾底部 alpha (modulates depth) */
+   ⚙️ 16 个 knobs:
+   Light/Dark 各自调:
+   --create-bg                       page bg solid
+   --create-corner-vignette-alpha    左上 + 左下 corner 暗角强度
+   --create-corner-color             corner 颜色 (RGB triplet)
+   --create-spotlight-y/-w/-h        中心椭圆光 位置 + 宽 + 高
+   --create-spotlight-alpha          spotlight alpha
+   --create-spotlight-color          spotlight 颜色
+   --create-top-light-y/-h           cone 顶部 Y + 高度
+   --create-top-light-top-w          cone 顶宽 (窄)
+   --create-top-light-bottom-w       cone 底宽 (展开)
+   --create-top-light-alpha          cone alpha
+   --create-top-light-blur           cone 边缘羽化 px
+   --create-top-light-color          cone 颜色
+   --create-fog-start                雾起点 Y%
+   --create-fog-end-y                雾终点 Y% (新)
+   --create-fog-end-alpha            雾底 alpha
+   --create-fog-color                雾色
+   --create-fog-noise-amount         noise overlay opacity (新)
+   --create-fog-noise-scale          noise tile 倍率 (新) */
 
 [data-channel="create"] {
-  /* Light mode defaults */
-  --create-bg:                     #a8b4bd;
-  --create-corner-vignette-alpha:  0.12;
-  --create-corner-color:           60, 70, 80;        /* RGB triplet */
-  --create-spotlight-y:            67%;               /* Step 2: 2/3 处 */
-  --create-spotlight-w:            76%;               /* Step 3: 扩大约 80px */
-  --create-spotlight-h:            58%;
-  --create-spotlight-alpha:        0.42;              /* Step 4: 弱化 */
-  --create-spotlight-color:        252, 242, 215;     /* warm cream */
-  --create-top-light-alpha:        0.18;              /* Step 5: 顶部漫射 */
-  --create-top-light-color:        252, 245, 225;
-  --create-fog-start:              75%;               /* Step 6: 雾起点 */
-  --create-fog-end-alpha:          0.32;
-  --create-fog-color:              80, 88, 95;
-  --create-grain-opacity:          0.06;              /* 雾颗粒感 */
+  --create-bg:                     #c7c7c7;
+  --create-corner-vignette-alpha:  0.30;
+  --create-corner-color:           60, 70, 80;        /* #3c4650 */
+
+  --create-spotlight-y:            51%;
+  --create-spotlight-w:            102%;
+  --create-spotlight-h:            41%;
+  --create-spotlight-alpha:        1.00;
+  --create-spotlight-color:        255, 255, 255;
+
+  /* Trapezoid stage cone (top-narrow / bottom-wide) */
+  --create-top-light-y:            0%;
+  --create-top-light-h:            41%;
+  --create-top-light-top-w:        21%;
+  --create-top-light-bottom-w:     60%;
+  --create-top-light-alpha:        0.50;
+  --create-top-light-blur:         3.5px;
+  --create-top-light-color:        255, 255, 255;
+
+  --create-fog-start:              59%;
+  --create-fog-end-y:              100%;
+  --create-fog-end-alpha:          0.39;
+  --create-fog-color:              80, 88, 95;        /* #50585f */
+  --create-fog-noise-amount:       0.15;
+  --create-fog-noise-scale:        2.55;
+
+  --create-grain-opacity:          0.06;
 }
 .dark [data-channel="create"] {
-  --create-bg:                     #2c3138;
-  --create-corner-vignette-alpha:  0.22;
-  --create-corner-color:           0, 0, 0;
-  --create-spotlight-alpha:        0.16;
-  --create-spotlight-color:        255, 235, 195;
-  --create-top-light-alpha:        0.12;
-  --create-top-light-color:        255, 240, 200;
-  --create-fog-end-alpha:          0.42;
+  --create-bg:                     #131516;
+  --create-corner-vignette-alpha:  0.30;
+  --create-corner-color:           1, 53, 60;         /* #01353c */
+
+  --create-spotlight-y:            53%;
+  --create-spotlight-w:            87%;
+  --create-spotlight-h:            60%;
+  --create-spotlight-alpha:        0.33;
+  --create-spotlight-color:        223, 245, 255;     /* #dff5ff */
+
+  --create-top-light-y:            0%;
+  --create-top-light-h:            41%;
+  --create-top-light-top-w:        21%;
+  --create-top-light-bottom-w:     60%;
+  --create-top-light-alpha:        0.225;
+  --create-top-light-blur:         13.5px;
+  --create-top-light-color:        223, 245, 255;
+
+  --create-fog-start:              59%;
+  --create-fog-end-y:              100%;
+  --create-fog-end-alpha:          0.25;
   --create-fog-color:              0, 0, 0;
+  --create-fog-noise-amount:       0.02;
+  --create-fog-noise-scale:        3.35;
 }
 
 /* Grain layer override — 雾颗粒感 */
 [data-channel="create"] > .bg-grain { opacity: var(--create-grain-opacity); }
+[data-channel="create"] > .bg-base  { background: var(--create-bg); }
 
-[data-channel="create"] > .bg-base { background: var(--create-bg); }
+/* ── Cone overlay (.create-cone sibling div) ────────────────────────
+   原 patch 用 SVG mask + polygon points='REPLACED' 由 JS runtime 算入,
+   这里用 CSS clip-path: polygon(calc(...)) 直接消费 4 个 vars,零 JS hook,
+   vars 改 → clip-path 自动重算。外层 filter:blur 处理边缘羽化。
+   注:clip-path % 相对元素大小,fixed inset:0 → 视口大小,几何与 SVG mask 等价。 */
+[data-channel="create"] .create-cone {
+  position: fixed; inset: 0; pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
+    rgba(var(--create-top-light-color), 0) 100%
+  );
+  filter: blur(var(--create-top-light-blur));
+  clip-path: polygon(
+    calc(50% - var(--create-top-light-top-w) / 2)    var(--create-top-light-y),
+    calc(50% + var(--create-top-light-top-w) / 2)    var(--create-top-light-y),
+    calc(50% + var(--create-top-light-bottom-w) / 2) calc(var(--create-top-light-y) + var(--create-top-light-h)),
+    calc(50% - var(--create-top-light-bottom-w) / 2) calc(var(--create-top-light-y) + var(--create-top-light-h))
+  );
+  z-index: 0;
+}
 
-/* ── 6-layer mesh (reads CSS vars) ─────────────────────────────────── */
+/* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
+   Turbulence SVG tile,纵向 mask 限制到 fog-start ~ fog-end-y 区间。
+   Scale knob 控 tile 重复倍率(大 = 颗粒粗),amount 控 opacity。 */
+[data-channel="create"] .create-fog-noise {
+  position: fixed; inset: 0; pointer-events: none;
+  opacity: var(--create-fog-noise-amount);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: calc(220px * var(--create-fog-noise-scale)) calc(220px * var(--create-fog-noise-scale));
+  -webkit-mask-image: linear-gradient(to bottom,
+    transparent var(--create-fog-start),
+    black var(--create-fog-end-y));
+          mask-image: linear-gradient(to bottom,
+    transparent var(--create-fog-start),
+    black var(--create-fog-end-y));
+  z-index: 0;
+}
+
+/* ── 3-layer mesh (corner vignettes + fog gradient + center spotlight) ──
+   Cone (.create-cone) 与 fog noise (.create-fog-noise) 现在是独立 layer,
+   mesh 只承担:角落暗角 / 雾基础渐变 / 中心椭圆光 三层。 */
 [data-channel="create"] > .bg-mesh,
 .dark [data-channel="create"] > .bg-mesh {
   background:
-    /* Step 5: 顶部中心 弱舞台灯光 漫射向下 (上窄下大柔 cone, 但形状不显) */
-    radial-gradient(ellipse 32% 48% at 50% 0%,
-      rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
-      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.4)) 35%,
-      transparent 75%
-    ),
-    /* Step 1: 左上 corner vignette */
+    /* Corner vignettes (左上 + 左下) */
     radial-gradient(ellipse 50% 50% at 0% 0%,
       rgba(var(--create-corner-color), var(--create-corner-vignette-alpha)) 0%,
-      transparent 60%
-    ),
-    /* Step 1: 左下 corner vignette (alpha × 0.85 让下角略弱) */
+      transparent 60%),
     radial-gradient(ellipse 50% 50% at 0% 100%,
       rgba(var(--create-corner-color), calc(var(--create-corner-vignette-alpha) * 0.85)) 0%,
-      transparent 60%
-    ),
-    /* Step 6: 地面雾化渐变 (smooth fade, NOT sharp horizon) */
+      transparent 60%),
+
+    /* Ground fog gradient — start, mid (interpolated 55% / 80% of band), end */
     linear-gradient(to bottom,
       transparent var(--create-fog-start),
-      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.20)) 80%,
-      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.45)) 88%,
-      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.75)) 95%,
-      rgba(var(--create-fog-color), var(--create-fog-end-alpha))            100%
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.20))
+        calc(var(--create-fog-start) + (var(--create-fog-end-y) - var(--create-fog-start)) * 0.55),
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.55))
+        calc(var(--create-fog-start) + (var(--create-fog-end-y) - var(--create-fog-start)) * 0.80),
+      rgba(var(--create-fog-color), var(--create-fog-end-alpha)) var(--create-fog-end-y)
     ),
-    /* Step 2/3/4: Center warm cream spotlight (位置/尺寸/alpha 全可调) */
+
+    /* Center spotlight (warm cream / cool cyan pool) */
     radial-gradient(
       ellipse var(--create-spotlight-w) var(--create-spotlight-h)
       at 50% var(--create-spotlight-y),

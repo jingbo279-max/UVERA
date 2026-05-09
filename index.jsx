@@ -841,6 +841,13 @@ function IndexPage() {
         <div className="bg-mesh" />
         <div className="bg-vignette" />
         <div className="bg-grain" />
+        {/* Create channel-only overlays (CSS scoped via [data-channel="create"]):
+         *   .create-cone       — top-light trapezoid cone (clip-path + blur)
+         *   .create-fog-noise  — turbulence SVG tile masked to fog band
+         * 其它频道无副作用 — 这两个 div 永远渲染但 background/clip-path 仅在
+         * data-channel=create 时生效。 */}
+        <div className="create-cone" />
+        <div className="create-fog-noise" />
 
         {/* VersionUpdater is now mounted at the Router root in src/main.jsx */}
         <InstallAppBanner />
