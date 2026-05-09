@@ -4,12 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>UVERA</title>
-    <!-- 2026-05-09 Leon — self-hosted fonts (Latin only)
-         Inter + Crimson Pro 自托管在 /fonts/，避免 fonts.googleapis.com 被墙
-         (中国境内访问), 并消除跨域 RTT。
-         CJK 走 system fallback (PingFang SC / Microsoft YaHei / Noto CJK 等)，
-         详见 src/design-system/tokens/index.css 字体 stack。
-         @font-face declarations 在 index.css，preload 在此让 first paint 更快。 -->
+    <!-- 2026-05-09 self-hosted fonts (Latin + CJK).
+         费决策: CJK (Noto SC/TC) 也 self-host, 中国境内高速网络可接受 5-7MB。
+         仅 Latin (Inter + Crimson Pro 总 424KB) preload — first paint 不阻塞。
+         CJK 用 unicode-range 让浏览器按需 lazy fetch，不全量 preload。
+         @font-face declarations 在 src/design-system/tokens/index.css。 -->
     <link rel="preload" href="/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/CrimsonPro-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <!-- PWA -->

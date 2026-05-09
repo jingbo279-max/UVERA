@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   Self-hosted fonts (Latin) — 2026-05-09 Leon
-   Inter + Crimson Pro Variable woff2 自托管在 /public/fonts/
-   理由: 中国境内访问 fonts.googleapis.com 被墙 + 减少跨域 RTT
-   CJK (NotoSans SC/TC) 走 system fallback (PingFang SC / Microsoft YaHei / Noto CJK)，
-   太大 (5-7MB woff2) 不适合 self-host，且 system 字体已有顶级 CJK 覆盖。
+   Self-hosted fonts — 2026-05-09 Leon (Latin) + 费 (CJK)
+   全部 4 个 family woff2 自托管在 /public/fonts/
+     · Inter Variable          340 KB  — 主 sans-serif (Latin/数字)
+     · Crimson Pro Variable     84 KB  — serif headings (Subscription / SelfProfile)
+     · Noto Sans SC Variable   7.4 MB  — 简体中文
+     · Noto Sans TC Variable   5.2 MB  — 繁体中文
+
+   费决策: 中国境内高速网络已普及，CJK 5-7MB 可接受。
+   font-display: swap — 加载期间 system font fallback 不阻塞 paint。
+   CJK 不 preload (太大会拖慢首屏)，让浏览器按需 lazy fetch。
    ═══════════════════════════════════════════════════════════════════════════ */
 @font-face {
   font-family: 'Inter';
@@ -20,6 +25,22 @@
   font-weight: 200 900;
   font-style: normal;
   font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('/fonts/NotoSansSC-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+4E00-9FFF, U+3000-303F, U+FF00-FFEF, U+2018-201F;
+}
+@font-face {
+  font-family: 'Noto Sans TC';
+  src: url('/fonts/NotoSansTC-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+4E00-9FFF, U+3000-303F, U+FF00-FFEF, U+2018-201F;
 }
 
 /* 2026-05-08 — Tailwind v4 class-based dark mode strategy.
