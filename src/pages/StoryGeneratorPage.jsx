@@ -2094,9 +2094,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   return (
-    <div className={`flex min-h-full p-6 ${isSmallScreen ? 'flex-col gap-6' : 'gap-6 justify-center'}`}>
+    /* 2026-05-09 Leon — mobile vertical padding 紧凑：
+     * 之前 outer p-6 (24) + inner pt-12 (48) = 72px 内部 buffer，
+     * 加 IndexPage outer pt-[56px] = 128px total，content 偏下。
+     * mobile 改 outer p-4 (16) + inner pt-2 (8) = 24，total 80px 留 NavigationBar 净空。 */
+    <div className={`flex min-h-full ${isSmallScreen ? 'p-4 flex-col gap-6' : 'p-6 gap-6 justify-center'}`}>
       {creationLevel === 'select' && !(isContinuation || isRecast) ? (
-        <div className="w-full max-w-3xl mx-auto pt-12 pb-20 animate-fade-in">
+        <div className={`w-full max-w-3xl mx-auto ${isSmallScreen ? 'pt-2 pb-12' : 'pt-12 pb-20'} animate-fade-in`}>
           <div className="mb-10">
             <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Create</p>
             <h2
