@@ -2,6 +2,21 @@
   "$comment": "Curated release notes shown to users via VersionUpdater toast and Settings → What's New. Newest entry first. The first entry is mirrored into version.json at build time so the in-app prompt knows what changed when nudging users to refresh.",
   "releases": [
     {
+      "version": "1.1.0",
+      "date": "2026-05-09",
+      "title": "Admin tools, compliance, and reliability",
+      "highlights": [
+        "Brand-new content report button on Discover — flag inappropriate or copyright-violating content with one click",
+        "Cookie notice for transparency — we use essential cookies only, never marketing trackers",
+        "Series management overhaul — drag to reorder episodes, edit published series, unpublish from Discover anytime",
+        "Live admin user management — search, ban, role assignment all in one place",
+        "Detailed admin generation logs — every AI call captured with full params and cost, plus CSV export",
+        "Many playback fixes — user-uploaded videos now play correctly across Discover, immerse mode, and series detail pages",
+        "Daily +6 tokens claim now reliably persists across sessions",
+        "Faster Create page — landing screen no longer waits on background data"
+      ]
+    },
+    {
       "version": "1.0.7",
       "date": "2026-05-08",
       "title": "Series + uploads + content management",
