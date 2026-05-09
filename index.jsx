@@ -277,7 +277,32 @@ function IndexPage() {
    * - 'user-profile' 由 /u/:userId 单独处理（targetPath null）
    * - discover sub-paths /discover/browse, /discover/s/:id 不被覆盖
    * - URL 已是 target 时 noop，无循环 */
+  /* 2026-05-09 — fix Start-Creating flashing loop. The two-way URL ↔
+   * activeSection sync above had a race: when navigate() is called from
+   * a click handler (Hero CTA, MasonryGrid card etc), URL changes
+   * SYNCHRONOUSLY but the matching setActiveSection in effect 1 is
+   * QUEUED for the next render. Both effects fire after the same render,
+   * effect 2 sees the STALE activeSection and navigates BACK to the old
+   * URL → effect 1 schedules another section update → effect 2 navigates
+   * forward again → loop.
+   *
+   * Fix: track whether THIS effect run was triggered by a URL change
+   * (let effect 1 handle it, bail) vs an activeSection change (legit
+   * user-driven nav like sidebar click — proceed with navigate).
+   * Refs let us compare prev vs current values and tell which side
+   * "moved first". */
+  const prevLocationRef = useRef(location.pathname);
+  const prevSectionRef = useRef(activeSection);
   useEffect(() => {
+    const locationChanged = prevLocationRef.current !== location.pathname;
+    const sectionChanged = prevSectionRef.current !== activeSection;
+    prevLocationRef.current = location.pathname;
+    prevSectionRef.current = activeSection;
+
+    // URL changed but section didn't (yet) → effect 1 will catch up
+    // on next render. Bail to avoid the navigate-back loop.
+    if (locationChanged && !sectionChanged) return;
+
     const targetPath = SECTION_PATHS[activeSection];
     if (!targetPath) return; // user-profile 等不映射的 section
     if (activeSection === 'discover' && location.pathname.startsWith('/discover')) return;
