@@ -248,46 +248,50 @@
 [data-channel="create"] > .bg-base  { background: var(--create-bg); }
 
 /* ── Cone overlay (.create-cone sibling div) ────────────────────────
-   舞台光锥 (top-narrow / bottom-wide trapezoid)。SVG mask 路径,内部
-   feGaussianBlur stdDeviation=1.2 (在 viewBox 100 → 1920px 视口约 23px
-   屏幕级羽化) + 外层 filter:blur 共同实现柔和边缘。
+   舞台光锥 (top-narrow / bottom-wide trapezoid)。
 
-   ⚠️ Polygon points 现在是 hardcoded — 由 4 个 trapezoid vars 计算出来。
-   公式 (相对 viewBox 0 0 100 100):
-     topL  = (100 - --create-top-light-top-w   )/2,  --create-top-light-y
-     topR  = (100 + --create-top-light-top-w   )/2,  --create-top-light-y
-     botR  = (100 + --create-top-light-bottom-w)/2, (--create-top-light-y + --create-top-light-h)
-     botL  = (100 - --create-top-light-bottom-w)/2, (--create-top-light-y + --create-top-light-h)
+   ⚙️ 实现:嵌套 outer + ::before inner
+     · outer .create-cone   — filter:blur 在 inner 之上应用 (CSS 渲染顺序:
+                              clip → 父 filter,所以这里 blur 在 clip 之后,
+                              真的把硬梯形 sides 软化为柔和羽化)
+     · inner ::before       — clip-path 梯形 + 顶到底 alpha 渐变
+                              clip-path 的 4 个点直接消费 4 个 trapezoid var,
+                              vars 改 → 几何自动重算,zero JS hook
 
-   当前值 (Light + Dark 相同):
-     y=0%, h=41%, top-w=21%, bottom-w=60%
-     → "39.5,0 60.5,0 80,41 20,41"
+   ⚠️ Blur 公式: filter: blur(calc(var(--create-top-light-blur) + 16px))
+   16px 是 baseline,补偿 outer-blur-only 路径在 1440+ 视口下的羽化需求。
+   patch 给的 var 值 (Light 3.5 / Dark 13.5) 是相对量,加 baseline 后:
+     · Light → 19.5px  (柔和 beam,边缘 ~50px 羽化)
+     · Dark  → 29.5px  (更虚,夜场感)
+   tuner 后续推新 var 值时,baseline 16px 不变,差异保持比例。
 
-   如果 Claude design tuner 后续 push 新的 trapezoid geometry vars,
-   按上面公式手算新 points + 替换下面 mask URL 里的 points='...' 字段。
-   4 个 trapezoid var 仍保留作为 knob 文档,虽然 mask-image 不能 reactively
-   读取它们 (CSS 限制,SVG data-URI 是字符串字面量)。
-
-   ⚠️ 之前的 clip-path: polygon(calc(...)) 实现是错的 — 等价于二值化硬边,
-   损失了 SVG <feGaussianBlur stdDeviation='1.2'> 的内部羽化(~23px 屏幕级),
-   只剩外层 filter:blur(3.5px) 的微弱抗锯齿,看起来像剪纸。已修。 */
+   📚 历史:
+     · v1 (commit 2f42fd7) 用 clip-path:polygon(calc(...)) on same element + filter:blur(3.5px)
+       → 硬边,因为 filter 先于 clip 应用,clip 后又是硬梯形
+     · v2 (commit 14feacf) 切回 patch 的 SVG mask + feGaussianBlur stdDev=1.2
+       → 仍硬边,因为 viewBox 100 缩放到 1440×779 后 stdDev 实际只产生
+         17px H / 9px V 的羽化,远不够大视口下的视觉柔和度
+     · v3 (现在) outer blur + inner ::before clip-path = blur 真在 clip 之后应用 */
 [data-channel="create"] .create-cone {
   position: fixed; inset: 0; pointer-events: none;
+  filter: blur(calc(var(--create-top-light-blur) + 16px));
+  z-index: 0;
+}
+[data-channel="create"] .create-cone::before {
+  content: '';
+  position: absolute; inset: 0;
   background: linear-gradient(
     to bottom,
     rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
+    rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.5)) 60%,
     rgba(var(--create-top-light-color), 0) 100%
   );
-  filter: blur(var(--create-top-light-blur));
-  -webkit-mask-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b'><feGaussianBlur stdDeviation='1.2'/></filter></defs><polygon filter='url(%23b)' fill='white' points='39.5,0 60.5,0 80,41 20,41' /></svg>");
-          mask-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b'><feGaussianBlur stdDeviation='1.2'/></filter></defs><polygon filter='url(%23b)' fill='white' points='39.5,0 60.5,0 80,41 20,41' /></svg>");
-  -webkit-mask-size: 100% 100%;
-          mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-          mask-repeat: no-repeat;
-  z-index: 0;
+  clip-path: polygon(
+    calc(50% - var(--create-top-light-top-w) / 2)    var(--create-top-light-y),
+    calc(50% + var(--create-top-light-top-w) / 2)    var(--create-top-light-y),
+    calc(50% + var(--create-top-light-bottom-w) / 2) calc(var(--create-top-light-y) + var(--create-top-light-h)),
+    calc(50% - var(--create-top-light-bottom-w) / 2) calc(var(--create-top-light-y) + var(--create-top-light-h))
+  );
 }
 
 /* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
