@@ -768,9 +768,11 @@ const GenerationLogsView = () => {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
   const [statusFilter, setStatusFilter] = React.useState('all');
+  const [typeFilter, setTypeFilter] = React.useState('all');
   const [emailFilter, setEmailFilter] = React.useState('');
   const [daysFilter, setDaysFilter] = React.useState(30);
   const [pageSize, setPageSize] = React.useState(200);
+  const [detail, setDetail] = React.useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -783,6 +785,7 @@ const GenerationLogsView = () => {
         .limit(pageSize);
 
       if (statusFilter !== 'all') query = query.eq('status', statusFilter);
+      if (typeFilter !== 'all') query = query.eq('generation_type', typeFilter);
       if (daysFilter > 0) {
         const since = new Date(Date.now() - daysFilter * 24 * 60 * 60 * 1000).toISOString();
         query = query.gte('started_at', since);
@@ -802,7 +805,7 @@ const GenerationLogsView = () => {
     }
   };
 
-  React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [statusFilter, daysFilter, pageSize]);
+  React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [statusFilter, typeFilter, daysFilter, pageSize]);
 
   // ── CSV export ──────────────────────────────────────────────────────────
   // Builds CSV from currently-loaded items. Uses RFC 4180 quoting:
@@ -815,8 +818,10 @@ const GenerationLogsView = () => {
       { key: 'finished_at',          label: 'Finished At' },
       { key: 'duration_ms',          label: 'Duration (ms)' },
       { key: 'status',               label: 'Status' },
+      { key: 'http_status',          label: 'HTTP Status' },
       { key: 'user_email',           label: 'User Email' },
       { key: 'generation_type',      label: 'Type' },
+      { key: 'endpoint',             label: 'Endpoint' },
       { key: 'vendor',               label: 'Vendor' },
       { key: 'model',                label: 'Model' },
       { key: 'task_id',              label: 'Task ID' },
@@ -827,11 +832,16 @@ const GenerationLogsView = () => {
       { key: 'has_video_reference',  label: 'Has Video Ref' },
       { key: 'credits_charged',      label: 'Credits' },
       { key: 'cost_usd',             label: 'Cost USD' },
+      { key: 'response_size_bytes',  label: 'Response Bytes' },
       { key: 'prompt_length',        label: 'Prompt Length' },
       { key: 'prompt',               label: 'Prompt' },
+      // request_params is JSONB — flatten to a JSON string for CSV
+      { key: 'request_params',       label: 'Request Params (JSON)',
+        format: (v) => v ? JSON.stringify(v) : '' },
       { key: 'output_url',           label: 'Output URL' },
       { key: 'error_message',        label: 'Error' },
       { key: 'client_ip',            label: 'IP' },
+      { key: 'user_agent',           label: 'User Agent' },
     ];
 
     const escapeCell = (v) => {
@@ -845,7 +855,11 @@ const GenerationLogsView = () => {
 
     const lines = [
       columns.map(c => escapeCell(c.label)).join(','),
-      ...items.map(row => columns.map(c => escapeCell(row[c.key])).join(','))
+      ...items.map(row => columns.map(c => {
+        const raw = row[c.key];
+        const v = c.format ? c.format(raw) : raw;
+        return escapeCell(v);
+      }).join(','))
     ];
     const csv = '﻿' + lines.join('\r\n');  // BOM for Excel UTF-8
 
@@ -892,6 +906,19 @@ const GenerationLogsView = () => {
     { id: 'succeeded',    label: 'Succeeded' },
     { id: 'failed',       label: 'Failed' },
     { id: 'timeout',      label: 'Timeout' },
+  ];
+
+  // Mirrors the generation_type CHECK constraint in
+  // migrations/20260509_generation_logs_extend.up.sql.
+  const TYPE_FILTERS = [
+    { id: 'all',                label: 'All types' },
+    { id: 'video',              label: 'Video gen' },
+    { id: 'concept_image',      label: 'Concept img' },
+    { id: 'asset_describe',     label: 'Describe' },
+    { id: 'optimize_prompt',    label: 'Optimize prompt' },
+    { id: 'random_ideas',       label: 'Ideas' },
+    { id: 'script',             label: 'Script' },
+    { id: 'user_video_upload',  label: 'User upload' },
   ];
 
   const DAYS_FILTERS = [1, 7, 30, 90, 0];  // 0 = all-time
@@ -941,7 +968,21 @@ const GenerationLogsView = () => {
             </button>
           ))}
         </div>
-        <div className="flex gap-1 ml-2">
+        {/* Type filter — added v1.0.7 with extended generation_logs */}
+        <div className="flex gap-1 ml-2 border-l border-zinc-800 pl-2">
+          {TYPE_FILTERS.map(f => (
+            <button
+              key={f.id}
+              onClick={() => setTypeFilter(f.id)}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                typeFilter === f.id ? 'bg-purple-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-1 ml-2 border-l border-zinc-800 pl-2">
           {DAYS_FILTERS.map(d => (
             <button
               key={d}
@@ -1007,22 +1048,29 @@ const GenerationLogsView = () => {
                 <tr className="text-zinc-500 uppercase tracking-wider text-[10px]">
                   <th className="px-3 py-2 text-left font-medium">Started</th>
                   <th className="px-3 py-2 text-left font-medium">Status</th>
+                  <th className="px-3 py-2 text-left font-medium">Type</th>
+                  <th className="px-3 py-2 text-left font-medium">Endpoint</th>
                   <th className="px-3 py-2 text-left font-medium">User</th>
-                  <th className="px-3 py-2 text-left font-medium">Resolution</th>
-                  <th className="px-3 py-2 text-right font-medium">Sec</th>
-                  <th className="px-3 py-2 text-center font-medium">Refs</th>
-                  <th className="px-3 py-2 text-right font-medium">Credits</th>
+                  <th className="px-3 py-2 text-left font-medium">Model</th>
                   <th className="px-3 py-2 text-right font-medium">USD</th>
                   <th className="px-3 py-2 text-right font-medium">Render</th>
-                  <th className="px-3 py-2 text-left font-medium">Prompt</th>
+                  <th className="px-3 py-2 text-left font-medium">Prompt / Params</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
                 {items.map(r => {
                   const renderSec = r.duration_ms ? (r.duration_ms / 1000).toFixed(1) : '—';
-                  const refSummary = `${r.reference_image_count || 0}img${r.has_video_reference ? '+vid' : ''}`;
+                  const summary = r.prompt
+                    ? r.prompt
+                    : r.request_params
+                      ? Object.entries(r.request_params).map(([k, v]) => `${k}=${v}`).slice(0, 3).join(' · ')
+                      : '—';
                   return (
-                    <tr key={r.id} className="hover:bg-zinc-950/50">
+                    <tr
+                      key={r.id}
+                      className="hover:bg-zinc-950/50 cursor-pointer"
+                      onClick={() => setDetail(r)}
+                    >
                       <td className="px-3 py-2 text-zinc-300 whitespace-nowrap">
                         {new Date(r.started_at).toLocaleString(undefined, {
                           month: '2-digit', day: '2-digit',
@@ -1037,19 +1085,30 @@ const GenerationLogsView = () => {
                           'bg-zinc-700 text-zinc-300'
                         }`}>{r.status}</span>
                       </td>
-                      <td className="px-3 py-2 text-zinc-400 max-w-[180px] truncate" title={r.user_email || r.user_id}>
-                        {r.user_email || (r.user_id ? r.user_id.substring(0, 8) + '…' : '—')}
+                      <td className="px-3 py-2">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                          r.generation_type === 'video'           ? 'bg-purple-500/10 text-purple-300' :
+                          r.generation_type === 'concept_image'   ? 'bg-blue-500/10 text-blue-300' :
+                          r.generation_type === 'asset_describe'  ? 'bg-cyan-500/10 text-cyan-300' :
+                          r.generation_type === 'optimize_prompt' ? 'bg-amber-500/10 text-amber-300' :
+                          r.generation_type === 'random_ideas'    ? 'bg-pink-500/10 text-pink-300' :
+                          r.generation_type === 'script'          ? 'bg-emerald-500/10 text-emerald-300' :
+                                                                    'bg-zinc-700/30 text-zinc-300'
+                        }`}>{r.generation_type || '?'}</span>
                       </td>
-                      <td className="px-3 py-2 text-zinc-400">
-                        {r.resolution || '—'} <span className="text-zinc-600">{r.ratio || ''}</span>
+                      <td className="px-3 py-2 text-zinc-400 font-mono text-[10px] max-w-[200px] truncate" title={r.endpoint || ''}>
+                        {r.endpoint || '—'}
                       </td>
-                      <td className="px-3 py-2 text-zinc-400 text-right">{r.duration_seconds || '—'}</td>
-                      <td className="px-3 py-2 text-zinc-400 text-center">{refSummary}</td>
-                      <td className="px-3 py-2 text-blue-400 text-right">{r.credits_charged ?? '—'}</td>
+                      <td className="px-3 py-2 text-zinc-400 max-w-[160px] truncate" title={r.user_email || r.user_id}>
+                        {r.user_email || (r.user_id ? r.user_id.substring(0, 8) + '…' : <span className="italic text-zinc-600">anon</span>)}
+                      </td>
+                      <td className="px-3 py-2 text-zinc-400 max-w-[140px] truncate text-[10px]" title={r.model || ''}>
+                        {r.model ? (r.model.length > 24 ? r.model.substring(0, 22) + '…' : r.model) : '—'}
+                      </td>
                       <td className="px-3 py-2 text-emerald-400 text-right">${Number(r.cost_usd || 0).toFixed(3)}</td>
                       <td className="px-3 py-2 text-zinc-400 text-right">{renderSec}s</td>
-                      <td className="px-3 py-2 text-zinc-400 max-w-[280px] truncate" title={r.prompt}>
-                        {r.prompt || '—'}
+                      <td className="px-3 py-2 text-zinc-400 max-w-[280px] truncate" title={summary}>
+                        {summary}
                       </td>
                     </tr>
                   );
@@ -1058,7 +1117,124 @@ const GenerationLogsView = () => {
             </table>
           </div>
           <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
-            Showing {items.length} rows · sorted newest first · click "Export CSV" for full detail (incl. task IDs, IPs, error messages)
+            Showing {items.length} rows · sorted newest first · click any row for full request/response detail · "Export CSV" for the entire batch
+          </div>
+        </div>
+      )}
+
+      {/* ─── Detail drawer ─────────────────────────────────────────────── */}
+      {detail && (
+        <div
+          className="fixed inset-0 z-[200] flex items-end justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setDetail(null)}
+        >
+          <div
+            className="w-full max-w-lg h-full bg-zinc-900 border-l border-zinc-800 shadow-2xl overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3 flex items-center justify-between z-10">
+              <div className="flex items-center gap-2">
+                <ChartBar size={16} className="text-zinc-500" />
+                <h3 className="text-sm font-medium text-white">API call detail</h3>
+              </div>
+              <button
+                onClick={() => setDetail(null)}
+                className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors"
+              >
+                <X size={14} weight="bold" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs text-zinc-300">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold ${
+                    detail.status === 'succeeded' ? 'bg-emerald-500/15 text-emerald-300' :
+                    detail.status === 'failed'    ? 'bg-red-500/15 text-red-300' :
+                    detail.status === 'started'   ? 'bg-amber-500/15 text-amber-300' :
+                                                    'bg-zinc-700 text-zinc-300'
+                  }`}>{detail.status}</span>
+                  <span className="text-zinc-600 text-[10px]">·</span>
+                  <span className="text-zinc-400 text-[11px]">{detail.generation_type}</span>
+                  {detail.http_status && (
+                    <>
+                      <span className="text-zinc-600 text-[10px]">·</span>
+                      <span className="text-zinc-400 text-[11px]">HTTP {detail.http_status}</span>
+                    </>
+                  )}
+                </div>
+                <div className="font-mono text-[11px] text-blue-300 break-all">{detail.endpoint || '—'}</div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Started</div>
+                  <div className="text-zinc-300 mt-1">{new Date(detail.started_at).toLocaleString()}</div>
+                </div>
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Finished</div>
+                  <div className="text-zinc-300 mt-1">{detail.finished_at ? new Date(detail.finished_at).toLocaleString() : <span className="italic text-zinc-600">—</span>}</div>
+                </div>
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Duration</div>
+                  <div className="text-zinc-300 mt-1 tabular-nums">
+                    {detail.duration_ms != null ? `${detail.duration_ms} ms (${(detail.duration_ms / 1000).toFixed(2)}s)` : '—'}
+                  </div>
+                </div>
+                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Cost / Credits</div>
+                  <div className="text-zinc-300 mt-1 tabular-nums">
+                    <span className="text-emerald-400">${Number(detail.cost_usd || 0).toFixed(4)}</span>
+                    {detail.credits_charged != null && <span className="text-blue-400 ml-2">{detail.credits_charged}cr</span>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-[11px]">
+                <div><span className="text-zinc-600">Caller:</span> {detail.user_email || (detail.user_id ? <code className="font-mono">{detail.user_id}</code> : <span className="italic text-zinc-600">anonymous</span>)}</div>
+                {detail.client_ip && <div><span className="text-zinc-600">IP:</span> {detail.client_ip}</div>}
+                <div><span className="text-zinc-600">Vendor:</span> {detail.vendor || '—'} · <span className="text-zinc-600">Model:</span> <span className="font-mono text-[10px]">{detail.model || '—'}</span></div>
+                {detail.task_id && <div><span className="text-zinc-600">Task ID:</span> <code className="font-mono text-[10px]">{detail.task_id}</code></div>}
+                {detail.response_size_bytes != null && <div><span className="text-zinc-600">Response size:</span> {detail.response_size_bytes.toLocaleString()} bytes</div>}
+              </div>
+
+              {detail.prompt && (
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Prompt ({detail.prompt_length || detail.prompt.length} chars)</div>
+                  <div className="bg-zinc-950 border border-zinc-800 rounded p-2 text-zinc-300 leading-relaxed whitespace-pre-wrap break-words max-h-48 overflow-y-auto text-[11px]">
+                    {detail.prompt}
+                  </div>
+                </div>
+              )}
+
+              {detail.request_params && Object.keys(detail.request_params).length > 0 && (
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Request params</div>
+                  <pre className="bg-zinc-950 border border-zinc-800 rounded p-2 text-zinc-300 text-[10px] font-mono overflow-x-auto">{JSON.stringify(detail.request_params, null, 2)}</pre>
+                </div>
+              )}
+
+              {detail.output_url && (
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Output</div>
+                  <a href={detail.output_url} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:opacity-80 break-all text-[11px]">
+                    {detail.output_url}
+                  </a>
+                </div>
+              )}
+
+              {detail.error_message && (
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">Error</div>
+                  <div className="bg-red-500/10 border border-red-500/30 rounded p-2 text-red-300 text-[11px] whitespace-pre-wrap break-words">
+                    {detail.error_message}
+                  </div>
+                </div>
+              )}
+
+              <div className="text-[10px] text-zinc-600 pt-2 border-t border-zinc-800">
+                Log id: <code className="font-mono">{detail.id}</code>
+              </div>
+            </div>
           </div>
         </div>
       )}
