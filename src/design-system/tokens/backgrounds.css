@@ -211,7 +211,7 @@
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.39;
   --create-fog-color:              80, 88, 95;        /* #50585f */
-  --create-fog-noise-amount:       0.15;
+  --create-fog-noise-amount:       0.70;  /* v4: bumped from 0.15, soft-light needs higher opacity */
   --create-fog-noise-scale:        2.55;
 
   --create-grain-opacity:          0.06;
@@ -248,59 +248,72 @@
 [data-channel="create"] > .bg-base  { background: var(--create-bg); }
 
 /* ── Cone overlay (.create-cone sibling div) ────────────────────────
-   舞台光锥 (top-narrow / bottom-wide trapezoid)。
+   v4 (2026-05-10) — Leon 设计意图 final round:
+     · 不要梯形 / 椭圆等任何可识别形状 (会显得僵硬假)
+     · 上方一点点光源向下扩散 (directional + diffuse,不是 halo)
+     · 边缘绝不可识别,完全消融在 bg
+     · 整体是空间感,不是实体
 
-   ⚙️ 实现:嵌套 outer + ::before inner
-     · outer .create-cone   — filter:blur 在 inner 之上应用 (CSS 渲染顺序:
-                              clip → 父 filter,所以这里 blur 在 clip 之后,
-                              真的把硬梯形 sides 软化为柔和羽化)
-     · inner ::before       — clip-path 梯形 + 顶到底 alpha 渐变
-                              clip-path 的 4 个点直接消费 4 个 trapezoid var,
-                              vars 改 → 几何自动重算,zero JS hook
+   实现:**3 层 radial-gradient 叠加,无 clip,无 mask,无 filter**
+     · L1 (pinpoint):  ellipse 7% × 30%   at 50% -5%   — 顶部点光源
+     · L2 (mid beam):  ellipse 24% × 80%  at 50% -10%  — 主光柱漫射
+     · L3 (outer):     ellipse 50% × 120% at 50% -15%  — 大外晕,环境光感
 
-   ⚠️ Blur 公式: filter: blur(calc(var(--create-top-light-blur) + 16px))
-   16px 是 baseline,补偿 outer-blur-only 路径在 1440+ 视口下的羽化需求。
-   patch 给的 var 值 (Light 3.5 / Dark 13.5) 是相对量,加 baseline 后:
-     · Light → 19.5px  (柔和 beam,边缘 ~50px 羽化)
-     · Dark  → 29.5px  (更虚,夜场感)
-   tuner 后续推新 var 值时,baseline 16px 不变,差异保持比例。
+   - 所有 ellipse center 推到视口外 (-5%/-10%/-15%) 让点光源呈现"光从上方某点
+     射入" 的方向感,光最亮处刚好在视口顶部
+   - 高宽比 4:1~3:1 让光柱垂直延伸至中下部,不形成横向 halo
+   - alpha 由 var(--create-top-light-alpha) 驱动,3 层各取不同倍率,tuner 改
+     该 var 时三层等比缩放,保持物理感。
+   - color 完全由 var(--create-top-light-color) 驱动 (Light 白 / Dark 冷蓝)
 
-   📚 历史:
-     · v1 (commit 2f42fd7) 用 clip-path:polygon(calc(...)) on same element + filter:blur(3.5px)
-       → 硬边,因为 filter 先于 clip 应用,clip 后又是硬梯形
-     · v2 (commit 14feacf) 切回 patch 的 SVG mask + feGaussianBlur stdDev=1.2
-       → 仍硬边,因为 viewBox 100 缩放到 1440×779 后 stdDev 实际只产生
-         17px H / 9px V 的羽化,远不够大视口下的视觉柔和度
-     · v3 (现在) outer blur + inner ::before clip-path = blur 真在 clip 之后应用 */
+   📚 之前几版的失败:
+     v1 clip-path on same elem + 同元素 filter:blur → 硬边 (CSS 渲染顺序问题)
+     v2 SVG mask + feGaussianBlur stdDev=1.2  → 17×9px 羽化,边缘仍清晰
+     v3 outer filter:blur(20px) + ::before clip-path → 仍能看出梯形边
+     v4 (现在) 完全脱离 polygon/clip,纯 radial gradient 叠加 = 真无形状
+
+   ⚠️ 4 个 trapezoid 几何 var (--create-top-light-y/h/top-w/bottom-w) 现在
+   不再被 cone 消费 — 保留 var 声明仅作为文档,Claude design tuner 这 4 个
+   knob 在 v4 下无视觉效果。Claude design 那边需要重新校准 cone 的可调 knob
+   语义 (建议改为 ellipse 高宽比 + 3 层 alpha 比) */
 [data-channel="create"] .create-cone {
   position: fixed; inset: 0; pointer-events: none;
-  filter: blur(calc(var(--create-top-light-blur) + 16px));
-  z-index: 0;
-}
-[data-channel="create"] .create-cone::before {
-  content: '';
-  position: absolute; inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
-    rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.5)) 60%,
-    rgba(var(--create-top-light-color), 0) 100%
-  );
-  clip-path: polygon(
-    calc(50% - var(--create-top-light-top-w) / 2)    var(--create-top-light-y),
-    calc(50% + var(--create-top-light-top-w) / 2)    var(--create-top-light-y),
-    calc(50% + var(--create-top-light-bottom-w) / 2) calc(var(--create-top-light-y) + var(--create-top-light-h)),
-    calc(50% - var(--create-top-light-bottom-w) / 2) calc(var(--create-top-light-y) + var(--create-top-light-h))
-  );
+  background:
+    /* L1: pinpoint top-center */
+    radial-gradient(ellipse 7% 30% at 50% -5%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 1.40)) 0%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.90)) 35%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.36)) 70%,
+      transparent 100%
+    ),
+    /* L2: mid beam, vertical extension */
+    radial-gradient(ellipse 24% 80% at 50% -10%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.72)) 0%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.40)) 35%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.16)) 70%,
+      transparent 100%
+    ),
+    /* L3: outer ambient halo */
+    radial-gradient(ellipse 50% 120% at 50% -15%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.40)) 0%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.20)) 45%,
+      rgba(var(--create-top-light-color), calc(var(--create-top-light-alpha) * 0.06)) 75%,
+      transparent 100%
+    );
 }
 
 /* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
    Turbulence SVG tile,纵向 mask 限制到 fog-start ~ fog-end-y 区间。
-   Scale knob 控 tile 重复倍率(大 = 颗粒粗),amount 控 opacity。 */
+   v4 (2026-05-10) — Leon: 浓雾笼罩的隐约可见地面感(感觉,不是实体地面)
+   - blend mode: soft-light (Light) / overlay (Dark)
+     · soft-light 在浅色 bg 上柔和,不会画出明显纹理
+     · overlay 在暗色 bg 上才能让 mid-gray turbulence 产生可见漫射
+   - Light opacity 提到 0.7 (soft-light 本身效果弱,需要更高 opacity 才匹配
+     "隐约可见地面" 的氛围) */
 [data-channel="create"] .create-fog-noise {
   position: fixed; inset: 0; pointer-events: none;
   opacity: var(--create-fog-noise-amount);
-  mix-blend-mode: overlay;
+  mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   background-size: calc(220px * var(--create-fog-noise-scale)) calc(220px * var(--create-fog-noise-scale));
   -webkit-mask-image: linear-gradient(to bottom,
@@ -310,6 +323,11 @@
     transparent var(--create-fog-start),
     black var(--create-fog-end-y));
   z-index: 0;
+}
+/* Dark: overlay 让 mid-gray turbulence 在暗色 bg 上真正可见 (soft-light 对
+   暗色 bg + mid-gray blend 几乎无效果) */
+.dark [data-channel="create"] .create-fog-noise {
+  mix-blend-mode: overlay;
 }
 
 /* ── 3-layer mesh (corner vignettes + fog gradient + center spotlight) ──
