@@ -440,11 +440,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   }, [tab]);
 
   return (
-    <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebarMode)} pt-20`}>
+    /* 2026-05-09 Leon — mobile outer pt-20 → pt-[56px] (NavigationBar 净空)，
+     * 与 SelfProfile/UserProfile/Create 同模式。 */
+    <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebarMode)} ${isSmallScreen ? 'pt-[56px]' : 'pt-20'}`}>
       {/* Padding 与 Discover MasonryGrid 对齐 — desktop paddingLeft 92 / paddingRight 56，
-          无 max-w + mx-auto 居中（撑满 viewport 贴 sidebar）。mobile 用 px-4。 */}
+          无 max-w + mx-auto 居中（撑满 viewport 贴 sidebar）。mobile 用 px-4。
+          Mobile inner pt 紧凑 (pt-8 → pt-2)。 */}
       <div
-        className={`${isSmallScreen ? 'px-4' : ''} pt-8 pb-6`}
+        className={`${isSmallScreen ? 'px-4 pt-2' : 'pt-8'} pb-6`}
         style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
       >
         {/* Page title */}
@@ -455,15 +458,38 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           </p>
         </div>
 
-        {/* Inner tabs — SegmentedControl */}
-        <div className="flex justify-center mb-10">
-          <SegmentedControl
-            segments={TABS}
-            value={tab}
-            onChange={setTab}
-            className="w-[460px]"
-          />
-        </div>
+        {/* Inner tabs — SegmentedControl (desktop) / horizontal scroll chip strip (mobile)
+         * 2026-05-09 Leon — 6 segments 在 mobile 410 viewport 装不下 (Avat... / Reca...
+         * 截断)，改 mobile-only chip strip 横向 scroll，每个 chip 完整显示。Desktop
+         * 保持 SegmentedControl iOS spec (≤5 segments 视觉最佳，6 在 460 prx 仍 OK)。 */}
+        {isSmallScreen ? (
+          <div className="overflow-x-auto -mx-4 px-4 mb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex gap-2 w-max">
+              {TABS.map(t => (
+                <button
+                  key={t.value}
+                  onClick={() => setTab(t.value)}
+                  className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    tab === t.value
+                      ? 'bg-label text-background'
+                      : 'bg-background-tertiary text-label-secondary hover:text-label'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-center mb-10">
+            <SegmentedControl
+              segments={TABS}
+              value={tab}
+              onChange={setTab}
+              className="w-[460px]"
+            />
+          </div>
+        )}
 
         {/* Content Area */}
         {tab === 'avatars' ? (
