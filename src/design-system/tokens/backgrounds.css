@@ -282,59 +282,72 @@
      v3 (f1489fb) outer filter:blur + ::before clip-path → 仍可见梯形边
      v4 (97964f8) ellipse 中心推视口外 → 光向下收窄 (反向)
      v5 (现在)    ellipse 中心放视口内 + 越下越宽 → 真正 diverging cone */
+/* v6 cone geometry (5 stacked ellipses, y 0/15/35/55/75, widths 5/14/28/48/70%):
+   模拟 3D 锥光从屏幕外上方照下来到 y=75% (假设 horizon),上小下大,边缘消融。
+   每层 ellipse 中心 y 单调下移 + 宽度单调递增 → 视觉合成 diverging cone:
+     L1 y=0%   w=5%   beam 顶 (源点近视口顶)
+     L2 y=15%  w=14%  beam 上段
+     L3 y=35%  w=28%  beam 中段
+     L4 y=55%  w=48%  beam 下段
+     L5 y=75%  w=70%  beam 底 (horizon 消失点),宽且淡
+   y>75% 区域无 cone 层 → 光自然衰减到 0,fog noise 接管做地面感 */
 [data-channel="create"] .create-cone {
   position: fixed; inset: 0; pointer-events: none;
   background:
-    /* L1: pinpoint source at top */
-    radial-gradient(ellipse 6% 18% at 50% 0%,
-      rgba(var(--create-top-light-color), 0.80) 0%,
-      rgba(var(--create-top-light-color), 0.45) 35%,
-      rgba(var(--create-top-light-color), 0.18) 70%,
-      transparent 100%
-    ),
-    /* L2: mid beam, diverging downward */
-    radial-gradient(ellipse 40% 55% at 50% 12%,
+    radial-gradient(ellipse 5% 10% at 50% 0%,
+      rgba(var(--create-top-light-color), 0.55) 0%,
+      rgba(var(--create-top-light-color), 0.32) 40%,
+      rgba(var(--create-top-light-color), 0.12) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 14% 22% at 50% 15%,
       rgba(var(--create-top-light-color), 0.32) 0%,
       rgba(var(--create-top-light-color), 0.18) 40%,
-      rgba(var(--create-top-light-color), 0.06) 75%,
-      transparent 100%
-    ),
-    /* L3: ambient halo, covers cards area */
-    radial-gradient(ellipse 75% 85% at 50% 28%,
-      rgba(var(--create-top-light-color), 0.18) 0%,
-      rgba(var(--create-top-light-color), 0.10) 40%,
+      rgba(var(--create-top-light-color), 0.07) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 28% 30% at 50% 35%,
+      rgba(var(--create-top-light-color), 0.22) 0%,
+      rgba(var(--create-top-light-color), 0.12) 40%,
+      rgba(var(--create-top-light-color), 0.05) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 48% 32% at 50% 55%,
+      rgba(var(--create-top-light-color), 0.16) 0%,
+      rgba(var(--create-top-light-color), 0.09) 40%,
       rgba(var(--create-top-light-color), 0.03) 75%,
-      transparent 100%
-    );
+      transparent 100%),
+    radial-gradient(ellipse 70% 28% at 50% 75%,
+      rgba(var(--create-top-light-color), 0.10) 0%,
+      rgba(var(--create-top-light-color), 0.05) 50%,
+      transparent 90%);
 }
-/* Dark mode override:
-   Light alpha 0.18 of white over light-gray bg = visibly bright (high contrast)
-   Dark  alpha 0.18 of cool-blue over dark bg = barely perceptible
-   → Dark needs significantly higher alphas + bigger L3 to actually "bathe cards"
-   v5b 实测参数 (1440 dark mode 浏览器内确认 cards 被光沐浴): */
+/* Dark mode 同几何 (5 层位置/宽度都一致),只 alpha 加大:
+   Light 的 alpha (white over 浅灰) 自带高对比,Dark 的 cool-blue over 深灰
+   contrast 弱,需 ~1.7x alpha 才视觉等价。已 1440 dark mode 实测对照 */
 .dark [data-channel="create"] .create-cone {
   background:
-    /* L1: brighter pinpoint */
-    radial-gradient(ellipse 8% 22% at 50% 0%,
+    radial-gradient(ellipse 5% 10% at 50% 0%,
       rgba(var(--create-top-light-color), 0.95) 0%,
-      rgba(var(--create-top-light-color), 0.65) 30%,
-      rgba(var(--create-top-light-color), 0.30) 60%,
-      transparent 100%
-    ),
-    /* L2: stronger mid beam */
-    radial-gradient(ellipse 45% 65% at 50% 18%,
+      rgba(var(--create-top-light-color), 0.55) 40%,
+      rgba(var(--create-top-light-color), 0.20) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 14% 22% at 50% 15%,
       rgba(var(--create-top-light-color), 0.55) 0%,
-      rgba(var(--create-top-light-color), 0.32) 35%,
-      rgba(var(--create-top-light-color), 0.12) 70%,
-      transparent 100%
-    ),
-    /* L3: huge ambient, centered closer to cards (38% y), covers most of viewport */
-    radial-gradient(ellipse 90% 100% at 50% 38%,
-      rgba(var(--create-top-light-color), 0.32) 0%,
-      rgba(var(--create-top-light-color), 0.18) 35%,
-      rgba(var(--create-top-light-color), 0.06) 70%,
-      transparent 100%
-    );
+      rgba(var(--create-top-light-color), 0.32) 40%,
+      rgba(var(--create-top-light-color), 0.12) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 28% 30% at 50% 35%,
+      rgba(var(--create-top-light-color), 0.40) 0%,
+      rgba(var(--create-top-light-color), 0.22) 40%,
+      rgba(var(--create-top-light-color), 0.08) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 48% 32% at 50% 55%,
+      rgba(var(--create-top-light-color), 0.28) 0%,
+      rgba(var(--create-top-light-color), 0.15) 40%,
+      rgba(var(--create-top-light-color), 0.05) 75%,
+      transparent 100%),
+    radial-gradient(ellipse 70% 28% at 50% 75%,
+      rgba(var(--create-top-light-color), 0.18) 0%,
+      rgba(var(--create-top-light-color), 0.08) 50%,
+      transparent 90%);
 }
 
 /* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
