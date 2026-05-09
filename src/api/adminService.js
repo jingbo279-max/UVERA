@@ -54,23 +54,43 @@ const decorateWithProfiles = async (rows) => {
   });
 };
 
+/**
+ * Fetch the published feed for Discover. Returns either an array of
+ * decorated items (success) OR an Error object (failure). Caller is
+ * expected to type-check via `Array.isArray(result)`.
+ *
+ * Pre-2026-05-09 this returned `[]` on any failure, which made the
+ * Discover page silently show a blank state — indistinguishable from
+ * "no content exists" vs "your network blocked the query". Returning
+ * the actual Error lets the UI render a "Couldn't load — Retry" panel
+ * so users with flaky connectivity / wrong device clocks (which can
+ * cause Supabase JWT validation 400s) have a way out without quitting.
+ */
 export const fetchRecommendedContent = async () => {
-  const { data, error } = await supabase
-    .from('recommended_content')
-    .select('*')
-    .eq('published', true)
-    .order('pinned',       { ascending: false, nullsFirst: false })
-    .order('pin_order',    { ascending: true,  nullsFirst: false })
-    .order('published_at', { ascending: false, nullsFirst: false })
-    .order('createdAt',    { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from('recommended_content')
+      .select('*')
+      .eq('published', true)
+      .order('pinned',       { ascending: false, nullsFirst: false })
+      .order('pin_order',    { ascending: true,  nullsFirst: false })
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .order('createdAt',    { ascending: false });
 
-  if (error) {
-    console.error('Fetch recommended_content error:', error);
-    return [];
+    if (error) {
+      console.error('Fetch recommended_content error:', error);
+      return new Error(error.message || 'Could not load content');
+    }
+
+    const decorated = await decorateWithProfiles(data);
+    return decorated.map(applyVisualPool);
+  } catch (err) {
+    // Network-level failures (CORS, ITP, offline, blocked by extension)
+    // bubble up as thrown TypeErrors from the SDK. Catch and convert to
+    // a regular Error so the caller has uniform error handling.
+    console.error('Fetch recommended_content threw:', err);
+    return new Error(err?.message || 'Network error loading content');
   }
-
-  const decorated = await decorateWithProfiles(data);
-  return decorated.map(applyVisualPool);
 };
 
 /* ─── Admin feed (dashboard) ──────────────────────────────────────────────────

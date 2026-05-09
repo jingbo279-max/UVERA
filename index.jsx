@@ -586,9 +586,23 @@ function IndexPage() {
 
   /* ── Shuffle once on mount ── */
   const [shuffledMediaItems, setShuffledMediaItems] = useState([]);
-  
+  // Track Discover content fetch state so we can show a clear retry UI
+  // instead of a silent blank when the request fails (network blocked,
+  // ITP / extension / firewall, or a clock-skew JWT validation error).
+  const [discoverFetchState, setDiscoverFetchState] = useState('loading'); // 'loading' | 'loaded' | 'error'
+  const [discoverFetchError, setDiscoverFetchError] = useState(null);
+  const [discoverFetchAttempt, setDiscoverFetchAttempt] = useState(0);  // bump to retry
+
   useEffect(() => {
+    setDiscoverFetchState('loading');
+    setDiscoverFetchError(null);
     fetchRecommendedContent().then(raw => {
+      // Helper now returns Error on failure (was returning [] silently).
+      if (raw instanceof Error) {
+        setDiscoverFetchState('error');
+        setDiscoverFetchError(raw.message || 'Could not load content');
+        return;
+      }
       /* 前端层 normalize：把后端 DB 行映射成 MasonryGrid 形状。
          后端 adminService.js 严格保留 feifeixp 的 visualPool 版本，
          视觉/类型映射在此处（src/utils/normalizeRecommended.js）。 */
@@ -603,8 +617,11 @@ function IndexPage() {
           cover: item.cover || COVER_PLACEHOLDER
         }));
       setShuffledMediaItems(shuffleArray(feed));
+      setDiscoverFetchState('loaded');
     });
-  }, []);
+  }, [discoverFetchAttempt]);
+
+  const retryDiscoverFetch = () => setDiscoverFetchAttempt(n => n + 1);
 
   /* ── Section change cleanup: reset filter, hover state, GridPlayer item,
      and pause any playing grid media ── */
@@ -1131,6 +1148,47 @@ function IndexPage() {
                   <>
                   {/* Mobile Upgrade Plan CTA 已迁入 MasonryGrid 内嵌渲染
                       （原来是 MasonryGrid 上方的独立 banner，现在作为瀑布流的一部分）— 2026-04-21 */}
+
+                  {/* 2026-05-09 — explicit error UI when Discover content fetch fails.
+                      Was silently rendering a blank MasonryGrid before, indistinguishable
+                      from "no content exists" — frustrating for users with flaky network
+                      / extension-blocked Supabase / wrong device clock (which causes JWT
+                      validation 400s). Now: visible "Couldn't load — Retry" panel with
+                      the actual error message. */}
+                  {activeSection === 'discover' && discoverFetchState === 'error' && shuffledMediaItems.length === 0 && (
+                    <div className="w-full max-w-2xl mx-auto px-6 py-12 text-center">
+                      <div className="w-14 h-14 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-5 text-red-500">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="12" y1="8" x2="12" y2="12" />
+                          <line x1="12" y1="16" x2="12.01" y2="16" />
+                        </svg>
+                      </div>
+                      <h3 className="text-lg font-medium text-label mb-2">Couldn't load content</h3>
+                      <p className="text-sm text-label-secondary mb-1 max-w-md mx-auto">
+                        {discoverFetchError || 'Something went wrong reaching our servers.'}
+                      </p>
+                      <p className="text-xs text-label-tertiary mb-6 max-w-md mx-auto leading-relaxed">
+                        Common causes: ad blocker / privacy extension blocking{' '}
+                        <code className="font-mono text-[10px]">supabase.co</code>, unstable network,
+                        or device clock significantly out of sync. Try disabling extensions or refreshing.
+                      </p>
+                      <div className="flex gap-2 justify-center">
+                        <button
+                          onClick={retryDiscoverFetch}
+                          className="px-5 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
+                        >
+                          Try again
+                        </button>
+                        <button
+                          onClick={() => window.location.reload()}
+                          className="px-5 py-2 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition-colors border border-background-tertiary"
+                        >
+                          Hard reload
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <MasonryGrid
                     isSmallScreen={isSmallScreen}
