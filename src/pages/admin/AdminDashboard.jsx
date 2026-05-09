@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -2125,6 +2125,277 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
 };
 
 /**
+ * Refund modal — issues a Stripe refund (full or partial) on a paid order
+ * via /api/admin/orders/refund. Optionally deducts tokens from the user's
+ * balance (default: prorated to the refund amount, clamped to >= 0).
+ *
+ * Refund flow:
+ *   1. Worker calls Stripe POST /v1/refunds with the resolved payment_intent
+ *   2. On Stripe success, writes audit columns to orders
+ *   3. Optionally deducts credits from user_metadata
+ *
+ * Manual orders (orderNo not matching in_xxx or cs_xxx) cannot be
+ * refunded — the modal refuses with a hint to use Void instead.
+ */
+const RefundModal = ({ order, onClose, onDone }) => {
+  const [amount, setAmount] = React.useState('');         // empty = full refund
+  const [reason, setReason] = React.useState('');
+  const [stripeReason, setStripeReason] = React.useState('requested_by_customer');
+  const [deductCredits, setDeductCredits] = React.useState(true);
+  // Best guess at how many tokens were granted, derived from order.subject pattern
+  // "UVERA <tier> ..." — matches our webhook's insert format.
+  const tierFromSubject = React.useMemo(() => {
+    if (!order?.subject) return null;
+    const m = order.subject.match(/UVERA\s+(\w+)/i);
+    return m ? m[1].toLowerCase() : null;
+  }, [order]);
+  const tokenGrantByTier = { lite: 100, starter: 500, creator: 1500, studio: 5000 };
+  const grantedTokens = tokenGrantByTier[tierFromSubject] || 0;
+  const [tokensToDeduct, setTokensToDeduct] = React.useState(String(grantedTokens));
+
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState(null);
+
+  React.useEffect(() => {
+    setTokensToDeduct(String(grantedTokens));
+  }, [grantedTokens]);
+
+  if (!order) return null;
+
+  const isStripeOrder = order.source === 'stripe';
+  const fullAmount = Number(order.amount) || 0;
+  const refundAmt = amount.trim() === '' ? fullAmount : Number(amount);
+  const isPartial = refundAmt > 0 && refundAmt < fullAmount;
+
+  // Auto-prorate the suggested deduction when admin types a partial amount.
+  React.useEffect(() => {
+    if (amount.trim() === '') {
+      setTokensToDeduct(String(grantedTokens));
+    } else {
+      const n = Number(amount);
+      if (Number.isFinite(n) && n > 0 && fullAmount > 0) {
+        setTokensToDeduct(String(Math.ceil((n / fullAmount) * grantedTokens)));
+      }
+    }
+  }, [amount, fullAmount, grantedTokens]);
+
+  const submit = async () => {
+    if (!isStripeOrder) {
+      setError('This is a manual order — use Void instead of Refund.');
+      return;
+    }
+    if (!reason.trim()) {
+      setError('Reason is required for the audit log.');
+      return;
+    }
+    if (amount.trim() !== '') {
+      const n = Number(amount);
+      if (!Number.isFinite(n) || n <= 0) {
+        setError('Amount must be a positive number.');
+        return;
+      }
+      if (n > fullAmount) {
+        setError(`Amount exceeds order total ($${fullAmount.toFixed(2)}).`);
+        return;
+      }
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch('/api/admin/orders/refund', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          orderNo: order.orderNo,
+          amount: amount.trim() === '' ? undefined : Number(amount),
+          reason: reason.trim(),
+          stripeReason,
+          deductCredits: deductCredits ? Number(tokensToDeduct) || 0 : 0,
+        })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      onDone(data);
+      onClose();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={() => !submitting && onClose()}
+    >
+      <div
+        className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-medium text-white flex items-center gap-2">
+              <Receipt size={16} weight="fill" className="text-red-400" /> Refund payment
+            </h3>
+            <p className="text-[11px] text-zinc-500 mt-0.5 truncate max-w-[400px] font-mono">{order.orderNo}</p>
+          </div>
+          <button onClick={() => !submitting && onClose()} className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors" disabled={submitting}>
+            <X size={14} weight="bold" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {!isStripeOrder && (
+            <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-md px-3 py-2 flex items-start gap-2">
+              <WarningCircle size={14} className="flex-shrink-0 mt-0.5" />
+              <span>Manual orders (ORD-xxx) have no Stripe payment to refund. Use the <strong>Void</strong> action instead — it removes the order from KPIs without touching payment systems.</span>
+            </div>
+          )}
+
+          {/* Order summary */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-zinc-400">Customer</span>
+              <span className="text-white truncate max-w-[280px]">{order.userEmail || order.userId || '—'}</span>
+            </div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-zinc-400">Subject</span>
+              <span className="text-white truncate max-w-[280px]">{order.subject}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-400">Total paid</span>
+              <span className="text-emerald-400 font-medium tabular-nums">${fullAmount.toFixed(2)}</span>
+            </div>
+          </div>
+
+          {/* Refund amount */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
+              Refund amount (USD) — leave empty for full refund
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              max={fullAmount}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={`Default: $${fullAmount.toFixed(2)} (full)`}
+              disabled={submitting || !isStripeOrder}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-red-600 disabled:opacity-50 tabular-nums"
+            />
+            <div className="text-[11px] text-zinc-500 mt-1.5">
+              {amount.trim() === ''
+                ? <>Full refund: <span className="text-red-400 tabular-nums font-medium">${fullAmount.toFixed(2)}</span></>
+                : isPartial
+                  ? <>Partial refund: <span className="text-red-400 tabular-nums font-medium">${refundAmt.toFixed(2)}</span> of ${fullAmount.toFixed(2)} ({Math.round((refundAmt / fullAmount) * 100)}%)</>
+                  : <>Full refund: <span className="text-red-400 tabular-nums font-medium">${refundAmt.toFixed(2)}</span></>
+              }
+            </div>
+          </div>
+
+          {/* Stripe reason */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Stripe-side reason (for chargeback protection)</label>
+            <select
+              value={stripeReason}
+              onChange={(e) => setStripeReason(e.target.value)}
+              disabled={submitting || !isStripeOrder}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-red-600 disabled:opacity-50"
+            >
+              <option value="requested_by_customer">Requested by customer</option>
+              <option value="duplicate">Duplicate charge</option>
+              <option value="fraudulent">Fraudulent</option>
+            </select>
+          </div>
+
+          {/* Internal reason */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Internal reason (audit log)</label>
+            <input
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Customer reported double-charge from old account"
+              disabled={submitting || !isStripeOrder}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-red-600 disabled:opacity-50"
+            />
+          </div>
+
+          {/* Token deduction */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-3 space-y-2">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deductCredits}
+                onChange={(e) => setDeductCredits(e.target.checked)}
+                disabled={submitting || !isStripeOrder}
+                className="accent-red-600"
+              />
+              <span className="text-xs text-white">Also deduct tokens from this user</span>
+            </label>
+            {deductCredits && (
+              <div className="pl-6">
+                <input
+                  type="number"
+                  min="0"
+                  value={tokensToDeduct}
+                  onChange={(e) => setTokensToDeduct(e.target.value)}
+                  disabled={submitting || !isStripeOrder}
+                  className="w-32 px-3 py-1.5 bg-zinc-900 border border-zinc-800 text-white rounded-md text-xs focus:outline-none focus:border-red-600 disabled:opacity-50 tabular-nums"
+                />
+                <span className="text-[11px] text-zinc-500 ml-2">
+                  {grantedTokens > 0
+                    ? <>Suggested: {amount.trim() === '' ? grantedTokens : Math.ceil((Number(amount) / fullAmount) * grantedTokens)} (full {tierFromSubject || ''} grant {amount.trim() !== '' ? `× ${Math.round((Number(amount) / fullAmount) * 100)}%` : ''})</>
+                    : <>Couldn't auto-detect tier from subject</>
+                  }
+                </span>
+                <div className="text-[11px] text-zinc-500 mt-1">
+                  Clamped to {">"}= 0 — never makes the user's balance go negative.
+                </div>
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs rounded-md px-3 py-2 flex items-start gap-2">
+              <WarningCircle size={14} className="flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t border-zinc-800 flex items-center justify-end gap-2">
+          <button
+            onClick={() => !submitting && onClose()}
+            disabled={submitting}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md transition-colors disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={submit}
+            disabled={submitting || !isStripeOrder || !reason.trim()}
+            className="px-4 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-500 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+          >
+            {submitting
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> Refunding…</>
+              : <><Receipt size={12} weight="bold" /> Refund ${(amount.trim() === '' ? fullAmount : refundAmt).toFixed(2)}</>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
  * Payments & Orders — backed by /api/admin/orders/list, which enriches
  * each row with the payer's email/name so admins don't have to translate
  * UUIDs by hand. Stripe-sourced orders (orderNo starts with `in_`) get
@@ -2152,6 +2423,7 @@ const OrdersView = ({ onTotalsChange }) => {
   const [perPage] = React.useState(50);
   const [total, setTotal] = React.useState(0);
   const [acting, setActing] = React.useState(null);
+  const [refundOrder, setRefundOrder] = React.useState(null);
 
   const dateRangeFromFilter = (f) => {
     if (f === 'all') return { from: null, to: null };
@@ -2267,9 +2539,10 @@ const OrdersView = ({ onTotalsChange }) => {
   };
 
   const STATUS_FILTERS = [
-    { id: 'all',     label: 'All' },
-    { id: 'paid',    label: 'Paid' },
-    { id: 'pending', label: 'Pending' },
+    { id: 'all',      label: 'All' },
+    { id: 'paid',     label: 'Paid' },
+    { id: 'pending',  label: 'Pending' },
+    { id: 'refunded', label: 'Refunded' },
   ];
   const DATE_FILTERS = [
     { id: 'all', label: 'All time' },
@@ -2357,10 +2630,11 @@ const OrdersView = ({ onTotalsChange }) => {
               </thead>
               <tbody className="divide-y divide-zinc-800">
                 {items.map(o => {
-                  const isVoided = !!o.voided_at;
-                  const isActing = acting === o.orderNo;
+                  const isVoided   = !!o.voided_at;
+                  const isRefunded = !!o.refunded_at;
+                  const isActing   = acting === o.orderNo;
                   return (
-                    <tr key={o.orderNo} className={`hover:bg-zinc-800/30 transition-colors ${isVoided ? 'opacity-50' : ''}`}>
+                    <tr key={o.orderNo} className={`hover:bg-zinc-800/30 transition-colors ${(isVoided || isRefunded) ? 'opacity-60' : ''}`}>
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2">
                           <span className={`px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-semibold ${
@@ -2403,6 +2677,13 @@ const OrdersView = ({ onTotalsChange }) => {
                           <span className="text-zinc-500 text-[10px] px-1.5 py-0.5 bg-zinc-800/50 rounded uppercase tracking-wider font-semibold border border-zinc-700" title={`Voided ${new Date(o.voided_at).toLocaleString()}${o.voidedByEmail ? ' by ' + o.voidedByEmail : ''}${o.voided_reason ? ': ' + o.voided_reason : ''}`}>
                             Voided
                           </span>
+                        ) : isRefunded ? (
+                          <span
+                            className="text-red-300 text-[10px] px-1.5 py-0.5 bg-red-500/10 rounded uppercase tracking-wider font-semibold border border-red-500/30"
+                            title={`Refunded $${Number(o.refunded_amount || 0).toFixed(2)} on ${new Date(o.refunded_at).toLocaleString()}${o.refundedByEmail ? ' by ' + o.refundedByEmail : ''}${o.refunded_reason ? ': ' + o.refunded_reason : ''}${o.credits_deducted ? ' · ' + o.credits_deducted + ' tokens deducted' : ''}`}
+                          >
+                            Refunded {Number(o.refunded_amount) < Number(o.amount) ? '(partial)' : ''}
+                          </span>
                         ) : Number(o.status) === 1 ? (
                           <span className="text-emerald-400 text-[10px] px-1.5 py-0.5 bg-emerald-400/10 rounded uppercase tracking-wider font-semibold border border-emerald-500/20">Paid</span>
                         ) : (
@@ -2414,7 +2695,7 @@ const OrdersView = ({ onTotalsChange }) => {
                         <div className="flex justify-end gap-1">
                           {o.source === 'stripe' && (
                             <a
-                              href={`https://dashboard.stripe.com/invoices/${o.orderNo}`}
+                              href={`https://dashboard.stripe.com/${typeof o.orderNo === 'string' && o.orderNo.startsWith('cs_') ? 'payments/' : 'invoices/'}${o.orderNo}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2 py-1 rounded text-[10px] font-medium bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center gap-1"
@@ -2423,15 +2704,30 @@ const OrdersView = ({ onTotalsChange }) => {
                               <ArrowSquareOut size={10} weight="bold" /> Stripe
                             </a>
                           )}
+                          {/* Refund: only for stripe-sourced, paid, not-already-refunded, not-voided rows */}
+                          {o.source === 'stripe' && Number(o.status) === 1 && !isRefunded && !isVoided && (
+                            <button
+                              onClick={() => setRefundOrder(o)}
+                              disabled={isActing}
+                              className="px-2 py-1 rounded text-[10px] font-medium bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                              title="Issue a Stripe refund for this payment"
+                            >
+                              <Receipt size={10} weight="bold" /> Refund
+                            </button>
+                          )}
                           <button
                             onClick={() => handleVoid(o)}
-                            disabled={isActing}
+                            disabled={isActing || isRefunded}
                             className={`px-2 py-1 rounded text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 ${
                               isVoided
                                 ? 'bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-600/40'
                                 : 'bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-600/40'
                             }`}
-                            title={isVoided ? 'Restore this order (re-count in KPIs)' : 'Void this order (soft-delete with audit trail)'}
+                            title={
+                              isRefunded ? 'Refunded orders cannot be voided (refund is the source of truth)' :
+                              isVoided ? 'Restore this order (re-count in KPIs)' :
+                              'Void this order (soft-delete with audit trail — does NOT touch Stripe)'
+                            }
                           >
                             {isVoided ? <><ArrowCounterClockwise size={10} weight="bold" /> Restore</> : <><Prohibit size={10} weight="bold" /> Void</>}
                           </button>
@@ -2478,6 +2774,15 @@ const OrdersView = ({ onTotalsChange }) => {
             </div>
           )}
         </div>
+      )}
+
+      {/* ─── Refund modal ──────────────────────────────────────────────── */}
+      {refundOrder && (
+        <RefundModal
+          order={refundOrder}
+          onClose={() => setRefundOrder(null)}
+          onDone={() => load()}
+        />
       )}
     </div>
   );

@@ -251,14 +251,15 @@ export const deleteRegisteredUser = async (id) => {
 
 export const fetchPaymentOrders = async () => {
   // Used by the AdminDashboard top KPIs (Total Revenue / MRR / Active
-  // Subscribers). Excludes voided orders so soft-deleted rows don't
-  // inflate the dashboard. The detailed OrdersView fetches via
-  // /api/admin/orders/list with its own filters (and can opt into
-  // showing voided rows for audit).
+  // Subscribers). Excludes voided AND refunded orders so soft-deleted
+  // and refunded rows don't inflate the dashboard. The detailed OrdersView
+  // fetches via /api/admin/orders/list with its own filters (and can opt
+  // into showing voided/refunded rows for audit).
   const { data, error } = await supabase
     .from('orders')
     .select('*')
     .is('voided_at', null)
+    .is('refunded_at', null)
     .order('createdAt', { ascending: false });
 
   if (error) {
