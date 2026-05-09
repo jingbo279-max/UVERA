@@ -674,31 +674,29 @@ export default function MasonryGrid({
         />
       )}
 
-      {/* Masonry grid — manual column distribution.
-       * 2026-05-09 Leon — 修复列分布不均：之前用 round-robin (cols[i % colCount])
-       * 让每列 cards 数量相同，但 cards 高度差异大 (aspectRatio 各异) → 整列
-       * 高度严重失衡 (中列堆叠长，两端短)。
-       *
-       * 改用 shortest-column algorithm: 每张 card 放进当前累积高度最小的列，
-       * 用 aspectRatio (h/w) 作 height proxy。所有列总高度相对均衡。 */
+      {/* Masonry grid - shortest-column algorithm.
+          Each card placed in the column with smallest accumulated height
+          (using aspectRatio h/w as proxy). Replaces round-robin which
+          produced visibly uneven columns when card aspectRatios differ. */}
       <div className={`flex gap-2 ${isSmallScreen ? '' : 'pt-2'}`}>
         {(() => {
           const colCount = isSmallScreen ? 2 : 5;
           const cols = Array.from({ length: colCount }, () => []);
           const colHeights = Array.from({ length: colCount }, () => 0);
-          gridItems.forEach((item, i) => {
-            // height proxy: aspectRatio 'w/h' 字符串 → h/w (portrait > 1, landscape < 1)
+          for (let i = 0; i < gridItems.length; i++) {
+            const item = gridItems[i];
             const ar = item.aspectRatio || '3/4';
-            const [w, h] = ar.split('/').map(Number);
-            const heightProxy = (h && w) ? h / w : 1.33;
-            // 找当前最短的列
+            const parts = ar.split('/');
+            const w = Number(parts[0]);
+            const h = Number(parts[1]);
+            const heightProxy = (w > 0 && h > 0) ? (h / w) : 1.33;
             let minCol = 0;
             for (let c = 1; c < colCount; c++) {
               if (colHeights[c] < colHeights[minCol]) minCol = c;
             }
             cols[minCol].push({ item, index: i });
             colHeights[minCol] += heightProxy;
-          });
+          }
           return cols.map((col, colIdx) => (
             <div key={colIdx} className="flex-1 min-w-0 flex flex-col gap-2">
               {col.map(({ item, index }) => (
