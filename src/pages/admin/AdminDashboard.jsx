@@ -1472,6 +1472,223 @@ const ContentReportsView = () => {
 };
 
 /**
+ * One-click token adjust modal. Opens from any user row's "+ Tokens"
+ * button — preset buttons cover the three monthly tiers ($25/$69/$189
+ * in USD = +500/+1500/+5000 tokens), plus a free-form custom amount
+ * field for promo / partial compensation. Optional tier change and
+ * Stripe invoice ID (for reconciliation against a failed webhook).
+ *
+ * Calls POST /api/admin/grant-credits which:
+ *   - Verifies caller is admin (JWT)
+ *   - Adds credits to user_metadata (additive — does NOT overwrite)
+ *   - Logs to credit_grants table (audit trail w/ granted_by)
+ *
+ * `onDone(updatedSnapshot)` is called with { credits, tier } so the
+ * caller can patch its row state in-place without a full refetch.
+ */
+const TokenAdjustModal = ({ user, onClose, onDone }) => {
+  const [amount, setAmount] = React.useState('');
+  const [tier, setTier] = React.useState('');
+  const [reason, setReason] = React.useState('');
+  const [stripeInvoiceId, setStripeInvoiceId] = React.useState('');
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState(null);
+
+  if (!user) return null;
+
+  const PRESETS = [
+    { amount: 500,  tier: 'starter', label: '+500',  sub: 'Starter ($25)' },
+    { amount: 1500, tier: 'creator', label: '+1500', sub: 'Creator ($69)' },
+    { amount: 5000, tier: 'studio',  label: '+5000', sub: 'Studio ($189)' },
+    { amount: 100,  tier: '',        label: '+100',  sub: 'Promo' },
+    { amount: 50,   tier: '',        label: '+50',   sub: 'Goodwill' },
+  ];
+
+  const applyPreset = (p) => {
+    setAmount(String(p.amount));
+    if (p.tier) setTier(p.tier);
+  };
+
+  const submit = async () => {
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n <= 0) {
+      setError('Enter a positive number of tokens.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch('/api/admin/grant-credits', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          credits: n,
+          tier: tier || undefined,
+          reason: reason.trim() || undefined,
+          stripeInvoiceId: stripeInvoiceId.trim() || undefined,
+        })
+      });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      onDone({ credits: data.newCredits, tier: data.newTier || user.tier });
+      onClose();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const projectedNew = Number(amount) > 0 ? (user.credits || 0) + Number(amount) : null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={() => !submitting && onClose()}
+    >
+      <div
+        className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-medium text-white flex items-center gap-2">
+              <Coins size={16} weight="fill" className="text-amber-400" /> Adjust tokens
+            </h3>
+            <p className="text-[11px] text-zinc-500 mt-0.5 truncate max-w-[400px]">{user.email || user.id}</p>
+          </div>
+          <button onClick={() => !submitting && onClose()} className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors" disabled={submitting}>
+            <X size={14} weight="bold" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {/* Current state */}
+          <div className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+            <div className="text-zinc-400">Current</div>
+            <div className="flex items-center gap-3">
+              <span className="text-zinc-300">tier <span className="text-white font-medium">{user.tier || 'free'}</span></span>
+              <span className="text-zinc-300">tokens <span className="text-blue-400 font-medium tabular-nums">{user.credits ?? 0}</span></span>
+            </div>
+          </div>
+
+          {/* Presets */}
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Quick presets</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {PRESETS.map(p => (
+                <button
+                  key={p.label + p.sub}
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  disabled={submitting}
+                  className="bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-left px-2.5 py-2 rounded transition-colors disabled:opacity-50"
+                >
+                  <div className="text-white text-sm font-medium tabular-nums">{p.label}</div>
+                  <div className="text-[10px] text-zinc-500 mt-0.5">{p.sub}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Custom amount */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Amount (tokens to add)</label>
+            <input
+              type="number"
+              min="1"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="e.g. 500"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 tabular-nums"
+            />
+            {projectedNew !== null && (
+              <div className="text-[11px] text-zinc-500 mt-1.5">
+                After grant: <span className="text-blue-400 tabular-nums font-medium">{projectedNew}</span> tokens
+              </div>
+            )}
+          </div>
+
+          {/* Tier override */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Set tier (optional)</label>
+            <select
+              value={tier}
+              onChange={(e) => setTier(e.target.value)}
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 disabled:opacity-50"
+            >
+              <option value="">— don't change ({user.tier || 'free'}) —</option>
+              <option value="free">free</option>
+              <option value="starter">starter</option>
+              <option value="creator">creator</option>
+              <option value="studio">studio</option>
+            </select>
+          </div>
+
+          {/* Reason */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Reason (audit log)</label>
+            <input
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Stripe webhook failed — manual reconciliation"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
+            />
+          </div>
+
+          {/* Stripe invoice ID — for reconciliation */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Stripe invoice ID (optional)</label>
+            <input
+              type="text"
+              value={stripeInvoiceId}
+              onChange={(e) => setStripeInvoiceId(e.target.value)}
+              placeholder="in_1ABC… (links this grant to a Stripe payment)"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono text-xs"
+            />
+          </div>
+
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs rounded-md px-3 py-2 flex items-start gap-2">
+              <WarningCircle size={14} className="flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t border-zinc-800 flex items-center justify-end gap-2">
+          <button
+            onClick={() => !submitting && onClose()}
+            disabled={submitting}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md transition-colors disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={submit}
+            disabled={submitting || !amount || Number(amount) <= 0}
+            className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+          >
+            {submitting ? <><ArrowsClockwise size={12} className="animate-spin" /> Granting…</> : <><Check size={12} weight="bold" /> Grant tokens</>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
  * Users management — backed by auth.users (Supabase Auth) via Worker
  * /api/admin/users/list. Replaces the legacy table that pulled from
  * the stale public.users mirror (which had wrong contact / type /
@@ -1484,8 +1701,8 @@ const ContentReportsView = () => {
  *     tier, tokens, role badge, banned state, content/order counts
  *   - Click row → drawer with all metadata + recent activity
  *   - Actions menu: Set role (super admin / admin / regular user),
- *     Ban / Unban (with reason), Grant tokens (links to Credit Grants),
- *     Delete (legacy public.users row only)
+ *     Ban / Unban (with reason), + Tokens (one-click grant via
+ *     /api/admin/grant-credits), Delete (legacy public.users row only)
  *
  * Role-change actions require the caller to be super admin (Worker
  * enforces); Ban requires regular admin. UI hides actions the caller
@@ -1501,6 +1718,18 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
   const [callerId, setCallerId] = React.useState(null);
   const [acting, setActing] = React.useState(null);  // { id, action } while a per-row mutation is in flight
   const [detailUser, setDetailUser] = React.useState(null);
+  const [tokenUser, setTokenUser] = React.useState(null);  // user passed to TokenAdjustModal
+  const [flashId, setFlashId] = React.useState(null);  // briefly highlight a row after a successful grant
+
+  // Patch a row in-place after a successful token grant + flash for visual confirm.
+  const onTokensGranted = (userId, { credits, tier }) => {
+    setItems(prev => prev.map(u => u.id === userId ? { ...u, credits, tier: tier || u.tier } : u));
+    if (detailUser?.id === userId) {
+      setDetailUser(prev => prev ? { ...prev, credits, tier: tier || prev.tier } : prev);
+    }
+    setFlashId(userId);
+    setTimeout(() => setFlashId(prev => prev === userId ? null : prev), 1800);
+  };
 
   const load = async () => {
     setLoading(true);
@@ -1695,7 +1924,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
                   const isActing = acting?.id === u.id;
                   const role = u.is_super_admin ? 'super_admin' : u.is_admin ? 'admin' : 'user';
                   return (
-                    <tr key={u.id} className={`hover:bg-zinc-800/30 transition-colors ${u.banned ? 'opacity-60' : ''}`}>
+                    <tr key={u.id} className={`hover:bg-zinc-800/30 transition-colors ${u.banned ? 'opacity-60' : ''} ${flashId === u.id ? 'bg-amber-500/10 ring-1 ring-amber-500/40' : ''}`}>
                       <td className="px-3 py-2">
                         <button
                           onClick={() => setDetailUser(u)}
@@ -1770,6 +1999,14 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
                             </select>
                           )}
                           <button
+                            onClick={() => setTokenUser(u)}
+                            disabled={isActing}
+                            className="px-2 py-1 rounded text-[10px] font-medium bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                            title="Adjust this user's tokens / tier (audit-logged)"
+                          >
+                            <Coins size={10} weight="fill" /> Tokens
+                          </button>
+                          <button
                             onClick={() => setBan(u.id, !u.banned)}
                             disabled={isActing || u.id === callerId}
                             className={`px-2 py-1 rounded text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -1835,10 +2072,17 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
                   <div className="text-[10px] uppercase tracking-wider text-zinc-500">Tier</div>
                   <div className="text-white font-medium mt-1">{detailUser.tier || 'free'}</div>
                 </div>
-                <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Tokens</div>
+                <button
+                  onClick={() => setTokenUser(detailUser)}
+                  className="bg-zinc-950 border border-zinc-800 hover:border-amber-500/50 hover:bg-amber-500/5 rounded p-2 text-left transition-colors group"
+                  title="Adjust tokens / tier"
+                >
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center justify-between">
+                    Tokens
+                    <Coins size={10} weight="fill" className="text-zinc-600 group-hover:text-amber-400 transition-colors" />
+                  </div>
                   <div className="text-blue-400 font-medium mt-1 tabular-nums">{detailUser.credits ?? '—'}</div>
-                </div>
+                </button>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
                   <div className="text-[10px] uppercase tracking-wider text-zinc-500">Videos</div>
                   <div className="text-white font-medium mt-1 tabular-nums">{detailUser.video_count}</div>
@@ -1866,6 +2110,15 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ─── Token adjust modal ──────────────────────────────────────── */}
+      {tokenUser && (
+        <TokenAdjustModal
+          user={tokenUser}
+          onClose={() => setTokenUser(null)}
+          onDone={(snapshot) => onTokensGranted(tokenUser.id, snapshot)}
+        />
       )}
     </div>
   );
