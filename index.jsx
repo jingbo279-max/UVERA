@@ -877,14 +877,17 @@ function IndexPage() {
         {BG_CHANNEL[activeSection] === 'create' && (
           <>
             <div className="bg-dither" />
+            {/* Dark = Light: cone stdDev / fog-noise opacity 都用 Light 值,
+                避免 Dark 专属参数 (stdDev 13.5 / 0.02 opacity) 在暗 bg 上
+                产生可识别 cone 边等问题。Leon 2026-05-11 决策 */}
             <div
               style={{
                 position: 'absolute', inset: 0, pointerEvents: 'none',
                 background: `linear-gradient(to bottom,
                   rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
                   rgba(var(--create-top-light-color), 0) 100%)`,
-                WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='${dark ? 13.5 : 3.5}'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
-                maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='${dark ? 13.5 : 3.5}'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
                 WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
                 WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
               }}
@@ -892,10 +895,10 @@ function IndexPage() {
             <div
               style={{
                 position: 'absolute', inset: 0, pointerEvents: 'none',
-                opacity: dark ? 0.02 : 0.15,
+                opacity: 0.15,
                 mixBlendMode: 'overlay',
                 backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`,
-                backgroundSize: `${220 * (dark ? 3.35 : 2.55)}px ${220 * (dark ? 3.35 : 2.55)}px`,
+                backgroundSize: `${220 * 2.55}px ${220 * 2.55}px`,
                 WebkitMaskImage: 'linear-gradient(to bottom, transparent 59%, black 100%)',
                 maskImage: 'linear-gradient(to bottom, transparent 59%, black 100%)',
               }}

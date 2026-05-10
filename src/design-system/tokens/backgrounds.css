@@ -203,27 +203,32 @@
   --create-grain-opacity:          0;     /* Hidden — .bg-dither is the only dither layer per patch HANDOFF */
 }
 .dark [data-channel="create"] {
+  /* v2: 用 Light 同套 vars,只保留 --create-bg 暗色 + grain hidden。
+     避免 Dark 专属 vars (cool blue cone / lower alpha spotlight) 在
+     暗色 bg 上产生可识别的 cone 梯形边等视觉问题。Patch 推荐的 Dark
+     spec 在这个项目结构里看着不对,改成 Light 同款几何 + 同款 cone
+     在暗色 bg 上产生强光池效果 */
   --create-bg:                     #131516;
   --create-corner-vignette-alpha:  0.30;
-  --create-corner-color:           1, 53, 60;
-  --create-spotlight-y:            53%;
-  --create-spotlight-w:            87%;
-  --create-spotlight-h:            60%;
-  --create-spotlight-alpha:        0.33;
-  --create-spotlight-color:        223, 245, 255;
+  --create-corner-color:           60, 70, 80;
+  --create-spotlight-y:            51%;
+  --create-spotlight-w:            102%;
+  --create-spotlight-h:            41%;
+  --create-spotlight-alpha:        1.00;
+  --create-spotlight-color:        255, 255, 255;
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
-  --create-top-light-alpha:        0.225;
-  --create-top-light-blur:         13.5;
-  --create-top-light-color:        223, 245, 255;
+  --create-top-light-alpha:        0.50;
+  --create-top-light-blur:         3.5;
+  --create-top-light-color:        255, 255, 255;
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
-  --create-fog-end-alpha:          0.25;
-  --create-fog-color:              0, 0, 0;
-  --create-fog-noise-amount:       0.02;
-  --create-fog-noise-scale:        3.35;
+  --create-fog-end-alpha:          0.39;
+  --create-fog-color:              80, 88, 95;
+  --create-fog-noise-amount:       0.15;
+  --create-fog-noise-scale:        2.55;
   --create-grain-opacity:          0;     /* Hidden — same reason as Light */
 }
 
