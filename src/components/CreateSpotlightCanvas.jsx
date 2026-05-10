@@ -108,14 +108,25 @@ export default function CreateSpotlightCanvas() {
         }
       }
 
-      // Pass 2: Floyd-Steinberg error diffusion dithering on alpha channel.
-      // Right=7/16, below-left=3/16, below=5/16, below-right=1/16.
-      // Industry-standard (Photoshop). Local average matches float source exactly.
+      // Pass 2: hybrid white-noise + Floyd-Steinberg dithering.
+      //
+      // Plain Floyd-Steinberg fails on SMOOTH SLOW gradients (alpha changes
+      // ~0.075 per pixel here): error accumulates over many pixels before
+      // crossing rounding threshold, producing visible 3-4-pixel "micro-steps"
+      // (i.e., banding) instead of pixel-level random mixing.
+      //
+      // Fix: add ±0.5 uniform random noise BEFORE rounding. Each pixel's
+      // quantization decision becomes probabilistic — pixels with float
+      // values near integer boundaries randomly round up or down. Adjacent
+      // pixels show MIXED alpha values regardless of slope, fully eliminating
+      // banding. FS error diffusion still preserves local average so the
+      // overall gradient mass is correct.
       for (let py = 0; py < H; py++) {
         for (let px = 0; px < W; px++) {
           const idx = py * W + px;
           const oldA = alphas[idx];
-          let newA = oldA + 0.5;  // round
+          const noise = Math.random() - 0.5;
+          let newA = oldA + noise + 0.5;
           if (newA < 0) newA = 0;
           else if (newA > 255) newA = 255;
           newA = newA | 0;
