@@ -222,12 +222,13 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           1, 53, 60;         /* #01353c */
 
-  /* v13: spotlight 全屏宽 (w=100%) + h=65%,color 改 #426D80 (深 teal) */
+  /* v14: spotlight 中心 = 截图采样色 (深蓝灰),alpha=1.0 让中心直接渲染为
+     该色不被 bg 稀释,gradient 自动衰减到 transparent */
   --create-spotlight-y:            60%;
   --create-spotlight-w:            100%;
   --create-spotlight-h:            65%;
-  --create-spotlight-alpha:        0.20;
-  --create-spotlight-color:        66, 109, 128;      /* #426D80 */
+  --create-spotlight-alpha:        1.00;
+  --create-spotlight-color:        29, 42, 54;        /* #1d2a36 (深蓝灰,略亮于 bg #131516) */
 
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
