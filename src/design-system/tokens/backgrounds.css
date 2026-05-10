@@ -213,14 +213,14 @@
   --create-spotlight-w:            102%;
   --create-spotlight-h:            41%;
   --create-spotlight-alpha:        1.00;
-  --create-spotlight-color:        3, 50, 54;          /* #033236 deep teal (previously tuned) */
+  --create-spotlight-color:        20, 42, 48;         /* #142a30 desaturated teal (lower purity to reduce banding) */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
   --create-top-light-alpha:        0.50;
   --create-top-light-blur:         3.5;
-  --create-top-light-color:        3, 50, 54;          /* #033236 same as spotlight */
+  --create-top-light-color:        20, 42, 48;         /* #142a30 same as spotlight */
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.39;
