@@ -884,21 +884,25 @@ function IndexPage() {
                 Light 不挂(无 banding 问题)。 */}
             {dark && <CreateSpotlightCanvas />}
             <div className="bg-dither" />
-            {/* Dark = Light: cone stdDev / fog-noise opacity 都用 Light 值,
-                避免 Dark 专属参数 (stdDev 13.5 / 0.02 opacity) 在暗 bg 上
-                产生可识别 cone 边等问题。Leon 2026-05-11 决策 */}
-            <div
-              style={{
-                position: 'absolute', inset: 0, pointerEvents: 'none',
-                background: `linear-gradient(to bottom,
-                  rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
-                  rgba(var(--create-top-light-color), 0) 100%)`,
-                WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
-                maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
-                WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
-                WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
-              }}
-            />
+            {/* Top-light cone — temporarily hidden in dark mode while Leon
+                tunes spotlight first. Cone has visible banding in dark bg
+                that needs separate treatment (SVG mask polygon edge + alpha
+                gradient quantization). Once spotlight is locked in, will
+                rebuild cone with same Canvas dither approach. */}
+            {!dark && (
+              <div
+                style={{
+                  position: 'absolute', inset: 0, pointerEvents: 'none',
+                  background: `linear-gradient(to bottom,
+                    rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
+                    rgba(var(--create-top-light-color), 0) 100%)`,
+                  WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                  maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                  WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
+                  WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+                }}
+              />
+            )}
             <div
               style={{
                 position: 'absolute', inset: 0, pointerEvents: 'none',

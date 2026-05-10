@@ -70,21 +70,20 @@ export default function CreateSpotlightCanvas() {
 
       const ctx = canvas.getContext('2d');
 
-      // 11-stop easeOutCubic curve (smooth C2-continuous) — 4-stop linear
-      // interpolation produces visible "rings" at stop boundaries due to
-      // slope discontinuity. easeOutCubic sampling = 1 - (1-t)^3 produces
-      // smooth derivative, no visible rings.
+      // 11-stop easeOutQuad curve alpha = (1-t)^2 — slower decay than cubic,
+      // 亮度范围延伸更远 (Leon: 中心太集中,扩大亮度范围)。同样 C2-continuous
+      // 无 slope ring。比 cubic 在 t=0.5 处 alpha 高 2x (0.25 vs 0.125)。
       const stops = [
         [0.00, 1.000],
-        [0.10, 0.729],
-        [0.20, 0.512],
-        [0.30, 0.343],
-        [0.40, 0.216],
-        [0.50, 0.125],
-        [0.60, 0.064],
-        [0.70, 0.027],
-        [0.80, 0.008],
-        [0.90, 0.001],
+        [0.10, 0.810],
+        [0.20, 0.640],
+        [0.30, 0.490],
+        [0.40, 0.360],
+        [0.50, 0.250],
+        [0.60, 0.160],
+        [0.70, 0.090],
+        [0.80, 0.040],
+        [0.90, 0.010],
         [1.00, 0.000],
       ];
 
