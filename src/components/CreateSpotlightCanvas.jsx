@@ -43,12 +43,24 @@ export default function CreateSpotlightCanvas() {
       if (!root) return;
       const css = getComputedStyle(root);
 
+      // Spotlight params
       const y     = (parseFloat(css.getPropertyValue('--create-spotlight-y')) || 51) / 100;
       const w     = (parseFloat(css.getPropertyValue('--create-spotlight-w')) || 102) / 100;
       const h     = (parseFloat(css.getPropertyValue('--create-spotlight-h')) || 41) / 100;
       const alpha = parseFloat(css.getPropertyValue('--create-spotlight-alpha')) || 0.80;
       const colorStr = (css.getPropertyValue('--create-spotlight-color').trim() || '20, 42, 48');
       const [R, G, B] = colorStr.split(',').map(s => parseInt(s.trim(), 10));
+
+      // Top-light cone params (trapezoid + feathered edges)
+      const coneY     = (parseFloat(css.getPropertyValue('--create-top-light-y')) || 0) / 100;
+      const coneH     = (parseFloat(css.getPropertyValue('--create-top-light-h')) || 41) / 100;
+      const coneTopW  = (parseFloat(css.getPropertyValue('--create-top-light-top-w')) || 21) / 100;
+      const coneBotW  = (parseFloat(css.getPropertyValue('--create-top-light-bottom-w')) || 60) / 100;
+      const coneAlpha = parseFloat(css.getPropertyValue('--create-top-light-alpha')) || 0.50;
+      const coneBlur  = parseFloat(css.getPropertyValue('--create-top-light-blur')) || 3.5;
+      const coneColorStr = (css.getPropertyValue('--create-top-light-color').trim() || '20, 42, 48');
+      const [coneR, coneG, coneB] = coneColorStr.split(',').map(s => parseInt(s.trim(), 10));
+
       // Read bg color so we can pre-composite ourselves at float precision
       // (避开 browser 8-bit alpha compositing 把 dither 吃掉)
       const bgStr = (css.getPropertyValue('--create-bg').trim() || '#131516');
@@ -92,35 +104,80 @@ export default function CreateSpotlightCanvas() {
       const rx = W * (w / 2);
       const ry = H * (h / 2);
 
+      // Cone trapezoid edges (in % of viewport, then scaled to pixels)
+      // SVG feGaussianBlur stdDev=3.5 in viewBox 100 → ~50px feather at W=1440
+      const coneTopY = coneY * H;
+      const coneBotY = (coneY + coneH) * H;
+      const featherPx = coneBlur * W / 100;  // ~50px at W=1440
+      // smoothstep helper: 0→1 transition over [0, 1]
+      const smoothstep = (t) => {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        return t * t * (3 - 2 * t);
+      };
+
       // Pass 1: compute FINAL composited RGB at each pixel (float64).
-      // We do alpha blending ourselves: final = bg + (spot - bg) * alpha_float
-      // This avoids the browser's 8-bit alpha compositing (which rounds
-      // away the dither). We write OPAQUE (alpha=255) Canvas pixels so
-      // browser doesn't do further compositing.
+      // Composite stack: bg → spotlight → cone (top-light)。
+      // All blending in float精度,避开 browser 8-bit alpha compositing。
+      // 写 OPAQUE (alpha=255) Canvas 像素绕过 browser compositing。
       const rChan = new Float32Array(W * H);
       const gChan = new Float32Array(W * H);
       const bChan = new Float32Array(W * H);
       for (let py = 0; py < H; py++) {
         const ndy = (py - cy) / ry;
         const ndy2 = ndy * ndy;
+        // Cone vertical position normalize (0 at top of cone, 1 at bottom)
+        const coneTRaw = (py - coneTopY) / (coneBotY - coneTopY);
         for (let px = 0; px < W; px++) {
+          // --- Spotlight contribution ---
           const ndx = (px - cx) / rx;
           const dist = Math.sqrt(ndx * ndx + ndy2);
-
-          let mult;
+          let spotMult;
           if (dist >= 1) {
-            mult = 0;
+            spotMult = 0;
           } else {
             let i = 0;
             while (i < stops.length - 1 && dist > stops[i + 1][0]) i++;
             const t = (dist - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
-            mult = stops[i][1] + t * (stops[i + 1][1] - stops[i][1]);
+            spotMult = stops[i][1] + t * (stops[i + 1][1] - stops[i][1]);
           }
-          const a = mult * alpha;  // 0-1 alpha
+          const spotA = spotMult * alpha;
+
+          // bg + spotlight composite
+          let r = bgR + (R - bgR) * spotA;
+          let g = bgG + (G - bgG) * spotA;
+          let b = bgB + (B - bgB) * spotA;
+
+          // --- Cone contribution (only if inside vertical range) ---
+          if (coneTRaw >= 0 && coneTRaw <= 1) {
+            // Trapezoid half-width at this y (lerps top → bottom)
+            const halfW = (coneTopW + (coneBotW - coneTopW) * coneTRaw) / 2;
+            const leftX = W * (0.5 - halfW);
+            const rightX = W * (0.5 + halfW);
+            // Smoothstep horizontal feather
+            let hAlpha;
+            if (px <= leftX - featherPx || px >= rightX + featherPx) {
+              hAlpha = 0;
+            } else if (px >= leftX + featherPx && px <= rightX - featherPx) {
+              hAlpha = 1;
+            } else if (px < leftX + featherPx) {
+              hAlpha = smoothstep((px - (leftX - featherPx)) / (2 * featherPx));
+            } else {
+              hAlpha = smoothstep(((rightX + featherPx) - px) / (2 * featherPx));
+            }
+            // Vertical alpha gradient: peak at top, linear fade to 0 at bottom
+            const vAlpha = (1 - coneTRaw) * coneAlpha;
+            const coneA = vAlpha * hAlpha;
+
+            r = r + (coneR - r) * coneA;
+            g = g + (coneG - g) * coneA;
+            b = b + (coneB - b) * coneA;
+          }
+
           const idx = py * W + px;
-          rChan[idx] = bgR + (R - bgR) * a;
-          gChan[idx] = bgG + (G - bgG) * a;
-          bChan[idx] = bgB + (B - bgB) * a;
+          rChan[idx] = r;
+          gChan[idx] = g;
+          bChan[idx] = b;
         }
       }
 

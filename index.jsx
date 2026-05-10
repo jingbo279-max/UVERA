@@ -884,11 +884,10 @@ function IndexPage() {
                 Light 不挂(无 banding 问题)。 */}
             {dark && <CreateSpotlightCanvas />}
             <div className="bg-dither" />
-            {/* Top-light cone — temporarily hidden in dark mode while Leon
-                tunes spotlight first. Cone has visible banding in dark bg
-                that needs separate treatment (SVG mask polygon edge + alpha
-                gradient quantization). Once spotlight is locked in, will
-                rebuild cone with same Canvas dither approach. */}
+            {/* Top-light cone (Light mode) — Light bg 上 banding 不显著,inline SVG mask 即可。
+                Dark mode 的 cone 由 <CreateSpotlightCanvas> 一并 Canvas dither 渲染 (在
+                同一 Canvas 内 float composite + Floyd-Steinberg + 白噪声 dither,banding
+                数学上不可能形成)。 */}
             {!dark && (
               <div
                 style={{
