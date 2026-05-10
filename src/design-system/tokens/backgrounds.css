@@ -222,13 +222,12 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           1, 53, 60;         /* #01353c */
 
-  /* v12: y 60%,alpha 大降到 0.20 — Leon 截图: dark mode 只要极微弱环境光,
-     中心不可过亮 */
+  /* v13: spotlight 全屏宽 (w=100%) + h=65%,color 改 #426D80 (深 teal) */
   --create-spotlight-y:            60%;
-  --create-spotlight-w:            80%;
-  --create-spotlight-h:            52%;
+  --create-spotlight-w:            100%;
+  --create-spotlight-h:            65%;
   --create-spotlight-alpha:        0.20;
-  --create-spotlight-color:        223, 245, 255;     /* #dff5ff */
+  --create-spotlight-color:        66, 109, 128;      /* #426D80 */
 
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
