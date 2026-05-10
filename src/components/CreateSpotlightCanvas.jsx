@@ -63,13 +63,22 @@ export default function CreateSpotlightCanvas() {
 
       const ctx = canvas.getContext('2d');
 
-      // 4-stop curve matching patch CSS: 1.0, 0.55, 0.22, transparent at 80%
+      // 11-stop easeOutCubic curve (smooth C2-continuous) — 4-stop linear
+      // interpolation produces visible "rings" at stop boundaries due to
+      // slope discontinuity. easeOutCubic sampling = 1 - (1-t)^3 produces
+      // smooth derivative, no visible rings.
       const stops = [
-        [0.00, 1.00],
-        [0.30, 0.55],
-        [0.55, 0.22],
-        [0.80, 0.00],
-        [1.00, 0.00],
+        [0.00, 1.000],
+        [0.10, 0.729],
+        [0.20, 0.512],
+        [0.30, 0.343],
+        [0.40, 0.216],
+        [0.50, 0.125],
+        [0.60, 0.064],
+        [0.70, 0.027],
+        [0.80, 0.008],
+        [0.90, 0.001],
+        [1.00, 0.000],
       ];
 
       const cx = W * 0.5;
