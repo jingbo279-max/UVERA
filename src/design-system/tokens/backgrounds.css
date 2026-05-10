@@ -210,7 +210,7 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;
   --create-spotlight-y:            60%;
-  --create-spotlight-w:            130%;
+  --create-spotlight-w:            150%;
   --create-spotlight-h:            102.5%;
   --create-spotlight-alpha:        0.80;
   --create-spotlight-color:        20, 42, 48;         /* #142a30 desaturated teal (lower purity to reduce banding) */
