@@ -165,8 +165,10 @@ export default function CreateSpotlightCanvas() {
             } else {
               hAlpha = smoothstep(((rightX + featherPx) - px) / (2 * featherPx));
             }
-            // Vertical alpha gradient: peak at top, linear fade to 0 at bottom
-            const vAlpha = (1 - coneTRaw) * coneAlpha;
+            // Vertical alpha gradient: peak at top, easeOutQuad fade to 0
+            // at bottom (1-t)^2 → 比 linear 平滑融入,底部边界不可见
+            const oneMinusT = 1 - coneTRaw;
+            const vAlpha = oneMinusT * oneMinusT * coneAlpha;
             const coneA = vAlpha * hAlpha;
 
             r = r + (coneR - r) * coneA;

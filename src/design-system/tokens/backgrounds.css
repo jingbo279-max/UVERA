@@ -219,7 +219,7 @@
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
   --create-top-light-alpha:        1.00;               /* 0.50 → 1.00: bg lifted to #131a1c,cone alpha 需更高才可见 */
-  --create-top-light-blur:         3.5;
+  --create-top-light-blur:         12;                  /* 3.5 → 12: feather 50px → ~173px,边缘融入更彻底 */
   --create-top-light-color:        20, 42, 48;         /* #142a30 same as spotlight */
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
