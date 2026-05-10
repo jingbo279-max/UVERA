@@ -45,7 +45,7 @@
 [data-channel="sound"]  { --page-bg: #f5f3ff; }
 .dark [data-channel="sound"]  { --page-bg: #2e1065; }
 [data-channel="create"]      { --page-bg: #c7c7c7; }
-.dark [data-channel="create"] { --page-bg: #131516; }
+.dark [data-channel="create"] { --page-bg: #131a1c; }
 [data-channel="live"]   { --page-bg: #fdf2f8; }
 .dark [data-channel="live"]   { --page-bg: #500724; }
 
@@ -206,7 +206,7 @@
   /* v3: Light 同套几何 + alpha,但 spotlight/cone 颜色换成 backup 调过的
      深 teal #033236 (3, 50, 54) — 之前 alpha 0.6 时调出来的颜色,在
      alpha 1.0 下中心直接显示该 teal 色 */
-  --create-bg:                     #131516;
+  --create-bg:                     #131a1c;             /* lifted toward spotlight #142a30 to reduce edge darkness */
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;
   --create-spotlight-y:            60%;
