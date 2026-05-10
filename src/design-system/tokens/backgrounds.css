@@ -247,17 +247,25 @@
 }
 .dark [data-channel="create"] > .bg-dither { opacity: 0.05; }
 
-/* Definitive banding fix: SVG filter dither (alpha ±10% per-pixel jitter via
-   feColorMatrix + feComposite arithmetic add) on .bg-mesh + .bg-vignette.
-   Combined with .bg-dither overlay above,两路并攻 8-bit 量化色阶环。
-   translateZ(0) 强制 GPU compositor path 触发额外 dither (macOS Chrome 不
-   默认 dither CSS gradient,GPU path 才走 dither)。Backup-validated (commit
-   267fcea 实测有效) */
-.dark [data-channel="create"] > .bg-mesh,
-.dark [data-channel="create"] > .bg-vignette {
-  filter: url(#dither-alpha);
-  transform: translateZ(0);
-  will-change: transform;
+/* Dark mode: spotlight 由 <CreateSpotlightCanvas> 接管 (Canvas 2D + Floyd-
+   Steinberg dither,完全消除 banding)。.bg-mesh 只渲染 corners + fog,
+   去掉 spotlight gradient 避免双重叠加 */
+.dark [data-channel="create"] > .bg-mesh {
+  background:
+    radial-gradient(ellipse 50% 50% at 0% 0%,
+      rgba(var(--create-corner-color), var(--create-corner-vignette-alpha)) 0%,
+      transparent 60%),
+    radial-gradient(ellipse 50% 50% at 0% 100%,
+      rgba(var(--create-corner-color), calc(var(--create-corner-vignette-alpha) * 0.85)) 0%,
+      transparent 60%),
+    linear-gradient(to bottom,
+      transparent var(--create-fog-start),
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.20))
+        calc(var(--create-fog-start) + (var(--create-fog-end-y) - var(--create-fog-start)) * 0.55),
+      rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.55))
+        calc(var(--create-fog-start) + (var(--create-fog-end-y) - var(--create-fog-start)) * 0.80),
+      rgba(var(--create-fog-color), var(--create-fog-end-alpha)) var(--create-fog-end-y));
+  /* NO spotlight radial-gradient — Canvas does it */
 }
 
 /* mesh — corner vignettes + fog gradient + center spotlight only.

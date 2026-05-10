@@ -33,6 +33,7 @@ import UserProfilePage   from './src/pages/UserProfilePage';
 // VersionUpdater moved to src/main.jsx (mounted at Router root) so
 // every route gets the update toast, not just IndexPage-served paths.
 import InstallAppBanner  from './src/components/InstallAppBanner';
+import CreateSpotlightCanvas from './src/components/CreateSpotlightCanvas';
 
 /* GridPlayer is lazy-loaded: not needed on the home landing page */
 const GridPlayer = lazy(() => import('./src/components/GridPlayer'));
@@ -876,6 +877,12 @@ function IndexPage() {
             其它频道不渲染 (gated by channel === 'create'),性能 + 简洁 */}
         {BG_CHANNEL[activeSection] === 'create' && (
           <>
+            {/* Dark mode: Canvas-rendered spotlight with Floyd-Steinberg
+                dithering 取代 .bg-mesh 的 CSS spotlight。CSS gradient 在
+                macOS Chrome 上 8-bit 量化无 native dither,Canvas 渲染
+                可在 8-bit 输出前做误差扩散,完全消除 banding。
+                Light 不挂(无 banding 问题)。 */}
+            {dark && <CreateSpotlightCanvas />}
             <div className="bg-dither" />
             {/* Dark = Light: cone stdDev / fog-noise opacity 都用 Light 值,
                 避免 Dark 专属参数 (stdDev 13.5 / 0.02 opacity) 在暗 bg 上
