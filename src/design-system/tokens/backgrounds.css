@@ -192,12 +192,11 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;        /* #3c4650 */
 
-  /* v10: spotlight 下移到 70% (更接近视口下沿),加大尺寸,让 halo 真正融入
-     环境而不是隔出可识别边界 */
-  --create-spotlight-y:            70%;
-  --create-spotlight-w:            70%;
-  --create-spotlight-h:            42%;
-  --create-spotlight-alpha:        0.95;
+  /* v11: y 65%,h +10 到 52%,alpha 大降减少黑白对比 */
+  --create-spotlight-y:            65%;
+  --create-spotlight-w:            80%;
+  --create-spotlight-h:            52%;
+  --create-spotlight-alpha:        0.65;
   --create-spotlight-color:        255, 255, 255;
 
   /* Trapezoid stage cone (top-narrow / bottom-wide) */
@@ -223,11 +222,11 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           1, 53, 60;         /* #01353c */
 
-  /* v10: spotlight 下移到 70%,尺寸加大让 halo 漫射融合更彻底 */
-  --create-spotlight-y:            70%;
-  --create-spotlight-w:            70%;
-  --create-spotlight-h:            42%;
-  --create-spotlight-alpha:        0.75;
+  /* v11: y 65%,h +10 到 52%,alpha 大降减少黑白对比 */
+  --create-spotlight-y:            65%;
+  --create-spotlight-w:            80%;
+  --create-spotlight-h:            52%;
+  --create-spotlight-alpha:        0.55;
   --create-spotlight-color:        223, 245, 255;     /* #dff5ff */
 
   --create-top-light-y:            0%;
@@ -377,15 +376,18 @@
       rgba(var(--create-fog-color), var(--create-fog-end-alpha)) var(--create-fog-end-y)
     ),
 
-    /* Center spotlight (focal pool) — v10: 4 stops 过渡到 100%,halo 完全
-       融入环境无可识别边界 */
+    /* Center spotlight (focal pool) — v11: 5 stops gradient,更平缓的 alpha
+       衰减曲线,halo 大范围淡出,边缘完全融入。
+       0%→100% 的 alpha 多项式: 1.0, 0.78, 0.55, 0.32, 0.13, 0
+       曲线接近 cosine 衰减 (中段稍硬,两端柔) */
     radial-gradient(
       ellipse var(--create-spotlight-w) var(--create-spotlight-h)
       at 50% var(--create-spotlight-y),
       rgba(var(--create-spotlight-color), var(--create-spotlight-alpha)) 0%,
-      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.65)) 25%,
-      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.38)) 50%,
-      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.16)) 75%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.78)) 20%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.55)) 40%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.32)) 60%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.13)) 80%,
       transparent 100%
     );
 }
