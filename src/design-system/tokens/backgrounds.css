@@ -212,7 +212,7 @@
   --create-spotlight-y:            51%;
   --create-spotlight-w:            102%;
   --create-spotlight-h:            41%;
-  --create-spotlight-alpha:        1.00;
+  --create-spotlight-alpha:        0.50;               /* 1.0 → 0.5: halves color span across gradient,banding ↓50% */
   --create-spotlight-color:        20, 42, 48;         /* #142a30 desaturated teal (lower purity to reduce banding) */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
