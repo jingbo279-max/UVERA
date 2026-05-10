@@ -212,7 +212,7 @@
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.39;
   --create-fog-color:              80, 88, 95;        /* #50585f */
-  --create-fog-noise-amount:       0.70;  /* v4: bumped from 0.15, soft-light needs higher opacity */
+  --create-fog-noise-amount:       0.35;  /* v9: 0.70 在 light bg 上有可见 banding,降到 0.35 平滑 */
   --create-fog-noise-scale:        2.55;
 
   --create-grain-opacity:          0.06;
