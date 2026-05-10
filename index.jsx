@@ -472,6 +472,19 @@ function IndexPage() {
     } catch {}
   }, [darkMode]);
 
+  /* Effective dark boolean (派生自 documentElement.classList,响应主题切换 +
+     系统偏好,供 Create 频道 inline-styled JSX 使用) */
+  const [dark, setDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+  useEffect(() => {
+    const update = () => setDark(document.documentElement.classList.contains('dark'));
+    update();
+    const obs = new MutationObserver(update);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
   /* null = grid/channel view, mediaItem = Lightbox view */
   const [lightboxItem,   setLightboxItem]  = useState(null);
 
@@ -856,19 +869,39 @@ function IndexPage() {
         <div className="bg-mesh" />
         <div className="bg-vignette" />
         <div className="bg-grain" />
-        {/* Create channel-only overlays (CSS scoped via [data-channel="create"]):
-         *   .create-cone       — top-light trapezoid cone (clip-path + blur)
-         *   .create-fog-noise  — turbulence SVG tile masked to fog band
-         * 其它频道无副作用 — 这两个 div 永远渲染但 background/clip-path 仅在
-         * data-channel=create 时生效。 */}
-        {/* .bg-dither — Claude Design 推荐的 100% banding 治理方案:
-            低透明 SVG turbulence overlay,Light α 0.035 / Dark α 0.05,
-            mix-blend-mode: overlay。肉眼不可见但足以打散 8-bit sRGB
-            量化阶梯。必须在 .bg-mesh 之后、内容之前渲染,顺序固定为
-            dither → cone → fog-noise。 */}
-        <div className="bg-dither" />
-        <div className="create-cone" />
-        <div className="create-fog-noise" />
+        {/* Create channel layers (按 Claude Design HANDOFF.md verbatim 顺序):
+              1. .bg-dither     — banding 治理 noise overlay (REQUIRED)
+              2. Top-light cone — SVG mask trapezoid + feGaussianBlur (NOT clip-path)
+              3. Fog noise      — turbulence tile masked to fog band
+            其它频道不渲染 (gated by channel === 'create'),性能 + 简洁 */}
+        {BG_CHANNEL[activeSection] === 'create' && (
+          <>
+            <div className="bg-dither" />
+            <div
+              style={{
+                position: 'absolute', inset: 0, pointerEvents: 'none',
+                background: `linear-gradient(to bottom,
+                  rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
+                  rgba(var(--create-top-light-color), 0) 100%)`,
+                WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='${dark ? 13.5 : 3.5}'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='${dark ? 13.5 : 3.5}'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
+                WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute', inset: 0, pointerEvents: 'none',
+                opacity: dark ? 0.02 : 0.15,
+                mixBlendMode: 'overlay',
+                backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`,
+                backgroundSize: `${220 * (dark ? 3.35 : 2.55)}px ${220 * (dark ? 3.35 : 2.55)}px`,
+                WebkitMaskImage: 'linear-gradient(to bottom, transparent 59%, black 100%)',
+                maskImage: 'linear-gradient(to bottom, transparent 59%, black 100%)',
+              }}
+            />
+          </>
+        )}
 
         {/* VersionUpdater is now mounted at the Router root in src/main.jsx */}
         <InstallAppBanner />

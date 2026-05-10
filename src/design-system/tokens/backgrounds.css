@@ -45,7 +45,7 @@
 [data-channel="sound"]  { --page-bg: #f5f3ff; }
 .dark [data-channel="sound"]  { --page-bg: #2e1065; }
 [data-channel="create"]      { --page-bg: #c7c7c7; }
-.dark [data-channel="create"] { --page-bg: #0a0c0d; }
+.dark [data-channel="create"] { --page-bg: #131516; }
 [data-channel="live"]   { --page-bg: #fdf2f8; }
 .dark [data-channel="live"]   { --page-bg: #500724; }
 
@@ -158,274 +158,117 @@
     radial-gradient(ellipse 52% 58% at 50% 50%,  rgba(0,0,0,0.28) 0%, transparent 70%);
 }
 
-/* ── Create · 舞台感 v6 (16 knob parametric, Claude design tuner ready) ──
-   2026-05-10 — Claude design Background Tuner 输出 v6: 在 v5 6 个 knob 基础上
-   再加 8 个 (top-light geometry/blur 5 个 + fog-end-y/noise-amount/scale 3 个)
-   并新增 2 个 sibling layer:
-     · .create-cone        (top-light cone, clip-path 梯形 + blur 软化)
-     · .create-fog-noise   (turbulence noise overlay, 受 fog-start/end-y mask)
-   两个 layer 由 ChannelBg 在 [data-channel="create"] 时渲染,其它频道无副作用。
+/* ── Create channel — production drop-in from Claude Design (2026-05-11) ──
+   Source files: backgrounds.create.patch.css + ChannelBg.create.patch.jsx +
+                 backgrounds.create.HANDOFF.md
+   Applied verbatim per HANDOFF.md "100% reproducible spec" requirement.
 
-   ⚙️ 16 个 knobs:
-   Light/Dark 各自调:
-   --create-bg                       page bg solid
-   --create-corner-vignette-alpha    左上 + 左下 corner 暗角强度
-   --create-corner-color             corner 颜色 (RGB triplet)
-   --create-spotlight-y/-w/-h        中心椭圆光 位置 + 宽 + 高
-   --create-spotlight-alpha          spotlight alpha
-   --create-spotlight-color          spotlight 颜色
-   --create-top-light-y/-h           cone 顶部 Y + 高度
-   --create-top-light-top-w          cone 顶宽 (窄)
-   --create-top-light-bottom-w       cone 底宽 (展开)
-   --create-top-light-alpha          cone alpha
-   --create-top-light-blur           cone 边缘羽化 px
-   --create-top-light-color          cone 颜色
-   --create-fog-start                雾起点 Y%
-   --create-fog-end-y                雾终点 Y% (新)
-   --create-fog-end-alpha            雾底 alpha
-   --create-fog-color                雾色
-   --create-fog-noise-amount         noise overlay opacity (新)
-   --create-fog-noise-scale          noise tile 倍率 (新) */
+   Layer stack (顺序固定):
+     1. .bg-base   — solid --create-bg
+     2. .bg-mesh   — corner vignettes + ground fog + center spotlight (4 layer)
+     3. .bg-dither — REQUIRED noise overlay,kills 8-bit sRGB banding
+     4. cone       — SVG-mask trapezoid + feGaussianBlur (inline JSX, NOT clip-path)
+     5. fog-noise  — turbulence tile masked to fog band (inline JSX)
+     6. .bg-grain  — existing global grain
+     7. children
+
+   See HANDOFF.md for the checklist and design rationale.
+   Layers 4 + 5 implemented as inline-styled JSX in index.jsx (gated by
+   channel === 'create' && uses `dark` boolean state).
+
+   16 CSS vars (Light + Dark) — values from Claude Design Tuner verbatim. */
 
 [data-channel="create"] {
   --create-bg:                     #c7c7c7;
   --create-corner-vignette-alpha:  0.30;
-  --create-corner-color:           60, 70, 80;        /* #3c4650 */
-
-  /* v12: y 60%,alpha 大降到 0.25 (中心不应过亮,只要微弱环境光感) */
-  --create-spotlight-y:            60%;
-  --create-spotlight-w:            80%;
-  --create-spotlight-h:            52%;
-  --create-spotlight-alpha:        0.25;
+  --create-corner-color:           60, 70, 80;
+  --create-spotlight-y:            51%;
+  --create-spotlight-w:            102%;
+  --create-spotlight-h:            41%;
+  --create-spotlight-alpha:        1.00;
   --create-spotlight-color:        255, 255, 255;
-
-  /* Trapezoid stage cone (top-narrow / bottom-wide) */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
   --create-top-light-alpha:        0.50;
-  --create-top-light-blur:         3.5px;
+  --create-top-light-blur:         3.5;
   --create-top-light-color:        255, 255, 255;
-
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.39;
-  --create-fog-color:              80, 88, 95;        /* #50585f */
-  --create-fog-noise-amount:       0.35;  /* v9: 0.70 在 light bg 上有可见 banding,降到 0.35 平滑 */
+  --create-fog-color:              80, 88, 95;
+  --create-fog-noise-amount:       0.15;
   --create-fog-noise-scale:        2.55;
-
-  --create-grain-opacity:          0.06;
+  --create-grain-opacity:          0;     /* Hidden — .bg-dither is the only dither layer per patch HANDOFF */
 }
 .dark [data-channel="create"] {
-  --create-bg:                     #0a0c0d;
+  --create-bg:                     #131516;
   --create-corner-vignette-alpha:  0.30;
-  --create-corner-color:           1, 53, 60;         /* #01353c */
-
-  /* v23: alpha 提回 0.60,中心亮度恢复,dithering noise 处理 banding */
-  --create-spotlight-y:            70%;
-  --create-spotlight-w:            130%;
-  --create-spotlight-h:            65%;
-  --create-spotlight-alpha:        0.60;
-  --create-spotlight-color:        3, 50, 54;         /* #033236 */
-
+  --create-corner-color:           1, 53, 60;
+  --create-spotlight-y:            53%;
+  --create-spotlight-w:            87%;
+  --create-spotlight-h:            60%;
+  --create-spotlight-alpha:        0.33;
+  --create-spotlight-color:        223, 245, 255;
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
   --create-top-light-alpha:        0.225;
-  --create-top-light-blur:         13.5px;
-  --create-top-light-color:        3, 50, 54;         /* #033236 G+5,绿蓝近平衡 */
-
+  --create-top-light-blur:         13.5;
+  --create-top-light-color:        223, 245, 255;
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.25;
   --create-fog-color:              0, 0, 0;
   --create-fog-noise-amount:       0.02;
   --create-fog-noise-scale:        3.35;
-  --create-grain-opacity:          0.06;              /* dark grain 回 0.06 (banding 由 .bg-mesh filter:blur 处理) */
+  --create-grain-opacity:          0;     /* Hidden — same reason as Light */
 }
 
-/* Grain layer override — 雾颗粒感 */
-[data-channel="create"] > .bg-grain { opacity: var(--create-grain-opacity); }
-[data-channel="create"] > .bg-base  { background: var(--create-bg); }
+[data-channel="create"] > .bg-base   { background: var(--create-bg); }
+[data-channel="create"] > .bg-grain  { opacity: var(--create-grain-opacity); }
 
-/* ── Cone overlay (.create-cone sibling div) ────────────────────────
-   v5 (2026-05-10) — Leon 反馈 v4 错向: ellipse 中心推到视口外让光向下
-   收窄,跟 "扩大的光线" 反向。v5 改成中心放视口内,越下层越宽,模拟
-   diverging cone (光从上方一点向下扩散)。
-
-   设计意图清单:
-     · 上方一点照射下来的扩大的光线 (cone diverging,不是 halo)
-     · 边缘绝不可清晰识别 (无任何梯形/椭圆边界感)
-     · 浓雾笼罩的隐约可见地面感 (氛围,不是实体)
-     · 整体空间化,不是实体
-
-   实现 - 3 层 radial-gradient,中心顺序下移 + 椭圆顺序变宽:
-     · L1 (源点):     ellipse  6% × 18%  at 50%  0%   - 顶部点光源,亮
-     · L2 (中段扩散): ellipse 40% × 55%  at 50% 12%   - 主光柱往下扩散
-     · L3 (大外晕):   ellipse 75% × 85%  at 50% 28%   - ambient 漫射,
-                                                          覆盖到 cards 区域
-
-   椭圆中心 y=0%/12%/28% (都在视口内),宽度 6%/40%/75% 单调递增 → 视觉上
-   光从顶部小点向下展开,越远越宽越淡。每层 ellipse 的边界因为大椭圆覆盖
-   越靠中心叠加 alpha 越多,组合出 diverging cone 的渐变,无任何识别边界。
-
-   color 由 var(--create-top-light-color) 驱动 (Light 白 / Dark 冷蓝)
-   alpha 数值在 v5 hardcode (跟 var --create-top-light-alpha 解耦),原因:
-     · Light alpha 0.5 / Dark alpha 0.225,差异 2.2x — 用同一组 multiplier
-       会让 dark 太弱 (v4 的问题) 或 light 过亮
-     · v5 的 alpha 0.8/0.45/0.18 (L1) 等数值是双模 visual 同时满足下的
-       最优定值
-   tuner 后续要调 cone 亮度,需新增 dedicated knob (e.g. --create-cone-l1-a)
-
-   📚 失败迭代:
-     v1 (2f42fd7) clip-path 同元素 + filter:blur → 硬边
-     v2 (14feacf) SVG mask + feGaussianBlur stdDev=1.2 → 视口拉伸羽化不足
-     v3 (f1489fb) outer filter:blur + ::before clip-path → 仍可见梯形边
-     v4 (97964f8) ellipse 中心推视口外 → 光向下收窄 (反向)
-     v5 (现在)    ellipse 中心放视口内 + 越下越宽 → 真正 diverging cone */
-/* v9 cone + focal pool — 复合舞台光照:
-   Leon 提供 reference 截图 (mobile + desktop, light + dark): cone 下来
-   到 ~y=60% 形成明亮 focal pool (光锥落到地面的反射点),不是单纯锥光。
-   修法: cone 缩短到 y=60% + 减弱 alpha (subtle 环境光) + spotlight 缩
-   小到 50-55% × 28-32% 集中成 focal halo。两层组合 = 光从顶下来落到
-   "地面" 形成亮池。
-
-   ⚠️ 关键: filter:blur 必须在 PARENT 上,不在同元素跟 clip-path 一起
-   (CSS 渲染顺序同元素内是 filter → clip,blur 应用在 clip 之前等于失效)
-
-   梯形几何:
-     · 顶 (y=-3%) 宽 8%  (46-54%) 源点近视口顶外
-     · 底 (y=60%) 宽 50% (25-75%) 接 spotlight focal pool
-     · y>60% 无 cone 层 → 由 spotlight 接管 + fog noise ground 感
-   父级 blur 35px 软化梯形边为完全无形 */
-[data-channel="create"] .create-cone {
-  position: fixed; inset: 0; pointer-events: none;
-  background: transparent;
-  /* v10: blur 35 → 55px,cone 更弥散融入环境,完全无 perceptible 边界 */
-  filter: blur(55px);
-}
-[data-channel="create"] .create-cone::before {
-  content: '';
-  position: absolute; inset: 0;
-  background: linear-gradient(to bottom,
-    rgba(var(--create-top-light-color), 0.42) 0%,
-    rgba(var(--create-top-light-color), 0.25) 30%,
-    rgba(var(--create-top-light-color), 0.12) 60%,
-    transparent 90%);
-  /* v12: bottom-w 加到 60% (从 50%): 25-75 → 20-80 */
-  clip-path: polygon(46% -3%, 54% -3%, 80% 60%, 20% 60%);
-}
-/* Dark: 同梯形 + 父 blur,alpha bumped 1.3x 让 cool-blue over 深灰可见 */
-.dark [data-channel="create"] .create-cone::before {
-  background: linear-gradient(to bottom,
-    rgba(var(--create-top-light-color), 0.55) 0%,
-    rgba(var(--create-top-light-color), 0.32) 30%,
-    rgba(var(--create-top-light-color), 0.12) 60%,
-    transparent 90%);
-}
-/* Temporary: hide cone in dark for isolated spotlight tuning (Leon 2026-05-11) */
-.dark [data-channel="create"] .create-cone { display: none; }
-
-/* ── .bg-dither (Claude Design 推荐的 banding 治理方案) ────────────────
-   低透明 SVG fractalNoise overlay,mix-blend-mode: overlay,
-   Light α=0.035 / Dark α=0.05 — 肉眼不可见但足以打散 8-bit sRGB
-   量化阶梯。覆盖整个 mesh,只在 Create 频道激活 */
-[data-channel="create"] .bg-dither {
-  position: fixed; inset: 0; pointer-events: none;
-  opacity: 0;  /* default 隐藏,其它频道不参与 */
+/* Banding-killer dither — full-mesh noise over every gradient layer.
+   This is REQUIRED, not optional. CSS radial-gradient banding on 8-bit sRGB
+   cannot be fixed by stop-tuning or oklch alone; only a noise layer breaks
+   the per-channel quantisation. Keep opacity low enough to be invisible. */
+[data-channel="create"] > .bg-dither {
+  position: absolute; inset: 0; pointer-events: none;
+  opacity: 0.035;
   mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 200px 200px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' seed='7' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 180px 180px;
+  background-repeat: repeat;
 }
-[data-channel="create"] .bg-dither { opacity: 0.035; }       /* Light */
-.dark [data-channel="create"] .bg-dither { opacity: 0.05; }  /* Dark */
+.dark [data-channel="create"] > .bg-dither { opacity: 0.05; }
 
-/* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
-   Turbulence SVG tile,纵向 mask 限制到 fog-start ~ fog-end-y 区间。
-   v4 (2026-05-10) — Leon: 浓雾笼罩的隐约可见地面感(感觉,不是实体地面)
-   - blend mode: soft-light (Light) / overlay (Dark)
-     · soft-light 在浅色 bg 上柔和,不会画出明显纹理
-     · overlay 在暗色 bg 上才能让 mid-gray turbulence 产生可见漫射
-   - Light opacity 提到 0.7 (soft-light 本身效果弱,需要更高 opacity 才匹配
-     "隐约可见地面" 的氛围) */
-[data-channel="create"] .create-fog-noise {
-  position: fixed; inset: 0; pointer-events: none;
-  opacity: var(--create-fog-noise-amount);
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  background-size: calc(220px * var(--create-fog-noise-scale)) calc(220px * var(--create-fog-noise-scale));
-  -webkit-mask-image: linear-gradient(to bottom,
-    transparent var(--create-fog-start),
-    black var(--create-fog-end-y));
-          mask-image: linear-gradient(to bottom,
-    transparent var(--create-fog-start),
-    black var(--create-fog-end-y));
-  z-index: 0;
-}
-/* Dark: overlay 让 mid-gray turbulence 在暗色 bg 上真正可见。
-   noise 限回 fog 区域 (Leon: 0.30 noise 适合 ground fog,不适合全视口 dithering) */
-.dark [data-channel="create"] .create-fog-noise {
-  mix-blend-mode: overlay;
-  opacity: 0.30;
-}
-
-/* ── mesh 拆 2 层 (banding 治理):
-   ◯ .bg-mesh main background → 角落暗角 + ground fog (整层 blur 5px)
-   ◯ .bg-mesh::before        → spotlight (blur 8px,独立 pseudo)
-   .bg-grain dark 隐藏后,blur 不再跟 noise tile 互动产生格子 */
+/* mesh — corner vignettes + fog gradient + center spotlight only.
+   top-light cone & fog noise live in JSX (see ChannelBg.create.patch.jsx). */
 [data-channel="create"] > .bg-mesh,
 .dark [data-channel="create"] > .bg-mesh {
   background:
-    /* Corner vignettes (左上 + 左下) */
     radial-gradient(ellipse 50% 50% at 0% 0%,
       rgba(var(--create-corner-color), var(--create-corner-vignette-alpha)) 0%,
-      rgba(var(--create-corner-color), 0) 60%),
+      transparent 60%),
     radial-gradient(ellipse 50% 50% at 0% 100%,
       rgba(var(--create-corner-color), calc(var(--create-corner-vignette-alpha) * 0.85)) 0%,
-      rgba(var(--create-corner-color), 0) 60%),
-
-    /* Ground fog gradient — start, mid (interpolated 55% / 80% of band), end */
+      transparent 60%),
     linear-gradient(to bottom,
-      rgba(var(--create-fog-color), 0) var(--create-fog-start),
+      transparent var(--create-fog-start),
       rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.20))
         calc(var(--create-fog-start) + (var(--create-fog-end-y) - var(--create-fog-start)) * 0.55),
       rgba(var(--create-fog-color), calc(var(--create-fog-end-alpha) * 0.55))
         calc(var(--create-fog-start) + (var(--create-fog-end-y) - var(--create-fog-start)) * 0.80),
-      rgba(var(--create-fog-color), var(--create-fog-end-alpha)) var(--create-fog-end-y)
-    );
-}
-/* Spotlight pseudo — Claude Design 同款 banding 缓解组合 + SVG feDisplacementMap
-   dithering (frontendmasters 推荐的工业级方案):
-     1. `in oklch` 让浏览器在 OKLCH 感知均匀色彩空间内插值
-     2. 11 stops easeOutCubic 曲线 (alpha multiplier = 1 - (1-t)^3) 采样
-     3. 终点用同色 alpha=0
-     4. dark mode 额外: filter: url(#dither-displace) — SVG feDisplacementMap
-        以 noise 作位移图给每个像素做 ±3px 亚像素级 jitter,banding 的"环"
-        在像素层被打散。配合 transform: translateZ(0) 强制 GPU 合成路径,
-        触发 Chrome 内置 dither (macOS 上 CSS gradient 默认不 dither,GPU
-        path 才走 dither) */
-[data-channel="create"] > .bg-mesh::before,
-.dark [data-channel="create"] > .bg-mesh::before {
-  content: '';
-  position: absolute; inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse var(--create-spotlight-w) var(--create-spotlight-h)
-    at 50% var(--create-spotlight-y) in oklch,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 1.000)) 0%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.729)) 10%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.512)) 20%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.343)) 30%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.216)) 40%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.125)) 50%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.064)) 60%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.027)) 70%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.008)) 80%,
-    rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.001)) 90%,
-    rgba(var(--create-spotlight-color), 0) 100%
-  );
+      rgba(var(--create-fog-color), var(--create-fog-end-alpha)) var(--create-fog-end-y)),
+    radial-gradient(
+      ellipse var(--create-spotlight-w) var(--create-spotlight-h)
+      at 50% var(--create-spotlight-y),
+      rgba(var(--create-spotlight-color), var(--create-spotlight-alpha)) 0%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.55)) 30%,
+      rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.22)) 55%,
+      transparent 80%);
 }
 
 /* ── Live · pink-50 / pink-950 ───────────────────────────────────────── */
