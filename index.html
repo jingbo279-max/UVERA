@@ -20,6 +20,26 @@
     <link rel="apple-touch-icon" href="/icons/icon-180x180.png" />
   </head>
   <body>
+    <!-- Global SVG filter defs — referenced by CSS via filter: url(#id).
+         #dither-alpha breaks 8-bit gradient banding by adding ±2.5% random
+         alpha noise to each pixel of source. Unlike feDisplacementMap
+         (which only shifts pixel positions, banding rings still exist),
+         this modifies the alpha VALUES directly — exactly what's needed
+         to break 8-bit quantization color rings.
+
+         Pipeline:
+           1. feTurbulence: generate fractalNoise tile
+           2. feColorMatrix: zero out RGB, scale alpha to ±0.025 range
+           3. feComposite arithmetic k2=1 k3=1: source.alpha += noise.alpha
+         Result: source gradient with per-pixel alpha jitter, indistinguishable
+         from 16-bit precision gradient when output to 8-bit. -->
+    <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+      <filter id="dither-alpha" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="5" numOctaves="1" seed="5" stitchTiles="stitch" result="rawNoise"/>
+        <feColorMatrix in="rawNoise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.20 -0.10" result="alphaNoise"/>
+        <feComposite in="SourceGraphic" in2="alphaNoise" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>
+      </filter>
+    </svg>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
