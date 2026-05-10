@@ -249,16 +249,6 @@
 /* Grain layer override — 雾颗粒感 */
 [data-channel="create"] > .bg-grain { opacity: var(--create-grain-opacity); }
 [data-channel="create"] > .bg-base  { background: var(--create-bg); }
-/* Dark: 用 16x16 极小 tile 微噪点替代默认 200px grain (200px tile 在大
-   面积深色 bg 上会显出重复格子)。16x16 tile 单次重复 90x50=4500 次,
-   人眼无法察觉 pattern,只起 pixel-level dithering 作用打散 banding 色阶。
-   opacity 0.04 + overlay blend = 隐形噪点 (跟 Claude Design 同款手法) */
-.dark [data-channel="create"] > .bg-grain {
-  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.5' numOctaves='2' seed='5' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  background-size: 16px 16px;
-  opacity: 0.04;
-  mix-blend-mode: overlay;
-}
 
 /* ── Cone overlay (.create-cone sibling div) ────────────────────────
    v5 (2026-05-10) — Leon 反馈 v4 错向: ellipse 中心推到视口外让光向下
@@ -337,6 +327,20 @@
 }
 /* Temporary: hide cone in dark for isolated spotlight tuning (Leon 2026-05-11) */
 .dark [data-channel="create"] .create-cone { display: none; }
+
+/* ── .bg-dither (Claude Design 推荐的 banding 治理方案) ────────────────
+   低透明 SVG fractalNoise overlay,mix-blend-mode: overlay,
+   Light α=0.035 / Dark α=0.05 — 肉眼不可见但足以打散 8-bit sRGB
+   量化阶梯。覆盖整个 mesh,只在 Create 频道激活 */
+[data-channel="create"] .bg-dither {
+  position: fixed; inset: 0; pointer-events: none;
+  opacity: 0;  /* default 隐藏,其它频道不参与 */
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+[data-channel="create"] .bg-dither { opacity: 0.035; }       /* Light */
+.dark [data-channel="create"] .bg-dither { opacity: 0.05; }  /* Dark */
 
 /* ── Fog noise overlay (.create-fog-noise sibling div) ───────────────
    Turbulence SVG tile,纵向 mask 限制到 fog-start ~ fog-end-y 区间。
@@ -422,15 +426,6 @@
     rgba(var(--create-spotlight-color), calc(var(--create-spotlight-alpha) * 0.001)) 90%,
     rgba(var(--create-spotlight-color), 0) 100%
   );
-}
-/* Dark: SVG alpha dither 应用到所有渐变层 — .bg-mesh (corners + fog + spotlight)
-   + .bg-vignette (corner darkening radial),覆盖全部 banding 源。
-   translateZ(0) 强制 GPU compositor path 触发 Chrome 内置 dither (macOS) */
-.dark [data-channel="create"] > .bg-mesh,
-.dark [data-channel="create"] > .bg-vignette {
-  filter: url(#dither-alpha);
-  transform: translateZ(0);
-  will-change: transform;
 }
 
 /* ── Live · pink-50 / pink-950 ───────────────────────────────────────── */

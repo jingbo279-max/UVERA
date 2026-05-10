@@ -861,6 +861,12 @@ function IndexPage() {
          *   .create-fog-noise  — turbulence SVG tile masked to fog band
          * 其它频道无副作用 — 这两个 div 永远渲染但 background/clip-path 仅在
          * data-channel=create 时生效。 */}
+        {/* .bg-dither — Claude Design 推荐的 100% banding 治理方案:
+            低透明 SVG turbulence overlay,Light α 0.035 / Dark α 0.05,
+            mix-blend-mode: overlay。肉眼不可见但足以打散 8-bit sRGB
+            量化阶梯。必须在 .bg-mesh 之后、内容之前渲染,顺序固定为
+            dither → cone → fog-noise。 */}
+        <div className="bg-dither" />
         <div className="create-cone" />
         <div className="create-fog-noise" />
 
