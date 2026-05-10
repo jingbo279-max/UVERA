@@ -49,6 +49,13 @@ export default function CreateSpotlightCanvas() {
       const alpha = parseFloat(css.getPropertyValue('--create-spotlight-alpha')) || 0.80;
       const colorStr = (css.getPropertyValue('--create-spotlight-color').trim() || '20, 42, 48');
       const [R, G, B] = colorStr.split(',').map(s => parseInt(s.trim(), 10));
+      // Read bg color so we can pre-composite ourselves at float precision
+      // (避开 browser 8-bit alpha compositing 把 dither 吃掉)
+      const bgStr = (css.getPropertyValue('--create-bg').trim() || '#131516');
+      const bgHex = bgStr.replace('#', '');
+      const bgR = parseInt(bgHex.substring(0, 2), 16);
+      const bgG = parseInt(bgHex.substring(2, 4), 16);
+      const bgB = parseInt(bgHex.substring(4, 6), 16);
 
       // Cap DPR at 1 — high-DPI loops too slow (4M+ pixels JS-side).
       // 8-bit dithering visually invisible at viewport resolution.
@@ -86,8 +93,14 @@ export default function CreateSpotlightCanvas() {
       const rx = W * (w / 2);
       const ry = H * (h / 2);
 
-      // Pass 1: compute float alpha at every pixel into Float32Array
-      const alphas = new Float32Array(W * H);
+      // Pass 1: compute FINAL composited RGB at each pixel (float64).
+      // We do alpha blending ourselves: final = bg + (spot - bg) * alpha_float
+      // This avoids the browser's 8-bit alpha compositing (which rounds
+      // away the dither). We write OPAQUE (alpha=255) Canvas pixels so
+      // browser doesn't do further compositing.
+      const rChan = new Float32Array(W * H);
+      const gChan = new Float32Array(W * H);
+      const bChan = new Float32Array(W * H);
       for (let py = 0; py < H; py++) {
         const ndy = (py - cy) / ry;
         const ndy2 = ndy * ndy;
@@ -104,52 +117,52 @@ export default function CreateSpotlightCanvas() {
             const t = (dist - stops[i][0]) / (stops[i + 1][0] - stops[i][0]);
             mult = stops[i][1] + t * (stops[i + 1][1] - stops[i][1]);
           }
-          alphas[py * W + px] = mult * alpha * 255;
+          const a = mult * alpha;  // 0-1 alpha
+          const idx = py * W + px;
+          rChan[idx] = bgR + (R - bgR) * a;
+          gChan[idx] = bgG + (G - bgG) * a;
+          bChan[idx] = bgB + (B - bgB) * a;
         }
       }
 
-      // Pass 2: hybrid white-noise + Floyd-Steinberg dithering.
-      //
-      // Plain Floyd-Steinberg fails on SMOOTH SLOW gradients (alpha changes
-      // ~0.075 per pixel here): error accumulates over many pixels before
-      // crossing rounding threshold, producing visible 3-4-pixel "micro-steps"
-      // (i.e., banding) instead of pixel-level random mixing.
-      //
-      // Fix: add ±0.5 uniform random noise BEFORE rounding. Each pixel's
-      // quantization decision becomes probabilistic — pixels with float
-      // values near integer boundaries randomly round up or down. Adjacent
-      // pixels show MIXED alpha values regardless of slope, fully eliminating
-      // banding. FS error diffusion still preserves local average so the
-      // overall gradient mass is correct.
-      for (let py = 0; py < H; py++) {
-        for (let px = 0; px < W; px++) {
-          const idx = py * W + px;
-          const oldA = alphas[idx];
-          const noise = Math.random() - 0.5;
-          let newA = oldA + noise + 0.5;
-          if (newA < 0) newA = 0;
-          else if (newA > 255) newA = 255;
-          newA = newA | 0;
-          alphas[idx] = newA;
-          const err = oldA - newA;
-          if (px + 1 < W) alphas[idx + 1] += err * (7 / 16);
-          if (py + 1 < H) {
-            if (px > 0)     alphas[idx + W - 1] += err * (3 / 16);
-                            alphas[idx + W]     += err * (5 / 16);
-            if (px + 1 < W) alphas[idx + W + 1] += err * (1 / 16);
+      // Pass 2: Floyd-Steinberg + white noise dither on EACH RGB channel.
+      // Per-pixel ±0.5 noise breaks deterministic FS micro-stepping. FS error
+      // diffusion preserves local average. Result: 8-bit output with
+      // float-precision local averages, banding mathematically impossible.
+      const fsDither = (chan) => {
+        for (let py = 0; py < H; py++) {
+          for (let px = 0; px < W; px++) {
+            const idx = py * W + px;
+            const oldV = chan[idx];
+            const noise = Math.random() - 0.5;
+            let newV = oldV + noise + 0.5;
+            if (newV < 0) newV = 0;
+            else if (newV > 255) newV = 255;
+            newV = newV | 0;
+            chan[idx] = newV;
+            const err = oldV - newV;
+            if (px + 1 < W) chan[idx + 1] += err * (7 / 16);
+            if (py + 1 < H) {
+              if (px > 0)     chan[idx + W - 1] += err * (3 / 16);
+                              chan[idx + W]     += err * (5 / 16);
+              if (px + 1 < W) chan[idx + W + 1] += err * (1 / 16);
+            }
           }
         }
-      }
+      };
+      fsDither(rChan);
+      fsDither(gChan);
+      fsDither(bChan);
 
-      // Pass 3: write to ImageData (constant RGB, dithered alpha)
+      // Pass 3: write opaque pixels to ImageData (alpha=255, no browser compositing)
       const imageData = ctx.createImageData(W, H);
       const data = imageData.data;
       for (let i = 0; i < W * H; i++) {
         const idx = i * 4;
-        data[idx]     = R;
-        data[idx + 1] = G;
-        data[idx + 2] = B;
-        data[idx + 3] = alphas[i];
+        data[idx]     = rChan[i];
+        data[idx + 1] = gChan[i];
+        data[idx + 2] = bChan[i];
+        data[idx + 3] = 255;
       }
       ctx.putImageData(imageData, 0, 0);
     };
