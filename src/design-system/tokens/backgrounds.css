@@ -192,11 +192,11 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;        /* #3c4650 */
 
-  /* v11: y 65%,h +10 到 52%,alpha 大降减少黑白对比 */
-  --create-spotlight-y:            65%;
+  /* v12: y 60%,alpha 大降到 0.25 (中心不应过亮,只要微弱环境光感) */
+  --create-spotlight-y:            60%;
   --create-spotlight-w:            80%;
   --create-spotlight-h:            52%;
-  --create-spotlight-alpha:        0.65;
+  --create-spotlight-alpha:        0.25;
   --create-spotlight-color:        255, 255, 255;
 
   /* Trapezoid stage cone (top-narrow / bottom-wide) */
@@ -222,11 +222,12 @@
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           1, 53, 60;         /* #01353c */
 
-  /* v11: y 65%,h +10 到 52%,alpha 大降减少黑白对比 */
-  --create-spotlight-y:            65%;
+  /* v12: y 60%,alpha 大降到 0.20 — Leon 截图: dark mode 只要极微弱环境光,
+     中心不可过亮 */
+  --create-spotlight-y:            60%;
   --create-spotlight-w:            80%;
   --create-spotlight-h:            52%;
-  --create-spotlight-alpha:        0.55;
+  --create-spotlight-alpha:        0.20;
   --create-spotlight-color:        223, 245, 255;     /* #dff5ff */
 
   --create-top-light-y:            0%;
@@ -313,7 +314,8 @@
     rgba(var(--create-top-light-color), 0.25) 30%,
     rgba(var(--create-top-light-color), 0.12) 60%,
     transparent 90%);
-  clip-path: polygon(46% -3%, 54% -3%, 75% 60%, 25% 60%);
+  /* v12: bottom-w 加到 60% (从 50%): 25-75 → 20-80 */
+  clip-path: polygon(46% -3%, 54% -3%, 80% 60%, 20% 60%);
 }
 /* Dark: 同梯形 + 父 blur,alpha bumped 1.3x 让 cool-blue over 深灰可见 */
 .dark [data-channel="create"] .create-cone::before {
