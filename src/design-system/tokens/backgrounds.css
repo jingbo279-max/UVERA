@@ -203,11 +203,9 @@
   --create-grain-opacity:          0;     /* Hidden — .bg-dither is the only dither layer per patch HANDOFF */
 }
 .dark [data-channel="create"] {
-  /* v2: 用 Light 同套 vars,只保留 --create-bg 暗色 + grain hidden。
-     避免 Dark 专属 vars (cool blue cone / lower alpha spotlight) 在
-     暗色 bg 上产生可识别的 cone 梯形边等视觉问题。Patch 推荐的 Dark
-     spec 在这个项目结构里看着不对,改成 Light 同款几何 + 同款 cone
-     在暗色 bg 上产生强光池效果 */
+  /* v3: Light 同套几何 + alpha,但 spotlight/cone 颜色换成 backup 调过的
+     深 teal #033236 (3, 50, 54) — 之前 alpha 0.6 时调出来的颜色,在
+     alpha 1.0 下中心直接显示该 teal 色 */
   --create-bg:                     #131516;
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;
@@ -215,14 +213,14 @@
   --create-spotlight-w:            102%;
   --create-spotlight-h:            41%;
   --create-spotlight-alpha:        1.00;
-  --create-spotlight-color:        255, 255, 255;
+  --create-spotlight-color:        3, 50, 54;          /* #033236 deep teal (previously tuned) */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
   --create-top-light-alpha:        0.50;
   --create-top-light-blur:         3.5;
-  --create-top-light-color:        255, 255, 255;
+  --create-top-light-color:        3, 50, 54;          /* #033236 same as spotlight */
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.39;
