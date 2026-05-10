@@ -212,7 +212,7 @@
   --create-spotlight-y:            51%;
   --create-spotlight-w:            102%;
   --create-spotlight-h:            41%;
-  --create-spotlight-alpha:        0.50;               /* 1.0 → 0.5: halves color span across gradient,banding ↓50% */
+  --create-spotlight-alpha:        0.80;               /* 提回 0.8,SVG filter dither + .bg-dither overlay 联合消 banding */
   --create-spotlight-color:        20, 42, 48;         /* #142a30 desaturated teal (lower purity to reduce banding) */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
@@ -246,6 +246,19 @@
   background-repeat: repeat;
 }
 .dark [data-channel="create"] > .bg-dither { opacity: 0.05; }
+
+/* Definitive banding fix: SVG filter dither (alpha ±10% per-pixel jitter via
+   feColorMatrix + feComposite arithmetic add) on .bg-mesh + .bg-vignette.
+   Combined with .bg-dither overlay above,两路并攻 8-bit 量化色阶环。
+   translateZ(0) 强制 GPU compositor path 触发额外 dither (macOS Chrome 不
+   默认 dither CSS gradient,GPU path 才走 dither)。Backup-validated (commit
+   267fcea 实测有效) */
+.dark [data-channel="create"] > .bg-mesh,
+.dark [data-channel="create"] > .bg-vignette {
+  filter: url(#dither-alpha);
+  transform: translateZ(0);
+  will-change: transform;
+}
 
 /* mesh — corner vignettes + fog gradient + center spotlight only.
    top-light cone & fog noise live in JSX (see ChannelBg.create.patch.jsx). */
