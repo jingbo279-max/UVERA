@@ -51,43 +51,73 @@ export default function SelfProfilePage({
   const [uploadingPicture, setUploadingPicture] = useState(false);
   const [followListMode, setFollowListMode] = useState(null); // null | 'following' | 'followers'
 
-  /* Load user info and stats */
+  /* Load user info, works, and live follower count.
+   *
+   * 2026-05-11 fix — `following` and `followers` were previously read from
+   * user_metadata, but those fields aren't auto-maintained when rows are
+   * inserted into / deleted from the `follows` table. They'd drift from
+   * reality after the first follow/unfollow. UserProfilePage already used
+   * the right pattern (COUNT(*) on follows directly); SelfProfilePage now
+   * matches:
+   *   - followers ← COUNT(*) FROM follows WHERE following_id = me (server)
+   *   - following ← followingUsers.size (already-loaded prop, always fresh)
+   *
+   * The Promise.all keeps mount cost flat — single round-trip instead of
+   * sequential queries. */
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       const u = data?.user;
-      if (u) {
-        setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
-        setEmail(u.email || '');
-        // Supabase-side property is `avatar_url` (auto-filled by OAuth providers);
-        // product-side calls it "profile picture". Prefer our own key, fall back to
-        // the Supabase default so OAuth users see their existing picture immediately.
-        setProfilePictureUrl(u.user_metadata?.[PROFILE_PICTURE_KEY] || u.user_metadata?.avatar_url || '');
+      if (!u) return;
 
-        const following = u.user_metadata?.following || 0;
-        const followers = u.user_metadata?.followers || 0;
+      setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
+      setEmail(u.email || '');
+      // Supabase-side property is `avatar_url` (auto-filled by OAuth providers);
+      // product-side calls it "profile picture". Prefer our own key, fall back to
+      // the Supabase default so OAuth users see their existing picture immediately.
+      setProfilePictureUrl(u.user_metadata?.[PROFILE_PICTURE_KEY] || u.user_metadata?.avatar_url || '');
 
-        let fetchedWorks = [];
-        try {
-          const { data: worksData } = await supabase
+      let fetchedWorks = [];
+      let followersCount = 0;
+      try {
+        const [worksRes, followersRes] = await Promise.all([
+          supabase
             .from('recommended_content')
             .select('*')
             .eq('artist', u.id)
-            .order('createdAt', { ascending: false });
-
-          if (worksData) {
-            fetchedWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
-            const fetchedRecasts = worksData.filter(w => (w.tags || []).includes('#Recast'));
-            setUserRecasts(fetchedRecasts);
-          }
-        } catch (err) {
-          console.error('Failed to fetch user works:', err);
+            .order('createdAt', { ascending: false }),
+          supabase
+            .from('follows')
+            .select('*', { count: 'exact', head: true })
+            .eq('following_id', u.id),
+        ]);
+        if (worksRes.data) {
+          fetchedWorks = worksRes.data.filter(w => !(w.tags || []).includes('#Recast'));
+          const fetchedRecasts = worksRes.data.filter(w => (w.tags || []).includes('#Recast'));
+          setUserRecasts(fetchedRecasts);
         }
-
-        setUserWorks(fetchedWorks);
-        setStats({ works: fetchedWorks.length, followers, following });
+        followersCount = followersRes.count || 0;
+      } catch (err) {
+        console.error('Failed to fetch user profile data:', err);
+        // Fall back to metadata so the page renders SOMETHING rather than zeros
+        followersCount = u.user_metadata?.followers || 0;
       }
+
+      setUserWorks(fetchedWorks);
+      setStats({
+        works: fetchedWorks.length,
+        followers: followersCount,
+        following: followingUsers?.size || 0,
+      });
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* Keep "Following" count in sync with the live followingUsers Set —
+   * when user unfollows from the modal (or follows back from Followers
+   * modal), this set updates in the parent and we re-render. */
+  useEffect(() => {
+    setStats(prev => ({ ...prev, following: followingUsers?.size ?? prev.following }));
+  }, [followingUsers]);
 
   const likedMediaItems = React.useMemo(() => {
     if (!allItems) return [];
