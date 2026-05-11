@@ -471,15 +471,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   }, []);
 
-  // Auto-run continuation workflow
+  // Auto-run script generation for Continuation / Recast flows.
+  //
+  // Continuation (sequel): inherits parent's character + style, so we
+  // SKIP from step 0 directly to step 3 (script) and fire generation.
+  //
+  // Recast (re-cast actor): user MUST pick their own character + style
+  // before script generation (whole point of recast is "swap the actor").
+  // We DO NOT skip step 0 — user traverses the picker UI normally, and
+  // only when they reach step 3 via Next-button navigation does the
+  // script auto-generate. This was a real bug pre-2026-05-11 where
+  // Recast users couldn't change the character at all.
   useEffect(() => {
-    if ((isContinuation || isRecast) && transcript && !generatedScript && !isGeneratingScript && (step === 0 || step === 3)) {
-      if (scriptGenAttemptedRef.current) return;
-      scriptGenAttemptedRef.current = true;
-
-      console.log("[Continuation/Recast] Auto-generating script...");
-      setStep(3); // Prevents infinite loop by moving out of step 0
-      handleGenerateScript(true);
+    if (
+      (isContinuation || isRecast) &&
+      transcript &&
+      !generatedScript &&
+      !isGeneratingScript &&
+      !scriptGenAttemptedRef.current
+    ) {
+      const shouldAutoSkipToScript = isContinuation && step === 0;
+      const atScriptStep            = step === 3;
+      if (shouldAutoSkipToScript || atScriptStep) {
+        scriptGenAttemptedRef.current = true;
+        console.log(`[${isContinuation ? 'Continuation' : 'Recast'}] Auto-generating script at step ${step}…`);
+        if (shouldAutoSkipToScript) setStep(3);
+        handleGenerateScript(true);
+      }
     }
   }, [isContinuation, isRecast, transcript, generatedScript, isGeneratingScript, step]);
 
