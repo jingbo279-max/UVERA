@@ -2,6 +2,24 @@
   "$comment": "Curated release notes shown to users via VersionUpdater toast and Settings → What's New. Newest entry first. The first entry is mirrored into version.json at build time so the in-app prompt knows what changed when nudging users to refresh.",
   "releases": [
     {
+      "version": "1.1.2",
+      "date": "2026-05-12",
+      "title": "Engagement counts, privacy controls, and admin upgrades",
+      "highlights": [
+        "Like and Save counts now actually update — your engagements register on every work and show real numbers on the card and detail view",
+        "New Save button in the video detail player — save works to revisit later, alongside Like",
+        "Privacy toggle on your own works — flip any of your published works between Public (visible everywhere) and Private (hidden from Discover) right from the card hover or detail view",
+        "Recast button no longer skips the script step — pick a new character and style, then review and edit the AI-generated story before rendering",
+        "Recast button is now gated on the original creator's 'Allow Recast' setting — respect creators who opted out",
+        "Wallet page shows a complete activity history — every video, image, or script generation with its token cost, filterable by status and paginated",
+        "Help Center now has real content — admins curate articles in the dashboard, with full markdown support (headings, lists, links, code blocks, tables)",
+        "Stripe pricing adjusted: video generation costs 4 / 6 / 12 tokens per second at 480p / 720p / 1080p (was 2 / 3 / 7)",
+        "Admin: click any order in Payments & Orders to see the full Stripe payment detail — card brand, last 4 digits, refund history, receipt URL, raw payment intent state",
+        "Admin: refund / void / restore actions also available inline in the new order detail drawer",
+        "Admin: Help Articles tab for curating the user Help Center — add / edit / publish / hide articles per category"
+      ]
+    },
+    {
       "version": "1.1.1",
       "date": "2026-05-11",
       "title": "Lite top-up, profile upgrades, and reliability fixes",
