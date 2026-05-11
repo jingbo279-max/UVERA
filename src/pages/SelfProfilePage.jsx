@@ -18,6 +18,8 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 /*  Desktop + Mobile 共用此组件（按 isSmallScreen 切 mobile-  */
 /*  only 行为，如 px-4 / safe-area padding）。                 */
 /* ─────────────────────────────────────────────────────────── */
+import FollowListModal from '../components/FollowListModal';
+
 export default function SelfProfilePage({
   isSmallScreen,
   setActiveSection,
@@ -35,16 +37,19 @@ export default function SelfProfilePage({
   audioRefs,
   hoveredCard,
   setHoveredCard,
-  visibleCards
+  visibleCards,
+  followingUsers,
+  toggleFollow,
 }) {
   const [username, setUsername] = useState('Creator');
   const [email, setEmail]       = useState('');
-  const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked'
+  const [profileTab, setProfileTab] = useState('works'); // 'works' | 'recasts' | 'liked' | 'saved'
   const [stats, setStats] = useState({ works: 0, followers: 0, following: 0 });
   const [userWorks, setUserWorks] = useState([]);
   const [userRecasts, setUserRecasts] = useState([]);
   const [profilePictureUrl, setProfilePictureUrl] = useState('');
   const [uploadingPicture, setUploadingPicture] = useState(false);
+  const [followListMode, setFollowListMode] = useState(null); // null | 'following' | 'followers'
 
   /* Load user info and stats */
   useEffect(() => {
@@ -89,7 +94,17 @@ export default function SelfProfilePage({
     return allItems.filter(item => likedItems?.has(item.id));
   }, [allItems, likedItems]);
 
-  const activeItems = profileTab === 'works' ? userWorks : profileTab === 'liked' ? likedMediaItems : userRecasts;
+  const savedMediaItems = React.useMemo(() => {
+    if (!allItems) return [];
+    return allItems.filter(item => savedItems?.has(item.id));
+  }, [allItems, savedItems]);
+
+  const activeItems =
+    profileTab === 'works'   ? userWorks :
+    profileTab === 'recasts' ? userRecasts :
+    profileTab === 'liked'   ? likedMediaItems :
+    profileTab === 'saved'   ? savedMediaItems :
+                                userWorks;
 
   const handleLogout = async () => {
     try {
@@ -185,22 +200,36 @@ export default function SelfProfilePage({
           {email && <p className="text-sm text-label-secondary mt-0.5">{email}</p>}
         </div>
 
-        {/* Stats Row — order: Works · Followers · Following (2026-05-08) */}
+        {/* Stats Row — order: Works · Followers · Following (2026-05-08).
+            2026-05-11: Followers/Following are now clickable → opens
+            FollowListModal so the user can see WHO they follow / who follows
+            them, with per-row Unfollow / Follow-back actions. Works stays
+            non-clickable (the works themselves are already in the Works tab). */}
         <div className="flex items-center gap-6 mt-5 text-center">
           <div className="flex flex-col">
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.works)}</span>
             <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Works</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
-          <div className="flex flex-col">
+          <button
+            type="button"
+            onClick={() => setFollowListMode('followers')}
+            className="flex flex-col cursor-pointer hover:opacity-80 transition-opacity"
+            aria-label="View followers"
+          >
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.followers)}</span>
             <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Followers</span>
-          </div>
+          </button>
           <div className="w-px h-8 bg-background-tertiary" />
-          <div className="flex flex-col">
+          <button
+            type="button"
+            onClick={() => setFollowListMode('following')}
+            className="flex flex-col cursor-pointer hover:opacity-80 transition-opacity"
+            aria-label="View following"
+          >
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.following)}</span>
             <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
-          </div>
+          </button>
         </div>
 
         {/* 2026-05-08 Leon — Edit Profile button 移除：与右上角 GearSix
@@ -219,12 +248,31 @@ export default function SelfProfilePage({
             { value: 'works',   label: 'Works' },
             { value: 'recasts', label: 'Recasts' },
             { value: 'liked',   label: 'Liked' },
+            { value: 'saved',   label: 'Saved' },
           ]}
           value={profileTab}
           onChange={setProfileTab}
-          className="pointer-events-auto w-full max-w-[360px] mx-4"
+          className="pointer-events-auto w-full max-w-[420px] mx-4"
         />
       </div>
+
+      {/* ── Following / Followers list modal ──
+          Opens when user clicks the Following or Followers stats. Lists
+          users with avatars/usernames + per-row Unfollow / Follow-back
+          action. Click on row body → navigate to UserProfilePage. */}
+      {followListMode && (
+        <FollowListModal
+          mode={followListMode}
+          onClose={() => setFollowListMode(null)}
+          onUserClick={(userId) => {
+            setFollowListMode(null);
+            // /u/:userId is the public read-only profile route — see index.jsx.
+            window.location.href = `/u/${userId}`;
+          }}
+          followingUsers={followingUsers}
+          toggleFollow={toggleFollow}
+        />
+      )}
 
       {/* ── Content Grid ── */}
       {/* 2026-05-08 Leon — 去掉 bg-background：内容区直接浮在页面渐变上，
@@ -233,10 +281,18 @@ export default function SelfProfilePage({
         {activeItems.length === 0 ? (
           <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
             <p className="text-label text-base font-medium mb-1">
-              {profileTab === 'works' ? 'No works yet' : profileTab === 'liked' ? 'No liked works' : 'No recasts'}
+              {profileTab === 'works'   ? 'No works yet'
+                : profileTab === 'recasts' ? 'No recasts'
+                : profileTab === 'liked'   ? 'No liked works'
+                : profileTab === 'saved'   ? 'No saved works'
+                : 'Nothing here'}
             </p>
             <p className="text-label-secondary text-sm">
-              {profileTab === 'works' ? 'Capture some magic to see it here.' : profileTab === 'liked' ? 'Tap the heart on works to save them.' : 'Be the star of the story.'}
+              {profileTab === 'works'   ? 'Capture some magic to see it here.'
+                : profileTab === 'recasts' ? 'Be the star of the story.'
+                : profileTab === 'liked'   ? 'Tap the heart on works to save them here.'
+                : profileTab === 'saved'   ? 'Bookmark works to revisit them later.'
+                : ''}
             </p>
           </div>
         ) : (

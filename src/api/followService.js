@@ -58,3 +58,84 @@ export const toggleFollowStatus = async (targetUserId, isCurrentlyFollowing) => 
     throw err;
   }
 };
+
+/**
+ * Fetch the list of users the current user follows, enriched with
+ * profile info (username, avatar) for display.
+ *
+ * Implementation: two PostgREST queries — `follows` rows for the
+ * follower_id, then `profiles` for those IDs. PostgREST can't
+ * auto-embed across two FKs to auth.users.id, so we join client-side.
+ *
+ * Returns an array sorted by follow-time (newest first) of:
+ *   { id, username, avatar_url, followed_at }
+ */
+export const fetchFollowingList = async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return [];
+    const userId = session.user.id;
+
+    const { data: follows, error: fErr } = await supabase
+      .from('follows')
+      .select('following_id, created_at')
+      .eq('follower_id', userId)
+      .order('created_at', { ascending: false });
+    if (fErr) throw fErr;
+    if (!follows || follows.length === 0) return [];
+
+    const ids = follows.map(f => f.following_id);
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url')
+      .in('id', ids);
+    const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+
+    return follows.map(f => ({
+      id: f.following_id,
+      username:    profileMap.get(f.following_id)?.username   || null,
+      avatar_url:  profileMap.get(f.following_id)?.avatar_url || null,
+      followed_at: f.created_at,
+    }));
+  } catch (err) {
+    console.error('Failed to fetch following list:', err);
+    return [];
+  }
+};
+
+/**
+ * Fetch the list of users who follow the current user. Symmetric to
+ * fetchFollowingList but pivots on following_id instead.
+ */
+export const fetchFollowerList = async () => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return [];
+    const userId = session.user.id;
+
+    const { data: follows, error: fErr } = await supabase
+      .from('follows')
+      .select('follower_id, created_at')
+      .eq('following_id', userId)
+      .order('created_at', { ascending: false });
+    if (fErr) throw fErr;
+    if (!follows || follows.length === 0) return [];
+
+    const ids = follows.map(f => f.follower_id);
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url')
+      .in('id', ids);
+    const profileMap = new Map((profiles || []).map(p => [p.id, p]));
+
+    return follows.map(f => ({
+      id: f.follower_id,
+      username:    profileMap.get(f.follower_id)?.username   || null,
+      avatar_url:  profileMap.get(f.follower_id)?.avatar_url || null,
+      followed_at: f.created_at,
+    }));
+  } catch (err) {
+    console.error('Failed to fetch follower list:', err);
+    return [];
+  }
+};

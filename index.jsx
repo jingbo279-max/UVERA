@@ -1051,6 +1051,8 @@ function IndexPage() {
                 hoveredCard={hoveredCard}
                 setHoveredCard={setHoveredCard}
                 visibleCards={visibleCards}
+                followingUsers={followingUsers}
+                toggleFollow={toggleFollow}
               />
             </div>
 
