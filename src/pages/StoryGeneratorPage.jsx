@@ -4,6 +4,13 @@ import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
+import {
+  getTierLimits,
+  canCreateActor,
+  canCreateCharacter,
+  getNextTier,
+  TIER_DISPLAY,
+} from '../data/plans';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
@@ -954,6 +961,46 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleGenerateScript = async (isAuto = false) => {
     if (!isAuto && !selectedStyle) return;
+
+    /* 2026-05-12 Leon — Character limit enforce (β config).
+       新 gen 才检查 (isAuto = recast/continuation 复用已有 Character,跳过)。
+       Count Characters derived from selectedCharacterId 的 root Actor。 */
+    if (!isAuto) {
+      const selectedChar = characters.find(c => c.id === selectedCharacterId);
+      if (selectedChar) {
+        const feats = (() => {
+          try {
+            return typeof selectedChar.identity_features === 'string'
+              ? JSON.parse(selectedChar.identity_features)
+              : (selectedChar.identity_features || {});
+          } catch { return {}; }
+        })();
+        // Root Actor id: if selected is Actor → itself; if Character → its source
+        const sourceActorId = feats.createdVia === 'generated_concept'
+          ? feats.source_character_id || selectedCharacterId
+          : selectedCharacterId;
+        const charactersUnderActor = characters.filter(c => {
+          try {
+            const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
+            return f.createdVia === 'generated_concept' && f.source_character_id === sourceActorId;
+          } catch { return false; }
+        }).length;
+        if (!canCreateCharacter(userTier, charactersUnderActor)) {
+          const limit    = getTierLimits(userTier).charactersPerActor;
+          const tierLabel = TIER_DISPLAY[userTier]?.label || userTier;
+          const nextTier  = getNextTier(userTier);
+          const nextLabel = nextTier ? TIER_DISPLAY[nextTier]?.label : null;
+          window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'character_per_actor', currentTier: userTier, nextTier } }));
+          alert(
+            nextLabel
+              ? `This Actor has ${charactersUnderActor}/${limit} Characters (your ${tierLabel} plan limit). Upgrade to ${nextLabel} to generate more styles for this Actor.`
+              : `This Actor has ${charactersUnderActor}/${limit} Characters — ${tierLabel} is the highest tier.`
+          );
+          return;
+        }
+      }
+    }
+
     if (!isAuto) setStep(3);
     setIsGeneratingScript(true);
     
@@ -3626,23 +3673,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   ))}
                   
                   {(() => {
+                    /* 2026-05-12 Leon — refactored to use plans.js β config
+                       (FREE:1 / STARTER:2 / CREATOR:3 / STUDIO:4 Actors).
+                       baseCharacters 是 Actor (createdVia='upload'),不是 Character。
+                       变量名保留为 baseCharacters 待后续 rename pass。 */
                     const baseCharacters = characters.filter(char => {
                       try {
                         const features = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
                         return features.createdVia !== 'generated_concept';
                       } catch(e) { return true; }
                     });
-                    const maxCharacters = (userTier === 'studio' || userTier === 'creator') ? 9 : (userTier === 'starter' ? 3 : 1);
-                    const canAddMore = baseCharacters.length < maxCharacters;
-                    
+                    const actorLimit = getTierLimits(userTier).actors;
+                    const canAddMore = canCreateActor(userTier, baseCharacters.length);
+                    const nextTier   = getNextTier(userTier);
+
                     return (
                       <button
                         onClick={() => {
                           if (canAddMore) {
                             setIsAddingCharacter(true);
                           } else {
-                            window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'character_slots' } }));
-                            alert(`Plan limit reached: your ${userTier.toUpperCase()} plan allows up to ${maxCharacters} characters. Upgrade to add more.`);
+                            window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'actor_slots', currentTier: userTier, nextTier } }));
+                            const tierLabel = TIER_DISPLAY[userTier]?.label || userTier;
+                            const nextLabel = nextTier ? TIER_DISPLAY[nextTier]?.label : null;
+                            alert(
+                              nextLabel
+                                ? `Your ${tierLabel} plan includes ${actorLimit} Actor${actorLimit > 1 ? 's' : ''}. Upgrade to ${nextLabel} to add more.`
+                                : `Your ${tierLabel} plan includes ${actorLimit} Actors — this is the highest tier.`
+                            );
                           }
                         }}
                         className={`flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed transition-colors ${
@@ -3650,13 +3708,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             ? 'border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer'
                             : 'border-background-tertiary/50 bg-background-secondary/30 text-label-quaternary cursor-not-allowed opacity-60'
                         }`}
-                        title={!canAddMore ? 'You have reached your plan limit' : 'Create new character'}
+                        title={!canAddMore ? `You've reached your ${TIER_DISPLAY[userTier]?.label || userTier} plan limit (${actorLimit} Actors)` : 'Create new Actor (real-person photo)'}
                       >
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-1 ${canAddMore ? 'bg-background-tertiary' : 'bg-background-tertiary/30'}`}>
                           <span className="text-xl leading-none font-medium">+</span>
                         </div>
-                        <span className="text-sm font-medium">New character</span>
-                        <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{maxCharacters})</span>
+                        <span className="text-sm font-medium">New Actor</span>
+                        <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{actorLimit})</span>
                       </button>
                     );
                   })()}
