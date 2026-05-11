@@ -325,9 +325,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [freeDuration, setFreeDuration] = useState(5);
 
-  // Dynamic pricing: credits per second by resolution
-  const RESOLUTION_CREDITS_PER_SEC = { '480p': 2, '720p': 3, '1080p': 7 };
-  const computeFreeModeCredits = (dur, res) => (RESOLUTION_CREDITS_PER_SEC[res] || 3) * dur;
+  // Dynamic pricing: credits per second by resolution.
+  // MUST stay in sync with CREDITS_PER_SEC in public/_worker.js — backend
+  // is the source of truth, frontend value here only drives the preview
+  // "cost ~ X credits" UI before submit.
+  // 2026-05-11 — adjusted +60% per Leon. Old: 2/3/7 → new: 4/6/12 (2:3:6 ratio).
+  const RESOLUTION_CREDITS_PER_SEC = { '480p': 4, '720p': 6, '1080p': 12 };
+  const computeFreeModeCredits = (dur, res) => (RESOLUTION_CREDITS_PER_SEC[res] || 6) * dur;
   const freeModeCost = computeFreeModeCredits(freeDuration, videoResolution);
   const [videoRatio, setVideoRatio] = useState('16:9');
   const [showAssetPicker, setShowAssetPicker] = useState(false);
