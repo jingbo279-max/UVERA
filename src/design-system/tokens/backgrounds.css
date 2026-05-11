@@ -215,7 +215,7 @@
   --create-spotlight-alpha:        0.80;
   --create-spotlight-color:        20, 42, 48;         /* #142a30 desaturated teal (lower purity to reduce banding) */
   --create-top-light-y:            0%;
-  --create-top-light-h:            41%;
+  --create-top-light-h:            91%;                /* 41 + 50 = 91% */
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
   --create-top-light-alpha:        1.00;               /* 0.50 → 1.00: bg lifted to #131a1c,cone alpha 需更高才可见 */
