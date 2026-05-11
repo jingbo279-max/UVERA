@@ -2529,7 +2529,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
  *   - Receipt link (Stripe-hosted)
  *   - Raw JSON expandable for power users
  */
-const OrderDetailDrawer = ({ orderNo, onClose }) => {
+const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) => {
   const [data, setData] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -2761,6 +2761,39 @@ const OrderDetailDrawer = ({ orderNo, onClose }) => {
                 )}
               </Section>
             )}
+
+            {/* Inline actions — refund / void / restore.
+                Lets admin act on the order without closing the drawer.
+                Same gating as the row-level buttons:
+                  - Refund: only stripe + paid + not-already-refunded + not-voided
+                  - Void: not-already-refunded
+                  - Restore: only when currently voided                            */}
+            <div className="grid grid-cols-2 gap-2">
+              {isStripe && order && Number(order.status) === 1 && !order.refunded_at && !order.voided_at && onRefund && (
+                <button
+                  onClick={() => { onRefund(order); onClose(); }}
+                  className="px-3 py-2 text-xs font-medium bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-lg transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Receipt size={12} weight="bold" /> Refund payment
+                </button>
+              )}
+              {!order?.refunded_at && !order?.voided_at && onVoid && (
+                <button
+                  onClick={() => { onVoid(order); onClose(); }}
+                  className="px-3 py-2 text-xs font-medium bg-zinc-600/20 hover:bg-zinc-600/40 text-zinc-200 border border-zinc-600/40 rounded-lg transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Prohibit size={12} weight="bold" /> Void order
+                </button>
+              )}
+              {order?.voided_at && onRestore && (
+                <button
+                  onClick={() => { onRestore(order); onClose(); }}
+                  className="px-3 py-2 text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-600/40 rounded-lg transition-colors flex items-center justify-center gap-1.5 col-span-2"
+                >
+                  <ArrowCounterClockwise size={12} weight="bold" /> Restore voided order
+                </button>
+              )}
+            </div>
 
             {/* Stripe Dashboard link */}
             {isStripe && (
@@ -3209,11 +3242,16 @@ const OrdersView = ({ onTotalsChange }) => {
           Opens when admin clicks the order's first column (source badge +
           orderNo). Fetches deep Stripe data via /api/admin/orders/details
           so we can show payment method, refund history, receipt URL, full
-          status, and raw JSON for debugging — all without leaving admin. */}
+          status, and raw JSON for debugging — all without leaving admin.
+          Inline action buttons (Refund / Void / Restore) trigger the same
+          handlers used by the row-level buttons so the flow is unified. */}
       {detailOrderNo && (
         <OrderDetailDrawer
           orderNo={detailOrderNo}
           onClose={() => setDetailOrderNo(null)}
+          onRefund={(order) => setRefundOrder(order)}
+          onVoid={(order) => handleVoid(order)}
+          onRestore={(order) => handleVoid(order)}
         />
       )}
     </div>

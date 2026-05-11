@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
+import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, Lock, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
 import ReportContentModal from './ReportContentModal';
 import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 import { Stream } from '@cloudflare/stream-react';
@@ -612,6 +612,8 @@ export default function MasonryGrid({
   hideSearch = false,  /* hide search pill from chips row (mobile: search lives in Header) */
   showUpgradePromo = false, /* render UpgradePromoCard after chips (mobile explore only) */
   onUpgrade,           /* () => void — click handler for UpgradePromoCard (navigate to subscription) */
+  ownerUserId,         /* string | null — when set, cards owned by this user show a privacy toggle */
+  onTogglePublished,   /* (item, makePublished) => Promise<void> — privacy toggle handler */
 }) {
   const navigate = useNavigate();
 
@@ -923,7 +925,36 @@ export default function MasonryGrid({
                       </span>
                     )}
                   </button>
-
+                  {/* Privacy toggle — only shown to the work's owner.
+                      Click flips recommended_content.published. Parent
+                      handles optimistic UI update + service call. */}
+                  {ownerUserId && item.artist === ownerUserId && onTogglePublished && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePublished(item, !(item.published !== false));
+                      }}
+                      className="flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer group/priv"
+                      style={{ width: 36, padding: '2px 4px' }}
+                      title={item.published !== false ? 'Public — click to make private' : 'Private — click to make public'}
+                    >
+                      {item.published !== false ? (
+                        <Globe
+                          size={18}
+                          weight="fill"
+                          className="transition-transform flex-shrink-0 text-emerald-400 group-hover/priv:scale-110"
+                          style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.55))' }}
+                        />
+                      ) : (
+                        <Lock
+                          size={18}
+                          weight="fill"
+                          className="transition-transform flex-shrink-0 text-zinc-300 group-hover/priv:scale-110"
+                          style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.55))' }}
+                        />
+                      )}
+                    </button>
+                  )}
                   {/* Report (flag) — DMCA + abuse reporting entry point.
                    * Visible only on hover (group-hover) to avoid clutter,
                    * always tappable on touch devices via opacity-100 below.

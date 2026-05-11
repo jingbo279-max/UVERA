@@ -4,6 +4,7 @@ import {
   UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle
 } from '@phosphor-icons/react';
+import ReactMarkdown from 'react-markdown';
 
 import { supabase } from '../api/supabaseClient';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
@@ -679,70 +680,40 @@ const titleizeCategory = (slug) => {
     .join(' ');
 };
 
-/* Basic markdown-ish renderer for help article body:
- * - Split paragraphs on blank lines
- * - **bold** → <strong>
- * - [text](url) → <a>
- * - Lines starting with "- " or "* " → bullet list
- * - Numbered lines "1. ..." → ordered list
- * Anything fancier (tables, headings) renders as plain text — that's
- * acceptable for an MVP knowledge base. Move to markdown-it if needed. */
+/* Help article body renderer — uses react-markdown so we get full
+ * CommonMark coverage (headings, blockquotes, code blocks, tables,
+ * inline code, etc.) for free instead of the brittle handwritten
+ * parser we had pre-2026-05-12. Tailwind classes via the `components`
+ * map keep visual style consistent with the rest of Help Center.
+ *
+ * Security: react-markdown disables raw HTML by default, so admin-
+ * authored content can't inject <script> via the body field.
+ * Links open in a new tab + rel="noopener" to protect window.opener. */
+const HELP_MARKDOWN_COMPONENTS = {
+  p:      ({ node, ...props }) => <p className="text-sm text-label-secondary leading-relaxed" {...props} />,
+  ul:     ({ node, ...props }) => <ul className="space-y-1 list-disc pl-5 text-sm text-label-secondary leading-relaxed" {...props} />,
+  ol:     ({ node, ...props }) => <ol className="space-y-1 list-decimal pl-5 text-sm text-label-secondary leading-relaxed" {...props} />,
+  li:     ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
+  strong: ({ node, ...props }) => <strong className="font-semibold text-label" {...props} />,
+  em:     ({ node, ...props }) => <em className="italic" {...props} />,
+  h1:     ({ node, ...props }) => <h2 className="text-base font-semibold text-label mt-3" {...props} />,
+  h2:     ({ node, ...props }) => <h3 className="text-sm font-semibold text-label mt-3" {...props} />,
+  h3:     ({ node, ...props }) => <h4 className="text-sm font-semibold text-label-secondary mt-3" {...props} />,
+  a:      ({ node, ...props }) => <a className="text-indigo-600 dark:text-indigo-400 hover:underline" target="_blank" rel="noopener noreferrer" {...props} />,
+  code:   ({ node, inline, ...props }) =>
+            inline
+              ? <code className="px-1 py-0.5 rounded bg-background-tertiary text-label font-mono text-[12px]" {...props} />
+              : <code className="block p-3 rounded-lg bg-background-tertiary text-label font-mono text-[12px] overflow-x-auto" {...props} />,
+  blockquote: ({ node, ...props }) => <blockquote className="border-l-2 border-label-quaternary pl-3 text-sm text-label-tertiary italic" {...props} />,
+};
+
 function renderArticleBody(text) {
   if (!text) return null;
-  const blocks = String(text).split(/\n\n+/);
-  const inlineTransform = (s) => {
-    // [link](url)
-    const parts = [];
-    let lastIdx = 0;
-    const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
-    let m;
-    while ((m = linkRe.exec(s)) !== null) {
-      if (m.index > lastIdx) parts.push(s.slice(lastIdx, m.index));
-      parts.push(<a key={`l-${m.index}`} href={m[2]} target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 hover:underline">{m[1]}</a>);
-      lastIdx = m.index + m[0].length;
-    }
-    if (lastIdx < s.length) parts.push(s.slice(lastIdx));
-    // Then **bold** inside each string segment
-    return parts.flatMap((p, i) => {
-      if (typeof p !== 'string') return p;
-      const out = [];
-      let last = 0;
-      const boldRe = /\*\*([^*]+)\*\*/g;
-      let bm;
-      while ((bm = boldRe.exec(p)) !== null) {
-        if (bm.index > last) out.push(p.slice(last, bm.index));
-        out.push(<strong key={`b-${i}-${bm.index}`}>{bm[1]}</strong>);
-        last = bm.index + bm[0].length;
-      }
-      if (last < p.length) out.push(p.slice(last));
-      return out.length ? out : p;
-    });
-  };
-
-  return blocks.map((block, bi) => {
-    const lines = block.split(/\n/);
-    const isUL = lines.every(l => /^\s*[-*]\s+/.test(l));
-    const isOL = lines.every(l => /^\s*\d+\.\s+/.test(l));
-    if (isUL) {
-      return (
-        <ul key={bi} className="space-y-1 list-disc pl-5 text-sm text-label-secondary leading-relaxed">
-          {lines.map((l, i) => <li key={i}>{inlineTransform(l.replace(/^\s*[-*]\s+/, ''))}</li>)}
-        </ul>
-      );
-    }
-    if (isOL) {
-      return (
-        <ol key={bi} className="space-y-1 list-decimal pl-5 text-sm text-label-secondary leading-relaxed">
-          {lines.map((l, i) => <li key={i}>{inlineTransform(l.replace(/^\s*\d+\.\s+/, ''))}</li>)}
-        </ol>
-      );
-    }
-    return (
-      <p key={bi} className="text-sm text-label-secondary leading-relaxed">
-        {inlineTransform(block)}
-      </p>
-    );
-  });
+  return (
+    <ReactMarkdown components={HELP_MARKDOWN_COMPONENTS}>
+      {String(text)}
+    </ReactMarkdown>
+  );
 }
 
 function HelpView() {

@@ -19,6 +19,7 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 /*  only 行为，如 px-4 / safe-area padding）。                 */
 /* ─────────────────────────────────────────────────────────── */
 import FollowListModal from '../components/FollowListModal';
+import { togglePublishedStatus } from '../api/worksService';
 
 export default function SelfProfilePage({
   isSmallScreen,
@@ -43,6 +44,7 @@ export default function SelfProfilePage({
 }) {
   const [username, setUsername] = useState('Creator');
   const [email, setEmail]       = useState('');
+  const [selfId, setSelfId]     = useState(null);
   const [profileTab, setProfileTab] = useState('works'); // 'works' | 'recasts' | 'liked' | 'saved'
   const [stats, setStats] = useState({ works: 0, followers: 0, following: 0 });
   const [userWorks, setUserWorks] = useState([]);
@@ -69,6 +71,7 @@ export default function SelfProfilePage({
       const u = data?.user;
       if (!u) return;
 
+      setSelfId(u.id);
       setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
       setEmail(u.email || '');
       // Supabase-side property is `avatar_url` (auto-filled by OAuth providers);
@@ -350,6 +353,27 @@ export default function SelfProfilePage({
             visibleCards={visibleCards}
             allItems={allItems}
             hideSearch={true}
+            ownerUserId={profileTab === 'works' || profileTab === 'recasts' ? selfId : null}
+            onTogglePublished={async (item, makePublished) => {
+              // Optimistic update: flip the flag locally first so the
+              // Globe/Lock icon swaps instantly. Revert on error.
+              const updater = (list) => list.map(w =>
+                w.id === item.id ? { ...w, published: makePublished } : w
+              );
+              setUserWorks(updater);
+              setUserRecasts(updater);
+              try {
+                await togglePublishedStatus(item.id, makePublished);
+              } catch (e) {
+                // Revert
+                const revert = (list) => list.map(w =>
+                  w.id === item.id ? { ...w, published: !makePublished } : w
+                );
+                setUserWorks(revert);
+                setUserRecasts(revert);
+                alert(`Failed to update visibility: ${e.message}`);
+              }
+            }}
           />
         )}
       </div>
