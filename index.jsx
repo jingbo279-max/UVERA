@@ -895,8 +895,8 @@ function IndexPage() {
                   background: `linear-gradient(to bottom,
                     rgba(var(--create-top-light-color), var(--create-top-light-alpha)) 0%,
                     rgba(var(--create-top-light-color), 0) 100%)`,
-                  WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
-                  maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='3.5'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                  WebkitMaskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='8'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
+                  maskImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><defs><filter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'><feGaussianBlur stdDeviation='8'/></filter></defs><polygon filter='url(%23b)' fill='white' points='${50 - 10.5},${0} ${50 + 10.5},${0} ${50 + 30},${41} ${50 - 30},${41}' /></svg>")`,
                   WebkitMaskSize: '100% 100%', maskSize: '100% 100%',
                   WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',
                 }}
