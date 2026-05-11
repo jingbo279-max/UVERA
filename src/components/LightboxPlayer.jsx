@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import {
   Play, Pause, SkipForward, SkipBack,
-  SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
+  SpeakerHigh, SpeakerSlash, Heart, BookmarkSimple, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
   Monitor, SquaresFour, CircleNotch, TreeStructure, VideoCamera,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -62,6 +62,8 @@ export default function LightboxPlayer({
   isSmallScreen,
   likedItems,
   toggleLike,
+  savedItems,
+  toggleSave,
   onSwitchToGrid, /* () => void — switches to Grid View, navigates to item's channel */
   onMakeYours,    /* () => void — navigates to Create Music page (Single only) */
   onBranchClick,  /* (seriesId, rootId) => void */
@@ -204,6 +206,7 @@ export default function LightboxPlayer({
   }, []);
 
   const isLiked = likedItems.has(item.id);
+  const isSaved = savedItems?.has(item.id) || false;
 
   /* Format seconds → "M:SS" */
   const fmt = (s) =>
@@ -503,6 +506,7 @@ export default function LightboxPlayer({
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleLike(item.id); }}
                   className="h-9 px-3 rounded-full glass-icon-muted flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer"
+                  title={isLiked ? 'Unlike' : 'Like'}
                 >
                   <Heart
                     size={16}
@@ -515,6 +519,28 @@ export default function LightboxPlayer({
                     <span className="text-[12px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.likesCount)}</span>
                   )}
                 </button>
+                {/* Save (bookmark) — parallel to Like. Shows saves_count
+                    aggregate when > 0. Both counts are auto-maintained by
+                    DB triggers on user_likes / user_saves (migration
+                    20260511_likes_saves_count_triggers). */}
+                {toggleSave && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); toggleSave(item.id); }}
+                    className="h-9 px-3 rounded-full glass-icon-muted flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer"
+                    title={isSaved ? 'Remove from saved' : 'Save'}
+                  >
+                    <BookmarkSimple
+                      size={16}
+                      weight={isSaved ? 'fill' : 'regular'}
+                      className={`transition-transform flex-shrink-0 ${
+                        isSaved ? 'text-amber-300 scale-110' : 'text-white'
+                      }`}
+                    />
+                    {item.savesCount > 0 && (
+                      <span className="text-[12px] font-medium text-white/90 tabular-nums">{formatCompactNumber(item.savesCount)}</span>
+                    )}
+                  </button>
+                )}
                 {!isSmallScreen && (
                   <>
                     <button className="w-9 h-9 rounded-full glass-icon-muted flex items-center justify-center transition-all duration-300 cursor-pointer">

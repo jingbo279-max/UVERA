@@ -979,6 +979,8 @@ function IndexPage() {
                 isSmallScreen={isSmallScreen}
                 likedItems={likedItems}
                 toggleLike={toggleLike}
+                savedItems={savedItems}
+                toggleSave={toggleSave}
                 onSwitchToGrid={switchToGridView}
                 onMakeYours={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('create-music'); }}
                 onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
