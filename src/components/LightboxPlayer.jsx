@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import {
   Play, Pause, SkipForward, SkipBack,
   SpeakerHigh, SpeakerSlash, Heart, BookmarkSimple, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
-  Monitor, SquaresFour, CircleNotch, TreeStructure, VideoCamera,
+  Monitor, SquaresFour, CircleNotch, TreeStructure, VideoCamera, Globe, Lock,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -10,6 +10,7 @@ import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { markAsWatched } from '../utils/watchedHistory';
 import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
+import { togglePublishedStatus } from '../api/worksService';
 
 /* Shared style for glass control buttons */
 const ctrlBtn = {
@@ -207,6 +208,44 @@ export default function LightboxPlayer({
 
   const isLiked = likedItems.has(item.id);
   const isSaved = savedItems?.has(item.id) || false;
+
+  /* Privacy toggle (own works only) — owner sees a Public/Private chip
+   * and can flip recommended_content.published. RLS enforces ownership
+   * server-side; we ALSO gate the UI client-side to avoid showing a
+   * button that would just throw 403 to non-owners. currentUserId is
+   * fetched once on mount from the active session. */
+  const [currentUserId, setCurrentUserId] = useState(null);
+  const [publishedState, setPublishedState] = useState(null); // null = unknown, true/false = synced
+  const [privacyToggling, setPrivacyToggling] = useState(false);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setCurrentUserId(session?.user?.id || null);
+    });
+  }, []);
+  useEffect(() => {
+    // item.published comes from normalize layer; default to true if undefined
+    // (legacy data that pre-dates the published column was always visible).
+    setPublishedState(item?.published === false ? false : true);
+  }, [item?.id, item?.published]);
+  const isOwnWork = currentUserId && item?.artist && currentUserId === item.artist;
+  const handleTogglePrivacy = async (e) => {
+    e.stopPropagation();
+    if (privacyToggling) return;
+    const next = !publishedState;
+    // Optimistic update
+    setPublishedState(next);
+    setPrivacyToggling(true);
+    try {
+      const r = await togglePublishedStatus(item.id, next);
+      setPublishedState(r.published);
+    } catch (err) {
+      // Revert + surface error
+      setPublishedState(!next);
+      alert(`Failed to update visibility: ${err.message}`);
+    } finally {
+      setPrivacyToggling(false);
+    }
+  };
 
   /* Format seconds → "M:SS" */
   const fmt = (s) =>
@@ -477,6 +516,33 @@ export default function LightboxPlayer({
                 {/* "Make Yours" CTA removed 2026-04-23 — depended on dead `type==='single'` slug
                  * from retired Sound channel. If future music-making CTA returns, gate on
                  * explicit tag (e.g. #Single) rather than reintroducing legacy slug check. */}
+                {/* Privacy toggle — owner only. Lets the creator flip
+                    recommended_content.published right from the detail view
+                    without leaving the player. Public = visible everywhere;
+                    Private = hidden from Discover/Search but still in
+                    owner's profile/library. */}
+                {isOwnWork && publishedState !== null && (
+                  <button
+                    onClick={handleTogglePrivacy}
+                    disabled={privacyToggling}
+                    className={`h-9 px-3 rounded-full flex items-center justify-center gap-1.5 transition-all duration-300 cursor-pointer border disabled:opacity-50 ${
+                      publishedState
+                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-zinc-500/20 border-zinc-400/40 text-zinc-200 hover:bg-zinc-500/30'
+                    }`}
+                    title={publishedState ? 'Public — click to make private' : 'Private — click to make public'}
+                  >
+                    {publishedState
+                      ? <Globe size={16} weight="fill" />
+                      : <Lock size={16} weight="fill" />}
+                    {!isSmallScreen && (
+                      <span className="text-[12px] font-medium">
+                        {publishedState ? 'Public' : 'Private'}
+                      </span>
+                    )}
+                  </button>
+                )}
+
                 {/* Recast Button — only when creator opted in at publish time
                     (recommended_content.allow_recast=true → normalizes to
                     item.allowRecast). Hides for everyone if disabled, including
