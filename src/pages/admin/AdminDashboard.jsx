@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -3567,6 +3567,342 @@ const EMPTY_FORM = {
   published_at: null,
 };
 
+/**
+ * HelpArticlesView — admin CRUD for the Help Center knowledge base.
+ *
+ * Lists all help_articles (published + unpublished) grouped by category,
+ * sorted by sort_order. Click an article to expand inline editor. New
+ * article via "Add article" button. Markdown supported in `body` — the
+ * user-facing renderer is the same one used by release-notes (basic).
+ *
+ * Backend: /api/admin/help/articles (GET/POST/PATCH/DELETE).
+ * RLS: only service-role can write (which the worker uses); reads are
+ * gated by the public help_articles_read_published policy for the
+ * user-facing endpoint, and admin uses service-role for unpublished too.
+ */
+const HelpArticlesView = () => {
+  const [articles, setArticles] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [editing, setEditing] = React.useState(null);  // article object or 'new'
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/help/articles', {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setArticles(d.articles || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); }, []);
+
+  const handleSave = async (form) => {
+    setSubmitting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const isCreate = !form.id;
+      const url = isCreate
+        ? '/api/admin/help/articles'
+        : `/api/admin/help/articles/${form.id}`;
+      const method = isCreate ? 'POST' : 'PATCH';
+      const r = await fetch(url, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          category: form.category,
+          title: form.title,
+          body: form.body,
+          sort_order: Number(form.sort_order) || 0,
+          published: form.published !== false,
+        })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setEditing(null);
+      await load();
+    } catch (e) {
+      alert(`Save failed: ${e.message}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id, title) => {
+    if (!window.confirm(`Delete help article "${title}"?\n\nThis is a hard delete — there's no undo. If you just want to hide it, edit and uncheck "Published" instead.`)) return;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch(`/api/admin/help/articles/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      await load();
+    } catch (e) {
+      alert(`Delete failed: ${e.message}`);
+    }
+  };
+
+  // Group by category, preserve sort_order within each
+  const grouped = React.useMemo(() => {
+    const out = {};
+    for (const a of articles) {
+      if (!out[a.category]) out[a.category] = [];
+      out[a.category].push(a);
+    }
+    return out;
+  }, [articles]);
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium text-white mb-1">Help articles</h3>
+          <p className="text-xs text-zinc-500">CRUD knowledge base entries shown in user Settings → Help Center.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={load}
+            disabled={loading}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-md transition-colors flex items-center gap-1.5"
+          >
+            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+          <button
+            onClick={() => setEditing({ category: '', title: '', body: '', sort_order: 0, published: true })}
+            className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors flex items-center gap-1.5"
+          >
+            <Plus size={12} weight="bold" /> Add article
+          </button>
+        </div>
+      </div>
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading articles…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+
+      {!loading && !error && articles.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <Question size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No help articles yet.</p>
+          <p className="text-zinc-600 text-xs mt-1">Click "Add article" to create the first one.</p>
+        </div>
+      )}
+
+      {!loading && !error && Object.keys(grouped).sort().map(category => (
+        <div key={category} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="bg-zinc-950 px-4 py-2 border-b border-zinc-800">
+            <span className="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">
+              {category} <span className="text-zinc-600">({grouped[category].length})</span>
+            </span>
+          </div>
+          <div className="divide-y divide-zinc-800">
+            {grouped[category].map(article => (
+              <div key={article.id} className="px-4 py-3 hover:bg-zinc-800/30 flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-sm font-medium text-white truncate">{article.title}</span>
+                    {!article.published && (
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-zinc-500 bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 rounded">
+                        Hidden
+                      </span>
+                    )}
+                    <span className="text-[10px] text-zinc-600 tabular-nums">#{article.sort_order}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 line-clamp-2 leading-relaxed">{article.body}</p>
+                  <p className="text-[10px] text-zinc-600 mt-1">
+                    Updated {article.updated_at ? new Date(article.updated_at).toLocaleString() : '—'}
+                  </p>
+                </div>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button
+                    onClick={() => setEditing(article)}
+                    className="px-2 py-1 text-[10px] font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded transition-colors flex items-center gap-1"
+                    title="Edit"
+                  >
+                    <PencilSimple size={10} /> Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(article.id, article.title)}
+                    className="px-2 py-1 text-[10px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded transition-colors flex items-center gap-1"
+                    title="Delete (hard)"
+                  >
+                    <Trash size={10} /> Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {/* Edit / Create modal */}
+      {editing && (
+        <HelpArticleEditor
+          initial={editing}
+          submitting={submitting}
+          onCancel={() => setEditing(null)}
+          onSave={handleSave}
+        />
+      )}
+    </div>
+  );
+};
+
+/* HelpArticleEditor — modal form. */
+const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
+  const [form, setForm] = React.useState({
+    id: initial.id,
+    category: initial.category || '',
+    title: initial.title || '',
+    body: initial.body || '',
+    sort_order: initial.sort_order ?? 0,
+    published: initial.published !== false,
+  });
+
+  const update = (patch) => setForm(prev => ({ ...prev, ...patch }));
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.category.trim() || !form.title.trim() || !form.body.trim()) {
+      alert('Category, title and body are all required.');
+      return;
+    }
+    onSave(form);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm"
+      onClick={() => !submitting && onCancel()}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[90vh] bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col mx-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between flex-shrink-0">
+          <h3 className="text-sm font-medium text-white">
+            {form.id ? 'Edit help article' : 'New help article'}
+          </h3>
+          <button onClick={onCancel} className="p-1.5 text-zinc-500 hover:text-white rounded">
+            <X size={14} weight="bold" />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="p-5 space-y-4 flex-1 overflow-y-auto">
+          {/* Category + Sort order side by side */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Category</label>
+              <input
+                type="text"
+                value={form.category}
+                onChange={(e) => update({ category: e.target.value })}
+                placeholder="e.g. getting-started, billing, troubleshooting"
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
+              />
+              <p className="text-[10px] text-zinc-600 mt-1">Free-text. Lowercase + hyphens. Articles are grouped by this.</p>
+            </div>
+            <div>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Sort order</label>
+              <input
+                type="number"
+                value={form.sort_order}
+                onChange={(e) => update({ sort_order: e.target.value })}
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 tabular-nums"
+              />
+              <p className="text-[10px] text-zinc-600 mt-1">Lower = higher in list.</p>
+            </div>
+          </div>
+
+          {/* Title */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Title</label>
+            <input
+              type="text"
+              value={form.title}
+              onChange={(e) => update({ title: e.target.value })}
+              placeholder="e.g. How do I cancel my subscription?"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
+            />
+          </div>
+
+          {/* Body */}
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
+              Body <span className="text-zinc-600">(markdown — **bold**, [link](url), bullet lists, paragraphs)</span>
+            </label>
+            <textarea
+              value={form.body}
+              onChange={(e) => update({ body: e.target.value })}
+              placeholder="Step 1. ...\n\nStep 2. ..."
+              disabled={submitting}
+              rows={14}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono leading-relaxed"
+            />
+          </div>
+
+          {/* Published toggle */}
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(e) => update({ published: e.target.checked })}
+                disabled={submitting}
+                className="accent-blue-600"
+              />
+              <span className="text-sm text-white flex items-center gap-1.5">
+                {form.published
+                  ? <><Eye size={14} className="text-emerald-400" /> Published (visible to users)</>
+                  : <><EyeSlash size={14} className="text-zinc-500" /> Hidden (admin only)</>
+                }
+              </span>
+            </label>
+          </div>
+        </form>
+
+        <div className="px-5 py-3 border-t border-zinc-800 flex items-center justify-end gap-2 flex-shrink-0">
+          <button
+            onClick={onCancel}
+            disabled={submitting}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={submit}
+            disabled={submitting}
+            className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md disabled:opacity-50 flex items-center gap-1.5"
+          >
+            {submitting
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> Saving…</>
+              : <><Check size={12} weight="bold" /> {form.id ? 'Update' : 'Create'}</>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ConfigView = ({ items, setItems }) => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -4417,6 +4753,7 @@ export default function AdminDashboard() {
     { id: 'config', label: 'Homepage Feed', icon: Database },
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
+    { id: 'help', label: 'Help Articles', icon: Question },
     { id: 'system', label: 'System Settings', icon: GearSix, requiresSuper: true },
   ];
   const menuItems = allMenuItems.filter(m => !m.requiresSuper || isSuperAdmin);
@@ -4524,6 +4861,7 @@ export default function AdminDashboard() {
           {activeTab === 'videos' && <UserVideosReviewView />}
           {activeTab === 'reports' && <ContentReportsView />}
           {activeTab === 'logs' && <GenerationLogsView />}
+          {activeTab === 'help' && <HelpArticlesView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
             <WorksView 

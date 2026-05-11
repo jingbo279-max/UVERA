@@ -670,17 +670,86 @@ function AccountSettingsView({
  * Release notes 来源 public/release-notes.json（编辑后 `npm run build` 会
  * 把最新条目镜像到 version.json 供 in-app update prompt 使用）。
  */
-const HELP_ITEMS = [
-  { id: 'whats-new',       title: "What's New",            desc: 'Recent updates and improvements to UVERA.' },
-  { id: 'getting-started', title: 'Getting Started Guide', desc: 'Learn the basics of creating content with Uvera AI tools.' },
-  { id: 'billing',         title: 'Billing & Subscriptions', desc: 'Answers to common questions about plans and tokens.' },
-  { id: 'report-issue',    title: 'Report an Issue',       desc: 'Encountered a bug? Let our engineering team know.' },
-  { id: 'about',           title: 'About us',              desc: 'The story, team, and mission behind Uvera.' },
-];
+/* Humanize a category slug for the left-nav display.
+ * 'getting-started' → 'Getting Started'   'billing' → 'Billing' */
+const titleizeCategory = (slug) => {
+  if (!slug) return '';
+  return slug.split(/[-_]/)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+};
+
+/* Basic markdown-ish renderer for help article body:
+ * - Split paragraphs on blank lines
+ * - **bold** → <strong>
+ * - [text](url) → <a>
+ * - Lines starting with "- " or "* " → bullet list
+ * - Numbered lines "1. ..." → ordered list
+ * Anything fancier (tables, headings) renders as plain text — that's
+ * acceptable for an MVP knowledge base. Move to markdown-it if needed. */
+function renderArticleBody(text) {
+  if (!text) return null;
+  const blocks = String(text).split(/\n\n+/);
+  const inlineTransform = (s) => {
+    // [link](url)
+    const parts = [];
+    let lastIdx = 0;
+    const linkRe = /\[([^\]]+)\]\(([^)]+)\)/g;
+    let m;
+    while ((m = linkRe.exec(s)) !== null) {
+      if (m.index > lastIdx) parts.push(s.slice(lastIdx, m.index));
+      parts.push(<a key={`l-${m.index}`} href={m[2]} target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 hover:underline">{m[1]}</a>);
+      lastIdx = m.index + m[0].length;
+    }
+    if (lastIdx < s.length) parts.push(s.slice(lastIdx));
+    // Then **bold** inside each string segment
+    return parts.flatMap((p, i) => {
+      if (typeof p !== 'string') return p;
+      const out = [];
+      let last = 0;
+      const boldRe = /\*\*([^*]+)\*\*/g;
+      let bm;
+      while ((bm = boldRe.exec(p)) !== null) {
+        if (bm.index > last) out.push(p.slice(last, bm.index));
+        out.push(<strong key={`b-${i}-${bm.index}`}>{bm[1]}</strong>);
+        last = bm.index + bm[0].length;
+      }
+      if (last < p.length) out.push(p.slice(last));
+      return out.length ? out : p;
+    });
+  };
+
+  return blocks.map((block, bi) => {
+    const lines = block.split(/\n/);
+    const isUL = lines.every(l => /^\s*[-*]\s+/.test(l));
+    const isOL = lines.every(l => /^\s*\d+\.\s+/.test(l));
+    if (isUL) {
+      return (
+        <ul key={bi} className="space-y-1 list-disc pl-5 text-sm text-label-secondary leading-relaxed">
+          {lines.map((l, i) => <li key={i}>{inlineTransform(l.replace(/^\s*[-*]\s+/, ''))}</li>)}
+        </ul>
+      );
+    }
+    if (isOL) {
+      return (
+        <ol key={bi} className="space-y-1 list-decimal pl-5 text-sm text-label-secondary leading-relaxed">
+          {lines.map((l, i) => <li key={i}>{inlineTransform(l.replace(/^\s*\d+\.\s+/, ''))}</li>)}
+        </ol>
+      );
+    }
+    return (
+      <p key={bi} className="text-sm text-label-secondary leading-relaxed">
+        {inlineTransform(block)}
+      </p>
+    );
+  });
+}
 
 function HelpView() {
   const [releases, setReleases] = useState(null);
   const [releasesError, setReleasesError] = useState(null);
+  const [articles, setArticles] = useState([]);
+  const [articlesError, setArticlesError] = useState(null);
   const [activeItem, setActiveItem] = useState('whats-new'); // default selection
 
   useEffect(() => {
@@ -689,8 +758,40 @@ function HelpView() {
       .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
       .then((data) => { if (!cancelled) setReleases(data.releases || []); })
       .catch((e) => { if (!cancelled) setReleasesError(String(e)); });
+
+    // Fetch admin-managed help articles. The Worker endpoint is public
+    // (only published rows) — no auth header needed.
+    fetch('/api/help/articles')
+      .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
+      .then((data) => { if (!cancelled && data.success) setArticles(data.articles || []); })
+      .catch((e) => { if (!cancelled) setArticlesError(String(e)); });
+
     return () => { cancelled = true; };
   }, []);
+
+  // Build the left-nav items: pin "What's New" at top, then categories
+  // from DB articles grouped+counted.
+  const helpItems = React.useMemo(() => {
+    const items = [
+      { id: 'whats-new', title: "What's New", desc: 'Recent updates and improvements to UVERA.' },
+    ];
+    const byCategory = {};
+    for (const a of articles) {
+      if (!byCategory[a.category]) byCategory[a.category] = [];
+      byCategory[a.category].push(a);
+    }
+    Object.keys(byCategory).sort().forEach(cat => {
+      items.push({
+        id: cat,
+        title: titleizeCategory(cat),
+        desc: `${byCategory[cat].length} article${byCategory[cat].length === 1 ? '' : 's'}`,
+        articles: byCategory[cat],
+      });
+    });
+    return items;
+  }, [articles]);
+
+  const activeCategoryItem = helpItems.find(i => i.id === activeItem && i.id !== 'whats-new');
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
@@ -709,9 +810,9 @@ function HelpView() {
        *    Mobile (single col): nav stacks above content. */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-        {/* ── Left nav: clickable category cards ── */}
+        {/* ── Left nav: What's New (pinned) + categories from DB ── */}
         <aside className="space-y-3">
-          {HELP_ITEMS.map(item => {
+          {helpItems.map(item => {
             const isActive = activeItem === item.id;
             return (
               <button
@@ -731,6 +832,11 @@ function HelpView() {
               </button>
             );
           })}
+          {articlesError && (
+            <div className="px-4 py-3 rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
+              Couldn't load articles: {articlesError}
+            </div>
+          )}
         </aside>
 
         {/* ── Right detail: content for the selected item.
@@ -784,12 +890,31 @@ function HelpView() {
             </>
           )}
 
-          {/* Other items: documentation placeholder until written */}
-          {activeItem !== 'whats-new' && (
+          {/* Category articles — list of Q&A entries.
+              Admin-managed via /api/admin/help/articles. */}
+          {activeItem !== 'whats-new' && activeCategoryItem && activeCategoryItem.articles.length > 0 && (
+            <>
+              {activeCategoryItem.articles.map(article => (
+                <article
+                  key={article.id}
+                  className="rounded-2xl border border-background-tertiary bg-background-secondary p-5 space-y-3"
+                >
+                  <h5 className="text-base font-medium text-label">{article.title}</h5>
+                  <div className="space-y-3">
+                    {renderArticleBody(article.body)}
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
+
+          {/* Fallback: category exists in nav but somehow no articles
+              (race condition between nav build and re-render). */}
+          {activeItem !== 'whats-new' && (!activeCategoryItem || activeCategoryItem.articles.length === 0) && (
             <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
-              <p className="text-sm text-label-secondary mb-1">Documentation coming soon.</p>
+              <p className="text-sm text-label-secondary mb-1">No articles in this category yet.</p>
               <p className="text-xs text-label-tertiary">
-                In the meantime, click <span className="font-medium text-indigo-600 dark:text-indigo-400">Contact Support</span> above for help.
+                If you need help right now, click <span className="font-medium text-indigo-600 dark:text-indigo-400">Contact Support</span> above.
               </p>
             </div>
           )}
