@@ -2512,6 +2512,304 @@ const RefundModal = ({ order, onClose, onDone }) => {
 };
 
 /**
+ * OrderDetailDrawer — read-only deep-dive for a single order.
+ *
+ * Opens when admin clicks the order row (or the "Details" button).
+ * Fetches /api/admin/orders/details which joins our DB row with live
+ * Stripe data (invoice, payment_intent, charge, payment_method, customer,
+ * refunds). Shows everything in a right-side scrollable drawer.
+ *
+ * Sections:
+ *   - Header: orderNo + source badge + status
+ *   - Customer summary
+ *   - Payment status (Stripe payment_intent / charge.status)
+ *   - Payment method (card brand + last4 if available)
+ *   - Money summary (paid / refunded / net)
+ *   - Refund history (one row per Stripe refund)
+ *   - Receipt link (Stripe-hosted)
+ *   - Raw JSON expandable for power users
+ */
+const OrderDetailDrawer = ({ orderNo, onClose }) => {
+  const [data, setData] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [showRaw, setShowRaw] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!orderNo) return;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('Not signed in');
+        const r = await fetch(`/api/admin/orders/details?orderNo=${encodeURIComponent(orderNo)}`, {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const d = await r.json();
+        if (!cancelled) {
+          if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+          setData(d);
+        }
+      } catch (e) {
+        if (!cancelled) setError(e.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [orderNo]);
+
+  if (!orderNo) return null;
+
+  const order = data?.order;
+  const user = data?.user;
+  const stripe = data?.stripe;
+  const pm = stripe?.payment_method;
+  const isStripe = typeof orderNo === 'string' && (orderNo.startsWith('in_') || orderNo.startsWith('cs_'));
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-end justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl h-full bg-zinc-900 border-l border-zinc-800 shadow-2xl overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3 flex items-center justify-between z-10">
+          <div className="min-w-0">
+            <h3 className="text-sm font-medium text-white">Order detail</h3>
+            <p className="text-[11px] text-zinc-500 font-mono truncate max-w-[400px]">{orderNo}</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors">
+            <X size={14} weight="bold" />
+          </button>
+        </div>
+
+        {loading && (
+          <div className="px-5 py-12 text-center text-sm text-zinc-400 flex items-center justify-center gap-2">
+            <ArrowsClockwise size={14} className="animate-spin" /> Loading…
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="px-5 py-8 text-center">
+            <XCircle size={28} className="text-red-400 mx-auto mb-2" />
+            <p className="text-sm text-red-300 mb-1">Failed to load detail</p>
+            <p className="text-xs text-zinc-500">{error}</p>
+          </div>
+        )}
+
+        {data && !loading && (
+          <div className="p-5 space-y-5">
+            {/* Source + status summary */}
+            <div className="flex items-center gap-2 flex-wrap text-[11px]">
+              <span className={`px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border ${
+                isStripe
+                  ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                  : 'bg-zinc-700/30 text-zinc-400 border-zinc-700'
+              }`}>{isStripe ? 'Stripe' : 'Manual'}</span>
+              {order?.refunded_at ? (
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-red-500/10 text-red-300 border-red-500/30">
+                  Refunded {Number(order.refunded_amount) < Number(order.amount) ? '(partial)' : ''}
+                </span>
+              ) : order?.voided_at ? (
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-zinc-800/50 text-zinc-500 border-zinc-700">
+                  Voided
+                </span>
+              ) : Number(order?.status) === 1 ? (
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-emerald-400/10 text-emerald-400 border-emerald-500/20">Paid</span>
+              ) : (
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-amber-400/10 text-amber-400 border-amber-500/20">Pending</span>
+              )}
+              {stripe?.payment_intent?.status && (
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-zinc-800 text-zinc-400 border-zinc-700 font-mono">
+                  PI: {stripe.payment_intent.status}
+                </span>
+              )}
+            </div>
+
+            {/* Customer */}
+            <Section title="Customer">
+              {user ? (
+                <Row label="Name">{user.name || '—'}</Row>
+              ) : null}
+              {user ? <Row label="Email">{user.email || '—'}</Row> : null}
+              {user ? <Row label="UVERA tier">{user.tier}</Row> : null}
+              {user ? <Row label="Tokens balance">{user.credits?.toLocaleString() || 0}</Row> : null}
+              {user ? <Row label="User ID"><code className="font-mono text-[10px] text-zinc-400">{user.id}</code></Row> : null}
+              {stripe?.customer?.id && stripe.customer.id !== user?.id && (
+                <Row label="Stripe customer">
+                  <code className="font-mono text-[10px] text-zinc-400">{stripe.customer.id}</code>
+                </Row>
+              )}
+              {stripe?.customer?.email && stripe.customer.email !== user?.email && (
+                <Row label="Stripe email">{stripe.customer.email}</Row>
+              )}
+            </Section>
+
+            {/* Money */}
+            <Section title="Money">
+              <Row label="Subject">{order?.subject}</Row>
+              <Row label="Amount paid">
+                <span className="text-emerald-400 tabular-nums">${Number(order?.amount || 0).toFixed(2)}</span>
+              </Row>
+              {order?.refunded_amount > 0 && (
+                <Row label="Refunded">
+                  <span className="text-red-300 tabular-nums">−${Number(order.refunded_amount).toFixed(2)}</span>
+                </Row>
+              )}
+              {order?.refunded_amount > 0 && (
+                <Row label="Net">
+                  <span className="text-white tabular-nums font-medium">
+                    ${(Number(order.amount) - Number(order.refunded_amount)).toFixed(2)}
+                  </span>
+                </Row>
+              )}
+              {order?.credits_deducted > 0 && (
+                <Row label="Credits deducted">
+                  <span className="text-amber-300 tabular-nums">−{order.credits_deducted.toLocaleString()} tokens</span>
+                </Row>
+              )}
+              <Row label="Created">{order?.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</Row>
+            </Section>
+
+            {/* Payment method (Stripe only) */}
+            {pm && (
+              <Section title="Payment method">
+                <Row label="Type">{pm.type || '—'}</Row>
+                {pm.brand && (
+                  <Row label="Card">
+                    <span className="uppercase">{pm.brand}</span>
+                    {pm.last4 && <span className="ml-1.5 text-zinc-400">· · · · {pm.last4}</span>}
+                  </Row>
+                )}
+                {pm.exp_month && pm.exp_year && (
+                  <Row label="Expires">{String(pm.exp_month).padStart(2, '0')} / {pm.exp_year}</Row>
+                )}
+                {pm.country && <Row label="Country">{pm.country}</Row>}
+                {pm.funding && <Row label="Funding">{pm.funding}</Row>}
+                {stripe?.receipt_url && (
+                  <Row label="Receipt">
+                    <a href={stripe.receipt_url} target="_blank" rel="noopener noreferrer"
+                       className="text-blue-400 hover:underline inline-flex items-center gap-1">
+                      View receipt <ArrowSquareOut size={10} />
+                    </a>
+                  </Row>
+                )}
+              </Section>
+            )}
+
+            {/* Refund history (Stripe only) */}
+            {stripe?.refunds?.length > 0 && (
+              <Section title={`Stripe refunds (${stripe.refunds.length})`}>
+                <div className="space-y-2">
+                  {stripe.refunds.map(rf => (
+                    <div key={rf.id} className="bg-zinc-950 border border-zinc-800 rounded-md p-2.5 text-xs">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-red-300 tabular-nums font-medium">
+                          −${(rf.amount / 100).toFixed(2)}
+                        </span>
+                        <span className="text-[10px] text-zinc-500">
+                          {rf.created ? new Date(rf.created * 1000).toLocaleString() : '—'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        Status: <span className="text-zinc-200">{rf.status}</span>
+                      </div>
+                      {rf.reason && (
+                        <div className="text-[11px] text-zinc-400">
+                          Reason: <span className="text-zinc-200">{rf.reason}</span>
+                        </div>
+                      )}
+                      {rf.metadata?.uvera_reason && (
+                        <div className="text-[11px] text-zinc-400">
+                          UVERA reason: <span className="text-zinc-200">{rf.metadata.uvera_reason}</span>
+                        </div>
+                      )}
+                      <code className="block mt-1 text-[10px] text-zinc-500 font-mono">{rf.id}</code>
+                    </div>
+                  ))}
+                </div>
+              </Section>
+            )}
+
+            {/* Admin actions audit */}
+            {(order?.voided_at || order?.refunded_at) && (
+              <Section title="Admin actions">
+                {order?.voided_at && (
+                  <>
+                    <Row label="Voided at">{new Date(order.voided_at).toLocaleString()}</Row>
+                    {data?.voidedBy?.email && <Row label="Voided by">{data.voidedBy.email}</Row>}
+                    {order.voided_reason && <Row label="Reason">{order.voided_reason}</Row>}
+                  </>
+                )}
+                {order?.refunded_at && (
+                  <>
+                    <Row label="Refunded at">{new Date(order.refunded_at).toLocaleString()}</Row>
+                    {data?.refundedBy?.email && <Row label="Refunded by">{data.refundedBy.email}</Row>}
+                    {order.refunded_reason && <Row label="Reason">{order.refunded_reason}</Row>}
+                    {order.stripe_refund_id && (
+                      <Row label="Refund ID">
+                        <code className="font-mono text-[10px] text-zinc-400">{order.stripe_refund_id}</code>
+                      </Row>
+                    )}
+                  </>
+                )}
+              </Section>
+            )}
+
+            {/* Stripe Dashboard link */}
+            {isStripe && (
+              <a
+                href={`https://dashboard.stripe.com/${orderNo.startsWith('cs_') ? 'payments/' : 'invoices/'}${orderNo}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-center px-4 py-2.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 rounded-lg text-sm font-medium transition-colors"
+              >
+                Open in Stripe Dashboard →
+              </a>
+            )}
+
+            {/* Raw JSON */}
+            <div>
+              <button
+                onClick={() => setShowRaw(!showRaw)}
+                className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
+              >
+                {showRaw ? '▼' : '▶'} Raw Stripe data (for debugging)
+              </button>
+              {showRaw && (
+                <pre className="mt-2 p-3 bg-zinc-950 border border-zinc-800 rounded-md text-[10px] text-zinc-400 overflow-auto max-h-[400px] font-mono">
+                  {JSON.stringify(stripe, null, 2)}
+                </pre>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* Tiny helper components for OrderDetailDrawer's repetitive sections */
+const Section = ({ title, children }) => (
+  <div>
+    <h4 className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 mb-2">{title}</h4>
+    <div className="space-y-1.5 text-xs">{children}</div>
+  </div>
+);
+const Row = ({ label, children }) => (
+  <div className="flex items-start justify-between gap-3">
+    <span className="text-zinc-500 flex-shrink-0">{label}</span>
+    <span className="text-zinc-200 text-right min-w-0 break-words">{children}</span>
+  </div>
+);
+
+/**
  * Payments & Orders — backed by /api/admin/orders/list, which enriches
  * each row with the payer's email/name so admins don't have to translate
  * UUIDs by hand. Stripe-sourced orders (orderNo starts with `in_`) get
@@ -2540,6 +2838,7 @@ const OrdersView = ({ onTotalsChange }) => {
   const [total, setTotal] = React.useState(0);
   const [acting, setActing] = React.useState(null);
   const [refundOrder, setRefundOrder] = React.useState(null);
+  const [detailOrderNo, setDetailOrderNo] = React.useState(null);
 
   const dateRangeFromFilter = (f) => {
     if (f === 'all') return { from: null, to: null };
@@ -2752,18 +3051,23 @@ const OrdersView = ({ onTotalsChange }) => {
                   return (
                     <tr key={o.orderNo} className={`hover:bg-zinc-800/30 transition-colors ${(isVoided || isRefunded) ? 'opacity-60' : ''}`}>
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDetailOrderNo(o.orderNo)}
+                          className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity cursor-pointer"
+                          title="Open order detail"
+                        >
                           <span className={`px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-semibold ${
                             o.source === 'stripe'
                               ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
                               : 'bg-zinc-700/30 text-zinc-400 border border-zinc-700'
-                          }`} title={o.source === 'stripe' ? 'Stripe webhook' : 'Manually entered'}>
+                          }`}>
                             {o.source === 'stripe' ? 'Stripe' : 'Manual'}
                           </span>
-                          <span className="font-mono text-zinc-400 text-[11px] truncate max-w-[180px]" title={o.orderNo}>
+                          <span className="font-mono text-zinc-300 hover:text-white text-[11px] truncate max-w-[180px] underline-offset-2 hover:underline" title={o.orderNo}>
                             {o.orderNo}
                           </span>
-                        </div>
+                        </button>
                       </td>
                       <td className="px-3 py-2">
                         {o.userEmail ? (
@@ -2898,6 +3202,18 @@ const OrdersView = ({ onTotalsChange }) => {
           order={refundOrder}
           onClose={() => setRefundOrder(null)}
           onDone={() => load()}
+        />
+      )}
+
+      {/* ─── Order detail drawer ─────────────────────────────────────────
+          Opens when admin clicks the order's first column (source badge +
+          orderNo). Fetches deep Stripe data via /api/admin/orders/details
+          so we can show payment method, refund history, receipt URL, full
+          status, and raw JSON for debugging — all without leaving admin. */}
+      {detailOrderNo && (
+        <OrderDetailDrawer
+          orderNo={detailOrderNo}
+          onClose={() => setDetailOrderNo(null)}
         />
       )}
     </div>
