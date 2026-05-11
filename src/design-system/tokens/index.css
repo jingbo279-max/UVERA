@@ -99,9 +99,12 @@
   --color-separator:          rgba(0,0,0,0.08);
   --color-separator-opaque:   #c6c6c8;
 
-  /* Semantic — accent / destructive */
-  --color-accent:             #7c3aed;
-  --color-accent-bg:          #f5f3ff;
+  /* Semantic — accent / destructive
+   * 2026-05-11 Leon — brand 色升级为 #5B53FF (蓝紫,电光感),
+   * 取代原 violet-600 #7c3aed。配套 accent-bg = #5B53FF 最浅 tint #ecebff。
+   * Dark mode lift 见 .dark block。raw-violet-* primitive 保留(向后兼容)。 */
+  --color-accent:             #5B53FF;
+  --color-accent-bg:          #ecebff;
   --color-destructive:        #ef4444;
 
   /* iOS systemFill family */
@@ -273,8 +276,8 @@
   --color-background-tertiary:  #e7e5e4;
   --color-separator:          rgba(0,0,0,0.08);
   --color-separator-opaque:   #c6c6c8;                    /* iOS UIColor.opaqueSeparator */
-  --color-accent:             var(--color-raw-violet-600);
-  --color-accent-bg:          #f5f3ff;
+  --color-accent:             #5B53FF;                    /* brand 主色 (2026-05-11) */
+  --color-accent-bg:          #ecebff;                    /* brand 最浅 tint */
   --color-destructive:        #ef4444;                    /* iOS systemRed (light) */
 
   /* iOS systemFill family — neutral decorative fills (buttons, input backgrounds, chips) */
@@ -352,8 +355,8 @@
   --color-background-tertiary:  #44403c;
   --color-separator:          rgba(255,255,255,0.08);
   --color-separator-opaque:   #38383a;                      /* iOS opaqueSeparator (dark) */
-  --color-accent:             var(--color-raw-violet-400);
-  --color-accent-bg:          rgba(124,58,237,0.15);
+  --color-accent:             #8C85FF;                      /* brand #5B53FF lifted for dark bg */
+  --color-accent-bg:          rgba(91, 83, 255, 0.15);     /* brand rgba 浅垫 */
   --color-destructive:        #ff453a;                      /* iOS systemRed (dark) */
 
   --color-fill:               rgba(255, 255, 255, 0.08);
@@ -384,15 +387,15 @@ input[type="range"]::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--color-accent, #7c3aed);
-  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.35);
+  background: var(--color-accent, #5B53FF);
+  box-shadow: 0 2px 6px rgba(91, 83, 255, 0.35);
   border: 2px solid #fff;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 input[type="range"]::-webkit-slider-thumb:hover {
   transform: scale(1.15);
-  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.45);
+  box-shadow: 0 3px 10px rgba(91, 83, 255, 0.45);
 }
 input[type="range"]::-webkit-slider-thumb:active {
   transform: scale(1.05);
@@ -401,8 +404,8 @@ input[type="range"]::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--color-accent, #7c3aed);
-  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.35);
+  background: var(--color-accent, #5B53FF);
+  box-shadow: 0 2px 6px rgba(91, 83, 255, 0.35);
   border: 2px solid #fff;
   cursor: pointer;
 }

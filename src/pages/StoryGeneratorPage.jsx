@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
+import SegmentedControl from '../design-system/composites/SegmentedControl';
+import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -288,7 +289,93 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [promptBubbles, setPromptBubbles] = useState([]);
   
   // Series Creation Level State
-  const [creationLevel, setCreationLevel] = useState('select'); // 'select' | 'series' | 'quick'
+  /* creationLevel & pinnedCard 初值从 URL 解析,确保 mount 时 state 与 URL match,
+     避免 state→URL effect 用过期 default state 把刷新页面 navigate 回 /create。
+     /create/short → quick / /create/series → series / /create/flow → select+flow pin */
+  const [creationLevel, setCreationLevel] = useState(() => {
+    if (typeof window === 'undefined') return 'select';
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    if (parts[0] !== 'create') return 'select';
+    if (parts[1] === 'short')  return 'quick';
+    if (parts[1] === 'series') return 'series';
+    return 'select';
+  });
+
+  /* ── Landing-screen pill card expand state ──
+   * pinnedCard: chevron-clicked, persists until clicked again
+   * hoveredCard: desktop hover, transient (mobile 不用)
+   * 显示展开 = pinnedCard === key || hoveredCard === key */
+  const [pinnedCard, setPinnedCard]   = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    return parts[0] === 'create' && parts[1] === 'flow' ? 'flow' : null;
+  });
+  const [hoveredCard, setHoveredCard] = useState(null);
+
+  /* 离开 select 子页(进入 series/quick) state 没机会被 onMouseLeave 清。
+     返回 select 时 pill 会卡在上次的 expanded 状态。监听 creationLevel,
+     一旦不在 select 就清空 hover state。pinnedCard 由 URL 决定,这里跳过。 */
+  useEffect(() => {
+    if (creationLevel !== 'select') {
+      setHoveredCard(null);
+    }
+  }, [creationLevel]);
+
+  /* ── URL ↔ creationLevel/pinnedCard 双向 sync (2026-05-11 Leon) ──
+   * 让 Short/Series 进入后刷新页面能保留状态,Flow pinned 状态也能恢复。
+   *   /create        ↔ creationLevel='select', pinnedCard=null
+   *   /create/short  ↔ creationLevel='quick'
+   *   /create/series ↔ creationLevel='series'
+   *   /create/flow   ↔ creationLevel='select', pinnedCard='flow'
+   *
+   * Race guards (sidebar effect 已有同模式):
+   *   - URL → state 由 location.pathname effect 处理
+   *   - state → URL 由 creationLevel/pinnedCard 变化 effect 处理
+   *   - 用 ref 区分谁先变,避免循环。 */
+  const prevPathnameRef = useRef(location.pathname);
+  const prevLevelRef    = useRef(creationLevel);
+  const prevPinnedRef   = useRef(pinnedCard);
+
+  /* URL → state: location.pathname 变化时 sync 进 state */
+  useEffect(() => {
+    const parts = location.pathname.split('/').filter(Boolean);
+    if (parts[0] !== 'create') return;
+    const sub = parts[1]; // 'short' | 'series' | 'flow' | undefined
+    if (sub === 'short') {
+      if (creationLevel !== 'quick') setCreationLevel('quick');
+    } else if (sub === 'series') {
+      if (creationLevel !== 'series') setCreationLevel('series');
+    } else if (sub === 'flow') {
+      if (creationLevel !== 'select') setCreationLevel('select');
+      if (pinnedCard !== 'flow') setPinnedCard('flow');
+    } else {
+      // /create 裸路径
+      if (creationLevel !== 'select') setCreationLevel('select');
+      // 不强制清 pinnedCard,允许用户手动 pin 短暂状态
+    }
+  }, [location.pathname]);
+
+  /* state → URL: creationLevel/pinnedCard 变化时 navigate */
+  useEffect(() => {
+    const pathnameChanged = prevPathnameRef.current !== location.pathname;
+    const levelChanged    = prevLevelRef.current !== creationLevel;
+    const pinnedChanged   = prevPinnedRef.current !== pinnedCard;
+    prevPathnameRef.current = location.pathname;
+    prevLevelRef.current    = creationLevel;
+    prevPinnedRef.current   = pinnedCard;
+
+    // URL 先变 → 让 effect 1 接手,此处 bail 避免反向 navigate
+    if (pathnameChanged && !levelChanged && !pinnedChanged) return;
+
+    let target = '/create';
+    if (creationLevel === 'quick')  target = '/create/short';
+    else if (creationLevel === 'series') target = '/create/series';
+    else if (creationLevel === 'select' && pinnedCard === 'flow') target = '/create/flow';
+
+    if (location.pathname !== target) {
+      navigate(target, { replace: true });
+    }
+  }, [creationLevel, pinnedCard, location.pathname, navigate]);
   const [seriesTitle, setSeriesTitle] = useState('');
   const [seriesDescription, setSeriesDescription] = useState('');
   const [seriesCastIds, setSeriesCastIds] = useState([]);
@@ -405,6 +492,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   useEffect(() => {
     if (location.state?.freshNav) {
       setCreationLevel('select');
+      setPinnedCard(null);  // 2026-05-11 A.5: sidebar Create click 也清 pin,
+                            // 否则 pinnedCard='flow' 会让 URL 卡在 /create/flow
     }
   }, [location.state?.freshNav]);
 
@@ -2123,81 +2212,184 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  /* ── A.5 control-deck cards (2026-05-11 Leon) ─────────────────────────────
+   * cards 提到 return 外面,供 (1) 顶层 pills bar 和 (2) select branch 的 hero
+   * panel 共用。pills bar 在所有 creationLevel 下都渲染(isContinuation/isRecast
+   * 除外),实现「pills 持久 + 内容 swap」控制台模式。 */
+  const cards = [
+    {
+      key: 'short',
+      title: 'Short',
+      label: 'INSTANT',
+      icon: Sparkle,
+      accent: 'accent',
+      description: 'One-shot generation. Use Free mode or the guided wizard to spin up a standalone short video in a single pass.',
+      onSelect: () => setCreationLevel('quick'),
+    },
+    {
+      key: 'series',
+      title: 'Series',
+      label: 'EPISODIC',
+      icon: FilmStrip,
+      accent: 'accent',
+      description: 'Build a full story arc with a recurring cast. Generate or upload episode by episode for an immersive serialized experience.',
+      onSelect: () => setCreationLevel('series'),
+    },
+    {
+      key: 'flow',
+      title: 'Flow',
+      label: 'PRO',
+      icon: FlowArrow,
+      accent: 'purple',
+      badge: creativeCanvasRequested ? 'Requested' : 'Beta',
+      description: 'Infinite canvas with node-based AI workflow. Chain generation cards through multi-input connections to compose complex creations.',
+      statusNote: creativeCanvasRequested
+        ? "We've recorded your request and will reach out when it's ready."
+        : 'Beta not yet open — pin this card to request access.',
+      /* Flow click 不再直接 submit beta,改成 toggle pin → 展示详情。
+         beta 请求改在 panel 内的 CTA 触发(only-when-pinned,避免 hover 丢失)。 */
+      onSelect: () => {
+        if (creationLevel !== 'select') setCreationLevel('select');
+        setPinnedCard(pinnedCard === 'flow' ? null : 'flow');
+      },
+    },
+  ];
+  const activeKey  = pinnedCard || hoveredCard;
+  const activeCard = activeKey ? cards.find(c => c.key === activeKey) : null;
+  /* isCurrentMode 决定 pill 是否高亮反映「当前所在 mode」 */
+  const isCurrentMode = (cardKey) =>
+    (cardKey === 'short'  && creationLevel === 'quick') ||
+    (cardKey === 'series' && creationLevel === 'series') ||
+    (cardKey === 'flow'   && creationLevel === 'select' && pinnedCard === 'flow');
+
   return (
-    /* 2026-05-09 Leon — mobile vertical padding 紧凑：
-     * 之前 outer p-6 (24) + inner pt-12 (48) = 72px 内部 buffer，
-     * 加 IndexPage outer pt-[56px] = 128px total，content 偏下。
-     * mobile 改 outer p-4 (16) + inner pt-2 (8) = 24，total 80px 留 NavigationBar 净空。 */
-    <div className={`flex min-h-full ${isSmallScreen ? 'p-4 flex-col gap-6' : 'p-6 gap-6 justify-center'}`}>
+    /* A.5 layout — pills bar persistent at top, content area below scrolls.
+     * 整页 h-full + overflow-hidden,内部 flex-col 让 pills shrink-0 + content
+     * area flex-1 overflow-y-auto 各司其职。 */
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* ── Persistent pills bar (Short/Series/Flow) ────────────────────────
+        * Desktop pills 已移到 Header center (NavigationBar.jsx CreateChannelPills)。
+        * 此处只为 mobile 渲染 — mobile header 太挤放不下 3 pills,保留在内容区上方。 */}
+      {isSmallScreen && !(isContinuation || isRecast) && (
+        <div className={`shrink-0 ${isSmallScreen ? 'px-4 pt-1' : 'px-6 pt-2'} animate-fade-in`}>
+          <div className="w-full max-w-3xl mx-auto lg:-translate-x-10">
+            <div className={`flex ${isSmallScreen ? 'flex-col' : 'flex-row max-w-xl mx-auto w-full'} gap-3 items-start`}>
+              {cards.map(card => {
+                const isActive  = pinnedCard === card.key || hoveredCard === card.key || isCurrentMode(card.key);
+                const Icon      = card.icon;
+                const iconBg    = 'bg-fill-secondary';
+                const iconBgHov = 'group-hover:bg-fill-tertiary';
+                const iconColor = card.accent === 'purple' ? 'text-label-tertiary' : 'text-accent';
+                return (
+                  <div
+                    key={card.key}
+                    className={`group flex-1 w-full rounded-[24px] ${isActive ? 'liquid-glass-clear' : 'liquid-glass-ultra-thin'}`}
+                    onMouseEnter={() => !isSmallScreen && setHoveredCard(card.key)}
+                    onMouseLeave={() => !isSmallScreen && setHoveredCard(null)}
+                  >
+                    <div className="flex items-center">
+                      <button
+                        onClick={card.onSelect}
+                        disabled={card.disabled}
+                        className="flex-1 min-w-0 flex items-center gap-2.5 pl-2.5 pr-1.5 py-2 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        <div className={`shrink-0 w-8 h-8 rounded-full ${iconBg} ${iconBgHov} flex items-center justify-center transition-colors`}>
+                          <Icon size={16} weight="fill" className={iconColor} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[9px] font-semibold tracking-[0.12em] uppercase text-label-tertiary leading-none mb-0.5">
+                            {card.label}
+                          </div>
+                          <div className="text-sm font-medium text-label leading-tight truncate">
+                            {card.title}
+                          </div>
+                        </div>
+                        {card.badge && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            {card.badge}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        onClick={() => setPinnedCard(pinnedCard === card.key ? null : card.key)}
+                        className="shrink-0 mr-1.5 p-1.5 rounded-full hover:bg-background-tertiary text-label-tertiary transition-colors cursor-pointer"
+                        aria-label={isActive ? 'Hide details' : 'Show details'}
+                        aria-pressed={isActive}
+                      >
+                        <CaretDown
+                          size={14}
+                          className={`transition-transform duration-200 ${isActive ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Content area — scrolls independently below pills ──────────────
+        * lg:-translate-x-10 = pills bar 同位移,所有 mode 子页面统一对齐
+        * viewport center,不被 Sidebar pl-20 拉偏。 */}
+      <div className={`flex-1 min-h-0 overflow-y-auto ${isSmallScreen ? 'px-4 pb-4' : 'px-6 pb-6'} lg:-translate-x-10`}>
       {creationLevel === 'select' && !(isContinuation || isRecast) ? (
-        <div className={`w-full max-w-3xl mx-auto ${isSmallScreen ? 'pt-2 pb-12' : 'pt-12 pb-20'} animate-fade-in`}>
-          <div className="mb-10">
-            <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Create</p>
-            <h2
-              className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
-              style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
-            >
-              Start your creation
-            </h2>
-            <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
-              Choose a flow that fits the work you have in mind.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <button
-              onClick={() => setCreationLevel('series')}
-              className="flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group"
-            >
-              <div className="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-4 group-hover:bg-accent/15 transition-colors">
-                <TreeStructure size={22} className="text-accent" />
-              </div>
-              <h3 className="text-base font-medium text-label mb-1.5">Create a Series</h3>
-              <p className="text-xs text-label-secondary leading-relaxed">Build a full story arc with a recurring cast. Upload or generate episode by episode for an immersive serialized experience.</p>
-            </button>
-
-            <button
-              onClick={() => setCreationLevel('quick')}
-              className="flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group"
-            >
-              <div className="w-11 h-11 rounded-xl bg-accent/10 flex items-center justify-center mb-4 group-hover:bg-accent/15 transition-colors">
-                <Sparkle size={22} className="text-accent" />
-              </div>
-              <h3 className="text-base font-medium text-label mb-1.5">Quick Create</h3>
-              <p className="text-xs text-label-secondary leading-relaxed">Use Free mode or the guided wizard to spin up a standalone video or short segment in one shot.</p>
-            </button>
-
-            <button
-              onClick={handleRequestCreativeCanvas}
-              disabled={isRequestingBeta}
-              className="relative flex flex-col items-start text-left p-6 bg-background-secondary border border-background-tertiary rounded-2xl hover:border-accent/40 hover:bg-background-secondary/80 transition-all group disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <span className="absolute top-4 right-4 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                {creativeCanvasRequested ? 'Requested' : 'Beta'}
-              </span>
-              <div className="w-11 h-11 rounded-xl bg-purple-500/10 flex items-center justify-center mb-4 group-hover:bg-purple-500/15 transition-colors">
-                <PaintBrush size={22} className="text-purple-500" />
-              </div>
-              <h3 className="text-base font-medium text-label mb-1.5">Creative Canvas</h3>
-              <p className="text-xs text-label-secondary leading-relaxed">
-                Professional creative tools — still under construction.{' '}
-                {creativeCanvasRequested
-                  ? "We've recorded your request and will reach out when it's ready."
-                  : isRequestingBeta
-                    ? 'Submitting…'
-                    : 'Tap to request early-access testing.'}
+        /* Hero panel — viewport center vertically, swaps based on active pill.
+           translate-x 由 content-area 父级统一管,这里不再重复。 */
+        <div className="w-full max-w-3xl mx-auto h-full flex flex-col justify-center items-center text-center pt-12 animate-fade-in">
+          {activeCard ? (
+            <div key={activeCard.key} className="max-w-xl">
+              <p className={`text-xs font-semibold tracking-widest uppercase mb-1 leading-none ${activeCard.accent === 'purple' ? 'text-label-tertiary' : 'text-accent'}`}>
+                {activeCard.label}
               </p>
-            </button>
-          </div>
+              <h2
+                className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
+                style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+              >
+                {activeCard.title}
+              </h2>
+              <p className="text-label-secondary mt-3 text-base leading-relaxed">
+                {activeCard.description}
+              </p>
+              {activeCard.statusNote && (
+                <p className={`mt-2 text-sm ${creativeCanvasRequested ? 'text-emerald-600 dark:text-emerald-400' : 'text-label-tertiary'}`}>
+                  {activeCard.statusNote}
+                </p>
+              )}
+              {/* Flow Beta request — only when pinned (pinned panel doesn't
+                  disappear on mouse-off, so CTA click is safe). */}
+              {activeCard.key === 'flow' && pinnedCard === 'flow' && !creativeCanvasRequested && (
+                <button
+                  onClick={handleRequestCreativeCanvas}
+                  disabled={isRequestingBeta}
+                  className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-label-tertiary hover:bg-label-tertiary/80 text-background text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isRequestingBeta ? 'Submitting…' : 'Request Beta access'}
+                  <ArrowRight size={16} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="max-w-xl">
+              <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-1 leading-none">Create</p>
+              <h2
+                className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
+                style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+              >
+                Start your creation
+              </h2>
+              <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
+                Choose a flow that fits the work you have in mind.
+              </p>
+            </div>
+          )}
         </div>
       ) : creationLevel === 'series' && !(isContinuation || isRecast) ? (
         <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 pt-4 pb-20 animate-fade-in">
-          <div className="flex items-center gap-4 mb-4">
-             <button onClick={() => setCreationLevel('select')} className="p-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
-               <ArrowLeft size={24} />
-             </button>
-             <h1 className="text-2xl md:text-3xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Create a Series</h1>
-          </div>
-          
+          {/* Back button + heading removed (2026-05-11 A.5): pills bar 顶端
+              已 active 高亮 Series,导航职责归 pills + Sidebar Create */}
+
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
              <div>
                <label className="block text-sm font-medium text-label mb-2">Series title</label>
@@ -2515,28 +2707,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       ) : (
       <div className="w-full max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-6 pt-4 pb-20">
         
-        {/* Mode Toggle */}
+        {/* Mode Toggle — 用 design-system SegmentedControl(iOS+visionOS 双轨,
+            light/dark 自动 token 化)。替换之前 hardcoded bg-white selected pill。
+            w-full max-w-[440px] 给宽度,避免 segments 塌缩导致文本 ellipsis。 */}
         <div className="flex justify-center mb-4">
-          <div className="flex bg-background-secondary p-1 rounded-full shadow-inner">
-            <button
-              onClick={() => { setGenerationMode('quick'); setStep(0); }}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'quick' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
-            >
-              Quick Mode
-            </button>
-            <button
-              onClick={() => { setGenerationMode('free'); setStep(0); }}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'free' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
-            >
-              Free Mode
-            </button>
-            <button
-              onClick={() => { setGenerationMode('upload'); setStep(0); setUploadResult(null); }}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${generationMode === 'upload' ? 'bg-white text-label shadow' : 'text-label-secondary hover:text-label'}`}
-            >
-              Upload Video
-            </button>
-          </div>
+          <SegmentedControl
+            segments={[
+              { value: 'quick',  label: 'Quick Mode' },
+              { value: 'free',   label: 'Free Mode' },
+              { value: 'upload', label: 'Upload Video' },
+            ]}
+            value={generationMode}
+            onChange={(v) => {
+              setGenerationMode(v);
+              setStep(0);
+              if (v === 'upload') setUploadResult(null);
+            }}
+            className="w-full max-w-[440px]"
+          />
         </div>
 
         {generationMode === 'free' && step !== 4 && (
@@ -3331,27 +3519,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         {generationMode === 'quick' && (
           <>
-            {/* Wizard Header / Breadcrumbs — Leon-style: eyebrow chip + serif title +
-                progress dots + side controls. */}
-            <div className="flex items-center justify-between gap-3 mb-5">
+            {/* Slim wizard nav (2026-05-11 Leon): 单行紧凑,~32px 高。
+                Removed:
+                  - 大 serif h1(各 step 的 title) — 与 form card 内 h2 重复
+                  - 多行 eyebrow + title 块 — 占 70-80px 垂直空间
+                Kept:
+                  - back arrow / step text / progress dots / close
+                Logic 完全 1:1,只是压扁 layout。 */}
+            <div className="flex items-center justify-between gap-3 mb-1">
               <div className="flex items-center gap-2 min-w-0">
                 {step > 0 && step < 4 && (
-                  <button onClick={() => setStep(s => s - 1)} className="p-2 -ml-2 rounded-full hover:bg-background-tertiary text-label-secondary transition-colors flex-shrink-0">
-                    <ArrowLeft size={18} />
+                  <button onClick={() => setStep(s => s - 1)} className="p-1.5 -ml-1.5 rounded-full hover:bg-background-tertiary text-label-secondary transition-colors flex-shrink-0 cursor-pointer">
+                    <ArrowLeft size={16} />
                   </button>
                 )}
-                <div className="min-w-0">
-                  <p className="text-[10px] font-semibold text-accent tracking-widest uppercase">
-                    {step === 4 ? 'Render' : `Step ${step + 1} of 4`}
-                  </p>
-                  <h1 className="text-lg md:text-xl font-medium text-label tracking-tight truncate" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
-                    {step === 0 && 'Select Character'}
-                    {step === 1 && 'Story Idea'}
-                    {step === 2 && 'Visual Style'}
-                    {step === 3 && 'Review Script'}
-                    {step === 4 && 'Render Station'}
-                  </h1>
-                </div>
+                <p className="text-[10px] font-semibold text-accent tracking-widest uppercase leading-none">
+                  {step === 4 ? 'Render' : `Step ${step + 1} of 4`}
+                </p>
               </div>
               <div className="flex items-center gap-3 flex-shrink-0">
                 <div className="hidden sm:flex gap-1.5">
@@ -3360,8 +3544,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   ))}
                 </div>
                 {step > 0 && renderProgress !== 4 && (
-                  <button onClick={handleRestartWorkflow} className="p-2 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors" title="Cancel and restart">
-                    <X size={18} />
+                  <button onClick={handleRestartWorkflow} className="p-1.5 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors cursor-pointer" title="Cancel and restart">
+                    <X size={16} />
                   </button>
                 )}
               </div>
@@ -3370,8 +3554,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 0: SELECT CHARACTER ── */}
         {step === 0 && (
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
-            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select your cast</h2>
-            <p className="text-sm text-label-secondary mb-8">We'll extract the character's core identity features and use them to bring the story to life.</p>
+            <div className="flex items-start justify-between gap-4 mb-8">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select your cast</h2>
+                <p className="text-sm text-label-secondary">We'll extract the character's core identity features and use them to bring the story to life.</p>
+              </div>
+              <button
+                onClick={handleNextToIdea}
+                disabled={!selectedCharacterId}
+                className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
+              >
+                Next: Story Idea <ArrowRight size={14} />
+              </button>
+            </div>
             
             {isAddingCharacter ? (
               <InlineCharacterCreator 
@@ -3479,15 +3674,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </label>
                 </div>
 
-                <div className="mt-8 flex justify-end">
-                  <button
-                    onClick={handleNextToIdea}
-                    disabled={!selectedCharacterId}
-                    className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
-                  >
-                    Next: Story Idea <ArrowRight size={18} />
-                  </button>
-                </div>
+                {/* Next: Story Idea — moved to top-right of card header (2026-05-12) */}
               </div>
             )}
           </div>
@@ -3496,8 +3683,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 1: TRANSCRIPT ── */}
         {step === 1 && (
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
-            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>One sentence · one universe</h2>
-            <p className="text-sm text-label-secondary mb-8">We just need your seed concept — the screenwriter model takes it from there.</p>
+            <div className="flex items-start justify-between gap-4 mb-8">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>One sentence · one universe</h2>
+                <p className="text-sm text-label-secondary">We just need your seed concept — the screenwriter model takes it from there.</p>
+              </div>
+              <button
+                onClick={handleNextToStyle}
+                disabled={!transcript.trim()}
+                className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
+              >
+                Next: Visual Style <ArrowRight size={14} />
+              </button>
+            </div>
 
             <div className="space-y-6">
               <div>
@@ -3542,23 +3740,26 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
             </div>
 
-            <div className="mt-10 flex justify-end flex-wrap gap-4">
-              <button
-                onClick={handleNextToStyle}
-                disabled={!transcript.trim()}
-                className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
-              >
-                Next: Visual Style <ArrowRight size={18} />
-              </button>
-            </div>
+            {/* Next: Visual Style — moved to top-right (2026-05-12) */}
           </div>
         )}
 
         {/* ── STEP 2: STYLE ── */}
         {step === 2 && (
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
-            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Choose your visual style</h2>
-            <p className="text-sm text-label-secondary mb-8">We'll use this style to generate concept art and the final video. (Photorealistic styles may trigger live-person safety review.)</p>
+            <div className="flex items-start justify-between gap-4 mb-8">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Choose your visual style</h2>
+                <p className="text-sm text-label-secondary">We'll use this style to generate concept art and the final video. (Photorealistic styles may trigger live-person safety review.)</p>
+              </div>
+              <button
+                onClick={() => handleGenerateScript(false)}
+                disabled={!selectedStyle}
+                className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
+              >
+                Next: Summon AI <Sparkle size={14} weight="fill" />
+              </button>
+            </div>
             
             {/* Category filter tabs — replaces 9-per-page pagination so users can
                 browse all styles in a category without paging next/prev repeatedly. */}
@@ -3618,15 +3819,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               );
             })()}
 
-            <div className="mt-10 flex justify-end flex-wrap gap-4">
-              <button
-                onClick={() => handleGenerateScript(false)}
-                disabled={!selectedStyle}
-                className="px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20 rounded-xl font-medium flex items-center gap-2 hover:opacity-90 disabled:opacity-50 transition-opacity"
-              >
-                Summon the AI screenwriter <Sparkle size={18} />
-              </button>
-            </div>
+            {/* Next: Summon AI screenwriter — moved to top-right (2026-05-12) */}
           </div>
         )}
 
@@ -3647,14 +3840,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
             ) : generatedScript ? (
               <div className="space-y-6">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs font-semibold uppercase tracking-wider rounded-full mb-3">
-                     <CheckCircle size={14} /> Script ready
+                {/* Header row: chip + summary on left, primary Next on right */}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs font-semibold uppercase tracking-wider rounded-full mb-3">
+                       <CheckCircle size={14} /> Script ready
+                    </div>
+                    <h2 className="text-xl font-medium text-label mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Story summary</h2>
+                    <p className="text-sm text-label-secondary leading-relaxed p-4 bg-background-secondary rounded-xl border border-background-tertiary">
+                      {generatedScript.summary}
+                    </p>
                   </div>
-                  <h2 className="text-xl font-medium text-label mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Story summary</h2>
-                  <p className="text-sm text-label-secondary leading-relaxed p-4 bg-background-secondary rounded-xl border border-background-tertiary">
-                    {generatedScript.summary}
-                  </p>
+                  <button
+                    onClick={handleNextToRender}
+                    className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Next: Render <VideoCamera size={14} />
+                  </button>
                 </div>
 
                 <div>
@@ -3677,18 +3879,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </div>
                 </div>
 
+                {/* Secondary actions only — primary "Next: Render" moved to top-right header. */}
                 <div className="mt-8 flex justify-end flex-wrap gap-4">
-                  <button onClick={() => setStep(2)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition">
+                  <button onClick={() => setStep(2)} className="px-5 py-2 text-sm text-label-secondary hover:text-label transition-colors cursor-pointer">
                     Adjust again
                   </button>
-                  <button onClick={() => handleGenerateScript(true)} className="px-6 py-3 border border-background-tertiary text-label-secondary rounded-xl hover:bg-background-secondary transition flex items-center gap-2">
-                    <ArrowsClockwise size={18} /> Regenerate script
-                  </button>
-                  <button
-                    onClick={handleNextToRender}
-                    className="px-6 py-2.5 bg-accent text-white rounded-xl text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    Confirm and enter Render Station <VideoCamera size={18} />
+                  <button onClick={() => handleGenerateScript(true)} className="px-5 py-2 text-sm text-label-secondary hover:text-label transition-colors flex items-center gap-1.5 cursor-pointer">
+                    <ArrowsClockwise size={14} /> Regenerate script
                   </button>
                 </div>
               </div>
@@ -4021,6 +4218,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       )}
       </>
       )}
+      </div>{/* content area close */}
       <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
     </div>
   );

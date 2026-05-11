@@ -307,6 +307,10 @@ function IndexPage() {
     const targetPath = SECTION_PATHS[activeSection];
     if (!targetPath) return; // user-profile 等不映射的 section
     if (activeSection === 'discover' && location.pathname.startsWith('/discover')) return;
+    /* 2026-05-11 Leon — create 频道有 /create/short, /create/series, /create/flow
+       sub-paths 由 StoryGeneratorPage 内部 sync,不要让外层 effect 重写回 /create。
+       注意排除 /create-story, /create-music (它们是独立 section,不是 create 的 sub-path)。 */
+    if (activeSection === 'create' && (location.pathname === '/create' || location.pathname.startsWith('/create/'))) return;
     if (location.pathname === targetPath) return;
     navigate(targetPath);
   }, [activeSection, location.pathname, navigate]);
@@ -453,9 +457,23 @@ function IndexPage() {
     }
   }, [activeSection]);
 
-  /* ── Dark mode: sync .dark class on <html> ── */
+  /* ── Dark mode: sync .dark class on <html> ──
+     主题切换瞬间临时禁用所有 transition,避免 bg-base 0.6s background
+     transition 在 #131a1c → #c7c7c7 中间经过中灰造成「逐渐变亮」扫描感。
+     标准做法:.theme-transitioning class 在 50ms 内 force transition:none。 */
   useEffect(() => {
-    const apply = (dark) => document.documentElement.classList.toggle('dark', dark);
+    const apply = (dark) => {
+      const html = document.documentElement;
+      html.classList.add('theme-transitioning');
+      html.classList.toggle('dark', dark);
+      /* 双 rAF 等浏览器完成 layout + paint 才移除,确保新值已经 commit。
+         避免单 rAF 在某些情况下 transition 还会触发的 race。 */
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          html.classList.remove('theme-transitioning');
+        });
+      });
+    };
     if (darkMode === true)  { apply(true);  return; }
     if (darkMode === false) { apply(false); return; }
     /* 'system' — follow OS preference */
@@ -1060,11 +1078,12 @@ function IndexPage() {
           ) : activeSection === 'create-story' || activeSection === 'create' ? (
             /* ── Story Generator page ──────────────────────────────────── */
             /* 2026-05-09 Leon — outer pt mobile-only：mobile pt-[56px]
-             * (NavigationBar ~52 + 4 breathing) / desktop pt-20 (NavigationBar
-             * ~96 + breathing)。之前 mobile pt-20 让内容偏下出屏幕，与
-             * SelfProfile/UserProfile 同模式 (Discover MasonryGrid 也是 52/96)。 */
+             * (NavigationBar ~52 + 4 breathing) / desktop pt-24 (NavigationBar
+             * 80px + 16px breathing。2026-05-11 升级 header 72 → 80 容纳
+             * Create channel pills,pt 20 → 24 保留 breathing。
+             * SelfProfile/UserProfile 仍 pt-20。 */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${isSmallScreen ? 'pt-[56px]' : 'pt-20'} ${getMainPaddingLeft(effectiveSidebar.mode)}`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${isSmallScreen ? 'pt-[56px]' : 'pt-24'} ${getMainPaddingLeft(effectiveSidebar.mode)}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <Suspense fallback={null}>

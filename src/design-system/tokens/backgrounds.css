@@ -8,6 +8,19 @@
   position: fixed; inset: 0;
   transition: background 0.6s ease;
 }
+
+/* Theme-toggle race-kill: 主题切换瞬间禁用所有 transition,
+   避免 #131a1c → #c7c7c7 的 0.6s 插值经过中灰造成「逐渐变亮」扫描感。
+   index.jsx applies `.theme-transitioning` 在 .dark toggle 之前,2 rAF 后移除。
+   覆盖所有元素的 transition / animation,确保色彩瞬变。 */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+}
 .bg-mesh {
   position: fixed; inset: 0;
   animation: bgBreathe 22s ease-in-out infinite alternate;
@@ -179,48 +192,50 @@
    16 CSS vars (Light + Dark) — values from Claude Design Tuner verbatim. */
 
 [data-channel="create"] {
+  /* v4: orriso.com 参考图氛围方向 — 克制的 subtle atmosphere,
+     spotlight + cone 都接近不可见,边角微暗,整体均匀质感 */
   --create-bg:                     #c7c7c7;
-  --create-corner-vignette-alpha:  0.30;
+  --create-corner-vignette-alpha:  0.35;               /* 0.30 → 0.35 边角微暗 */
   --create-corner-color:           60, 70, 80;
-  --create-spotlight-y:            60%;                /* 51 → 60 同 dark mode */
-  --create-spotlight-w:            102%;
-  --create-spotlight-h:            41%;
-  --create-spotlight-alpha:        1.00;
+  --create-spotlight-y:            60%;
+  --create-spotlight-w:            150%;               /* 102 → 150 扩大漫射范围 */
+  --create-spotlight-h:            50%;                /* 80 → 50 收紧不压底,给 ground 让位 */
+  --create-spotlight-alpha:        0.40;               /* 1.00 → 0.40 克制不抢眼 */
   --create-spotlight-color:        218, 218, 218;      /* #dadada 浅灰,不用纯白 */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
-  --create-top-light-alpha:        0.50;
-  --create-top-light-blur:         3.5;
+  --create-top-light-alpha:        0.25;               /* 0.50 → 0.25 氛围式 */
+  --create-top-light-blur:         9;                  /* 3.5 → 9 边缘融化 */
   --create-top-light-color:        255, 255, 255;
-  --create-fog-start:              59%;
+  --create-fog-start:              50%;                /* 59 → 50: 地面带从屏幕一半开始,horizon 氛围 */
   --create-fog-end-y:              100%;
-  --create-fog-end-alpha:          0.39;
+  --create-fog-end-alpha:          0.70;               /* 0.50 → 0.70: 地面更深 */
   --create-fog-color:              80, 88, 95;
   --create-fog-noise-amount:       0.15;
   --create-fog-noise-scale:        2.55;
   --create-grain-opacity:          0;     /* Hidden — .bg-dither is the only dither layer per patch HANDOFF */
 }
 .dark [data-channel="create"] {
-  /* v3: Light 同套几何 + alpha,但 spotlight/cone 颜色换成 backup 调过的
-     深 teal #033236 (3, 50, 54) — 之前 alpha 0.6 时调出来的颜色,在
-     alpha 1.0 下中心直接显示该 teal 色 */
-  --create-bg:                     #131a1c;             /* lifted toward spotlight #142a30 to reduce edge darkness */
+  /* v4: teal → blue-shifted desaturated。降色彩纯度,色相由 teal/cyan 偏向纯蓝。
+     原 (30,63,72) cyan-teal → (35,52,85) 蓝色主导;G 降 11、B 升 13、R 微提
+     2 减饱和。视觉上更冷静、不那么"霓虹蓝绿"。 */
+  --create-bg:                     #16181c;             /* #14181e → #16181c: 减蓝,接近中性深灰 */
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;
   --create-spotlight-y:            60%;
   --create-spotlight-w:            150%;
   --create-spotlight-h:            102.5%;
   --create-spotlight-alpha:        1.00;
-  --create-spotlight-color:        30, 63, 72;         /* #1e3f48 — 比 #142a30 各通道 +50%,同色相更亮 */
+  --create-spotlight-color:        50, 56, 64;         /* (42,54,72) → (50,56,64): R-B 极差 30→14 大幅去饱和,清冷月光感 */
   --create-top-light-y:            0%;
   --create-top-light-h:            91%;                /* 41 + 50 = 91% */
   --create-top-light-top-w:        21%;
   --create-top-light-bottom-w:     60%;
-  --create-top-light-alpha:        1.00;               /* 0.50 → 1.00: bg lifted to #131a1c,cone alpha 需更高才可见 */
+  --create-top-light-alpha:        0.80;               /* 1.00 → 0.80: 整体降浓度,避免顶部色相堆积 */
   --create-top-light-blur:         12;                  /* 3.5 → 12: feather 50px → ~173px,边缘融入更彻底 */
-  --create-top-light-color:        20, 42, 48;         /* #142a30 same as spotlight */
+  --create-top-light-color:        32, 38, 46;         /* (28,38,52) → (32,38,46): R-B 24→14 同步去饱和 */
   --create-fog-start:              59%;
   --create-fog-end-y:              100%;
   --create-fog-end-alpha:          0.39;

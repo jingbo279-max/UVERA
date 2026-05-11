@@ -4,9 +4,50 @@
  * iOS mapping: UINavigationBar + glass buttons (.thinMaterial / .thickMaterial)
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken } from '@phosphor-icons/react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken, Sparkle, FilmStrip, FlowArrow } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
+
+/* ── Create channel pills — desktop header centre (2026-05-11 Leon) ──
+ * 把 Short/Series/Flow 三 pill 放进 Header,腾出主内容垂直空间。
+ * Single-line icon + title,active 用 liquid-glass-clear / default ultra-thin。
+ * Click 通过 React Router navigate(/create/*),URL 是 single source of truth。 */
+function CreateChannelPills({ pathname, onNavigate }) {
+  const pills = [
+    { key: 'short',  title: 'Short',  icon: Sparkle,   path: '/create/short' },
+    { key: 'series', title: 'Series', icon: FilmStrip, path: '/create/series' },
+    { key: 'flow',   title: 'Flow',   icon: FlowArrow, path: '/create/flow', muted: true, badge: 'Beta' },
+  ];
+  const activeKey =
+    pathname === '/create/short'  ? 'short'  :
+    pathname === '/create/series' ? 'series' :
+    pathname === '/create/flow'   ? 'flow'   : null;
+  return (
+    <div className="flex gap-2 items-center">
+      {pills.map(pill => {
+        const isActive  = activeKey === pill.key;
+        const Icon      = pill.icon;
+        const iconColor = pill.muted ? 'text-label-tertiary' : 'text-accent';
+        return (
+          <button
+            key={pill.key}
+            onClick={() => onNavigate(pill.path)}
+            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors w-[120px] ${isActive ? 'liquid-glass-clear' : 'liquid-glass-ultra-thin'}`}
+          >
+            <Icon size={18} weight="fill" className={iconColor} />
+            <span className="text-sm font-medium text-label leading-none">{pill.title}</span>
+            {pill.badge && (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 leading-none">
+                {pill.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const LANGUAGES = [
   { value: 'en',    label: 'English' },
@@ -24,6 +65,8 @@ export default function Header({
   /* Discover immerse 态 (2026-04-25): 左槽显示 SquaresFour 返回按钮 */
   discoverView, onExitImmerse,
 }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
   const [langMenuOpen,  setLangMenuOpen]  = useState(false);
   const [language,      setLanguage]      = useState('en');
@@ -287,7 +330,7 @@ export default function Header({
     <header
       className="z-40 grid items-center"
       style={{
-        height: '72px',
+        height: '80px',
         flexShrink: 0,
         paddingRight: '24px',
         gridTemplateColumns: '1fr auto 1fr',
@@ -314,7 +357,8 @@ export default function Header({
         </button>
       </div>
 
-      {/* Centre: SegmentedControl — desktop, browse 态渲染；immerse 态隐藏让出沉浸感 */}
+      {/* Centre: SegmentedControl (discover) / CreateChannelPills (create) /
+        * empty for other sections。Discover immerse 态隐藏让出沉浸感。 */}
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', pointerEvents: 'auto' }}>
         {activeSection === 'discover' && discoverView !== 'immerse' && !!discoverSegments && (
           <SegmentedControl
@@ -324,6 +368,9 @@ export default function Header({
             className="w-[300px]"
             overDark={overDarkBg}
           />
+        )}
+        {activeSection === 'create' && (
+          <CreateChannelPills pathname={location.pathname} onNavigate={navigate} />
         )}
       </div>
 
