@@ -182,7 +182,7 @@
   --create-bg:                     #c7c7c7;
   --create-corner-vignette-alpha:  0.30;
   --create-corner-color:           60, 70, 80;
-  --create-spotlight-y:            51%;
+  --create-spotlight-y:            60%;                /* 51 → 60 同 dark mode */
   --create-spotlight-w:            102%;
   --create-spotlight-h:            41%;
   --create-spotlight-alpha:        1.00;
