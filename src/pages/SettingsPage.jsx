@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Wallet, GearSix, Question, FileText, ArrowLeft,
-  UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken
+  UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken,
+  VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle
 } from '@phosphor-icons/react';
 
 import { supabase } from '../api/supabaseClient';
@@ -129,12 +130,132 @@ export default function SettingsPage({
 
 /* ── Tab Views ── */
 
+/* ─────────────────────────────────────────────────────────────────
+ * Token activity row — one entry of the consumption history list.
+ *
+ * Sources data from public.generation_logs (one row per AI call). The
+ * RLS policy generation_logs_self_read (migration 20260511) lets the
+ * row owner read their own activity directly via supabase client.
+ * ─────────────────────────────────────────────────────────────────── */
+const GENERATION_TYPE_META = {
+  video:           { icon: VideoCamera, label: 'Video' },
+  concept_image:   { icon: ImageIcon,   label: 'Image' },
+  script:          { icon: TextT,       label: 'Script' },
+  asset_describe:  { icon: TextT,       label: 'Asset description' },
+  optimize_prompt: { icon: MagicWand,   label: 'Prompt optimize' },
+  random_ideas:    { icon: MagicWand,   label: 'Idea suggestions' },
+};
+
+const formatTimeAgo = (iso) => {
+  if (!iso) return '—';
+  const ms = Date.now() - new Date(iso).getTime();
+  if (ms < 0) return new Date(iso).toLocaleDateString();
+  const min = Math.floor(ms / 60000);
+  if (min < 1)  return 'just now';
+  if (min < 60) return `${min}m ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24)   return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30)   return `${d}d ago`;
+  return new Date(iso).toLocaleDateString();
+};
+
+function TokenActivityRow({ entry }) {
+  const meta = GENERATION_TYPE_META[entry.generation_type] || { icon: SparkleToken, label: entry.generation_type };
+  const Icon = meta.icon;
+  const isFailed = entry.status === 'failed';
+  const isPending = entry.status === 'started' || entry.status === 'pending';
+  const credits = Number(entry.credits_charged) || 0;
+
+  return (
+    <div className="flex items-center gap-3 py-3 px-4 hover:bg-background-secondary/50 transition-colors">
+      <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
+        isFailed ? 'bg-zinc-500/10 text-zinc-500' :
+        isPending ? 'bg-amber-500/10 text-amber-500' :
+                    'bg-indigo-500/10 text-indigo-500'
+      }`}>
+        <Icon size={18} weight={isFailed ? 'regular' : 'fill'} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-sm font-medium text-label truncate">
+          {meta.label}
+          {isFailed && (
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 bg-zinc-500/10 px-1.5 py-0.5 rounded">Failed</span>
+          )}
+          {isPending && (
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded">Pending</span>
+          )}
+        </div>
+        <div className="text-[11px] text-label-tertiary mt-0.5">
+          {formatTimeAgo(entry.started_at)}
+          {entry.resolution && ` · ${entry.resolution}`}
+          {entry.duration_seconds && ` · ${entry.duration_seconds}s`}
+        </div>
+      </div>
+      <div className={`text-sm font-medium tabular-nums flex-shrink-0 ${
+        isFailed ? 'text-zinc-500 line-through' : 'text-label'
+      }`}>
+        {credits > 0 ? `−${credits.toLocaleString()}` : '0'}
+      </div>
+    </div>
+  );
+}
+
 function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [localCredits, setLocalCredits] = useState(credits);
   const [claiming, setClaiming] = useState(false);
   const [claimableToday, setClaimableToday] = useState(false);
   const [claimMessage, setClaimMessage] = useState(null);
   const isPaid = tier && tier !== 'free';
+
+  // Token activity history — pulled from generation_logs via RLS-gated
+  // self-read policy. Paginated with "Load more" — 20 rows at a time.
+  const HISTORY_PAGE_SIZE = 20;
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(null);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(true);
+  const [historyTotal, setHistoryTotal] = useState(null);
+
+  const loadHistory = async (page = 0, append = false) => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setHistoryError('Sign in to view your activity.');
+        return;
+      }
+      const from = page * HISTORY_PAGE_SIZE;
+      const to   = from + HISTORY_PAGE_SIZE - 1;
+      const { data, error, count } = await supabase
+        .from('generation_logs')
+        .select('id, generation_type, credits_charged, started_at, status, resolution, duration_seconds', { count: 'exact' })
+        .eq('user_id', session.user.id)
+        .order('started_at', { ascending: false })
+        .range(from, to);
+      if (error) throw error;
+      const rows = data || [];
+      setHistory(prev => append ? [...prev, ...rows] : rows);
+      setHistoryHasMore(rows.length >= HISTORY_PAGE_SIZE);
+      setHistoryPage(page);
+      if (count !== null && count !== undefined) setHistoryTotal(count);
+    } catch (e) {
+      console.warn('Token activity history fetch failed:', e);
+      setHistoryError(e.message || 'Failed to load history');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => { loadHistory(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  // Total credits consumed shown in history (cap = visible rows since
+  // we don't fetch all). Just a quick stat for the user's reference.
+  const visibleConsumed = history
+    .filter(h => h.status !== 'failed')
+    .reduce((sum, h) => sum + (Number(h.credits_charged) || 0), 0);
 
   // Universal daily login bonus — every user (free + paid) can claim 6 credits/day.
   // Detect whether today's claim is still available.
@@ -266,6 +387,88 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               View Invoices
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* ── Token Activity — consumption history from generation_logs ─
+          Lists each AI call (video / image / script / etc.) the user has
+          made, with the credits spent. Failed calls (`status='failed'`)
+          are dimmed because the system refunds those credits at the
+          /api/volcengine/video/status failure branch. Daily claims +
+          subscription grants + admin grants are NOT in this list (those
+          are inflows; this view is purely consumption-side, matching
+          Leon's "消耗明细查询" ask).                                       */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Token activity</h4>
+          <button
+            onClick={() => loadHistory(0, false)}
+            disabled={historyLoading}
+            className="px-2.5 py-1 text-xs font-medium text-label-tertiary hover:text-label bg-background-secondary border border-background-tertiary rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+            title="Refresh history"
+          >
+            <ArrowsClockwise size={12} className={historyLoading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
+          {historyLoading && history.length === 0 && (
+            <div className="py-10 px-6 text-center text-sm text-label-tertiary flex items-center justify-center gap-2">
+              <ArrowsClockwise size={14} className="animate-spin" />
+              Loading your activity…
+            </div>
+          )}
+
+          {historyError && history.length === 0 && (
+            <div className="py-8 px-6 text-center">
+              <XCircle size={24} className="text-red-400 mx-auto mb-2" />
+              <p className="text-sm text-label-secondary">{historyError}</p>
+              <button
+                onClick={() => loadHistory(0, false)}
+                className="mt-3 px-3 py-1.5 text-xs font-medium text-label bg-background border border-background-tertiary rounded-md hover:border-label-quaternary transition-colors"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!historyLoading && !historyError && history.length === 0 && (
+            <div className="py-12 px-6 text-center">
+              <SparkleToken size={28} className="text-label-quaternary mx-auto mb-2" />
+              <p className="text-sm font-medium text-label mb-1">No activity yet</p>
+              <p className="text-xs text-label-tertiary max-w-xs mx-auto">
+                Generate your first video or image from the Create page and it'll show up here.
+              </p>
+            </div>
+          )}
+
+          {history.length > 0 && (
+            <>
+              <div className="divide-y divide-background-tertiary">
+                {history.map(entry => (
+                  <TokenActivityRow key={entry.id} entry={entry} />
+                ))}
+              </div>
+              <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
+                <div className="text-[11px] text-label-tertiary">
+                  {historyTotal != null
+                    ? <>Showing {history.length} of {historyTotal} entries · <span className="text-label-secondary">{visibleConsumed.toLocaleString()} tokens shown</span></>
+                    : <>{history.length} entries shown</>
+                  }
+                </div>
+                {historyHasMore && (
+                  <button
+                    onClick={() => loadHistory(historyPage + 1, true)}
+                    disabled={historyLoading}
+                    className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                  >
+                    {historyLoading ? 'Loading…' : 'Load more →'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>
