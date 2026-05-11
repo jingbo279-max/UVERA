@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import {
   Play, Pause, SkipForward, SkipBack,
   SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
-  Monitor, SquaresFour, CircleNotch, TreeStructure,
+  Monitor, SquaresFour, CircleNotch, TreeStructure, VideoCamera,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';

@@ -643,9 +643,24 @@ function IndexPage() {
     ? shuffledMediaItems.filter(i => i.tags?.includes(activeFilter))
     : shuffledMediaItems;
 
-  /* Discover "关注" Tab — MVP: empty (no follow data yet) */
+  /* Discover "关注" Tab — show works whose author is in the user's
+   * `followingUsers` Set (populated by /api/follows on mount via
+   * fetchUserFollowing). Pre-fix this was hardcoded to [] as an MVP
+   * stub — comment said "MVP: empty (no follow data yet)" — which made
+   * the Follow tab look broken once users actually started following
+   * creators (Leon bug report 2026-05-11).
+   *
+   * Field mapping: recommended_content.artist stores the creator's
+   * auth.users.id (uuid) since the 2026-04-20 schema migration. We
+   * sort by createdAt desc so latest works appear first. */
   const discoverFilteredItems = (activeSection === 'discover' && discoverTab === 'follow')
-    ? []
+    ? shuffledMediaItems
+        .filter(item => item.artist && followingUsers.has(item.artist))
+        .sort((a, b) => {
+          const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return tb - ta;
+        })
     : filteredMediaItems;
 
   const chips = HOME_CHIPS;

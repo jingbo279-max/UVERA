@@ -483,22 +483,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Recast / Continuation. Without this the user sits forever on the
   // "Preparing video assets…" loading screen because the normal
   // Quick Mode handoff (user clicks "Confirm and enter Render Station"
-  // at step 3) is hidden behind the loading overlay for these flows.
+  // at step 3) is hidden behind the loading overlay for Continuation
+  // (sequel flow — user already saw the story context on the parent video,
+  // so re-reviewing an AI-generated continuation is redundant).
+  //
+  // Recast does NOT auto-advance — user explicitly wants to rewrite the
+  // story with new characters, so they need to see and edit the script
+  // before render. Removing isRecast from the trigger (2026-05-11 Leon
+  // bug report: "无重新撰写故事，现在是直接自动生成完成无法重新撰写").
   //
   // Guard with renderProgress === 0 so we only fire once — the render
   // pipeline itself moves renderProgress to 1+ inside handleNextToRender.
-  // Use a separate ref so a Recast restart (back-button) re-arms.
+  // Use a separate ref so a Continuation restart (back-button) re-arms.
   const autoRenderTriggeredRef = useRef(false);
   useEffect(() => {
     if (
-      (isContinuation || isRecast) &&
+      isContinuation &&
+      !isRecast &&  // explicit guard — Recast pauses at step 3 for review
       generatedScript &&
       !isGeneratingScript &&
       renderProgress === 0 &&
       !autoRenderTriggeredRef.current
     ) {
       autoRenderTriggeredRef.current = true;
-      console.log("[Continuation/Recast] Script ready — auto-advancing to render…");
+      console.log("[Continuation] Script ready — auto-advancing to render…");
       handleNextToRender();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
