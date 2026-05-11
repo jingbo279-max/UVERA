@@ -186,7 +186,7 @@
   --create-spotlight-w:            102%;
   --create-spotlight-h:            41%;
   --create-spotlight-alpha:        1.00;
-  --create-spotlight-color:        255, 255, 255;
+  --create-spotlight-color:        218, 218, 218;      /* #dadada 浅灰,不用纯白 */
   --create-top-light-y:            0%;
   --create-top-light-h:            41%;
   --create-top-light-top-w:        21%;
