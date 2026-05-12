@@ -12,6 +12,8 @@ import {
   canAccessFlow,
   getNextTier,
   tierUnlocking,
+  getResolutionOptions,
+  hasWatermark,
   TIER_DISPLAY,
 } from '../data/plans';
 import { Lock } from '@phosphor-icons/react';
@@ -485,12 +487,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setTier(profile.tier);
       setDailyShareCount(profile.dailyShareCount || 0);
 
-      // Auto-enforce tier restrictions
+      // Auto-enforce tier-resolution cap via plans.js (β config)
+      // FREE: 480p / STARTER: 720p / CREATOR: 1080p / STUDIO: 4K
+      const allowed = getResolutionOptions(profile.tier || 'free');
+      if (!allowed.includes(videoResolution)) {
+        setVideoResolution(allowed[allowed.length - 1]); // cap to highest allowed
+      }
+      // FREE 用基础 model,其他 tier 保持已选 model
       if (profile.tier === 'free') {
-        setVideoResolution('480p');
         setVideoModel('ep-20260423195810-cx7nc');
-      } else if (profile.tier === 'creator' && videoResolution === '1080p') {
-        setVideoResolution('720p');
       }
     });
   }, []);
@@ -3262,9 +3267,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
                   <VideoCamera size={16}/>
                   <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoResolution} onChange={e => setVideoResolution(e.target.value)}>
-                    <option value="480p">480P</option>
-                    <option value="720p">720P</option>
-                    <option value="1080p">1080P</option>
+                    {(() => {
+                      const allowed = getResolutionOptions(userTier);
+                      const ALL = ['480p', '720p', '1080p'];
+                      return ALL.map(r => {
+                        const locked   = !allowed.includes(r);
+                        const unlockBy = locked ? tierUnlocking(r) : null;
+                        return (
+                          <option key={r} value={r} disabled={locked}>
+                            {r.toUpperCase()}{locked && unlockBy ? ` · ${TIER_DISPLAY[unlockBy]?.label}+` : ''}
+                          </option>
+                        );
+                      });
+                    })()}
                   </select>
                 </div>
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
@@ -3276,6 +3291,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </select>
                 </div>
               </div>
+
+              {/* Watermark hint (FREE tier only) */}
+              {hasWatermark(userTier) && (
+                <p className="text-xs text-label-tertiary -mt-2 flex items-center gap-1.5">
+                  <Lock size={12} weight="fill" className="text-label-tertiary" />
+                  Output includes Uvera watermark.{' '}
+                  <button onClick={() => navigate('/subscription')} className="text-accent hover:underline cursor-pointer">
+                    Upgrade to remove
+                  </button>
+                </p>
+              )}
 
               {/* Duration Slider */}
               <div className="w-full mt-2">
@@ -4071,20 +4097,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      <div className="grid grid-cols-2 gap-4">
                        <div>
                          <label className="block text-xs text-label-secondary mb-1">Resolution</label>
-                         <select 
-                           value={videoResolution} 
+                         <select
+                           value={videoResolution}
                            onChange={e => setVideoResolution(e.target.value)}
                            className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
                          >
-                           <option value="480p">480p (Standard)</option>
-                           <option value="720p" disabled={tier === 'free'}>720p (Creator/Studio)</option>
-                           <option value="1080p" disabled={tier !== 'studio'}>1080p (Studio Only)</option>
+                           {(() => {
+                             const allowed = getResolutionOptions(userTier);
+                             const ALL = ['480p', '720p', '1080p'];
+                             return ALL.map(r => {
+                               const locked   = !allowed.includes(r);
+                               const unlockBy = locked ? tierUnlocking(r) : null;
+                               return (
+                                 <option key={r} value={r} disabled={locked}>
+                                   {r}{locked && unlockBy ? ` (${TIER_DISPLAY[unlockBy]?.label}+)` : ''}
+                                 </option>
+                               );
+                             });
+                           })()}
                          </select>
                        </div>
                        <div>
                          <label className="block text-xs text-label-secondary mb-1">Model engine</label>
-                         <select 
-                           value={videoModel} 
+                         <select
+                           value={videoModel}
                            onChange={e => setVideoModel(e.target.value)}
                            className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
                          >
@@ -4093,6 +4129,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          </select>
                        </div>
                      </div>
+                     {hasWatermark(userTier) && (
+                       <p className="text-xs text-label-tertiary mt-3 flex items-center gap-1.5">
+                         <Lock size={12} weight="fill" className="text-label-tertiary" />
+                         Output includes Uvera watermark.{' '}
+                         <button onClick={() => navigate('/subscription')} className="text-accent hover:underline cursor-pointer">
+                           Upgrade to remove
+                         </button>
+                       </p>
+                     )}
                    </div>
                    
                    <button onClick={handleGenerateVideo} className="px-6 py-3 mt-2 bg-accent text-white rounded-xl text-sm font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer">
