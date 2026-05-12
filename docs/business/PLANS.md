@@ -181,9 +181,24 @@ Uvera 的付费体系分**两个并行轨道**：
 
 ### 术语约定
 
+**计费单位：**
 - ❌ 不使用 "Credits"（与 Web3 credits 概念混淆）
 - ✅ 统一使用 "Tokens"
 - ⚠️ **当前代码仍用 credits**（`updateCredits()`, `claimDailyCredits()`, `orders.credits_deducted` 字段）。需规划 rename migration：DB column 改名 + API alias + 前端字段。短期前后端可并行 alias。
+
+**Actor / Character（产品术语，2026-05-12 敲定）：**
+
+| 术语 | 定义 | DB 存储 |
+|---|---|---|
+| **Actor** | 用户通过摄像头拍摄的**真人形象照片**，作为身份源 | `characters.identity_features.createdVia = 'upload'`（或 null） |
+| **Character** | 基于某一 Actor，通过 AIgen 生成的**风格化角色**（不同 Style） | `characters.identity_features.createdVia = 'generated_concept'`，`source_character_id` 指向 Actor |
+
+关系：
+- 1 Actor → N Character（一对多，每 Style 一个 Character）
+- Cast = 集合术语，指一组 Actors（影视惯用 collective noun，例如 Series 的 cast）
+- Tier limits 计数：`actors` = upload 类，`charactersPerActor` = 该 Actor 下 generated_concept 数
+
+⚠️ 历史代码命名：`characters` 表同时存 Actor + Character 两类，靠 identity_features.createdVia 区分。`source_character_id` 字段名 misleading（实际应叫 `source_actor_id`，待 rename）。前端 `selectedCharacterId` 变量可能指 Actor 或 Character。
 
 ### Tier / Token 数据存储现状（2026-05-12 同步）
 

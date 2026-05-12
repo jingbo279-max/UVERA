@@ -2562,7 +2562,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   })}
                   <button onClick={() => setShowCastPicker(true)} className="aspect-[3/4] w-20 rounded-xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-secondary hover:border-accent hover:text-accent transition-colors">
                      <Plus size={24} />
-                     <span className="text-[10px] mt-1">Pick Actor</span>
+                     <span className="text-[10px] mt-1">Pick Actor / Character</span>
                   </button>
                </div>
              </div>
@@ -3048,7 +3048,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
                           <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-purple-500" : "text-label-tertiary"} />
-                          <span className="text-[9px] mt-0.5">Pick Actor</span>
+                          <span className="text-[9px] mt-0.5">Pick Actor / Char</span>
                         </div>
                       )}
 
@@ -3710,7 +3710,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Character / Actor</h2>
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Actor / Character</h2>
                 <p className="text-sm text-label-secondary">We'll extract the Actor's core identity features and use them to bring the story to life.</p>
               </div>
               <button
