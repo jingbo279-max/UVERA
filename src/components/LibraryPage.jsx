@@ -486,7 +486,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               segments={TABS}
               value={tab}
               onChange={setTab}
-              className="w-[460px]"
+              className="w-max"
             />
           </div>
         )}
