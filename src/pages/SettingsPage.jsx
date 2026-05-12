@@ -122,7 +122,7 @@ export default function SettingsPage({
       </div>
 
       {/* ── Settings Content ── */}
-      <div className={`flex-1 min-w-0 ${isSmallScreen ? px : 'px-8 py-8'}`}>
+      <div className={`flex-1 min-w-0 ${isSmallScreen ? px : 'px-8 py-5'}`}>
         {renderTabContent()}
       </div>
     </div>
@@ -788,12 +788,12 @@ function HelpView() {
   const activeCategoryItem = helpItems.find(i => i.id === activeItem && i.id !== 'whats-new');
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
+    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
       {/* Page header — title 左 · Contact Support CTA 右 */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-lg font-medium text-label mb-1">Help Center</h3>
-          <p className="text-sm text-label-secondary">Find answers and get support from our team.</p>
+          <h3 className="text-base font-medium text-label leading-tight">Help Center</h3>
+          <p className="text-xs text-label-secondary mt-0.5">Find answers and get support from our team.</p>
         </div>
         <button className="flex-shrink-0 whitespace-nowrap px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">
           Contact Support
@@ -805,7 +805,7 @@ function HelpView() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
         {/* ── Left nav: What's New (pinned) + categories from DB ── */}
-        <aside className="space-y-3">
+        <aside className="space-y-2">
           {helpItems.map(item => {
             const isActive = activeItem === item.id;
             return (
@@ -813,16 +813,16 @@ function HelpView() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveItem(item.id)}
-                className={`w-full text-left p-4 rounded-2xl border transition-colors cursor-pointer ${
+                className={`w-full text-left px-3.5 py-2.5 rounded-2xl border transition-colors cursor-pointer ${
                   isActive
                     ? 'border-accent bg-accent/5'
                     : 'border-background-tertiary bg-background-secondary hover:border-label-quaternary'
                 }`}
               >
-                <h4 className={`text-sm font-medium mb-1 transition-colors ${isActive ? 'text-accent' : 'text-label'}`}>
+                <h4 className={`text-sm font-medium transition-colors ${isActive ? 'text-accent' : 'text-label'}`}>
                   {item.title}
                 </h4>
-                <p className="text-xs text-label-secondary leading-relaxed truncate">{item.desc}</p>
+                <p className="text-xs text-label-secondary leading-relaxed truncate mt-0.5">{item.desc}</p>
               </button>
             );
           })}
@@ -893,10 +893,10 @@ function HelpView() {
                       type="button"
                       onClick={() => toggleVersion(rel.version)}
                       aria-expanded={isExpanded}
-                      className="w-full text-left p-5 flex items-start gap-3 hover:bg-background-tertiary/40 transition-colors cursor-pointer"
+                      className="w-full text-left p-3.5 flex items-start gap-3 hover:bg-background-tertiary/40 transition-colors cursor-pointer"
                     >
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-baseline gap-3 mb-1.5 flex-wrap">
+                        <div className="flex items-baseline gap-3 mb-1 flex-wrap">
                           <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
                           <span className="text-[11px] text-label-quaternary">{rel.date}</span>
                           {idx === 0 && (
@@ -905,7 +905,7 @@ function HelpView() {
                             </span>
                           )}
                         </div>
-                        <h5 className="text-base font-medium text-label">{rel.title}</h5>
+                        <h5 className="text-sm font-medium text-label leading-tight">{rel.title}</h5>
                       </div>
                       {hasHighlights && (
                         <CaretDown
@@ -915,7 +915,7 @@ function HelpView() {
                       )}
                     </button>
                     {isExpanded && hasHighlights && (
-                      <ul className="space-y-1.5 px-5 pb-5">
+                      <ul className="space-y-1.5 px-3.5 pb-3.5">
                         {rel.highlights.map((h, i) => (
                           <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
                             <span className="text-accent flex-shrink-0">·</span>
