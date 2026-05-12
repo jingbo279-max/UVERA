@@ -23,7 +23,7 @@ const TABS = [
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
   { value: 'recasts',     label: 'Recasts',     icon: VideoCamera  },
   { value: 'series',      label: 'Series',      icon: FilmStrip    },
-  { value: 'uploads',     label: 'My Uploads',  icon: CloudArrowUp },
+  { value: 'uploads',     label: 'Uploads',     icon: CloudArrowUp },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
 
