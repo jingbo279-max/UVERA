@@ -1752,8 +1752,22 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
       const r = await fetch(`/api/admin/users/list?${params.toString()}`, {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
-      const data = await r.json();
-      if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+      /* 2026-05-12 防御: r.json() 在 r.body 为空 (401/204/CF cold-start) 时
+         会抛 "Unexpected end of JSON input"。先 text() + 显式 parse,把错误
+         消息合并成可读的 HTTP code + body。 */
+      const rawText = await r.text();
+      let data = {};
+      if (rawText) {
+        try { data = JSON.parse(rawText); }
+        catch { data = { errMessage: `Non-JSON body: ${rawText.slice(0, 80)}` }; }
+      }
+      if (!r.ok) {
+        if (r.status === 401) {
+          throw new Error('Session expired — please sign out and sign back in.');
+        }
+        throw new Error(data.errMessage || `HTTP ${r.status}${rawText ? '' : ' (empty body)'}`);
+      }
+      if (!data.success) throw new Error(data.errMessage || 'API returned non-success status');
       setItems(data.users || []);
     } catch (e) {
       setError(e.message);
