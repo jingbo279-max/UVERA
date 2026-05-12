@@ -722,23 +722,19 @@ function HelpView() {
   const [articles, setArticles] = useState([]);
   const [articlesError, setArticlesError] = useState(null);
   const [activeItem, setActiveItem] = useState('whats-new'); // default selection
-  /* What's New: 最近 5 条；默认仅最新一条展开 — 其余折叠点击 toggle。 */
-  const [expandedVersions, setExpandedVersions] = useState(new Set());
+  /* What's New: 最近 5 条；single-select accordion — 同时只能 1 条展开，
+   *  默认最新一条展开。点击其他条 → 当前条自动折叠。 */
+  const [expandedVersion, setExpandedVersion] = useState(null);
 
   // Once releases load, expand the latest version by default.
   useEffect(() => {
     if (releases && releases.length > 0) {
-      setExpandedVersions(new Set([releases[0].version]));
+      setExpandedVersion(releases[0].version);
     }
   }, [releases]);
 
   const toggleVersion = (version) => {
-    setExpandedVersions(prev => {
-      const next = new Set(prev);
-      if (next.has(version)) next.delete(version);
-      else next.add(version);
-      return next;
-    });
+    setExpandedVersion(prev => prev === version ? null : version);
   };
 
   useEffect(() => {
@@ -852,7 +848,7 @@ function HelpView() {
               {/* Show only the most recent 5 releases. Latest expanded by default
                *  (effect on releases load); others collapse — click header to toggle. */}
               {releases && releases.slice(0, 5).map((rel, idx) => {
-                const isExpanded = expandedVersions.has(rel.version);
+                const isExpanded = expandedVersion === rel.version;
                 const hasHighlights = rel.highlights && rel.highlights.length > 0;
                 return (
                   <article
