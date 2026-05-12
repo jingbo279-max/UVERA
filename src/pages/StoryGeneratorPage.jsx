@@ -2546,7 +2546,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              </div>
              
              <div>
-               <label className="block text-sm font-medium text-label mb-2">Cast</label>
+               <label className="block text-sm font-medium text-label mb-2">Cast (Actors)</label>
                <div className="flex flex-wrap gap-4">
                   {seriesCastIds.map(id => {
                      const char = characters.find(c => c.id === id);
@@ -2562,7 +2562,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   })}
                   <button onClick={() => setShowCastPicker(true)} className="aspect-[3/4] w-20 rounded-xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-secondary hover:border-accent hover:text-accent transition-colors">
                      <Plus size={24} />
-                     <span className="text-[10px] mt-1">Pick character</span>
+                     <span className="text-[10px] mt-1">Pick Actor</span>
                   </button>
                </div>
              </div>
@@ -2570,7 +2570,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              {showCastPicker && (
                <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                  <div className="flex justify-between items-center mb-4">
-                   <h4 className="text-sm font-medium text-label">Choose cast members</h4>
+                   <h4 className="text-sm font-medium text-label">Choose Actors</h4>
                    <button onClick={() => setShowCastPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                  </div>
                  <div className="flex flex-wrap gap-3">
@@ -2950,7 +2950,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showCharacterAssetPicker ? 'border-accent bg-accent/5 text-accent' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-accent hover:text-accent'}`}
                   >
                     <UserCirclePlus size={24} className="mb-1" />
-                    <span className="text-[10px]">Pick character</span>
+                    <span className="text-[10px]">Pick Actor / Char</span>
                   </button>
                 )}
 
@@ -3048,7 +3048,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
                           <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-purple-500" : "text-label-tertiary"} />
-                          <span className="text-[9px] mt-0.5">Pick character</span>
+                          <span className="text-[9px] mt-0.5">Pick Actor</span>
                         </div>
                       )}
 
@@ -3070,7 +3070,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     {/* Character Photos List (Collapsible) */}
                     {showGenerateAssetCharPicker && characters.length > 0 && !generateAssetRefUrl && (
                       <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
-                        <p className="text-[10px] text-label-secondary mb-2">Pick a captured character photo as reference:</p>
+                        <p className="text-[10px] text-label-secondary mb-2">Pick an Actor / Character photo as reference:</p>
                         <div className="flex gap-2 overflow-x-auto pb-1">
                           {characters.map(char => (
                             <button
@@ -3097,11 +3097,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showCharacterAssetPicker && (
                 <div className="w-full p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label">Choose a character as reference</h4>
+                    <h4 className="text-sm font-medium text-label">Choose Actor / Character as reference</h4>
                     <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
                   {characters.length === 0 ? (
-                    <p className="text-sm text-label-secondary text-center py-4">No characters yet — create one in Quick mode first.</p>
+                    <p className="text-sm text-label-secondary text-center py-4">No Actor / Character yet — create one in Quick mode first.</p>
                   ) : (
                     <div className="flex flex-wrap gap-3">
                       {characters.map(char => {
@@ -3711,7 +3711,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
                 <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Character / Actor</h2>
-                <p className="text-sm text-label-secondary">We'll extract the character's core identity features and use them to bring the story to life.</p>
+                <p className="text-sm text-label-secondary">We'll extract the Actor's core identity features and use them to bring the story to life.</p>
               </div>
               <button
                 onClick={handleNextToIdea}
@@ -3736,13 +3736,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             ) : characters.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
                 <ImageIcon size={48} className="text-label-quaternary mb-4" />
-                <h3 className="text-lg font-medium text-label mb-2">No characters yet</h3>
-                <p className="text-sm text-label-secondary mb-6 max-w-sm">Capture a photo to create your first character — you'll need one before you can generate a story.</p>
+                <h3 className="text-lg font-medium text-label mb-2">No Actor yet</h3>
+                <p className="text-sm text-label-secondary mb-6 max-w-sm">Capture a photo to create your first Actor — you'll need one before you can generate a story.</p>
                 <button 
                   onClick={() => setIsAddingCharacter(true)} 
                   className="px-6 py-3 bg-label text-background rounded-full font-medium"
                 >
-                  Open camera to create character
+                  Open camera to create Actor
                 </button>
               </div>
             ) : (
@@ -4093,7 +4093,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
                 <div>
                   <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>1. Generate concept art</h4>
-                  <p className="text-xs text-label-secondary mt-1">Fusing your source character with the {selectedStyle} style.</p>
+                  <p className="text-xs text-label-secondary mt-1">Fusing your Actor with the {selectedStyle} style.</p>
                 </div>
               </div>
 
