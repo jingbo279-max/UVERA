@@ -859,9 +859,10 @@ function HelpView() {
         </aside>
 
         {/* ── Right detail: content for the selected item.
-         *    Desktop: 内部滚动（左 nav 保持可见），底部 pb-8。
-         *    Mobile: 跟随页面整体滚动，无 max-height 限制。 */}
-        <section className="md:col-span-2 space-y-4 md:max-h-[calc(100vh-260px)] md:overflow-y-auto md:pb-8 md:pr-2">
+         *    Desktop + Mobile: 跟随页面整体滚动 (父级 IndexPage wrapper 已
+         *    有 overflow-y-auto)。2026-05-12: 移除内部 max-h 限制,避免
+         *    content 短时右侧容器底部"截断"视觉,与左 nav 高度不齐。 */}
+        <section className="md:col-span-2 space-y-4 md:pb-8">
           {/* What's New: render release notes */}
           {activeItem === 'whats-new' && (
             <>
