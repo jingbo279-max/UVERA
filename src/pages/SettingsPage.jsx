@@ -757,15 +757,24 @@ function HelpView() {
   // Build the left-nav items: pin "What's New" at top, then categories
   // from DB articles grouped+counted.
   const helpItems = React.useMemo(() => {
+    /* Order:
+     *   1. What's New (pinned top, static — release-notes.json)
+     *   2. Dynamic categories sorted alpha,但 'about-us' 强制 pinned 在末尾
+     *   3. (About Us) pinned bottom if 'about-us' category 存在
+     * 这样最终 layout 与 Leon 2026-05-07 原意一致 (about-us 第 5 位),不被
+     * 后续 DB-backed 重构打乱。 */
     const items = [
-      { id: 'whats-new', title: "What's New", desc: 'Recent updates and improvements to UVERA.' },
+      { id: 'whats-new', title: "What's New", desc: 'Latest updates' },
     ];
     const byCategory = {};
     for (const a of articles) {
       if (!byCategory[a.category]) byCategory[a.category] = [];
       byCategory[a.category].push(a);
     }
-    Object.keys(byCategory).sort().forEach(cat => {
+    const PINNED_LAST = new Set(['about-us']);
+    const otherCats   = Object.keys(byCategory).filter(c => !PINNED_LAST.has(c)).sort();
+    const lastCats    = Object.keys(byCategory).filter(c =>  PINNED_LAST.has(c));
+    [...otherCats, ...lastCats].forEach(cat => {
       items.push({
         id: cat,
         title: titleizeCategory(cat),
@@ -813,7 +822,7 @@ function HelpView() {
                 <h4 className={`text-sm font-medium mb-1 transition-colors ${isActive ? 'text-accent' : 'text-label'}`}>
                   {item.title}
                 </h4>
-                <p className="text-xs text-label-secondary leading-relaxed">{item.desc}</p>
+                <p className="text-xs text-label-secondary leading-relaxed truncate">{item.desc}</p>
               </button>
             );
           })}
