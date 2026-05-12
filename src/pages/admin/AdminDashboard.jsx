@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -1708,7 +1708,12 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
  * enforces); Ban requires regular admin. UI hides actions the caller
  * isn't allowed to perform.
  */
-const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
+const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users' }) => {
+  /* 2026-05-12 mode prop:
+   *   mode='users' (default) — 完整 user list,filter pills 含 All/Paid/Admins/Banned
+   *   mode='admins'           — 只显示 admin/super_admin,filter pills 简化为
+   *                             All admins / Super / Admin。导航分立 Admin tab。 */
+  const isAdminsMode = mode === 'admins';
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -1760,17 +1765,31 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
   React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const filtered = React.useMemo(() => {
+    if (isAdminsMode) {
+      /* Admins mode: base 集 = is_admin || is_super_admin。pills 是 super/admin 切分。 */
+      const adminItems = items.filter(u => u.is_admin || u.is_super_admin);
+      if (statusFilter === 'super') return adminItems.filter(u => u.is_super_admin);
+      if (statusFilter === 'regular-admin') return adminItems.filter(u => u.is_admin && !u.is_super_admin);
+      return adminItems;
+    }
     if (statusFilter === 'all') return items;
     if (statusFilter === 'paid') return items.filter(u => u.tier && u.tier !== 'free');
     if (statusFilter === 'admin') return items.filter(u => u.is_admin);
     if (statusFilter === 'banned') return items.filter(u => u.banned);
     return items;
-  }, [items, statusFilter]);
+  }, [items, statusFilter, isAdminsMode]);
 
-  const counts = {
-    all: items.length,
-    paid: items.filter(u => u.tier && u.tier !== 'free').length,
-    admin: items.filter(u => u.is_admin).length,
+  const counts = isAdminsMode ? (() => {
+    const adminItems = items.filter(u => u.is_admin || u.is_super_admin);
+    return {
+      all:             adminItems.length,
+      super:           adminItems.filter(u => u.is_super_admin).length,
+      'regular-admin': adminItems.filter(u => u.is_admin && !u.is_super_admin).length,
+    };
+  })() : {
+    all:    items.length,
+    paid:   items.filter(u => u.tier && u.tier !== 'free').length,
+    admin:  items.filter(u => u.is_admin).length,
     banned: items.filter(u => u.banned).length,
   };
 
@@ -1852,12 +1871,18 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers }) => {
     return new Date(iso).toLocaleDateString();
   };
 
-  const FILTERS = [
-    { id: 'all',    label: 'All' },
-    { id: 'paid',   label: 'Paid' },
-    { id: 'admin',  label: 'Admins' },
-    { id: 'banned', label: 'Banned' },
-  ];
+  const FILTERS = isAdminsMode
+    ? [
+        { id: 'all',            label: 'All admins' },
+        { id: 'super',          label: 'Super' },
+        { id: 'regular-admin',  label: 'Admin' },
+      ]
+    : [
+        { id: 'all',    label: 'All' },
+        { id: 'paid',   label: 'Paid' },
+        { id: 'admin',  label: 'Admins' },
+        { id: 'banned', label: 'Banned' },
+      ];
 
   return (
     <div className="space-y-4">
@@ -4782,6 +4807,7 @@ export default function AdminDashboard() {
   // every other tab. The tab is also rendered conditionally below
   // so a stale `activeTab` state can't surface SystemSettingsView.
   const allMenuItems = [
+    { id: 'admins', label: 'Admins', icon: ShieldCheck },
     { id: 'users', label: 'Users', icon: Users },
     { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
     { id: 'works', label: 'User Works', icon: PlayCircle },
@@ -4892,7 +4918,8 @@ export default function AdminDashboard() {
           })()}
 
           {/* Conditional Views */}
-          {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} />}
+          {activeTab === 'admins' && <UsersView mode="admins" />}
+          {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} mode="users" />}
           {activeTab === 'orders' && <OrdersView />}
           {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
