@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Wallet, GearSix, Question, FileText, ArrowLeft,
+  Wallet, GearSix, Question, FileText, ArrowLeft, ArrowSquareOut,
   UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle
 } from '@phosphor-icons/react';
@@ -822,6 +822,31 @@ function HelpView() {
               Couldn't load articles: {articlesError}
             </div>
           )}
+
+          {/* ── Terms & Legal — placed under help nav items (2026-05-12)
+                Dedicated routes /terms /privacy /content-license remain SoT
+                (LegalPage 渲染 public/legal/*.md). 这里只是 link 入口。 */}
+          <div className="pt-4 mt-2 border-t border-background-tertiary space-y-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-label-tertiary mb-2 px-3 pt-2">
+              Terms & Legal
+            </p>
+            {[
+              { label: 'Terms of Service',  path: '/terms'           },
+              { label: 'Privacy Policy',    path: '/privacy'         },
+              { label: 'Content License',   path: '/content-license' },
+            ].map(l => (
+              <a
+                key={l.path}
+                href={l.path}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between px-3 py-2 text-sm text-label-secondary hover:text-label hover:bg-background-secondary rounded-lg transition-colors cursor-pointer"
+              >
+                <span>{l.label}</span>
+                <ArrowSquareOut size={12} className="text-label-tertiary" />
+              </a>
+            ))}
+          </div>
         </aside>
 
         {/* ── Right detail: content for the selected item.
@@ -927,40 +952,6 @@ function HelpView() {
         </section>
 
       </div>
-
-      {/* ─── Legal links — moved from former Terms & Legal tab (2026-05-12) ───
-            Dedicated routes /terms /privacy /content-license remain the source
-            of truth (LegalPage renders markdown from public/legal/*.md). */}
-      <section className="pt-6 border-t border-background-tertiary">
-        <div className="mb-3">
-          <h4 className="text-sm font-medium text-label flex items-center gap-2">
-            <FileText size={14} weight="regular" className="text-label-tertiary" />
-            Terms & Legal
-          </h4>
-          <p className="text-xs text-label-secondary mt-0.5">Our policies and terms of service.</p>
-        </div>
-        <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden max-w-2xl">
-          {[
-            { title: 'Terms of Service',  path: '/terms',           date: 'Last updated May 5, 2026 · v0.1 draft' },
-            { title: 'Privacy Policy',    path: '/privacy',         date: 'Last updated May 5, 2026 · v0.1 draft' },
-            { title: 'Content License',   path: '/content-license', date: 'Last updated May 5, 2026 · v0.1 draft' },
-          ].map((item, idx, arr) => (
-            <a
-              key={item.path}
-              href={item.path}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`w-full flex items-center justify-between p-4 hover:bg-background-tertiary transition-colors cursor-pointer text-left ${idx !== arr.length - 1 ? 'border-b border-background-tertiary' : ''}`}
-            >
-              <div>
-                <div className="text-sm font-medium text-label">{item.title}</div>
-                <div className="text-xs text-label-secondary mt-0.5">{item.date}</div>
-              </div>
-              <CaretRight size={16} className="text-label-tertiary" />
-            </a>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
