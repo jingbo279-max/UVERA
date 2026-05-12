@@ -859,10 +859,12 @@ function HelpView() {
         </aside>
 
         {/* ── Right detail: content for the selected item.
-         *    Desktop + Mobile: 跟随页面整体滚动 (父级 IndexPage wrapper 已
-         *    有 overflow-y-auto)。2026-05-12: 移除内部 max-h 限制,避免
-         *    content 短时右侧容器底部"截断"视觉,与左 nav 高度不齐。 */}
-        <section className="md:col-span-2 space-y-4 md:pb-8">
+         *    Desktop: 独立 max-h scroll,bottom 与左 Settings sidebar border-r
+         *    底部对齐 (= viewport - 80 NavBar - 64 SettingsPage pb-16 - section top
+         *    offset ≈ 240)。Mobile: 跟随页面整体滚动。
+         *    2026-05-12 v2: rounded-b-2xl + 微 bg-secondary/30 给独立容器视觉
+         *    边界,scroll 时底部圆角可见。 */}
+        <section className="md:col-span-2 space-y-4 md:max-h-[calc(100vh-240px)] md:overflow-y-auto md:rounded-b-2xl md:bg-background-secondary/30 md:p-3 md:pb-6 md:pr-2">
           {/* What's New: render release notes */}
           {activeItem === 'whats-new' && (
             <>
