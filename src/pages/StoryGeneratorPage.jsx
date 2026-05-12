@@ -304,14 +304,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Series Creation Level State
   /* creationLevel & pinnedCard 初值从 URL 解析,确保 mount 时 state 与 URL match,
      避免 state→URL effect 用过期 default state 把刷新页面 navigate 回 /create。
-     /create/short → quick / /create/series → series / /create/flow → select+flow pin */
+     2026-05-12: /create 不再渲染 "Start your creation" landing hero,而是
+     auto-redirect 到 /create/short (Short 是最高频 mode,默认显示)。Initial
+     state 直接给 'quick' 避免首次渲染时 flash 一帧 select 态。
+     映射: /create | /create/short → quick / /create/series → series /
+     /create/flow → select+flow pin */
   const [creationLevel, setCreationLevel] = useState(() => {
-    if (typeof window === 'undefined') return 'select';
+    if (typeof window === 'undefined') return 'quick';
     const parts = window.location.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'create') return 'select';
-    if (parts[1] === 'short')  return 'quick';
+    if (parts[1] === 'short' || !parts[1]) return 'quick';  // /create 默认 → quick
     if (parts[1] === 'series') return 'series';
-    return 'select';
+    return 'select';  // /create/flow → select + pinned flow (设在 pinnedCard)
   });
 
   /* ── Landing-screen pill card expand state ──
@@ -362,9 +366,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (creationLevel !== 'select') setCreationLevel('select');
       if (pinnedCard !== 'flow') setPinnedCard('flow');
     } else {
-      // /create 裸路径
-      if (creationLevel !== 'select') setCreationLevel('select');
-      // 不强制清 pinnedCard,允许用户手动 pin 短暂状态
+      // /create 裸路径 → 默认 Short (2026-05-12 Leon: Short 是最高频 mode,
+      // 作为 Create 频道 default。state→URL effect 会接手 navigate 到
+      // /create/short,这里只确保 state 对齐避免视觉 flash)
+      if (creationLevel !== 'quick') setCreationLevel('quick');
     }
   }, [location.pathname]);
 
@@ -380,10 +385,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     // URL 先变 → 让 effect 1 接手,此处 bail 避免反向 navigate
     if (pathnameChanged && !levelChanged && !pinnedChanged) return;
 
-    let target = '/create';
+    // Default target: /create/short (Short 是 Create 默认 mode)
+    let target = '/create/short';
     if (creationLevel === 'quick')  target = '/create/short';
     else if (creationLevel === 'series') target = '/create/series';
     else if (creationLevel === 'select' && pinnedCard === 'flow') target = '/create/flow';
+    // creationLevel === 'select' 且无 pinned flow → 默认 Short(transient state)
 
     if (location.pathname !== target) {
       navigate(target, { replace: true });
