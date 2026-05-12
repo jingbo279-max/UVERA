@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Wallet, GearSix, Question, FileText, ArrowLeft,
-  UserCircle, CheckCircle, WarningCircle, CaretRight, Sparkle as SparkleToken,
+  UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
@@ -722,6 +722,24 @@ function HelpView() {
   const [articles, setArticles] = useState([]);
   const [articlesError, setArticlesError] = useState(null);
   const [activeItem, setActiveItem] = useState('whats-new'); // default selection
+  /* What's New: 最近 5 条；默认仅最新一条展开 — 其余折叠点击 toggle。 */
+  const [expandedVersions, setExpandedVersions] = useState(new Set());
+
+  // Once releases load, expand the latest version by default.
+  useEffect(() => {
+    if (releases && releases.length > 0) {
+      setExpandedVersions(new Set([releases[0].version]));
+    }
+  }, [releases]);
+
+  const toggleVersion = (version) => {
+    setExpandedVersions(prev => {
+      const next = new Set(prev);
+      if (next.has(version)) next.delete(version);
+      else next.add(version);
+      return next;
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -831,33 +849,54 @@ function HelpView() {
                 <div className="text-sm text-label-tertiary">No release notes yet.</div>
               )}
 
-              {releases && releases.map((rel, idx) => (
-                <article
-                  key={rel.version}
-                  className="rounded-2xl border border-background-tertiary bg-background-secondary p-5"
-                >
-                  <div className="flex items-baseline gap-3 mb-1.5">
-                    <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
-                    <span className="text-[11px] text-label-quaternary">{rel.date}</span>
-                    {idx === 0 && (
-                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
-                        Latest
-                      </span>
+              {/* Show only the most recent 5 releases. Latest expanded by default
+               *  (effect on releases load); others collapse — click header to toggle. */}
+              {releases && releases.slice(0, 5).map((rel, idx) => {
+                const isExpanded = expandedVersions.has(rel.version);
+                const hasHighlights = rel.highlights && rel.highlights.length > 0;
+                return (
+                  <article
+                    key={rel.version}
+                    className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleVersion(rel.version)}
+                      aria-expanded={isExpanded}
+                      className="w-full text-left p-5 flex items-start gap-3 hover:bg-background-tertiary/40 transition-colors cursor-pointer"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-3 mb-1.5 flex-wrap">
+                          <span className="text-xs font-mono text-label-tertiary tracking-wider">v{rel.version}</span>
+                          <span className="text-[11px] text-label-quaternary">{rel.date}</span>
+                          {idx === 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
+                              Latest
+                            </span>
+                          )}
+                        </div>
+                        <h5 className="text-base font-medium text-label">{rel.title}</h5>
+                      </div>
+                      {hasHighlights && (
+                        <CaretDown
+                          size={16}
+                          className={`flex-shrink-0 mt-1 text-label-tertiary transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                        />
+                      )}
+                    </button>
+                    {isExpanded && hasHighlights && (
+                      <ul className="space-y-1.5 px-5 pb-5">
+                        {rel.highlights.map((h, i) => (
+                          <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
+                            <span className="text-accent flex-shrink-0">·</span>
+                            <span>{h}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </div>
-                  <h5 className="text-base font-medium text-label mb-3">{rel.title}</h5>
-                  {rel.highlights && rel.highlights.length > 0 && (
-                    <ul className="space-y-1.5">
-                      {rel.highlights.map((h, i) => (
-                        <li key={i} className="flex gap-2 text-sm text-label-secondary leading-relaxed">
-                          <span className="text-accent flex-shrink-0">·</span>
-                          <span>{h}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </>
           )}
 
