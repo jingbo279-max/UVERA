@@ -33,7 +33,7 @@ const navItems = [
 const userMenuItems = [
   { Icon: Wallet,     label: 'Wallet', id: 'wallet'      },
   { Icon: GearSix,    label: 'Account Settings', id: 'settings'    },
-  { Icon: FileText,   label: 'Terms & Legal',    id: 'legal'       },
+  // 'Terms & Legal' removed (2026-05-12): merged into Help Center as link list at bottom.
 ];
 
 /* Pill base — concentric nested corners with inner button rounded-full.

@@ -13,7 +13,7 @@ const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
   { id: 'settings', label: 'Account Settings', icon: GearSix },
   { id: 'help', label: 'Help Center', icon: Question },
-  { id: 'legal', label: 'Terms & Legal', icon: FileText },
+  // 'legal' tab removed (2026-05-12): merged into Help Center as link list at bottom.
 ];
 
 export default function SettingsPage({
@@ -62,8 +62,8 @@ export default function SettingsPage({
           darkMode={darkMode} setDarkMode={setDarkMode}
           isMuted={isMuted} setIsMuted={setIsMuted}
         />;
+      case 'legal':  // 2026-05-12: 旧 'legal' tab 已合并入 Help Center,fallthrough
       case 'help': return <HelpView />;
-      case 'legal': return <LegalView />;
       default: return null;
     }
   };
@@ -927,42 +927,40 @@ function HelpView() {
         </section>
 
       </div>
-    </div>
-  );
-}
 
-function LegalView() {
-  // Routes wired to public/legal/<slug>.md sources kept in docs/.
-  // Last-updated dates pulled from the documents' "Last Updated" frontmatter.
-  const docs = [
-    { title: "Terms of Service",     path: "/terms",            date: "Last updated May 5, 2026 · v0.1 draft" },
-    { title: "Privacy Policy",       path: "/privacy",          date: "Last updated May 5, 2026 · v0.1 draft" },
-    { title: "Content License",      path: "/content-license",  date: "Last updated May 5, 2026 · v0.1 draft" },
-  ];
-  return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
-      <div>
-        <h3 className="text-lg font-medium text-label mb-1">Terms & Legal</h3>
-        <p className="text-sm text-label-secondary">Read our policies and terms of service.</p>
-      </div>
-
-      <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
-        {docs.map((item, idx, arr) => (
-          <a
-            key={idx}
-            href={item.path}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`w-full flex items-center justify-between p-5 hover:bg-background-tertiary transition-colors cursor-pointer text-left ${idx !== arr.length - 1 ? 'border-b border-background-tertiary' : ''}`}
-          >
-            <div>
-              <div className="text-sm font-medium text-label">{item.title}</div>
-              <div className="text-xs text-label-secondary mt-0.5">{item.date}</div>
-            </div>
-            <CaretRight size={16} className="text-label-tertiary" />
-          </a>
-        ))}
-      </div>
+      {/* ─── Legal links — moved from former Terms & Legal tab (2026-05-12) ───
+            Dedicated routes /terms /privacy /content-license remain the source
+            of truth (LegalPage renders markdown from public/legal/*.md). */}
+      <section className="pt-6 border-t border-background-tertiary">
+        <div className="mb-3">
+          <h4 className="text-sm font-medium text-label flex items-center gap-2">
+            <FileText size={14} weight="regular" className="text-label-tertiary" />
+            Terms & Legal
+          </h4>
+          <p className="text-xs text-label-secondary mt-0.5">Our policies and terms of service.</p>
+        </div>
+        <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden max-w-2xl">
+          {[
+            { title: 'Terms of Service',  path: '/terms',           date: 'Last updated May 5, 2026 · v0.1 draft' },
+            { title: 'Privacy Policy',    path: '/privacy',         date: 'Last updated May 5, 2026 · v0.1 draft' },
+            { title: 'Content License',   path: '/content-license', date: 'Last updated May 5, 2026 · v0.1 draft' },
+          ].map((item, idx, arr) => (
+            <a
+              key={item.path}
+              href={item.path}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`w-full flex items-center justify-between p-4 hover:bg-background-tertiary transition-colors cursor-pointer text-left ${idx !== arr.length - 1 ? 'border-b border-background-tertiary' : ''}`}
+            >
+              <div>
+                <div className="text-sm font-medium text-label">{item.title}</div>
+                <div className="text-xs text-label-secondary mt-0.5">{item.date}</div>
+              </div>
+              <CaretRight size={16} className="text-label-tertiary" />
+            </a>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
