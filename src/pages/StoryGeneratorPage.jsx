@@ -3710,7 +3710,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select your cast</h2>
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Character / Actor</h2>
                 <p className="text-sm text-label-secondary">We'll extract the character's core identity features and use them to bring the story to life.</p>
               </div>
               <button
