@@ -3967,15 +3967,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <button
                         key={style.id}
                         onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
-                        className={`relative flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all bg-gradient-to-br ${style.color} ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02] bg-white' : `${style.border} hover:border-label-tertiary opacity-80 hover:opacity-100`}`}
+                        className={`group relative aspect-[4/3] rounded-2xl overflow-hidden border-2 transition-all cursor-pointer ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02]' : `${style.border} hover:border-label-tertiary opacity-90 hover:opacity-100`}`}
                       >
-                        {selectedStyle === style.id && (
-                          <div className="absolute top-3 right-3 text-accent"><CheckCircle weight="fill" size={20} /></div>
+                        {/* Style preview image */}
+                        {style.image ? (
+                          <img
+                            src={style.image}
+                            alt={style.name}
+                            loading="lazy"
+                            className="absolute inset-0 w-full h-full object-cover transition-transform group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className={`absolute inset-0 bg-gradient-to-br ${style.color} flex items-center justify-center`}>
+                            <ImageIcon size={32} weight="light" className="text-label-tertiary" />
+                          </div>
                         )}
-                        <ImageIcon size={32} weight={selectedStyle === style.id ? 'duotone' : 'light'} className={selectedStyle === style.id ? 'text-accent' : 'text-label-tertiary'} />
-                        <div className="text-center">
-                          <p className="text-sm font-medium text-label">{style.name}</p>
-                          <p className="text-[11px] text-label-secondary mt-1">{CATEGORY_LABELS[style.category] || style.category}</p>
+                        {/* Gradient overlay for text legibility */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                        {/* Check mark for selected */}
+                        {selectedStyle === style.id && (
+                          <div className="absolute top-3 right-3 bg-accent text-white rounded-full p-1 shadow-md">
+                            <CheckCircle weight="fill" size={18} />
+                          </div>
+                        )}
+                        {/* Name + category overlay (bottom-left, on dark gradient) */}
+                        <div className="absolute bottom-0 left-0 right-0 p-3 text-left">
+                          <p className="text-sm font-semibold text-white leading-tight drop-shadow-md">{style.name}</p>
+                          <p className="text-[11px] text-white/70 mt-0.5 drop-shadow">{CATEGORY_LABELS[style.category] || style.category}</p>
                         </div>
                       </button>
                     ))}

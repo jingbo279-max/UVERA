@@ -2,6 +2,7 @@ export const STYLES = [
   // 一、🖌️ 动画经典（19 种）
   {
     id: 'ink-wash',
+    image: '/styles/ink-wash.jpg',
     name: '水墨山水 · Ink Wash',
     icon: '🖌️',
     category: '动画经典',
@@ -15,6 +16,7 @@ export const STYLES = [
   },
   {
     id: 'dunhuang-mural',
+    image: '/styles/dunhuang.jpg',
     name: '敦煌壁画 · Dunhuang Mural',
     icon: '🏛️',
     category: '动画经典',
@@ -28,6 +30,7 @@ export const STYLES = [
   },
   {
     id: 'ukiyo-e',
+    image: '/styles/ukiyoe.jpg',
     name: '浮世绘 · Ukiyo-e',
     icon: '🌊',
     category: '动画经典',
@@ -41,6 +44,7 @@ export const STYLES = [
   },
   {
     id: 'ghibli',
+    image: '/styles/ghibli.jpg',
     name: '吉卜力手绘 · Studio Ghibli',
     icon: '🌿',
     category: '动画经典',
@@ -54,6 +58,7 @@ export const STYLES = [
   },
   {
     id: 'pixar-disney',
+    image: '/styles/pixar.jpg',
     name: '皮克斯/迪士尼 3D · Pixar 3D',
     icon: '✨',
     category: '动画经典',
@@ -67,6 +72,7 @@ export const STYLES = [
   },
   {
     id: 'arcane',
+    image: '/styles/arcane.jpg',
     name: '双城之战 · Arcane',
     icon: '⚡',
     category: '动画经典',
@@ -80,6 +86,7 @@ export const STYLES = [
   },
   {
     id: 'spider-verse',
+    image: '/styles/spiderverse.jpg',
     name: '平行宇宙漫画 · Spider-Verse',
     icon: '🕸️',
     category: '动画经典',
@@ -93,6 +100,7 @@ export const STYLES = [
   },
   {
     id: 'claymation',
+    image: '/styles/claymation.jpg',
     name: '定格黏土 · Claymation',
     icon: '🧸',
     category: '动画经典',
@@ -106,6 +114,7 @@ export const STYLES = [
   },
   {
     id: 'cyberpunk-80s',
+    image: '/styles/cyberpunk.jpg',
     name: '80年代赛博朋克 · 80s Cyberpunk',
     icon: '🏙️',
     category: '动画经典',
@@ -119,6 +128,7 @@ export const STYLES = [
   },
   {
     id: 'belleville',
+    image: '/styles/belleville.jpg',
     name: '佳丽村三姐妹 · Belleville',
     icon: '🎭',
     category: '动画经典',
@@ -132,6 +142,7 @@ export const STYLES = [
   },
   {
     id: 'origami',
+    image: '/styles/origami.jpg',
     name: '折纸定格 · Origami',
     icon: '📄',
     category: '动画经典',
@@ -145,6 +156,7 @@ export const STYLES = [
   },
   {
     id: 'klaus-3d',
+    image: '/styles/klaus.jpg',
     name: '克劳斯风格化 3D · Klaus',
     icon: '🎄',
     category: '动画经典',
@@ -158,6 +170,7 @@ export const STYLES = [
   },
   {
     id: 'wes-anderson',
+    image: '/styles/wes-anderson.jpg',
     name: '韦斯·安德森 · Wes Anderson',
     icon: '🎀',
     category: '动画经典',
@@ -171,6 +184,7 @@ export const STYLES = [
   },
   {
     id: 'laika-dark',
+    image: '/styles/laika.jpg',
     name: '莱卡黑暗奇幻 · Laika Dark',
     icon: '👻',
     category: '动画经典',
@@ -184,6 +198,7 @@ export const STYLES = [
   },
   {
     id: 'european-illustration',
+    image: '/styles/european-art.jpg',
     name: '欧洲插画绘本 · Euro Illustration',
     icon: '📖',
     category: '动画经典',
@@ -197,6 +212,7 @@ export const STYLES = [
   },
   {
     id: 'lego',
+    image: '/styles/lego.jpg',
     name: '乐高积木风 · Lego',
     icon: '🧱',
     category: '动画经典',
@@ -210,6 +226,7 @@ export const STYLES = [
   },
   {
     id: 'illumination',
+    image: '/styles/illumination.jpg',
     name: '照明娱乐风 · Illumination',
     icon: '💡',
     category: '动画经典',
@@ -223,6 +240,7 @@ export const STYLES = [
   },
   {
     id: 'waking-life',
+    image: '/styles/rotoscope.jpg',
     name: '半梦半醒人生 · Waking Life',
     icon: '💭',
     category: '动画经典',
@@ -236,6 +254,7 @@ export const STYLES = [
   },
   {
     id: 'scanner-darkly',
+    image: '/styles/scanner-darkly.jpg',
     name: '黑暗扫描风 · A Scanner Darkly',
     icon: '🔍',
     category: '动画经典',
@@ -251,6 +270,7 @@ export const STYLES = [
   // 二、🎬 现代视觉 & 实验风格（14 种）
   {
     id: 'cinematic-photorealistic',
+    image: '/styles/cinematic-photorealistic.jpg',
     name: '写实电影感 · Photorealistic',
     icon: '🎬',
     category: '现代视觉与实验',
@@ -264,6 +284,7 @@ export const STYLES = [
   },
   {
     id: 'colored-claymation',
+    image: '/styles/colored-claymation.jpg',
     name: '彩粘土风 · Colored Clay',
     icon: '🎨',
     category: '现代视觉与实验',
@@ -277,6 +298,7 @@ export const STYLES = [
   },
   {
     id: 'low-poly',
+    image: '/styles/low-poly.jpg',
     name: '低多边形 · Low Poly',
     icon: '💎',
     category: '现代视觉与实验',
@@ -290,6 +312,7 @@ export const STYLES = [
   },
   {
     id: 'blown-glass',
+    image: '/styles/blown-glass.jpg',
     name: '玻璃吹制艺术 · Blown Glass',
     icon: '🔮',
     category: '现代视觉与实验',
@@ -303,6 +326,7 @@ export const STYLES = [
   },
   {
     id: 'neon-wireframe',
+    image: '/styles/neon-wireframe.jpg',
     name: '发光霓虹线框 · Neon Wireframe',
     icon: '💠',
     category: '现代视觉与实验',
@@ -316,6 +340,7 @@ export const STYLES = [
   },
   {
     id: 'crochet',
+    image: '/styles/crochet.jpg',
     name: '手工毛线编织 · Crochet',
     icon: '🧶',
     category: '现代视觉与实验',
@@ -329,6 +354,7 @@ export const STYLES = [
   },
   {
     id: 'ceramic-art',
+    image: '/styles/ceramic-art.jpg',
     name: '手工陶瓷艺术 · Ceramic Art',
     icon: '🏺',
     category: '现代视觉与实验',
@@ -342,6 +368,7 @@ export const STYLES = [
   },
   {
     id: 'steampunk',
+    image: '/styles/steampunk.jpg',
     name: '蒸汽朋克机械 · Steampunk',
     icon: '⚙️',
     category: '现代视觉与实验',
@@ -355,6 +382,7 @@ export const STYLES = [
   },
   {
     id: 'voxel-pixel',
+    image: '/styles/voxel-pixel.jpg',
     name: '像素艺术 3D · Voxel Pixel',
     icon: '🕹️',
     category: '现代视觉与实验',
@@ -368,6 +396,7 @@ export const STYLES = [
   },
   {
     id: 'classic-comic',
+    image: '/styles/classic-comic.jpg',
     name: '经典美漫 · Classic Comic',
     icon: '💥',
     category: '现代视觉与实验',
@@ -381,6 +410,7 @@ export const STYLES = [
   },
   {
     id: 'cel-animation',
+    image: '/styles/cel-animation.jpg',
     name: '赛璐珞手绘 · Cel Animation',
     icon: '🎞️',
     category: '现代视觉与实验',
@@ -394,6 +424,7 @@ export const STYLES = [
   },
   {
     id: 'shadow-puppetry',
+    image: '/styles/shadow-puppetry.jpg',
     name: '皮影戏质感 · Shadow Puppetry',
     icon: '🏮',
     category: '现代视觉与实验',
@@ -407,6 +438,7 @@ export const STYLES = [
   },
   {
     id: 'miniature',
+    image: '/styles/miniature.jpg',
     name: '超写实微缩模型 · Miniature',
     icon: '🔬',
     category: '现代视觉与实验',
@@ -420,6 +452,7 @@ export const STYLES = [
   },
   {
     id: 'toon-shaded',
+    image: '/styles/toon-shaded.jpg',
     name: '卡通渲染 · Toon-Shaded',
     icon: '🖍️',
     category: '现代视觉与实验',
@@ -435,6 +468,7 @@ export const STYLES = [
   // 三、🏮 中国传统工艺美术（6 种）
   {
     id: 'gongbi',
+    image: '/styles/gongbi.jpg',
     name: '工笔花鸟 · Gongbi',
     icon: '🖼️',
     category: '传统工艺美术',
@@ -448,6 +482,7 @@ export const STYLES = [
   },
   {
     id: 'blue-white-porcelain',
+    image: '/styles/blue-white-porcelain.jpg',
     name: '青花瓷艺 · Blue & White',
     icon: '🫖',
     category: '传统工艺美术',
@@ -461,6 +496,7 @@ export const STYLES = [
   },
   {
     id: 'woodblock-prints',
+    image: '/styles/woodblock-prints.jpg',
     name: '木版年画 · Woodblock',
     icon: '🧧',
     category: '传统工艺美术',
@@ -474,6 +510,7 @@ export const STYLES = [
   },
   {
     id: 'paper-cutting',
+    image: '/styles/paper-cutting.jpg',
     name: '中国剪纸 · Paper-Cutting',
     icon: '✂️',
     category: '传统工艺美术',
@@ -487,6 +524,7 @@ export const STYLES = [
   },
   {
     id: 'suzhou-embroidery',
+    image: '/styles/suzhou-embroidery.jpg',
     name: '苏式刺绣 · Embroidery',
     icon: '🪡',
     category: '传统工艺美术',
@@ -500,6 +538,7 @@ export const STYLES = [
   },
   {
     id: 'wood-carving',
+    image: '/styles/wood-carving.jpg',
     name: '古典木雕 · Wood Carving',
     icon: '🪵',
     category: '传统工艺美术',
@@ -515,6 +554,7 @@ export const STYLES = [
   // 四、🎮 游戏艺术 & 前卫风格（9 种）
   {
     id: 'retrowave',
+    image: '/styles/retrowave.jpg',
     name: '霓虹波 · Retrowave',
     icon: '🌆',
     category: '游戏前卫与艺术',
@@ -528,6 +568,7 @@ export const STYLES = [
   },
   {
     id: 'felted-puppet',
+    image: '/styles/felted-puppet.jpg',
     name: '毛绒布偶 · Felted Puppet',
     icon: '🧵',
     category: '游戏前卫与艺术',
@@ -541,6 +582,7 @@ export const STYLES = [
   },
   {
     id: 'picture-book',
+    image: '/styles/european-picture-book.jpg',
     name: '绘本插画 · Picture Book',
     icon: '📚',
     category: '游戏前卫与艺术',
@@ -554,6 +596,7 @@ export const STYLES = [
   },
   {
     id: 'abstract',
+    image: '/styles/abstract-experimental.jpg',
     name: '艺术抽象 · Abstract',
     icon: '🎆',
     category: '游戏前卫与艺术',
@@ -567,6 +610,7 @@ export const STYLES = [
   },
   {
     id: 'psx-retro',
+    image: '/styles/psx-retro.jpg',
     name: 'PS1复古低模 · PSX Retro',
     icon: '🎮',
     category: '游戏前卫与艺术',
@@ -580,6 +624,7 @@ export const STYLES = [
   },
   {
     id: 'y2k-jelly',
+    image: '/styles/y2k-jelly.jpg',
     name: 'Y2K果冻色 · Y2K Jelly',
     icon: '🫧',
     category: '游戏前卫与艺术',
@@ -593,6 +638,7 @@ export const STYLES = [
   },
   {
     id: 'hd-2d',
+    image: '/styles/hd2d-pixel.jpg',
     name: 'HD-2D像素 · HD-2D',
     icon: '🗺️',
     category: '游戏前卫与艺术',
@@ -606,6 +652,7 @@ export const STYLES = [
   },
   {
     id: 'souls-dark',
+    image: '/styles/souls-dark-fantasy.jpg',
     name: '暗黑幻想 · Dark Fantasy',
     icon: '⚔️',
     category: '游戏前卫与艺术',
@@ -619,6 +666,7 @@ export const STYLES = [
   },
   {
     id: 'liquid-metal',
+    image: '/styles/liquid-metal.jpg',
     name: '液态金属风 · Liquid Metal',
     icon: '🪞',
     category: '游戏前卫与艺术',
@@ -636,6 +684,7 @@ export const STYLES = [
 STYLES.push(
   {
     id: 'gritty-industrial',
+    image: '/styles/gritty-realism.jpg',
     name: '硬核写实 · Industrial Realism',
     icon: '🏗️',
     category: '游戏前卫与艺术',
@@ -649,6 +698,7 @@ STYLES.push(
   },
   {
     id: 'painterly-npr',
+    image: '/styles/painterly-npr.jpg',
     name: '唯美手绘 NPR · Painterly NPR',
     icon: '🌸',
     category: '游戏前卫与艺术',
@@ -662,6 +712,7 @@ STYLES.push(
   },
   {
     id: 'modern-lowpoly',
+    image: '/styles/modern-lowpoly.jpg',
     name: '极简几何 · Modern Lowpoly',
     icon: '🧊',
     category: '游戏前卫与艺术',
@@ -675,6 +726,7 @@ STYLES.push(
   },
   {
     id: 'vhs-horror',
+    image: '/styles/vhs-horror.jpg',
     name: '录像带恐怖 · VHS Horror',
     icon: '📼',
     category: '游戏前卫与艺术',
