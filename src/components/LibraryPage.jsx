@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
-import { getMainPaddingLeft } from '../hooks/useSidebarState';
+import { SIDEBAR_MODE } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 
@@ -441,8 +441,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   return (
     /* 2026-05-09 Leon — mobile outer pt-20 → pt-[56px] (NavigationBar 净空)，
-     * 与 SelfProfile/UserProfile/Create 同模式。 */
-    <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebarMode)} ${isSmallScreen ? 'pt-[56px]' : 'pt-20'}`}>
+     * 与 SelfProfile/UserProfile/Create 同模式。
+     * 2026-05-12 Leon — 主内容区左 padding 改 92px（局部覆盖 useSidebarState 的
+     * 全局 pl-20=80px），仅 Library 应用；Overlay 模式 mobile 仍 pl-0。 */
+    <div className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${sidebarMode === SIDEBAR_MODE.OVERLAY ? 'pl-0' : 'pl-[92px]'} ${isSmallScreen ? 'pt-[56px]' : 'pt-20'}`}>
       {/* Padding 与 Discover MasonryGrid 对齐 — desktop paddingLeft 92 / paddingRight 56，
           无 max-w + mx-auto 居中（撑满 viewport 贴 sidebar）。mobile 用 px-4。
           Mobile inner pt 紧凑 (pt-8 → pt-2)。 */}
