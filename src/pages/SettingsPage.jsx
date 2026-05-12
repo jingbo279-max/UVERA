@@ -10,7 +10,7 @@ import { supabase } from '../api/supabaseClient';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 const TABS = [
-  { id: 'wallet', label: 'Wallet & Tokens', icon: Wallet },
+  { id: 'wallet', label: 'Wallet', icon: Wallet },
   { id: 'settings', label: 'Account Settings', icon: GearSix },
   { id: 'help', label: 'Help Center', icon: Question },
   { id: 'legal', label: 'Terms & Legal', icon: FileText },
@@ -312,7 +312,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
-        <h3 className="text-lg font-medium text-label mb-1">Wallet & Tokens</h3>
+        <h3 className="text-lg font-medium text-label mb-1">Wallet</h3>
         <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
       </div>
 
