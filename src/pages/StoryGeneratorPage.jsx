@@ -8,9 +8,13 @@ import {
   getTierLimits,
   canCreateActor,
   canCreateCharacter,
+  canAccessSeries,
+  canAccessFlow,
   getNextTier,
+  tierUnlocking,
   TIER_DISPLAY,
 } from '../data/plans';
+import { Lock } from '@phosphor-icons/react';
 import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
@@ -2387,34 +2391,72 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         <div className="w-full max-w-3xl mx-auto h-full flex flex-col justify-center items-center text-center pt-12 animate-fade-in">
           {activeCard ? (
             <div key={activeCard.key} className="max-w-xl">
-              <p className={`text-xs font-semibold tracking-widest uppercase mb-1 leading-none ${activeCard.accent === 'purple' ? 'text-label-tertiary' : 'text-accent'}`}>
-                {activeCard.label}
-              </p>
-              <h2
-                className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
-                style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
-              >
-                {activeCard.title}
-              </h2>
-              <p className="text-label-secondary mt-3 text-base leading-relaxed">
-                {activeCard.description}
-              </p>
-              {activeCard.statusNote && (
-                <p className={`mt-2 text-sm ${creativeCanvasRequested ? 'text-emerald-600 dark:text-emerald-400' : 'text-label-tertiary'}`}>
-                  {activeCard.statusNote}
-                </p>
-              )}
-              {/* Flow Beta request — only when pinned (pinned panel doesn't
-                  disappear on mouse-off, so CTA click is safe). */}
-              {activeCard.key === 'flow' && pinnedCard === 'flow' && !creativeCanvasRequested && (
-                <button
-                  onClick={handleRequestCreativeCanvas}
-                  disabled={isRequestingBeta}
-                  className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-label-tertiary hover:bg-label-tertiary/80 text-background text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {isRequestingBeta ? 'Submitting…' : 'Request Beta access'}
-                  <ArrowRight size={16} />
-                </button>
+              {/* Flow when tier < STUDIO: 显示 locked preview (lock icon + upgrade CTA)
+                  Flow when tier === STUDIO: 显示 standard hero + beta request CTA
+                  Series/Short: 标准 hero (Series 进入后 form 内部会显示 LockedPreview) */}
+              {activeCard.key === 'flow' && !canAccessFlow(userTier) ? (
+                <>
+                  <div className="w-14 h-14 mx-auto rounded-full bg-fill-secondary flex items-center justify-center mb-5">
+                    <Lock size={24} weight="fill" className="text-label-tertiary" />
+                  </div>
+                  <p className="text-xs font-semibold text-label-tertiary tracking-widest uppercase mb-1 leading-none">
+                    Locked · Available on {TIER_DISPLAY[tierUnlocking('flow')]?.label}
+                  </p>
+                  <h2
+                    className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
+                    style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+                  >
+                    {activeCard.title} mode
+                  </h2>
+                  <p className="text-label-secondary mt-3 text-base leading-relaxed">
+                    {activeCard.description}
+                  </p>
+                  <ul className="text-sm text-label-secondary space-y-2 mt-6 mb-2 text-left mx-auto max-w-sm">
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>Infinite canvas, no linear constraint</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>Node-based AI workflow composition</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>4 Actors × 12 Characters each, 4K output</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>All Series features included</span></li>
+                  </ul>
+                  <button
+                    onClick={() => navigate('/subscription')}
+                    className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer"
+                  >
+                    Upgrade to {TIER_DISPLAY[tierUnlocking('flow')]?.label}
+                    <ArrowRight size={16} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className={`text-xs font-semibold tracking-widest uppercase mb-1 leading-none ${activeCard.accent === 'purple' ? 'text-label-tertiary' : 'text-accent'}`}>
+                    {activeCard.label}
+                  </p>
+                  <h2
+                    className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
+                    style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+                  >
+                    {activeCard.title}
+                  </h2>
+                  <p className="text-label-secondary mt-3 text-base leading-relaxed">
+                    {activeCard.description}
+                  </p>
+                  {activeCard.statusNote && (
+                    <p className={`mt-2 text-sm ${creativeCanvasRequested ? 'text-emerald-600 dark:text-emerald-400' : 'text-label-tertiary'}`}>
+                      {activeCard.statusNote}
+                    </p>
+                  )}
+                  {/* Flow Beta request — only for STUDIO tier (gated by outer condition)
+                      AND when pinned (panel persistent, CTA click safe). */}
+                  {activeCard.key === 'flow' && pinnedCard === 'flow' && !creativeCanvasRequested && (
+                    <button
+                      onClick={handleRequestCreativeCanvas}
+                      disabled={isRequestingBeta}
+                      className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-label-tertiary hover:bg-label-tertiary/80 text-background text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {isRequestingBeta ? 'Submitting…' : 'Request Beta access'}
+                      <ArrowRight size={16} />
+                    </button>
+                  )}
+                </>
               )}
             </div>
           ) : (
@@ -2431,6 +2473,38 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </p>
             </div>
           )}
+        </div>
+      ) : creationLevel === 'series' && !(isContinuation || isRecast) && !canAccessSeries(userTier) ? (
+        /* P1 locked preview: tier 不够时不显示 Series form,改显示 upgrade hero。 */
+        <div className="w-full max-w-2xl mx-auto h-full flex flex-col justify-center items-center text-center pt-12 pb-12 animate-fade-in">
+          <div className="w-14 h-14 rounded-full bg-fill-secondary flex items-center justify-center mb-5">
+            <Lock size={24} weight="fill" className="text-label-tertiary" />
+          </div>
+          <p className="text-xs font-semibold text-label-tertiary tracking-widest uppercase mb-1 leading-none">
+            Locked · Available on {TIER_DISPLAY[tierUnlocking('series')]?.label}
+          </p>
+          <h2
+            className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none mb-4`}
+            style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+          >
+            Series mode
+          </h2>
+          <p className="text-base text-label-secondary leading-relaxed max-w-md mb-6">
+            Build a full story arc with a recurring cast. Generate or upload episode by episode for an immersive serialized experience.
+          </p>
+          <ul className="text-sm text-label-secondary space-y-2 mb-8 text-left max-w-sm">
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>Connect episodes into a coherent narrative</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>Reuse Actors across the whole series</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>Bigger Actor / Character quotas (3 Actors × 8 Chars)</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>1080p output, no watermark</span></li>
+          </ul>
+          <button
+            onClick={() => navigate('/subscription')}
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer"
+          >
+            Upgrade to {TIER_DISPLAY[tierUnlocking('series')]?.label}
+            <ArrowRight size={16} />
+          </button>
         </div>
       ) : creationLevel === 'series' && !(isContinuation || isRecast) ? (
         <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 pt-4 pb-20 animate-fade-in">

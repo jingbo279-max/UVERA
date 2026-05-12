@@ -5,38 +5,54 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken, Sparkle, FilmStrip, FlowArrow } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken, Sparkle, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
+import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
 
 /* ── Create channel pills — desktop header centre (2026-05-11 Leon) ──
  * 把 Short/Series/Flow 三 pill 放进 Header,腾出主内容垂直空间。
  * Single-line icon + title,active 用 liquid-glass-clear / default ultra-thin。
  * Click 通过 React Router navigate(/create/*),URL 是 single source of truth。 */
-function CreateChannelPills({ pathname, onNavigate }) {
+function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
+  /* P1 tier-gate: Series 需 CREATOR+,Flow 需 STUDIO。
+     locked pill 不允许 navigate,改 dispatch UPGRADE_MODAL + alert 提示。 */
   const pills = [
-    { key: 'short',  title: 'Short',  icon: Sparkle,   path: '/create/short' },
-    { key: 'series', title: 'Series', icon: FilmStrip, path: '/create/series' },
-    { key: 'flow',   title: 'Flow',   icon: FlowArrow, path: '/create/flow', muted: true, badge: 'Beta' },
+    { key: 'short',  title: 'Short',  icon: Sparkle,   path: '/create/short',  locked: false },
+    { key: 'series', title: 'Series', icon: FilmStrip, path: '/create/series', locked: !canAccessSeries(currentTier), unlockTier: tierUnlocking('series') },
+    { key: 'flow',   title: 'Flow',   icon: FlowArrow, path: '/create/flow',   locked: !canAccessFlow(currentTier),   unlockTier: tierUnlocking('flow'), badge: 'Beta' },
   ];
   const activeKey =
     pathname === '/create/short'  ? 'short'  :
     pathname === '/create/series' ? 'series' :
     pathname === '/create/flow'   ? 'flow'   : null;
+
+  /* 2026-05-12 P1 — locked pill 也 navigate(URL 反映 intent + 刷新保留);
+     content area 接管显示 LockedFeaturePreview 提示 + Upgrade CTA。
+     不再 alert (alert 是 modal 阻塞,UX 差)。 */
+  const handleClick = (pill) => {
+    onNavigate(pill.path);
+  };
+
   return (
     <div className="flex gap-2 items-center">
       {pills.map(pill => {
         const isActive  = activeKey === pill.key;
         const Icon      = pill.icon;
-        const iconColor = pill.muted ? 'text-label-tertiary' : 'text-accent';
+        const iconColor = pill.locked ? 'text-label-tertiary' : 'text-accent';
         return (
           <button
             key={pill.key}
-            onClick={() => onNavigate(pill.path)}
-            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors w-[120px] ${isActive ? 'liquid-glass-clear' : 'liquid-glass-ultra-thin'}`}
+            onClick={() => handleClick(pill)}
+            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors w-[120px] ${isActive ? 'liquid-glass-clear' : 'liquid-glass-ultra-thin'} ${pill.locked ? 'opacity-60' : ''}`}
+            title={pill.locked && pill.unlockTier ? `Unlocks on ${TIER_DISPLAY[pill.unlockTier]?.label}` : pill.title}
           >
-            <Icon size={18} weight="fill" className={iconColor} />
-            <span className="text-sm font-medium text-label leading-none">{pill.title}</span>
+            {pill.locked
+              ? <Lock size={14} weight="fill" className="text-label-tertiary" />
+              : <Icon size={18} weight="fill" className={iconColor} />}
+            <span className={`text-sm font-medium leading-none ${pill.locked ? 'text-label-secondary' : 'text-label'}`}>
+              {pill.title}
+            </span>
             {pill.badge && (
               <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 leading-none">
                 {pill.badge}
@@ -370,7 +386,7 @@ export default function Header({
           />
         )}
         {activeSection === 'create' && (
-          <CreateChannelPills pathname={location.pathname} onNavigate={navigate} />
+          <CreateChannelPills pathname={location.pathname} onNavigate={navigate} currentTier={tier} />
         )}
       </div>
 
