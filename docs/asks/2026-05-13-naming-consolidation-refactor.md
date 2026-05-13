@@ -1,9 +1,21 @@
 # 致费 · 命名一致性整改（综合 rename refactor）
 
 > 发起人：Leon · 日期：2026-05-13
-> 状态：**待对齐 + 评估时机**
+> 状态：**Group C ✓ done / Group B ✓ done / Group A ⏸ 等费**
 > 紧迫度：中（不阻断业务，但越早做迁移成本越低）
 > 超集：本文件并入并扩展 [`2026-05-12-credit-to-token-rename.md`](2026-05-12-credit-to-token-rename.md)，那份 deprecated
+
+## 当前执行状态（2026-05-13 Leon 已推进）
+
+| Group | 状态 | 实施细节 |
+|---|---|---|
+| **C. Continuation → Sequel** | ✅ **DONE** (commit `00b7f30`) | Frontend rename + localStorage dual-read fallback (`draft.isSequel ?? draft.isContinuation`)。无 DB schema 改动 (Sequel 走 localStorage)。 |
+| **B. source_character_id → source_actor_id** | ✅ **DONE** (commit `601196b` + DB migration 已跑 34 rows) | Frontend dual-read + dual-write (写两个 key 1-2 周观察期)。SQL UPDATE 加 `source_actor_id` JSONB key on existing rows,保留旧 key 备 rollback。Phase 4 cleanup (删旧 key) 待后续。 |
+| **A. credits → tokens** | ⏸ **PENDING** 你 ack + Phase 1 backend dual-write | 我没动 (因为 `_worker.js` 91 处 + Stripe webhook 是你的 code,改错会断支付。请按 §迁移策略 Phase 1 启动 dual-write,我等你部署完接 Phase 2 前端切换)。 |
+
+**Group A 阻塞点**: 我需要 `_worker.js` 改 API response 返回 `{tokens: X, credits: X}` 双字段 + 新 `token_grants` 表 + `/api/tokens/*` route alias 后,才能切 frontend 读取到 `tokens` 字段。否则 frontend 改了找不到字段 → 用户余额显示 0 → 支付链断。
+
+---
 
 ## 背景
 
