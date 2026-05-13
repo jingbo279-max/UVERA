@@ -1448,11 +1448,16 @@ export default function SparkMode({
                 icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Share"
               />
-              <MobileActionBtn
-                onClick={handleRecast}
-                icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
-                label="Recast"
-              />
+              {/* Recast 仅当原作者在发布时勾选 allow_recast 才显示。
+                 (normalizeRecommendedList 把 DB allow_recast → item.allowRecast)。
+                 2026-05-13: 修甲方反馈 — 未授权时仍可点的 bug。 */}
+              {item?.allowRecast && (
+                <MobileActionBtn
+                  onClick={handleRecast}
+                  icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
+                  label="Recast"
+                />
+              )}
             </div>
             {/* Media chrome cluster (Sound + Full) — fullscreen + playing 时隐藏（同
              * 沉浸态规则）；fullscreen + paused / 非 fullscreen 时可见。 */}
@@ -2049,15 +2054,19 @@ export default function SparkMode({
               </div>
 
               {/* Recast — 2026-05-06 Leon: 从 right pane 迁到这里。Mute 左侧。
-               * 唯一 accent 着色按钮（indigo），signal 主创作动作。 */}
-              <button
-                onClick={handleRecast}
-                className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
-                aria-label="Recast"
-              >
-                <UserSwitch size={14} weight="bold" />
-                Recast
-              </button>
+               * 唯一 accent 着色按钮（indigo），signal 主创作动作。
+               * 2026-05-13: 修甲方反馈 — gate on item.allowRecast,未授权时
+               * 隐藏 (与 LightboxPlayer 同行为)。 */}
+              {item?.allowRecast && (
+                <button
+                  onClick={handleRecast}
+                  className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                  aria-label="Recast"
+                >
+                  <UserSwitch size={14} weight="bold" />
+                  Recast
+                </button>
+              )}
 
               {/* Mute */}
               <button
