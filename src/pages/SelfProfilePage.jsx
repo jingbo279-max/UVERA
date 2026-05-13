@@ -4,6 +4,7 @@ import { UserCircle, Wallet, GearSix, SignOut } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
+import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 /* ─────────────────────────────────────────────────────────── */
@@ -65,21 +66,36 @@ export default function SelfProfilePage({
    *   - following ← followingUsers.size (already-loaded prop, always fresh)
    *
    * The Promise.all keeps mount cost flat — single round-trip instead of
-   * sequential queries. */
+   * sequential queries.
+   *
+   * 2026-05-13 fix —
+   *   1. **Auth-state listener**: 之前 `useEffect(..., [])` 只在 mount 跑一次,
+   *      用户切账号(同 tab logout → login)不重新拉数据,看到的是上一个账号
+   *      残留的 userWorks / stats。现在 subscribe onAuthStateChange,任何
+   *      SIGNED_IN / USER_UPDATED 都重新 loadProfileData,SIGNED_OUT 清空。
+   *   2. **Normalize 数据**: 之前 `setUserWorks(raw worksRes.data)`,MasonryGrid
+   *      渲染的 `item.artist` 是原始 UUID(36 chars),卡片底部显示
+   *      "c7eda438-b427-4c69-bc0f-c87ee..." 而不是 username。改用
+   *      normalizeRecommendedList,且先把 artist_username 注入(我们已经知道
+   *      是自己的作品),保证显示名落到 jingbo / Creator 而不是 UUID 截断。
+   *   3. **cancelled guard**: 防止 unmount 后 setState。 */
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data }) => {
+    let cancelled = false;
+
+    const loadProfileData = async () => {
+      const { data } = await supabase.auth.getUser();
       const u = data?.user;
-      if (!u) return;
+      if (!u || cancelled) return;
+
+      const myUsername = u.user_metadata?.username || u.email?.split('@')[0] || 'Creator';
 
       setSelfId(u.id);
-      setUsername(u.user_metadata?.username || u.email?.split('@')[0] || 'Creator');
+      setUsername(myUsername);
       setEmail(u.email || '');
-      // Supabase-side property is `avatar_url` (auto-filled by OAuth providers);
-      // product-side calls it "profile picture". Prefer our own key, fall back to
-      // the Supabase default so OAuth users see their existing picture immediately.
       setProfilePictureUrl(u.user_metadata?.[PROFILE_PICTURE_KEY] || u.user_metadata?.avatar_url || '');
 
       let fetchedWorks = [];
+      let fetchedRecasts = [];
       let followersCount = 0;
       try {
         const [worksRes, followersRes] = await Promise.all([
@@ -94,24 +110,54 @@ export default function SelfProfilePage({
             .eq('following_id', u.id),
         ]);
         if (worksRes.data) {
-          fetchedWorks = worksRes.data.filter(w => !(w.tags || []).includes('#Recast'));
-          const fetchedRecasts = worksRes.data.filter(w => (w.tags || []).includes('#Recast'));
-          setUserRecasts(fetchedRecasts);
+          /* 注入 artist_username 后再 normalize — normalizeRecommendedItem 优先
+             读 dbItem.artist_username,否则会 fallback 到 UUID 截断 (`user_xxxxxxxx`),
+             这里我们已经知道是自己的作品,直接用准确的 myUsername。 */
+          const decorated = worksRes.data.map(w => ({ ...w, artist_username: myUsername }));
+          const normalized = normalizeRecommendedList(decorated);
+          fetchedWorks   = normalized.filter(item => !(item.tags || []).includes('#Recast'));
+          fetchedRecasts = normalized.filter(item =>  (item.tags || []).includes('#Recast'));
         }
         followersCount = followersRes.count || 0;
       } catch (err) {
         console.error('Failed to fetch user profile data:', err);
-        // Fall back to metadata so the page renders SOMETHING rather than zeros
         followersCount = u.user_metadata?.followers || 0;
       }
 
+      if (cancelled) return;
       setUserWorks(fetchedWorks);
+      setUserRecasts(fetchedRecasts);
       setStats({
         works: fetchedWorks.length,
         followers: followersCount,
         following: followingUsers?.size || 0,
       });
+    };
+
+    loadProfileData();
+
+    /* Auth state listener — 切账号(SIGNED_IN/USER_UPDATED)时重新 loadProfileData,
+       SIGNED_OUT 清空残留,防止 cross-account 数据泄露(甲方报: 切换账号后看到
+       上个账号的作品 + 错的 stats counter)。 */
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+        loadProfileData();
+      } else if (event === 'SIGNED_OUT') {
+        if (cancelled) return;
+        setSelfId(null);
+        setUsername('Creator');
+        setEmail('');
+        setProfilePictureUrl('');
+        setUserWorks([]);
+        setUserRecasts([]);
+        setStats({ works: 0, followers: 0, following: 0 });
+      }
     });
+
+    return () => {
+      cancelled = true;
+      subscription?.unsubscribe?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

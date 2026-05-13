@@ -12,7 +12,12 @@
 // Bump on each policy change so old SW + caches get evicted.
 //   v1 (initial): blanket cache.put(response) — broke media via 206.
 //   v2 (2026-05-09): skip Range/media/non-200, defensive put().catch().
-const CACHE_NAME = 'uvera-v2';
+//   v3 (2026-05-13): force eviction after profile-data normalization fix
+//     (SelfProfilePage / UserProfilePage 卡片 artist UUID → username,
+//      auth-state listener re-fetch on user switch); 甲方反馈"自己主页 card
+//      数据缓存"实为旧 bundle + 旧 fetch 未归一化造成 — bump 让 PROD 客户端
+//      丢弃 v2 静态资产缓存,拿到带新代码的 bundle。
+const CACHE_NAME = 'uvera-v3';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

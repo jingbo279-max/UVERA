@@ -4,6 +4,7 @@ import { ArrowLeft, UserCircle, CircleNotch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
+import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  UserProfilePage — 看别人的主页（route: /u/:userId）         */
@@ -74,10 +75,18 @@ export default function UserProfilePage({
 
         if (profileRes.error) throw profileRes.error;
 
-        const works = worksRes.data || [];
-        const fetchedWorks = works.filter(w => !(w.tags || []).includes('#Recast'));
-        const fetchedRecasts = works.filter(w => (w.tags || []).includes('#Recast'));
-        const totalLikes = works.reduce((sum, w) => sum + (w.likes_count || 0), 0);
+        /* 2026-05-13 — Normalize raw rows: `item.artist` from DB is raw UUID,
+           会让卡片底部显示 36-char UUID 而不是 username。注入 profile.username
+           后 normalize → 卡片显示 "jingbo" / 创作者名,不再裸 UUID。 */
+        const profileUsername = profileRes.data?.username || null;
+        const decoratedRows = (worksRes.data || []).map(w => ({
+          ...w,
+          artist_username: w.artist_username || profileUsername,
+        }));
+        const normalized = normalizeRecommendedList(decoratedRows);
+        const fetchedWorks   = normalized.filter(item => !(item.tags || []).includes('#Recast'));
+        const fetchedRecasts = normalized.filter(item =>  (item.tags || []).includes('#Recast'));
+        const totalLikes = (worksRes.data || []).reduce((sum, w) => sum + (w.likes_count || 0), 0);
 
         setProfile(profileRes.data);
         setUserWorks(fetchedWorks);
