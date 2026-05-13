@@ -1,19 +1,63 @@
 # 致费 · 命名一致性整改（综合 rename refactor）
 
 > 发起人：Leon · 日期：2026-05-13
-> 状态：**Group C ✓ done / Group B ✓ done / Group A ⏸ 等费**
+> 状态：**Group C ✓ done / Group B ✓ done / Group A ⏸ 等费 Phase 1 PR**
+> Release window：**v1.2.0**（费已确认；不进 v1.1.x patch）
 > 紧迫度：中（不阻断业务，但越早做迁移成本越低）
 > 超集：本文件并入并扩展 [`2026-05-12-credit-to-token-rename.md`](2026-05-12-credit-to-token-rename.md)，那份 deprecated
+> 同窗口待办：[`2026-05-12-profile-picture-jwt-bloat.md`](2026-05-12-profile-picture-jwt-bloat.md)（费要求并入 v1.2.0）
 
-## 当前执行状态（2026-05-13 Leon 已推进）
+## 当前执行状态（2026-05-13）
 
 | Group | 状态 | 实施细节 |
 |---|---|---|
 | **C. Continuation → Sequel** | ✅ **DONE** (commit `00b7f30`) | Frontend rename + localStorage dual-read fallback (`draft.isSequel ?? draft.isContinuation`)。无 DB schema 改动 (Sequel 走 localStorage)。 |
 | **B. source_character_id → source_actor_id** | ✅ **DONE** (commit `601196b` + DB migration 已跑 34 rows) | Frontend dual-read + dual-write (写两个 key 1-2 周观察期)。SQL UPDATE 加 `source_actor_id` JSONB key on existing rows,保留旧 key 备 rollback。Phase 4 cleanup (删旧 key) 待后续。 |
-| **A. credits → tokens** | ⏸ **PENDING** 你 ack + Phase 1 backend dual-write | 我没动 (因为 `_worker.js` 91 处 + Stripe webhook 是你的 code,改错会断支付。请按 §迁移策略 Phase 1 启动 dual-write,我等你部署完接 Phase 2 前端切换)。 |
+| **A. credits → tokens** | 🔄 **费 Phase 1 已起 (commit `98c17f7`)**, 等 schema PR | 费侧已开始 backend dual-write + API alias。我等他 schema PR 看 dual-write 字段配对再切前端 271 处搜替。 |
 
-**Group A 阻塞点**: 我需要 `_worker.js` 改 API response 返回 `{tokens: X, credits: X}` 双字段 + 新 `token_grants` 表 + `/api/tokens/*` route alias 后,才能切 frontend 读取到 `tokens` 字段。否则 frontend 改了找不到字段 → 用户余额显示 0 → 支付链断。
+---
+
+## 协调状态（2026-05-13 费 ack）
+
+**费 ack 决议**：
+1. ✅ 整体方向同意，3 组一起做（不拆 patch）
+2. ✅ Release tag：**v1.2.0**（不进 v1.1.x patch）
+3. 🔄 费起 Phase 1 后端 dual-write + API alias（in progress，commit `98c17f7`）
+4. 🔄 费写 metadata migration 为**一次性 admin endpoint** `/api/admin/migrate-credits-key`，触发一次跑完即删
+5. ✅ JSONB 单 migration（行数小不分批）
+6. ✅ Tier 统一 / `selectedCharacterId` 不动 / `creditsCharged` 跟 §A 走
+
+**费提出的 4 点风险（已接受）**：
+
+| # | 风险点 | 对策 |
+|---|---|---|
+| 1 | **Stripe webhook 必须双写 credits + tokens** | 费 Phase 1 dual-write 时连同 Stripe webhook handler 一起改；否则付款 grant 失效，用户付钱看不到 token。 |
+| 2 | **Wallet history (SettingsPage) 读 `generation_logs.credits_charged`** | 我前端切到 `tokens_charged` 必须等费 dual-write 已部署 + DB 已加 `tokens_charged` 列 + 写入两列至少 1 个完整 generation cycle。否则历史显示 NULL/0。 |
+| 3 | **271 处 search-replace 强烈建议 PR review 双人过** | 前端切换我会开独立 PR，**不盲目 sed**。@ 费做 reviewer，至少 1 round comments。涉及 `_worker.js` 调用的 frontend service 文件单独单元覆盖。 |
+| 4 | **要 `profile-picture-jwt-bloat.md`** | ✅ 已在 repo: [`docs/asks/2026-05-12-profile-picture-jwt-bloat.md`](2026-05-12-profile-picture-jwt-bloat.md)。一并进 v1.2.0 窗口。 |
+
+---
+
+## v1.2.0 下一步（节奏明确化）
+
+### 费侧（本周内）
+- [ ] 写完 §A §B §C 三套 migration（不 apply），打 PR 给 Leon 看
+- [ ] schema PR 包含 dual-write 字段配对清单（让 Leon 前端 expected 字段名匹配）
+- [ ] 开 `/api/admin/migrate-credits-key` admin endpoint（一次性，跑完删）
+- [ ] Stripe webhook 改造（dual-write credits + tokens）
+
+### Leon 侧（等费 PR 后）
+- [ ] Review 费的 schema PR，确认字段配对符合前端预期
+- [ ] 开始 271 处 frontend 搜替（独立 PR，@ 费 review）
+- [ ] 节奏控制：dual-write 部署 + dual-read 跑稳后再切
+
+### v1.2.0 tag 时（同步）
+- [ ] 两端共同 DROP 旧字段（`credits_*`、`isContinuation`、`source_character_id`）
+- [ ] 触发 `/api/admin/migrate-credits-key` 一次清掉 user_metadata 残留旧 key
+- [ ] 删 admin endpoint
+- [ ] 同步 profile-picture-jwt-bloat fix 进窗口
+
+**Group A 阻塞点（vintage 记录）**: 我需要 `_worker.js` 改 API response 返回 `{tokens: X, credits: X}` 双字段 + 新 `token_grants` 表 + `/api/tokens/*` route alias 后,才能切 frontend 读取到 `tokens` 字段。否则 frontend 改了找不到字段 → 用户余额显示 0 → 支付链断。
 
 ---
 
