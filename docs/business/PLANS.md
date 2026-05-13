@@ -308,15 +308,14 @@ CTA 用动词遵循 Apple HIG（按钮告诉用户「点了会做什么」），
 
 ### 代码状态命名审计（待 Phase B rename）
 
-历史命名 inconsistent，建议 rename pass：
+完整 rename refactor 计划见独立 handoff：[`docs/asks/2026-05-13-naming-consolidation-refactor.md`](../asks/2026-05-13-naming-consolidation-refactor.md)
 
-| 当前 | 建议 |
-|---|---|
-| `isContinuation` (frontend state) | `isSequel` |
-| `continuation_of_id`（未来加） | `sequel_of_id` |
-| `branch_of_id` / `recast_of_id` | 保持（已 verb-friendly noun） |
+涵盖三组 rename：
+- **A. `credits` → `tokens`** — DB columns + table + auth metadata key + API endpoints + 271 处前端 identifier
+- **B. `source_character_id` → `source_actor_id`** — JSONB inner key（指 root Actor，原名 misleading）
+- **C. `isContinuation` → `isSequel`** — frontend state + localStorage key + transcript prefix
 
-`source_character_id`（指 root Actor）也属于 misleading naming，详见 [Actor / Character 章节](#术语约定)。
+4 阶段零中断迁移：dual-write → 前端切换 → backfill → 删旧。等费 ack 5 个决策点后启动。
 
 ---
 
@@ -432,6 +431,7 @@ export const TOKEN_TOPUPS = {
 | 2026-05-12 | **Char/Actor 收紧 β 档**：FREE 5→3 / STARTER 10→5 / CREATOR 20→8 / STUDIO 40→12（UI friendly，总数 ≤ 48 单页可展）。Migration 决策：保留已付费 tier，不重置；仅清理超限 Actor/Character 数据。 | Leon |
 | 2026-05-12 | **同步费 backend 已实装**：LITE = $3.99 / 100 tokens 可重复购买（commit `4c237d4` 与 verbatim 描述一致）。Short video token cost 已定：480p=4 / 720p=6 / 1080p=12（commit `9b0ac4c`）。tier 实际存 `auth.users.user_metadata`，非 public 表字段。代码命名仍是 credits，待 rename token。 | Leon |
 | 2026-05-13 | **衍生作品体系章节落地**：Sequel / Branch / Recast 三类语义 + CTA verb form + DB schema 映射 + 授权 model 全部文档化。CTA 按钮统一动词式 "X this story"。`isContinuation` → `isSequel` rename 列入 Phase B。 | Leon |
+| 2026-05-13 | **综合 rename refactor handoff 落地**：[docs/asks/2026-05-13-naming-consolidation-refactor.md](../asks/2026-05-13-naming-consolidation-refactor.md) 整合 credits→tokens + source_character_id→source_actor_id + isContinuation→isSequel 三组 rename，4 阶段零中断迁移计划。等费 ack 启动 Phase 1。 | Leon |
 
 ---
 

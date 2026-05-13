@@ -1,7 +1,9 @@
 # 致费 · Credit → Token 命名迁移
 
+> ⚠️ **已被 [2026-05-13-naming-consolidation-refactor.md](2026-05-13-naming-consolidation-refactor.md) 取代** — 那份扩展了 scope 包含 source_character_id / isContinuation rename + 完整 4 阶段迁移计划。本文件保留作历史记录,不再单独跟进。
+>
 > 发起人：Leon（前端团队） · 日期：2026-05-12
-> 状态：**待对齐 + 评估时机**
+> 状态：**已 merge 入综合 refactor doc**
 > 紧迫度：中（不阻断 Phase A 前端 enforce，但越早做越好，避免双轨命名长期共存）
 
 ## 背景
