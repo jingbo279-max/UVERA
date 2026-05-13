@@ -511,7 +511,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                        Avatar variants
                        <span className="text-sm font-normal text-label-secondary bg-background-secondary px-2 py-0.5 rounded-full">
                          {generatedRecasts.filter(c => {
-                           try { return JSON.parse(c.identity_features).source_character_id === selectedSourceAvatar.id; } catch(e) { return false; }
+                           try { const feats = JSON.parse(c.identity_features); return (feats.source_actor_id ?? feats.source_character_id) === selectedSourceAvatar.id; } catch(e) { return false; }
                          }).length} / 24
                        </span>
                      </h2>

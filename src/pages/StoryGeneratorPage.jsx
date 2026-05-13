@@ -1000,12 +1000,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         })();
         // Root Actor id: if selected is Actor → itself; if Character → its source
         const sourceActorId = feats.createdVia === 'generated_concept'
-          ? feats.source_character_id || selectedCharacterId
+          ? (feats.source_actor_id ?? feats.source_character_id) || selectedCharacterId
           : selectedCharacterId;
         const charactersUnderActor = characters.filter(c => {
           try {
             const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
-            return f.createdVia === 'generated_concept' && f.source_character_id === sourceActorId;
+            return f.createdVia === 'generated_concept' && (f.source_actor_id ?? f.source_character_id) === sourceActorId;
           } catch { return false; }
         }).length;
         if (!canCreateCharacter(userTier, charactersUnderActor)) {
@@ -1114,7 +1114,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             await supabase.from('characters').insert([{
               user_id: authData.session.user.id,
               photo_url: generatedConceptUrl,
-              identity_features: JSON.stringify({ style: selectedStyle, createdVia: "generated_concept", source_character_id: selectedCharacterId }),
+              /* 2026-05-13 rename: source_character_id → source_actor_id (字段指 root Actor)。
+                 仍写 source_character_id 给 backward compat 直到 DB migration + 1-2 周观察期后清。 */
+              identity_features: JSON.stringify({ style: selectedStyle, createdVia: "generated_concept", source_actor_id: selectedCharacterId, source_character_id: selectedCharacterId }),
               status: 'success'
             }]);
           } catch(e) {
