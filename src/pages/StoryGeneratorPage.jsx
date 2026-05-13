@@ -329,6 +329,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   });
   const [hoveredCard, setHoveredCard] = useState(null);
 
+  /* Insufficient-tokens modal — 替换 native alert() 用 design-system 一致的
+     web-style modal。点 Top up 跳 /subscription。 */
+  const [tokenAlert, setTokenAlert] = useState(null);  // null | { required, current, context }
+
   /* 离开 select 子页(进入 series/quick) state 没机会被 onMouseLeave 清。
      返回 select 时 pill 会卡在上次的 expanded 状态。监听 creationLevel,
      一旦不在 select 就清空 hover state。pinnedCard 由 URL 决定,这里跳过。 */
@@ -1128,7 +1132,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleGenerateVideo = async () => {
     if (credits < 15) {
-      alert('Not enough tokens. Video generation requires 15 tokens. Upgrade your plan or claim daily tokens to continue.');
+      setTokenAlert({ required: 15, current: credits, context: 'Video generation' });
       return;
     }
 
@@ -1338,13 +1342,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     
     const cost = freeModeCost;
     if (credits < cost) {
-      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens — current balance ${credits}.`);
+      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
       setFreeSegmentGenerating(false);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens.`);
+      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
       setFreeSegmentGenerating(false);
       return;
     }
@@ -1708,12 +1712,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     // Deduct credits (dynamic cost)
     const cost = freeModeCost;
     if (credits < cost) {
-      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens — current balance ${credits}.`);
+      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      alert(`Not enough tokens. Generating a ${freeDuration}s ${videoResolution} video costs ${cost} tokens.`);
+      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
       return;
     }
     setCredits(res.newCredits);
@@ -4422,6 +4426,57 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       )}
       </div>{/* content area close */}
       <button id="auto-generate-video-btn" onClick={handleGenerateVideo} className="hidden" />
+
+      {/* ─── Insufficient-tokens modal (replaces native alert) ───────────────
+            Web-style centered card,brand 一致 (rounded-2xl + design tokens)。
+            Top up CTA 跳 /subscription。Click backdrop / Cancel 关闭。 */}
+      {tokenAlert && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setTokenAlert(null)} />
+          <div className="relative max-w-sm w-full rounded-2xl bg-background-secondary border border-background-tertiary p-6 shadow-2xl">
+            <div className="flex items-start gap-3 mb-5">
+              <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+                <Coin size={20} weight="fill" className="text-amber-600 dark:text-amber-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-base font-semibold text-label">Not enough tokens</h3>
+                <p className="text-sm text-label-secondary mt-1">
+                  {tokenAlert.context} requires {tokenAlert.required} tokens — your balance is short.
+                </p>
+              </div>
+            </div>
+            <div className="bg-background border border-background-tertiary rounded-xl p-3 mb-5 space-y-1.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-label-secondary">Required</span>
+                <span className="font-semibold text-label tabular-nums">{tokenAlert.required}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-label-secondary">Your balance</span>
+                <span className="font-semibold text-label tabular-nums">{tokenAlert.current}</span>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-background-tertiary">
+                <span className="text-label-secondary">Short by</span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400 tabular-nums">{Math.max(0, tokenAlert.required - tokenAlert.current)}</span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setTokenAlert(null)}
+                className="flex-1 px-4 py-2.5 rounded-full border border-background-tertiary text-sm font-medium text-label-secondary hover:bg-background-tertiary transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setTokenAlert(null); navigate('/subscription'); }}
+                className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                Top up
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
