@@ -684,12 +684,15 @@ function IndexPage() {
    * the Follow tab look broken once users actually started following
    * creators (Leon bug report 2026-05-11).
    *
-   * Field mapping: recommended_content.artist stores the creator's
-   * auth.users.id (uuid) since the 2026-04-20 schema migration. We
-   * sort by createdAt desc so latest works appear first. */
+   * 2026-05-13 — 修正字段。normalizeRecommendedItem 把 `dbItem.artist`
+   * (UUID) 转成 display-name 字符串放在 `item.artist`，UUID 单独留在
+   * `item.artistId`。followingUsers 是 Set<UUID>，所以这里必须比 `artistId`，
+   * 不是 `artist` — 之前两边对不上,follow tab 永远空。createdAt 在
+   * normalize 里目前未输出，sort 全是 0 等价于不排序; 等 normalize
+   * 补 createdAt 后会自然生效。 */
   const discoverFilteredItems = (activeSection === 'discover' && discoverTab === 'follow')
     ? shuffledMediaItems
-        .filter(item => item.artist && followingUsers.has(item.artist))
+        .filter(item => item.artistId && followingUsers.has(item.artistId))
         .sort((a, b) => {
           const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
           const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
