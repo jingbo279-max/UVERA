@@ -10,6 +10,7 @@
 - [Tier 详解](#tier-详解)
 - [Token Top-up 产品](#token-top-up-产品)
 - [Token 经济](#token-经济)
+- [衍生作品 (Sequel / Branch / Recast)](#衍生作品-sequel--branch--recast)
 - [实现层](#实现层)
 - [Change Log](#change-log)
 
@@ -218,6 +219,107 @@ await supabase.auth.updateUser({ data: { tier, credits } });
 
 ---
 
+## 衍生作品 (Sequel / Branch / Recast)
+
+Uvera 支持三种从已有作品派生新作品的方式。三者**视觉风格统一**（圆角胶囊 + glass material），但**语义不同**，分别对应三种创作意图。
+
+### 定义
+
+| 概念 (Noun) | 含义 | 时间线 | 角色 | 剧情 |
+|---|---|---|---|---|
+| **Sequel** | 续集 — 故事时间线向前推进 | **延续** (Episode 2, 3...) | 同 Actor | 续写 |
+| **Branch** | 分支 — "如果..." 平行版本 | **分叉** (from a node) | 同 Actor | 不同走向 |
+| **Recast** | 换角 — 同剧情换演员 | 同 | **不同 Actor** | 同 |
+
+**关系图：**
+
+```
+        原片 (Original)
+           │
+   ┌───────┼───────────┐
+   │       │           │
+ Sequel  Branch     Recast
+ (续集)  (分支)     (换角)
+   ▼       ▼           ▼
+ 同 Actor 同 Actor   不同 Actor
+ 时间→    时间分叉    剧情同
+```
+
+### CTA (动词) vs Noun 用法
+
+| 场景 | Sequel | Branch | Recast |
+|---|---|---|---|
+| **按钮 CTA**（用户动作） | "Continue this story" | "Branch this story" | "Recast this story" |
+| **Badge / Metadata** | "Sequel of \<title\>" | "Branch of \<title\>" | "Recast of \<title\>" |
+| **Filter / Tab** | "Sequels" | "Branches" | "Recasts" |
+| **Tooltip / 说明** | "续集，时间向前" | "分支，平行剧情" | "换角，同剧情" |
+
+CTA 用动词遵循 Apple HIG（按钮告诉用户「点了会做什么」），Noun 用于描述结果。
+
+### UI 入口
+
+| 位置 | 出现的 CTA |
+|---|---|
+| **StoryGeneratorPage 生成完成卡片** | Continue this story |
+| **LightboxPlayer**（看自己/他人作品 finished 后） | Branch this story / Recast this story |
+| **SparkMode** end-of-play（沉浸观看完） | Branch this story |
+
+视觉：圆角 pill + glass material（`rgba(255,255,255,0.14) + backdrop-blur` 浅色版 / `rgba(255,255,255,0.20)` 强调版），iconography 用 `TreeStructure` (Branch) / `VideoCamera` (Recast) / 文字 only (Continue)。
+
+### 数据库支持
+
+**`recommended_content` 表字段**（migration `20260425_branch_recast_authorization.up.sql`）：
+
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| `branch_of_id` | uuid FK self | 该作品是 `branch_of_id` 的 Branch |
+| `recast_of_id` | uuid FK self | 该作品是 `recast_of_id` 的 Recast |
+| `allow_branch` | bool | 原作者允许他人 Branch（发布时勾选） |
+| `allow_recast` | bool | 原作者允许他人 Recast |
+| `branch_count` | int | 已被 Branch 次数（缓存计数）|
+| `recast_count` | int | 已被 Recast 次数 |
+
+**Sequel 单独走 client-side flow**（无 FK，无授权字段）：
+- 在 `localStorage.uvera_story_draft` 存 `isContinuation: true` + `continuationTitle` + `referenceVideoUrl`
+- 刷新进 Quick mode 自动填 `[Continuation] Previously on "<title>"...` transcript
+- 不写 DB FK（因为只能续自己的，无需"授权"概念）
+- 未来如要"被他人续"功能再加 `sequel_of_id` 字段
+
+### 授权 model
+
+| 衍生类型 | 谁能创建 | 原作者授权字段 |
+|---|---|---|
+| **Sequel** | 仅原作者本人 | 无（自己续自己，不需要授权） |
+| **Branch** | 原作 `allow_branch=true` 时，任何用户可 Branch | `allow_branch` 在 publish 时勾选 |
+| **Recast** | 原作 `allow_recast=true` 时，任何用户可 Recast | `allow_recast` 在 publish 时勾选 |
+
+⚠️ **Recast 隐含约束**：如果原作的 Actor 是某个用户的私有 Actor（未授权他人使用），即使作品 `allow_recast=true`，他人 Recast 时也得用**自己的 Actor**（替换）。这是 Recast 的本质——用自己的脸演别人的剧。
+
+### Tier gates
+
+衍生作品**不区分 tier**，任何 tier 用户都可创建。但每次衍生本质上是一次新 video gen，**消耗 token 按 resolution 价格**（480p=4 / 720p=6 / 1080p=12，per费 commit `9b0ac4c`）。
+
+| Tier | Sequel 上限 | Branch 上限 | Recast 上限 |
+|---|---|---|---|
+| FREE | 受 token 余额限 | 受 token 余额限 | 受 token 余额限 |
+| STARTER+ | 同上 | 同上 | 同上 |
+
+未来如有 tier-specific 限制（如"FREE 不能 Branch 他人作品"），在此表加 row。
+
+### 代码状态命名审计（待 Phase B rename）
+
+历史命名 inconsistent，建议 rename pass：
+
+| 当前 | 建议 |
+|---|---|
+| `isContinuation` (frontend state) | `isSequel` |
+| `continuation_of_id`（未来加） | `sequel_of_id` |
+| `branch_of_id` / `recast_of_id` | 保持（已 verb-friendly noun） |
+
+`source_character_id`（指 root Actor）也属于 misleading naming，详见 [Actor / Character 章节](#术语约定)。
+
+---
+
 ## 实现层
 
 ### Phase A（前端 hardcode，2026-05-12 Leon）
@@ -329,6 +431,7 @@ export const TOKEN_TOPUPS = {
 | 2026-05-12 | **LITE 重新定位**：从"STARTER 体验版 tier"修正为"$3.99 / 100 tokens 一次性 top-up SKU"，与订阅 tier 解耦。Tier 缩减为 4 个：FREE / STARTER / CREATOR / STUDIO。LITE 移入新 [Token Top-up 产品](#token-top-up-产品) 章节。 | Leon |
 | 2026-05-12 | **Char/Actor 收紧 β 档**：FREE 5→3 / STARTER 10→5 / CREATOR 20→8 / STUDIO 40→12（UI friendly，总数 ≤ 48 单页可展）。Migration 决策：保留已付费 tier，不重置；仅清理超限 Actor/Character 数据。 | Leon |
 | 2026-05-12 | **同步费 backend 已实装**：LITE = $3.99 / 100 tokens 可重复购买（commit `4c237d4` 与 verbatim 描述一致）。Short video token cost 已定：480p=4 / 720p=6 / 1080p=12（commit `9b0ac4c`）。tier 实际存 `auth.users.user_metadata`，非 public 表字段。代码命名仍是 credits，待 rename token。 | Leon |
+| 2026-05-13 | **衍生作品体系章节落地**：Sequel / Branch / Recast 三类语义 + CTA verb form + DB schema 映射 + 授权 model 全部文档化。CTA 按钮统一动词式 "X this story"。`isContinuation` → `isSequel` rename 列入 Phase B。 | Leon |
 
 ---
 
