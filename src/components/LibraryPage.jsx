@@ -539,7 +539,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                  
                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
                    {generatedRecasts.filter(c => {
-                      try { return JSON.parse(c.identity_features).source_character_id === selectedSourceAvatar.id; } catch(e) { return false; }
+                      try { const f = JSON.parse(c.identity_features); return (f.source_actor_id ?? f.source_character_id) === selectedSourceAvatar.id; } catch(e) { return false; }
                    }).map(char => {
                      let parsedFeatures = {};
                      try { parsedFeatures = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : char.identity_features || {}; } catch(e) {}

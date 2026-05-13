@@ -391,9 +391,10 @@ function IndexPage() {
    * scroll position / 滚到的位置 / hover state / 选中的 #tag 全部保留。 */
   const isImmerseOpen = activeSection === 'discover' && discoverView === 'immerse';
 
-  /* ── Create nav 入口清 stale 二级流（Continue/Branch/Recast）draft (2026-04-27) ──
+  /* ── Create nav 入口清 stale 二级流（Sequel/Branch/Recast）draft (2026-04-27) ──
    * 复现：用户从某个视频点 "Continue this story" / "Branch this story" → localStorage
-   * 写入 isContinuation/isBranch/isRecast draft + window.location.href='/create'
+   * 写入 isSequel/isBranch/isRecast draft + window.location.href='/create'
+   * (2026-05-13 §C rename: isContinuation → isSequel; 旧 key 仍兼容读取)
    * 进入 Create 流。如果用户中途放弃（导航到别的 section），localStorage draft
    * 残留。下次点 BottomTabBar/Sidebar Create nav → StoryGeneratorPage mount →
    * auto-restore 读到残留 draft → 直接卡进 Branch/Continue/Recast 界面。
@@ -417,7 +418,8 @@ function IndexPage() {
       const draftStr = localStorage.getItem('uvera_story_draft');
       if (!draftStr) return;
       const draft = JSON.parse(draftStr);
-      if (draft.isContinuation || draft.isBranch || draft.isRecast) {
+      // §C rename: 新 key isSequel；旧 key isContinuation 仍兼容到 v1.2 Phase 4 cleanup
+      if (draft.isSequel || draft.isContinuation || draft.isBranch || draft.isRecast) {
         localStorage.removeItem('uvera_story_draft');
       }
     } catch { /* JSON 损坏／localStorage 不可用都忽略 */ }
@@ -1490,8 +1492,11 @@ function IndexPage() {
               localStorage.setItem('uvera_story_draft', JSON.stringify({
                 transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
                 referenceVideoUrl: item.video,
-                continuationTitle: item.title,
-                isContinuation: true,
+                // §C rename 2026-05-13: continuationTitle → sequelTitle,
+                // isContinuation → isSequel. StoryGeneratorPage reads both
+                // keys with ?? fallback for legacy drafts in transit.
+                sequelTitle: item.title,
+                isSequel: true,
                 isBranch: true,
                 sourceWorkId: item.id || activeSeriesTree.rootId,
                 seriesId: activeSeriesTree.seriesId,
