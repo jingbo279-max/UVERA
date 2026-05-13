@@ -721,7 +721,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </p>
                 <Link
                   to="/create"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                 >
                   <Plus size={14} /> Create a Series
                 </Link>
@@ -808,14 +808,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                           <div className="flex gap-2">
                             <Link
                               to={`/series/${s.id}`}
-                              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-background hover:bg-background-tertiary rounded-lg text-xs font-medium text-label transition-colors border border-background-tertiary"
+                              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-background hover:bg-background-tertiary rounded-full text-xs font-medium text-label transition-colors border border-background-tertiary"
                             >
                               <Eye size={12} /> View
                             </Link>
                             {isEditable && (
                               <Link
                                 to={`/create?series=${s.id}`}
-                                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
+                                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-full text-xs font-medium transition-colors"
                               >
                                 <PencilSimple size={12} /> {editLabel}
                               </Link>
@@ -865,7 +865,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </p>
                 <Link
                   to="/create"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                 >
                   <CloudArrowUp size={14} /> Upload a video
                 </Link>
@@ -1171,7 +1171,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     {selectedWork.published ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/10 text-blue-500 rounded text-xs font-bold uppercase tracking-wider mb-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label rounded text-xs font-bold uppercase tracking-wider mb-2">
                         <Globe size={14} /> Public
                       </span>
                     ) : (
@@ -1191,7 +1191,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <div className="space-y-3 mt-8">
                 <button
                   onClick={handleAndThen}
-                  className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-medium flex items-center justify-center gap-2 transition shadow-md"
+                  className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium flex items-center justify-center gap-2 transition shadow-md"
                 >
                   <MagicWand size={18} weight="fill" />
                   Continue Story
@@ -1199,7 +1199,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
                 <button
                   onClick={handleShare}
-                  className="w-full py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium flex items-center justify-center gap-2 transition"
+                  className="w-full py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium flex items-center justify-center gap-2 transition"
                 >
                   <ShareNetwork size={18} />
                   Share
