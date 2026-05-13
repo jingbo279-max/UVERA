@@ -280,11 +280,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // used Avatars; if any are others' private Avatars, disable `Allow Recast`.
   const recastDisabled = false;
   
-  // Continuation State
-  const [isContinuation, setIsContinuation] = useState(false);
+  // Sequel State (旧名 Continuation,2026-05-13 rename)
+  const [isSequel, setIsSequel] = useState(false);
   const [isRecast, setIsRecast] = useState(false);
   const [referenceVideoUrl, setReferenceVideoUrl] = useState('');
-  const [continuationTitle, setContinuationTitle] = useState('');
+  const [sequelTitle, setSequelTitle] = useState('');
   const [sourceWorkId, setSourceWorkId] = useState(null);
   const [seriesId, setSeriesId] = useState(null);
   const [parentId, setParentId] = useState(null);
@@ -573,10 +573,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
-          if (draft.isContinuation) setIsContinuation(draft.isContinuation);
+          // 2026-05-13 dual-read: backward compat 旧 localStorage drafts 用
+          // isContinuation / continuationTitle key,新代码用 isSequel / sequelTitle。
+          // 1-2 周观察期后可删除 ?? fallback (Phase 4 cleanup)。
+          if (draft.isSequel ?? draft.isContinuation) setIsSequel(draft.isSequel ?? draft.isContinuation);
           if (draft.isRecast) setIsRecast(draft.isRecast);
           if (draft.referenceVideoUrl) setReferenceVideoUrl(draft.referenceVideoUrl);
-          if (draft.continuationTitle) setContinuationTitle(draft.continuationTitle);
+          if (draft.sequelTitle ?? draft.continuationTitle) setSequelTitle(draft.sequelTitle ?? draft.continuationTitle);
           if (draft.sourceWorkId) setSourceWorkId(draft.sourceWorkId);
           if (draft.seriesId) setSeriesId(draft.seriesId);
           if (draft.parentId) setParentId(draft.parentId);
@@ -600,22 +603,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Recast users couldn't change the character at all.
   useEffect(() => {
     if (
-      (isContinuation || isRecast) &&
+      (isSequel || isRecast) &&
       transcript &&
       !generatedScript &&
       !isGeneratingScript &&
       !scriptGenAttemptedRef.current
     ) {
-      const shouldAutoSkipToScript = isContinuation && step === 0;
+      const shouldAutoSkipToScript = isSequel && step === 0;
       const atScriptStep            = step === 3;
       if (shouldAutoSkipToScript || atScriptStep) {
         scriptGenAttemptedRef.current = true;
-        console.log(`[${isContinuation ? 'Continuation' : 'Recast'}] Auto-generating script at step ${step}…`);
+        console.log(`[${isSequel ? 'Sequel' : 'Recast'}] Auto-generating script at step ${step}…`);
         if (shouldAutoSkipToScript) setStep(3);
         handleGenerateScript(true);
       }
     }
-  }, [isContinuation, isRecast, transcript, generatedScript, isGeneratingScript, step]);
+  }, [isSequel, isRecast, transcript, generatedScript, isGeneratingScript, step]);
 
   // Auto-advance to render after script generation completes for
   // Recast / Continuation. Without this the user sits forever on the
@@ -636,7 +639,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const autoRenderTriggeredRef = useRef(false);
   useEffect(() => {
     if (
-      isContinuation &&
+      isSequel &&
       !isRecast &&  // explicit guard — Recast pauses at step 3 for review
       generatedScript &&
       !isGeneratingScript &&
@@ -644,11 +647,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       !autoRenderTriggeredRef.current
     ) {
       autoRenderTriggeredRef.current = true;
-      console.log("[Continuation] Script ready — auto-advancing to render…");
+      console.log("[Sequel] Script ready — auto-advancing to render…");
       handleNextToRender();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isContinuation, isRecast, generatedScript, isGeneratingScript, renderProgress]);
+  }, [isSequel, isRecast, generatedScript, isGeneratingScript, renderProgress]);
 
   // The script generation now pauses at step 3 for user review.
 
@@ -689,16 +692,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       generatedScript,
       renderProgress,
       finalConceptUrl,
-      isContinuation,
+      isSequel,
       isRecast,
       referenceVideoUrl,
-      continuationTitle,
+      sequelTitle,
       sourceWorkId,
       seriesId,
       parentId
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
-  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isContinuation, isRecast, referenceVideoUrl, continuationTitle, sourceWorkId, seriesId, parentId, publishComplete]);
+  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle, sourceWorkId, seriesId, parentId, publishComplete]);
 
   // Reset all wizard state to step 0. Used by both the cancel button (with
   // confirm prompt) and the post-publish "Continue creating" CTA (no prompt
@@ -741,7 +744,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   //   - Wrapped both calls in .catch so any failure stays out of console.
   const betaCheckedRef = useRef(false);
   useEffect(() => {
-    if (creationLevel !== 'select' || isContinuation || isRecast) return;
+    if (creationLevel !== 'select' || isSequel || isRecast) return;
     if (betaCheckedRef.current) return;
     let cancelled = false;
     (async () => {
@@ -764,7 +767,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [creationLevel, isContinuation, isRecast]);
+  }, [creationLevel, isSequel, isRecast]);
 
   // ── Atomic asset-tag protection in the Free Mode prompt textarea ────────
   // Tags inserted via the asset picker live as a single unit `[@Image1: …]`.
@@ -881,7 +884,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     const needsCharacters =
       creationLevel === 'quick' ||
       creationLevel === 'series' ||
-      isContinuation ||
+      isSequel ||
       isRecast ||
       generationMode === 'free';
     if (!needsCharacters) return;
@@ -911,7 +914,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
     }
     fetchCharacters();
-  }, [creationLevel, generationMode, isContinuation, isRecast]);
+  }, [creationLevel, generationMode, isSequel, isRecast]);
 
   // Effect to check for pending video tasks on page load (recover from reload/navigation).
   // 24h TTL: stale tasks (browser crashed yesterday, etc.) are dropped — Volcengine
@@ -966,7 +969,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   /* ── STEP PROGRESSIONS ── */
   const handleNextToIdea = () => {
     if (!selectedCharacterId) return;
-    if (isRecast || isContinuation) {
+    if (isRecast || isSequel) {
       setStep(3);
       handleGenerateScript(true);
       return;
@@ -1075,7 +1078,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // 1. Concept Art
       setRenderProgress(1);
       
-      if (isContinuation) {
+      if (isSequel) {
         console.log('[ConceptGen] Bypassed for Continuation');
         setRenderProgress(1.5);
         return;
@@ -1169,8 +1172,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
-        imageUrl: isContinuation ? null : finalConceptUrl,
-        videoUrl: isContinuation ? referenceVideoUrl : null,
+        imageUrl: isSequel ? null : finalConceptUrl,
+        videoUrl: isSequel ? referenceVideoUrl : null,
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
         resolution: videoResolution,
@@ -2281,7 +2284,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   /* ── A.5 control-deck cards (2026-05-11 Leon) ─────────────────────────────
    * cards 提到 return 外面,供 (1) 顶层 pills bar 和 (2) select branch 的 hero
-   * panel 共用。pills bar 在所有 creationLevel 下都渲染(isContinuation/isRecast
+   * panel 共用。pills bar 在所有 creationLevel 下都渲染(isSequel/isRecast
    * 除外),实现「pills 持久 + 内容 swap」控制台模式。 */
   const cards = [
     {
@@ -2337,7 +2340,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       {/* ── Persistent pills bar (Short/Series/Flow) ────────────────────────
         * Desktop pills 已移到 Header center (NavigationBar.jsx CreateChannelPills)。
         * 此处只为 mobile 渲染 — mobile header 太挤放不下 3 pills,保留在内容区上方。 */}
-      {isSmallScreen && !(isContinuation || isRecast) && (
+      {isSmallScreen && !(isSequel || isRecast) && (
         <div className={`shrink-0 ${isSmallScreen ? 'px-4 pt-1' : 'px-6 pt-2'} animate-fade-in`}>
           <div className="w-full max-w-3xl mx-auto lg:-translate-x-10">
             <div className={`flex ${isSmallScreen ? 'flex-col' : 'flex-row max-w-xl mx-auto w-full'} gap-3 items-start`}>
@@ -2401,7 +2404,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         * lg:-translate-x-10 = pills bar 同位移,所有 mode 子页面统一对齐
         * viewport center,不被 Sidebar pl-20 拉偏。 */}
       <div className={`flex-1 min-h-0 overflow-y-auto ${isSmallScreen ? 'px-4 pb-4' : 'px-6 pb-6'} lg:-translate-x-10`}>
-      {creationLevel === 'select' && !(isContinuation || isRecast) ? (
+      {creationLevel === 'select' && !(isSequel || isRecast) ? (
         /* Hero panel — viewport center vertically, swaps based on active pill.
            translate-x 由 content-area 父级统一管,这里不再重复。 */
         <div className="w-full max-w-3xl mx-auto h-full flex flex-col justify-center items-center text-center pt-12 animate-fade-in">
@@ -2490,7 +2493,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             </div>
           )}
         </div>
-      ) : creationLevel === 'series' && !(isContinuation || isRecast) && !canAccessSeries(userTier) ? (
+      ) : creationLevel === 'series' && !(isSequel || isRecast) && !canAccessSeries(userTier) ? (
         /* P1 locked preview: tier 不够时不显示 Series form,改显示 upgrade hero。 */
         <div className="w-full max-w-2xl mx-auto h-full flex flex-col justify-center items-center text-center pt-12 pb-12 animate-fade-in">
           <div className="w-14 h-14 rounded-full bg-fill-secondary flex items-center justify-center mb-5">
@@ -2522,7 +2525,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <ArrowRight size={16} />
           </button>
         </div>
-      ) : creationLevel === 'series' && !(isContinuation || isRecast) ? (
+      ) : creationLevel === 'series' && !(isSequel || isRecast) ? (
         <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 pt-4 pb-20 animate-fade-in">
           {/* Back button + heading removed (2026-05-11 A.5): pills bar 顶端
               已 active 高亮 Series,导航职责归 pills + Sidebar Create */}
@@ -2793,13 +2796,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         </div>
       ) : (
       <>
-      {(isContinuation || isRecast) && renderProgress < 4 && step !== 4 ? (
+      {(isSequel || isRecast) && renderProgress < 4 && step !== 4 ? (
         <div className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
           <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-accent">
             <FilmStrip size={36} weight="duotone" className="animate-pulse" />
           </div>
           <h2 className="text-2xl md:text-3xl font-medium mb-3 text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
-            {isRecast ? 'Recasting' : 'Continuing'} {continuationTitle ? `“${continuationTitle}”` : 'your story'}…
+            {isRecast ? 'Recasting' : 'Making sequel of'} {sequelTitle ? `“${sequelTitle}”` : 'your story'}…
           </h2>
           <p className="text-sm text-label-secondary mb-8">
             {isGeneratingScript
@@ -4102,16 +4105,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
 
               {/* Concept Review Step UI */}
-              {renderProgress === 1.5 && (finalConceptUrl || isContinuation) && (
+              {renderProgress === 1.5 && (finalConceptUrl || isSequel) && (
                 <div className="mt-8 pt-8 border-t border-background-secondary animate-fade-in text-center">
                    <div className="inline-flex w-12 h-12 bg-blue-500/10 text-blue-500 rounded-full items-center justify-center mb-4">
                      <CheckCircle size={24} weight="fill" />
                    </div>
                    <h3 className="text-lg font-bold text-label mb-2">
-                     {isContinuation ? 'Ready to generate branch video' : 'Concept image ready'}
+                     {isSequel ? 'Ready to generate sequel video' : 'Concept image ready'}
                    </h3>
                    <p className="text-sm text-label-secondary mb-6">
-                     {isContinuation ? 'Configure your video generation options, then start the automated render pipeline.' : 'Preview the first-frame reference. When you\'re happy, start the automated render pipeline.'}
+                     {isSequel ? 'Configure your video generation options, then start the automated render pipeline.' : 'Preview the first-frame reference. When you\'re happy, start the automated render pipeline.'}
                    </p>
                    
                    {finalConceptUrl && (
@@ -4170,9 +4173,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    </div>
                    
                    <button onClick={handleGenerateVideo} className="px-6 py-3 mt-2 bg-accent text-white rounded-xl text-sm font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer">
-                     {isContinuation ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
+                     {isSequel ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
                    </button>
-                   {!isContinuation && (
+                   {!isSequel && (
                      <button onClick={handleNextToRender} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
                        <ArrowsClockwise size={18} /> Not quite right — regenerate concept art
                      </button>
@@ -4267,10 +4270,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                onClick={() => {
                                  const title = currentScript?.title || 'Untitled story';
                                  localStorage.setItem('uvera_story_draft', JSON.stringify({
-                                    transcript: `[Continuation] Previously on "${title}". Continue the story into the next episode.`,
+                                    transcript: `[Sequel] Previously on "${title}". Continue the story into the next episode.`,
                                     referenceVideoUrl: previewVideoUrl,
-                                    continuationTitle: title,
-                                    isContinuation: true,
+                                    sequelTitle: title,
+                                    isSequel: true,
                                     step: 0
                                   }));
                                   window.location.reload();

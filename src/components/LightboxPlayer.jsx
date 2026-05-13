@@ -95,8 +95,8 @@ export default function LightboxPlayer({
       localStorage.setItem('uvera_story_draft', JSON.stringify({ 
         transcript: `[续集故事] 前情提要：${item.title}。请紧接着前情继续发展下一集的剧情。`, 
         referenceVideoUrl: item.video,
-        continuationTitle: item.title,
-        isContinuation: true,
+        sequelTitle: item.title,
+        isSequel: true,
         seriesId: seriesId,
         parentId: parentId,
         step: 0

@@ -609,8 +609,8 @@ export default function SparkMode({
     localStorage.setItem('uvera_story_draft', JSON.stringify({
       transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,
       referenceVideoUrl: item.video,
-      continuationTitle: item.title,
-      isContinuation: true,
+      sequelTitle: item.title,
+      isSequel: true,
       isBranch: true,
       sourceWorkId: item.id,
       seriesId: seriesId,

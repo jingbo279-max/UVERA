@@ -346,7 +346,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       referenceVideoUrl: selectedWork.video,
       parentId,
       seriesId,
-      isContinuation: true,
+      isSequel: true,
       videoType: videoType,
       step: 0
     }));
