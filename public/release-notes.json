@@ -2,6 +2,21 @@
   "$comment": "Curated release notes shown to users via VersionUpdater toast and Settings → What's New. Newest entry first. The first entry is mirrored into version.json at build time so the in-app prompt knows what changed when nudging users to refresh.",
   "releases": [
     {
+      "version": "1.1.3",
+      "date": "2026-05-13",
+      "title": "Team chat, dev log, decision policy, and rename groundwork",
+      "highlights": [
+        "Admin Dashboard now has Team Chat — real-time three-way conversation between you, the dev team, and Claude as an AI participant. Tag @claude to query data, propose code, draft documentation",
+        "Daily Dev Log in the admin backend — every non-trivial activity day gets a log entry visible to all team members. Searchable history of what shipped and why",
+        "Help Center articles are now admin-managed with full markdown support — add or edit articles from the dashboard without redeploying",
+        "Profile reliability: switching accounts now properly clears the previous user's data instead of showing stale works and follower counts",
+        "Account switching no longer triggers JWT lock conflicts on rapid focus events",
+        "Foundation for v1.2 naming consolidation — backend dual-writes both legacy and new token/grant column names, so future frontend changes can roll out gradually without breaking existing integrations",
+        "Source attribution rename — the internal source_character_id field has been correctly renamed to source_actor_id throughout the codebase to match its actual semantics",
+        "Sequel flow no longer carries the legacy 'Continuation' label internally — UI and code now use Sequel / Branch / Recast consistently per product spec"
+      ]
+    },
+    {
       "version": "1.1.2",
       "date": "2026-05-12",
       "title": "Engagement counts, privacy controls, and admin upgrades",
