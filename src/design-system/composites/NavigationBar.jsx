@@ -413,7 +413,7 @@ export default function Header({
       >
         {/* Token pill (smaller, secondary CTA spec) + Upgrade pill (primary,
          * unchanged), 错位重叠 — token pill 右段被 Upgrade pill 压盖。
-         * Spec: 镜像 Spark end-of-play "Branch of the story" 的次级样式
+         * Spec: 镜像 Spark end-of-play "Branch this story" 的次级样式
          * (bg white@10 + 1px white@20 + blur 10)。颜色保持 glass 系（per
          * Leon: 颜色不发生变化）。 */}
         {UPGRADE_LABEL[tier] ? (

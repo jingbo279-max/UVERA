@@ -1285,7 +1285,7 @@ export default function SparkMode({
                 }}
               >
                 <TreeStructure size={16} weight="bold" />
-                Branch of the story
+                Branch this story
               </button>
               <span
                 style={{
@@ -1821,7 +1821,7 @@ export default function SparkMode({
                   }}
                 >
                   <TreeStructure size={14} weight="bold" />
-                  Branch of the story
+                  Branch this story
                 </button>
                 {/* 2026-05-06 Leon — proof text 加 subtle chip bg + visionOS
                  * Tertiary 文字（@25）— 比 loading text (@55) 再低一档，

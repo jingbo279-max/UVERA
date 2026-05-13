@@ -460,7 +460,7 @@ export default function LightboxPlayer({
               }}
             >
               <TreeStructure size={16} weight="bold" />
-              Branch of the story
+              Branch this story
             </button>
           </div>
         )}
@@ -565,7 +565,7 @@ export default function LightboxPlayer({
                     title="Recast with your Avatar"
                   >
                     <VideoCamera size={16} />
-                    {!isSmallScreen && <span className="text-[12px] font-medium">Recast</span>}
+                    {!isSmallScreen && <span className="text-[12px] font-medium">Recast this story</span>}
                   </button>
                 )}
                 
