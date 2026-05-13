@@ -409,20 +409,33 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             </div>
           </div>
           <div className="flex gap-3">
-             <button
-              onClick={handleManageSubscription}
-              disabled={!isPaid}
-              className="px-4 py-2 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Manage Subscription
-            </button>
-            <button
-              onClick={handleManageSubscription}
-              disabled={!isPaid}
-              className="px-4 py-2 border border-transparent text-label-secondary rounded-xl text-sm font-medium hover:bg-background-tertiary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              View Invoices
-            </button>
+            {/* 2026-05-13 甲方反馈: free 用户隐藏付费管理按钮 (无 Stripe customer
+                 record,点击 API 会失败)。改为 Upgrade plan CTA 引导。
+                 付费用户保留 Manage Subscription + View Invoices,都跳 Stripe
+                 Customer Portal (费选择 Stripe-hosted 不自建)。 */}
+            {isPaid ? (
+              <>
+                <button
+                  onClick={handleManageSubscription}
+                  className="px-4 py-2 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer"
+                >
+                  Manage Subscription
+                </button>
+                <button
+                  onClick={handleManageSubscription}
+                  className="px-4 py-2 border border-transparent text-label-secondary rounded-xl text-sm font-medium hover:bg-background-tertiary transition-colors cursor-pointer"
+                >
+                  View Invoices
+                </button>
+              </>
+            ) : (
+              <a
+                href="/subscription"
+                className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer no-underline"
+              >
+                Upgrade plan
+              </a>
+            )}
           </div>
         </div>
       </div>
