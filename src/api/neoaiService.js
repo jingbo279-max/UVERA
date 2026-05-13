@@ -1,6 +1,18 @@
 import { supabaseAnonKey, supabase } from './supabaseClient';
 import { STYLES } from '../data/styles';
 
+/* 2026-05-13 Leon — 共享 helper: 给 fetch 加 Bearer token (匿名用户也兼容)
+   修复 generation_logs 96 条 NULL user_id 孤儿 bug
+   (worker logApiStart 从 Authorization header 提取 user_id) */
+const authedHeaders = async (extra = {}) => {
+  const headers = { ...extra };
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+  } catch {/* anonymous OK */}
+  return headers;
+};
+
 const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
 // Upload Worker URL (Cloudflare Worker with R2 binding — no CORS issues)
@@ -233,7 +245,7 @@ export const describeAsset = async (imageUrl) => {
   try {
     const res = await fetch('/api/describe-image', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ imageUrl })
     });
     const data = await res.json();
@@ -342,7 +354,7 @@ export const generateConceptDesign = async (payload) => {
   // Single synchronous Worker call — image is stored in R2 and URL returned directly
   const res = await fetch('/api/generate-concept-image', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       prompt,
       sourceImageUrl: payload.sourceImageUrl || null,
@@ -362,7 +374,8 @@ export const generateConceptDesign = async (payload) => {
 export const generateRandomIdeas = async () => {
   try {
     const res = await fetch('/api/generate-ideas', {
-      method: 'POST'
+      method: 'POST',
+      headers: await authedHeaders()
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.errMessage);
@@ -377,7 +390,7 @@ export const optimizePrompt = async (prompt) => {
   try {
     const res = await fetch('/api/optimize-prompt', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ prompt })
     });
     const data = await res.json();
