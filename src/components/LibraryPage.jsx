@@ -719,8 +719,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <p className="text-sm text-label-secondary mb-6 max-w-md">
                   Build a multi-episode story with a recurring cast. Save drafts and publish when ready.
                 </p>
+                {/* 2026-05-13 Leon — 深链到 Create 频道的 Series mode
+                    (/create/series 是已存在 creationLevel='series' 的 URL,
+                    与 /create/short 平级。Header CreateChannelPills 上「Series」
+                    高亮)。不再着陆 quick mode 让用户再切。 */}
                 <Link
-                  to="/create"
+                  to="/create/series"
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                 >
                   <Plus size={14} /> Create a Series
@@ -863,8 +867,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <p className="text-sm text-label-secondary mb-6 max-w-md">
                   Upload your own videos for review and publishing to Discover. We review submissions within 48 hours.
                 </p>
+                {/* 2026-05-13 Leon — 深链到 Create 频道的 Upload Video 模式
+                    (而不是落地 quick mode 让用户再切 tab)。StoryGeneratorPage
+                    解析 `/create/short/upload` 把 generationMode 设成 'upload'。 */}
                 <Link
-                  to="/create"
+                  to="/create/short/upload"
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                 >
                   <CloudArrowUp size={14} /> Upload a video

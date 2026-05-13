@@ -329,6 +329,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   });
   const [hoveredCard, setHoveredCard] = useState(null);
 
+  /* generationMode 初值从 URL 解析 — `/create/short/upload` 直链上传模式,
+     `/create/short/free` 直链 Free Mode,其他 → 'quick'。让 Library
+     "Upload a video" CTA 等深链一次到位,不再着陆 quick mode 再让用户切 tab。
+     (2026-05-13 Leon)
+     注:声明位置必须在下面 URL↔state 双向 sync effects 之前 — 那两个
+     effect 都引用 generationMode/setGenerationMode,TDZ 不能反过来。 */
+  const [generationMode, setGenerationMode] = useState(() => {
+    if (typeof window === 'undefined') return 'quick';
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'create' && parts[1] === 'short') {
+      if (parts[2] === 'upload') return 'upload';
+      if (parts[2] === 'free')   return 'free';
+    }
+    return 'quick';
+  }); // 'quick' | 'free' | 'upload'
+
   /* Insufficient-tokens modal — 替换 native alert() 用 design-system 一致的
      web-style modal。点 Top up 跳 /subscription。 */
   const [tokenAlert, setTokenAlert] = useState(null);  // null | { required, current, context }
@@ -364,6 +380,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     const sub = parts[1]; // 'short' | 'series' | 'flow' | undefined
     if (sub === 'short') {
       if (creationLevel !== 'quick') setCreationLevel('quick');
+      /* 第三段决定 generationMode 子选项 (2026-05-13 Leon):
+         /create/short          → quick
+         /create/short/upload   → upload (Library "Upload a video" 深链入口)
+         /create/short/free     → free */
+      const sub2 = parts[2];
+      const nextMode = sub2 === 'upload' ? 'upload'
+                     : sub2 === 'free'   ? 'free'
+                     : 'quick';
+      if (generationMode !== nextMode) setGenerationMode(nextMode);
     } else if (sub === 'series') {
       if (creationLevel !== 'series') setCreationLevel('series');
     } else if (sub === 'flow') {
@@ -377,29 +402,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   }, [location.pathname]);
 
-  /* state → URL: creationLevel/pinnedCard 变化时 navigate */
+  /* state → URL: creationLevel/pinnedCard/generationMode 变化时 navigate */
+  const prevGenModeRef = useRef(generationMode);
   useEffect(() => {
     const pathnameChanged = prevPathnameRef.current !== location.pathname;
     const levelChanged    = prevLevelRef.current !== creationLevel;
     const pinnedChanged   = prevPinnedRef.current !== pinnedCard;
+    const modeChanged     = prevGenModeRef.current !== generationMode;
     prevPathnameRef.current = location.pathname;
     prevLevelRef.current    = creationLevel;
     prevPinnedRef.current   = pinnedCard;
+    prevGenModeRef.current  = generationMode;
 
     // URL 先变 → 让 effect 1 接手,此处 bail 避免反向 navigate
-    if (pathnameChanged && !levelChanged && !pinnedChanged) return;
+    if (pathnameChanged && !levelChanged && !pinnedChanged && !modeChanged) return;
 
     // Default target: /create/short (Short 是 Create 默认 mode)
     let target = '/create/short';
-    if (creationLevel === 'quick')  target = '/create/short';
-    else if (creationLevel === 'series') target = '/create/series';
+    if (creationLevel === 'quick') {
+      /* Short 下三种 mode → 三个 URL (2026-05-13 Leon):
+         quick (默认) → /create/short
+         upload       → /create/short/upload
+         free         → /create/short/free
+         三个 URL 都属 Short level,Pills bar 高亮 Short,后端不感知 */
+      if (generationMode === 'upload')    target = '/create/short/upload';
+      else if (generationMode === 'free') target = '/create/short/free';
+      else target = '/create/short';
+    } else if (creationLevel === 'series') target = '/create/series';
     else if (creationLevel === 'select' && pinnedCard === 'flow') target = '/create/flow';
     // creationLevel === 'select' 且无 pinned flow → 默认 Short(transient state)
 
     if (location.pathname !== target) {
       navigate(target, { replace: true });
     }
-  }, [creationLevel, pinnedCard, location.pathname, navigate]);
+  }, [creationLevel, pinnedCard, generationMode, location.pathname, navigate]);
   const [seriesTitle, setSeriesTitle] = useState('');
   const [seriesDescription, setSeriesDescription] = useState('');
   const [seriesCastIds, setSeriesCastIds] = useState([]);
@@ -414,8 +450,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isPublishingSeries, setIsPublishingSeries] = useState(false);
   const [seriesStatus, setSeriesStatus] = useState('draft'); // draft | published
 
-  // Free Mode State
-  const [generationMode, setGenerationMode] = useState('quick'); // 'quick' | 'free' | 'upload'
+  // Free Mode State — `generationMode` state lifted up earlier (next to pinnedCard,
+  // before URL sync effects) so the URL↔state effects can reference it without TDZ.
 
   // Upload Video Mode state — submits user-owned video to Cloudflare Stream
   // (via /api/user-videos/init-upload), records pending_review row in DB,
