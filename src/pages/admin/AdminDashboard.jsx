@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 import { Stream } from '@cloudflare/stream-react';
 import {
@@ -4377,6 +4377,259 @@ const DevLogEditor = ({ initial, submitting, onCancel, onSave }) => {
   );
 };
 
+/**
+ * TeamChatView — admin team chat with Claude as a participant.
+ *
+ * Polls /api/admin/team-chat/messages every 5s for new entries; humans
+ * type into the input and posts go through /api/admin/team-chat/send,
+ * which synchronously invokes Anthropic if @claude is mentioned (or no
+ * one is mentioned, defaulting to a Claude response).
+ *
+ * Cost cap: 100 Claude invocations/user/day, enforced server-side.
+ *
+ * See docs/DECISION-OWNERSHIP.md for what Claude can decide vs escalate.
+ */
+const TeamChatView = () => {
+  const [messages, setMessages] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [input, setInput] = React.useState('');
+  const [sending, setSending] = React.useState(false);
+  const [meId, setMeId] = React.useState(null);
+  const scrollEndRef = React.useRef(null);
+  const lastFetchAtRef = React.useRef(null);
+
+  // Initial load + me id
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('Not signed in');
+        if (!cancelled) setMeId(session.user.id);
+        const r = await fetch('/api/admin/team-chat/messages?limit=200', {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const d = await r.json();
+        if (!cancelled) {
+          if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+          setMessages(d.messages || []);
+          lastFetchAtRef.current = new Date().toISOString();
+        }
+      } catch (e) {
+        if (!cancelled) setError(e.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Poll every 5s for new messages
+  React.useEffect(() => {
+    const id = setInterval(async () => {
+      if (sending) return;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const since = lastFetchAtRef.current;
+        const url = since
+          ? `/api/admin/team-chat/messages?since=${encodeURIComponent(since)}`
+          : '/api/admin/team-chat/messages?limit=200';
+        const r = await fetch(url, {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const d = await r.json();
+        if (r.ok && d.success && Array.isArray(d.messages) && d.messages.length > 0) {
+          setMessages(prev => {
+            // De-dup by id
+            const seen = new Set(prev.map(m => m.id));
+            const fresh = d.messages.filter(m => !seen.has(m.id));
+            return fresh.length > 0 ? [...prev, ...fresh] : prev;
+          });
+          lastFetchAtRef.current = new Date().toISOString();
+        }
+      } catch (e) { /* silent poll error */ }
+    }, 5000);
+    return () => clearInterval(id);
+  }, [sending]);
+
+  // Auto-scroll to bottom when new messages arrive
+  React.useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length]);
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/team-chat/send', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ body: text }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setMessages(prev => {
+        const seen = new Set(prev.map(m => m.id));
+        const fresh = (d.messages || []).filter(m => !seen.has(m.id));
+        return fresh.length > 0 ? [...prev, ...fresh] : prev;
+      });
+      lastFetchAtRef.current = new Date().toISOString();
+      setInput('');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    // Enter to send, Shift+Enter for newline
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      send();
+    }
+  };
+
+  return (
+    <div className="flex flex-col" style={{ height: 'calc(100vh - 220px)' }}>
+      {/* Header */}
+      <div className="flex items-start justify-between mb-3 flex-shrink-0">
+        <div>
+          <h3 className="text-lg font-medium text-white mb-1 flex items-center gap-2">
+            <ChatCircleDots size={20} weight="fill" className="text-blue-400" />
+            Team Chat
+          </h3>
+          <p className="text-xs text-zinc-500 leading-relaxed">
+            实时聊天频道，<code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">@claude</code> 触发 AI 回复。
+            决策授权见 <code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">docs/DECISION-OWNERSHIP.md</code>。
+          </p>
+        </div>
+      </div>
+
+      {/* Messages scroll area */}
+      <div className="flex-1 overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-xl p-4 space-y-3">
+        {loading && (
+          <div className="text-zinc-500 text-sm text-center py-8 flex items-center justify-center gap-2">
+            <ArrowsClockwise size={14} className="animate-spin" /> Loading…
+          </div>
+        )}
+        {error && (
+          <div className="text-red-400 text-sm bg-red-500/10 border border-red-500/30 rounded p-3">
+            {error}
+          </div>
+        )}
+        {!loading && messages.length === 0 && !error && (
+          <div className="text-zinc-500 text-sm text-center py-8">No messages yet — start the conversation 👇</div>
+        )}
+        {messages.map(m => <ChatMessageRow key={m.id} message={m} isMe={m.author_id === meId} />)}
+        <div ref={scrollEndRef} />
+      </div>
+
+      {/* Input */}
+      <div className="flex-shrink-0 mt-3 bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+        <div className="flex gap-2 items-end">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Type a message… (@claude to ping AI, Shift+Enter for newline)"
+            disabled={sending}
+            rows={2}
+            className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 resize-none"
+          />
+          <button
+            onClick={send}
+            disabled={sending || !input.trim()}
+            className="flex-shrink-0 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+          >
+            {sending
+              ? <><ArrowsClockwise size={14} className="animate-spin" /> Sending…</>
+              : <><PaperPlaneTilt size={14} weight="fill" /> Send</>
+            }
+          </button>
+        </div>
+        <p className="text-[10px] text-zinc-600 mt-1.5">
+          Tip: 不带 @mention 默认 Claude 回复。带 @fei / @leon 而不带 @claude 则只存消息不触发 AI。
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/* Single chat message row. */
+const ChatMessageRow = ({ message, isMe }) => {
+  const isClaude = message.author_kind === 'claude';
+  const isSystem = message.author_kind === 'system';
+  const time = new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const date = new Date(message.created_at).toLocaleDateString();
+
+  if (isSystem) {
+    return (
+      <div className="bg-amber-500/5 border border-amber-500/20 rounded-lg p-3 my-3">
+        <div className="text-[10px] uppercase tracking-wider text-amber-400 mb-1 flex items-center gap-1">
+          <Terminal size={10} /> System · {time}
+        </div>
+        <div className="text-xs text-zinc-300">
+          <ReactMarkdown components={DEV_LOG_MD_COMPONENTS}>{message.body}</ReactMarkdown>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex gap-2.5 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+      {/* Avatar */}
+      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+        isClaude ? 'bg-blue-500/20 text-blue-300' : isMe ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-700 text-zinc-300'
+      }`}>
+        {isClaude ? <Robot size={16} weight="fill" /> : <Users size={14} />}
+      </div>
+
+      {/* Bubble */}
+      <div className={`min-w-0 max-w-[80%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
+        <div className={`text-[10px] mb-1 ${isMe ? 'text-right' : 'text-left'} text-zinc-500`}>
+          <span className={isClaude ? 'text-blue-400 font-medium' : 'text-zinc-300 font-medium'}>
+            {message.author_display_name || (isClaude ? 'Claude' : 'unknown')}
+          </span>
+          <span className="text-zinc-600 ml-1.5">· {time}</span>
+        </div>
+        <div className={`px-3.5 py-2.5 rounded-2xl text-sm ${
+          isClaude
+            ? 'bg-zinc-900 border border-blue-500/20 text-zinc-200 rounded-tl-sm'
+            : isMe
+              ? 'bg-emerald-600/20 border border-emerald-500/30 text-zinc-100 rounded-tr-sm'
+              : 'bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-tl-sm'
+        }`}>
+          <div className="prose prose-sm prose-invert max-w-none">
+            <ReactMarkdown components={DEV_LOG_MD_COMPONENTS}>{message.body}</ReactMarkdown>
+          </div>
+          {/* Tool call audit chip */}
+          {message.tool_calls && Array.isArray(message.tool_calls) && message.tool_calls.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-zinc-700/50 text-[10px] text-zinc-500 space-y-0.5">
+              {message.tool_calls.map((tc, i) => (
+                <div key={i} className="flex items-center gap-1.5 font-mono">
+                  <Terminal size={9} />
+                  <span className="text-zinc-400">{tc.name}</span>
+                  {tc.success === false && <span className="text-red-400">(failed)</span>}
+                  {tc.row_count != null && <span className="text-zinc-500">→ {tc.row_count} rows</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ConfigView = ({ items, setItems }) => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -5230,6 +5483,7 @@ export default function AdminDashboard() {
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'help', label: 'Help Articles', icon: Question },
     { id: 'devlog', label: 'Dev Log', icon: FileText },
+    { id: 'chat', label: 'Team Chat', icon: ChatCircleDots },
     { id: 'system', label: 'System Settings', icon: GearSix, requiresSuper: true },
   ];
   const menuItems = allMenuItems.filter(m => !m.requiresSuper || isSuperAdmin);
@@ -5340,6 +5594,7 @@ export default function AdminDashboard() {
           {activeTab === 'logs' && <GenerationLogsView />}
           {activeTab === 'help' && <HelpArticlesView />}
           {activeTab === 'devlog' && <DevLogView />}
+          {activeTab === 'chat' && <TeamChatView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
             <WorksView 

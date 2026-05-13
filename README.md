@@ -4,9 +4,12 @@
 
 ## 团队约定（必读）
 
+- 💬 **[Team Chat](#) (Admin Dashboard → Team Chat)** —— 费 / Leon /
+  Claude 三方实时协作频道。`@claude` 触发 AI 立即回复，能查 DB / 提方案。
+- 🎯 **[决策授权制度](docs/DECISION-OWNERSHIP.md)** —— 哪些事 Claude /
+  Leon 可以直接拍板，哪些必须先 propose，哪些只能费决定。2026-05-13 起生效。
 - 📝 **[开发日志制度](docs/DEV-LOG-POLICY.md)** —— 当天 ship 过代码或做过
   运维的人都需在 Admin → Dev Log 写一条当日 entry。2026-05-13 起生效。
-  Leon 与未来贡献者跨作者可见。
 - ⚖️ **[合规约束唯一来源](docs/COMPLIANCE.md)** —— 任何法律 / 隐私相关
   内容上线前先来这里对一遍。
 - 📁 **[决策档案](docs/decisions/)** —— 非琐碎的产品 / 技术决策都在这里
