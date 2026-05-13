@@ -5,7 +5,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken, Sparkle, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
@@ -18,7 +18,12 @@ function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
   /* P1 tier-gate: Series 需 CREATOR+,Flow 需 STUDIO。
      locked pill 不允许 navigate,改 dispatch UPGRADE_MODAL + alert 提示。 */
   const pills = [
-    { key: 'short',  title: 'Short',  icon: Sparkle,   path: '/create/short',  locked: false },
+    /* Short icon 从 Sparkle 换 FilmSlate (2026-05-13 Leon):
+       Sparkle 是 Token pill + 全站 AI/AIGen 触发按钮的统一图标 (token、
+       Summon AI、AI generate 等),Short pill 再用 Sparkle 视觉重复且语义混淆。
+       FilmSlate (打板器) 表达"短片创作"语义,与 Series 的 FilmStrip
+       (胶片)、Flow 的 FlowArrow 形成同一影像生产语义家族。 */
+    { key: 'short',  title: 'Short',  icon: FilmSlate, path: '/create/short',  locked: false },
     { key: 'series', title: 'Series', icon: FilmStrip, path: '/create/series', locked: !canAccessSeries(currentTier), unlockTier: tierUnlocking('series') },
     { key: 'flow',   title: 'Flow',   icon: FlowArrow, path: '/create/flow',   locked: !canAccessFlow(currentTier),   unlockTier: tierUnlocking('flow'), badge: 'Beta' },
   ];
