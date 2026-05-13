@@ -105,9 +105,25 @@ export default function Header({
       if (cancelled || !session?.user) return;
       getUserProfile().then(apply).catch(() => {});
     });
+
+    /* 2026-05-13 Leon — admin 后台 grant token / 调 tier 时,server 改了
+       auth.users.user_metadata 但 client JWT 仍是旧值缓存。用户切回 app
+       tab (window focus) 时 refreshSession() 拿新 token → 触发
+       TOKEN_REFRESHED → 上面 listener 重新 fetch profile,UI 立即反映新值。
+       Throttle 30s 避免频繁切 tab 时狂调 Supabase。 */
+    let lastRefresh = 0;
+    const onFocus = async () => {
+      const now = Date.now();
+      if (now - lastRefresh < 30_000) return;
+      lastRefresh = now;
+      try { await supabase.auth.refreshSession(); } catch {}
+    };
+    window.addEventListener('focus', onFocus);
+
     return () => {
       cancelled = true;
       subscription?.unsubscribe();
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 

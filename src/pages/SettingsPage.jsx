@@ -36,19 +36,55 @@ export default function SettingsPage({
   const [tier, setTier] = useState('free');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      const u = data?.user;
-      if (u) {
-         setUsername(u.user_metadata?.username || u.email?.split('@')[0] || '');
-         setEmail(u.email || '');
-      }
-    });
-    import('../api/supabaseClient').then(({ getUserProfile }) => {
-      getUserProfile().then(profile => {
-        setCredits(profile.credits);
-        setTier(profile.tier);
+    let cancelled = false;
+    const fetchAll = () => {
+      supabase.auth.getUser().then(({ data }) => {
+        if (cancelled) return;
+        const u = data?.user;
+        if (u) {
+          setUsername(u.user_metadata?.username || u.email?.split('@')[0] || '');
+          setEmail(u.email || '');
+        }
       });
+      import('../api/supabaseClient').then(({ getUserProfile }) => {
+        getUserProfile().then(profile => {
+          if (cancelled) return;
+          setCredits(profile.credits);
+          setTier(profile.tier);
+        });
+      });
+    };
+    fetchAll();
+
+    /* 2026-05-13 Leon — Wallet 内显示 token 余额。Admin grant 后 server
+       端 metadata 已变,但 client JWT 仍缓存旧值。Mount + focus 时
+       refreshSession 拉新 token,然后 onAuthStateChange (TOKEN_REFRESHED)
+       触发 fetchAll re-pull。30s throttle 防止频繁切 tab 时狂调。 */
+    let lastRefresh = 0;
+    const refreshAndPull = async () => {
+      const now = Date.now();
+      if (now - lastRefresh < 30_000) return;
+      lastRefresh = now;
+      try { await supabase.auth.refreshSession(); } catch {}
+      fetchAll();
+    };
+    // Mount 时立即尝试 refresh (除非刚刚才 refresh 过)
+    refreshAndPull();
+
+    const onFocus = () => refreshAndPull();
+    window.addEventListener('focus', onFocus);
+
+    /* TOKEN_REFRESHED 也触发 (NavigationBar 的 focus refresh 会冒泡到这里) */
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (cancelled || !session?.user) return;
+      fetchAll();
     });
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onFocus);
+      subscription?.unsubscribe();
+    };
   }, []);
 
   const renderTabContent = () => {
