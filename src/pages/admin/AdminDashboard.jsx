@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag } from '@phosphor-icons/react';
+import ReactMarkdown from 'react-markdown';
 import { Stream } from '@cloudflare/stream-react';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
@@ -3980,6 +3981,402 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
   );
 };
 
+/**
+ * DevLogView — daily team activity log. Project policy says every
+ * non-trivial day gets an entry. See docs/DEV-LOG-POLICY.md.
+ *
+ * Cross-author visible — gives Leon (and any future contractors) a
+ * single place to see what changed without git log + grep through
+ * commits.
+ *
+ * Backend: /api/admin/dev-log (admin-only, service-role bypasses RLS).
+ */
+const DEV_LOG_TAG_STYLES = {
+  release:       'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  feature:       'bg-blue-500/15 text-blue-300 border-blue-500/30',
+  fix:           'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  refactor:      'bg-violet-500/15 text-violet-300 border-violet-500/30',
+  devops:        'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+  ops:           'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+  ux:            'bg-pink-500/15 text-pink-300 border-pink-500/30',
+  pricing:       'bg-orange-500/15 text-orange-300 border-orange-500/30',
+  compliance:    'bg-yellow-500/15 text-yellow-300 border-yellow-500/30',
+  investigation: 'bg-zinc-500/15 text-zinc-300 border-zinc-500/30',
+};
+const tagStyle = (t) => DEV_LOG_TAG_STYLES[t] || 'bg-zinc-700/30 text-zinc-300 border-zinc-700';
+
+/* Reuse the same markdown component map as user-facing Help Center but
+ * darker theme since admin runs on dark zinc. Kept inline because it's
+ * tiny and only used here. */
+const DEV_LOG_MD_COMPONENTS = {
+  p:      (p) => <p className="text-sm text-zinc-300 leading-relaxed mb-2" {...p} />,
+  ul:     (p) => <ul className="list-disc pl-5 text-sm text-zinc-300 leading-relaxed mb-2 space-y-0.5" {...p} />,
+  ol:     (p) => <ol className="list-decimal pl-5 text-sm text-zinc-300 leading-relaxed mb-2 space-y-0.5" {...p} />,
+  li:     (p) => <li className="leading-relaxed" {...p} />,
+  strong: (p) => <strong className="font-semibold text-white" {...p} />,
+  em:     (p) => <em className="italic" {...p} />,
+  h1:     (p) => <h3 className="text-base font-semibold text-white mt-3 mb-2" {...p} />,
+  h2:     (p) => <h4 className="text-sm font-semibold text-white mt-3 mb-1.5" {...p} />,
+  h3:     (p) => <h5 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider mt-3 mb-1" {...p} />,
+  a:      (p) => <a className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer" {...p} />,
+  code:   ({ inline, ...p }) => inline
+            ? <code className="px-1 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[11px]" {...p} />
+            : <code className="block p-3 rounded bg-zinc-950 text-zinc-200 font-mono text-[11px] overflow-x-auto" {...p} />,
+  blockquote: (p) => <blockquote className="border-l-2 border-zinc-700 pl-3 text-sm text-zinc-400 italic mb-2" {...p} />,
+};
+
+const DevLogView = () => {
+  const [entries, setEntries] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [editing, setEditing] = React.useState(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [tagFilter, setTagFilter] = React.useState('all');
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/dev-log', {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setEntries(d.entries || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); }, []);
+
+  const handleSave = async (form) => {
+    setSubmitting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const isCreate = !form.id;
+      const url = isCreate ? '/api/admin/dev-log' : `/api/admin/dev-log/${form.id}`;
+      const method = isCreate ? 'POST' : 'PATCH';
+      const r = await fetch(url, {
+        method,
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          entry_date: form.entry_date,
+          title: form.title,
+          body: form.body,
+          authors: form.authors.split(',').map(s => s.trim()).filter(Boolean),
+          tags:    form.tags.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+        })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setEditing(null);
+      await load();
+    } catch (e) {
+      alert(`Save failed: ${e.message}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (entry) => {
+    if (!window.confirm(`Delete dev log entry "${entry.title}" (${entry.entry_date})?\n\nThis is a hard delete — no undo.`)) return;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch(`/api/admin/dev-log/${entry.id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      await load();
+    } catch (e) {
+      alert(`Delete failed: ${e.message}`);
+    }
+  };
+
+  const allTags = React.useMemo(() => {
+    const s = new Set();
+    entries.forEach(e => (e.tags || []).forEach(t => s.add(t)));
+    return ['all', ...Array.from(s).sort()];
+  }, [entries]);
+
+  const filteredEntries = React.useMemo(() => {
+    if (tagFilter === 'all') return entries;
+    return entries.filter(e => (e.tags || []).includes(tagFilter));
+  }, [entries, tagFilter]);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h3 className="text-lg font-medium text-white mb-1">Dev log</h3>
+          <p className="text-xs text-zinc-500 leading-relaxed max-w-xl">
+            Daily team activity log. Project policy: an entry on every non-trivial day —
+            see <code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">docs/DEV-LOG-POLICY.md</code>.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <button
+            onClick={load}
+            disabled={loading}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-md transition-colors flex items-center gap-1.5"
+          >
+            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+          <button
+            onClick={() => setEditing({
+              entry_date: todayIso,
+              title: '',
+              body: '',
+              authors: 'fei',  // sensible default
+              tags: '',
+            })}
+            className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors flex items-center gap-1.5"
+          >
+            <Plus size={12} weight="bold" /> New entry
+          </button>
+        </div>
+      </div>
+
+      {/* Tag filter */}
+      {allTags.length > 1 && (
+        <div className="flex items-center gap-1 flex-wrap bg-zinc-950 border border-zinc-900 rounded-xl p-2">
+          <Tag size={11} className="text-zinc-500 ml-1" />
+          {allTags.map(t => (
+            <button
+              key={t}
+              onClick={() => setTagFilter(t)}
+              className={`px-2 py-0.5 text-[10px] uppercase tracking-wider font-semibold rounded transition-colors ${
+                tagFilter === t
+                  ? 'bg-blue-600 text-white'
+                  : `border ${t === 'all' ? 'border-zinc-700 text-zinc-400 hover:text-white' : tagStyle(t)} hover:opacity-80`
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading entries…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+
+      {!loading && !error && filteredEntries.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <FileText size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">
+            {entries.length === 0 ? 'No entries yet.' : 'No entries match this tag.'}
+          </p>
+        </div>
+      )}
+
+      {!loading && !error && filteredEntries.map(entry => (
+        <article
+          key={entry.id}
+          className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden"
+        >
+          {/* Per-entry header */}
+          <header className="px-5 py-3 border-b border-zinc-800 bg-zinc-950/50 flex items-start justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-3 mb-1">
+                <time className="text-xs font-mono text-zinc-500 tracking-wider tabular-nums">
+                  {entry.entry_date}
+                </time>
+                {entry.authors?.length > 0 && (
+                  <span className="text-[10px] text-zinc-600">
+                    by {entry.authors.join(' · ')}
+                  </span>
+                )}
+              </div>
+              <h4 className="text-sm font-semibold text-white">{entry.title}</h4>
+              {entry.tags?.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {entry.tags.map(t => (
+                    <span
+                      key={t}
+                      className={`px-1.5 py-0.5 text-[9px] uppercase tracking-wider font-semibold border rounded ${tagStyle(t)}`}
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex gap-1 flex-shrink-0">
+              <button
+                onClick={() => setEditing({
+                  id: entry.id,
+                  entry_date: entry.entry_date,
+                  title: entry.title,
+                  body: entry.body,
+                  authors: (entry.authors || []).join(', '),
+                  tags:    (entry.tags || []).join(', '),
+                })}
+                className="px-2 py-1 text-[10px] font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded transition-colors flex items-center gap-1"
+                title="Edit"
+              >
+                <PencilSimple size={10} /> Edit
+              </button>
+              <button
+                onClick={() => handleDelete(entry)}
+                className="px-2 py-1 text-[10px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded transition-colors flex items-center gap-1"
+                title="Delete"
+              >
+                <Trash size={10} /> Delete
+              </button>
+            </div>
+          </header>
+
+          {/* Body — markdown */}
+          <div className="px-5 py-4">
+            <ReactMarkdown components={DEV_LOG_MD_COMPONENTS}>
+              {entry.body}
+            </ReactMarkdown>
+          </div>
+        </article>
+      ))}
+
+      {/* Editor modal */}
+      {editing && (
+        <DevLogEditor
+          initial={editing}
+          submitting={submitting}
+          onCancel={() => setEditing(null)}
+          onSave={handleSave}
+        />
+      )}
+    </div>
+  );
+};
+
+/* DevLogEditor — modal form for create/edit. */
+const DevLogEditor = ({ initial, submitting, onCancel, onSave }) => {
+  const [form, setForm] = React.useState(initial);
+  const update = (patch) => setForm(prev => ({ ...prev, ...patch }));
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.entry_date || !form.title.trim() || !form.body.trim()) {
+      alert('Date, title and body are all required.');
+      return;
+    }
+    onSave(form);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm"
+      onClick={() => !submitting && onCancel()}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[90vh] bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col mx-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between flex-shrink-0">
+          <h3 className="text-sm font-medium text-white">
+            {form.id ? 'Edit dev log entry' : 'New dev log entry'}
+          </h3>
+          <button onClick={onCancel} className="p-1.5 text-zinc-500 hover:text-white rounded">
+            <X size={14} weight="bold" />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="p-5 space-y-4 flex-1 overflow-y-auto">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Date</label>
+              <input
+                type="date"
+                value={form.entry_date}
+                onChange={(e) => update({ entry_date: e.target.value })}
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 disabled:opacity-50"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Authors</label>
+              <input
+                type="text"
+                value={form.authors}
+                onChange={(e) => update({ authors: e.target.value })}
+                placeholder="fei, Leon, Claude"
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600"
+              />
+              <p className="text-[10px] text-zinc-600 mt-1">Comma-separated handles.</p>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Title</label>
+            <input
+              type="text"
+              value={form.title}
+              onChange={(e) => update({ title: e.target.value })}
+              placeholder="e.g. 'v1.1.2 released + upload triage'"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
+              Body <span className="text-zinc-600">(markdown — supports headings, lists, code, links)</span>
+            </label>
+            <textarea
+              value={form.body}
+              onChange={(e) => update({ body: e.target.value })}
+              placeholder={`### Released v1.1.x\n\n- Item 1\n- Item 2\n\n### Bug fixes\n\n- ...\n\nCommits: abc1234 def5678`}
+              disabled={submitting}
+              rows={16}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 font-mono leading-relaxed"
+            />
+          </div>
+
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Tags</label>
+            <input
+              type="text"
+              value={form.tags}
+              onChange={(e) => update({ tags: e.target.value })}
+              placeholder="release, feature, fix, devops, ops, ux, pricing, compliance, investigation"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 font-mono text-xs"
+            />
+            <p className="text-[10px] text-zinc-600 mt-1">
+              Comma-separated. Conventional tags: release · feature · fix · refactor · devops · ops · ux · pricing · compliance · investigation
+            </p>
+          </div>
+        </form>
+
+        <div className="px-5 py-3 border-t border-zinc-800 flex items-center justify-end gap-2 flex-shrink-0">
+          <button onClick={onCancel} disabled={submitting}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md disabled:opacity-50">
+            Cancel
+          </button>
+          <button onClick={submit} disabled={submitting}
+            className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md disabled:opacity-50 flex items-center gap-1.5">
+            {submitting
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> Saving…</>
+              : <><Check size={12} weight="bold" /> {form.id ? 'Update' : 'Create'}</>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const ConfigView = ({ items, setItems }) => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -4832,6 +5229,7 @@ export default function AdminDashboard() {
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'help', label: 'Help Articles', icon: Question },
+    { id: 'devlog', label: 'Dev Log', icon: FileText },
     { id: 'system', label: 'System Settings', icon: GearSix, requiresSuper: true },
   ];
   const menuItems = allMenuItems.filter(m => !m.requiresSuper || isSuperAdmin);
@@ -4941,6 +5339,7 @@ export default function AdminDashboard() {
           {activeTab === 'reports' && <ContentReportsView />}
           {activeTab === 'logs' && <GenerationLogsView />}
           {activeTab === 'help' && <HelpArticlesView />}
+          {activeTab === 'devlog' && <DevLogView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {activeTab === 'works' && (
             <WorksView 

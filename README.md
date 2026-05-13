@@ -2,6 +2,18 @@
 
 智能音乐流媒体与内容生产系统。
 
+## 团队约定（必读）
+
+- 📝 **[Dev Log Policy](docs/DEV-LOG-POLICY.md)** — every developer writes
+  a daily entry in Admin → Dev Log on non-trivial activity days.
+  Effective 2026-05-13. Cross-author visibility for Leon and future hires.
+- ⚖️ **[Compliance source-of-truth](docs/COMPLIANCE.md)** — refer here
+  before shipping anything legal/privacy related.
+- 📁 **[Decision archive](docs/decisions/)** — non-trivial product/tech
+  decisions get a dated doc here for audit and onboarding.
+
+---
+
 ## 频道分类
 
 | ID | 频道名 | 图标 (Phosphor) | 包含内容类型 | 说明 |
