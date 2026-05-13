@@ -5,6 +5,32 @@ export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbG
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+/* ─── Global focus-refresh singleton (2026-05-13) ──────────────────────────
+ * Admin grant token 后 client JWT 仍缓存旧 metadata,UI 显示陈旧。Window focus
+ * 时 refreshSession 拉新 token → 触发 TOKEN_REFRESHED → 各组件 onAuthStateChange
+ * listener 重新 fetch profile。
+ *
+ * 重要: 单 module-level listener (不是每组件一个),避免并发 refreshSession
+ * 触发 navigator.locks AbortError ("Lock broken by another request with the
+ * 'steal' option")。30s throttle 共享。
+ * ────────────────────────────────────────────────────────────────────────── */
+if (typeof window !== 'undefined') {
+  let lastRefresh = 0;
+  let inflight = null;
+  const onFocus = async () => {
+    const now = Date.now();
+    if (now - lastRefresh < 30_000) return;
+    if (inflight) return; // 已有正在进行的 refresh,跳过
+    lastRefresh = now;
+    inflight = supabase.auth.refreshSession()
+      .catch(() => {})        // silent — 失败 (e.g. expired token) 由 auth flow 处理
+      .finally(() => { inflight = null; });
+    await inflight;
+  };
+  window.addEventListener('focus', onFocus);
+  // Note: 不 removeEventListener,因为 module-level 想全 app 周期都活
+}
+
 /**
  * Ensures the user has a tier and credits initialized in user_metadata.
  * Returns { credits, tier }.

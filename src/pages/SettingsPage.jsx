@@ -56,25 +56,10 @@ export default function SettingsPage({
     };
     fetchAll();
 
-    /* 2026-05-13 Leon — Wallet 内显示 token 余额。Admin grant 后 server
-       端 metadata 已变,但 client JWT 仍缓存旧值。Mount + focus 时
-       refreshSession 拉新 token,然后 onAuthStateChange (TOKEN_REFRESHED)
-       触发 fetchAll re-pull。30s throttle 防止频繁切 tab 时狂调。 */
-    let lastRefresh = 0;
-    const refreshAndPull = async () => {
-      const now = Date.now();
-      if (now - lastRefresh < 30_000) return;
-      lastRefresh = now;
-      try { await supabase.auth.refreshSession(); } catch {}
-      fetchAll();
-    };
-    // Mount 时立即尝试 refresh (除非刚刚才 refresh 过)
-    refreshAndPull();
-
-    const onFocus = () => refreshAndPull();
-    window.addEventListener('focus', onFocus);
-
-    /* TOKEN_REFRESHED 也触发 (NavigationBar 的 focus refresh 会冒泡到这里) */
+    /* 2026-05-13 Leon — Window focus refresh 已提到 supabaseClient.js 模块级
+       singleton。此处只 listen TOKEN_REFRESHED 事件 + 首次 mount fetchAll。
+       不再自己 call refreshSession 避免与全局 singleton 并发触发
+       navigator.locks AbortError。 */
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       if (cancelled || !session?.user) return;
       fetchAll();
@@ -82,7 +67,6 @@ export default function SettingsPage({
 
     return () => {
       cancelled = true;
-      window.removeEventListener('focus', onFocus);
       subscription?.unsubscribe();
     };
   }, []);
