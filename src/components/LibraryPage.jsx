@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
+import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits } from '../api/supabaseClient';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
@@ -1029,7 +1030,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No Recasts yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  You haven't recast yourself into any videos. Discover stories on Square and become the protagonist.
+                  You haven't recast yourself into any videos. Find stories on Discover and become the protagonist.
                 </p>
               </div>
             ) : (
@@ -1171,7 +1172,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   <div>
                     {selectedWork.published ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-500/10 text-blue-500 rounded text-xs font-bold uppercase tracking-wider mb-2">
-                        <Globe size={14} /> Public on Square
+                        <Globe size={14} /> Public
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label-secondary rounded text-xs font-bold uppercase tracking-wider mb-2">
@@ -1188,30 +1189,46 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
               
               <div className="space-y-3 mt-8">
-                <button 
+                <button
                   onClick={handleAndThen}
                   className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-medium flex items-center justify-center gap-2 transition shadow-md"
                 >
                   <MagicWand size={18} weight="fill" />
-                  And then? (Continue the story)
+                  Continue Story
                 </button>
-                
-                <div className="grid grid-cols-2 gap-3">
-                  <button 
-                    onClick={handleShare}
-                    className="py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium flex items-center justify-center gap-2 transition"
-                  >
-                    <ShareNetwork size={18} />
-                    Share for credits
-                  </button>
-                  <button 
-                    onClick={handleTogglePublish}
-                    disabled={isToggling}
-                    className="py-3 border border-background-tertiary hover:border-label-quaternary text-label-secondary hover:text-label rounded-xl font-medium flex items-center justify-center gap-2 transition disabled:opacity-50"
-                  >
-                    {isToggling ? <CircleNotch size={18} className="animate-spin" /> : selectedWork.published ? <LockKey size={18} /> : <Globe size={18} />}
-                    {selectedWork.published ? 'Make Private' : 'Publish to Square'}
-                  </button>
+
+                <button
+                  onClick={handleShare}
+                  className="w-full py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium flex items-center justify-center gap-2 transition"
+                >
+                  <ShareNetwork size={18} />
+                  Share
+                  <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/10 text-accent text-xs font-semibold">
+                    <Sparkle size={12} weight="fill" />
+                    <span className="tabular-nums">+10</span>
+                  </span>
+                </button>
+
+                {/* Visibility toggle — replaces former Make Private/Publish button.
+                 * Toggle = state configuration (vs button = action), 与 GitHub/Notion/Google Docs
+                 * 标准 SaaS pattern 一致。Status badge L1174 仍保留作为 quick-glance indicator。 */}
+                <div className="flex items-center justify-between pt-3 mt-1 border-t border-background-secondary">
+                  <div className="flex-1 min-w-0 pr-3">
+                    <p className="text-sm font-medium text-label">Visibility</p>
+                    <p className="text-xs text-label-tertiary mt-0.5">
+                      {selectedWork.published ? 'Visible on Discover' : 'Only you can see this'}
+                    </p>
+                  </div>
+                  {isToggling ? (
+                    <CircleNotch size={20} className="animate-spin text-label-tertiary" />
+                  ) : (
+                    <Toggle
+                      on={selectedWork.published}
+                      onToggle={handleTogglePublish}
+                      disabled={isToggling}
+                      size="regular"
+                    />
+                  )}
                 </div>
               </div>
             </div>
