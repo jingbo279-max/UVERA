@@ -238,19 +238,55 @@ export default function UserProfilePage({
         )}
       </div>
 
-      {/* ── Tabs SegmentedControl ──
-       * 2026-05-08 Leon — 与 SelfProfilePage 同样：design-system SegmentedControl，
-       * 无 sticky bg backdrop（让 segmented pill 直接浮在页面渐变上）。 */}
-      <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
-        <SegmentedControl
-          segments={[
-            { value: 'works',   label: 'Works' },
-            { value: 'recasts', label: 'Recasts' },
-          ]}
-          value={profileTab}
-          onChange={setProfileTab}
-          className="pointer-events-auto w-full max-w-[280px] mx-4"
-        />
+      {/* ── Tabs SegmentedControl (sticky 在 Header 内,垂直居中) ──
+       * 2026-05-13 Leon — 真 sticky 行为:初始位置在 stats / Follow 按钮下方
+       * (与瀑布流之上),随页面滚动上移,top edge 触到 sticky 阈值时 pin 住。
+       *
+       * **pin 位置 = Header 内部垂直居中**(不是 Header 底边下方),视觉上
+       * 与 Discover 的 SegmentedControl-in-Header 等价 — pin 后 pill 看起来
+       * 就在 Header 里和 logo / 右侧 controls 同高。
+       *
+       * 数学(Chrome 实测,Safari/FF 应同 spec):
+       *   scroll container = `<div ... pt-20 overflow-y-auto>` (index.jsx)
+       *   sticky `top` 偏移是从 **scroll container CONTENT 边** 起算(即
+       *   pt-20=80px 内边距之后),不是 border-box top。所以要 pin 在视口
+       *   y=22 处,实际 top 值 = 22 - 80 = **-58**。这个细节坑过我一次
+       *   (top:22 → 实际 y=102,80px 错位)。
+       *
+       *   pill height = 36 (SegmentedControl.jsx h-[36px])
+       *   Header height = 80 desktop / 52 mobile
+       *   desktop: pill 居中 y=22 → top = 22 - 80 = -58
+       *   mobile : pill 居中 y=8  → top = 8  - 80 = -72
+       *
+       * z-index:Header overlay 是 z-40,sticky pin 时 pill 落在 Header 同
+       * 一 y 区段,必须 z>40 才不被 Header (虽然背景透明) 的 stacking
+       * context 盖住。给 z=50。
+       *
+       * my-3 (margin not padding):sticky 容器盒只包 pill 本身 36px,margin
+       * 12px 仅在自然位置提供视觉间距,不参与 sticky positioning 计算。
+       *
+       * 结构:外 sticky block / 内 flex 居中,避免 sticky+flex 同 div 触发
+       * 部分浏览器阈值异常。 */}
+      <div
+        style={{
+          position: 'sticky',
+          top: isSmallScreen ? -72 : -58,
+          zIndex: 50,
+          pointerEvents: 'none',
+        }}
+        className="my-3"
+      >
+        <div className="w-full flex justify-center">
+          <SegmentedControl
+            segments={[
+              { value: 'works',   label: 'Works' },
+              { value: 'recasts', label: 'Recasts' },
+            ]}
+            value={profileTab}
+            onChange={setProfileTab}
+            className="pointer-events-auto w-[300px] mx-4"
+          />
+        </div>
       </div>
 
       {/* ── Content Grid ── */}
