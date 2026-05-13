@@ -4,13 +4,13 @@
 
 ## 团队约定（必读）
 
-- 📝 **[Dev Log Policy](docs/DEV-LOG-POLICY.md)** — every developer writes
-  a daily entry in Admin → Dev Log on non-trivial activity days.
-  Effective 2026-05-13. Cross-author visibility for Leon and future hires.
-- ⚖️ **[Compliance source-of-truth](docs/COMPLIANCE.md)** — refer here
-  before shipping anything legal/privacy related.
-- 📁 **[Decision archive](docs/decisions/)** — non-trivial product/tech
-  decisions get a dated doc here for audit and onboarding.
+- 📝 **[开发日志制度](docs/DEV-LOG-POLICY.md)** —— 当天 ship 过代码或做过
+  运维的人都需在 Admin → Dev Log 写一条当日 entry。2026-05-13 起生效。
+  Leon 与未来贡献者跨作者可见。
+- ⚖️ **[合规约束唯一来源](docs/COMPLIANCE.md)** —— 任何法律 / 隐私相关
+  内容上线前先来这里对一遍。
+- 📁 **[决策档案](docs/decisions/)** —— 非琐碎的产品 / 技术决策都在这里
+  按日期归档，方便审计与新人上手。
 
 ---
 
