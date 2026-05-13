@@ -1,8 +1,10 @@
 # 致费 · generation_logs 3 个 endpoint 漏写 user_id → Wallet Token Activity 不完整
 
+> ✅ **已解决（2026-05-13 commit `fb91896`）** — 真正的 root cause 是**前端**漏传 Authorization header（不是 backend logApiStart bug）。已在 `src/api/neoaiService.js` 给 4 个 endpoint 加 Bearer token。Worker 不需要改。
+>
 > 发起人：Leon · 日期：2026-05-13
-> 状态：**待修**
-> 紧迫度：中（甲方反馈影响信任度）
+> 状态：**Resolved (frontend fix)**
+> 紧迫度：~~中~~（已修）
 
 ## 甲方反馈
 
