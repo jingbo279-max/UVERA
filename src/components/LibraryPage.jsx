@@ -604,9 +604,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
                   <Smiley size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">No base avatars yet</p>
+                <p className="text-xl font-medium text-label mb-2">No Actors yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  Capture and upload base photos in Create to build your first Avatar.
+                  Capture and upload a photo in Create to build your first Actor.
                 </p>
                 <button
                   onClick={() => window.location.href='/create'}
@@ -624,7 +624,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
                         <div className="flex justify-between items-start">
                           <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            Base Avatar
+                            Base Actor
                           </span>
                           <button onClick={(e) => handleDeleteCharacter(char.id, e)} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
                             <Trash size={14} weight="fill" />
