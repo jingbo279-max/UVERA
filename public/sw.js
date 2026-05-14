@@ -12,12 +12,14 @@
 // Bump on each policy change so old SW + caches get evicted.
 //   v1 (initial): blanket cache.put(response) — broke media via 206.
 //   v2 (2026-05-09): skip Range/media/non-200, defensive put().catch().
-//   v3 (2026-05-13): force eviction after profile-data normalization fix
-//     (SelfProfilePage / UserProfilePage 卡片 artist UUID → username,
-//      auth-state listener re-fetch on user switch); 甲方反馈"自己主页 card
-//      数据缓存"实为旧 bundle + 旧 fetch 未归一化造成 — bump 让 PROD 客户端
-//      丢弃 v2 静态资产缓存,拿到带新代码的 bundle。
-const CACHE_NAME = 'uvera-v3';
+//   v3 (2026-05-13): force eviction after profile-data normalization fix.
+//   v4 (2026-05-14): install resilience — Promise.allSettled so any one
+//     precache miss doesn't reject the whole install; activate doesn't
+//     delete old caches until new cache is confirmed populated (avoids
+//     甲方-report'd "Offline" plaintext when v3 install partially failed);
+//     navigation fallback returns proper HTML page instead of bare text;
+//     opportunistic SWR caches '/' on every successful fetch.
+const CACHE_NAME = 'uvera-v4';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
@@ -27,6 +29,70 @@ const PRECACHE_URLS = [
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
 ];
+
+// Inline offline fallback HTML — shown ONLY when network fetch fails AND
+// no cached '/' exists. Self-contained (no asset deps so it works offline).
+// Auto-retries when navigator.onLine flips back; manual retry button too.
+const OFFLINE_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline · Uvera</title>
+<style>
+:root { color-scheme: light dark; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  background: linear-gradient(180deg, #faf9ff 0%, #f0eef9 100%);
+  color: #1a1a2e;
+  display: grid; place-items: center;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  body { background: linear-gradient(180deg, #0c0c1d 0%, #14142b 100%); color: #fff; }
+}
+.card {
+  max-width: 380px; padding: 32px 28px; text-align: center;
+  border-radius: 24px; backdrop-filter: blur(20px);
+  background: rgba(255,255,255,0.6);
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.08);
+}
+@media (prefers-color-scheme: dark) {
+  .card { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.10); }
+}
+.dot { width: 12px; height: 12px; border-radius: 50%; background: #ef4444;
+  display: inline-block; margin-bottom: 16px; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.4 } }
+h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+p { margin: 0 0 24px; font-size: 14px; line-height: 1.55; opacity: 0.75; }
+button {
+  appearance: none; cursor: pointer; border: none;
+  padding: 10px 22px; border-radius: 999px;
+  background: #5B53FF; color: #fff;
+  font-size: 14px; font-weight: 600; font-family: inherit;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+button:hover { background: #4a42e8; }
+button:active { transform: scale(0.97); }
+small { display: block; margin-top: 16px; font-size: 12px; opacity: 0.5; }
+</style>
+</head>
+<body>
+<main class="card">
+  <span class="dot" aria-hidden="true"></span>
+  <h1>You're offline</h1>
+  <p>Uvera can't reach the network right now. We'll auto-retry when you're back online, or you can refresh manually.</p>
+  <button type="button" onclick="location.reload()">Try again</button>
+  <small>Status: 503 · cache miss</small>
+</main>
+<script>
+  window.addEventListener('online', () => location.reload());
+  setInterval(() => { if (navigator.onLine) location.reload(); }, 5000);
+</script>
+</body>
+</html>`;
 
 // Hosts that serve video/audio. We pass these straight through to the
 // browser without going through the cache layer at all — the browser's
@@ -55,22 +121,48 @@ const isMediaRequest = (request) => {
   return false;
 };
 
-/* ── Install: pre-cache shell ─────────────────────────────────────────── */
+/* ── Install: pre-cache shell (lenient) ───────────────────────────────
+ * 2026-05-14 — v3 used cache.addAll() which is all-or-nothing: ANY one
+ * URL failing rejects the whole install, leaving the cache empty. v3
+ * activate then deleted v2's populated cache → next nav fell through
+ * to the bare "Offline" string fallback (甲方 reported seeing this on
+ * /discover). v4 fetches each URL individually with allSettled so a
+ * partial network failure during install doesn't leave us empty. */
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        PRECACHE_URLS.map(async (url) => {
+          try {
+            const response = await fetch(url, { cache: 'no-cache' });
+            if (response && response.ok) await cache.put(url, response);
+          } catch { /* this one URL failed, others continue */ }
+        })
+      );
+    })
   );
   self.skipWaiting();
 });
 
-/* ── Activate: clean old caches ───────────────────────────────────────── */
+/* ── Activate: clean old caches only AFTER new cache has the shell ──── */
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    // Confirm new cache has at least the root shell before deleting old.
+    // If our install fetched '/' successfully it's already there; otherwise
+    // we keep old caches around so navigation fallback can still hit them.
+    const newCache = await caches.open(CACHE_NAME);
+    const hasShell = await newCache.match('/');
+
+    if (hasShell) {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      );
+    }
+    // else: keep old caches as a fallback; next install pass will retry.
+
+    await self.clients.claim();
+  })());
 });
 
 /* ── Fetch: network-first for HTML/API, cache-first for static ──────── */
@@ -91,17 +183,36 @@ self.addEventListener('fetch', (event) => {
   // API / Supabase calls — always network, never cache
   if (request.url.includes('supabase') || request.url.includes('/api/')) return;
 
-  // Navigation requests — network first, fallback to cache. Wrap in a
-  // resolver that ALWAYS yields a valid Response so respondWith() never
-  // sees `undefined` (which throws "Failed to convert value to Response").
+  // Navigation requests — network first, fallback to cache, fallback to
+  // a proper offline HTML page. Wrap in a resolver that ALWAYS yields a
+  // valid Response so respondWith() never sees `undefined`.
+  // 2026-05-14: on success, opportunistically update the cached '/' so
+  // even users who arrived via /some/path will have a shell next time
+  // (v3 left some users with empty caches; this self-heals over visits).
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .catch(async () => {
-          const cached = await caches.match('/');
-          return cached || new Response('Offline', { status: 503, statusText: 'Offline' });
-        })
-    );
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        // Cache the root shell on any successful HTML nav — small write,
+        // huge resilience win for next-visit offline fallback.
+        if (response && response.ok && response.type === 'basic') {
+          const url = new URL(request.url);
+          if (url.pathname === '/' || url.pathname === '') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('/', clone)).catch(() => {});
+          }
+        }
+        return response;
+      } catch {
+        const cached = await caches.match('/');
+        if (cached) return cached;
+        return new Response(OFFLINE_HTML, {
+          status: 503,
+          statusText: 'Offline',
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      }
+    })());
     return;
   }
 
