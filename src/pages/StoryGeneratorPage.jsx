@@ -3828,7 +3828,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     /* 2026-05-12 Leon — refactored to use plans.js β config
                        (FREE:1 / STARTER:2 / CREATOR:3 / STUDIO:4 Actors).
                        baseCharacters 是 Actor (createdVia='upload'),不是 Character。
-                       变量名保留为 baseCharacters 待后续 rename pass。 */
+                       变量名保留为 baseCharacters 待后续 rename pass。
+                       2026-05-14 Leon — locked 态从灰按钮 + alert() 升级到完整锁屏
+                       卡 (Lock icon + 描述 + Upgrade CTA),视觉语言对齐 Flow tier-gate
+                       LockedPreview (上面的 §Flow locked block 同款样式)。 */
                     const baseCharacters = characters.filter(char => {
                       try {
                         const features = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
@@ -3838,31 +3841,55 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     const actorLimit = getTierLimits(userTier).actors;
                     const canAddMore = canCreateActor(userTier, baseCharacters.length);
                     const nextTier   = getNextTier(userTier);
+                    const tierLabel  = TIER_DISPLAY[userTier]?.label || userTier;
+                    const nextLabel  = nextTier ? TIER_DISPLAY[nextTier]?.label : null;
 
+                    /* ── Locked 卡(达到 plan 限额) ── */
+                    if (!canAddMore) {
+                      const handleUpgrade = () => {
+                        window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'actor_slots', currentTier: userTier, nextTier } }));
+                        /* 同时直接跳订阅页 — 比 modal 更直接,modal 由全局 listener
+                           接管,navigate 不冲突。 */
+                        if (nextTier) navigate('/subscription');
+                      };
+                      return (
+                        <div
+                          className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary/50 bg-background-secondary/30 flex flex-col items-center justify-center gap-2 px-3 py-4 text-center"
+                          title={`You've reached your ${tierLabel} plan limit (${actorLimit} Actor${actorLimit > 1 ? 's' : ''})`}
+                        >
+                          <div className="w-10 h-10 rounded-full bg-fill-secondary flex items-center justify-center mb-1">
+                            <Lock size={20} weight="fill" className="text-label-tertiary" />
+                          </div>
+                          <span className="text-[10px] font-semibold text-label-tertiary tracking-widest uppercase leading-none">
+                            {nextLabel ? `Locked · Upgrade to ${nextLabel}` : 'Locked · Highest tier'}
+                          </span>
+                          <span className="text-sm font-medium text-label">New Actor</span>
+                          <span className="text-[11px] text-label-secondary leading-snug px-1">
+                            Your {tierLabel} plan includes {actorLimit} Actor{actorLimit > 1 ? 's' : ''}
+                            {nextLabel ? `. Upgrade for more slots.` : ' — this is the highest tier.'}
+                          </span>
+                          {nextTier && (
+                            <button
+                              onClick={handleUpgrade}
+                              className="mt-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent hover:bg-accent/90 text-white text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              Upgrade Plan
+                              <ArrowRight size={11} />
+                            </button>
+                          )}
+                          <span className="text-[10px] text-label-tertiary mt-0.5">({baseCharacters.length}/{actorLimit})</span>
+                        </div>
+                      );
+                    }
+
+                    /* ── Unlocked + New Actor 按钮 ── */
                     return (
                       <button
-                        onClick={() => {
-                          if (canAddMore) {
-                            setIsAddingCharacter(true);
-                          } else {
-                            window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'actor_slots', currentTier: userTier, nextTier } }));
-                            const tierLabel = TIER_DISPLAY[userTier]?.label || userTier;
-                            const nextLabel = nextTier ? TIER_DISPLAY[nextTier]?.label : null;
-                            alert(
-                              nextLabel
-                                ? `Your ${tierLabel} plan includes ${actorLimit} Actor${actorLimit > 1 ? 's' : ''}. Upgrade to ${nextLabel} to add more.`
-                                : `Your ${tierLabel} plan includes ${actorLimit} Actors — this is the highest tier.`
-                            );
-                          }
-                        }}
-                        className={`flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed transition-colors ${
-                          canAddMore
-                            ? 'border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer'
-                            : 'border-background-tertiary/50 bg-background-secondary/30 text-label-quaternary cursor-not-allowed opacity-60'
-                        }`}
-                        title={!canAddMore ? `You've reached your ${TIER_DISPLAY[userTier]?.label || userTier} plan limit (${actorLimit} Actors)` : 'Create new Actor (real-person photo)'}
+                        onClick={() => setIsAddingCharacter(true)}
+                        className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer transition-colors"
+                        title="Create new Actor (real-person photo)"
                       >
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-1 ${canAddMore ? 'bg-background-tertiary' : 'bg-background-tertiary/30'}`}>
+                        <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
                           <span className="text-xl leading-none font-medium">+</span>
                         </div>
                         <span className="text-sm font-medium">New Actor</span>
