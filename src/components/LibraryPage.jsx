@@ -1258,7 +1258,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
          *
          * 关闭:点 backdrop / × button(右上,移到下面 panel 内对齐 title)。 */
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-          <div className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
+          {/* 2026-05-14 Leon — 遮罩从 bg-background/80 backdrop-blur-md 降到
+              bg-background/40 backdrop-blur-sm,保留焦点对比但让背后 Library
+              内容仍可识别,modal 感觉"浮"而不是"罩"。 */}
+          <div className="absolute inset-0 bg-background/40 backdrop-blur-sm" onClick={() => setSelectedWork(null)} />
           {/* 2026-05-14 Leon — max-w 760 → 720,前次 760 让视频实际宽 760 (gap-4 不
               算 padding),改 720 让视频严格 720 宽。 */}
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
@@ -1318,9 +1321,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
             </div>
 
             {/* ── Bottom: Info + actions panel ──
-             * 2026-05-14 Leon: 宽 720→512 居中,bg solid→glass-frosted-edge
-             * (T-1a 玻璃面板,带 1px hairline,与 modal backdrop-blur 呼应)。 */}
-            <div className="w-full max-w-[512px] mx-auto glass-frosted-edge rounded-2xl shadow-xl p-5 sm:p-6">
+             * 2026-05-14 Leon: 宽 720→512 居中,bg solid→glass。
+             * 第二轮 (同日): glass-frosted-edge (40% black 18px blur) 还是偏厚重,
+             * 换 liquid-glass-clear (8% white 80px blur) — 真半透磨砂效果,
+             * 露背后 Library 网格的浅色感,与轻量化遮罩呼应。 */}
+            <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-5 sm:p-6">
 
               {/* Header: title + id + close (badge 移到视频里了) */}
               <div className="flex items-start justify-between gap-3 mb-4">
