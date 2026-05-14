@@ -2552,7 +2552,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <ul className="text-sm text-label-secondary space-y-2 mb-8 text-left max-w-sm">
             <li className="flex gap-2"><span className="text-accent">✓</span><span>Connect episodes into a coherent narrative</span></li>
             <li className="flex gap-2"><span className="text-accent">✓</span><span>Reuse Actors across the whole series</span></li>
-            <li className="flex gap-2"><span className="text-accent">✓</span><span>Bigger Actor / Character quotas (3 Actors × 8 Chars)</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>Bigger Avatar quotas (3 Actors × 8 Chars)</span></li>
             <li className="flex gap-2"><span className="text-accent">✓</span><span>1080p output, no watermark</span></li>
           </ul>
           <button
@@ -2607,7 +2607,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   })}
                   <button onClick={() => setShowCastPicker(true)} className="aspect-[3/4] w-20 rounded-xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-secondary hover:border-accent hover:text-accent transition-colors">
                      <Plus size={24} />
-                     <span className="text-[10px] mt-1">Pick Actor / Character</span>
+                     <span className="text-[10px] mt-1">Pick Avatar</span>
                   </button>
                </div>
              </div>
@@ -3115,7 +3115,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     {/* Character Photos List (Collapsible) */}
                     {showGenerateAssetCharPicker && characters.length > 0 && !generateAssetRefUrl && (
                       <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
-                        <p className="text-[10px] text-label-secondary mb-2">Pick an Actor / Character photo as reference:</p>
+                        <p className="text-[10px] text-label-secondary mb-2">Pick an Avatar photo as reference:</p>
                         <div className="flex gap-2 overflow-x-auto pb-1">
                           {characters.map(char => (
                             <button
@@ -3142,11 +3142,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showCharacterAssetPicker && (
                 <div className="w-full p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label">Choose Actor / Character as reference</h4>
+                    <h4 className="text-sm font-medium text-label">Choose Avatar as reference</h4>
                     <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
                   {characters.length === 0 ? (
-                    <p className="text-sm text-label-secondary text-center py-4">No Actor / Character yet — create one in Quick mode first.</p>
+                    <p className="text-sm text-label-secondary text-center py-4">No Avatar yet — create one in Quick mode first.</p>
                   ) : (
                     <div className="flex flex-wrap gap-3">
                       {characters.map(char => {
@@ -3755,8 +3755,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Actor / Character</h2>
-                <p className="text-sm text-label-secondary">We'll extract the Actor's core identity features and use them to bring the story to life.</p>
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Avatar</h2>
+                <p className="text-sm text-label-secondary">We'll extract the identity features and use them to bring the story to life.</p>
               </div>
               <button
                 onClick={handleNextToIdea}
