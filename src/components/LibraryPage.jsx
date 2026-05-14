@@ -1259,9 +1259,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
          * 关闭:点 backdrop / × button(右上,移到下面 panel 内对齐 title)。 */
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
           <div className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
-          <div className="relative w-full max-w-[760px] flex flex-col gap-4 animate-fade-in my-auto">
+          {/* 2026-05-14 Leon — max-w 760 → 720,前次 760 让视频实际宽 760 (gap-4 不
+              算 padding),改 720 让视频严格 720 宽。 */}
+          <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
 
-            {/* ── Top: Video player (720 wide via parent max-w-[760px] - p-4*2) ── */}
+            {/* ── Top: Video player (720 wide) + 角标 ── */}
             <div className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
               <video
                 src={selectedWork.video}
@@ -1271,6 +1273,18 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 onEnded={() => setIsVideoEnded(true)}
                 onPlay={() => setIsVideoEnded(false)}
               />
+
+              {/* Public/Private badge — 2026-05-14 Leon: 从下方 info panel 移上来。
+                  类比 Library 卡 hover 上面的 #Trailer / Live 角标位置。 */}
+              <span
+                className={`absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
+                  selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
+                }`}
+              >
+                {selectedWork.published
+                  ? <><Globe size={12} weight="bold" /> Public</>
+                  : <><LockKey size={12} weight="bold" /> Private</>}
+              </span>
 
               {/* End-of-video overlay (Replay + What's next?) */}
               {isVideoEnded && (
@@ -1303,21 +1317,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               )}
             </div>
 
-            {/* ── Bottom: Info + actions panel (glass) ── */}
+            {/* ── Bottom: Info + actions panel ── */}
             <div className="w-full bg-background border border-background-secondary rounded-2xl shadow-xl p-5 sm:p-6">
 
-              {/* Header: badge + title + id + close */}
+              {/* Header: title + id + close (badge 移到视频里了) */}
               <div className="flex items-start justify-between gap-3 mb-4">
                 <div className="min-w-0 flex-1">
-                  {selectedWork.published ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label rounded text-[10px] font-bold uppercase tracking-wider mb-2">
-                      <Globe size={12} /> Public
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label-secondary rounded text-[10px] font-bold uppercase tracking-wider mb-2">
-                      <LockKey size={12} /> Private
-                    </span>
-                  )}
                   <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
                   <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
                 </div>
@@ -1330,32 +1335,17 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </button>
               </div>
 
-              {/* Actions row: Sequel + Share + Visibility toggle */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-stretch pt-4 border-t border-background-secondary">
+              {/* Actions row — 2026-05-14 Leon:
+                   - Visibility 占左,Share + Continue Story 右靠齐
+                   - 按钮宽度跟随文字(`w-auto` / 不再 `1fr`),不被均分撑宽
+                   - Continue Story 是 primary action,排最右(最远离 backdrop dismiss,
+                     最贴近习惯的拇指扫到的位置)
+                   - flex-wrap 让 mobile 自适应换行 */}
+              <div className="flex items-center flex-wrap gap-3 pt-4 border-t border-background-secondary">
 
-                <button
-                  onClick={handleAndThen}
-                  className="py-2.5 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium flex items-center justify-center gap-2 transition shadow-md text-sm"
-                >
-                  <MagicWand size={16} weight="fill" />
-                  Continue Story
-                </button>
-
-                <button
-                  onClick={handleShare}
-                  className="py-2.5 px-4 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium flex items-center justify-center gap-2 transition text-sm"
-                >
-                  <ShareNetwork size={16} />
-                  Share
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-semibold">
-                    <Sparkle size={10} weight="fill" />
-                    <span className="tabular-nums">+10</span>
-                  </span>
-                </button>
-
-                {/* Visibility toggle - takes auto width, label inline left */}
-                <div className="flex items-center gap-3 sm:justify-end px-3 sm:px-0">
-                  <div className="min-w-0 sm:text-right">
+                {/* Left: Visibility toggle (label + switch) */}
+                <div className="flex items-center gap-2 mr-auto">
+                  <div className="min-w-0">
                     <p className="text-xs font-medium text-label leading-tight">Visibility</p>
                     <p className="text-[10px] text-label-tertiary leading-tight">
                       {selectedWork.published ? 'On Discover' : 'Only you'}
@@ -1372,6 +1362,27 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     />
                   )}
                 </div>
+
+                {/* Right: Share + Continue Story (compact, intrinsic width) */}
+                <button
+                  onClick={handleShare}
+                  className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium transition text-sm"
+                >
+                  <ShareNetwork size={16} />
+                  Share
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-semibold">
+                    <Sparkle size={10} weight="fill" />
+                    <span className="tabular-nums">+10</span>
+                  </span>
+                </button>
+
+                <button
+                  onClick={handleAndThen}
+                  className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium transition shadow-md text-sm"
+                >
+                  <MagicWand size={16} weight="fill" />
+                  Continue Story
+                </button>
               </div>
             </div>
           </div>
