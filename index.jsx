@@ -66,6 +66,10 @@ const BG_CHANNEL = {
   'discover':     'discover',
   'create':       'create',
   'create-music': 'create',
+  /* 2026-05-14 Leon — Library 复用 Create 的 spotlight 背景 (light/dark 都同套),
+     原 fallback 'discover' 背景偏平,Create 频道的顶光锥 + dither + fog 立体感
+     更贴 Library 的"工作台"心智模型(对比 Discover 的"消费 feed"扁平网格)。 */
+  'library':      'create',
 };
 
 function shuffleArray(array) {
