@@ -1246,26 +1246,37 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
       {/* Video Overlay (shows on top of everything including series) */}
       {selectedWork && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
+        /* 2026-05-14 Leon — 重构 Work Detail Modal 为「上下两模块」结构 (类 Vireel
+         * AI Agent App 截图):
+         *   ┌────────────────────────────┐
+         *   │       Video (720 wide)     │  ← 主区域,黑色 letterbox,rounded
+         *   ├────────────────────────────┤
+         *   │  title / id / actions      │  ← 玻璃 panel,信息 + 操作
+         *   └────────────────────────────┘
+         * 旧结构是左右(2/3 + 1/3),视频被压在 67% 宽。新结构让视频 720px 全宽
+         * 显示,信息区放到下面,垂直空间更舒服。
+         *
+         * 关闭:点 backdrop / × button(右上,移到下面 panel 内对齐 title)。 */
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
           <div className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
-          <div className="relative w-full max-w-4xl bg-background border border-background-secondary rounded-3xl shadow-2xl overflow-hidden animate-fade-in flex flex-col md:flex-row">
-            
-            {/* Left: Video Player */}
-            <div className="w-full md:w-2/3 bg-black flex items-center justify-center relative group">
-              <video 
-                src={selectedWork.video} 
-                controls 
-                autoPlay 
-                className="w-full h-full object-contain max-h-[60vh] md:max-h-[80vh]"
+          <div className="relative w-full max-w-[760px] flex flex-col gap-4 animate-fade-in my-auto">
+
+            {/* ── Top: Video player (720 wide via parent max-w-[760px] - p-4*2) ── */}
+            <div className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
+              <video
+                src={selectedWork.video}
+                controls
+                autoPlay
+                className="w-full h-auto max-h-[70vh] object-contain"
                 onEnded={() => setIsVideoEnded(true)}
                 onPlay={() => setIsVideoEnded(false)}
               />
-              
-              {/* Overlay */}
+
+              {/* End-of-video overlay (Replay + What's next?) */}
               {isVideoEnded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
                   <div className="absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-none" />
-                  
+
                   <button
                     onClick={() => {
                       setIsVideoEnded(false);
@@ -1275,7 +1286,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     aria-label="Replay"
                     className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
                   >
-                    <ShareNetwork size={28} weight="bold" className="text-white hidden" />
                     <svg width="28" height="28" viewBox="0 0 256 256" fill="white" xmlns="http://www.w3.org/2000/svg"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16h24.42l-21.78-21.77a72,72,0,1,0-1.12,102.94,8,8,0,1,1,11.32,11.32A88,88,0,1,1,220,77.65L240,97.66V56a8,8,0,0,1,16,0Z"></path></svg>
                   </button>
                   <button
@@ -1292,63 +1302,67 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </div>
               )}
             </div>
-            
-            {/* Right: Details & Actions */}
-            <div className="w-full md:w-1/3 p-6 flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    {selectedWork.published ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label rounded text-xs font-bold uppercase tracking-wider mb-2">
-                        <Globe size={14} /> Public
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label-secondary rounded text-xs font-bold uppercase tracking-wider mb-2">
-                        <LockKey size={14} /> Private
-                      </span>
-                    )}
-                    <h2 className="text-xl font-bold text-label mb-1 line-clamp-3">{selectedWork.title}</h2>
-                    <p className="text-xs text-label-tertiary">ID: {selectedWork.id}</p>
-                  </div>
-                  <button onClick={() => setSelectedWork(null)} className="p-2 text-label-secondary hover:bg-background-secondary rounded-full transition">
-                    <X size={20} />
-                  </button>
+
+            {/* ── Bottom: Info + actions panel (glass) ── */}
+            <div className="w-full bg-background border border-background-secondary rounded-2xl shadow-xl p-5 sm:p-6">
+
+              {/* Header: badge + title + id + close */}
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="min-w-0 flex-1">
+                  {selectedWork.published ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label rounded text-[10px] font-bold uppercase tracking-wider mb-2">
+                      <Globe size={12} /> Public
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background-tertiary text-label-secondary rounded text-[10px] font-bold uppercase tracking-wider mb-2">
+                      <LockKey size={12} /> Private
+                    </span>
+                  )}
+                  <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
+                  <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
                 </div>
+                <button
+                  onClick={() => setSelectedWork(null)}
+                  aria-label="Close"
+                  className="flex-shrink-0 p-2 text-label-secondary hover:bg-background-secondary rounded-full transition"
+                >
+                  <X size={18} />
+                </button>
               </div>
-              
-              <div className="space-y-3 mt-8">
+
+              {/* Actions row: Sequel + Share + Visibility toggle */}
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-stretch pt-4 border-t border-background-secondary">
+
                 <button
                   onClick={handleAndThen}
-                  className="w-full py-3.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium flex items-center justify-center gap-2 transition shadow-md"
+                  className="py-2.5 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium flex items-center justify-center gap-2 transition shadow-md text-sm"
                 >
-                  <MagicWand size={18} weight="fill" />
+                  <MagicWand size={16} weight="fill" />
                   Continue Story
                 </button>
 
                 <button
                   onClick={handleShare}
-                  className="w-full py-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium flex items-center justify-center gap-2 transition"
+                  className="py-2.5 px-4 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium flex items-center justify-center gap-2 transition text-sm"
                 >
-                  <ShareNetwork size={18} />
+                  <ShareNetwork size={16} />
                   Share
-                  <span className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/10 text-accent text-xs font-semibold">
-                    <Sparkle size={12} weight="fill" />
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-semibold">
+                    <Sparkle size={10} weight="fill" />
                     <span className="tabular-nums">+10</span>
                   </span>
                 </button>
 
-                {/* Visibility toggle — replaces former Make Private/Publish button.
-                 * Toggle = state configuration (vs button = action), 与 GitHub/Notion/Google Docs
-                 * 标准 SaaS pattern 一致。Status badge L1174 仍保留作为 quick-glance indicator。 */}
-                <div className="flex items-center justify-between pt-3 mt-1 border-t border-background-secondary">
-                  <div className="flex-1 min-w-0 pr-3">
-                    <p className="text-sm font-medium text-label">Visibility</p>
-                    <p className="text-xs text-label-tertiary mt-0.5">
-                      {selectedWork.published ? 'Visible on Discover' : 'Only you can see this'}
+                {/* Visibility toggle - takes auto width, label inline left */}
+                <div className="flex items-center gap-3 sm:justify-end px-3 sm:px-0">
+                  <div className="min-w-0 sm:text-right">
+                    <p className="text-xs font-medium text-label leading-tight">Visibility</p>
+                    <p className="text-[10px] text-label-tertiary leading-tight">
+                      {selectedWork.published ? 'On Discover' : 'Only you'}
                     </p>
                   </div>
                   {isToggling ? (
-                    <CircleNotch size={20} className="animate-spin text-label-tertiary" />
+                    <CircleNotch size={20} className="animate-spin text-label-tertiary flex-shrink-0" />
                   ) : (
                     <Toggle
                       on={selectedWork.published}
