@@ -115,7 +115,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleBatchDelete = async () => {
     if (selectedForDelete.length === 0) return;
-    if (!confirm(`Delete ${selectedForDelete.length} avatar variants? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${selectedForDelete.length} Characters? This cannot be undone.`)) return;
     try {
       const { error } = await supabase.from('characters').delete().in('id', selectedForDelete);
       if (error) throw error;
@@ -521,7 +521,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                        <ArrowLeft size={20} />
                      </button>
                      <h2 className="text-xl font-bold text-label flex items-center gap-2">
-                       Avatar variants
+                       Characters
                        <span className="text-sm font-normal text-label-secondary bg-background-secondary px-2 py-0.5 rounded-full">
                          {generatedRecasts.filter(c => {
                            try { const feats = JSON.parse(c.identity_features); return (feats.source_actor_id ?? feats.source_character_id) === selectedSourceAvatar.id; } catch(e) { return false; }
@@ -632,7 +632,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                         </div>
                         <div>
                           <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
-                          <p className="text-white/70 text-xs mt-1">Tap to view all variants</p>
+                          <p className="text-white/70 text-xs mt-1">Tap to view derived Characters</p>
                         </div>
                       </div>
                     </div>
@@ -666,7 +666,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                         <span className="text-[10px] font-semibold text-label-tertiary tracking-widest uppercase leading-none">
                           {nextLabel ? `Locked · Upgrade to ${nextLabel}` : 'Locked · Highest tier'}
                         </span>
-                        <span className="text-sm font-medium text-label">New Avatar</span>
+                        <span className="text-sm font-medium text-label">New Actor</span>
                         <span className="text-[11px] text-label-secondary leading-snug px-1">
                           Your {tierLabel} plan includes {actorLimit} Actor{actorLimit > 1 ? 's' : ''}
                           {nextLabel ? `. Upgrade for more slots.` : ' — this is the highest tier.'}
@@ -692,7 +692,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       title="Create a new Avatar from a photo"
                     >
                       <Plus size={24} className="mb-2" />
-                      <span className="text-sm font-medium">New Avatar</span>
+                      <span className="text-sm font-medium">New Actor</span>
                       <span className="text-[10px] opacity-70 mt-1">({sourceAvatars.length}/{actorLimit})</span>
                     </button>
                   );
