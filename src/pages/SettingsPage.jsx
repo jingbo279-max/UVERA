@@ -6,7 +6,7 @@ import {
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 
-import { supabase } from '../api/supabaseClient';
+import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClient';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 const TABS = [
@@ -46,12 +46,14 @@ export default function SettingsPage({
           setEmail(u.email || '');
         }
       });
-      import('../api/supabaseClient').then(({ getUserProfile }) => {
-        getUserProfile().then(profile => {
-          if (cancelled) return;
-          setCredits(profile.credits);
-          setTier(profile.tier);
-        });
+      /* 2026-05-14 Leon — 静态 import getUserProfile,避免动态 import 的
+         chunk-load 延迟造成 Wallet 显示 0 (Header 用静态 import 已经 fetch
+         完 5M,Wallet 还卡在 useState(0) 默认值,甲方截图就抓到这个 transient
+         state 报「Header/Wallet 不符」)。 */
+      getUserProfile().then(profile => {
+        if (cancelled) return;
+        setCredits(profile.credits);
+        setTier(profile.tier);
       });
     };
     fetchAll();
@@ -294,7 +296,6 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
     setClaiming(true);
     setClaimMessage(null);
     try {
-      const { claimDailyCredits } = await import('../api/supabaseClient');
       const r = await claimDailyCredits();
       if (r.success && r.claimed) {
         setLocalCredits(r.credits);
