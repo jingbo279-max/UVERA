@@ -289,7 +289,12 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
        *  Comment from 2026-05-08 promised this banner but only the data-refresh
        *  was wired; user complained tokens "silently appeared" with no feedback. */}
       {checkoutSuccess && (
-        <div className="fixed top-4 right-4 z-50 max-w-md animate-in fade-in slide-in-from-top-2 duration-300">
+        /* 2026-05-14 Leon — top-4 (16px) 让 banner 与 Header (80px desktop / 52px
+           mobile) 重叠遮住右侧 Go Studio / Lang / Theme / Mute 按钮。改 top-20
+           (80px) = 紧贴 Header 底边,desktop 无缝衔接,mobile 留 28px 透气。
+           z-50 (50) < Header overlay z-40 平级但 fixed top:20 与 Header 0..80
+           不重叠,Header 控件不再被盖住。 */
+        <div className="fixed top-20 right-4 z-50 max-w-md animate-in fade-in slide-in-from-top-2 duration-300">
           <div className={`rounded-xl p-4 shadow-xl border ${
             checkoutSuccess.phase === 'confirmed'
               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-100'
