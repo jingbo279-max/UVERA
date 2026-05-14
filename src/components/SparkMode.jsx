@@ -64,6 +64,7 @@ export default function SparkMode({
   onUserProfile,         // (userId: string) => void — desktop right pane avatar/username click → /u/:userId
   followingUsers,        // Set<userId> | undefined — current user's following set (UUIDs)
   onToggleFollow,        // (targetUserId: string) => void — toggle follow on target
+  currentUserId,         // string | null — 当前登录用户 UUID;用于 self-follow 隐藏 (2026-05-14)
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
@@ -1374,8 +1375,11 @@ export default function SparkMode({
                       {item.artist ?? 'Creator'}
                     </span>
                   </button>
-                  {/* 2026-05-06 Leon — Follow 持久化（同 desktop right pane）。 */}
+                  {/* 2026-05-06 Leon — Follow 持久化（同 desktop right pane）。
+                      2026-05-14 Leon — 自己作品不渲染 Follow 按钮 (self-follow 防呆)。 */}
                   {(() => {
+                    const isOwnWork = !!(currentUserId && item.artistId === currentUserId);
+                    if (isOwnWork) return null;
                     const isFollowing = item.artistId && followingUsers?.has(item.artistId);
                     const canFollow = !!(item.artistId && onToggleFollow);
                     return (
@@ -2177,8 +2181,11 @@ export default function SparkMode({
                 {/* 2026-05-06 Leon — Follow 持久化（migration 20260506_follows_table）。
                  * isFollowing 从 followingUsers Set 派生，不在本地维护。
                  * 仅当 item.artistId (UUID) 存在时按钮 enabled — legacy 字符串
-                 * 作者无 auth.users FK 链路，无法 follow。 */}
+                 * 作者无 auth.users FK 链路，无法 follow。
+                 * 2026-05-14 Leon — 自己作品不渲染 Follow 按钮 (self-follow 防呆)。 */}
                 {(() => {
+                  const isOwnWork = !!(currentUserId && item.artistId === currentUserId);
+                  if (isOwnWork) return null;
                   const isFollowing = item.artistId && followingUsers?.has(item.artistId);
                   const canFollow = !!(item.artistId && onToggleFollow);
                   return (

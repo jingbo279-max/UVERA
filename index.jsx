@@ -233,6 +233,10 @@ function IndexPage() {
     return parts[0] === 'u' && parts[1] ? parts[1] : null;
   });
   const [followingUsers, setFollowingUsers] = useState(new Set()); // Set<userId> of users I follow
+  /* currentUserId — 2026-05-14 Leon。订阅 auth 变化,用于 self-follow 拦截:
+     用户看自己作品时不该看到 Follow 按钮,toggleFollow 也要在 target===self 时 bail。
+     DB 有 follows_no_self_follow CHECK 兜底,但 UX 层不能让按钮先错诱导。 */
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   /* SPA URL → activeSection 同步（2026-04-21）
    * 过去只在初始挂载读 pathname；useNavigate('/create') 改 URL 但 state 不跟，
@@ -322,12 +326,30 @@ function IndexPage() {
       setSavedItems(initialSaves);
     }).catch(console.warn);
     fetchUserFollowing().then(setFollowingUsers).catch(console.warn);
+
+    /* currentUserId: 初次取 + 订阅 auth 变化(切账号同步)。SIGNED_OUT 清空以
+       便未登录态 toggleFollow 仍能正常跑(target !== null,顺利触发后端 401)。 */
+    supabase.auth.getSession().then(({ data }) => setCurrentUserId(data?.session?.user?.id || null));
+    const { data: { subscription: authSub } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') setCurrentUserId(null);
+      else setCurrentUserId(session?.user?.id || null);
+    });
+    return () => { authSub?.unsubscribe?.(); };
   }, []);
 
   /* Toggle follow on a target user (UUID). Optimistic update +
-   * server sync; revert on failure. */
+   * server sync; revert on failure.
+   *
+   * 2026-05-14 Leon — self-follow 拦截。DB 有 `follows_no_self_follow CHECK
+   * (follower_id <> following_id)` 兜底,followService.toggleFollowStatus 也有
+   * 同样的 guard,但前端在这层 early-return 可以:
+   *   1. 完全避开 optimistic update 引起 Set 视觉抖动
+   *   2. 不浪费一次 401/23514 RPC
+   *   3. 让 UI 二次 click 安全(SparkMode 隐藏按钮是首选,但 keyboard nav 等
+   *      意外路径仍需此层兜底)。 */
   const toggleFollow = async (targetUserId) => {
     if (!targetUserId) return;
+    if (currentUserId && targetUserId === currentUserId) return;
     const isFollowing = followingUsers.has(targetUserId);
     setFollowingUsers(prev => {
       const next = new Set(prev);
@@ -1405,9 +1427,12 @@ function IndexPage() {
                       setSparkItemId(null);
                       navigate(`/u/${it.artistId}`);
                     }}
-                    /* 2026-05-06 Leon — Follow 真实化（migration 20260506_follows_table）。 */
+                    /* 2026-05-06 Leon — Follow 真实化（migration 20260506_follows_table）。
+                     * 2026-05-14 Leon — 传 currentUserId 给 SparkMode 用于
+                     * self-follow UX 隐藏(自己作品不显 + Follow 按钮)。 */
                     followingUsers={followingUsers}
                     onToggleFollow={toggleFollow}
+                    currentUserId={currentUserId}
                   />
 
                   {/* Mobile 退出按钮 — 固定在模态左上角（mobile 视频区 = viewport，
