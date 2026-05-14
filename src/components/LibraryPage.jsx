@@ -1317,8 +1317,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               )}
             </div>
 
-            {/* ── Bottom: Info + actions panel ── */}
-            <div className="w-full bg-background border border-background-secondary rounded-2xl shadow-xl p-5 sm:p-6">
+            {/* ── Bottom: Info + actions panel ──
+             * 2026-05-14 Leon: 宽 720→512 居中,bg solid→glass-frosted-edge
+             * (T-1a 玻璃面板,带 1px hairline,与 modal backdrop-blur 呼应)。 */}
+            <div className="w-full max-w-[512px] mx-auto glass-frosted-edge rounded-2xl shadow-xl p-5 sm:p-6">
 
               {/* Header: title + id + close (badge 移到视频里了) */}
               <div className="flex items-start justify-between gap-3 mb-4">
@@ -1381,7 +1383,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium transition shadow-md text-sm"
                 >
                   <MagicWand size={16} weight="fill" />
-                  Continue Story
+                  Sequel
                 </button>
               </div>
             </div>
