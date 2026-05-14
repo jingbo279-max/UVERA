@@ -5627,6 +5627,163 @@ const ConfigView = ({ items, setItems }) => {
   );
 };
 
+/**
+ * Runtime settings card — backed by public.system_settings (DB) via
+ * /api/admin/system-settings. Lets admins tune behaviors without a
+ * redeploy. Currently exposes:
+ *   - lite_price_cooldown_hours — Lite price decay step (default 3)
+ *
+ * New settings: add to the migration's seed + to the worker's editable
+ * VALIDATORS allow-list, then add a row here with a friendly label/help.
+ */
+const RuntimeSettingsCard = () => {
+  const [settings, setSettings] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [drafts, setDrafts] = React.useState({});  // { key: editingValue }
+  const [savingKey, setSavingKey] = React.useState(null);
+  const [savedAt, setSavedAt] = React.useState({}); // { key: timestamp }
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch('/api/admin/system-settings', {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setSettings(d.settings || []);
+      // Reset drafts to mirror persisted values
+      const dr = {};
+      for (const s of (d.settings || [])) dr[s.key] = s.value;
+      setDrafts(dr);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  const handleSave = async (key) => {
+    setSavingKey(key);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/system-settings/update', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ key, value: drafts[key] }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setSavedAt(prev => ({ ...prev, [key]: Date.now() }));
+      // Reload to see updated_by/updated_at refresh
+      load();
+    } catch (e) {
+      alert(`Save failed for ${key}: ${e.message}`);
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  // Human-friendly labels + units per known key. Falls back to raw key
+  // for any setting we haven't given a custom label.
+  const LABELS = {
+    lite_price_cooldown_hours: {
+      title: 'Lite price cooldown',
+      suffix: 'hours',
+      help: 'After this many hours of no Lite purchases, the price decays one tier ($7.99 → $5.99 → $3.99). Set to 0 to disable decay (price only ever goes up, capped at $7.99).',
+      placeholder: '3',
+    },
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      <div className="p-6 border-b border-zinc-800">
+        <h3 className="text-lg font-medium text-white flex items-center gap-2">
+          ⚙️ Runtime configuration
+        </h3>
+        <p className="text-sm text-zinc-400 mt-1">
+          Values stored in <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">public.system_settings</code>.
+          Changes take effect within ~1 minute globally (Worker isolate cache TTL).
+        </p>
+      </div>
+
+      <div className="p-6 space-y-5">
+        {loading && <div className="text-zinc-400 text-sm">Loading…</div>}
+        {error && <div className="text-red-400 text-sm">Failed: {error}</div>}
+        {!loading && !error && settings.length === 0 && (
+          <div className="text-zinc-500 text-sm">
+            No settings yet. Run migration <code>20260514_system_settings.up.sql</code> to seed defaults.
+          </div>
+        )}
+        {!loading && !error && settings.map(s => {
+          const meta = LABELS[s.key] || { title: s.key, suffix: '', help: s.description || '', placeholder: '' };
+          const isDirty = drafts[s.key] !== s.value;
+          const isSaving = savingKey === s.key;
+          const justSaved = savedAt[s.key] && Date.now() - savedAt[s.key] < 2000;
+
+          return (
+            <div key={s.key} className="space-y-2">
+              <label className="block">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm font-medium text-white">{meta.title}</span>
+                  <span className="text-[10px] text-zinc-500 font-mono">{s.key}</span>
+                </div>
+                {meta.help && (
+                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{meta.help}</p>
+                )}
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={drafts[s.key] ?? ''}
+                    onChange={(e) => setDrafts(prev => ({ ...prev, [s.key]: e.target.value }))}
+                    placeholder={meta.placeholder}
+                    disabled={isSaving}
+                    className="flex-1 px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono"
+                  />
+                  {meta.suffix && (
+                    <span className="text-xs text-zinc-500">{meta.suffix}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSave(s.key)}
+                    disabled={!isDirty || isSaving}
+                    className={`px-4 py-2 text-sm font-medium rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                      justSaved
+                        ? 'bg-emerald-600 text-white'
+                        : isDirty
+                          ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                          : 'bg-zinc-800 text-zinc-500'
+                    }`}
+                  >
+                    {isSaving ? 'Saving…' : justSaved ? '✓ Saved' : 'Save'}
+                  </button>
+                </div>
+              </label>
+              <div className="text-[10px] text-zinc-600 flex items-center gap-2">
+                {s.updated_at && (
+                  <span>Last updated {new Date(s.updated_at).toLocaleString()}</span>
+                )}
+                {s.updated_by_user && (
+                  <span>· by {s.updated_by_user.email || s.updated_by_user.name}</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const SystemSettingsView = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
@@ -5668,6 +5825,9 @@ const SystemSettingsView = () => {
 
   return (
     <div className="max-w-[672px] space-y-6">
+      {/* Runtime configuration — DB-backed tunable values (Lite cooldown, etc.) */}
+      <RuntimeSettingsCard />
+
       {/* ARK API Key — no input, no display, just a connectivity test. */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
