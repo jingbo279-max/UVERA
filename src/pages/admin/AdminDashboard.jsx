@@ -2835,10 +2835,20 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
               )}
             </div>
 
-            {/* Stripe Dashboard link */}
+            {/* Stripe Dashboard link.
+                URL strategy: in_xxx invoices have a working /invoices/ deep
+                link; cs_xxx Checkout Sessions DO NOT — /payments/ expects a
+                pi_xxx PaymentIntent ID, not a session ID. We use Stripe's
+                universal /search which redirects cs_ → the correct PI page.
+                (Permanent fix is storing payment_intent_id alongside session.id
+                in the orders row — pending stripe_payment_intent_id column.) */}
             {isStripe && (
               <a
-                href={`https://dashboard.stripe.com/${orderNo.startsWith('cs_') ? 'payments/' : 'invoices/'}${orderNo}`}
+                href={
+                  orderNo.startsWith('in_')
+                    ? `https://dashboard.stripe.com/invoices/${orderNo}`
+                    : `https://dashboard.stripe.com/search?query=${encodeURIComponent(orderNo)}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block text-center px-4 py-2.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 rounded-lg text-sm font-medium transition-colors"
@@ -2883,6 +2893,299 @@ const Row = ({ label, children }) => (
 );
 
 /**
+ * Stripe reconciliation modal — cross-references Stripe (last N days) with
+ * the orders table and surfaces paid charges that never made it into our DB.
+ * One-click "Import" per row calls /api/admin/stripe/reconcile/import which
+ * INSERTs the orders row + grants credits + emails a receipt, idempotent.
+ *
+ * Why it exists: Stripe webhook delivery isn't 100% reliable — signing
+ * secret rotation, CF Worker cold-start 503s, FK violations, missing event
+ * subscriptions can all swallow a real payment. This is the safety net.
+ */
+const ReconcileModal = ({ open, onClose, onImported }) => {
+  const [days, setDays] = React.useState(30);
+  const [loading, setLoading] = React.useState(false);
+  const [data, setData] = React.useState(null);   // { missingOneTime, missingInvoices, summary }
+  const [error, setError] = React.useState(null);
+  const [importingId, setImportingId] = React.useState(null);
+  const [importResults, setImportResults] = React.useState({});  // { [id]: { success, message } }
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch(`/api/admin/stripe/reconcile?days=${days}`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setData(d);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [days]);
+
+  React.useEffect(() => {
+    if (open) {
+      setImportResults({});
+      load();
+    }
+  }, [open, load]);
+
+  const handleImport = async (id) => {
+    setImportingId(id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/stripe/reconcile/import', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ id }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setImportResults(prev => ({
+        ...prev,
+        [id]: {
+          success: true,
+          message: d.alreadyExisted
+            ? 'Already in DB'
+            : `+${d.creditsGranted} tokens, balance ${d.newBalance.toLocaleString()}`,
+        },
+      }));
+      if (onImported) onImported();
+    } catch (e) {
+      setImportResults(prev => ({ ...prev, [id]: { success: false, message: e.message } }));
+    } finally {
+      setImportingId(null);
+    }
+  };
+
+  const handleImportAll = async () => {
+    if (!data) return;
+    const all = [...(data.missingOneTime || []), ...(data.missingInvoices || [])];
+    const remaining = all.filter(item => !importResults[item.id]?.success);
+    if (remaining.length === 0) return;
+    if (!window.confirm(`Import all ${remaining.length} missing orders? Each will grant tokens and email the user. Idempotent — safe to re-run if interrupted.`)) return;
+    for (const item of remaining) {
+      // Sequential to keep Stripe API rate limits + audit logs ordered
+      // eslint-disable-next-line no-await-in-loop
+      await handleImport(item.id);
+    }
+  };
+
+  if (!open) return null;
+
+  const all = data ? [...(data.missingOneTime || []), ...(data.missingInvoices || [])] : [];
+  const importedCount = Object.values(importResults).filter(r => r.success).length;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 pt-8">
+      <div className="bg-zinc-950 border border-zinc-800 rounded-xl w-full max-w-5xl shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+          <div>
+            <h2 className="text-base font-semibold text-white flex items-center gap-2">
+              <ArrowsClockwise size={16} weight="bold" className="text-indigo-400" />
+              Reconcile with Stripe
+            </h2>
+            <p className="text-[11px] text-zinc-500 mt-0.5">
+              Find paid Stripe payments not yet in this database, then one-click import.
+            </p>
+          </div>
+          <button onClick={onClose} className="text-zinc-500 hover:text-white transition-colors">
+            <X size={18} weight="bold" />
+          </button>
+        </div>
+
+        {/* Controls */}
+        <div className="px-5 py-3 border-b border-zinc-900 flex items-center gap-3 flex-wrap">
+          <label className="text-[11px] text-zinc-500">Look back:</label>
+          <select
+            value={days}
+            onChange={(e) => setDays(parseInt(e.target.value, 10))}
+            disabled={loading}
+            className="px-2.5 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md disabled:opacity-50"
+          >
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+            <option value="90">90 days</option>
+            <option value="180">180 days (max)</option>
+          </select>
+          <button
+            onClick={load}
+            disabled={loading}
+            className="px-2.5 py-1 text-xs bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-md disabled:opacity-50 flex items-center gap-1"
+          >
+            <ArrowsClockwise size={11} /> Reload
+          </button>
+          {data && all.length > 0 && (
+            <button
+              onClick={handleImportAll}
+              disabled={loading || importingId !== null}
+              className="ml-auto px-3 py-1 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-md disabled:opacity-50 flex items-center gap-1"
+            >
+              <DownloadSimple size={11} weight="bold" />
+              Import all {importedCount > 0 ? `(${all.length - importedCount} left)` : `(${all.length})`}
+            </button>
+          )}
+        </div>
+
+        {/* Summary */}
+        {data && (
+          <div className="px-5 py-3 border-b border-zinc-900 grid grid-cols-4 gap-3 text-center">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Stripe one-time</div>
+              <div className="text-lg font-semibold text-white">{data.summary.stripeOneTime}</div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Stripe invoices</div>
+              <div className="text-lg font-semibold text-white">{data.summary.stripeInvoices}</div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Matched in DB</div>
+              <div className="text-lg font-semibold text-emerald-400">{data.summary.dbMatched}</div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Missing</div>
+              <div className={`text-lg font-semibold ${data.summary.missingTotal > 0 ? 'text-amber-400' : 'text-zinc-500'}`}>
+                {data.summary.missingTotal}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Body */}
+        <div className="px-5 py-4 max-h-[60vh] overflow-y-auto">
+          {loading && (
+            <div className="text-zinc-400 text-sm py-8 text-center">Scanning Stripe (last {days} days)…</div>
+          )}
+          {error && (
+            <div className="bg-red-950/40 border border-red-900 rounded-md p-3 text-xs text-red-300">
+              Failed: {error}
+            </div>
+          )}
+          {!loading && !error && data && all.length === 0 && (
+            <div className="text-center py-8">
+              <CheckCircle size={32} className="mx-auto text-emerald-500 mb-3" />
+              <p className="text-sm text-zinc-300">All caught up.</p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                No paid Stripe charges in the last {days} days are missing from this database.
+              </p>
+            </div>
+          )}
+          {!loading && !error && data && all.length > 0 && (
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-[10px] uppercase tracking-wider text-zinc-500 border-b border-zinc-900">
+                  <th className="text-left px-2 py-2">Date</th>
+                  <th className="text-left px-2 py-2">Type</th>
+                  <th className="text-left px-2 py-2">ID</th>
+                  <th className="text-right px-2 py-2">Amount</th>
+                  <th className="text-left px-2 py-2">Customer</th>
+                  <th className="text-right px-2 py-2">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {all.map(item => {
+                  const result = importResults[item.id];
+                  const isImporting = importingId === item.id;
+                  const isImported = result?.success;
+                  return (
+                    <tr
+                      key={item.id}
+                      className={`border-b border-zinc-900 ${isImported ? 'opacity-50' : ''}`}
+                    >
+                      <td className="px-2 py-2 text-zinc-400 whitespace-nowrap">
+                        {new Date(item.created * 1000).toLocaleDateString()}
+                      </td>
+                      <td className="px-2 py-2">
+                        {item.type === 'checkout_session' ? (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-blue-500/15 text-blue-300 rounded uppercase">one-time</span>
+                        ) : (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-violet-500/15 text-violet-300 rounded uppercase">sub</span>
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-zinc-500 font-mono text-[10px]" title={item.id}>
+                        {item.id.slice(0, 24)}…
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono text-emerald-400">
+                        ${item.amount.toFixed(2)}
+                      </td>
+                      <td className="px-2 py-2 text-zinc-300">
+                        {item.customerName || item.customerEmail || (
+                          <span className="text-zinc-600 italic">unknown</span>
+                        )}
+                        {item.customerEmail && item.customerName && (
+                          <div className="text-[10px] text-zinc-500">{item.customerEmail}</div>
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-right">
+                        {isImported ? (
+                          <span className="text-emerald-400 text-[10px] flex items-center justify-end gap-1">
+                            <CheckCircle size={11} weight="bold" /> {result.message}
+                          </span>
+                        ) : result && !result.success ? (
+                          <button
+                            onClick={() => handleImport(item.id)}
+                            disabled={isImporting || importingId !== null}
+                            className="px-2 py-1 text-[10px] font-medium bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 rounded transition-colors"
+                            title={result.message}
+                          >
+                            Retry
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleImport(item.id)}
+                            disabled={isImporting || importingId !== null}
+                            className="px-2 py-1 text-[10px] font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded disabled:opacity-50"
+                          >
+                            {isImporting ? 'Importing…' : 'Import'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          {/* Per-row error details (shown below each table when retrying) */}
+          {!loading && !error && data && all.some(i => importResults[i.id] && !importResults[i.id].success) && (
+            <div className="mt-3 space-y-1">
+              {all.filter(i => importResults[i.id] && !importResults[i.id].success).map(i => (
+                <div key={`err-${i.id}`} className="text-[10px] text-red-400 font-mono">
+                  <span className="text-zinc-500">{i.id.slice(0, 16)}…</span> — {importResults[i.id].message}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3 border-t border-zinc-800 flex justify-between items-center">
+          <p className="text-[10px] text-zinc-500">
+            Idempotent — already-imported orders are skipped. Receipt emails are sent on first import.
+          </p>
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
  * Payments & Orders — backed by /api/admin/orders/list, which enriches
  * each row with the payer's email/name so admins don't have to translate
  * UUIDs by hand. Stripe-sourced orders (orderNo starts with `in_`) get
@@ -2912,6 +3215,7 @@ const OrdersView = ({ onTotalsChange }) => {
   const [acting, setActing] = React.useState(null);
   const [refundOrder, setRefundOrder] = React.useState(null);
   const [detailOrderNo, setDetailOrderNo] = React.useState(null);
+  const [showReconcile, setShowReconcile] = React.useState(false);
 
   const dateRangeFromFilter = (f) => {
     if (f === 'all') return { from: null, to: null };
@@ -3085,8 +3389,15 @@ const OrdersView = ({ onTotalsChange }) => {
           Show voided
         </label>
         <button
+          onClick={() => setShowReconcile(true)}
+          className="ml-auto px-3 py-1 text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-600/40 rounded-md transition-colors flex items-center gap-1"
+          title="Find Stripe payments missing from this list and one-click import them"
+        >
+          <ArrowsClockwise size={12} /> Reconcile w/ Stripe
+        </button>
+        <button
           onClick={load}
-          className="ml-auto px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1"
+          className="px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1"
         >
           <ArrowsClockwise size={12} /> Refresh
         </button>
@@ -3188,7 +3499,14 @@ const OrdersView = ({ onTotalsChange }) => {
                         <div className="flex justify-end gap-1">
                           {o.source === 'stripe' && (
                             <a
-                              href={`https://dashboard.stripe.com/${typeof o.orderNo === 'string' && o.orderNo.startsWith('cs_') ? 'payments/' : 'invoices/'}${o.orderNo}`}
+                              // Same logic as OrderDetailDrawer: cs_xxx sessions
+                              // route via /search (resolves to underlying PI);
+                              // in_xxx invoices have a working direct /invoices/ link.
+                              href={
+                                typeof o.orderNo === 'string' && o.orderNo.startsWith('in_')
+                                  ? `https://dashboard.stripe.com/invoices/${o.orderNo}`
+                                  : `https://dashboard.stripe.com/search?query=${encodeURIComponent(o.orderNo || '')}`
+                              }
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2 py-1 rounded text-[10px] font-medium bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center gap-1"
@@ -3294,6 +3612,16 @@ const OrdersView = ({ onTotalsChange }) => {
           onRestore={(order) => handleVoid(order)}
         />
       )}
+
+      {/* ─── Stripe reconcile modal ──────────────────────────────────────
+          Cross-references Stripe with this list to find paid charges that
+          our webhook missed. One-click import per row + bulk import all.
+          Reloads the orders table on close so newly-imported rows appear. */}
+      <ReconcileModal
+        open={showReconcile}
+        onClose={() => { setShowReconcile(false); load(); }}
+        onImported={() => { /* table reloads on modal close */ }}
+      />
     </div>
   );
 };
