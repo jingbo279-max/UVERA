@@ -326,6 +326,15 @@
   --segctrl-selected-border: none;
   --segctrl-text:            rgba(0, 0, 0, 1);            /* iOS Labels/Primary */
   --segctrl-separator:       #8e8e93;                     /* iOS gray */
+
+  /* 2026-05-14 Leon — frosted-glass backdrop (visionOS HIG spec)。
+     甲方报: Discover Header 上 SegmentedControl 飘在 Hero 大字白底上,
+     5-12% 半透 bg + 无 blur 直接 bleed-through,文字读不清。
+     UIKit/visionOS 的 segmented control 本来就是 vibrancy blur 衬底,
+     这里之前漏了 backdrop-filter 才会融在一起。saturate 1.6 是 visionOS
+     标准饱和提升,blur 后保留色彩活力。 */
+  backdrop-filter:         blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
 }
 .dark .segmented-control {
   --segctrl-bg:              rgba(118, 118, 128, 0.24);
@@ -335,22 +344,31 @@
 }
 @media (pointer: fine) and (min-width: 1312px) {
   .segmented-control {
-    /* Desktop visionOS Light */
-    --segctrl-bg:              rgba(0, 0, 0, 0.05);
+    /* Desktop visionOS Light — 2026-05-14 Leon
+       原 bg rgba(0,0,0,0.05) 在 Discover Hero(大字白底)上 5% 不够屏蔽,
+       甲方报「融在一起」。改 14% 黑 tint + blur 30px(从 20 升)。
+       Apple visionOS .regularMaterial 大概等效 20% tint + 30px blur,我们
+       SegmentedControl 走 .thinMaterial+ 偏一点的强度,保持视觉轻盈但能
+       挡住 Hero 大字 bleed-through。 */
+    --segctrl-bg:              rgba(0, 0, 0, 0.14);
     --segctrl-selected-bg:     rgba(255, 255, 255, 0.92);
     --segctrl-selected-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
     --segctrl-selected-border: 0.5px solid rgba(0, 0, 0, 0.20);
     --segctrl-text:            rgba(0, 0, 0, 0.96);
     --segctrl-separator:       rgba(0, 0, 0, 0.18);
+    backdrop-filter:         blur(30px) saturate(1.6);
+    -webkit-backdrop-filter: blur(30px) saturate(1.6);
   }
   .dark .segmented-control {
-    /* Desktop visionOS Dark */
-    --segctrl-bg:              rgba(255, 255, 255, 0.08);
-    --segctrl-selected-bg:     rgba(255, 255, 255, 0.16);
+    /* Desktop visionOS Dark — 同步升 blur 30px + bg 18% */
+    --segctrl-bg:              rgba(255, 255, 255, 0.18);
+    --segctrl-selected-bg:     rgba(255, 255, 255, 0.20);
     --segctrl-selected-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
     --segctrl-selected-border: 0.5px solid rgba(255, 255, 255, 0.40);
     --segctrl-text:            rgba(255, 255, 255, 0.96);
     --segctrl-separator:       rgba(255, 255, 255, 0.30);
+    backdrop-filter:         blur(30px) saturate(1.6);
+    -webkit-backdrop-filter: blur(30px) saturate(1.6);
   }
 }
 
