@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   Wallet, GearSix, Question, FileText, CaretLeft, ArrowSquareOut,
   UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
-  VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle
+  VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle,
+  Receipt, CreditCard, Prohibit,
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 
@@ -183,6 +184,97 @@ const formatTimeAgo = (iso) => {
   return new Date(iso).toLocaleDateString();
 };
 
+/**
+ * One row in the user-facing Purchase history list.
+ *
+ * Renders inflow from the `orders` table — i.e. payments the user has
+ * MADE (Lite top-ups + subscription invoices). Distinct from
+ * `TokenActivityRow` which renders OUTFLOW (token consumption).
+ *
+ * Status semantics (in this priority order):
+ *   - voided_at   → row was voided by admin (test charge / duplicate / etc.)
+ *                   → gray, line-through, "Voided"
+ *   - refunded_at → Stripe refund processed → amber, partial badge if
+ *                   refunded_amount < amount
+ *   - status === 1 → "Paid" → emerald
+ *   - else        → "Pending" (rare — webhook race window)
+ */
+function PurchaseHistoryRow({ entry }) {
+  const isVoided = !!entry.voided_at;
+  const isRefunded = !!entry.refunded_at;
+  const refundedAmt = Number(entry.refunded_amount) || 0;
+  const total = Number(entry.amount) || 0;
+  const isFullyRefunded = isRefunded && refundedAmt >= total - 0.01;
+  const isPaid = !isVoided && !isRefunded && Number(entry.status) === 1;
+  const isPending = !isVoided && !isRefunded && !isPaid;
+
+  // Try to derive a friendlier title from the worker-stored subject.
+  // Subjects look like "UVERA lite × 1 (one-time)" or "UVERA starter (one-time)"
+  // or "UVERA Creator monthly". We just lowercase + drop the "UVERA " prefix
+  // for display; admins/CS can still cross-reference via the orderNo.
+  const subject = entry.subject || 'Purchase';
+  const titleClean = subject.replace(/^UVERA\s+/i, '').trim() || subject;
+  // Capitalize the first letter
+  const title = titleClean.charAt(0).toUpperCase() + titleClean.slice(1);
+
+  // Format date like "2026-05-14 22:32"
+  const when = entry.createdAt
+    ? new Date(entry.createdAt).toLocaleString(undefined, {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
+      })
+    : '—';
+
+  // Icon + accent color per status
+  const Icon = isVoided ? Prohibit : isRefunded ? ArrowsClockwise : isPaid ? CheckCircle : CreditCard;
+  const iconCls = isVoided
+    ? 'bg-zinc-500/10 text-zinc-500'
+    : isRefunded
+      ? 'bg-amber-500/10 text-amber-500'
+      : isPaid
+        ? 'bg-emerald-500/10 text-emerald-500'
+        : 'bg-amber-500/10 text-amber-500';
+
+  return (
+    <div className="flex items-center gap-3 py-3 px-4 hover:bg-background-secondary/50 transition-colors">
+      <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${iconCls}`}>
+        <Icon size={18} weight="fill" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-sm font-medium text-label truncate">
+          <span className={isVoided ? 'line-through text-label-tertiary' : ''}>{title}</span>
+          {isVoided && (
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 bg-zinc-500/10 px-1.5 py-0.5 rounded">Voided</span>
+          )}
+          {isRefunded && (
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded">
+              {isFullyRefunded ? 'Refunded' : `Refunded $${refundedAmt.toFixed(2)}`}
+            </span>
+          )}
+          {isPending && (
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded">Pending</span>
+          )}
+        </div>
+        <div className="text-[11px] text-label-tertiary mt-0.5 truncate">
+          {when}
+          {entry.orderNo && (
+            <span className="ml-1.5 font-mono text-label-quaternary">
+              · {String(entry.orderNo).slice(0, 14)}…
+            </span>
+          )}
+        </div>
+      </div>
+      <div className={`text-sm font-medium tabular-nums flex-shrink-0 ${
+        isVoided ? 'text-label-tertiary line-through' :
+        isPaid   ? 'text-emerald-600 dark:text-emerald-400' :
+                   'text-label'
+      }`}>
+        ${total.toFixed(2)}
+      </div>
+    </div>
+  );
+}
+
 function TokenActivityRow({ entry }) {
   const meta = GENERATION_TYPE_META[entry.generation_type] || { icon: SparkleToken, label: entry.generation_type };
   const Icon = meta.icon;
@@ -230,6 +322,60 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [claimableToday, setClaimableToday] = useState(false);
   const [claimMessage, setClaimMessage] = useState(null);
   const isPaid = tier && tier !== 'free';
+
+  // Purchase history (incoming) — orders rows for this user.
+  // RLS policy `orders_select_own_or_admin` (migration 20260505_strict_rls_policies)
+  // allows authenticated users to SELECT rows where userId = auth.uid(),
+  // so we can query directly from the client with their JWT.
+  // 2026-05-14: surfaced after 甲方 reported "支付成功后用户端看不到记录" —
+  // previously only Token activity (outflows from generation_logs) was shown.
+  const PURCHASES_PAGE_SIZE = 10;
+  const [purchases, setPurchases] = useState([]);
+  const [purchasesLoading, setPurchasesLoading] = useState(true);
+  const [purchasesError, setPurchasesError] = useState(null);
+  const [purchasesPage, setPurchasesPage] = useState(0);
+  const [purchasesHasMore, setPurchasesHasMore] = useState(true);
+  const [purchasesTotal, setPurchasesTotal] = useState(null);
+
+  const loadPurchases = async (page = 0, append = false) => {
+    setPurchasesLoading(true);
+    setPurchasesError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setPurchasesError('Sign in to view your purchases.');
+        return;
+      }
+      const from = page * PURCHASES_PAGE_SIZE;
+      const to   = from + PURCHASES_PAGE_SIZE - 1;
+      // SELECT only the columns we actually render. status=1 means paid;
+      // we still show pending/voided/refunded rows so the user has a full
+      // record (with status badge) — important for trust if they ever
+      // need to dispute a charge.
+      const { data, error, count } = await supabase
+        .from('orders')
+        .select(
+          'orderNo, subject, amount, status, "createdAt", voided_at, refunded_at, refunded_amount',
+          { count: 'exact' }
+        )
+        .eq('userId', session.user.id)
+        .order('createdAt', { ascending: false })
+        .range(from, to);
+      if (error) throw error;
+      const rows = data || [];
+      setPurchases(prev => append ? [...prev, ...rows] : rows);
+      setPurchasesHasMore(rows.length >= PURCHASES_PAGE_SIZE);
+      setPurchasesPage(page);
+      if (count !== null && count !== undefined) setPurchasesTotal(count);
+    } catch (e) {
+      console.warn('Purchase history fetch failed:', e);
+      setPurchasesError(e.message || 'Failed to load purchases');
+    } finally {
+      setPurchasesLoading(false);
+    }
+  };
+
+  useEffect(() => { loadPurchases(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   // Token activity history — pulled from generation_logs via RLS-gated
   // self-read policy. Paginated with "Load more" — 20 rows at a time.
@@ -422,6 +568,98 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               </a>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* ── Purchase history — incoming payments from `orders` ────────
+           Lite top-ups + subscription invoices. Added 2026-05-14 after
+           甲方 reported "支付成功后用户端看不到记录". RLS lets us hit
+           PostgREST directly with the user's JWT (orders_select_own_or_admin
+           in migration 20260505_strict_rls_policies). Voided + refunded
+           rows are shown with status badges so the user has a complete
+           paper trail for any dispute. */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Purchase history</h4>
+          <button
+            onClick={() => loadPurchases(0, false)}
+            disabled={purchasesLoading}
+            className="px-2.5 py-1 text-xs font-medium text-label-tertiary hover:text-label bg-background-secondary border border-background-tertiary rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+            title="Refresh purchase history"
+          >
+            <ArrowsClockwise size={12} className={purchasesLoading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
+          {purchasesLoading && purchases.length === 0 && (
+            <div className="py-8 px-6 text-center text-sm text-label-tertiary flex items-center justify-center gap-2">
+              <ArrowsClockwise size={14} className="animate-spin" />
+              Loading your purchases…
+            </div>
+          )}
+
+          {purchasesError && purchases.length === 0 && (
+            <div className="py-8 px-6 text-center">
+              <XCircle size={24} className="text-red-400 mx-auto mb-2" />
+              <p className="text-sm text-label-secondary">{purchasesError}</p>
+              <button
+                onClick={() => loadPurchases(0, false)}
+                className="mt-3 px-3 py-1.5 text-xs font-medium text-label bg-background border border-background-tertiary rounded-md hover:border-label-quaternary transition-colors"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!purchasesLoading && !purchasesError && purchases.length === 0 && (
+            <div className="py-10 px-6 text-center">
+              <Receipt size={24} className="text-label-quaternary mx-auto mb-2" />
+              <p className="text-sm font-medium text-label mb-1">No purchases yet</p>
+              <p className="text-xs text-label-tertiary max-w-xs mx-auto">
+                Your Lite top-ups and subscription payments will appear here. <a href="/subscription" className="text-accent hover:underline">Browse plans →</a>
+              </p>
+            </div>
+          )}
+
+          {purchases.length > 0 && (
+            <>
+              <div className="divide-y divide-background-tertiary">
+                {purchases.map(entry => (
+                  <PurchaseHistoryRow key={entry.orderNo || entry.createdAt} entry={entry} />
+                ))}
+              </div>
+              <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50 gap-3 flex-wrap">
+                <div className="text-[11px] text-label-tertiary">
+                  {purchasesTotal != null
+                    ? <>Showing {purchases.length} of {purchasesTotal} payments</>
+                    : <>{purchases.length} payments shown</>
+                  }
+                </div>
+                <div className="flex items-center gap-3">
+                  {isPaid && (
+                    <button
+                      onClick={handleManageSubscription}
+                      className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1"
+                      title="Stripe-hosted page with downloadable invoices + receipts"
+                    >
+                      <ArrowSquareOut size={11} /> Receipts / invoices
+                    </button>
+                  )}
+                  {purchasesHasMore && (
+                    <button
+                      onClick={() => loadPurchases(purchasesPage + 1, true)}
+                      disabled={purchasesLoading}
+                      className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                    >
+                      {purchasesLoading ? 'Loading…' : 'Load more →'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
