@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
-import { supabase, handleShareCredits } from '../api/supabaseClient';
+import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseClient';
+import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 
 /*
@@ -89,6 +90,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [tab, setTab] = useState('avatars');
   const current = TABS.find((t) => t.value === tab) ?? TABS[0];
   const Icon = current.icon ?? CardsThree;
+  const navigate = useNavigate();
 
   // Avatars State
   const [avatars, setAvatars] = useState([]);
@@ -96,6 +98,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [selectedSourceAvatar, setSelectedSourceAvatar] = useState(null);
   const [isBatchDeleteMode, setIsBatchDeleteMode] = useState(false);
   const [selectedForDelete, setSelectedForDelete] = useState([]);
+
+  // User tier (for +New Avatar tier-gate; mirrors Create/Short Quick Mode locked card UX)
+  const [userTier, setUserTier] = useState('free');
+  useEffect(() => {
+    let cancelled = false;
+    getUserProfile().then(({ tier }) => {
+      if (!cancelled) setUserTier(tier || 'free');
+    }).catch(() => { /* keep default 'free' */ });
+    return () => { cancelled = true; };
+  }, []);
 
   const toggleSelectForDelete = (id) => {
     setSelectedForDelete(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -627,13 +639,64 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   );
                 })}
                 
-                <button 
-                  onClick={() => window.location.href='/create'}
-                  className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all"
-                >
-                  <Plus size={24} className="mb-2" />
-                  <span className="text-sm font-medium">New Avatar</span>
-                </button>
+                {(() => {
+                  /* 2026-05-14 Leon — locked-state UX 与 Create/Short/Quick Mode 同款,
+                     视觉/文案一致(Lock icon + 套餐限额描述 + Upgrade Plan CTA)。
+                     Library 这里和 Create 那里是新增 Actor 的两个入口,达到限额时
+                     行为应该一样:不能继续按,要清楚解释为什么 + 给升级路径。 */
+                  const actorLimit = getTierLimits(userTier).actors;
+                  const canAddMore = canCreateActor(userTier, sourceAvatars.length);
+                  const nextTier   = getNextTier(userTier);
+                  const tierLabel  = TIER_DISPLAY[userTier]?.label || userTier;
+                  const nextLabel  = nextTier ? TIER_DISPLAY[nextTier]?.label : null;
+
+                  if (!canAddMore) {
+                    const handleUpgrade = () => {
+                      window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'actor_slots', currentTier: userTier, nextTier } }));
+                      if (nextTier) navigate('/subscription');
+                    };
+                    return (
+                      <div
+                        className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary/50 bg-background-secondary/30 flex flex-col items-center justify-center gap-2 px-3 py-4 text-center"
+                        title={`You've reached your ${tierLabel} plan limit (${actorLimit} Actor${actorLimit > 1 ? 's' : ''})`}
+                      >
+                        <div className="w-10 h-10 rounded-full bg-fill-secondary flex items-center justify-center mb-1">
+                          <Lock size={20} weight="fill" className="text-label-tertiary" />
+                        </div>
+                        <span className="text-[10px] font-semibold text-label-tertiary tracking-widest uppercase leading-none">
+                          {nextLabel ? `Locked · Upgrade to ${nextLabel}` : 'Locked · Highest tier'}
+                        </span>
+                        <span className="text-sm font-medium text-label">New Avatar</span>
+                        <span className="text-[11px] text-label-secondary leading-snug px-1">
+                          Your {tierLabel} plan includes {actorLimit} Actor{actorLimit > 1 ? 's' : ''}
+                          {nextLabel ? `. Upgrade for more slots.` : ' — this is the highest tier.'}
+                        </span>
+                        {nextTier && (
+                          <button
+                            onClick={handleUpgrade}
+                            className="mt-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent hover:bg-accent/90 text-white text-[11px] font-medium transition-colors cursor-pointer"
+                          >
+                            Upgrade Plan
+                            <ArrowRight size={11} />
+                          </button>
+                        )}
+                        <span className="text-[10px] text-label-tertiary mt-0.5">({sourceAvatars.length}/{actorLimit})</span>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <button
+                      onClick={() => navigate('/create/short')}
+                      className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all"
+                      title="Create a new Avatar from a photo"
+                    >
+                      <Plus size={24} className="mb-2" />
+                      <span className="text-sm font-medium">New Avatar</span>
+                      <span className="text-[10px] opacity-70 mt-1">({sourceAvatars.length}/{actorLimit})</span>
+                    </button>
+                  );
+                })()}
               </div>
             )}
           </div>
