@@ -209,6 +209,24 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
         body: JSON.stringify({ tier: selectedPlan, billing }),
       });
       const data = await res.json();
+
+      // §2026-05-14: user already has an active subscription — the worker
+      // returns code='EXISTING_SUBSCRIPTION' with a Customer Portal URL
+      // instead of a new Checkout Session. Routing through the portal so
+      // Stripe handles plan switching correctly (upgrade prorates now,
+      // downgrade defers to current period's end — see Customer Portal
+      // Subscription settings in Stripe Dashboard).
+      if (!data.success && data.code === 'EXISTING_SUBSCRIPTION' && data.portalUrl) {
+        // Tell the user what's happening before redirecting so the portal
+        // doesn't look like a random Stripe page they didn't ask for.
+        alert(
+          data.message ||
+          'You already have an active subscription. Opening the Customer Portal to switch plans — downgrades take effect at the end of your current billing period.'
+        );
+        window.location.href = data.portalUrl;
+        return;
+      }
+
       if (!data.success) throw new Error(data.errMessage || 'Checkout failed');
       // Hand off to Stripe — Stripe handles payment, redirects back to /subscription
       window.location.href = data.url;
