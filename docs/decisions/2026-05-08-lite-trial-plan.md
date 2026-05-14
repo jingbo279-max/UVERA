@@ -1,10 +1,12 @@
 # Lite Plan — 后端协作清单（费）
 
-> **Status**: ✅ **SHIPPED 2026-05-09** — pivoted from "paid trial that
-> auto-converts to Starter" → **simple one-time $3.99 purchase** (no
-> trial, no auto-conversion). Stripe `mode='payment'`, webhook handles
-> `checkout.session.completed`. See "Implementation 2026-05-09 (pivot)"
-> section at bottom.
+> **Status**: ✅ **SHIPPED 2026-05-09**, **UPDATED 2026-05-14**.
+> - 2026-05-09: pivoted from "paid trial that auto-converts to Starter"
+>   → **simple one-time $3.99 purchase** (no trial, no auto-conversion).
+>   Stripe `mode='payment'`, webhook handles `checkout.session.completed`.
+> - 2026-05-14: 加入**阶梯定价**修复 unit-economics 反转 —— 重复购买价格
+>   递增（$3.99 → $5.99 → $7.99），让 Starter $25/mo 变成长期使用
+>   的理性选择。详见底部 "Tiered Pricing 2026-05-14"。
 > **Decision date**: 2026-05-08 (frontend stub) / 2026-05-09 (pivot to
 > one-time purchase per Leon: 自动跳转高级会员 unreasonable)
 > **Stakeholders**: Leon (frontend / design), 费 (backend / Stripe / DB)
@@ -249,6 +251,112 @@ so you'll know immediately on the first attempted Lite checkout.
 ### Reconciliation for failed webhook
 
 If for any reason the webhook misses a Lite payment, the
-amount-fallback in priceMap recognizes 399 cents → lite/100 tokens. Plus
-the admin can use the new "+ Tokens" button in Users tab to manually
-grant 100 + set tier='lite' with the Stripe invoice ID for audit.
+amount-fallback in priceMap recognizes 399 / 599 / 799 cents → lite/100
+tokens. Plus the admin can use the new "+ Tokens" button in Users tab to
+manually grant 100 + set tier='lite' with the Stripe invoice ID for audit.
+
+---
+
+## Tiered Pricing 2026-05-14 (UPDATE)
+
+### Why this happened
+
+费在生产环境测试 Lite 时反馈："3.99 的买完后，还可以继续买？" —— 暴露
+出一个被忽视的 unit-economics 问题：
+
+| 套餐 | 单价 | 每 token |
+|------|------|---------|
+| **Lite (one-time)** | $3.99 / 100 | **$0.0399** ← 最便宜 |
+| Starter monthly | $25 / 500 | $0.0500 |
+| Creator monthly | $69 / 1500 | $0.0460 |
+| Studio monthly | $189 / 5000 | $0.0378 |
+
+Lite 是**全套餐里第二便宜**的（仅次于 Studio），但又是 one-time 无承诺
+的。结果就是：一个聪明用户应该一直买 Lite，永远不会升级到 Starter，
+等需要更多再考虑 Studio —— Lite 在 Starter / Creator 之间形成了一个
+**反虹吸**。
+
+### 决定 (费 2026-05-14)
+
+**保留多次购买能力，但价格阶梯递增**：
+
+| 第 N 次购买 | 单价 | 每 token | 注解 |
+|------------|------|---------|------|
+| 1st | $3.99 | $0.0399 | 入门价 —— 首次体验 cheap |
+| 2nd | $5.99 | $0.0599 | 涨价 50% |
+| 3rd+ | $7.99 | $0.0799 | 与 Starter 平齐之上 —— 用户自己应该
+                            意识到 "不如订阅" |
+
+### 实现细节 (Worker)
+
+**Tier 计数逻辑**：query `orders` 表，找当前用户的已完成（status=1、
+非 voided、非 refunded）Lite 订单数 N。下次购买 tier = N+1，套用
+价格表 `LITE_PRICE_TIERS_CENTS = [399, 599, 799]`，索引 `min(N, 2)`。
+
+退款 / 作废订单**不计**入 tier —— 用户没拿到价值，再买仍是首次价。
+
+**Stripe 实现**：使用 Stripe Checkout 的 ad-hoc price_data 参数，**不需要**
+在 Stripe Dashboard 创建多个 price/product。同一个 product（保留
+原 STRIPE_PRICE_LITE_TRIAL 关联的 product），每次 checkout 时
+动态指定 unit_amount。
+
+```js
+sessionParams['line_items[0][price_data][currency]'] = 'usd';
+sessionParams['line_items[0][price_data][product]'] = liteProductId;
+sessionParams['line_items[0][price_data][unit_amount]'] = String(litePriceCents);
+sessionParams['metadata[uvera_lite_tier]'] = String(tierIndex);
+```
+
+`liteProductId` 通过缓存的 `getLiteProductId(env)` helper 从 Stripe
+Price API 取一次得到（runtime cache）—— 减少 Stripe API roundtrip。
+
+**Webhook 兼容**：Webhook 已经按 `metadata.uvera_plan === 'lite'` 路径
+判定 plan，与价格无关 —— **不需要改**。AMOUNT_FALLBACK 表补了 599 和
+799 两条作为防御，万一 metadata 丢失也能正确归类。
+
+### 实现细节 (Frontend)
+
+**新端点** `GET /api/lite/next-price`：登录用户调用，返回下次购买的
+tier、价格、已完成次数。SubscriptionPage 在 mount 时调用，更新 Lite
+卡片的价格显示 + CTA 文案。
+
+**Lite 卡片显示**根据 tier 动态：
+- tier 1: "$3.99 one-time · No recurring charge"
+- tier 2: "$5.99 one-time · Your 2nd top-up · price increases on each repeat"
+- tier 3+: "$7.99 one-time · Your Nth top-up · upgrade for better unit price"
+
+**CTA 文案**类似动态：
+- tier 1: 'Buy 100 tokens — $3.99'
+- tier 2: 'Buy 100 tokens — $5.99' + desc 提示考虑 Starter
+- tier 3+: 'Buy 100 tokens — $7.99' + desc 强调 Starter 性价比
+
+### 配套：支付成功 banner（同次发布）
+
+费同时反馈："支付完成后回到页面没有显示支付成功等字样"。代码之前
+有 comment 说要 show banner 但**实际没实装**。
+
+修法：当 `?checkout=success` 在 URL 中时：
+1. 立刻显示蓝色 banner "Payment received · Adding tokens..."
+2. 后台轮询 user profile，捕获 credits 余额增加的瞬间
+3. credits 增加后 banner 切绿色 "Payment confirmed · +N tokens added"
+4. 6 秒后自动消失，用户可手动点 × 提前关掉
+5. 15 秒还没到账 → 切橙色 "Still processing · check Settings → Wallet"
+
+URL `?checkout=success` 参数立刻被 `history.replaceState` 清掉，刷新
+不会重复触发 banner。
+
+### 不变的部分
+
+- 100 tokens / 次（无论哪个 tier，量不变，只是单价变）
+- Tier='lite' 不变
+- Webhook 流程不变
+- Refund 机制不变
+- 退款后再买仍从 tier 1 开始（refunded 行不计入）
+
+### 不在本次范围
+
+- **退款影响 tier** 的高级规则（比如：refund × 3 累计后封禁购买）—— 不做，
+  现有 RefundModal 已有 abuse signals
+- **rate limit**（"每天最多 N 次 Lite"）—— 不做，价格阶梯本身就限制
+  了滥用经济动机
+- **Tier 4+**（更高单价）—— 不做，3rd+ 一律 $7.99 即可

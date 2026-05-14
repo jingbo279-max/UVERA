@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
   ArrowLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
-  Check, ArrowSquareOut, CaretRight, Gear,
+  Check, ArrowSquareOut, CaretRight, Gear, X,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
 
@@ -112,22 +112,80 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
   const [currentTier, setCurrentTier] = useState(initialTier);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  // §2026-05-14 Lite tiered pricing — next-purchase price depends on
+  // user's history. Fetched from /api/lite/next-price on mount.
+  const [liteNextPrice, setLiteNextPrice] = useState({
+    tier: 1, priceUsd: 3.99, completedCount: 0,
+  });
+
+  // §2026-05-14 Checkout success banner — shows when ?checkout=success in URL.
+  // null = no banner; 'pending'|'confirmed'|'timeout' = visible.
+  const [checkoutSuccess, setCheckoutSuccess] = useState(null);
+
   useEffect(() => {
     getUserProfile().then(profile => {
       setCredits(profile.credits);
       setCurrentTier(profile.tier);
     });
 
+    // Fetch Lite tier price (only matters if user is considering Lite).
+    // Fail-safe: if endpoint errors, the existing $3.99 default stays.
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const r = await fetch('/api/lite/next-price', {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        if (r.ok) {
+          const data = await r.json();
+          if (data.tier && data.priceUsd) {
+            setLiteNextPrice({
+              tier: data.tier,
+              priceUsd: data.priceUsd,
+              completedCount: data.completedCount || 0,
+            });
+          }
+        }
+      } catch { /* keep default $3.99 */ }
+    })();
+
     // After Stripe Checkout, the user lands at /subscription?checkout=success.
-    // Webhook is the source of truth for the actual tier update; we just show
-    // a banner so the user knows the round-trip worked.
+    // Show a banner + poll user profile so user sees tokens arrive.
     const params = new URLSearchParams(window.location.search);
     if (params.get('checkout') === 'success') {
-      // Allow a moment for the webhook to process, then refresh tier
-      setTimeout(() => getUserProfile().then(p => {
-        setCredits(p.credits);
-        setCurrentTier(p.tier);
-      }), 2500);
+      setCheckoutSuccess({ phase: 'pending', baselineCredits: 0 });
+      // Capture baseline credits, then poll for the bump.
+      getUserProfile().then(baseline => {
+        const baselineCredits = baseline.credits;
+        let attempts = 0;
+        const maxAttempts = 10;  // 10 × 1.5s = 15s budget
+        const pollId = setInterval(async () => {
+          attempts += 1;
+          try {
+            await supabase.auth.refreshSession();  // pick up fresh JWT
+          } catch {}
+          const p = await getUserProfile();
+          if (p.credits > baselineCredits) {
+            clearInterval(pollId);
+            setCredits(p.credits);
+            setCurrentTier(p.tier);
+            setCheckoutSuccess({
+              phase: 'confirmed',
+              addedTokens: p.credits - baselineCredits,
+              tier: p.tier,
+            });
+            setTimeout(() => setCheckoutSuccess(null), 6000);
+            return;
+          }
+          if (attempts >= maxAttempts) {
+            clearInterval(pollId);
+            setCheckoutSuccess({ phase: 'timeout' });
+          }
+        }, 1500);
+      });
+      // Clean up the URL query so banner doesn't re-trigger on F5.
+      window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
 
@@ -176,7 +234,26 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
     }
   };
 
-  const cta = CTA_COPY[selectedPlan];
+  // CTA copy override for Lite — actual next-tier price varies per user.
+  const cta = React.useMemo(() => {
+    const base = CTA_COPY[selectedPlan];
+    if (selectedPlan !== 'lite' || !base) return base;
+    const usd = liteNextPrice.priceUsd.toFixed(2);
+    const tierNote =
+      liteNextPrice.tier === 1 ? 'first purchase' :
+      liteNextPrice.tier === 2 ? '2nd purchase — price up 50%' :
+                                  `${liteNextPrice.completedCount + 1}th purchase — at ceiling`;
+    return {
+      ...base,
+      label: `Buy Lite — $${usd}`,
+      heading: `100 tokens · $${usd} (${tierNote})`,
+      desc: liteNextPrice.tier === 1
+        ? base.desc
+        : `${liteNextPrice.tier === 2 ? '2nd' : liteNextPrice.completedCount + 1 + 'th'} Lite top-up costs $${usd}. ` +
+          `Consider Starter ($25/mo for 500 tokens, $0.05/token) for ongoing usage — Lite repeat purchases climb in price.`,
+      btn: `Buy 100 tokens — $${usd}`,
+    };
+  }, [selectedPlan, liteNextPrice]);
 
   // Desktop: align with Discover (MasonryGrid inner section uses 92/56).
   // Mobile: matches MasonryGrid's px-4.
@@ -184,6 +261,61 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
   return (
     <div className="pb-16">
+
+      {/* ── Checkout success banner ──
+       *  Triggered by ?checkout=success in URL (Stripe success_url redirect).
+       *  Three phases:
+       *    pending — webhook hasn't processed yet, polling profile
+       *    confirmed — tokens visible, show count + auto-dismiss 6s
+       *    timeout — 15s without credits bump, prompt user to refresh manually
+       *  Comment from 2026-05-08 promised this banner but only the data-refresh
+       *  was wired; user complained tokens "silently appeared" with no feedback. */}
+      {checkoutSuccess && (
+        <div className="fixed top-4 right-4 z-50 max-w-md animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className={`rounded-xl p-4 shadow-xl border ${
+            checkoutSuccess.phase === 'confirmed'
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-100'
+              : checkoutSuccess.phase === 'timeout'
+                ? 'bg-amber-500/15 border-amber-500/40 text-amber-100'
+                : 'bg-blue-500/15 border-blue-500/40 text-blue-100'
+          }`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1">
+                {checkoutSuccess.phase === 'pending' && (
+                  <>
+                    <div className="font-medium text-sm">Payment received</div>
+                    <div className="text-xs mt-1 opacity-90">Adding tokens to your account…</div>
+                  </>
+                )}
+                {checkoutSuccess.phase === 'confirmed' && (
+                  <>
+                    <div className="font-medium text-sm flex items-center gap-1.5">
+                      <Check size={14} weight="bold" /> Payment confirmed
+                    </div>
+                    <div className="text-xs mt-1 opacity-90">
+                      +{checkoutSuccess.addedTokens} tokens added · tier: {checkoutSuccess.tier}
+                    </div>
+                  </>
+                )}
+                {checkoutSuccess.phase === 'timeout' && (
+                  <>
+                    <div className="font-medium text-sm">Still processing</div>
+                    <div className="text-xs mt-1 opacity-90">
+                      Your tokens should appear within a few minutes. Refresh the page or check Settings → Wallet.
+                    </div>
+                  </>
+                )}
+              </div>
+              <button
+                onClick={() => setCheckoutSuccess(null)}
+                className="opacity-60 hover:opacity-100 transition-opacity flex-shrink-0"
+              >
+                <X size={14} weight="bold" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Page header ── */}
       <div className={`${px} pt-6 pb-8`}>
@@ -312,11 +444,18 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 ) : plan.isOneTime ? (
                   <>
                     <div className="text-xl font-medium text-label mb-0.5">
-                      <span className="text-sm">$</span>{plan.oneTimePrice}
+                      {/* §Lite tiered pricing: show next-tier price from
+                          /api/lite/next-price (defaults to plan.oneTimePrice
+                          for first-time buyers / fetch failure). */}
+                      <span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}
                       <span className="text-sm font-normal text-label-secondary"> one-time</span>
                     </div>
                     <div className="text-[11px] text-label-tertiary">
-                      No recurring charge
+                      {liteNextPrice.tier === 1
+                        ? 'No recurring charge'
+                        : liteNextPrice.tier === 2
+                          ? `Your 2nd top-up · price increases on each repeat`
+                          : `Your ${liteNextPrice.completedCount + 1}th top-up · upgrade for better unit price`}
                     </div>
                   </>
                 ) : (
