@@ -3201,7 +3201,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
  * trail). Voided rows persist with `voided_at`/`voided_by`/`voided_reason`
  * — restorable, and excluded from KPIs.
  */
-const OrdersView = ({ onTotalsChange }) => {
+const OrdersView = ({ onTotalsChange, onDataChanged }) => {
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -3616,11 +3616,16 @@ const OrdersView = ({ onTotalsChange }) => {
       {/* ─── Stripe reconcile modal ──────────────────────────────────────
           Cross-references Stripe with this list to find paid charges that
           our webhook missed. One-click import per row + bulk import all.
-          Reloads the orders table on close so newly-imported rows appear. */}
+          On close: reloads OrdersView table AND notifies parent so the
+          top KPI cards (Total Revenue / MRR / Active Subscribers) update. */}
       <ReconcileModal
         open={showReconcile}
-        onClose={() => { setShowReconcile(false); load(); }}
-        onImported={() => { /* table reloads on modal close */ }}
+        onClose={() => {
+          setShowReconcile(false);
+          load();
+          if (onDataChanged) onDataChanged();
+        }}
+        onImported={() => { /* batched refresh on modal close */ }}
       />
     </div>
   );
@@ -5914,7 +5919,23 @@ export default function AdminDashboard() {
           {/* Conditional Views */}
           {activeTab === 'admins' && <UsersView mode="admins" />}
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} mode="users" />}
-          {activeTab === 'orders' && <OrdersView />}
+          {activeTab === 'orders' && (
+            <OrdersView
+              // Refetch parent's `orders` state after admin actions (reconcile
+              // import, void, refund, etc.) so the top KPI cards (Total Revenue,
+              // MRR, Active Subscribers) reflect the change immediately.
+              // Without this, only OrdersView's internal table refreshes and
+              // the KPIs go stale until the user clicks "Refresh Data".
+              onDataChanged={async () => {
+                try {
+                  const o = await fetchPaymentOrders();
+                  setOrders(o);
+                } catch (e) {
+                  console.warn('[admin] orders refetch after change failed:', e.message);
+                }
+              }}
+            />
+          )}
           {activeTab === 'credits' && <CreditGrantsView />}
           {activeTab === 'beta' && <BetaRequestsView />}
           {activeTab === 'videos' && <UserVideosReviewView />}
