@@ -116,14 +116,47 @@ export default function App() {
   useEffect(() => {
     if (devPreview) return;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    /* 2026-05-14 Leon — Email verification callback handler.
+     * 甲方报: 新注册邮箱用户点验证邮件 → 落到登录页 → 没反应。
+     *
+     * 根因: Supabase v2+ 默认 email 模板的 confirm-signup 链接,verify 后
+     * 把用户 redirect 回我们的 site_url,query 里带 `?token_hash=...&type=signup`
+     * (新 PKCE-style),不再是旧的 `#access_token` hash。Supabase JS SDK
+     * **不自动**处理 token_hash — 必须显式调 `verifyOtp({token_hash, type})`
+     * 才能完成 session 设置。我们之前完全没接,所以用户落在带 token_hash
+     * 的 URL 上,getSession() 返回 null,渲染 AuthPage,卡住。
+     *
+     * 这个 handler 兼容两种模板:
+     *   - 新 (?token_hash=X&type=signup|recovery|email_change|invite) → verifyOtp
+     *   - 旧 (#access_token=...&refresh_token=...) → SDK 自动处理,handler 是 no-op
+     */
+    const url = new URL(window.location.href);
+    const tokenHash = url.searchParams.get('token_hash');
+    const otpType   = url.searchParams.get('type');
+
+    const bootstrap = async () => {
+      if (tokenHash && otpType) {
+        try {
+          const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
+          if (error) console.error('[auth] verifyOtp failed:', error.message);
+          // Clean up the verification params so a refresh doesn't re-fire.
+          url.searchParams.delete('token_hash');
+          url.searchParams.delete('type');
+          window.history.replaceState(null, document.title, url.pathname + (url.search || ''));
+        } catch (e) {
+          console.error('[auth] verifyOtp threw:', e);
+        }
+      }
+
+      const { data: { session } } = await supabase.auth.getSession();
       setIsAuthenticated(!!session);
       setAuthChecked(true);
       if (session && window.location.hash.includes('access_token')) {
-        // Clean up the ugly OAuth hash from the URL
+        // Clean up the legacy OAuth hash from the URL.
         window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
       }
-    });
+    };
+    bootstrap();
 
     // 2026-05-09 reported flashing fix: previously this listener
     // unconditionally `setIsAuthenticated(!!session)` on every event.

@@ -254,10 +254,17 @@ export default function AuthPage({ onLogin }) {
     setLoading(true);
     try {
       if (isSignup) {
+        /* 2026-05-14 Leon — `emailRedirectTo` 显式指向当前 origin,不再依赖
+           Supabase project 的 site_url 默认值 (旧配置可能指 localhost / dev,
+           PROD 用户点链接落错地方)。IndexPage 的 auth bootstrap 会从 URL 解析
+           `?token_hash=...&type=signup` 完成 verifyOtp,无需专门的 callback 路由。 */
         const { error } = await supabase.auth.signUp({
           email:    email.trim(),
           password,
-          options:  { data: { username: username.trim() } },
+          options:  {
+            data: { username: username.trim() },
+            emailRedirectTo: window.location.origin,
+          },
         });
         if (error) throw error;
         setView('verify-email');
@@ -309,7 +316,12 @@ export default function AuthPage({ onLogin }) {
   const handleResend = async () => {
     if (resendCooldown > 0) return;
     setResendCooldown(60);
-    await supabase.auth.resend({ type: 'signup', email });
+    /* emailRedirectTo 与 signUp 保持一致,IndexPage bootstrap 会处理回跳 token_hash。 */
+    await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: window.location.origin },
+    });
   };
 
   /* ── Background layers (shared across all views) ── */
