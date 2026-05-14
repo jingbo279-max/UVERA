@@ -1258,10 +1258,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
          *
          * 关闭:点 backdrop / × button(右上,移到下面 panel 内对齐 title)。 */
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-          {/* 2026-05-14 Leon — 遮罩从 bg-background/80 backdrop-blur-md 降到
-              bg-background/40 backdrop-blur-sm,保留焦点对比但让背后 Library
-              内容仍可识别,modal 感觉"浮"而不是"罩"。 */}
-          <div className="absolute inset-0 bg-background/40 backdrop-blur-sm" onClick={() => setSelectedWork(null)} />
+          {/* 2026-05-14 Leon — 遮罩 80→40 太薄,blur-sm 让背景 bg-mesh / cone
+              layers 透出明显 banding 波纹。改 60% + backdrop-blur-md (回调一档),
+              不透度足以吸收背景层 gradient 的 8-bit 量化阶梯。 */}
+          <div className="absolute inset-0 bg-background/60 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
           {/* 2026-05-14 Leon — max-w 760 → 720,前次 760 让视频实际宽 760 (gap-4 不
               算 padding),改 720 让视频严格 720 宽。 */}
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
