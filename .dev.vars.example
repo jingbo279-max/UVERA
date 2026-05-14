@@ -1,0 +1,11 @@
+# Local-only secrets for scripts that need direct DB / Stripe access.
+# Copy this file to `.dev.vars` (gitignored) and fill in real values.
+#
+# NEVER commit `.dev.vars` itself — only this `.dev.vars.example`.
+
+# Required for scripts/team-chat.mjs (lets Claude read team_messages
+# from CLI). Grab this from:
+#   Supabase Dashboard → Project Settings → API → service_role (secret)
+# It's the LONG one starting with `eyJ...`, NOT the anon key.
+SUPABASE_URL=https://wjhdsodlxekvhpahascs.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=

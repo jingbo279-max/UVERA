@@ -4729,8 +4729,11 @@ const TeamChatView = () => {
   const [input, setInput] = React.useState('');
   const [sending, setSending] = React.useState(false);
   const [meId, setMeId] = React.useState(null);
+  const [statusFilter, setStatusFilter] = React.useState('all');  // all | open | in_progress | done | wont_do
+  const [hideRead, setHideRead] = React.useState(false);
   const scrollEndRef = React.useRef(null);
   const lastFetchAtRef = React.useRef(null);
+  const markReadInFlightRef = React.useRef(new Set()); // dedupe in-flight POSTs
 
   // Initial load + me id
   React.useEffect(() => {
@@ -4831,19 +4834,193 @@ const TeamChatView = () => {
     }
   };
 
+  // ─── Status & read management ─────────────────────────────────────
+  // Set status of one message (optimistic + server confirm). On error
+  // we revert by reloading the row from the server response.
+  const handleSetStatus = React.useCallback(async (messageId, status) => {
+    // Optimistic update
+    setMessages(prev => prev.map(m =>
+      m.id === messageId
+        ? { ...m, status, status_updated_at: new Date().toISOString(), status_updated_by: meId }
+        : m
+    ));
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/team-chat/set-status', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message_id: messageId, status }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      // Patch with authoritative server values
+      setMessages(prev => prev.map(m => m.id === messageId ? { ...m, ...d.message } : m));
+    } catch (e) {
+      alert('Status update failed: ' + e.message);
+      // Pessimistic reload to undo the optimistic update
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const rr = await fetch('/api/admin/team-chat/messages?limit=200', {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const dd = await rr.json();
+        if (rr.ok && dd.success) setMessages(dd.messages || []);
+      } catch { /* swallow */ }
+    }
+  }, [meId]);
+
+  // Auto-mark messages as read when they're visible (i.e. mounted in the
+  // list). Batched: collect unread ids and POST once after render. Tracked
+  // via a ref so re-renders don't fire duplicate requests for the same ids.
+  React.useEffect(() => {
+    if (!meId || messages.length === 0) return;
+    const unreadIds = messages
+      .filter(m => m.author_id !== meId)                  // own messages don't need "read" marker
+      .filter(m => m.author_kind !== 'system')            // system notices don't track read
+      .filter(m => !(m.read_by || {})[meId])
+      .filter(m => !markReadInFlightRef.current.has(m.id))
+      .map(m => m.id);
+    if (unreadIds.length === 0) return;
+
+    unreadIds.forEach(id => markReadInFlightRef.current.add(id));
+
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const r = await fetch('/api/admin/team-chat/mark-read', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ message_ids: unreadIds }),
+        });
+        if (r.ok) {
+          // Optimistically stamp read_by locally (server side already did)
+          const now = new Date().toISOString();
+          setMessages(prev => prev.map(m =>
+            unreadIds.includes(m.id)
+              ? { ...m, read_by: { ...(m.read_by || {}), [meId]: now } }
+              : m
+          ));
+        }
+      } catch (e) {
+        // Silent: read tracking isn't critical, and we'll retry on next
+        // poll cycle when the dedupe ref clears
+        unreadIds.forEach(id => markReadInFlightRef.current.delete(id));
+      }
+    })();
+  }, [messages, meId]);
+
+  // Manual "Mark all read" — clears every unread for current user
+  const handleMarkAllRead = async () => {
+    const unread = messages
+      .filter(m => m.author_id !== meId)
+      .filter(m => m.author_kind !== 'system')
+      .filter(m => !(m.read_by || {})[meId])
+      .map(m => m.id);
+    if (unread.length === 0) return;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/team-chat/mark-read', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message_ids: unread }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const now = new Date().toISOString();
+      setMessages(prev => prev.map(m =>
+        unread.includes(m.id) ? { ...m, read_by: { ...(m.read_by || {}), [meId]: now } } : m
+      ));
+    } catch (e) {
+      alert('Mark-all-read failed: ' + e.message);
+    }
+  };
+
+  // Apply filters for display
+  const visibleMessages = React.useMemo(() => {
+    return messages.filter(m => {
+      if (statusFilter !== 'all' && m.author_kind !== 'system' && (m.status || 'open') !== statusFilter) return false;
+      if (hideRead && m.author_id !== meId && m.author_kind !== 'system' && (m.read_by || {})[meId]) return false;
+      return true;
+    });
+  }, [messages, statusFilter, hideRead, meId]);
+
+  const unreadCount = React.useMemo(() => {
+    return messages.filter(m =>
+      m.author_id !== meId &&
+      m.author_kind !== 'system' &&
+      !(m.read_by || {})[meId]
+    ).length;
+  }, [messages, meId]);
+
+  const openCount = React.useMemo(() => {
+    return messages.filter(m =>
+      m.author_kind !== 'system' && (m.status || 'open') === 'open'
+    ).length;
+  }, [messages]);
+
   return (
     <div className="flex flex-col" style={{ height: 'calc(100vh - 220px)' }}>
       {/* Header */}
-      <div className="flex items-start justify-between mb-3 flex-shrink-0">
+      <div className="flex items-start justify-between mb-3 flex-shrink-0 gap-3 flex-wrap">
         <div>
           <h3 className="text-lg font-medium text-white mb-1 flex items-center gap-2">
             <ChatCircleDots size={20} weight="fill" className="text-blue-400" />
             Team Chat
+            {unreadCount > 0 && (
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                📥 {unreadCount} new
+              </span>
+            )}
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+              🟢 {openCount} open
+            </span>
           </h3>
           <p className="text-xs text-zinc-500 leading-relaxed">
             实时聊天频道，<code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">@claude</code> 触发 AI 回复。
-            决策授权见 <code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">docs/DECISION-OWNERSHIP.md</code>。
+            点 status 胶囊切换状态 (open / WIP / done / won't)。
           </p>
+        </div>
+
+        {/* Filter + bulk-action toolbar */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {[
+            { id: 'all',         label: 'All' },
+            { id: 'open',        label: '🟢 Open' },
+            { id: 'in_progress', label: '🟡 WIP' },
+            { id: 'done',        label: '✅ Done' },
+            { id: 'wont_do',     label: "⚪ Won't" },
+          ].map(f => (
+            <button
+              key={f.id}
+              onClick={() => setStatusFilter(f.id)}
+              className={`px-2 py-1 text-[10px] font-medium rounded transition-colors ${
+                statusFilter === f.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+          <label className="text-[10px] text-zinc-400 flex items-center gap-1 cursor-pointer">
+            <input type="checkbox" checked={hideRead} onChange={(e) => setHideRead(e.target.checked)} className="accent-blue-600" />
+            Hide read
+          </label>
+          {unreadCount > 0 && (
+            <button
+              onClick={handleMarkAllRead}
+              className="px-2 py-1 text-[10px] font-medium bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-600/40 rounded"
+            >
+              Mark all read
+            </button>
+          )}
         </div>
       </div>
 
@@ -4862,7 +5039,21 @@ const TeamChatView = () => {
         {!loading && messages.length === 0 && !error && (
           <div className="text-zinc-500 text-sm text-center py-8">No messages yet — start the conversation 👇</div>
         )}
-        {messages.map(m => <ChatMessageRow key={m.id} message={m} isMe={m.author_id === meId} />)}
+        {!loading && messages.length > 0 && visibleMessages.length === 0 && (
+          <div className="text-zinc-500 text-sm text-center py-8">
+            No messages match the current filter.
+            {statusFilter !== 'all' && <> Try <button className="text-blue-400 hover:underline" onClick={() => setStatusFilter('all')}>show all</button>.</>}
+          </div>
+        )}
+        {visibleMessages.map(m => (
+          <ChatMessageRow
+            key={m.id}
+            message={m}
+            isMe={m.author_id === meId}
+            meId={meId}
+            onSetStatus={handleSetStatus}
+          />
+        ))}
         <div ref={scrollEndRef} />
       </div>
 
@@ -4898,11 +5089,68 @@ const TeamChatView = () => {
 };
 
 /* Single chat message row. */
-const ChatMessageRow = ({ message, isMe }) => {
+/**
+ * Status pill for a team_messages row. Four states cycle on click:
+ *   open → in_progress → done → wont_do → open
+ * (Hold Shift while clicking to cycle backwards.)
+ *
+ * Optimistic: we call onSetStatus immediately; parent reverts on error.
+ */
+const STATUS_CONFIG = {
+  open:        { label: 'Open',  glyph: '🟢', cls: 'bg-zinc-700/60 text-zinc-300 border-zinc-600' },
+  in_progress: { label: 'WIP',   glyph: '🟡', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40' },
+  done:        { label: 'Done',  glyph: '✅', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
+  wont_do:     { label: "Won't", glyph: '⚪', cls: 'bg-zinc-800/60 text-zinc-500 border-zinc-700 line-through' },
+};
+const STATUS_ORDER = ['open', 'in_progress', 'done', 'wont_do'];
+
+const StatusPill = ({ status, disabled, onChange }) => {
+  const cfg = STATUS_CONFIG[status || 'open'];
+  const handleClick = (e) => {
+    if (disabled || !onChange) return;
+    const cur = status || 'open';
+    const idx = STATUS_ORDER.indexOf(cur);
+    const next = e.shiftKey
+      ? STATUS_ORDER[(idx - 1 + STATUS_ORDER.length) % STATUS_ORDER.length]
+      : STATUS_ORDER[(idx + 1) % STATUS_ORDER.length];
+    onChange(next);
+  };
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={disabled}
+      title={`Click to cycle status (Shift+click to reverse). Current: ${cfg.label}.`}
+      className={`text-[10px] font-medium px-1.5 py-0.5 rounded border transition-colors ${cfg.cls} ${disabled ? 'opacity-50' : 'hover:brightness-110 cursor-pointer'}`}
+    >
+      <span className="mr-1">{cfg.glyph}</span>{cfg.label}
+    </button>
+  );
+};
+
+const ChatMessageRow = ({ message, isMe, meId, onSetStatus }) => {
   const isClaude = message.author_kind === 'claude';
   const isSystem = message.author_kind === 'system';
   const time = new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const date = new Date(message.created_at).toLocaleDateString();
+
+  // Status / read indicators (skip for system messages — those are
+  // ephemeral notifications, not actionable items).
+  const status = message.status || 'open';
+  const readBy = message.read_by || {};
+  const isUnreadByMe = meId && !readBy[meId];
+  const readByOthers = Object.keys(readBy).filter(uid => uid !== meId).length;
+  const readByNames = Object.keys(readBy).length;
+  const [statusBusy, setStatusBusy] = React.useState(false);
+
+  const handleStatusChange = async (next) => {
+    if (!onSetStatus || statusBusy) return;
+    setStatusBusy(true);
+    try {
+      await onSetStatus(message.id, next);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
 
   if (isSystem) {
     return (
@@ -4928,11 +5176,28 @@ const ChatMessageRow = ({ message, isMe }) => {
 
       {/* Bubble */}
       <div className={`min-w-0 max-w-[80%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
-        <div className={`text-[10px] mb-1 ${isMe ? 'text-right' : 'text-left'} text-zinc-500`}>
+        <div className={`text-[10px] mb-1 ${isMe ? 'text-right justify-end' : 'text-left'} text-zinc-500 flex items-center gap-1.5 ${isMe ? 'flex-row-reverse' : ''}`}>
           <span className={isClaude ? 'text-blue-400 font-medium' : 'text-zinc-300 font-medium'}>
             {message.author_display_name || (isClaude ? 'Claude' : 'unknown')}
           </span>
-          <span className="text-zinc-600 ml-1.5">· {time}</span>
+          <span className="text-zinc-600">· {time}</span>
+          {/* Status pill — click to cycle. Skip for own messages? No,
+              you might want to mark your own message done after action. */}
+          <StatusPill status={status} disabled={statusBusy} onChange={handleStatusChange} />
+          {/* Unread marker (only for OTHER people's messages — you've
+              clearly seen your own). */}
+          {!isMe && isUnreadByMe && (
+            <span className="text-blue-400 text-[9px]" title="Unread (will auto-mark on view)">📥</span>
+          )}
+          {/* Read-by indicator: number of distinct readers minus me */}
+          {readByNames > 0 && (
+            <span
+              className="text-zinc-600"
+              title={`Read by: ${Object.entries(readBy).map(([uid, t]) => `${uid.slice(0,8)} @ ${new Date(t).toLocaleString()}`).join(', ')}`}
+            >
+              👁️ {readByNames}
+            </span>
+          )}
         </div>
         <div className={`px-3.5 py-2.5 rounded-2xl text-sm ${
           isClaude
@@ -4940,7 +5205,7 @@ const ChatMessageRow = ({ message, isMe }) => {
             : isMe
               ? 'bg-emerald-600/20 border border-emerald-500/30 text-zinc-100 rounded-tr-sm'
               : 'bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-tl-sm'
-        }`}>
+        } ${status === 'done' ? 'opacity-60' : ''} ${status === 'wont_do' ? 'opacity-40' : ''}`}>
           <div className="prose prose-sm prose-invert max-w-none">
             <ReactMarkdown components={DEV_LOG_MD_COMPONENTS}>{message.body}</ReactMarkdown>
           </div>
