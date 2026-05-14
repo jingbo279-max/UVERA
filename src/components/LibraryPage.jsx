@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
@@ -87,10 +87,29 @@ const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
 };
 
 export default function LibraryPage({ sidebarMode, isSmallScreen }) {
-  const [tab, setTab] = useState('avatars');
+  const navigate = useNavigate();
+  /* 2026-05-14 Leon — tab ↔ URL 双向同步 (修「Library/Works 刷新回上一级」)。
+     之前 tab 纯 local state,刷新 /library/works 落回默认 avatars,用户感知像
+     被踢回上一级。现在 Route 加了 /library/:tab,这里读 URL,setTab 同步
+     navigate。Direct 链接 /library/works / 刷新 / 浏览器后退都保 tab 状态。
+     未知 :tab 值兼容 fallback 'avatars'。 */
+  const { tab: urlTab } = useParams();
+  const validTab = TABS.find(t => t.value === urlTab) ? urlTab : 'avatars';
+  const [tab, _setTab] = useState(validTab);
+
+  // Keep local state in sync with URL (back/forward, direct link)
+  useEffect(() => {
+    if (validTab !== tab) _setTab(validTab);
+  }, [validTab, tab]);
+
+  // wrapper: setTab navigates URL too — replace so back-button doesn't accumulate
+  const setTab = (next) => {
+    _setTab(next);
+    navigate(next === 'avatars' ? '/library' : `/library/${next}`, { replace: false });
+  };
+
   const current = TABS.find((t) => t.value === tab) ?? TABS[0];
   const Icon = current.icon ?? CardsThree;
-  const navigate = useNavigate();
 
   // Avatars State
   const [avatars, setAvatars] = useState([]);

@@ -315,6 +315,11 @@ function IndexPage() {
        sub-paths 由 StoryGeneratorPage 内部 sync,不要让外层 effect 重写回 /create。
        注意排除 /create-story, /create-music (它们是独立 section,不是 create 的 sub-path)。 */
     if (activeSection === 'create' && (location.pathname === '/create' || location.pathname.startsWith('/create/'))) return;
+    /* 2026-05-14 Leon — library 同 create pattern, /library/works|recasts|series|...
+       sub-paths 由 LibraryPage 自己 navigate,外层 effect 不要重写回 /library。
+       否则甲方报「Library/Works 刷新回上一级」: URL ↔ tab sync 被这条 effect
+       overwrite 掉了。 */
+    if (activeSection === 'library' && (location.pathname === '/library' || location.pathname.startsWith('/library/'))) return;
     if (location.pathname === targetPath) return;
     navigate(targetPath);
   }, [activeSection, location.pathname, navigate]);

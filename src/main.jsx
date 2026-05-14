@@ -93,6 +93,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/discover/browse" element={<IndexPage />} />
           <Route path="/discover/s/:id" element={<IndexPage />} />
           <Route path="/library" element={<IndexPage />} />
+          <Route path="/library/:tab" element={<IndexPage />} />
           <Route path="/studio" element={<IndexPage />} />
           <Route path="/subscription" element={<IndexPage />} />
           {/* 2026-05-06 Leon — User profile route stub. UserProfilePage
