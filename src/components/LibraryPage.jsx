@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
@@ -85,6 +85,58 @@ const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
     </div>
   );
 };
+
+/* AvatarThumbCard — Library Avatars grid 单卡 (2026-05-14 Leon)
+ * 加 loading skeleton + onError fallback,避免大图(1-2MB)未加载完时显示
+ * 浏览器原生破图占位 "Avatar" alt-text(甲方报)。img 不直接放 div 里裸跑,
+ * 抽出本组件维持每卡独立 loading/error state。 */
+function AvatarThumbCard({ char, onClick, onDelete }) {
+  const [imgReady, setImgReady] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  return (
+    <div onClick={onClick} className="group relative cursor-pointer aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all">
+      {/* Skeleton — 显示直到 img onLoad 触发,或永久(失败时)。
+          紫色 gradient 软-pulse,与 Avatar 主色一致。 */}
+      {!imgReady && !imgFailed && (
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-200/30 to-purple-200/30 dark:from-violet-900/30 dark:to-purple-900/30 animate-pulse" />
+      )}
+      {/* Fallback — 加载失败显示 UserCircle 占位 */}
+      {imgFailed && (
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-200/40 to-purple-200/40 dark:from-violet-900/40 dark:to-purple-900/40 flex items-center justify-center">
+          <UserCircle size={64} weight="thin" className="text-label-tertiary" />
+        </div>
+      )}
+      {/* 真实图片 — 加 loading=lazy 减少瀑布流外的卡也并发拉大图,
+          onLoad/onError 切 state。char.photo_url 缺失时不渲染 img,直接走 fallback。 */}
+      {char.photo_url && !imgFailed && (
+        <img
+          src={char.photo_url}
+          alt="Avatar"
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setImgReady(true)}
+          onError={() => setImgFailed(true)}
+          className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${imgReady ? 'opacity-100' : 'opacity-0'}`}
+        />
+      )}
+      {/* Hover overlay — 与之前一致,Base Actor badge + delete + title */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
+        <div className="flex justify-between items-start">
+          <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+            Base Actor
+          </span>
+          <button onClick={onDelete} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
+            <Trash size={14} weight="fill" />
+          </button>
+        </div>
+        <div>
+          <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
+          <p className="text-white/70 text-xs mt-1">Tap to view derived Characters</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const navigate = useNavigate();
@@ -636,27 +688,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {sourceAvatars.map(char => {
-                  return (
-                    <div key={char.id} onClick={() => setSelectedSourceAvatar(char)} className="group relative cursor-pointer aspect-[3/4] rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all">
-                      <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
-                        <div className="flex justify-between items-start">
-                          <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            Base Actor
-                          </span>
-                          <button onClick={(e) => handleDeleteCharacter(char.id, e)} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
-                            <Trash size={14} weight="fill" />
-                          </button>
-                        </div>
-                        <div>
-                          <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
-                          <p className="text-white/70 text-xs mt-1">Tap to view derived Characters</p>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                {sourceAvatars.map(char => (
+                  <AvatarThumbCard
+                    key={char.id}
+                    char={char}
+                    onClick={() => setSelectedSourceAvatar(char)}
+                    onDelete={(e) => handleDeleteCharacter(char.id, e)}
+                  />
+                ))}
                 
                 {(() => {
                   /* 2026-05-14 Leon — locked-state UX 与 Create/Short/Quick Mode 同款,
