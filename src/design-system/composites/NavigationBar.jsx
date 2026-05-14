@@ -5,7 +5,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, SquaresFour, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, CaretLeft, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
@@ -83,7 +83,7 @@ export default function Header({
   setActiveSection, onLogoClick, overDarkBg, subscriptionTier = 'free',
   /* Mobile-only props */
   activeSection, discoverTab, setDiscoverTab, discoverSegments, onMobileSearch,
-  /* Discover immerse 态 (2026-04-25): 左槽显示 SquaresFour 返回按钮 */
+  /* Discover immerse 态 (2026-04-25): 左槽显示返回按钮 (2026-05-14 SquaresFour → CaretLeft) */
   discoverView, onExitImmerse,
 }) {
   const navigate = useNavigate();
@@ -215,7 +215,7 @@ export default function Header({
      ───────────────────────────────────────────────────────────────────── */
   if (isSmallScreen) {
     /* Discover browse 态：显示 SegmentedControl（follow/discover 切换）。
-     * Discover immerse 态：隐藏 seg，左槽换成 SquaresFour 返回按钮。 */
+     * Discover immerse 态：隐藏 seg，左槽换成 CaretLeft 返回按钮。 */
     const isImmerse = activeSection === 'discover' && discoverView === 'immerse';
     const showSeg   = activeSection === 'discover' && !isImmerse && !!discoverSegments;
 
@@ -304,7 +304,8 @@ export default function Header({
               width: '100%',
             }}
           >
-            {/* Left: immerse 态显示 SquaresFour 返回瀑布流；browse 态空占位保持居中 */}
+            {/* Left: immerse 态显示 CaretLeft 返回瀑布流;browse 态空占位保持居中。
+             * 2026-05-14 Leon — 全站 back 按钮统一 CaretLeft (从 SquaresFour 换)。 */}
             {isImmerse ? (
               <button
                 onClick={() => onExitImmerse?.()}
@@ -312,7 +313,7 @@ export default function Header({
                 className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
                 style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
               >
-                <SquaresFour size={18} style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
+                <CaretLeft size={20} weight="bold" style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
               </button>
             ) : (
               <div />

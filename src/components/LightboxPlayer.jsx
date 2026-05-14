@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import {
   Play, Pause, SkipForward, SkipBack,
-  SpeakerHigh, SpeakerSlash, Heart, BookmarkSimple, ShareNetwork, DotsThreeVertical, ArrowLeft, Queue,
+  SpeakerHigh, SpeakerSlash, Heart, BookmarkSimple, ShareNetwork, DotsThreeVertical, ArrowLeft, CaretLeft, Queue,
   Monitor, SquaresFour, CircleNotch, TreeStructure, VideoCamera, Globe, Lock,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -315,7 +315,7 @@ export default function LightboxPlayer({
           style={{ top: '80px', left: '24px' }}
           title="Back"
         >
-          <ArrowLeft size={20} className="text-label-secondary" />
+          <CaretLeft size={22} weight="bold" className="text-label-secondary" />
         </button>
 
         {/* ── Media ── sizing via mediaStyle():

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag } from '@phosphor-icons/react';
+import { CaretLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 import ReportContentModal from '../components/ReportContentModal';
 
@@ -118,7 +118,7 @@ export default function SeriesDetailPage() {
             onClick={() => navigate(-1)}
             className="flex items-center gap-2 text-label-secondary hover:text-label transition-colors text-sm"
           >
-            <ArrowLeft size={18} /> Back
+            <CaretLeft size={20} weight="bold" /> Back
           </button>
           <div className="flex items-center gap-3">
             {series.status !== 'published' && (

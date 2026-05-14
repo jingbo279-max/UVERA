@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../api/supabaseClient';
-import { ArrowLeft, UserCircle, CircleNotch } from '@phosphor-icons/react';
+import { CaretLeft, UserCircle, CircleNotch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -179,7 +179,7 @@ export default function UserProfilePage({
             aria-label="Back"
             className="absolute top-2 left-4 w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
           >
-            <ArrowLeft size={20} />
+            <CaretLeft size={22} weight="bold" />
           </button>
         )}
 

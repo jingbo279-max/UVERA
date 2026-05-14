@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, ArrowLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
@@ -537,7 +537,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                  <div className="flex items-center justify-between">
                    <div className="flex items-center gap-4">
                      <button onClick={() => { setSelectedSourceAvatar(null); setIsBatchDeleteMode(false); setSelectedForDelete([]); }} className="p-2 -ml-2 rounded-full hover:bg-background-secondary text-label-secondary transition-colors">
-                       <ArrowLeft size={20} />
+                       <CaretLeft size={22} weight="bold" />
                      </button>
                      <h2 className="text-xl font-bold text-label flex items-center gap-2">
                        Characters

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ArrowLeft, MagnifyingGlass } from '@phosphor-icons/react';
+import { CaretLeft, MagnifyingGlass } from '@phosphor-icons/react';
 import MasonryGrid from './MasonryGrid';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 
@@ -69,7 +69,7 @@ export default function SearchResults({
               color: isDark ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.60)',
             }}
           >
-            <ArrowLeft size={18} />
+            <CaretLeft size={20} weight="bold" />
           </button>
           <div className="flex items-center gap-2" style={{ color: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.40)' }}>
             <MagnifyingGlass size={18} />

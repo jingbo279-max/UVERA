@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Plus, FilmStrip, Eye, PencilSimple, CircleNotch, House, CheckCircle, Archive } from '@phosphor-icons/react';
+import { CaretLeft, Plus, FilmStrip, Eye, PencilSimple, CircleNotch, House, CheckCircle, Archive } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
 /**
@@ -78,7 +78,7 @@ export default function MySeriesPage() {
             onClick={() => navigate('/')}
             className="flex items-center gap-2 text-label-secondary hover:text-label transition-colors text-sm"
           >
-            <ArrowLeft size={18} /> Back
+            <CaretLeft size={20} weight="bold" /> Back
           </button>
           <Link
             to="/create"

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Wallet, GearSix, Question, FileText, ArrowLeft, ArrowSquareOut,
+  Wallet, GearSix, Question, FileText, CaretLeft, ArrowSquareOut,
   UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle
 } from '@phosphor-icons/react';
@@ -100,7 +100,7 @@ export default function SettingsPage({
               onClick={onBack}
               className="flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors mb-4 cursor-pointer"
             >
-              <ArrowLeft size={16} />
+              <CaretLeft size={18} weight="bold" />
               <span>Back</span>
             </button>
           )}

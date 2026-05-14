@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
-  ArrowLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
+  CaretLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
   Check, ArrowSquareOut, CaretRight, Gear, X,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
@@ -324,7 +324,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
             onClick={onBack}
             className="flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors mb-4 cursor-pointer"
           >
-            <ArrowLeft size={16} />
+            <CaretLeft size={18} weight="bold" />
             <span>Back</span>
           </button>
         )}

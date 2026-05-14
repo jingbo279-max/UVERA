@@ -4,7 +4,7 @@ import {
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
-  PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, SquaresFour,
+  PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -1748,10 +1748,14 @@ export default function SparkMode({
             );
           })()}
 
-          {/* Desktop close button — SquaresFour 在视频 pane 左上角。
+          {/* Desktop close button — CaretLeft 在视频 pane 左上角。
            * 2026-04-29 Leon：与 prev/next + 控件 bar 同步绑 showControls，
            * 一起 fade（playing 2s 无操作）。
-           * 2026-05-03 Leon — Tier Q2: Close 用 T-1a (.glass-frosted-edge)。 */}
+           * 2026-05-03 Leon — Tier Q2: Close 用 T-1a (.glass-frosted-edge)。
+           * 2026-05-14 Leon — 统一返回 icon SquaresFour → CaretLeft (甲方
+           * 反馈 SquaresFour 网格图不像返回,与 Apple Photos 隐喻太隐晦)。
+           * 所有 back 按钮统一 CaretLeft,见 UserProfilePage / Library /
+           * SettingsPage 等同步替换。 */}
           {onBack && (
             <OverlayCtrlBtn
               onClick={onBack}
@@ -1763,7 +1767,7 @@ export default function SparkMode({
                 transition: 'opacity 0.2s ease, transform 0.2s ease',
               }}
             >
-              <SquaresFour size={18} weight="bold" className="text-white" />
+              <CaretLeft size={20} weight="bold" className="text-white" />
             </OverlayCtrlBtn>
           )}
 

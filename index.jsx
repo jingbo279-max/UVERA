@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLineUp, UserCircle, SquaresFour } from '@phosphor-icons/react';
+import { ArrowLineUp, UserCircle, CaretLeft } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
 import { useMediaQuery } from './src/hooks/useMediaQuery';
@@ -583,7 +583,7 @@ function IndexPage() {
   /* ── Discover immerse 态集中 helper ───────────────────────────────────────
    * Spark 不再是独立 section，而是 Discover 频道的 immerse 形态。
    * openImmerse: 瀑布流卡片点击 / URL 直链 /discover/s/:id 的统一入口
-   * exitImmerse: 左上角 SquaresFour / BottomTabBar Discover tap / 系统返回的退出路径 */
+   * exitImmerse: 左上角 CaretLeft / BottomTabBar Discover tap / 系统返回的退出路径 */
   const openImmerse = useCallback((itemId) => {
     setActiveSection('discover');
     setDiscoverView('immerse');
@@ -1367,7 +1367,7 @@ function IndexPage() {
             {/* ── SparkMode 模态遮罩（2026-04-27 Leon Phase 1）─────────────────
              * Discover 永久挂载在上面，SparkMode 浮在 viewport 之上 z-100。
              * 退出 → modal 卸载 → 下层 Discover scroll position / hover state 全保留。
-             * 导出方式：modal 左上角 SquaresFour / Esc 键 / 浏览器返回。
+             * 导出方式：modal 左上角 CaretLeft / Esc 键 / 浏览器返回。
              *
              * 用 inline style 写 inset 避开 Tailwind v4 inset-0 calc 在 iOS 16.7
              * 的 silent-drop（详见 src/design-system/tokens/index.css fallback 注释）。
@@ -1468,7 +1468,7 @@ function IndexPage() {
                         transition: 'opacity 0.2s ease',
                       }}
                     >
-                      <SquaresFour size={20} weight="bold" style={{ color: 'white' }} />
+                      <CaretLeft size={22} weight="bold" style={{ color: 'white' }} />
                     </button>
                   )}
                 </div>

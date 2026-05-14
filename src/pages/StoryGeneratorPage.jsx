@@ -17,7 +17,7 @@ import {
   TIER_DISPLAY,
 } from '../data/plans';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -3729,7 +3729,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               <div className="flex items-center gap-2 min-w-0">
                 {step > 0 && step < 4 && (
                   <button onClick={() => setStep(s => s - 1)} className="p-1.5 -ml-1.5 rounded-full hover:bg-background-tertiary text-label-secondary transition-colors flex-shrink-0 cursor-pointer">
-                    <ArrowLeft size={16} />
+                    <CaretLeft size={18} weight="bold" />
                   </button>
                 )}
                 <p className="text-[10px] font-semibold text-accent tracking-widest uppercase leading-none">

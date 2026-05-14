@@ -7,7 +7,7 @@ import {
   Eye,
   EyeSlash,
   PaperPlaneTilt,
-  ArrowLeft,
+  CaretLeft,
 } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
@@ -478,7 +478,7 @@ export default function AuthPage({ onLogin }) {
                 onClick={() => { setView('signup'); setResendCooldown(0); }}
                 className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors cursor-pointer mt-1"
               >
-                <ArrowLeft size={14} />
+                <CaretLeft size={16} weight="bold" />
                 Wrong email? Go back
               </button>
             </div>

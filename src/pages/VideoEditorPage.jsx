@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, VideoCamera, MagicWand, Plus, Trash, ArrowsLeftRight, ArrowsSplit, CheckCircle, CircleNotch } from '@phosphor-icons/react';
+import { CaretLeft, VideoCamera, MagicWand, Plus, Trash, ArrowsLeftRight, ArrowsSplit, CheckCircle, CircleNotch } from '@phosphor-icons/react';
 import { generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
 import { supabase } from '../api/supabaseClient';
 
@@ -123,7 +123,7 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
     <div className="w-full h-full overflow-y-auto bg-background text-label pb-20">
       <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-background-tertiary px-4 py-4 flex items-center gap-3">
         <button onClick={onBack} className="p-2 -ml-2 rounded-full hover:bg-background-secondary transition">
-          <ArrowLeft size={20} />
+          <CaretLeft size={22} weight="bold" />
         </button>
         <h1 className="text-lg font-bold">Seedance 2.0 Video Editor</h1>
       </div>
