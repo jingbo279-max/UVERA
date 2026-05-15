@@ -1270,11 +1270,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               Spec: 与 .bg-dither 同款 SVG turbulence (baseFreq 1.4 / 2-octave
               / stitch),3% opacity,180px tile。"注意噪声不要太大"(Leon) →
               比 .bg-dither (3.5% light / 5% dark) 还轻一档。pointer-events:
-              none 让 click 落到 backdrop 上正常关闭。 */}
+              none 让 click 落到 backdrop 上正常关闭。
+              **2026-05-15 第二轮 (Leon: "勉强可以接受")** → 加
+              `mix-blend-mode: overlay`,把噪声从均匀灰膜变成非线性扰动
+              (深处变深、浅处变浅),dither 数学振幅 ×3-4 但视觉噪声量不变。
+              保持 3% opacity 不动,只补 blend mode,匹配 .bg-dither 同款配方。 */}
           <div
             className="absolute inset-0 pointer-events-none"
             style={{
               opacity: 0.03,
+              mixBlendMode: 'overlay',
               backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' seed='9' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`,
               backgroundSize: '180px 180px',
               backgroundRepeat: 'repeat',
