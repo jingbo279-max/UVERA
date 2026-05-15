@@ -534,7 +534,21 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           Mobile inner pt 紧凑 (pt-8 → pt-2)。 */}
       <div
         className={`${isSmallScreen ? 'px-4 pt-2' : 'pt-8'} pb-6`}
-        style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
+        style={{
+          ...(isSmallScreen ? null : { paddingLeft: '92px', paddingRight: '56px' }),
+          /* 2026-05-15 Leon: real `filter: blur` on the page-content wrapper
+             when modal is open. Chrome's `backdrop-filter` on the modal silently
+             no-ops due to stacking-context isolation (overflow-y-auto + sibling
+             mix-blend-mode dither). Applying `filter` here works because:
+              - This wrapper is sibling to the modal (modal not inside it),
+                so modal itself stays crisp
+              - filter:blur is a direct property on the painted layer, no
+                stacking-context-isolation issues
+             tint at 85% can be relaxed back since real blur is doing the
+             defocus work — done in the backdrop sibling below. */
+          filter: selectedWork ? 'blur(10px)' : undefined,
+          transition: 'filter 0.25s ease',
+        }}
       >
         {/* Page title */}
         <div className="mb-6">
@@ -1258,20 +1272,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
          *
          * 关闭:点 backdrop / × button(右上,移到下面 panel 内对齐 title)。 */
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-          {/* Backdrop tint + blur — onClick 关闭。
-              2026-05-15 Leon 第四轮(zoom 证实 backdrop-filter blur 完全无效):
-                - md(12) → xl(24) → 3xl(64): Chrome 视觉 blur 不增加。zoom 看
-                  背后 Library card 完全清晰,与无 blur 无差。
-                - 根因: 父级 `fixed inset-0 ... overflow-y-auto` 创建滚动 stacking
-                  context,加上 dither overlay sibling 的 mix-blend-mode 也建独立
-                  上下文,Chrome backdrop-filter 在此组合下 silent fail (已知 Chrome
-                  限制,渲染层 isolation 阻断了 blur 的 readback)。
-                - 策略: 放弃靠 blur 失焦,改用 tint 厚度直接遮盖。85% 浊度让
-                  Library card 颜色化、轮廓化(可见位置但识别度归零),配合
-                  保留的 blur-3xl(失效但保留 declaration 防回退后再调试)。
-                - dither overlay (3% + overlay blend) 已验证能吸收 85% 浊度
-                  下任何残留 banding。 */}
-          <div className="absolute inset-0 bg-background/85 backdrop-blur-3xl" onClick={() => setSelectedWork(null)} />
+          {/* Backdrop tint — onClick 关闭。
+              2026-05-15 Leon 第五轮 (路径 B): 真 blur 由页面内容 wrapper 的
+              `filter: blur(10px)` 接管 (line ~538),backdrop-filter 不再扛
+              失焦责任 → tint 浊度从 85% 降回 50%,modal 重新"浮"在玻璃感的
+              失焦背景上,而不是"罩"在厚黑布上。
+              backdrop-filter 因为 stacking-context isolation silent-fail,
+              保留 blur-3xl declaration 备未来 Chrome 解锁。 */}
+          <div className="absolute inset-0 bg-background/50 backdrop-blur-3xl" onClick={() => setSelectedWork(null)} />
           {/* 2026-05-15 Leon B — Dither overlay (kills backdrop banding)。
               bg-grain (站点级 2.8%) 在 backdrop-filter blur 之下,blur 把它的
               随机噪声平均掉,所以遮罩输出仍可见 8-bit 量化阶梯。
