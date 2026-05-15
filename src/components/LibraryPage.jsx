@@ -1611,13 +1611,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </div>
               </div>
 
-              {/* End-of-video overlay (Replay + What's next?) — 2026-05-15 Leon:
-                  Dim backdrop opacity 50%→30%,让 chrome (back / badge / control
-                  bar 此时也 isVideoEnded=true 自动显示) 在底下不被洗白,Replay/
-                  What's next 仍是视觉主焦点(它们自带 64px hero + brand pill)。 */}
+              {/* End-of-video overlay (Replay + Continue this story) — 2026-05-15 Leon:
+                  Dim 50% → 30% → 15%。chrome 在底下需要看清楚 (`播放相关控件
+                  也应都出现`),30% 还在洗。15% 只做"overlay mode"的轻量提示,
+                  控制条上的按钮 (Play/Mute/Speed/Download/PiP/Fullscreen) 都能
+                  清晰读出。Replay/Continue this story 仍是视觉主焦(自带 hero +
+                  brand pill,不靠 dim 凸显)。 */}
               {isVideoEnded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
-                  <div className="absolute inset-0 bg-black/30 backdrop-blur-sm pointer-events-none" />
+                  <div className="absolute inset-0 bg-black/15 backdrop-blur-sm pointer-events-none" />
 
                   <button
                     onClick={() => {
