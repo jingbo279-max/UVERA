@@ -48,7 +48,12 @@ export const PLAN_LIMITS = {
   studio: {
     actors: 4,
     charactersPerActor: 12,
-    resolution: '4K',         // ⚠️ neodomain 4K 支持待确认,可能 fallback 1080p/2K
+    // §2026-05-15: 降级到 '1080p' — 4K 真实输出需要 HD 二次处理流水线
+    // (上采样 + 后处理),目前没开发。Studio 用户依然拿到 Series + Flow
+    // + 4 Actors + 12 Chars 的差异化价值,但 dropdown 不会展示 4K 选项
+    // 避免用户选了走 gen 路径反复失败。
+    // 等 HD 流水线上线 → 改回 '4K',对应 SubscriptionPage features 同步更新。
+    resolution: '1080p',
     watermark: false,
     series: true,
     flow: true,

@@ -2471,7 +2471,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <ul className="text-sm text-label-secondary space-y-2 mt-6 mb-2 text-left mx-auto max-w-sm">
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>Infinite canvas, no linear constraint</span></li>
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>Node-based AI workflow composition</span></li>
-                    <li className="flex gap-2"><span className="text-accent">✓</span><span>4 Actors × 12 Characters each, 4K output</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>4 Actors × 12 Characters each, 1080p output (4K upscale in development)</span></li>
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>All Series features included</span></li>
                   </ul>
                   <button
