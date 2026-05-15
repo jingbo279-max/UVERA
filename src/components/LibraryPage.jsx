@@ -1258,10 +1258,28 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
          *
          * 关闭:点 backdrop / × button(右上,移到下面 panel 内对齐 title)。 */
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-          {/* 2026-05-14 Leon — 遮罩 80→40 太薄,blur-sm 让背景 bg-mesh / cone
-              layers 透出明显 banding 波纹。改 60% + backdrop-blur-md (回调一档),
-              不透度足以吸收背景层 gradient 的 8-bit 量化阶梯。 */}
+          {/* Backdrop tint + blur — onClick 关闭。bg-grain 在更底下被 blur
+              抹平,所以 banding 实质要靠下面的 dither overlay 解决,这层只
+              负责焦点对比,不再扛 dither 责任,所以保持 60%/md 不动。 */}
           <div className="absolute inset-0 bg-background/60 backdrop-blur-md" onClick={() => setSelectedWork(null)} />
+          {/* 2026-05-15 Leon B — Dither overlay (kills backdrop banding)。
+              bg-grain (站点级 2.8%) 在 backdrop-filter blur 之下,blur 把它的
+              随机噪声平均掉,所以遮罩输出仍可见 8-bit 量化阶梯。
+              这层是 backdrop 之上的兄弟,blur 不再触达 → 直接在用户视觉到
+              的图像上铺一层细颗粒噪声,打散量化条纹。
+              Spec: 与 .bg-dither 同款 SVG turbulence (baseFreq 1.4 / 2-octave
+              / stitch),3% opacity,180px tile。"注意噪声不要太大"(Leon) →
+              比 .bg-dither (3.5% light / 5% dark) 还轻一档。pointer-events:
+              none 让 click 落到 backdrop 上正常关闭。 */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              opacity: 0.03,
+              backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' seed='9' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`,
+              backgroundSize: '180px 180px',
+              backgroundRepeat: 'repeat',
+            }}
+          />
           {/* 2026-05-14 Leon — max-w 760 → 720,前次 760 让视频实际宽 760 (gap-4 不
               算 padding),改 720 让视频严格 720 宽。 */}
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
