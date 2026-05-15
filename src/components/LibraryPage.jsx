@@ -271,6 +271,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isHoveringVideo, setIsHoveringVideo] = useState(false);
 
   // Apply playbackRate to video
   useEffect(() => {
@@ -1414,7 +1415,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
 
             {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ── */}
-            <div ref={workVideoContainerRef} className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
+            <div
+              ref={workVideoContainerRef}
+              onMouseEnter={() => setIsHoveringVideo(true)}
+              onMouseLeave={() => setIsHoveringVideo(false)}
+              className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group"
+            >
               {/* 2026-05-15 Leon — `controls={false}` 关掉 native control bar,
                   自己画完整的 control bar(下方)。replaced 上一版的 native+surfaced
                   buttons 叠加方案,根除 native kebab `...` 重复问题。 */}
@@ -1429,23 +1435,31 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 onPlay={() => setIsVideoEnded(false)}
               />
 
-              {/* Back button — 2026-05-15 Leon: 左上角 CaretLeft 返回 (与全站 back
-                  统一 icon),代替 info panel 里的 X close。同时关 modal。 */}
+              {/* Back button + PRIVATE badge — 2026-05-15 Leon 第二轮:
+                  与 control bar 一起绑 isHoveringVideo,播放时整套 chrome 一起
+                  淡出/淡入,player 视觉沉浸感更整体。chromeVisible 标志位。 */}
+              {(() => null)()}
               <button
                 onClick={() => setSelectedWork(null)}
                 aria-label="Back"
                 className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                style={{
+                  opacity: (!isPlaying || isHoveringVideo) ? 1 : 0,
+                  pointerEvents: (!isPlaying || isHoveringVideo) ? 'auto' : 'none',
+                  transition: 'opacity 0.2s ease',
+                }}
               >
                 <CaretLeft size={18} weight="bold" />
               </button>
 
-              {/* Public/Private badge — top-right 独占。
-                  2026-05-15 Leon: PiP/Speed/Download 已下移到 bottom-right,
-                  badge 保留 top-right。 */}
               <span
                 className={`absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
                   selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
                 }`}
+                style={{
+                  opacity: (!isPlaying || isHoveringVideo) ? 1 : 0,
+                  transition: 'opacity 0.2s ease',
+                }}
               >
                 {selectedWork.published
                   ? <><Globe size={12} weight="bold" /> Public</>
@@ -1461,15 +1475,20 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   Mute,符合 YouTube 等惯例,Fullscreen 永远靠最右)。
                   深色 gradient backdrop 从底向上淡出,hover 时整 bar 显现,
                   暂停时常驻 (与 SparkMode 同 UX 哲学)。 */}
+              {/* 2026-05-15 Leon — hover 检测从 bar 自身移到整个视频容器
+                 (workVideoContainerRef 上的 onMouseEnter/Leave)。
+                 之前只 hover bar 才显,鼠标在视频中央滑动看不到 controls。
+                 现在: 暂停 = 常驻;播放 + 鼠标在视频内 = 显;播放 + 鼠标离开
+                 视频 = 淡出。pointerEvents: none 防止 bar 自身阻挡点击穿透
+                 到视频(togglePlayPause 走 video onClick)。 */}
               <div
                 className="absolute bottom-0 left-0 right-0 z-10 px-4 pb-3 pt-10 flex flex-col gap-2"
                 style={{
                   background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0) 100%)',
-                  opacity: isPlaying ? 0 : 1,
+                  opacity: (!isPlaying || isHoveringVideo) ? 1 : 0,
                   transition: 'opacity 0.2s ease',
+                  pointerEvents: (!isPlaying || isHoveringVideo) ? 'auto' : 'none',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
-                onMouseLeave={(e) => { if (isPlaying) e.currentTarget.style.opacity = '0'; }}
               >
                 {/* Scrubber row */}
                 <div className="flex items-center gap-3">
