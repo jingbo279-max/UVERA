@@ -1453,10 +1453,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </span>
 
               {/* 自建完整 control bar (替代 native controls) — 2026-05-15 Leon。
-                  一行布局: [Play] [time] [scrubber...] [time] | [Mute][PiP][Speed][Download][Fullscreen]
+                  布局: scrubber 上行, 按钮下行
+                    左: [Play] [Mute]
+                    右: [Speed] [Download] [PiP] [Fullscreen]
+                  2026-05-15 第二轮 (Leon): 右侧按钮顺序重排,Speed/Download 是
+                  高频使用,排在前面;PiP 次频在第三;Fullscreen 末尾(最远离
+                  Mute,符合 YouTube 等惯例,Fullscreen 永远靠最右)。
                   深色 gradient backdrop 从底向上淡出,hover 时整 bar 显现,
-                  暂停时常驻 (与 SparkMode 同 UX 哲学)。
-                  Speed popup 上一版同款,outside-click 关闭。 */}
+                  暂停时常驻 (与 SparkMode 同 UX 哲学)。 */}
               <div
                 className="absolute bottom-0 left-0 right-0 z-10 px-4 pb-3 pt-10 flex flex-col gap-2"
                 style={{
@@ -1516,14 +1520,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
                   <div className="flex-1" />
 
-                  <button
-                    onClick={toggleWorkPiP}
-                    aria-label="Picture in picture"
-                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
-                  >
-                    <PictureInPicture size={16} weight="bold" />
-                  </button>
-
+                  {/* Speed picker */}
                   <div ref={speedWrapperRef} className="relative">
                     <button
                       onClick={() => setSpeedPopupOpen(v => !v)}
@@ -1567,6 +1564,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   >
                     <DownloadSimple size={16} weight="bold" />
                   </a>
+
+                  <button
+                    onClick={toggleWorkPiP}
+                    aria-label="Picture in picture"
+                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
+                  >
+                    <PictureInPicture size={16} weight="bold" />
+                  </button>
 
                   <button
                     onClick={toggleFullscreen}
