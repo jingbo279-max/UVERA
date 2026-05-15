@@ -256,26 +256,33 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   // 2026-05-15 Leon — work-detail video custom controls (surfaced from Chrome
   // native kebab via controlsList suppression):
-  //   - playbackRate cycle button (0.5 / 1 / 1.25 / 1.5 / 2)
+  //   - playbackRate popup picker (SparkMode-style: click → vertical list popup)
   //   - PiP toggle
   //   - Download (user's own work — Library is private workspace)
   const workVideoRef = useRef(null);
+  const speedWrapperRef = useRef(null);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
   useEffect(() => {
     if (workVideoRef.current) {
       try { workVideoRef.current.playbackRate = playbackRate; } catch { /* swallow */ }
     }
   }, [playbackRate, selectedWork?.id]);
-  // Reset rate when modal opens for a different work
-  useEffect(() => { if (selectedWork) setPlaybackRate(1); }, [selectedWork?.id]);
+  // Reset rate + close popup when modal opens for a different work
+  useEffect(() => { if (selectedWork) { setPlaybackRate(1); setSpeedPopupOpen(false); } }, [selectedWork?.id]);
+  // Speed popup: outside-click to close (mirror SparkMode pattern)
+  useEffect(() => {
+    if (!speedPopupOpen) return;
+    const handler = (e) => {
+      if (speedWrapperRef.current && !speedWrapperRef.current.contains(e.target)) {
+        setSpeedPopupOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [speedPopupOpen]);
 
-  const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.5];
-  const cyclePlaybackRate = () => {
-    setPlaybackRate(prev => {
-      const i = PLAYBACK_RATES.indexOf(prev);
-      return PLAYBACK_RATES[(i + 1) % PLAYBACK_RATES.length];
-    });
-  };
+  const PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2];
   const toggleWorkPiP = async () => {
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -1365,26 +1372,76 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <CaretLeft size={18} weight="bold" />
               </button>
 
-              {/* 右上控件组: surfaced 3 BTN (PiP / Speed / Download) + Public/Private 角标。
-                  2026-05-15 Leon: Chrome 默认 controls "..." 里这 3 个动作改露成
-                  独立按钮,不藏菜单里。 */}
-              <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+              {/* Public/Private badge — top-right 独占。
+                  2026-05-15 Leon: PiP/Speed/Download 已下移到 bottom-right,
+                  badge 保留 top-right。 */}
+              <span
+                className={`absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
+                  selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
+                }`}
+              >
+                {selectedWork.published
+                  ? <><Globe size={12} weight="bold" /> Public</>
+                  : <><LockKey size={12} weight="bold" /> Private</>}
+              </span>
+
+              {/* 视频自定义控件 — 2026-05-15 Leon: bottom-right (native progress
+                  bar 之上,~48px 给原生 controls bar 让空间)。
+                  Speed 改成 SparkMode-style popup picker (click → 弹出胶囊形选
+                  择器,自上而下高→低排列),不再 cycle。
+                  PiP / Download 保持 32px 圆形深玻璃,Speed pill h-9 略大与
+                  popup-trigger 视觉重量匹配 (与 SparkMode 控件 bar 同款 h-9)。 */}
+              <div className="absolute bottom-12 right-3 z-10 flex items-center gap-2">
                 <button
                   onClick={toggleWorkPiP}
                   aria-label="Picture in picture"
                   title="Picture in picture"
-                  className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
                 >
-                  <PictureInPicture size={14} weight="bold" />
+                  <PictureInPicture size={16} weight="bold" />
                 </button>
-                <button
-                  onClick={cyclePlaybackRate}
-                  aria-label={`Playback speed ${playbackRate}x`}
-                  title={`Playback speed ${playbackRate}x`}
-                  className="h-8 px-2.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white text-[11px] font-semibold tabular-nums hover:bg-black/80 transition-colors cursor-pointer"
-                >
-                  {playbackRate}x
-                </button>
+
+                <div ref={speedWrapperRef} className="relative">
+                  <button
+                    onClick={() => setSpeedPopupOpen(v => !v)}
+                    aria-label={`Playback speed ${playbackRate}x`}
+                    aria-expanded={speedPopupOpen}
+                    title={`Playback speed ${playbackRate}x`}
+                    className="h-9 px-3 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white text-xs font-semibold tabular-nums hover:bg-black/80 transition-colors cursor-pointer"
+                  >
+                    {playbackRate}x
+                  </button>
+                  {speedPopupOpen && (
+                    <div
+                      className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
+                      style={{
+                        /* SparkMode 同款 popup: bottom 弹出, rounded 20, padding 8 */
+                        bottom: 'calc(100% + 8px)',
+                        borderRadius: 20,
+                        padding: '8px',
+                        minWidth: 72,
+                      }}
+                    >
+                      {/* 高 → 低排列 (用户视觉自上而下扫描),与 Spark 一致 */}
+                      {[...PLAYBACK_RATES].sort((a, b) => b - a).map((rate) => {
+                        const active = rate === playbackRate;
+                        return (
+                          <button
+                            key={rate}
+                            onClick={() => { setPlaybackRate(rate); setSpeedPopupOpen(false); }}
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-white' : 'text-white/70'}`}
+                            style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                            onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                            onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                          >
+                            {rate}x
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
                 <a
                   href={selectedWork.video}
                   download
@@ -1392,19 +1449,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   rel="noopener noreferrer"
                   aria-label="Download video"
                   title="Download video"
-                  className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
                 >
-                  <DownloadSimple size={14} weight="bold" />
+                  <DownloadSimple size={16} weight="bold" />
                 </a>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
-                    selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
-                  }`}
-                >
-                  {selectedWork.published
-                    ? <><Globe size={12} weight="bold" /> Public</>
-                    : <><LockKey size={12} weight="bold" /> Private</>}
-                </span>
               </div>
 
               {/* End-of-video overlay (Replay + What's next?) */}
