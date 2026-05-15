@@ -1611,15 +1611,19 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </div>
               </div>
 
-              {/* End-of-video overlay (Replay + Continue this story) — 2026-05-15 Leon:
-                  Dim 50% → 30% → 15%。chrome 在底下需要看清楚 (`播放相关控件
-                  也应都出现`),30% 还在洗。15% 只做"overlay mode"的轻量提示,
-                  控制条上的按钮 (Play/Mute/Speed/Download/PiP/Fullscreen) 都能
-                  清晰读出。Replay/Continue this story 仍是视觉主焦(自带 hero +
-                  brand pill,不靠 dim 凸显)。 */}
+              {/* End-of-video overlay (Replay + Continue this story) — 2026-05-15
+                  Leon 第四轮: 删除 dim backdrop。之前一直在 dim 数值上做调试
+                  (50%→30%→15%) 治标——根因是 chrome (z-10) 在 end-overlay
+                  container (z-20) 下面,dim 在中间洗它。
+                  正解 (Leon): chrome / Replay / Continue this story 都应在同
+                  一可见层。删 dim div 后:end-overlay 变纯透明 flex centerer,
+                  chrome 在 z-10 完全可见 (背景就是视频末帧本身),Replay/Continue
+                  在 z-20 仍然居中悬浮在 chrome 之上。三者共存不打架,无需 dim
+                  也无需 z-index hack,「自然就可以解决」。 */}
+              {/* 容器 pointer-events: none → 子 Replay/Continue 各自 auto,
+                  余下 transparent 区域让点击击穿到下方 chrome (z-10) / video。 */}
               {isVideoEnded && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
-                  <div className="absolute inset-0 bg-black/15 backdrop-blur-sm pointer-events-none" />
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-none">
 
                   <button
                     onClick={() => {
@@ -1627,7 +1631,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       if (workVideoRef.current) { workVideoRef.current.currentTime = 0; workVideoRef.current.play(); }
                     }}
                     aria-label="Replay"
-                    className="w-16 h-16 rounded-full flex items-center justify-center cursor-pointer transition-colors relative z-10"
+                    className="w-16 h-16 rounded-full flex items-center justify-center cursor-pointer transition-colors relative z-10 pointer-events-auto"
                     style={{
                       background: 'rgba(0,0,0,0.52)',
                       backdropFilter: 'blur(8px)',
@@ -1642,7 +1646,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   </button>
                   <button
                     onClick={handleAndThen}
-                    className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10"
+                    className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10 pointer-events-auto"
                     style={{
                       background: 'rgba(255,255,255,0.2)',
                       backdropFilter: 'blur(12px)',
