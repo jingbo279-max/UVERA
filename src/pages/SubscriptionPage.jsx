@@ -17,6 +17,12 @@ const PRICES = {
   yearly:  { starter: { price: 20, save: 60 },   creator: { price: 55, save: 168 },  studio: { price: 151, save: 456 } },
 };
 
+/* 2026-05-15 — features rewritten to reflect the ACTUAL tier differences
+ * codified in src/data/plans.js PLAN_LIMITS. Removed bogus claims that
+ * never shipped (lip sync, CapCut export, NanoBanana, voice cloning).
+ * Real tier gates are: video resolution, AI model access (Seedance Fast
+ * vs Pro), Actor/Character allowance, watermark, Series/Flow editor.
+ */
 const PLANS = [
   {
     id: 'free',
@@ -28,14 +34,25 @@ const PLANS = [
     credits: '6 tokens / day',
     gen: null,
     desc: 'Free access to basic features',
-    features: ['Basic creation features', '6 daily login tokens', '20 welcome tokens (one-time)'],
+    features: [
+      '480p video output',
+      '1 Actor · up to 3 Characters per Actor',
+      'Seedance 2.0 Fast model',
+      'Watermarked output (uvera.ai)',
+      '6 daily login tokens + 20 welcome tokens',
+    ],
   },
   /* 2026-05-08 Leon — Lite intro plan ($3.99 / 100 tokens).
    * 2026-05-09 费 — pivoted from "paid trial that auto-converts to Starter"
    * to a clean ONE-TIME purchase: $3.99 buys 100 tokens, no subscription,
    * no trial, no auto-conversion. Stripe mode='payment'. Webhook handles
    * checkout.session.completed → grants tokens + sets tier='lite'.
-   * User can re-buy Lite or upgrade to a recurring plan whenever. */
+   * User can re-buy Lite or upgrade to a recurring plan whenever.
+   * 2026-05-15 — copy honest about scope: Lite is purely additive tokens,
+   * NOT a feature unlock. Per PLAN_LIMITS, tier='lite' falls back to
+   * free limits (480p, watermark, 1 Actor). Re-buy ladder: $3.99 → $5.99 → $7.99
+   * with time-decay cooldown (see lite_price_cooldown_hours in system_settings).
+   */
   {
     id: 'lite',
     name: 'Lite',
@@ -48,13 +65,12 @@ const PLANS = [
     backendReady: true,
     credits: '100 tokens · one-time',
     gen: null,
-    desc: 'One-time purchase · no recurring charge',
+    desc: 'One-time top-up · no recurring charge',
     features: [
-      '100 tokens (no expiry)',
-      'Watermark-free export',
-      'Voice cloning (Basic)',
-      'No auto-renewal — you only pay once',
-      'Re-buy or upgrade anytime',
+      '100 tokens added to your balance (no expiry)',
+      'Pay once — no auto-renewal',
+      'Re-buy anytime: $3.99 → $5.99 → $7.99',
+      'Subscription tier (Free / Starter / etc.) unchanged',
     ],
   },
   {
@@ -67,7 +83,13 @@ const PLANS = [
     credits: '500 tokens / month',
     gen: null,
     desc: null,
-    features: ['+ 6 daily login tokens', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: [
+      '720p video output',
+      '2 Actors · up to 5 Characters per Actor',
+      'Seedance 2.0 Pro model',
+      'No watermark',
+      '500 monthly tokens + 6 daily login tokens',
+    ],
   },
   {
     id: 'creator',
@@ -80,7 +102,14 @@ const PLANS = [
     gen: null,
     desc: null,
     popular: true,
-    features: ['+ 6 daily login tokens', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: [
+      '1080p video output',
+      '3 Actors · up to 8 Characters per Actor',
+      'Seedance 2.0 Pro model',
+      'No watermark',
+      'Series creation enabled',
+      '1,500 monthly tokens + 6 daily login tokens',
+    ],
   },
   {
     id: 'studio',
@@ -92,16 +121,26 @@ const PLANS = [
     credits: '5,000 tokens / month',
     gen: null,
     desc: null,
-    features: ['+ 6 daily login tokens', 'Watermark-free export', 'Voice cloning (Advanced)', 'Lip sync', 'CapCut draft export', 'NanoBanana Pro model'],
+    features: [
+      '4K video output (where supported)',
+      '4 Actors · up to 12 Characters per Actor',
+      'Seedance 2.0 Pro model',
+      'No watermark',
+      'Series + Flow editor (full creative control)',
+      '5,000 monthly tokens + 6 daily login tokens',
+    ],
   },
 ];
 
+/* 2026-05-15 — desc rewritten alongside PLANS features. Headlines mention
+ * concrete unlocks (resolution + model + Series/Flow) instead of bogus
+ * shipped-never features. */
 const CTA_COPY = {
-  free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Upgrade for a monthly token pool plus watermark-free export, advanced voice cloning, and lip sync.', btn: 'Explore plans →', disabled: true },
-  lite:     { label: 'Buy Lite — $3.99',          heading: '100 tokens · one-time purchase',                       desc: 'A simple $3.99 top-up: 100 tokens added to your account, no recurring charge, no auto-conversion. Buy it again whenever you need more, or upgrade to a monthly plan for ongoing token allowance.', btn: 'Buy 100 tokens — $3.99', disabled: false },
-  starter:  { label: 'Upgrade to Starter',        heading: '500 monthly tokens. $25/mo.',                          desc: 'Get 500 tokens each month with each billing cycle — plus the 6 daily login tokens available to all users. Includes watermark-free export, advanced voice cloning, lip sync, and CapCut draft export.', btn: 'Upgrade to Starter →', disabled: false },
-  creator:  { label: 'Upgrade to Creator',         heading: '1,500 monthly tokens. No watermark. Pro models.',     desc: '1,500 tokens each month plus 6 daily login tokens. Watermark-free export, advanced voice cloning, lip sync, CapCut draft export, and NanoBanana Pro model access.', btn: 'Upgrade to Creator →', disabled: false },
-  studio:   { label: 'Upgrade to Studio',          heading: '5,000 monthly tokens. Maximum output.',               desc: '5,000 tokens each month plus 6 daily login tokens — full feature access with the highest monthly allocation available at $189/mo.', btn: 'Upgrade to Studio →', disabled: false },
+  free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Output is 480p with a uvera.ai watermark. Upgrade for higher resolution (720p/1080p/4K), the Seedance 2.0 Pro model, and watermark-free output.', btn: 'Explore plans →', disabled: true },
+  lite:     { label: 'Buy Lite — $3.99',          heading: '100 tokens · one-time purchase',                       desc: 'A simple top-up: 100 tokens added to your balance, no recurring charge, no auto-conversion. Buy again anytime (price climbs $3.99 → $5.99 → $7.99 then resets after a 3h cooldown). Your subscription tier and feature limits stay the same — upgrade to a monthly plan if you want higher resolution or no watermark.', btn: 'Buy 100 tokens — $3.99', disabled: false },
+  starter:  { label: 'Upgrade to Starter',        heading: '720p output · Seedance 2.0 Pro · $25/mo',              desc: '500 tokens each month plus 6 daily login tokens. Unlocks 720p output, the Seedance 2.0 Pro model, and watermark-free export. Higher Actor/Character allowance (2 Actors, 5 Characters each).', btn: 'Upgrade to Starter →', disabled: false },
+  creator:  { label: 'Upgrade to Creator',         heading: '1080p output · Series creation · $69/mo',            desc: '1,500 tokens each month plus 6 daily login tokens. 1080p output, Seedance 2.0 Pro model, watermark-free export, plus Series creation. Higher allowance (3 Actors, 8 Characters each).', btn: 'Upgrade to Creator →', disabled: false },
+  studio:   { label: 'Upgrade to Studio',          heading: '4K output · Series + Flow · $189/mo',                desc: '5,000 tokens each month plus 6 daily login tokens — top tier: 4K output (where supported), full Series + Flow editor, Seedance 2.0 Pro model, and the highest Actor/Character allowance (4 Actors, 12 Characters each).', btn: 'Upgrade to Studio →', disabled: false },
 };
 
 /* ─── Component ─── */
