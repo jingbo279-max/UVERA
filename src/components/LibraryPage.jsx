@@ -1307,7 +1307,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               算 padding),改 720 让视频严格 720 宽。 */}
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
 
-            {/* ── Top: Video player (720 wide) + 角标 ── */}
+            {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ── */}
             <div className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
               <video
                 src={selectedWork.video}
@@ -1318,10 +1318,19 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 onPlay={() => setIsVideoEnded(false)}
               />
 
-              {/* Public/Private badge — 2026-05-14 Leon: 从下方 info panel 移上来。
-                  类比 Library 卡 hover 上面的 #Trailer / Live 角标位置。 */}
+              {/* Back button — 2026-05-15 Leon: 左上角 CaretLeft 返回 (与全站 back
+                  统一 icon),代替 info panel 里的 X close。同时关 modal。 */}
+              <button
+                onClick={() => setSelectedWork(null)}
+                aria-label="Back"
+                className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+              >
+                <CaretLeft size={18} weight="bold" />
+              </button>
+
+              {/* Public/Private badge — 2026-05-15 Leon: 左上→右上 (左上让给返回按钮)。 */}
               <span
-                className={`absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
+                className={`absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
                   selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
                 }`}
               >
@@ -1368,19 +1377,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
              * 露背后 Library 网格的浅色感,与轻量化遮罩呼应。 */}
             <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-5 sm:p-6">
 
-              {/* Header: title + id + close (badge 移到视频里了) */}
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
-                  <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
-                </div>
-                <button
-                  onClick={() => setSelectedWork(null)}
-                  aria-label="Close"
-                  className="flex-shrink-0 p-2 text-label-secondary hover:bg-background-secondary rounded-full transition"
-                >
-                  <X size={18} />
-                </button>
+              {/* Header: title + id (2026-05-15 Leon: X close 已移到视频左上 CaretLeft) */}
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
+                <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
               </div>
 
               {/* Actions row — 2026-05-14 Leon:
