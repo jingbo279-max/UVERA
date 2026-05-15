@@ -1414,6 +1414,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               算 padding),改 720 让视频严格 720 宽。 */}
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
 
+            {/* Chrome 可见性 — 三件套(back/badge/control-bar)共享:
+                  - 暂停: 常驻
+                  - 播放 + 鼠标在视频上: 显示
+                  - 播放 + 鼠标离开: 淡出
+                  - 视频播放完(end overlay 显示 Replay/What's next?): 常驻
+                    (2026-05-15 Leon: end 态时 chrome 应同步出现,方便用户立即
+                    后退/重播/换 speed 再看一遍) */}
+            {(() => null)()}
+
             {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ── */}
             <div
               ref={workVideoContainerRef}
@@ -1444,8 +1453,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 aria-label="Back"
                 className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
                 style={{
-                  opacity: (!isPlaying || isHoveringVideo) ? 1 : 0,
-                  pointerEvents: (!isPlaying || isHoveringVideo) ? 'auto' : 'none',
+                  opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
+                  pointerEvents: (!isPlaying || isHoveringVideo || isVideoEnded) ? 'auto' : 'none',
                   transition: 'opacity 0.2s ease',
                 }}
               >
@@ -1457,7 +1466,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
                 }`}
                 style={{
-                  opacity: (!isPlaying || isHoveringVideo) ? 1 : 0,
+                  opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
                   transition: 'opacity 0.2s ease',
                 }}
               >
@@ -1485,9 +1494,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 className="absolute bottom-0 left-0 right-0 z-10 px-4 pb-3 pt-10 flex flex-col gap-2"
                 style={{
                   background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0) 100%)',
-                  opacity: (!isPlaying || isHoveringVideo) ? 1 : 0,
+                  opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
                   transition: 'opacity 0.2s ease',
-                  pointerEvents: (!isPlaying || isHoveringVideo) ? 'auto' : 'none',
+                  pointerEvents: (!isPlaying || isHoveringVideo || isVideoEnded) ? 'auto' : 'none',
                 }}
               >
                 {/* Scrubber row */}
@@ -1602,10 +1611,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </div>
               </div>
 
-              {/* End-of-video overlay (Replay + What's next?) */}
+              {/* End-of-video overlay (Replay + What's next?) — 2026-05-15 Leon:
+                  Dim backdrop opacity 50%→30%,让 chrome (back / badge / control
+                  bar 此时也 isVideoEnded=true 自动显示) 在底下不被洗白,Replay/
+                  What's next 仍是视觉主焦点(它们自带 64px hero + brand pill)。 */}
               {isVideoEnded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-auto">
-                  <div className="absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-none" />
+                  <div className="absolute inset-0 bg-black/30 backdrop-blur-sm pointer-events-none" />
 
                   <button
                     onClick={() => {
