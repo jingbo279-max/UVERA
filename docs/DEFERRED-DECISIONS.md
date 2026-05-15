@@ -296,6 +296,34 @@ contract / 上传流程）
 
 ---
 
+## D-010 · LibraryPage work-detail 视频末帧加轻 dim/blur 视觉提示
+
+**记录日期**：2026-05-16
+**当前状态**：视频结束 → end-overlay (Replay + Continue this story) 直接渲染在末帧上，**无任何 dim 或 blur**。chrome (back/badge/control bar) 在 z-10 与 Replay/Continue (z-20) 共存清晰。
+
+**当前选择不加的理由**：
+- chrome 自带深色 glass，readability 已经足够
+- Replay 圆 (black/52 + blur8) + Continue pill (white/20 + blur12) 自带 glass 视觉对比，不需要额外 dim 衬托
+- 视觉极简「自然就可以解决」哲学（Leon 5/16 决策原话）
+
+**触发条件**（任一满足即可重启讨论）：
+- [ ] 甲方/用户测试反馈「视频结束没注意到，以为只是暂停」(state 不够明显)
+- [ ] 出现视频末帧是 near-white 过曝帧的实际案例,Continue this story (white/20 pill) 在亮帧上对比度不足读不清
+- [ ] 用户调研显示「期待 YouTube/Netflix 式 end-screen dim」是高频抱怨
+
+**触发后的动作**：
+1. 加 `<div className="absolute inset-0 bg-black/6 pointer-events-none" />` 进 end-overlay 容器(在 Replay/Continue button 之前)
+2. 数值起点 `bg-black/6` (6% black,无 blur),无明显 visual cost,但足够区分 mode shift
+3. 实测 (zoom + Leon 主观判断) 决定是否升 `/8` 或 `/10`
+4. **不要再回到 15% 以上** — 那个数值会把 chrome 重新洗掉(5/15/16 三轮调试得出的教训)
+
+**估算成本**：5 分钟,2 行 JSX
+
+**相关讨论原文**：2026-05-16 work-detail end-overlay UX 收尾,Leon 决定「不加但记入待观察」
+**相关 commit**：`346d9eb`(删 dim 的实现)
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->

@@ -1619,7 +1619,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   一可见层。删 dim div 后:end-overlay 变纯透明 flex centerer,
                   chrome 在 z-10 完全可见 (背景就是视频末帧本身),Replay/Continue
                   在 z-20 仍然居中悬浮在 chrome 之上。三者共存不打架,无需 dim
-                  也无需 z-index hack,「自然就可以解决」。 */}
+                  也无需 z-index hack,「自然就可以解决」。
+                  **延期决策 D-010**(`docs/DEFERRED-DECISIONS.md`): 是否加极轻
+                  dim(`bg-black/6` 量级)作为 mode-shift 信号 — 当前选择不加,
+                  等甲方/用户实测反馈再启。不要预防性加 dim。 */}
               {/* 容器 pointer-events: none → 子 Replay/Continue 各自 auto,
                   余下 transparent 区域让点击击穿到下方 chrome (z-10) / video。 */}
               {isVideoEnded && (
