@@ -1451,7 +1451,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <button
                 onClick={() => setSelectedWork(null)}
                 aria-label="Back"
-                className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                className="absolute top-4 left-4 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
                 style={{
                   opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
                   pointerEvents: (!isPlaying || isHoveringVideo || isVideoEnded) ? 'auto' : 'none',
@@ -1462,7 +1462,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </button>
 
               <span
-                className={`absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
+                className={`absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
                   selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
                 }`}
                 style={{
@@ -1491,7 +1491,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                  视频 = 淡出。pointerEvents: none 防止 bar 自身阻挡点击穿透
                  到视频(togglePlayPause 走 video onClick)。 */}
               <div
-                className="absolute bottom-0 left-0 right-0 z-10 px-4 pb-3 pt-10 flex flex-col gap-2"
+                className="absolute bottom-0 left-0 right-0 z-10 px-4 pb-4 pt-10 flex flex-col gap-2"
                 style={{
                   background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0) 100%)',
                   opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
@@ -1647,7 +1647,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       border: '1px solid rgba(255,255,255,0.3)',
                     }}
                   >
-                    What's next?
+                    Continue this story
                   </button>
                 </div>
               )}
@@ -1658,7 +1658,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
              * 第二轮 (同日): glass-frosted-edge (40% black 18px blur) 还是偏厚重,
              * 换 liquid-glass-clear (8% white 80px blur) — 真半透磨砂效果,
              * 露背后 Library 网格的浅色感,与轻量化遮罩呼应。 */}
-            <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-5 sm:p-6">
+            <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-4">
 
               {/* Header: title + id (2026-05-15 Leon: X close 已移到视频左上 CaretLeft) */}
               <div className="mb-4">
