@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, ArrowCounterClockwise, DownloadSimple } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, ArrowCounterClockwise, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
@@ -254,22 +254,66 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [isToggling, setIsToggling] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
 
-  // 2026-05-15 Leon — work-detail video custom controls (surfaced from Chrome
-  // native kebab via controlsList suppression):
-  //   - playbackRate popup picker (SparkMode-style: click → vertical list popup)
-  //   - PiP toggle
-  //   - Download (user's own work — Library is private workspace)
+  /* 2026-05-15 Leon — work-detail FULL custom video controls.
+   * 上一版踩坑: 把自定义 button cluster 叠在 native controls 之上,导致
+   * 功能重复 + native "..." kebab 还在(controlsList 在 Chrome 部分版本下
+   * 不能 100% 隐藏 kebab,留个空菜单更尴尬)。
+   * 正确做法 (SparkMode pattern): `controls={false}` 关掉 native,自己画
+   * 完整 control bar — Play/Pause + 时间 + scrubber + 时间 + Mute + PiP +
+   * Speed + Download + Fullscreen。一行,深玻璃底,hover-only button bg。 */
   const workVideoRef = useRef(null);
+  const workVideoContainerRef = useRef(null);
   const speedWrapperRef = useRef(null);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Apply playbackRate to video
   useEffect(() => {
     if (workVideoRef.current) {
       try { workVideoRef.current.playbackRate = playbackRate; } catch { /* swallow */ }
     }
   }, [playbackRate, selectedWork?.id]);
   // Reset rate + close popup when modal opens for a different work
-  useEffect(() => { if (selectedWork) { setPlaybackRate(1); setSpeedPopupOpen(false); } }, [selectedWork?.id]);
+  useEffect(() => {
+    if (selectedWork) { setPlaybackRate(1); setSpeedPopupOpen(false); setCurrentTime(0); setDuration(0); }
+  }, [selectedWork?.id]);
+
+  // Wire video events for time / play state / mute (run after modal mounts)
+  useEffect(() => {
+    const v = workVideoRef.current;
+    if (!v || !selectedWork) return;
+    const onPlay = () => setIsPlaying(true);
+    const onPause = () => setIsPlaying(false);
+    const onTime = () => setCurrentTime(v.currentTime);
+    const onMeta = () => setDuration(v.duration || 0);
+    const onVol = () => setIsMuted(v.muted);
+    v.addEventListener('play', onPlay);
+    v.addEventListener('pause', onPause);
+    v.addEventListener('timeupdate', onTime);
+    v.addEventListener('loadedmetadata', onMeta);
+    v.addEventListener('volumechange', onVol);
+    setIsMuted(v.muted);
+    return () => {
+      v.removeEventListener('play', onPlay);
+      v.removeEventListener('pause', onPause);
+      v.removeEventListener('timeupdate', onTime);
+      v.removeEventListener('loadedmetadata', onMeta);
+      v.removeEventListener('volumechange', onVol);
+    };
+  }, [selectedWork?.id]);
+
+  // Track fullscreen state (browser event)
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(document.fullscreenElement === workVideoContainerRef.current);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
   // Speed popup: outside-click to close (mirror SparkMode pattern)
   useEffect(() => {
     if (!speedPopupOpen) return;
@@ -283,6 +327,32 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   }, [speedPopupOpen]);
 
   const PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2];
+  const togglePlayPause = () => {
+    const v = workVideoRef.current; if (!v) return;
+    v.paused ? v.play().catch(() => {}) : v.pause();
+  };
+  const toggleMute = () => {
+    const v = workVideoRef.current; if (!v) return;
+    v.muted = !v.muted;
+  };
+  const seekToFraction = (e) => {
+    const v = workVideoRef.current; if (!v || !duration) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    v.currentTime = ((e.clientX - r.left) / r.width) * duration;
+  };
+  const toggleFullscreen = async () => {
+    const el = workVideoContainerRef.current; if (!el) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await el.requestFullscreen();
+    } catch { /* swallow */ }
+  };
+  const formatTime = (s) => {
+    if (!Number.isFinite(s) || s < 0) return '0:00';
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${sec.toString().padStart(2, '0')}`;
+  };
   const toggleWorkPiP = async () => {
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
@@ -1344,20 +1414,17 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="relative w-full max-w-[720px] flex flex-col gap-4 animate-fade-in my-auto">
 
             {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ── */}
-            <div className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
-              {/* 2026-05-15 Leon — controlsList 抑制 Chrome 默认 controls bar 右侧
-                 "..." overflow 菜单 (其中 3 项: PiP, 播放速率, 下载)。
-                 改在视频右上以独立按钮形式 surface,符合「不藏在小菜单」原则。
-                 controlsList: nodownload (隐藏菜单里的下载) +
-                   noplaybackrate (隐藏速率) + noremoteplayback (隐藏 cast)
-                   → 三个都没了,Chrome 把 "..." 按钮整体藏起。 */}
+            <div ref={workVideoContainerRef} className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
+              {/* 2026-05-15 Leon — `controls={false}` 关掉 native control bar,
+                  自己画完整的 control bar(下方)。replaced 上一版的 native+surfaced
+                  buttons 叠加方案,根除 native kebab `...` 重复问题。 */}
               <video
                 ref={workVideoRef}
                 src={selectedWork.video}
-                controls
-                controlsList="nodownload noplaybackrate noremoteplayback"
+                controls={false}
                 autoPlay
-                className="w-full h-auto max-h-[70vh] object-contain"
+                onClick={togglePlayPause}
+                className="w-full h-auto max-h-[70vh] object-contain cursor-pointer"
                 onEnded={() => setIsVideoEnded(true)}
                 onPlay={() => setIsVideoEnded(false)}
               />
@@ -1385,74 +1452,130 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   : <><LockKey size={12} weight="bold" /> Private</>}
               </span>
 
-              {/* 视频自定义控件 — 2026-05-15 Leon: bottom-right (native progress
-                  bar 之上,~48px 给原生 controls bar 让空间)。
-                  Speed 改成 SparkMode-style popup picker (click → 弹出胶囊形选
-                  择器,自上而下高→低排列),不再 cycle。
-                  PiP / Download 保持 32px 圆形深玻璃,Speed pill h-9 略大与
-                  popup-trigger 视觉重量匹配 (与 SparkMode 控件 bar 同款 h-9)。 */}
-              <div className="absolute bottom-12 right-3 z-10 flex items-center gap-2">
-                <button
-                  onClick={toggleWorkPiP}
-                  aria-label="Picture in picture"
-                  title="Picture in picture"
-                  className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
-                >
-                  <PictureInPicture size={16} weight="bold" />
-                </button>
-
-                <div ref={speedWrapperRef} className="relative">
-                  <button
-                    onClick={() => setSpeedPopupOpen(v => !v)}
-                    aria-label={`Playback speed ${playbackRate}x`}
-                    aria-expanded={speedPopupOpen}
-                    title={`Playback speed ${playbackRate}x`}
-                    className="h-9 px-3 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white text-xs font-semibold tabular-nums hover:bg-black/80 transition-colors cursor-pointer"
+              {/* 自建完整 control bar (替代 native controls) — 2026-05-15 Leon。
+                  一行布局: [Play] [time] [scrubber...] [time] | [Mute][PiP][Speed][Download][Fullscreen]
+                  深色 gradient backdrop 从底向上淡出,hover 时整 bar 显现,
+                  暂停时常驻 (与 SparkMode 同 UX 哲学)。
+                  Speed popup 上一版同款,outside-click 关闭。 */}
+              <div
+                className="absolute bottom-0 left-0 right-0 z-10 px-4 pb-3 pt-10 flex flex-col gap-2"
+                style={{
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0) 100%)',
+                  opacity: isPlaying ? 0 : 1,
+                  transition: 'opacity 0.2s ease',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
+                onMouseLeave={(e) => { if (isPlaying) e.currentTarget.style.opacity = '0'; }}
+              >
+                {/* Scrubber row */}
+                <div className="flex items-center gap-3">
+                  <span className="text-[11px] font-medium text-white/85 tabular-nums w-10">{formatTime(currentTime)}</span>
+                  <div
+                    onClick={seekToFraction}
+                    className="flex-1 h-4 flex items-center cursor-pointer group/scrub"
+                    role="slider"
+                    aria-label="Seek"
+                    aria-valuemin={0}
+                    aria-valuemax={duration || 0}
+                    aria-valuenow={currentTime}
                   >
-                    {playbackRate}x
-                  </button>
-                  {speedPopupOpen && (
-                    <div
-                      className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
-                      style={{
-                        /* SparkMode 同款 popup: bottom 弹出, rounded 20, padding 8 */
-                        bottom: 'calc(100% + 8px)',
-                        borderRadius: 20,
-                        padding: '8px',
-                        minWidth: 72,
-                      }}
-                    >
-                      {/* 高 → 低排列 (用户视觉自上而下扫描),与 Spark 一致 */}
-                      {[...PLAYBACK_RATES].sort((a, b) => b - a).map((rate) => {
-                        const active = rate === playbackRate;
-                        return (
-                          <button
-                            key={rate}
-                            onClick={() => { setPlaybackRate(rate); setSpeedPopupOpen(false); }}
-                            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-white' : 'text-white/70'}`}
-                            style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
-                            onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
-                            onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
-                          >
-                            {rate}x
-                          </button>
-                        );
-                      })}
+                    <div className="relative w-full h-1 bg-white/25 rounded-full">
+                      <div
+                        className="absolute inset-y-0 left-0 bg-white rounded-full"
+                        style={{ width: duration ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%' }}
+                      />
+                      <div
+                        className="absolute top-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover/scrub:opacity-100 transition-opacity pointer-events-none"
+                        style={{
+                          left: duration ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
+                          transform: 'translate(-50%, -50%)',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+                        }}
+                      />
                     </div>
-                  )}
+                  </div>
+                  <span className="text-[11px] font-medium text-white/85 tabular-nums w-10 text-right">{formatTime(duration)}</span>
                 </div>
 
-                <a
-                  href={selectedWork.video}
-                  download
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Download video"
-                  title="Download video"
-                  className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
-                >
-                  <DownloadSimple size={16} weight="bold" />
-                </a>
+                {/* Button row */}
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={togglePlayPause}
+                    aria-label={isPlaying ? 'Pause' : 'Play'}
+                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
+                  >
+                    {isPlaying ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" className="ml-0.5" />}
+                  </button>
+                  <button
+                    onClick={toggleMute}
+                    aria-label={isMuted ? 'Unmute' : 'Mute'}
+                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
+                  >
+                    {isMuted ? <SpeakerSlash size={16} weight="bold" /> : <SpeakerHigh size={16} weight="bold" />}
+                  </button>
+
+                  <div className="flex-1" />
+
+                  <button
+                    onClick={toggleWorkPiP}
+                    aria-label="Picture in picture"
+                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
+                  >
+                    <PictureInPicture size={16} weight="bold" />
+                  </button>
+
+                  <div ref={speedWrapperRef} className="relative">
+                    <button
+                      onClick={() => setSpeedPopupOpen(v => !v)}
+                      aria-label={`Playback speed ${playbackRate}x`}
+                      aria-expanded={speedPopupOpen}
+                      className="h-9 px-3 rounded-full hover:bg-white/15 flex items-center justify-center text-white text-xs font-semibold tabular-nums cursor-pointer transition-colors"
+                    >
+                      {playbackRate}x
+                    </button>
+                    {speedPopupOpen && (
+                      <div
+                        className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
+                        style={{ bottom: 'calc(100% + 8px)', borderRadius: 20, padding: '8px', minWidth: 72 }}
+                      >
+                        {[...PLAYBACK_RATES].sort((a, b) => b - a).map((rate) => {
+                          const active = rate === playbackRate;
+                          return (
+                            <button
+                              key={rate}
+                              onClick={() => { setPlaybackRate(rate); setSpeedPopupOpen(false); }}
+                              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-white' : 'text-white/70'}`}
+                              style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                              onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                              onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                            >
+                              {rate}x
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <a
+                    href={selectedWork.video}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Download video"
+                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
+                  >
+                    <DownloadSimple size={16} weight="bold" />
+                  </a>
+
+                  <button
+                    onClick={toggleFullscreen}
+                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
+                  >
+                    {isFullscreen ? <CornersIn size={16} weight="bold" /> : <CornersOut size={16} weight="bold" />}
+                  </button>
+                </div>
               </div>
 
               {/* End-of-video overlay (Replay + What's next?) */}
