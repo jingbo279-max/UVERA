@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, ArrowCounterClockwise, DownloadSimple } from '@phosphor-icons/react';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
@@ -253,6 +253,35 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [selectedSeries, setSelectedSeries] = useState(null);
   const [isToggling, setIsToggling] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
+
+  // 2026-05-15 Leon — work-detail video custom controls (surfaced from Chrome
+  // native kebab via controlsList suppression):
+  //   - playbackRate cycle button (0.5 / 1 / 1.25 / 1.5 / 2)
+  //   - PiP toggle
+  //   - Download (user's own work — Library is private workspace)
+  const workVideoRef = useRef(null);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  useEffect(() => {
+    if (workVideoRef.current) {
+      try { workVideoRef.current.playbackRate = playbackRate; } catch { /* swallow */ }
+    }
+  }, [playbackRate, selectedWork?.id]);
+  // Reset rate when modal opens for a different work
+  useEffect(() => { if (selectedWork) setPlaybackRate(1); }, [selectedWork?.id]);
+
+  const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.5];
+  const cyclePlaybackRate = () => {
+    setPlaybackRate(prev => {
+      const i = PLAYBACK_RATES.indexOf(prev);
+      return PLAYBACK_RATES[(i + 1) % PLAYBACK_RATES.length];
+    });
+  };
+  const toggleWorkPiP = async () => {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else if (workVideoRef.current?.requestPictureInPicture) await workVideoRef.current.requestPictureInPicture();
+    } catch (e) { console.warn('PiP failed:', e?.message); }
+  };
 
   // Drafts State
   const [drafts, setDrafts] = useState([]);
@@ -1309,9 +1338,17 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
             {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ── */}
             <div className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group">
+              {/* 2026-05-15 Leon — controlsList 抑制 Chrome 默认 controls bar 右侧
+                 "..." overflow 菜单 (其中 3 项: PiP, 播放速率, 下载)。
+                 改在视频右上以独立按钮形式 surface,符合「不藏在小菜单」原则。
+                 controlsList: nodownload (隐藏菜单里的下载) +
+                   noplaybackrate (隐藏速率) + noremoteplayback (隐藏 cast)
+                   → 三个都没了,Chrome 把 "..." 按钮整体藏起。 */}
               <video
+                ref={workVideoRef}
                 src={selectedWork.video}
                 controls
+                controlsList="nodownload noplaybackrate noremoteplayback"
                 autoPlay
                 className="w-full h-auto max-h-[70vh] object-contain"
                 onEnded={() => setIsVideoEnded(true)}
@@ -1328,16 +1365,47 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <CaretLeft size={18} weight="bold" />
               </button>
 
-              {/* Public/Private badge — 2026-05-15 Leon: 左上→右上 (左上让给返回按钮)。 */}
-              <span
-                className={`absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
-                  selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
-                }`}
-              >
-                {selectedWork.published
-                  ? <><Globe size={12} weight="bold" /> Public</>
-                  : <><LockKey size={12} weight="bold" /> Private</>}
-              </span>
+              {/* 右上控件组: surfaced 3 BTN (PiP / Speed / Download) + Public/Private 角标。
+                  2026-05-15 Leon: Chrome 默认 controls "..." 里这 3 个动作改露成
+                  独立按钮,不藏菜单里。 */}
+              <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+                <button
+                  onClick={toggleWorkPiP}
+                  aria-label="Picture in picture"
+                  title="Picture in picture"
+                  className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                >
+                  <PictureInPicture size={14} weight="bold" />
+                </button>
+                <button
+                  onClick={cyclePlaybackRate}
+                  aria-label={`Playback speed ${playbackRate}x`}
+                  title={`Playback speed ${playbackRate}x`}
+                  className="h-8 px-2.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white text-[11px] font-semibold tabular-nums hover:bg-black/80 transition-colors cursor-pointer"
+                >
+                  {playbackRate}x
+                </button>
+                <a
+                  href={selectedWork.video}
+                  download
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Download video"
+                  title="Download video"
+                  className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                >
+                  <DownloadSimple size={14} weight="bold" />
+                </a>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
+                    selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
+                  }`}
+                >
+                  {selectedWork.published
+                    ? <><Globe size={12} weight="bold" /> Public</>
+                    : <><LockKey size={12} weight="bold" /> Private</>}
+                </span>
+              </div>
 
               {/* End-of-video overlay (Replay + What's next?) */}
               {isVideoEnded && (
@@ -1347,13 +1415,21 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   <button
                     onClick={() => {
                       setIsVideoEnded(false);
-                      const v = document.querySelector('video');
-                      if(v) { v.currentTime=0; v.play(); }
+                      if (workVideoRef.current) { workVideoRef.current.currentTime = 0; workVideoRef.current.play(); }
                     }}
                     aria-label="Replay"
-                    className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
+                    className="w-16 h-16 rounded-full flex items-center justify-center cursor-pointer transition-colors relative z-10"
+                    style={{
+                      background: 'rgba(0,0,0,0.52)',
+                      backdropFilter: 'blur(8px)',
+                      WebkitBackdropFilter: 'blur(8px)',
+                      border: 'none',
+                    }}
                   >
-                    <svg width="28" height="28" viewBox="0 0 256 256" fill="white" xmlns="http://www.w3.org/2000/svg"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16h24.42l-21.78-21.77a72,72,0,1,0-1.12,102.94,8,8,0,1,1,11.32,11.32A88,88,0,1,1,220,77.65L240,97.66V56a8,8,0,0,1,16,0Z"></path></svg>
+                    {/* 2026-05-15 Leon — 与 SparkMode 的 end-of-video Replay 统一:
+                        ArrowCounterClockwise 28px bold (替代之前的内联 SVG 反向 redo 箭头),
+                        同款 64×64 / rgba(0,0,0,0.52) / blur(8px) 玻璃片样式。 */}
+                    <ArrowCounterClockwise size={28} weight="bold" className="text-white" />
                   </button>
                   <button
                     onClick={handleAndThen}
