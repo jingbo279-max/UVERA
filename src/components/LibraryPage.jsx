@@ -360,6 +360,32 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       else if (workVideoRef.current?.requestPictureInPicture) await workVideoRef.current.requestPictureInPicture();
     } catch (e) { console.warn('PiP failed:', e?.message); }
   };
+  /* 2026-05-16 Leon — 强制下载,不靠 `<a download>` (cross-origin 时浏览器
+     忽略它,加 target="_blank" 反而打开新 tab 播放,Leon 报「逻辑不对」)。
+     fetch → blob → a.click() 把视频拉成本地 blob 触发原生下载,R2 CORS 已经
+     allow uvera.ai + localhost:5176,fetch 不会被拦。文件名用 work title 净化
+     后 + 原后缀。失败 fallback 到新 tab,至少用户能右键 Save。 */
+  const handleDownloadWorkVideo = async () => {
+    if (!selectedWork?.video) return;
+    try {
+      const res = await fetch(selectedWork.video);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const ext = (selectedWork.video.split('.').pop() || 'mp4').split('?')[0].toLowerCase();
+      const safeName = (selectedWork.title || 'video').replace(/[^\w\-一-龥\s]/g, '_').trim().slice(0, 80) || 'video';
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${safeName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+    } catch (e) {
+      console.warn('Download failed, falling back to new-tab:', e?.message);
+      window.open(selectedWork.video, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   // Drafts State
   const [drafts, setDrafts] = useState([]);
@@ -1582,16 +1608,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     )}
                   </div>
 
-                  <a
-                    href={selectedWork.video}
-                    download
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    onClick={handleDownloadWorkVideo}
                     aria-label="Download video"
+                    title="Download video"
                     className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
                   >
                     <DownloadSimple size={16} weight="bold" />
-                  </a>
+                  </button>
 
                   <button
                     onClick={toggleWorkPiP}
