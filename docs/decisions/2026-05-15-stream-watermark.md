@@ -113,7 +113,10 @@ Free / Lite 视频典型 5s 短片 = 0.083 min。
 ### Phase 3 — 测试
 
 1. Free tier 触发一次短视频 gen
-2. 确认输出视频有 "uvera.ai" 水印（CF Stream burn-in 后位置在右下，10% scale，65% opacity）
+2. 确认输出视频**右上角**有 "uvera.ai" 水印（CF Stream burn-in），**右下角**是 BytePlus "AI 生成"。
+   - 位置：`upperRight`（避开 BytePlus 默认右下水印，避免两个水印重叠）
+   - 尺寸：10% video width / 65% opacity / 2% padding from edge
+   - 想换位置改 `--position=upperLeft` 之类重跑 CLI 即可（覆盖 system_settings 里的 UID）
 3. 确认前端 video player 正常播放 Stream URL（已有 `<Stream>` 多态支持）
 
 ### Phase 4 — 监控

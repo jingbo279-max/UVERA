@@ -68,11 +68,13 @@ if (!CF_API_TOKEN) {
 }
 
 // ─── Parse args ────────────────────────────────────────────────────────
+// §2026-05-15 fei: 默认放右上角避开 BytePlus 默认 "AI 生成" 水印
+// (BytePlus 通常烧在右下),双水印不重叠。
 const args = {
   image: null,
   url: 'https://placehold.co/400x100/000000/FFFFFF/png?text=uvera.ai',
   name: 'uvera-ai-branded-watermark',
-  position: 'lowerRight',  // upperLeft | upperRight | lowerLeft | lowerRight | center
+  position: 'upperRight',  // upperLeft | upperRight | lowerLeft | lowerRight | center
   scale: 0.10,             // 10% of video width
   opacity: 0.65,
   padding: 0.02,           // 2% padding from edge
