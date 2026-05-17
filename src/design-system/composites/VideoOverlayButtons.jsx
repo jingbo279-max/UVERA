@@ -20,10 +20,11 @@ import { ArrowCounterClockwise } from '@phosphor-icons/react';
  */
 
 /* ── VideoReplayButton ────────────────────────────────────────────────
- * 64×64 glass-circle with counter-clockwise arrow.
- * Spec: rgba(0,0,0,0.52) + blur(8px), no border, ArrowCounterClockwise
- *       size 28 weight bold white.
- * Mounted as the primary "play again from start" hero CTA when video ends.
+ * 80×80 glass-liquid-hero halo with counter-clockwise arrow.
+ * Spec (2026-05-17 canonical = Spark desktop end-overlay):
+ *   .glass-liquid-hero class (visionOS-style frosted halo),
+ *   80×80 round, ArrowCounterClockwise size 32 weight bold white.
+ * The "play again from start" hero CTA used by every video end-overlay.
  */
 export function VideoReplayButton({ onClick, ariaLabel = 'Replay', className = '', style }) {
   return (
@@ -31,25 +32,21 @@ export function VideoReplayButton({ onClick, ariaLabel = 'Replay', className = '
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`flex items-center justify-center cursor-pointer transition-colors ${className}`}
-      style={{
-        width: 64, height: 64, borderRadius: '50%',
-        background: 'rgba(0,0,0,0.52)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-        border: 'none', padding: 0,
-        ...style,
-      }}
+      className={`glass-liquid-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer ${className}`}
+      style={style}
     >
-      <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
+      <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
     </button>
   );
 }
 
 /* ── VideoEndCTAButton ────────────────────────────────────────────────
- * h-38 glass-pill, icon + label. Used as the secondary CTA next to Replay.
- * Spec: rgba(255,255,255,0.14) + blur(12px), border rgba(255,255,255,0.28),
- *       font 14 600, gap-8, padding 0/18.
+ * h-8 glass-pill, icon + label. Secondary CTA next to Replay.
+ * Spec (2026-05-17 canonical = Spark desktop "subtle" CTA spec from
+ * 2026-05-06 reorganization):
+ *   h-8, padding 0/16, font 13/500, gap 6, icon 14, rounded full,
+ *   bg rgba(255,255,255,0.10) + blur(10), border rgba(255,255,255,0.20).
+ *   Tier supporting / less visually loud than Replay.
  * Caller provides icon (Phosphor component) + label children.
  *   - Spark immerse: icon={TreeStructure}, label="Branch"
  *   - Library work-detail: icon={MagicWand}, label="Continue this story"
@@ -60,19 +57,16 @@ export function VideoEndCTAButton({ onClick, icon: Icon, children, ariaLabel, cl
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`cursor-pointer ${className}`}
+      className={`px-4 h-8 rounded-full text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 ${className}`}
       style={{
-        height: 38, padding: '0 18px', borderRadius: 19,
-        background: 'rgba(255,255,255,0.14)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-        color: 'white', fontSize: 14, fontWeight: 600,
-        border: '1px solid rgba(255,255,255,0.28)',
-        display: 'inline-flex', alignItems: 'center', gap: 8,
+        background: 'rgba(255,255,255,0.10)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255,255,255,0.20)',
         ...style,
       }}
     >
-      {Icon && <Icon size={16} weight="bold" />}
+      {Icon && <Icon size={14} weight="bold" />}
       {children}
     </button>
   );

@@ -1793,41 +1793,27 @@ export default function SparkMode({
              * (b) Branch CTA + proof text 成组（紧凑 gap-2 = 8px）
              * (c) Branch CTA spec 收紧（更"次级"）— h 40→32, font 14→13, icon
              *     16→14, padding 5→4, bg @14→@10, border @28→@20, blur 12→10
-             * TODO 2026-05-17 Leon — 此 desktop 变体仍保留 inline styles 与
-             *     glass-liquid-hero,等加 `variant="subtle"` prop 给
-             *     `<VideoReplayButton>` / `<VideoEndCTAButton>` 后迁移。
-             *     当前 mobile 变体 (line ~1247) 已迁移到 shared composites,
-             *     与 LibraryPage work-detail 同源。 */
+             * 2026-05-17 Leon — Replay/Branch 迁移到 shared `<VideoReplayButton>`
+             *     `<VideoEndCTAButton>` composites (同 mobile 变体 + LibraryPage)。
+             *     这段 spec 即 composites canonical。 */
             <div
               className="absolute inset-0 flex flex-col items-center justify-center gap-7 z-10"
               style={{ pointerEvents: 'none' }}
             >
-              {/* Group 1: Replay hero (alone) */}
-              <button
-                onClick={togglePlay}
-                aria-label="Replay"
-                className="glass-liquid-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer"
-                style={{ pointerEvents: 'auto' }}
-              >
-                <ArrowCounterClockwise size={32} weight="bold" className="text-white" />
-              </button>
+              {/* 2026-05-17 Leon — Replay + Branch 改用 shared composites
+                  (同 mobile 变体 + LibraryPage 同源)。该变体的 inline 样式正是
+                  composites 当前 canonical spec 的来源,迁移后零像素差异。 */}
+              <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
 
               {/* Group 2: Branch CTA + proof text (bound, secondary) */}
               <div className="flex flex-col items-center gap-2">
-                <button
+                <VideoEndCTAButton
                   onClick={handleViewBranchTree}
-                  className="px-4 h-8 rounded-full text-white text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5"
-                  style={{
-                    background: 'rgba(255,255,255,0.10)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    border: '1px solid rgba(255,255,255,0.20)',
-                    pointerEvents: 'auto',
-                  }}
+                  icon={TreeStructure}
+                  style={{ pointerEvents: 'auto' }}
                 >
-                  <TreeStructure size={14} weight="bold" />
                   Branch
-                </button>
+                </VideoEndCTAButton>
                 {/* 2026-05-06 Leon — proof text 加 subtle chip bg + visionOS
                  * Tertiary 文字（@25）— 比 loading text (@55) 再低一档，
                  * 反映其纯 metadata 角色（非状态信息）。 */}
