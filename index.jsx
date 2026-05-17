@@ -1415,27 +1415,38 @@ function IndexPage() {
              * touchAction:'none' 防止 iOS Safari 的滚动穿透到下层 Discover。 */}
             {isImmerseOpen && (
               <Suspense fallback={null}>
+                {/* 2026-05-17 Leon — Spark immerse 锁 dark-only (Option 1)。
+                 * 选择理由 vs 适配 light:沉浸式视频体验业界惯例全暗
+                 * (YouTube theater / TikTok / Reels / Netflix 等),light bg
+                 * 让视频边缘对比丢失;且双套维护成本(BG / 控件 / Halo /
+                 * 右面板) ≫ 锁暗的收益。
+                 * 落地:外层挂 .dark class,nested 子元素 inherit dark token
+                 * (因 `.dark [data-channel="create"]` selector 命中内层),
+                 * 与用户系统主题无关。退出 immerse 自动恢复用户主题
+                 * (影院模式 — 进暗、出灯亮)。 */}
                 <div
-                  data-channel="create"
+                  className="dark"
                   style={{
                     position: 'fixed',
                     top: 0, right: 0, bottom: 0, left: 0,
                     zIndex: 100,
-                    /* 2026-05-17 Leon — 与 Create dark 完全一套 BG,单一维护源。
-                     * 上一版改 transparent 导致 Discover 网格穿透 — 因为 Discover
-                     * 内容在 z-10 main 里,夹在 Spark (z-100) 和页面级 Create BG
-                     * (z-0 fixed) 中间。
-                     * 现方案:Spark wrapper 自带 data-channel="create" + 同款 BG
-                     * 三件套渲染在 wrapper 内部 (Canvas spotlight + bg-dither +
-                     * fog noise),实心 var(--create-bg) 底色挡住 Discover。
-                     * "单一维护"靠组件抽象 —— 同款 Canvas / 同款 CSS class /
-                     * 同款 fog SVG,改一处两处同步。 */
-                    background: 'var(--create-bg)',
-                    /* 不在外层加 touchAction:none — SparkMode 内部容器已自带。 */
                   }}
                 >
-                  {/* Create dark BG 三件套,与 index.jsx 顶部页面级渲染同一套 */}
-                  {dark && <CreateSpotlightCanvas />}
+                  <div
+                    data-channel="create"
+                    style={{
+                      position: 'absolute', inset: 0,
+                      /* Create dark BG = #16181c (token resolves to dark
+                       * value because ancestor .dark wrapper triggers
+                       * `.dark [data-channel="create"]` selector override). */
+                      background: 'var(--create-bg)',
+                      /* 不加 touchAction:none — SparkMode 内部容器已自带。 */
+                    }}
+                  >
+                  {/* Create dark BG 三件套,与 index.jsx 顶部页面级渲染同一套。
+                   * CreateSpotlightCanvas 永远渲染 — 不再 dark gate,因外层
+                   * .dark 已锁定语义,immerse 内 token 永远 resolve 到 dark 值。 */}
+                  <CreateSpotlightCanvas />
                   <div className="bg-dither" />
                   <div
                     style={{
@@ -1527,6 +1538,7 @@ function IndexPage() {
                       <CaretLeft size={22} weight="bold" style={{ color: 'white' }} />
                     </button>
                   )}
+                  </div>
                 </div>
               </Suspense>
             )}
