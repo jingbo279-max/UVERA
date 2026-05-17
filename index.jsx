@@ -947,6 +947,10 @@ function IndexPage() {
     return () => scrollContainer.removeEventListener('scroll', onScroll);
   }, [scrollContainer, activeSection, discoverView]);
 
+  /* 2026-05-17 Leon — Spark immerse 的 Create BG 改放 wrapper 内部 (line ~1438),
+     单一组件树渲染,不再借用页面级。useCreateBg 回到只 gate /create 频道。 */
+  const useCreateBg = BG_CHANNEL[activeSection] === 'create';
+
   return (
     <div
       className="flex h-dvh overflow-hidden"
@@ -962,7 +966,7 @@ function IndexPage() {
               2. Top-light cone — SVG mask trapezoid + feGaussianBlur (NOT clip-path)
               3. Fog noise      — turbulence tile masked to fog band
             其它频道不渲染 (gated by channel === 'create'),性能 + 简洁 */}
-        {BG_CHANNEL[activeSection] === 'create' && (
+        {useCreateBg && (
           <>
             {/* Dark mode: Canvas-rendered spotlight with Floyd-Steinberg
                 dithering 取代 .bg-mesh 的 CSS spotlight。CSS gradient 在
@@ -1412,23 +1416,38 @@ function IndexPage() {
             {isImmerseOpen && (
               <Suspense fallback={null}>
                 <div
+                  data-channel="create"
                   style={{
                     position: 'fixed',
                     top: 0, right: 0, bottom: 0, left: 0,
                     zIndex: 100,
-                    /* A2 (2026-04-29) — Desktop 应用 visionOS 风顶部居中 ambient
-                     * radial halo，提升 floating 视频/右栏的 spatial 层次感；
-                     * Mobile 保持单色（视频几乎填满 viewport，背景不可见，
-                     * 渐变收益为零且可能影响低端机渲染）。 */
-                    background: isSmallScreen
-                      ? '#0B0E15'
-                      : 'radial-gradient(ellipse 120% 100% at 50% 0%, #131726 0%, #0B0E15 70%)',
-                    /* 不在外层加 touchAction:none — SparkMode 内部容器已自带，
-                     * 外层重复会让 iOS Safari 认为整层 gesture-blocked，干扰
-                     * <video autoPlay> 的 user-gesture 信用判定，导致视频不播。
-                     * 防滚动穿透靠 body overflow:hidden（见 isImmerseOpen useEffect）。 */
+                    /* 2026-05-17 Leon — 与 Create dark 完全一套 BG,单一维护源。
+                     * 上一版改 transparent 导致 Discover 网格穿透 — 因为 Discover
+                     * 内容在 z-10 main 里,夹在 Spark (z-100) 和页面级 Create BG
+                     * (z-0 fixed) 中间。
+                     * 现方案:Spark wrapper 自带 data-channel="create" + 同款 BG
+                     * 三件套渲染在 wrapper 内部 (Canvas spotlight + bg-dither +
+                     * fog noise),实心 var(--create-bg) 底色挡住 Discover。
+                     * "单一维护"靠组件抽象 —— 同款 Canvas / 同款 CSS class /
+                     * 同款 fog SVG,改一处两处同步。 */
+                    background: 'var(--create-bg)',
+                    /* 不在外层加 touchAction:none — SparkMode 内部容器已自带。 */
                   }}
                 >
+                  {/* Create dark BG 三件套,与 index.jsx 顶部页面级渲染同一套 */}
+                  {dark && <CreateSpotlightCanvas />}
+                  <div className="bg-dither" />
+                  <div
+                    style={{
+                      position: 'absolute', inset: 0, pointerEvents: 'none',
+                      opacity: 0.15,
+                      mixBlendMode: 'overlay',
+                      backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`,
+                      backgroundSize: `${220 * 2.55}px ${220 * 2.55}px`,
+                      WebkitMaskImage: 'linear-gradient(to bottom, transparent 59%, black 100%)',
+                      maskImage: 'linear-gradient(to bottom, transparent 59%, black 100%)',
+                    }}
+                  />
                   <SparkMode
                     allItems={shuffledMediaItems}
                     initialItemId={sparkItemId}

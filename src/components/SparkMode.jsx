@@ -1094,7 +1094,10 @@ export default function SparkMode({
             return (
               <div
                 key={feedIdx}
-                style={{ position: 'relative', height: SH, background: '#0B0E15', overflow: 'hidden' }}
+                /* 2026-05-17 Leon — letterbox transparent,露 Spark wrapper 自带的
+                   Create dark BG (Canvas spotlight + dither + fog,见 index.jsx
+                   line ~1438)。视频之外的 letterbox 空白自然继承同款 ambient。 */
+                style={{ position: 'relative', height: SH, background: 'transparent', overflow: 'hidden' }}
               >
                 {/* 图片条目（无 video，仅 cover）静态显示 — 多图横滑 carousel 为后续任务。
                  * 与 video 分支互斥：有 video 走下面的 CF/native branch；纯图片走此处。 */}
