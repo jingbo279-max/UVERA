@@ -1679,10 +1679,18 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
              * 第二轮 (同日): glass-frosted-edge (40% black 18px blur) 还是偏厚重,
              * 换 liquid-glass-clear (8% white 80px blur) — 真半透磨砂效果,
              * 露背后 Library 网格的浅色感,与轻量化遮罩呼应。 */}
-            <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-4">
+            {/* 2026-05-17 Leon — 嵌套 rounded 层次替代 hairline divider。
+             * 外层 liquid-glass-clear rounded-2xl 不变,只把内 padding 收
+             * 为 p-2 给内嵌 sub-card 让位;Title/ID 与 Actions 各成 inner
+             * rounded-xl sub-card,用浅 wash 表达"内嵌一层"的深度感。
+             * Light:  bg-black/[0.04] (黑 wash,在浅玻璃上略沉)
+             * Dark:   bg-white/[0.05] (白 wash,在深玻璃上略亮)
+             * 视觉来源:Leon 5/17 参考图 (Create prompt 区的 nested chips +
+             * textarea 双 sub-card 布局)。 */}
+            <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-2">
 
               {/* Header: title + id (2026-05-15 Leon: X close 已移到视频左上 CaretLeft) */}
-              <div className="mb-4">
+              <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3 mb-2">
                 <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
                 <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
               </div>
@@ -1692,8 +1700,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                    - 按钮宽度跟随文字(`w-auto` / 不再 `1fr`),不被均分撑宽
                    - Continue Story 是 primary action,排最右(最远离 backdrop dismiss,
                      最贴近习惯的拇指扫到的位置)
-                   - flex-wrap 让 mobile 自适应换行 */}
-              <div className="flex items-center flex-wrap gap-3 pt-4 border-t border-background-secondary">
+                   - flex-wrap 让 mobile 自适应换行
+                   2026-05-17 Leon — 去 `pt-4 border-t border-background-secondary`,
+                   换 inner rounded sub-card (与 Header 同款)。 */}
+              <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3 flex items-center flex-wrap gap-3">
 
                 {/* Left: Visibility toggle (label + switch) */}
                 <div className="flex items-center gap-2 mr-auto">
