@@ -4,7 +4,7 @@ import {
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
-  PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft,
+  PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft, DownloadSimple,
 } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { formatCompactNumber } from '../utils/formatNumber';
@@ -673,6 +673,33 @@ export default function SparkMode({
       if (err && err.name !== 'AbortError') console.warn('Share failed:', err);
     }
   }, [item]);
+
+  /* 2026-05-17 Leon — Download video,fetch+blob 触发原生下载。
+     与 LibraryPage `handleDownloadWorkVideo` 同款实现:cross-origin 时
+     `<a download>` 不可靠,改 fetch → blob → synthetic anchor click。
+     R2 CORS 已允许 uvera.ai/localhost fetch。 */
+  const handleDownloadSparkVideo = useCallback(async () => {
+    const url = item?.video;
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const ext = (url.split('.').pop() || 'mp4').split('?')[0].toLowerCase();
+      const safeName = (item.title || 'video').replace(/[^\w\-一-龥\s]/g, '_').trim().slice(0, 80) || 'video';
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${safeName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+    } catch (e) {
+      console.warn('Download failed, falling back:', e?.message);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }, [item?.video, item?.title]);
 
   /* ── Navigation helpers ───────────────────────────────────────────────── */
   /* togglePlay：若当前 item 已 ended → 走"重播"路径（清 ended、reset currentTime、play）；
@@ -1940,8 +1967,14 @@ export default function SparkMode({
               </span>
             </div>
 
-            {/* Row 2: control buttons */}
+            {/* Row 2: control buttons —
+                2026-05-17 Leon 重排,与 LibraryPage work-detail 对齐布局:
+                  左:  Play · Mute
+                  右:  Recast (条件) · AutoPlay · Speed · Download · PiP · Fullscreen
+                Recast 不在 Leon 的列表里,但属于"创作动作"(indigo accent),
+                保留在右侧最前位以视觉区分(其他都是播放控制)。 */}
             <div className="flex items-center gap-2">
+              {/* ── Left: Play, Mute ─────────────────────────────────────── */}
               {/* Play/Pause — 2026-04-30 Leon：视频中心已有 80x80 主 Play overlay
                * 承担 primary 交互，control bar 里这个去掉永久 white/15 底色，
                * 与同 row 的 Mute / PiP / Fullscreen 统一为 hover-only 底色。 */}
@@ -1955,9 +1988,54 @@ export default function SparkMode({
                   : <Play  size={18} weight="fill" className="text-white ml-0.5" />}
               </button>
 
-              {/* Quality 控件已取消暴露（2026-05-03 Leon）— audit 显示 prod
-               * 视频全是 single-MP4，无 multi-quality 底层支持。CF Stream
-               * 迁移完成后从 git 历史 cherry-pick commit 08d6929 加回。 */}
+              {/* Mute */}
+              <button
+                onClick={() => setIsMuted?.(!isMuted)}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
+              >
+                {isMuted
+                  ? <SpeakerSlash size={18} weight="regular" className="text-white" />
+                  : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
+              </button>
+
+              {/* ── Spacer + inline loading indicator ─────────────────────── */}
+              {/* 2026-05-06 Leon — 加载状态 inline 在 spacer 居中显示，
+               * 替代原右下浮动 indicator (mobile 仍用 floating)。 */}
+              <div className="flex-1 flex items-center justify-center min-w-0">
+                {isLoadingBranch && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium truncate text-vision-secondary">
+                    <CircleNotch size={12} className="animate-spin flex-shrink-0" />
+                    下段视频加载中...
+                  </span>
+                )}
+              </div>
+
+              {/* ── Right: Recast (conditional) · AutoPlay · Speed · Download · PiP · Fullscreen ── */}
+
+              {/* Recast — 2026-05-06 Leon: 唯一 accent 着色按钮（indigo），signal 主创作动作。
+               * 2026-05-13: 修甲方反馈 — gate on item.allowRecast,未授权时隐藏。 */}
+              {item?.allowRecast && (
+                <button
+                  onClick={handleRecast}
+                  className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                  aria-label="Recast"
+                >
+                  <UserSwitch size={14} weight="bold" />
+                  Recast
+                </button>
+              )}
+
+              {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded)
+               * 2026-05-06: on → vision-primary, off → vision-tertiary */}
+              <button
+                onClick={() => setAutoPlayEnabled(v => !v)}
+                className={`px-3 h-9 rounded-full hover:bg-white/15 text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 ${autoPlayEnabled ? 'text-vision-primary' : 'text-vision-tertiary'}`}
+                title={`AutoPlay ${autoPlayEnabled ? 'on' : 'off'} (Phase 2 wires actual behavior)`}
+              >
+                <Shuffle size={14} weight="bold" />
+                AutoPlay
+              </button>
 
               {/* Speed — 点击向上弹出胶囊形状选择器 */}
               <div ref={speedWrapperRef} className="relative">
@@ -2015,54 +2093,15 @@ export default function SparkMode({
                 )}
               </div>
 
-              {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded)
-               * 2026-05-06: on → vision-primary, off → vision-tertiary */}
+              {/* Download — 2026-05-17 Leon: 新加,与 LibraryPage work-detail 同位
+                  右簇,handler 同款 fetch+blob 流程,触发原生下载对话框。 */}
               <button
-                onClick={() => setAutoPlayEnabled(v => !v)}
-                className={`px-3 h-9 rounded-full hover:bg-white/15 text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 ${autoPlayEnabled ? 'text-vision-primary' : 'text-vision-tertiary'}`}
-                title={`AutoPlay ${autoPlayEnabled ? 'on' : 'off'} (Phase 2 wires actual behavior)`}
+                onClick={handleDownloadSparkVideo}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors text-white"
+                aria-label="Download video"
+                title="Download video"
               >
-                <Shuffle size={14} weight="bold" />
-                AutoPlay
-              </button>
-
-              {/* 2026-05-06 Leon — 加载状态 inline 在 spacer 居中显示，
-               * 替代原右下浮动 indicator (mobile 仍用 floating)。
-               * 文字层级用 visionOS Text Secondary（text-vision-secondary @55）—
-               * 比 iOS Labels Secondary 略低，适配 dark glass vibrancy。*/}
-              <div className="flex-1 flex items-center justify-center min-w-0">
-                {isLoadingBranch && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium truncate text-vision-secondary">
-                    <CircleNotch size={12} className="animate-spin flex-shrink-0" />
-                    下段视频加载中...
-                  </span>
-                )}
-              </div>
-
-              {/* Recast — 2026-05-06 Leon: 从 right pane 迁到这里。Mute 左侧。
-               * 唯一 accent 着色按钮（indigo），signal 主创作动作。
-               * 2026-05-13: 修甲方反馈 — gate on item.allowRecast,未授权时
-               * 隐藏 (与 LightboxPlayer 同行为)。 */}
-              {item?.allowRecast && (
-                <button
-                  onClick={handleRecast}
-                  className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
-                  aria-label="Recast"
-                >
-                  <UserSwitch size={14} weight="bold" />
-                  Recast
-                </button>
-              )}
-
-              {/* Mute */}
-              <button
-                onClick={() => setIsMuted?.(!isMuted)}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
-              >
-                {isMuted
-                  ? <SpeakerSlash size={18} weight="regular" className="text-white" />
-                  : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
+                <DownloadSimple size={18} weight="bold" />
               </button>
 
               {/* PiP (P2-2: Picture-in-Picture API) */}
