@@ -12,6 +12,7 @@ import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
+import { VideoReplayButton, VideoEndCTAButton } from '../design-system/composites/VideoOverlayButtons';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
@@ -1263,34 +1264,17 @@ export default function SparkMode({
                 pointerEvents: 'none',
               }}
             >
-              <button
-                onClick={togglePlay}
-                aria-label="Replay"
-                style={{
-                  width: 64, height: 64, borderRadius: '50%',
-                  background: 'rgba(0,0,0,0.52)', backdropFilter: 'blur(8px)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  border: 'none', padding: 0, cursor: 'pointer',
-                  pointerEvents: 'auto',
-                }}
-              >
-                <ArrowCounterClockwise size={28} weight="bold" style={{ color: 'white' }} />
-              </button>
-              <button
+              {/* 2026-05-17 Leon — Replay + Branch CTA 改用 shared composites
+                  (`<VideoReplayButton>` / `<VideoEndCTAButton>`),与 Library 同源,
+                  改一处两处同步。 */}
+              <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
+              <VideoEndCTAButton
                 onClick={handleViewBranchTree}
-                style={{
-                  height: 38, padding: '0 18px', borderRadius: 19,
-                  background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(12px)',
-                  color: 'white', fontSize: 14, fontWeight: 600,
-                  border: '1px solid rgba(255,255,255,0.28)',
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  cursor: 'pointer',
-                  pointerEvents: 'auto',
-                }}
+                icon={TreeStructure}
+                style={{ pointerEvents: 'auto' }}
               >
-                <TreeStructure size={16} weight="bold" />
                 Branch
-              </button>
+              </VideoEndCTAButton>
               <span
                 style={{
                   color: 'rgba(255,255,255,0.72)',
@@ -1808,7 +1792,12 @@ export default function SparkMode({
              * (a) Replay (T0 hero) 单独 group，与下方拉开间距 (gap-7 = 28px)
              * (b) Branch CTA + proof text 成组（紧凑 gap-2 = 8px）
              * (c) Branch CTA spec 收紧（更"次级"）— h 40→32, font 14→13, icon
-             *     16→14, padding 5→4, bg @14→@10, border @28→@20, blur 12→10 */
+             *     16→14, padding 5→4, bg @14→@10, border @28→@20, blur 12→10
+             * TODO 2026-05-17 Leon — 此 desktop 变体仍保留 inline styles 与
+             *     glass-liquid-hero,等加 `variant="subtle"` prop 给
+             *     `<VideoReplayButton>` / `<VideoEndCTAButton>` 后迁移。
+             *     当前 mobile 变体 (line ~1247) 已迁移到 shared composites,
+             *     与 LibraryPage work-detail 同源。 */
             <div
               className="absolute inset-0 flex flex-col items-center justify-center gap-7 z-10"
               style={{ pointerEvents: 'none' }}

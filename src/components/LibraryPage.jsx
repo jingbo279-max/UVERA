@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, ArrowCounterClockwise, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn } from '@phosphor-icons/react';
+import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
+import { VideoReplayButton, VideoEndCTAButton } from '../design-system/composites/VideoOverlayButtons';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
@@ -1470,22 +1472,21 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 onPlay={() => setIsVideoEnded(false)}
               />
 
-              {/* Back button + PRIVATE badge — 2026-05-15 Leon 第二轮:
-                  与 control bar 一起绑 isHoveringVideo,播放时整套 chrome 一起
-                  淡出/淡入,player 视觉沉浸感更整体。chromeVisible 标志位。 */}
-              {(() => null)()}
-              <button
+              {/* Back button — 2026-05-17 Leon: 改 <OverlayCtrlBtn> (Spark immerse 的
+                  back 同款 composite,glass-frosted-edge T-1a tier)。绑 isHoveringVideo
+                  与 chrome 联动淡入淡出。 */}
+              <OverlayCtrlBtn
                 onClick={() => setSelectedWork(null)}
-                aria-label="Back"
-                className="absolute top-4 left-4 z-10 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white hover:bg-black/80 transition-colors cursor-pointer"
+                ariaLabel="Back"
+                className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full"
                 style={{
                   opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
                   pointerEvents: (!isPlaying || isHoveringVideo || isVideoEnded) ? 'auto' : 'none',
-                  transition: 'opacity 0.2s ease',
+                  transition: 'opacity 0.2s ease, transform 0.2s ease',
                 }}
               >
-                <CaretLeft size={18} weight="bold" />
-              </button>
+                <CaretLeft size={20} weight="bold" className="text-white" />
+              </OverlayCtrlBtn>
 
               <span
                 className={`absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
@@ -1652,36 +1653,23 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               {isVideoEnded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-none">
 
-                  <button
+                  {/* 2026-05-17 Leon — Replay + Continue this story 改用 shared
+                      composites (`<VideoReplayButton>` / `<VideoEndCTAButton>`),与
+                      Spark immerse end-of-play 同源,修改任一处自动同步。 */}
+                  <VideoReplayButton
                     onClick={() => {
                       setIsVideoEnded(false);
                       if (workVideoRef.current) { workVideoRef.current.currentTime = 0; workVideoRef.current.play(); }
                     }}
-                    aria-label="Replay"
-                    className="w-16 h-16 rounded-full flex items-center justify-center cursor-pointer transition-colors relative z-10 pointer-events-auto"
-                    style={{
-                      background: 'rgba(0,0,0,0.52)',
-                      backdropFilter: 'blur(8px)',
-                      WebkitBackdropFilter: 'blur(8px)',
-                      border: 'none',
-                    }}
-                  >
-                    {/* 2026-05-15 Leon — 与 SparkMode 的 end-of-video Replay 统一:
-                        ArrowCounterClockwise 28px bold (替代之前的内联 SVG 反向 redo 箭头),
-                        同款 64×64 / rgba(0,0,0,0.52) / blur(8px) 玻璃片样式。 */}
-                    <ArrowCounterClockwise size={28} weight="bold" className="text-white" />
-                  </button>
-                  <button
+                    className="relative z-10 pointer-events-auto"
+                  />
+                  <VideoEndCTAButton
                     onClick={handleAndThen}
-                    className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10 pointer-events-auto"
-                    style={{
-                      background: 'rgba(255,255,255,0.2)',
-                      backdropFilter: 'blur(12px)',
-                      border: '1px solid rgba(255,255,255,0.3)',
-                    }}
+                    icon={MagicWand}
+                    className="relative z-10 pointer-events-auto"
                   >
                     Continue this story
-                  </button>
+                  </VideoEndCTAButton>
                 </div>
               )}
             </div>
