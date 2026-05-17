@@ -1701,9 +1701,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                    - Continue Story 是 primary action,排最右(最远离 backdrop dismiss,
                      最贴近习惯的拇指扫到的位置)
                    - flex-wrap 让 mobile 自适应换行
-                   2026-05-17 Leon — 去 `pt-4 border-t border-background-secondary`,
-                   换 inner rounded sub-card (与 Header 同款)。 */}
-              <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3 flex items-center flex-wrap gap-3">
+                   2026-05-17 Leon — 去 `pt-4 border-t border-background-secondary`。
+                   2026-05-17 Leon (2nd pass) — 不加 inner rounded sub-card,
+                   actions 裸放在外层 glass 上,只有上方 Title/ID 一个嵌套层次,
+                   与参考图 (Create prompt) actions 行裸放对齐。padding `px-4 py-3`
+                   保持 buttons 横向起始位与上方 Title/ID 内容对齐。 */}
+              <div className="px-4 py-3 flex items-center flex-wrap gap-3">
 
                 {/* Left: Visibility toggle (label + switch) */}
                 <div className="flex items-center gap-2 mr-auto">
