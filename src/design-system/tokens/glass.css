@@ -36,6 +36,43 @@
   transition: background 0.5s ease, box-shadow 0.5s ease, border-color 0.5s ease;
 }
 
+/* ─────────────────────────────────────────────────────────────────────────────
+   Verified gradient-stroke recipe — single source of truth
+   ───────────────────────────────────────────────────────────────────────────
+   2026-05-18 Leon round-12 — 抽出 visionOS-spec stroke gradient 为共享
+   custom properties. 任何 panel/control 想要 visionOS 同款"顶亮底暗 180°
+   stroke" 都 reference 这套 vars,调一处全同步.
+
+   规格出处:
+     - Figma node 139:23912 (Windows/Glass + Windows/(Stroke) Glass Specular)
+     - .glass-frosted-edge (Leon 2026-05-06 Q4-A 决策)
+     - Apple visionOS .regularMaterial 边缘高光 spec
+
+   Stroke 宽度:
+     visionOS native = 1.4px (AR 视距下需要更厚 stroke 才读得出)
+     Desktop / 2D web = 1px (近距离观看,1.4px 显得过粗"重 ring")
+     Leon 2026-05-18 明确指示: Desktop 应 < visionOS 1.4px
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  --glass-stroke-width:  1px;
+  --glass-stroke-spec:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, 0.30) 0%,
+      rgba(255, 255, 255, 0.10) 100%);
+  --glass-stroke-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.dark {
+  --glass-stroke-spec:
+    linear-gradient(180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.06) 100%);
+  --glass-stroke-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
 /* ── Regular ─────────────────────────────────────────────────────────────── */
 .liquid-glass {
   --_glass-bg:         rgba(255, 255, 255, 0.18);
@@ -252,34 +289,23 @@
      <div className="liquid-glass glass-border-gradient ..."/>
    ───────────────────────────────────────────────────────────────────────────── */
 .glass-border-gradient {
-  border: 1px solid transparent;
-  /* 2026-05-18 round-11 — 改为 Figma 已验证的 visionOS spec
-     (node 139:23912 + .glass-frosted-edge 5/6 验证记录):
-     180° vertical top-down gradient (顶亮底暗,光从上来),
-     不是 135° 对角. 之前 round-7~10 自创对角是错的方向 — Leon
-     反复说"无对角线感"实际是"你不该搞对角,visionOS 就是 vertical". */
+  /* 2026-05-18 round-12 — refactor to use shared `--glass-stroke-*` vars
+     (see top of file). Single source of truth — 调一处全同步 (此 class +
+     .glass-frosted-edge + future panels). dark mode 自动通过 .dark root
+     var override 生效,不需独立 .dark .glass-border-gradient 块. */
+  border: var(--glass-stroke-width) solid transparent;
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
-    linear-gradient(180deg,
-      rgba(255, 255, 255, 0.30) 0%,
-      rgba(255, 255, 255, 0.10) 100%
-    ) border-box;
-  /* 顶 edge 加 1px white inset 强化 "光从上方" 方向感,
-     与 .glass-frosted-edge 同款 recipe. */
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.20),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    var(--glass-stroke-spec) border-box;
+  box-shadow: var(--glass-stroke-shadow);
 }
+/* dark .glass-border-gradient — bg fallback (.liquid-glass 通常已经在
+   .dark 下提供 --_glass-bg,这里给 raw 用户用 .glass-border-gradient 独立
+   时一个 dark 合理值). */
 .dark .glass-border-gradient {
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
-    linear-gradient(180deg,
-      rgba(255, 255, 255, 0.22) 0%,
-      rgba(255, 255, 255, 0.06) 100%
-    ) border-box;
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    var(--glass-stroke-spec) border-box;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -291,9 +317,10 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* T-1a: simple edge for floating controls that need button-ness over video.
-   2026-05-06 Leon — Q4 选 A: linear gradient border (180° 顶亮底暗，模拟
-   光从上来)，比 T0 specular 简化但仍有方向感。padding-box / border-box
-   双层背景把 gradient 锁在 stroke 上。 */
+   2026-05-06 Leon Q4-A — linear gradient border (180° 顶亮底暗，模拟
+   光从上来). padding-box / border-box 双层背景把 gradient 锁在 stroke 上.
+   2026-05-18 round-12 — stroke recipe 抽到 :root vars (--glass-stroke-*),
+   light/dark 自动 cascade. 调一处全同步. */
 .glass-frosted-edge {
   --_glass-bg:       rgba(0, 0, 0, 0.40);
   --_glass-blur:     18px;
@@ -301,25 +328,17 @@
 
   background:
     linear-gradient(var(--_glass-bg), var(--_glass-bg)) padding-box,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.10) 100%) border-box;
+    var(--glass-stroke-spec) border-box;
   backdrop-filter:         blur(var(--_glass-blur)) saturate(var(--_glass-saturate));
   -webkit-backdrop-filter: blur(var(--_glass-blur)) saturate(var(--_glass-saturate));
-  border:                  1px solid transparent;
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.20),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border:                  var(--glass-stroke-width) solid transparent;
+  box-shadow:              var(--glass-stroke-shadow);
   transition: background 0.5s ease, box-shadow 0.5s ease;
 }
 .dark .glass-frosted-edge {
   --_glass-bg:       rgba(0, 0, 0, 0.50);
   --_glass-saturate: 1.1;
-
-  background:
-    linear-gradient(var(--_glass-bg), var(--_glass-bg)) padding-box,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 100%) border-box;
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  /* stroke spec/shadow inherit from .dark root vars — no re-declare needed. */
 }
 
 /* T-1b: heavier blur compensates for missing edge — gives "frosted" identity
