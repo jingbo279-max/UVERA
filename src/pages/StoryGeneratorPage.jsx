@@ -3619,14 +3619,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *     比例 200/320 = 0.625 (5:8), 仍偏 portrait 但比严格
                  *     9:16 (0.5625) 宽 ~11%. 让 Header h2 在 Crimson Pro 下
                  *     有更舒展的空间. */}
-                <div className="max-w-[720px] mx-auto glass-regular glass-border-gradient rounded-2xl p-2 md:h-[360px]">
-                  {/* 2026-05-18 round-18 — sub-card 应用 visionOS Views/Thin.
-                   * Light: `bg-black/[0.04]` 提供 iOS-spec 简单 wash (material-thin
-                   * blend modes 在白底自动 no-op). Dark: `dark:bg-transparent`
-                   * 抹掉 light wash, `.material-thin` pseudo-elements 接管
-                   * visionOS lift. 调一处全同步 — SSOT via materials.css vars. */}
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin p-3 h-full">
-
+                {/* 2026-05-19 round-23 — 上模块去掉 inner sub-card 完整包裹层
+                 * (Leon: visionOS panel 不嵌套另一个完整 panel,直接坐 chip /
+                 * control elements). outer padding p-2 → p-4 补回 inner 之前
+                 * 提供的内边距. drop-zone / right column 直接在 panel 内. */}
+                <div className="max-w-[720px] mx-auto glass-regular glass-border-gradient rounded-2xl p-4 md:h-[360px]">
                     <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
 
                       {/* Left: Drop-zone — md+ 由 grid template 控制
@@ -3716,7 +3713,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         />
                       </div>
                     </div>
-                  </div>
                 </div>
 
                 {/* ─── 下块 (512): Copyright + Submit ───────────────────
