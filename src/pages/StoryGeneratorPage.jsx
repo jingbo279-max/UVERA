@@ -3612,23 +3612,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *   Right flex-1 = Title input + Description textarea
                  * 横排节省 ~80-100px 垂直,助攻 1440×900 不滚动. mobile <md
                  * 退回纵向 (grid-cols-1). */}
-                {/* 2026-05-18 Leon round-8:
-                 *   - 上块 height 405 → 360 (帮助 1440×900 不滚动,-45px)
+                {/* 2026-05-18 Leon round-8/9:
+                 *   - 上块 height 360 (round-8 不滚动定型)
                  *   - grid height 360 - p-2 - p-3 = 320
-                 *   - drop-zone 9:16 + height 320 → width 180
-                 *   - grid template [205px_1fr] → [180px_1fr] 同步
-                 *   - 风险: 180px 窄列对 Header h2 "Upload Video" 在 Crimson Pro
-                 *     text-lg 下勉强能装,后续可能再调字号. */}
+                 *   - round-9: drop-zone width 180 → 200 (Leon "稍微宽一点").
+                 *     比例 200/320 = 0.625 (5:8), 仍偏 portrait 但比严格
+                 *     9:16 (0.5625) 宽 ~11%. 让 Header h2 在 Crimson Pro 下
+                 *     有更舒展的空间. */}
                 <div className="max-w-[720px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 md:h-[360px]">
                   <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 h-full">
 
-                    <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] gap-3 items-stretch h-full">
+                    <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
 
-                      {/* Left: Drop-zone — md+ aspect 9:16 (portrait),
-                       * mobile min-h-180 退回纵向单列 sane height.
+                      {/* Left: Drop-zone — md+ 由 grid template 控制
+                       * 200×320 (~5:8 portrait,round-9 加宽).
+                       * mobile min-h-180 退回纵向单列 sane height (移除
+                       * md:aspect — grid stretch 已锁宽高,aspect 多余).
                        * 内部布局: 顶部 Header (centered) + flex-1 center 区
                        * (cloud icon + 文件 info / empty hint). */}
-                      <label className={`relative flex flex-col min-h-[180px] md:min-h-0 md:aspect-[9/16] px-3 pt-3 pb-3 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                      <label className={`relative flex flex-col min-h-[180px] md:min-h-0 px-3 pt-3 pb-3 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
                         {/* Top: Header (Submit your work + Upload Video) — 水平居中 */}
                         <div className="text-center">
                           <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>

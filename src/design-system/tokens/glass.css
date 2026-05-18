@@ -255,26 +255,30 @@
   border: 1px solid transparent;
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
-    /* 2026-05-18 round-8 — 加大 highlight 反差 + 拉长 dim 段 (35%-65%),
-       让 top-left / bottom-right 两个高光更聚焦,中间 stretch 更暗,
-       45° 对角线视觉感更明显 (round-7 等距 3-stop 在细 1px stroke 上
-       看起来偏均匀/垂直). */
+    /* 2026-05-18 round-9 — 加大 highlight 至 0.95 / dim 至 0.03,极端反差
+       让 1px stroke 上对角线视觉感最大化. */
     linear-gradient(135deg,
-      rgba(255, 255, 255, 0.80) 0%,
-      rgba(255, 255, 255, 0.06) 35%,
-      rgba(255, 255, 255, 0.06) 65%,
-      rgba(255, 255, 255, 0.55) 100%
+      rgba(255, 255, 255, 0.95) 0%,
+      rgba(255, 255, 255, 0.03) 30%,
+      rgba(255, 255, 255, 0.03) 70%,
+      rgba(255, 255, 255, 0.70) 100%
     ) border-box;
+  /* 关键: override .liquid-glass 自带的 horizontal inset shadows
+     (inset 0 +1px white + inset 0 -1px black) — 那两条水平方向的 1px
+     inset stroke 在视觉上主导,会盖掉 gradient border 的对角线感.
+     这里只保留外部 drop shadow,让 gradient border 唱主角. */
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.10);
 }
 .dark .glass-border-gradient {
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
     linear-gradient(135deg,
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0.04) 35%,
-      rgba(255, 255, 255, 0.04) 65%,
-      rgba(255, 255, 255, 0.40) 100%
+      rgba(255, 255, 255, 0.85) 0%,
+      rgba(255, 255, 255, 0.03) 30%,
+      rgba(255, 255, 255, 0.03) 70%,
+      rgba(255, 255, 255, 0.55) 100%
     ) border-box;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
