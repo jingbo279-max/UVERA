@@ -100,7 +100,7 @@ token。
 ### Phase A — 现状 audit（约 1 天，可并发启动）
 
 1. 列当前 60 token 在 Phone vs Desktop 实际差异（已有的 / 缺失的）
-2. 列 `liquid-glass-*` 6 base + 4 ctrl 变体在 Desktop dark 下的具体问题
+2. 列 `glass-regular-*` 6 base + 4 ctrl 变体在 Desktop dark 下的具体问题
 3. 截图对比：Uvera Desktop dark vs Apple visionOS app dark vs iOS app dark
 4. 输出 gap 清单 → `docs/design-system/dual-track-spec.md` 填表
 

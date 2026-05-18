@@ -70,7 +70,7 @@ export default function SearchField({
 
   /* iOS 26 Material pick: .thickMaterial only for dark-on-dark contexts */
   const collapsedVariant = (variant === 'prominent' && !(overDark || isDark)) ? 'clear' : variant;
-  const expandedMaterial = (overDark && isDark) ? 'liquid-glass-prominent' : 'liquid-glass-clear';
+  const expandedMaterial = (overDark && isDark) ? 'glass-prominent' : 'glass-clear';
 
   return (
     <div className={`relative ${className}`} style={{ width: '40px', height: '40px', flexShrink: 0 }}>
@@ -78,7 +78,7 @@ export default function SearchField({
       {!expanded && (
         <button
           onClick={() => setExpanded(true)}
-          className={`liquid-glass-${collapsedVariant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
+          className={`glass-regular-${collapsedVariant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
         >
           <MagnifyingGlass size={20} style={{ color: textColor }} />
         </button>
@@ -145,7 +145,7 @@ export default function SearchField({
               {/* Category dropdown */}
               {filterOpen && (
                 <div
-                  className="sf-filter-area liquid-glass"
+                  className="sf-filter-area glass-regular"
                   style={{ position: 'absolute', top: '36px', right: 0, width: '180px', borderRadius: '20px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '1px', zIndex: 100 }}
                 >
                   {categories.map((cat) => (

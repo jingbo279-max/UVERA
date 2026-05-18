@@ -133,9 +133,9 @@ function LangMenu({ lang, setLang }) {
         <>
           {/* Click-away backdrop */}
           <div className="fixed z-0" style={{ top: 0, right: 0, bottom: 0, left: 0 }} onClick={() => setOpen(false)} />
-          {/* Dropdown — matches NavigationBar liquid-glass menu pattern */}
+          {/* Dropdown — matches NavigationBar glass-regular menu pattern */}
           <div
-            className="liquid-glass"
+            className="glass-regular"
             style={{
               position: 'absolute',
               top: 'calc(100% + 4px)',
@@ -582,7 +582,7 @@ export default function AuthPage({ onLogin }) {
               type="button"
               onClick={() => handleOAuth('google')}
               className="w-full flex items-center justify-center gap-2.5
-                         liquid-glass text-label font-medium py-3 rounded-full
+                         glass-regular text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
                          hover:opacity-90 active:opacity-75"
             >
@@ -593,7 +593,7 @@ export default function AuthPage({ onLogin }) {
               type="button"
               onClick={() => handleOAuth('apple')}
               className="w-full flex items-center justify-center gap-2.5
-                         liquid-glass text-label font-medium py-3 rounded-full
+                         glass-regular text-label font-medium py-3 rounded-full
                          transition-all duration-200 text-sm cursor-pointer
                          hover:opacity-90 active:opacity-75"
             >

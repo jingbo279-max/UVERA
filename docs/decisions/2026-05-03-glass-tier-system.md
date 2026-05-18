@@ -78,7 +78,7 @@ Q1-Q3 落地后 Leon 单独决定 Q4。
 - `@media (pointer: coarse)` — 把 blur 降到 12-16px（移动设备性能）
 - `@media (prefers-reduced-transparency)` — fallback 到不透明 dark bg
 
-与现有 `.liquid-glass-*` 系列同 convention。
+与现有 `.glass-regular-*` 系列同 convention。
 
 ### Bottom control bar（特殊）
 

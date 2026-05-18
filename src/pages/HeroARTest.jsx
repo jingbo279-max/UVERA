@@ -140,7 +140,7 @@ function HeroCard({ height, isSmallScreen }) {
             </button>
             <button
               type="button"
-              className="liquid-glass-prominent flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap shrink-0"
+              className="glass-prominent flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap shrink-0"
               style={{
                 padding: isSmallScreen ? '9px 14px' : '10px 18px',
                 fontSize: isSmallScreen ? '13px' : '14px',

@@ -12,7 +12,7 @@ import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../
 
 /* ── Create channel pills — desktop header centre (2026-05-11 Leon) ──
  * 把 Short/Series/Flow 三 pill 放进 Header,腾出主内容垂直空间。
- * Single-line icon + title,active 用 liquid-glass-clear / default ultra-thin。
+ * Single-line icon + title,active 用 glass-clear / default ultra-thin。
  * Click 通过 React Router navigate(/create/*),URL 是 single source of truth。 */
 function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
   /* P1 tier-gate: Series 需 CREATOR+,Flow 需 STUDIO。
@@ -49,7 +49,7 @@ function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
           <button
             key={pill.key}
             onClick={() => handleClick(pill)}
-            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors w-[120px] ${isActive ? 'liquid-glass-clear' : 'liquid-glass-ultra-thin'} ${pill.locked ? 'opacity-60' : ''}`}
+            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors w-[120px] ${isActive ? 'glass-clear' : 'glass-ultra-thin'} ${pill.locked ? 'opacity-60' : ''}`}
             title={pill.locked && pill.unlockTier ? `Unlocks on ${TIER_DISPLAY[pill.unlockTier]?.label}` : pill.title}
           >
             {pill.locked
@@ -165,7 +165,7 @@ export default function Header({
   }, []);
 
   /* iOS 26: .thickMaterial only for dark-on-dark, otherwise .thinMaterial */
-  const glassBtn  = (overDarkBg && isDark) ? 'liquid-glass-prominent' : 'liquid-glass-clear';
+  const glassBtn  = (overDarkBg && isDark) ? 'glass-prominent' : 'glass-clear';
   const onDarkBg  = overDarkBg || isDark;
   const btnIcon   = onDarkBg ? 'rgba(255,255,255,0.70)' : 'rgba(0,0,0,0.40)';
   const ctaColor  = ctaOverDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
@@ -245,7 +245,7 @@ export default function Header({
             </button>
 
             <div
-              className="liquid-glass-clear flex flex-1 items-center rounded-full overflow-hidden"
+              className="glass-clear flex flex-1 items-center rounded-full overflow-hidden"
               style={{
                 height: '36px',
                 padding: '0 12px',
@@ -310,7 +310,7 @@ export default function Header({
               <button
                 onClick={() => onExitImmerse?.()}
                 aria-label="Back to Discover"
-                className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
+                className="flex items-center justify-center cursor-pointer glass-prominent rounded-full"
                 style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
               >
                 <CaretLeft size={20} weight="bold" style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
@@ -336,7 +336,7 @@ export default function Header({
             {activeSection === 'discover' && !isImmerse ? (
               <button
                 onClick={() => setMobileSearchOpen(true)}
-                className="flex items-center justify-center cursor-pointer liquid-glass-prominent rounded-full"
+                className="flex items-center justify-center cursor-pointer glass-prominent rounded-full"
                 style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
               >
                 <MagnifyingGlass size={18} style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
@@ -549,7 +549,7 @@ export default function Header({
           </button>
           {langMenuOpen && (
             <div
-              className="liquid-glass"
+              className="glass-regular"
               style={{
                 position: 'absolute', top: 'calc(100% + 4px)', left: '50%', transform: 'translateX(-50%)',
                 borderRadius: '16px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '148px',
@@ -592,7 +592,7 @@ export default function Header({
            :                      <CircleHalf size={18} weight="fill" style={{ color: btnIcon }} />}
           </button>
           {kebabMenuOpen && (
-            <div className="liquid-glass" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: '0', borderRadius: '9999px', padding: '5px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div className="glass-regular" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: '0', borderRadius: '9999px', padding: '5px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {[
                 { value: 'system', Icon: CircleHalf, label: 'System Default' },
                 { value: false,    Icon: Sun,     label: 'Light Mode' },

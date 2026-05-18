@@ -1797,10 +1797,13 @@ export default function SparkMode({
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
               aria-label="Play"
             >
-              {/* T0 hero — .glass-liquid-hero utility (Phase 1 refactor 2026-05-06).
+              {/* T0 hero — .glass-hero utility (Phase 1 refactor 2026-05-06).
                * Spec 详见 glass.css + decision doc 2026-05-03-liquid-glass-
-               * fidelity-deferral.md (4-layer bg + 5-shadow recipe). */}
-              <div className="glass-liquid-hero w-20 h-20 rounded-full flex items-center justify-center">
+               * fidelity-deferral.md (4-layer bg + 5-shadow recipe).
+               * (doc filename keeps "liquid-glass" — that doc is about
+               * npm pkg `liquid-glass-react` T3 path; separate from our
+               * CSS classes which were renamed to `.glass-*` 2026-05-18.) */}
+              <div className="glass-hero w-20 h-20 rounded-full flex items-center justify-center">
                 <Play size={32} weight="fill" className="text-white ml-[3px]" />
               </div>
             </button>

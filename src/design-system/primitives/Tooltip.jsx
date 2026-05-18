@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 /**
  * Tooltip — visionOS-style glass tooltip
  *
- * Wraps children and shows a liquid-glass-clear tooltip on hover.
+ * Wraps children and shows a glass-clear tooltip on hover.
  * Auto-positions above the trigger with center alignment.
  *
  * @param {React.ReactNode} children - Trigger element
@@ -55,7 +55,7 @@ export default function Tooltip({
           role="tooltip"
           className={`
             absolute ${tooltipPos} left-1/2 -translate-x-1/2
-            liquid-glass-clear rounded-lg
+            glass-clear rounded-lg
             px-3 py-1.5 text-xs font-medium text-label
             whitespace-nowrap pointer-events-none z-50
           `}

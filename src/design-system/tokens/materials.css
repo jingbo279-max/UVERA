@@ -13,8 +13,10 @@
      保留 visionOS "材质拾取背景色" 的 dynamic adaptation 特性.
 
    家族区分 (两套共存):
-     .liquid-glass-*  → Windows (floating glass panels, backdrop-filter blur + tint)
-     .material-*      → Views    (content surfaces inside windows, blend overlays)
+     .glass-*    → Windows (floating glass panels, backdrop-filter blur + tint;
+                  see tokens/glass.css. 7 variants: regular/clear/ultra-thin/
+                  dark/tinted/prominent/morphing)
+     .material-* → Views (content surfaces inside windows, blend overlays)
 
    使用约定:
      1. 元素自带 position 上下文 (block elements OK by default).

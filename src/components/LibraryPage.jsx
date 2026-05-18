@@ -821,7 +821,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                </div>
             ) : sourceAvatars.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <Smiley size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No Actors yet</p>
@@ -915,7 +915,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : works.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <FilmSlate size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No video works yet</p>
@@ -982,7 +982,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : seriesItems.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <FilmStrip size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No series yet</p>
@@ -1130,7 +1130,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : uploadsItems.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <CloudArrowUp size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">Nothing uploaded yet</p>
@@ -1253,7 +1253,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="animate-fade-in">
             {drafts.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <PencilSimple size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No drafts yet</p>
@@ -1302,7 +1302,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="animate-fade-in">
             {recastsList.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-label-secondary">
+                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <ArrowsLeftRight size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No Recasts yet</p>
@@ -1345,7 +1345,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           </div>
         ) : (
           <div className="min-h-[60vh] flex flex-col items-center justify-center text-center animate-fade-in">
-            <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6">
+            <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6">
               <Icon size={36} weight="regular" className="text-label-secondary" />
             </div>
             <p className="text-xl font-medium text-label mb-2">
@@ -1677,17 +1677,17 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
             {/* ── Bottom: Info + actions panel ──
              * 2026-05-14 Leon: 宽 720→512 居中,bg solid→glass。
              * 第二轮 (同日): glass-frosted-edge (40% black 18px blur) 还是偏厚重,
-             * 换 liquid-glass-clear (8% white 80px blur) — 真半透磨砂效果,
+             * 换 glass-clear (8% white 80px blur) — 真半透磨砂效果,
              * 露背后 Library 网格的浅色感,与轻量化遮罩呼应。 */}
             {/* 2026-05-17 Leon — 嵌套 rounded 层次替代 hairline divider。
-             * 外层 liquid-glass-clear rounded-2xl 不变,只把内 padding 收
+             * 外层 glass-clear rounded-2xl 不变,只把内 padding 收
              * 为 p-2 给内嵌 sub-card 让位;Title/ID 与 Actions 各成 inner
              * rounded-xl sub-card,用浅 wash 表达"内嵌一层"的深度感。
              * Light:  bg-black/[0.04] (黑 wash,在浅玻璃上略沉)
              * Dark:   bg-white/[0.05] (白 wash,在深玻璃上略亮)
              * 视觉来源:Leon 5/17 参考图 (Create prompt 区的 nested chips +
              * textarea 双 sub-card 布局)。 */}
-            <div className="w-full max-w-[512px] mx-auto liquid-glass-clear rounded-2xl shadow-xl p-2">
+            <div className="w-full max-w-[512px] mx-auto glass-clear rounded-2xl shadow-xl p-2">
 
               {/* Header: title + id (2026-05-15 Leon: X close 已移到视频左上 CaretLeft) */}
               <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3 mb-2">

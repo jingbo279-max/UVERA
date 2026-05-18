@@ -50,14 +50,14 @@ export default function Menu({
       <div className={`menu-dropdown-area relative ${className}`}>
         <button
           onClick={() => setOpen(true)}
-          className={`liquid-glass-${variant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
+          className={`glass-regular-${variant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
           style={{ opacity: open ? 0 : 1, pointerEvents: open ? 'none' : 'auto' }}
         >
           {trigger}
         </button>
         {open && (
           <div
-            className="liquid-glass"
+            className="glass-regular"
             style={{
               position: 'absolute',
               top: '-1px',
@@ -100,13 +100,13 @@ export default function Menu({
     <div className={`menu-dropdown-area relative ${className}`}>
       <button
         onClick={() => setOpen(!open)}
-        className={`liquid-glass-${variant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
+        className={`glass-regular-${variant} w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all duration-300`}
       >
         {trigger}
       </button>
       {open && (
         <div
-          className="liquid-glass"
+          className="glass-regular"
           style={{
             position: 'absolute',
             top: '48px',

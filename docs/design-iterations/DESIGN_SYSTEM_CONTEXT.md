@@ -139,7 +139,7 @@
 
 ### 2. Glass System (`src/design-system/tokens/glass.css`)
 
-- `liquid-glass` / `liquid-glass-clear` / `liquid-glass-prominent` (不同 alpha 层)
+- `glass-regular` / `glass-clear` / `glass-prominent` (不同 alpha 层)
 - `glass-frosted-edge` / `glass-frosted-no-edge` / `glass-frosted-no-edge-light`
 - `glass-pane-base` (大面板 backdrop-filter)
 - `glass-nav-pill` (沉浸态 floating nav pill)

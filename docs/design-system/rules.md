@@ -111,7 +111,7 @@ maskMode: 'luminance',
 
 ### 规则
 
-**透明 glass 元素 (`liquid-glass-clear` / `bg-white/[0.05]` 等) 在
+**透明 glass 元素 (`glass-clear` / `bg-white/[0.05]` 等) 在
 uniform / 静态 backdrop 上无法可靠遮盖底层元素。** 设计 layered glass
 UI 时必须假设上层元素 NOT FULLY OPAQUE，依赖底层元素 hide 失效。
 
@@ -120,7 +120,7 @@ UI 时必须假设上层元素 NOT FULLY OPAQUE，依赖底层元素 hide 失效
 Spark right pane 上的 floating control 在 hero/card 上正常，但在
 Discover 默认 browse 顶部（uniform dark bg）时 token pill 透出。
 
-**根因**：dark theme `liquid-glass-clear` = 5% 白 → 底层 token pill
+**根因**：dark theme `glass-clear` = 5% 白 → 底层 token pill
 (10% 白 + 20% 白边) 在静态 dark bg 上边缘可见。content-rich backdrop
 上 backdrop-filter 模糊后产生像素变化掩盖了 peek，但 uniform bg 上
 没有这个掩盖。

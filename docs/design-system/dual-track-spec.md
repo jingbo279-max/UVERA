@@ -91,7 +91,7 @@
 - Desktop 体系：visionOS 风厚 ambient（blur 50-80px）+ 高 specular
   highlight + 大面积漂浮感
 - 对应 token：`--surface-glass-*`
-- 当前对照：`liquid-glass-prominent` 类（待审计是否符合）
+- 当前对照：`glass-prominent` 类（待审计是否符合）
 
 ### Liquid Glass（控件）
 
@@ -136,7 +136,7 @@
 
 ## 7. Liquid Glass Spec（iOS 26，跨端共用）
 
-待 Phase A 整理现有 `liquid-glass-*` 6 base + 4 ctrl 变体，并对照 iOS
+待 Phase A 整理现有 `glass-regular-*` 6 base + 4 ctrl 变体，并对照 iOS
 26 真实 spec 校准。当前文件：`src/design-system/tokens/glass.css`。
 
 ## 8. 跨端一致 vs 可变 边界
@@ -162,7 +162,7 @@
 - [ ] 列出当前 60 token 全清单（按 namespace 分组）
 - [ ] 标记每个 token 是 "Phone OK + Desktop OK" / "Phone OK Desktop 缺" /
       "两端缺"
-- [ ] 列出 `liquid-glass-*` 6 base + 4 ctrl 变体在 Desktop dark 下的具
+- [ ] 列出 `glass-regular-*` 6 base + 4 ctrl 变体在 Desktop dark 下的具
       体视觉问题
 - [ ] 截图对比：Uvera Desktop dark vs Apple visionOS app dark vs iOS app
       dark（取相同组件 — 例如 modal / list / segmented control）

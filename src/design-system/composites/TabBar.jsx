@@ -37,7 +37,7 @@ const userMenuItems = [
 ];
 
 /* Pill base — concentric nested corners with inner button rounded-full.
- * Uses `liquid-glass` (default, more opaque) instead of `liquid-glass-clear`
+ * Uses `glass-regular` (default, more opaque) instead of `glass-clear`
  * so the glass provides consistent contrast for theme-aware text colors
  * regardless of whether the background behind is dark or light.
  * 2026-05-08 Leon — 圆角 concentric 公式：outer_r = inner_r + gap
@@ -45,7 +45,7 @@ const userMenuItems = [
  *   → outer_r = 22 + 8 = 30 (was 34, 比理论值多 4px → 不同心)
  *   left-3 → left-4 (12→16px) 让 60-wide pill 中线在 X=46，与原 68@left-3
  *   中线对齐保持不变。 */
-const PILL = 'fixed left-4 z-[60] liquid-glass rounded-[30px] transition-all duration-500 ease-in-out';
+const PILL = 'fixed left-4 z-[60] glass-regular rounded-[30px] transition-all duration-500 ease-in-out';
 
 /*
  * visionOS glass overlay for tab buttons (selected / hover).

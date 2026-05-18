@@ -34,7 +34,7 @@ export default function GlassButton({
 }) {
   const glassCls = active
     ? 'glass-ctrl-on'
-    : `liquid-glass-${variant}`;
+    : `glass-regular-${variant}`;
 
   return (
     <button

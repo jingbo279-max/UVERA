@@ -132,7 +132,7 @@
 ### 2.7 UI Spec（待实施）
 
 **落点**: `src/pages/StoryGeneratorPage.jsx:1177` action 按钮组上方
-**容器**: `liquid-glass` + `rounded-2xl` + `p-5`
+**容器**: `glass-regular` + `rounded-2xl` + `p-5`
 **结构**:
 ```
 Publishing Settings

@@ -127,7 +127,7 @@ function HeroCard({ item, isSmallScreen }) {
         <button
           type="button"
           onClick={(e) => handleCtaClick(e, item.ctaUrl, item.ctaTarget, navigate)}
-          className="liquid-glass-prominent inline-flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] absolute left-1/2 -translate-x-1/2"
+          className="glass-prominent inline-flex items-center gap-2 rounded-full cursor-pointer whitespace-nowrap transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] absolute left-1/2 -translate-x-1/2"
           style={{
             bottom: isSmallScreen ? '24px' : '40px',
             padding: isSmallScreen ? '10px 16px' : '12px 22px',

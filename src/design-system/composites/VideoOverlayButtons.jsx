@@ -13,16 +13,16 @@ import { ArrowCounterClockwise } from '@phosphor-icons/react';
  *     same folder (already shared, already T-1a glass). The CaretLeft icon
  *     is passed as children.
  *   - SparkMode desktop end-overlay (line ~1817) uses a smaller "subtle"
- *     variant with glass-liquid-hero class. That variant is intentionally
+ *     variant with glass-hero class. That variant is intentionally
  *     different (per 2026-05-06 Leon's End-of-play 布局重组 spec). When/if
  *     we unify desktop too, accept a `variant="subtle"` prop on the two
  *     components below.
  */
 
 /* ── VideoReplayButton ────────────────────────────────────────────────
- * 80×80 glass-liquid-hero halo with counter-clockwise arrow.
+ * 80×80 glass-hero halo with counter-clockwise arrow.
  * Spec (2026-05-17 canonical = Spark desktop end-overlay):
- *   .glass-liquid-hero class (visionOS-style frosted halo),
+ *   .glass-hero class (visionOS-style frosted halo),
  *   80×80 round, ArrowCounterClockwise size 32 weight bold white.
  * The "play again from start" hero CTA used by every video end-overlay.
  */
@@ -32,7 +32,7 @@ export function VideoReplayButton({ onClick, ariaLabel = 'Replay', className = '
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`glass-liquid-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer ${className}`}
+      className={`glass-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer ${className}`}
       style={style}
     >
       <ArrowCounterClockwise size={32} weight="bold" className="text-white" />

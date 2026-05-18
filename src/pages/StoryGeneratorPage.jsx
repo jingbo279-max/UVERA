@@ -2401,7 +2401,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 return (
                   <div
                     key={card.key}
-                    className={`group flex-1 w-full rounded-[24px] ${isActive ? 'liquid-glass-clear' : 'liquid-glass-ultra-thin'}`}
+                    className={`group flex-1 w-full rounded-[24px] ${isActive ? 'glass-clear' : 'glass-ultra-thin'}`}
                     onMouseEnter={() => !isSmallScreen && setHoveredCard(card.key)}
                     onMouseLeave={() => !isSmallScreen && setHoveredCard(null)}
                   >
@@ -2846,7 +2846,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       <>
       {(isSequel || isRecast) && renderProgress < 4 && step !== 4 ? (
         <div className="w-full max-w-2xl mx-auto flex flex-col items-center justify-center pt-20 pb-20 animate-fade-in text-center">
-          <div className="w-20 h-20 rounded-full liquid-glass flex items-center justify-center mb-6 text-accent">
+          <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-accent">
             <FilmStrip size={36} weight="duotone" className="animate-pulse" />
           </div>
           <h2 className="text-2xl md:text-3xl font-medium mb-3 text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
@@ -3572,7 +3572,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           /* 2026-05-18 Leon — Upload Video "上下两大块控制平台"结构 v2:
            *   - 上块 720 (主呈现 + metadata): file picker + Title + Description
            *   - 下块 512 (acknowledgement + action): Copyright + Submit (右下)
-           * 玻璃从 liquid-glass-clear 升级到 liquid-glass (regular material) —
+           * 玻璃从 glass-clear 升级到 glass-regular (regular material) —
            *   原 clear 太透 (bg 0.08, border 0.18),磨砂感不够;
            *   regular bg 0.18 + saturate 1.8 + border 0.42,符合 Leon 参考图
            *   "明显磨砂玻璃半透明" 体感.
@@ -3590,7 +3590,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
             {uploadResult?.ok ? (
               /* 成功态: 单卡确认,宽度对位下块 512. */
-              <div className="max-w-[512px] mx-auto liquid-glass rounded-2xl p-5 text-center space-y-3">
+              <div className="max-w-[512px] mx-auto glass-regular rounded-2xl p-5 text-center space-y-3">
                 <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
                 <h3 className="text-lg font-medium text-label">Submitted for review</h3>
                 <p className="text-sm text-label-secondary max-w-md mx-auto">
@@ -3619,7 +3619,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *     比例 200/320 = 0.625 (5:8), 仍偏 portrait 但比严格
                  *     9:16 (0.5625) 宽 ~11%. 让 Header h2 在 Crimson Pro 下
                  *     有更舒展的空间. */}
-                <div className="max-w-[720px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 md:h-[360px]">
+                <div className="max-w-[720px] mx-auto glass-regular glass-border-gradient rounded-2xl p-2 md:h-[360px]">
                   <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 h-full">
 
                     <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
@@ -3717,7 +3717,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* ─── 下块 (512): Copyright + Submit ───────────────────
                  * sub-card 1 = Copyright affirmation (acknowledgement)
                  * 裸放 action row = Terms footer (left flex-1) + Submit pill (right) */}
-                <div className="max-w-[512px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 space-y-2">
+                <div className="max-w-[512px] mx-auto glass-regular glass-border-gradient rounded-2xl p-2 space-y-2">
 
                   {/* sub-card: Copyright affirmation
                    * COPYRIGHT_TEXT 保留原文 (legal evidentiary value — 改字需
@@ -4481,7 +4481,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      * + Branch/Recast creation校验 仍待费完成（docs/COMPLIANCE.md §2/§3）.
                      * Hidden once publishComplete=true (success card shown above instead). */}
                    {insertedWorkId && !publishComplete && (
-                     <div className="mt-6 mb-6 max-w-lg mx-auto text-left liquid-glass rounded-2xl p-5">
+                     <div className="mt-6 mb-6 max-w-lg mx-auto text-left glass-regular rounded-2xl p-5">
                        <h4 className="text-[11px] font-semibold text-label-secondary uppercase tracking-wider mb-4">
                          Publishing Settings
                        </h4>
