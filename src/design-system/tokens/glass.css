@@ -253,37 +253,33 @@
    ───────────────────────────────────────────────────────────────────────────── */
 .glass-border-gradient {
   border: 1px solid transparent;
+  /* 2026-05-18 round-11 — 改为 Figma 已验证的 visionOS spec
+     (node 139:23912 + .glass-frosted-edge 5/6 验证记录):
+     180° vertical top-down gradient (顶亮底暗,光从上来),
+     不是 135° 对角. 之前 round-7~10 自创对角是错的方向 — Leon
+     反复说"无对角线感"实际是"你不该搞对角,visionOS 就是 vertical". */
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
-    linear-gradient(135deg,
-      rgba(255, 255, 255, 0.95) 0%,
-      rgba(255, 255, 255, 0.03) 30%,
-      rgba(255, 255, 255, 0.03) 70%,
-      rgba(255, 255, 255, 0.70) 100%
+    linear-gradient(180deg,
+      rgba(255, 255, 255, 0.30) 0%,
+      rgba(255, 255, 255, 0.10) 100%
     ) border-box;
-  /* 2026-05-18 round-10 — round-9 完全去 inset 让 border 失去内圈 depth.
-     这里恢复 inset,但改为"对角方向"(top-left highlight + bottom-right
-     shadow),与 gradient 同 135° 方向一致,不再 vertical-dominant.
-     `inset 1px 1px 0 white` 在 top + left edges 画 1px 高光;
-     `inset -1px -1px 0 black` 在 bottom + right edges 画 1px 阴影. */
+  /* 顶 edge 加 1px white inset 强化 "光从上方" 方向感,
+     与 .glass-frosted-edge 同款 recipe. */
   box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.10),
-    inset 1px 1px 0 rgba(255, 255, 255, 0.40),
-    inset -1px -1px 0 rgba(0, 0, 0, 0.06);
+    0 2px 6px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .dark .glass-border-gradient {
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
-    linear-gradient(135deg,
-      rgba(255, 255, 255, 0.85) 0%,
-      rgba(255, 255, 255, 0.03) 30%,
-      rgba(255, 255, 255, 0.03) 70%,
-      rgba(255, 255, 255, 0.55) 100%
+    linear-gradient(180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.06) 100%
     ) border-box;
   box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.35),
-    inset 1px 1px 0 rgba(255, 255, 255, 0.14),
-    inset -1px -1px 0 rgba(0, 0, 0, 0.20);
+    0 2px 6px rgba(0, 0, 0, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
