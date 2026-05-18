@@ -70,17 +70,29 @@ function paintToString(p) {
     const dy = h1.y - h0.y;
     const angleCss = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
     return `GRADIENT_LINEAR  blend=${blend}
-  ⚠ STOP POSITIONS ARE AXIS-INTERNAL — NOT directly CSS-compatible.
-    REST API gives stops in [0, 1] along handle0→handle1 axis, but
-    handles can extend beyond the box (e.g. handle1.y > 1.0). The
-    CSS percentage needs reprojection onto the box-visible segment.
-    Best practice: copy authoritative CSS from Figma Code panel.
-    Round-24 burnt evidence: round-24 used REST positions (0/40.57/57.44/100)
-    but real CSS is (2.12/39/54.33/93.02) — burnt 1 round to discover.
-  approx CSS angle: ${angleCss.toFixed(1)}deg (⚠ also unreliable — trust Code panel)
+
+  ╔════════════════════════════════════════════════════════════════════╗
+  ║  ⛔ STOP — DO NOT COPY POSITIONS BELOW DIRECTLY INTO CSS.          ║
+  ║                                                                    ║
+  ║  3-way data audit (Leon 5/19 round-25 verified):                   ║
+  ║    Design Mode UI    = REST API raw    = axis-internal coords      ║
+  ║    Code Mode CSS     = box-visible coords (post-reprojection)      ║
+  ║                                                                    ║
+  ║  REST/Design positions DO NOT visually match CSS rendering because ║
+  ║  gradient handles can extend beyond the box (handle.y > 1).        ║
+  ║                                                                    ║
+  ║  ✅ ONLY authoritative-for-CSS source: Figma Code Mode panel.       ║
+  ║     Ask Leon (or yourself in Figma) for the linear-gradient(...)   ║
+  ║     CSS string. 5-second paste. Use that verbatim.                 ║
+  ║                                                                    ║
+  ║  Round-24 evidence: REST gave (0/40.57/57.44/100); real CSS was    ║
+  ║  (2.12/39/54.33/93.02). Visual mismatch ~5-7% — looks wrong.       ║
+  ╚════════════════════════════════════════════════════════════════════╝
+
+  approx CSS angle: ${angleCss.toFixed(1)}deg (⚠ also unreliable — Code panel says 157° for this node, REST computes 177°)
   handles:
 ${handles}
-  stops (axis-internal):
+  stops (axis-internal — for ALPHA reference only, NOT positions):
 ${stops}`;
   }
   return `${p.type}  ${JSON.stringify(p).slice(0, 120)}`;
