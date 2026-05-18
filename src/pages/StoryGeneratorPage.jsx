@@ -2893,12 +2893,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           )}
         </div>
       ) : (
-      <div className="w-full max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-6 pt-4 pb-20">
-        
+      <div className="w-full max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-3 pt-4 pb-6">
+        {/* 2026-05-18 Leon round-7 — gap-6→gap-3, pb-20→pb-6 (mobile FAB
+            空间通过 viewport 安全区 env(safe-area-inset-bottom) 处理,
+            desktop 不需要 80px 留空) — 助攻 1440×900 不滚动. */}
+
         {/* Mode Toggle — 用 design-system SegmentedControl(iOS+visionOS 双轨,
             light/dark 自动 token 化)。替换之前 hardcoded bg-white selected pill。
             w-full max-w-[440px] 给宽度,避免 segments 塌缩导致文本 ellipsis。 */}
-        <div className="flex justify-center mb-4">
+        <div className="flex justify-center mb-2">
           <SegmentedControl
             segments={[
               { value: 'quick',  label: 'Quick Mode' },
@@ -3615,7 +3618,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *     由 stretch 高度 (~365) 反推 width ≈ 205px
                  *   - grid template 改 [205px_1fr] 匹配 drop-zone 9:16 自然宽度
                  *   - Header 水平居中 (text-center) */}
-                <div className="max-w-[720px] mx-auto liquid-glass rounded-2xl p-2 md:h-[405px]">
+                <div className="max-w-[720px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 md:h-[405px]">
                   <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 h-full">
 
                     <div className="grid grid-cols-1 md:grid-cols-[205px_1fr] gap-3 items-stretch h-full">
@@ -3703,7 +3706,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* ─── 下块 (512): Copyright + Submit ───────────────────
                  * sub-card 1 = Copyright affirmation (acknowledgement)
                  * 裸放 action row = Terms footer (left flex-1) + Submit pill (right) */}
-                <div className="max-w-[512px] mx-auto liquid-glass rounded-2xl p-2 space-y-2">
+                <div className="max-w-[512px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 space-y-2">
 
                   {/* sub-card: Copyright affirmation
                    * COPYRIGHT_TEXT 保留原文 (legal evidentiary value — 改字需
@@ -3749,10 +3752,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                   {/* Action row: Terms + 48h note (left flex-1) + Submit pill (right).
                    * 2026-05-18 Leon round-3 — 48h review 信息从 Header
-                   * paragraph 下移到这里,与 Terms 合并一行控制总高度. */}
+                   * paragraph 下移到这里 inline.
+                   * round-7 — 48h note 改为独立一行 (<br/> 换行),与 Terms
+                   * 分两层信息更清晰. */}
                   <div className="px-4 pt-2 pb-1 flex items-center justify-between gap-3 flex-wrap">
                     <p className="text-[10px] text-label-tertiary flex-1 min-w-0 leading-relaxed">
-                      By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. <span className="text-label-secondary">~48h review before publishing.</span>
+                      By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>.<br/>
+                      <span className="text-label-secondary">~48h review before publishing.</span>
                     </p>
                     <button
                       onClick={handleVideoSubmitForReview}

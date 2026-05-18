@@ -243,6 +243,34 @@
     inset 0 -1px 0 rgba(0,   0,   0,   0.18);
 }
 
+/* ─────────────────────────────────────────────────────────────────────────────
+   Modifier: .glass-border-gradient — visionOS-style gradient edge
+   2026-05-18 Leon — Upload Video (Create channel) 大块用. 替换 .liquid-glass
+   等 base 的单色 border 为 3-stop linear gradient (135deg 由 top-left 高光
+   → 中段衰减 → bottom-right 高光), 类似 visionOS 那种"环绕光泽"边缘.
+   Apply alongside .liquid-glass / .liquid-glass-clear / etc.:
+     <div className="liquid-glass glass-border-gradient ..."/>
+   ───────────────────────────────────────────────────────────────────────────── */
+.glass-border-gradient {
+  border: 1px solid transparent;
+  background:
+    var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
+    linear-gradient(135deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.12) 50%,
+      rgba(255, 255, 255, 0.40) 100%
+    ) border-box;
+}
+.dark .glass-border-gradient {
+  background:
+    var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
+    linear-gradient(135deg,
+      rgba(255, 255, 255, 0.35) 0%,
+      rgba(255, 255, 255, 0.06) 50%,
+      rgba(255, 255, 255, 0.25) 100%
+    ) border-box;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    Tier System (2026-05-03 Leon) — see docs/decisions/2026-05-03-glass-
    tier-system.md
