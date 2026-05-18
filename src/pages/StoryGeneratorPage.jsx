@@ -3620,7 +3620,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *     9:16 (0.5625) 宽 ~11%. 让 Header h2 在 Crimson Pro 下
                  *     有更舒展的空间. */}
                 <div className="max-w-[720px] mx-auto glass-regular glass-border-gradient rounded-2xl p-2 md:h-[360px]">
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 h-full">
+                  {/* 2026-05-18 round-18 — sub-card 应用 visionOS Views/Thin.
+                   * Light: `bg-black/[0.04]` 提供 iOS-spec 简单 wash (material-thin
+                   * blend modes 在白底自动 no-op). Dark: `dark:bg-transparent`
+                   * 抹掉 light wash, `.material-thin` pseudo-elements 接管
+                   * visionOS lift. 调一处全同步 — SSOT via materials.css vars. */}
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin p-3 h-full">
 
                     <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
 
@@ -3719,10 +3724,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  * 裸放 action row = Terms footer (left flex-1) + Submit pill (right) */}
                 <div className="max-w-[512px] mx-auto glass-regular glass-border-gradient rounded-2xl p-2 space-y-2">
 
-                  {/* sub-card: Copyright affirmation
-                   * COPYRIGHT_TEXT 保留原文 (legal evidentiary value — 改字需
-                   * bump version 到 v2-2026-05-18,等 Leon 拍后单独 commit) */}
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3">
+                  {/* sub-card: Copyright affirmation.
+                   * 2026-05-18 round-18 — 应用 .material-thin (visionOS Views/Thin)
+                   * 同款模式 (见上块同段注释): light bg-black/[0.04] 撑场,
+                   * dark dark:bg-transparent + material-thin 接管. */}
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin px-4 py-3">
                     <label className="flex items-start gap-3 cursor-pointer">
                       <input
                         type="checkbox"
