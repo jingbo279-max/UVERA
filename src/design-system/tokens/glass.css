@@ -74,28 +74,33 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --glass-stroke-width:  1px;
-  /* 2026-05-18 round-21 — dim plateau alphas 调整 (0.08→0.22 / 0.06→0.18).
-     方向 (135° 4-stop) 已 lock in round-20 per Leon swatch read.
-     上轮 bug: dim alpha 0.08 在 1px stroke 上 = 视觉 invisible,长 perimeter
-     segments (top edge mid / bottom edge mid 等) 看起来 "no stroke" → Leon 反馈
-     "border 消失". Figma swatch 视觉 audit 显示 dim 段仍有可见 alpha (~0.20).
-     修复: 提高 dim plateau alpha + 同步轻提 corner peak 保 contrast. */
+  /* 2026-05-18 round-22 — Figma 权威 spec 应用 (Leon 截图 Code 模式 Color
+     style details for var "Windows/(Stroke) Glass Specular").
+     真实 spec: linear-gradient(157deg, white 40%, 0.01%, 0.01%, 10%).
+     角度: 157° (不是 135° 不是 180°,我之前两次都靠目测 168×168 抽象色卡
+     失败 — MCP get_variable_defs 返回空,无法获取 gradient stops).
+     Stop 分布: 极不对称 — 一端 40% 强高光,另一端 10% subtle 反射,
+     中段两个 ~0 alpha (视觉 invisible by design).
+     这意味着 panel 视觉边界主要靠 fill + drop shadow + backdrop-blur 撑,
+     stroke 仅是一角的"specular highlight"加强. */
   --glass-stroke-spec:
-    linear-gradient(135deg,
-      rgba(255, 255, 255, 0.60) 0%,
-      rgba(255, 255, 255, 0.22) 35%,
-      rgba(255, 255, 255, 0.22) 65%,
-      rgba(255, 255, 255, 0.50) 100%);
-  --glass-stroke-shadow: 0 2px 6px rgba(0, 0, 0, 0.20);
+    linear-gradient(157deg,
+      rgba(255, 255, 255, 0.40) 0%,
+      rgba(255, 255, 255, 0.0001) 33%,
+      rgba(255, 255, 255, 0.0001) 66%,
+      rgba(255, 255, 255, 0.10) 100%);
+  --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 .dark {
+  /* Figma var is mode-agnostic per current spec — same values for dark.
+     If Leon later confirms dark mode has different stops, override here. */
   --glass-stroke-spec:
-    linear-gradient(135deg,
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0.18) 35%,
-      rgba(255, 255, 255, 0.18) 65%,
-      rgba(255, 255, 255, 0.45) 100%);
-  --glass-stroke-shadow: 0 2px 6px rgba(0, 0, 0, 0.30);
+    linear-gradient(157deg,
+      rgba(255, 255, 255, 0.40) 0%,
+      rgba(255, 255, 255, 0.0001) 33%,
+      rgba(255, 255, 255, 0.0001) 66%,
+      rgba(255, 255, 255, 0.10) 100%);
+  --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.20);
 }
 
 /* ── Regular ─────────────────────────────────────────────────────────────── */
