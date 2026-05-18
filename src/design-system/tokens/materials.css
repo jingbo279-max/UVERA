@@ -136,3 +136,152 @@
   background:     var(--material-thick-layer2-bg);
   mix-blend-mode: var(--material-thick-layer2-blend);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Controls / Fills (visionOS) + Separator
+   ───────────────────────────────────────────────────────────────────────────
+   2026-05-18 Leon round-16 — 5 control fill states + Separator overlay
+   verified from Figma:
+     .fill-idle      ← node 139:23932 — default visible (layer 1 NO blend)
+     .fill-hover     ← node 139:23934 — subtle (visionOS gaze-hover semantics)
+     .fill-pinch     ← node 139:23933 — active press (heaviest non-selected)
+     .fill-selected  ← node 139:23931 — full white + color-dodge (single layer)
+     .fill-disabled  ← node 139:23930 — same values as Hover per Figma
+     .fill-separator ← node 139:23903 — Separators/Separator overlay
+
+   ⚠️ visionOS state semantics 不直接映射到 web pointer events:
+     · Hover (Figma) < Idle (Figma)  — visionOS Hover = eye-tracking gaze
+       attention, 是 subtle ambient feedback,不是 pointer-hover 的视觉强调
+     · Pinch (Figma) = "捏合点击" 的 active press,对应 web `:active`
+   不做 :hover / :active auto-binding,consumer 按 UX 意图手动应用 class.
+
+   实现策略同 .material-*: ::before + ::after 双层 mix-blend-mode overlay,
+   Selected 例外 (single layer,只用 ::before).
+
+   SSOT — 调一处全同步:
+     所有 layer bg / blend 抽到 `:root --fill-*-*` vars.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Idle — default visible control fill (layer 1 normal/no blend per Figma) */
+  --fill-idle-layer1-bg:        rgba(255, 255, 255, 0.07);
+  --fill-idle-layer1-blend:     normal;
+  --fill-idle-layer2-bg:        rgba(94, 94, 94, 0.18);
+  --fill-idle-layer2-blend:     color-dodge;
+
+  /* Hover — subtle ambient attention (gaze in visionOS) */
+  --fill-hover-layer1-bg:       rgba(255, 255, 255, 0.04);
+  --fill-hover-layer1-blend:    lighten;
+  --fill-hover-layer2-bg:       rgba(94, 94, 94, 0.06);
+  --fill-hover-layer2-blend:    color-dodge;
+
+  /* Pinch — active press (heaviest non-selected) */
+  --fill-pinch-layer1-bg:       rgba(255, 255, 255, 0.16);
+  --fill-pinch-layer1-blend:    lighten;
+  --fill-pinch-layer2-bg:       rgba(94, 94, 94, 0.36);
+  --fill-pinch-layer2-blend:    color-dodge;
+
+  /* Selected — single layer 100% white + color-dodge */
+  --fill-selected-bg:           rgba(255, 255, 255, 1.00);
+  --fill-selected-blend:        color-dodge;
+
+  /* Disabled — Figma values identical to Hover (visually muted on dark BG) */
+  --fill-disabled-layer1-bg:    rgba(255, 255, 255, 0.04);
+  --fill-disabled-layer1-blend: lighten;
+  --fill-disabled-layer2-bg:    rgba(94, 94, 94, 0.06);
+  --fill-disabled-layer2-blend: color-dodge;
+
+  /* Separator — hairline overlay (between Idle and Hover in intensity) */
+  --fill-separator-layer1-bg:    rgba(255, 255, 255, 0.07);
+  --fill-separator-layer1-blend: lighten;
+  --fill-separator-layer2-bg:    rgba(94, 94, 94, 0.15);
+  --fill-separator-layer2-blend: color-dodge;
+}
+
+/* ── Shared structural rules (fills + separator) ── */
+.fill-idle,
+.fill-hover,
+.fill-pinch,
+.fill-selected,
+.fill-disabled,
+.fill-separator {
+  position: relative;
+}
+.fill-idle > *,
+.fill-hover > *,
+.fill-pinch > *,
+.fill-selected > *,
+.fill-disabled > *,
+.fill-separator > * {
+  position: relative;
+  z-index: 1;
+}
+.fill-idle::before, .fill-idle::after,
+.fill-hover::before, .fill-hover::after,
+.fill-pinch::before, .fill-pinch::after,
+.fill-disabled::before, .fill-disabled::after,
+.fill-separator::before, .fill-separator::after,
+/* Selected: single layer — only ::before */
+.fill-selected::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* ── Idle: 2 layers (layer 1 normal, layer 2 color-dodge) ── */
+.fill-idle::before {
+  background:     var(--fill-idle-layer1-bg);
+  mix-blend-mode: var(--fill-idle-layer1-blend);
+}
+.fill-idle::after {
+  background:     var(--fill-idle-layer2-bg);
+  mix-blend-mode: var(--fill-idle-layer2-blend);
+}
+
+/* ── Hover: 2 layers (lighten + color-dodge), weakest values ── */
+.fill-hover::before {
+  background:     var(--fill-hover-layer1-bg);
+  mix-blend-mode: var(--fill-hover-layer1-blend);
+}
+.fill-hover::after {
+  background:     var(--fill-hover-layer2-bg);
+  mix-blend-mode: var(--fill-hover-layer2-blend);
+}
+
+/* ── Pinch: 2 layers (lighten + color-dodge), heaviest ── */
+.fill-pinch::before {
+  background:     var(--fill-pinch-layer1-bg);
+  mix-blend-mode: var(--fill-pinch-layer1-blend);
+}
+.fill-pinch::after {
+  background:     var(--fill-pinch-layer2-bg);
+  mix-blend-mode: var(--fill-pinch-layer2-blend);
+}
+
+/* ── Selected: single layer 100% white + color-dodge ── */
+.fill-selected::before {
+  background:     var(--fill-selected-bg);
+  mix-blend-mode: var(--fill-selected-blend);
+}
+
+/* ── Disabled: 2 layers (matches Hover spec per Figma) ── */
+.fill-disabled::before {
+  background:     var(--fill-disabled-layer1-bg);
+  mix-blend-mode: var(--fill-disabled-layer1-blend);
+}
+.fill-disabled::after {
+  background:     var(--fill-disabled-layer2-bg);
+  mix-blend-mode: var(--fill-disabled-layer2-blend);
+}
+
+/* ── Separator: 2 layers (lighten + color-dodge) ── */
+.fill-separator::before {
+  background:     var(--fill-separator-layer1-bg);
+  mix-blend-mode: var(--fill-separator-layer1-blend);
+}
+.fill-separator::after {
+  background:     var(--fill-separator-layer2-bg);
+  mix-blend-mode: var(--fill-separator-layer2-blend);
+}
