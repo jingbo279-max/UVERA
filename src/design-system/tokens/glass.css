@@ -74,28 +74,27 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --glass-stroke-width:  1px;
-  /* 2026-05-18 round-20 — CORRECT 方向: 135° diagonal 4-stop.
-     Leon 5/18 重读 Figma node 139:23912 swatch: 实际是"top-left + bottom-right
-     corners 亮 / left-bottom-mid + right-top-mid 暗"= linear-gradient 135°
-     起止两端 highlight + 中段 dim. 我 round-7~10 直觉对但被 .dark .glass-
-     regular inset shadow 覆盖 (specificity 战争),round-11 误判改 180° vertical
-     是 wrong turn. round-19 修了 specificity; round-20 补回正确 135° spec.
-     去掉 inset highlight (让 gradient stroke 单独承担,避免 inset 干扰对角线感). */
+  /* 2026-05-18 round-21 — dim plateau alphas 调整 (0.08→0.22 / 0.06→0.18).
+     方向 (135° 4-stop) 已 lock in round-20 per Leon swatch read.
+     上轮 bug: dim alpha 0.08 在 1px stroke 上 = 视觉 invisible,长 perimeter
+     segments (top edge mid / bottom edge mid 等) 看起来 "no stroke" → Leon 反馈
+     "border 消失". Figma swatch 视觉 audit 显示 dim 段仍有可见 alpha (~0.20).
+     修复: 提高 dim plateau alpha + 同步轻提 corner peak 保 contrast. */
   --glass-stroke-spec:
     linear-gradient(135deg,
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0.08) 35%,
-      rgba(255, 255, 255, 0.08) 65%,
-      rgba(255, 255, 255, 0.45) 100%);
+      rgba(255, 255, 255, 0.60) 0%,
+      rgba(255, 255, 255, 0.22) 35%,
+      rgba(255, 255, 255, 0.22) 65%,
+      rgba(255, 255, 255, 0.50) 100%);
   --glass-stroke-shadow: 0 2px 6px rgba(0, 0, 0, 0.20);
 }
 .dark {
   --glass-stroke-spec:
     linear-gradient(135deg,
-      rgba(255, 255, 255, 0.50) 0%,
-      rgba(255, 255, 255, 0.06) 35%,
-      rgba(255, 255, 255, 0.06) 65%,
-      rgba(255, 255, 255, 0.40) 100%);
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.18) 35%,
+      rgba(255, 255, 255, 0.18) 65%,
+      rgba(255, 255, 255, 0.45) 100%);
   --glass-stroke-shadow: 0 2px 6px rgba(0, 0, 0, 0.30);
 }
 
