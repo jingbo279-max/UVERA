@@ -2150,9 +2150,12 @@ export default function SparkMode({
 
         {/* ── Right: Info / Actions pane (440 wide, Figma node 139:23912) ──
          * 2026-05-06 Phase 1 refactor: outer styling extracted to
-         * .glass-pane-container utility class (glass.css). Class includes
-         * specular gradient stroke + drop shadow + ::before bg layer
-         * (rgba(128,128,128,0.3) + blur 50px, no luminosity). */}
+         * .glass-pane-container utility class (glass.css).
+         * 2026-05-19 round-27 (Leon): .glass-pane-container 收编到
+         * authoritative Windows/Glass spec — stroke 走 SSOT
+         * --glass-stroke-spec (157deg/4-stop), fill 加 mix-blend-mode:
+         * luminosity 让 panel 跟视频 backdrop 做 luminosity blend
+         * (Figma node 139:23912 / swatch 865:1172). */}
         <aside
           className="glass-pane-container flex-shrink-0 flex flex-col"
           style={{ width: 440 }}
