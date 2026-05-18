@@ -37,10 +37,20 @@ const VIDEO_TYPES = [
 // that future revisions of this text don't undermine evidentiary value of
 // older records — we can prove exactly which disclaimer the user clicked.
 // IMPORTANT: do NOT mutate this string in-place. If you need to change the
-// language, bump the version too (e.g. 'v2-2026-MM-DD').
-const COPYRIGHT_TEXT_VERSION = 'v1-2026-05-07';
+// language, bump the version too (e.g. 'v3-2026-MM-DD').
+//
+// Version history:
+//   v1-2026-05-07 — Initial verbose legalese (~90 words, civil + criminal
+//                   liability, jurisdiction, IP-disclosure, subpoenas).
+//   v2-2026-05-18 — Leon UX pass: shortened to ~55 words keeping core
+//                   covenants: (a) copyright ownership / authorization,
+//                   (b) infringing uploads removed + legal action,
+//                   (c) metadata preserved for lawful takedown notices.
+//                   Civil/criminal/jurisdiction clauses dropped — Terms
+//                   of Service already covers those (linked in footer).
+const COPYRIGHT_TEXT_VERSION = 'v2-2026-05-18';
 const COPYRIGHT_TEXT =
-  "I confirm that I own the copyright to this video, or have full authorization from the rights holder to upload and distribute it on uvera.ai. I understand that any upload that infringes third-party rights will be removed without notice and may result in legal action — including civil and criminal liability under applicable copyright law in the user's jurisdiction. uvera.ai will preserve and disclose upload metadata (including IP address and account information) in response to lawful takedown notices and subpoenas.";
+  "I own this video's copyright (or have full authorization) and may distribute it on uvera.ai. Infringing uploads will be removed and may result in legal action. uvera.ai may preserve upload metadata to respond to lawful takedown notices.";
 
 // Hard cap on user-uploaded videos. Server enforces the same limit
 // (see /api/user-videos/init-upload). 500 MB is a deliberate sweet spot:
@@ -3572,13 +3582,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
            *   目标 desktop 标准视口 (≥768) 不滚动. */
           <div className="animate-fade-in space-y-3">
 
-            {/* ─── Header (page-level intro,与上块宽度对位居中) ──────── */}
+            {/* ─── Header (page-level intro,与上块宽度对位居中)
+             * 2026-05-18 Leon round-3 — 1440×900 不滚动目标:删 paragraph
+             * (48h review 信息下移到 Terms footer 行 inline).
+             * Header 仅保留 eyebrow + h2,节省 ~30px 垂直高度. */}
             <div className="max-w-[720px] mx-auto px-1">
               <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
               <h2 className="text-xl md:text-2xl font-medium text-label tracking-tight mt-1" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
-              <p className="text-xs text-label-secondary mt-1">
-                After admin review (typically within <span className="font-medium text-label">48 hours</span>) your video will be published on Discover.
-              </p>
             </div>
 
             {uploadResult?.ok ? (
@@ -3604,8 +3614,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="max-w-[720px] mx-auto liquid-glass rounded-2xl p-2">
                   <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 space-y-3">
 
-                    {/* Drop-zone — 嵌入: bg 完全透明,dashed border 较淡 */}
-                    <label className={`relative flex flex-col items-center justify-center w-full min-h-[120px] px-4 py-6 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                    {/* Drop-zone — 嵌入: bg 完全透明,dashed border 较淡.
+                     * 2026-05-18 Leon round-3 — min-h 120→100,py 6→5 节省 ~22px. */}
+                    <label className={`relative flex flex-col items-center justify-center w-full min-h-[100px] px-4 py-5 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
                       <CloudArrowUp size={28} className="text-label-secondary mb-2" />
                       {uploadFile ? (
                         <>
@@ -3711,10 +3722,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </div>
                   )}
 
-                  {/* Action row: Terms (left flex-1) + Submit pill (right) */}
+                  {/* Action row: Terms + 48h note (left flex-1) + Submit pill (right).
+                   * 2026-05-18 Leon round-3 — 48h review 信息从 Header
+                   * paragraph 下移到这里,与 Terms 合并一行控制总高度. */}
                   <div className="px-4 pt-2 pb-1 flex items-center justify-between gap-3 flex-wrap">
-                    <p className="text-[10px] text-label-tertiary flex-1 min-w-0">
-                      By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>.
+                    <p className="text-[10px] text-label-tertiary flex-1 min-w-0 leading-relaxed">
+                      By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. <span className="text-label-secondary">~48h review before publishing.</span>
                     </p>
                     <button
                       onClick={handleVideoSubmitForReview}
