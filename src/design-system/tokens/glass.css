@@ -1,9 +1,27 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   Liquid Glass — Apple-spec material token system (variablized)
+   Glass Materials — Apple iOS UIBlurEffect + visionOS Windows/Glass spec
    ───────────────────────────────────────────────────────────────────────────
+   ⚠️ NAMING NOTICE (2026-05-18 Leon disambiguation):
+     This family encodes the **iOS UIBlurEffect.Style** taxonomy (older
+     spec, .regularMaterial / .thinMaterial / .ultraThinMaterial / .thickMaterial)
+     and visionOS Windows/Glass (Figma node 139:23912, Glass Specular stroke).
+
+     It is NOT Apple's "Liquid Glass" — that's a separate, newer material
+     announced at WWDC 2025 (iOS 26 / iPadOS 26 only, dynamic refraction +
+     living edge highlights). We are on Desktop web and do NOT implement
+     Liquid Glass.
+
+     Class names retain the `.liquid-glass*` prefix as legacy (rename is a
+     future PR — impacts 60+ consumer sites). When selecting a material
+     for new work:
+       · floating windows / panels  →  this family (.liquid-glass*)
+       · content surfaces inside    →  Views Materials (.material-*,
+                                       see tokens/materials.css)
+       · iOS 26 Liquid Glass        →  NOT IN SCOPE (Desktop)
+
    Each variant exposes --_glass-* private variables for:
      bg, blur, saturate, brightness, border
-   These map 1:1 to Figma "Glass" Variable Collection.
+   These map 1:1 to Figma "Glass" Variable Collection (visionOS spec).
    box-shadow kept inline (complex multi-value, not practical to variablize).
 
    Base variants:
