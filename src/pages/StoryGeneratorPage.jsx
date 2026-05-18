@@ -3556,8 +3556,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             init-upload → Stream Direct Upload → finalize → admin review queue.
             See migrations/20260507_user_video_uploads.up.sql for full schema. */}
         {generationMode === 'upload' && (
-          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
-            <div>
+          /* 2026-05-18 Leon — Upload Video 重排为"上下两大块控制平台"结构,
+           * 与 Library work-detail / Leon 参考图 (Create AI Agent App) 同语言:
+           *   - 上块 = 主呈现 (Upload Video: file picker / 已选文件预览)
+           *   - 下块 = 控制台 (metadata 录入 + copyright + submit)
+           * 两块都用 liquid-glass-clear,与 Create dark spotlight BG 协同;
+           * 下块内部用 nested rounded-xl wash sub-card 表达"input vs ack vs action"层次,
+           * 与 5/17 Library work-detail 落地的 sub-card 模式一致.
+           * Header (eyebrow + h2 + 48h note) 裸放在两块之上,page-level intro. */
+          <div className="animate-fade-in space-y-3">
+
+            {/* ─── Header (page-level intro) ────────────────────────────── */}
+            <div className="px-1">
               <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
               <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mt-1" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
               <p className="text-sm text-label-secondary mt-2">
@@ -3566,8 +3576,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             </div>
 
             {uploadResult?.ok ? (
-              // ─── Success state ─────────────────────────────────────────
-              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-6 text-center space-y-3">
+              /* ─── Success state ─────────────────────────────────────────
+               * 成功态不走"上下两块",单一确认 card.
+               * 容器统一升级到 liquid-glass-clear (与下方两块同语言),
+               * emerald accent 保留在 CheckCircle icon / Upload another button. */
+              <div className="liquid-glass-clear rounded-2xl p-6 text-center space-y-3">
                 <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
                 <h3 className="text-lg font-medium text-label">Submitted for review</h3>
                 <p className="text-sm text-label-secondary max-w-md mx-auto">
@@ -3583,45 +3596,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
             ) : (
               <>
-                {/* ─── Title ─────────────────────────────────────────────── */}
-                <div>
-                  <label className="block text-sm font-medium text-label mb-2">
-                    Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={uploadTitle}
-                    onChange={(e) => setUploadTitle(e.target.value)}
-                    maxLength={200}
-                    disabled={uploadIsSubmitting}
-                    placeholder="A short, descriptive title (e.g. 'Sunset over Tokyo Tower')"
-                    className="w-full px-4 py-3 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
-                  />
-                  <div className="text-xs text-label-tertiary mt-1">{uploadTitle.length} / 200</div>
-                </div>
-
-                {/* ─── Description ──────────────────────────────────────── */}
-                <div>
-                  <label className="block text-sm font-medium text-label mb-2">Description <span className="text-label-tertiary text-xs">(optional)</span></label>
-                  <textarea
-                    value={uploadDescription}
-                    onChange={(e) => setUploadDescription(e.target.value)}
-                    maxLength={2000}
-                    rows={3}
-                    disabled={uploadIsSubmitting}
-                    placeholder="Tell viewers what this video is about."
-                    className="w-full px-4 py-3 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
-                  />
-                  <div className="text-xs text-label-tertiary mt-1">{uploadDescription.length} / 2000</div>
-                </div>
-
-                {/* ─── File picker ──────────────────────────────────────── */}
-                <div>
-                  <label className="block text-sm font-medium text-label mb-2">
-                    Video file <span className="text-red-500">*</span>
-                  </label>
-                  <label className={`relative flex flex-col items-center justify-center w-full min-h-[140px] px-4 py-8 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-background-tertiary bg-background opacity-60 cursor-not-allowed' : 'border-background-tertiary bg-background hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
-                    <CloudArrowUp size={32} className="text-label-secondary mb-2" />
+                {/* ─── 上块: File preview / drop-zone (主呈现) ───────────
+                 * liquid-glass-clear 外壳 p-2,内含 drop-zone (空) / 文件 info (已选).
+                 * Drop-zone bg 用 wash transparent (而非 bg-background),与玻璃融合;
+                 * dashed border 用 black/white alpha (token border 在 liquid-glass
+                 * 上对比过弱). */}
+                <div className="liquid-glass-clear rounded-2xl p-2">
+                  <label className={`relative flex flex-col items-center justify-center w-full min-h-[200px] px-4 py-10 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/15 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.03] opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 bg-black/[0.03] dark:bg-white/[0.04] hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                    <CloudArrowUp size={36} className="text-label-secondary mb-3" />
                     {uploadFile ? (
                       <>
                         <span className="text-sm font-medium text-label">{uploadFile.name}</span>
@@ -3656,61 +3638,111 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </label>
                 </div>
 
-                {/* ─── Copyright affirmation ────────────────────────────── */}
-                <div className="bg-background border border-orange-500/30 rounded-xl p-4">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={uploadCopyrightChecked}
-                      onChange={(e) => setUploadCopyrightChecked(e.target.checked)}
-                      disabled={uploadIsSubmitting}
-                      className="mt-1 w-4 h-4 rounded border-background-tertiary text-accent focus:ring-2 focus:ring-accent shrink-0"
-                    />
-                    <span className="text-xs text-label-secondary leading-relaxed">
-                      <span className="font-medium text-label block mb-1">Copyright Acknowledgement (required)</span>
-                      {COPYRIGHT_TEXT}
-                    </span>
-                  </label>
-                </div>
+                {/* ─── 下块: 控制台 (metadata + acknowledgement + action) ────
+                 * liquid-glass-clear 外壳 p-2,space-y-2 拉开 sub-card.
+                 * 内层:
+                 *   sub-card 1 (rounded-xl wash) = Title + Description (input data)
+                 *   sub-card 2 (rounded-xl wash) = Copyright acknowledgement
+                 *   裸放 = Progress / Error / Submit / Terms footer (action + status) */}
+                <div className="liquid-glass-clear rounded-2xl p-2 space-y-2">
 
-                {/* ─── Progress / error ─────────────────────────────────── */}
-                {uploadIsSubmitting && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs text-label-secondary">
-                      <span>Uploading… please keep this tab open</span>
-                      <span className="font-medium text-label">{uploadProgress}%</span>
-                    </div>
-                    <div className="w-full h-2 bg-background-tertiary rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-accent transition-[width] duration-200"
-                        style={{ width: `${uploadProgress}%` }}
+                  {/* sub-card 1: Title + Description (用户录入的 metadata) */}
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-4 space-y-4">
+                    {/* Title */}
+                    <div>
+                      <label className="block text-sm font-medium text-label mb-2">
+                        Title <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={uploadTitle}
+                        onChange={(e) => setUploadTitle(e.target.value)}
+                        maxLength={200}
+                        disabled={uploadIsSubmitting}
+                        placeholder="A short, descriptive title (e.g. 'Sunset over Tokyo Tower')"
+                        className="w-full px-4 py-3 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
                       />
+                      <div className="text-xs text-label-tertiary mt-1">{uploadTitle.length} / 200</div>
+                    </div>
+
+                    {/* Description */}
+                    <div>
+                      <label className="block text-sm font-medium text-label mb-2">Description <span className="text-label-tertiary text-xs">(optional)</span></label>
+                      <textarea
+                        value={uploadDescription}
+                        onChange={(e) => setUploadDescription(e.target.value)}
+                        maxLength={2000}
+                        rows={3}
+                        disabled={uploadIsSubmitting}
+                        placeholder="Tell viewers what this video is about."
+                        className="w-full px-4 py-3 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
+                      />
+                      <div className="text-xs text-label-tertiary mt-1">{uploadDescription.length} / 2000</div>
                     </div>
                   </div>
-                )}
 
-                {uploadResult && !uploadResult.ok && (
-                  <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-500">
-                    {uploadResult.message}
+                  {/* sub-card 2: Copyright affirmation (acknowledgement)
+                   * 独立 sub-card 因为它是 separate cognitive step ("I agree"
+                   * vs "I describe"). 原 orange border 去除 — 统一到 wash 语言,
+                   * acknowledgement 的"重要感"靠 "(required)" 文案 + disabled
+                   * Submit 强化. */}
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={uploadCopyrightChecked}
+                        onChange={(e) => setUploadCopyrightChecked(e.target.checked)}
+                        disabled={uploadIsSubmitting}
+                        className="mt-1 w-4 h-4 rounded border-background-tertiary text-accent focus:ring-2 focus:ring-accent shrink-0"
+                      />
+                      <span className="text-xs text-label-secondary leading-relaxed">
+                        <span className="font-medium text-label block mb-1">Copyright Acknowledgement (required)</span>
+                        {COPYRIGHT_TEXT}
+                      </span>
+                    </label>
                   </div>
-                )}
 
-                {/* ─── Submit ───────────────────────────────────────────── */}
-                <button
-                  onClick={handleVideoSubmitForReview}
-                  disabled={uploadIsSubmitting || !uploadFile || !uploadTitle.trim() || !uploadCopyrightChecked}
-                  className="w-full py-3 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
-                >
-                  {uploadIsSubmitting ? (
-                    <><CircleNotch size={16} className="animate-spin" /> Uploading…</>
-                  ) : (
-                    <>Submit for review</>
+                  {/* 裸放区 (action + status): Progress / Error / Submit / Terms footer.
+                   * 与 Library work-detail actions row 同模式 — 不加 inner rounded,
+                   * 仅 px-4 让起始位与上方 sub-card 内容左缘对齐. */}
+                  {uploadIsSubmitting && (
+                    <div className="px-4 pt-2 space-y-2">
+                      <div className="flex items-center justify-between text-xs text-label-secondary">
+                        <span>Uploading… please keep this tab open</span>
+                        <span className="font-medium text-label">{uploadProgress}%</span>
+                      </div>
+                      <div className="w-full h-2 bg-black/[0.08] dark:bg-white/[0.10] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-accent transition-[width] duration-200"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                    </div>
                   )}
-                </button>
 
-                <p className="text-xs text-label-tertiary text-center">
-                  By submitting, you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> and <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. Infringing uploads will be removed and may be reported to the rights holder.
-                </p>
+                  {uploadResult && !uploadResult.ok && (
+                    <div className="mx-4 mt-2 bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-500">
+                      {uploadResult.message}
+                    </div>
+                  )}
+
+                  <div className="px-4 pt-2 pb-1 space-y-2">
+                    <button
+                      onClick={handleVideoSubmitForReview}
+                      disabled={uploadIsSubmitting || !uploadFile || !uploadTitle.trim() || !uploadCopyrightChecked}
+                      className="w-full py-3 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                    >
+                      {uploadIsSubmitting ? (
+                        <><CircleNotch size={16} className="animate-spin" /> Uploading…</>
+                      ) : (
+                        <>Submit for review</>
+                      )}
+                    </button>
+                    <p className="text-xs text-label-tertiary text-center">
+                      By submitting, you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> and <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. Infringing uploads will be removed and may be reported to the rights holder.
+                    </p>
+                  </div>
+                </div>
               </>
             )}
           </div>
