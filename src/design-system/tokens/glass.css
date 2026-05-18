@@ -548,7 +548,13 @@
 .glass-pane-container {
   position: relative;
   border-radius: 20px;
-  border: var(--glass-stroke-width) solid transparent;
+  /* 2026-05-19 round-28 — Stroke 1.4px (Figma authoritative, override SSOT
+     --glass-stroke-width=1px). Leon 5/18 "重 ring" 决策针对的是 chip/
+     control 这种小尺寸 element;440×800 大 panel 1px 太细,在 dark
+     backdrop 上 stroke 视觉强度远不及 Figma ref。Panel 1.4px 不会有
+     "重 ring" 感(stroke 相对 panel 面积比例小)。B2 推广时再考虑是否
+     抽 --glass-stroke-width-panel SSOT。 */
+  border: 1.4px solid transparent;
   background:
     linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)) padding-box,
     var(--glass-stroke-spec) border-box;
