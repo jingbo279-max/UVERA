@@ -3681,10 +3681,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        * 与左 drop-zone 同底对齐. */}
                       <div className="flex flex-col gap-3 min-h-0">
                         {/* Title — placeholder 含字数上限说明 (≤200).
-                         * 2026-05-18 Leon round-10 — dark mode 加 inset shadow
-                         * 实现"陷入"感: bg 更深 (black/40) + 顶部 inset 阴影
-                         * (sunlight from above can't reach inside) 视觉上像
-                         * 嵌入到 sub-card wash 表面的凹槽. */}
+                         * 2026-05-18 round-13 — "陷入"效果替换 v10 手写 inset
+                         * 为 Figma 已验证的 .material-recessed inset shadow
+                         * 4-stack spec (--material-recessed-inset-shadow,
+                         * see tokens/materials.css). <input> 不渲染 pseudo-
+                         * element,只用 shadow var 单独应用,bg approximation
+                         * 仍走 dark:bg-black/40 (blend 结果在 Create dark BG
+                         * 上的近似). 调 var 一处全同步,不再手抄. */}
                         <input
                           type="text"
                           value={uploadTitle}
@@ -3692,11 +3695,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           maxLength={200}
                           disabled={uploadIsSubmitting}
                           placeholder="Title * (≤200)"
-                          className="w-full px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/[0.06] rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)]"
+                          className="w-full px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/[0.06] rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 dark:shadow-[var(--material-recessed-inset-shadow)]"
                         />
                         {/* Description — placeholder 含字数上限说明 (≤2000),
                          * flex-1 + min-h-0 让 textarea 高度 fill 剩余 grid 行.
-                         * round-10 — 同 Title 同款 dark mode 陷入效果. */}
+                         * Recessed inset shadow var 同源,与 Title 一致. */}
                         <textarea
                           value={uploadDescription}
                           onChange={(e) => setUploadDescription(e.target.value)}
@@ -3704,7 +3707,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           rows={2}
                           disabled={uploadIsSubmitting}
                           placeholder="Description (optional, ≤2000)"
-                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/[0.06] rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none dark:shadow-[inset_0_2px_4px_rgba(0,0,0,0.35)]"
+                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/[0.06] rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none dark:shadow-[var(--material-recessed-inset-shadow)]"
                         />
                       </div>
                     </div>

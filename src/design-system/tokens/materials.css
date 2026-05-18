@@ -1,0 +1,136 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   visionOS Views Materials — content surfaces (sit inside Windows/panels)
+   ───────────────────────────────────────────────────────────────────────────
+   2026-05-18 Leon — taxonomy 固化 (single source of truth).
+   4 variants verified from Figma (file lKatfXIfgAii0NHTXenM71):
+     .material-recessed  ← node 139:23911 — sunken inset (深陷入 + 4-stack inner shadow)
+     .material-thin      ← node 139:23916 — faintest light wash
+     .material-regular   ← node 139:23915 — mid burn + luminosity
+     .material-thick     ← node 139:23913 — heaviest burn (Figma label "Thicker")
+
+   实现策略 — 双层 mix-blend-mode overlay:
+     .material-* 用 ::before + ::after 两层 pseudo-element 叠加 blend layers,
+     保留 visionOS "材质拾取背景色" 的 dynamic adaptation 特性.
+
+   家族区分 (两套共存):
+     .liquid-glass-*  → Windows (floating glass panels, backdrop-filter blur + tint)
+     .material-*      → Views    (content surfaces inside windows, blend overlays)
+
+   使用约定:
+     1. 元素自带 position 上下文 (block elements OK by default).
+     2. 子内容自动 z-index:1 (`& > *` rule) 不被 overlay 盖.
+     3. rounded-* 在元素上设置,pseudo-element `border-radius: inherit` 自动跟.
+     4. 不要在祖先用 `isolation: isolate` / `transform` 切断 stacking — mix-blend-mode
+        需要能"看见"祖先 BG 才能 blend.
+     5. <input> / <textarea> 不渲染 pseudo-elements → 需 wrapper div 套一层,
+        或仅用 box-shadow var (--material-recessed-inset-shadow) 单独应用.
+
+   SSOT — 调一处全同步:
+     所有 layer bg / blend / inset shadow 抽到 `:root --material-*` vars.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Recessed (sunken — deepest of the 4) ── */
+  --material-recessed-layer1-bg:     rgba(0, 0, 0, 0.10);
+  --material-recessed-layer1-blend:  luminosity;
+  --material-recessed-layer2-bg:     rgba(208, 208, 208, 0.50);
+  --material-recessed-layer2-blend:  color-burn;
+  /* 4-stack inset shadow — Figma Effects on Recessed swatch (node 139:23911):
+     2× top-down dark blur + 2× bottom-up white edge. "Carved-in" depth cue. */
+  --material-recessed-inset-shadow:
+    inset 0 1.5px 4px 0 rgba(0, 0, 0, 0.10),
+    inset 0 1.5px 4px 0 rgba(0, 0, 0, 0.08),
+    inset 0 -0.5px 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -0.5px 1px 0 rgba(255, 255, 255, 0.30);
+
+  /* ── Thin (lightest — slight lift) ── */
+  --material-thin-layer1-bg:         rgba(255, 255, 255, 0.07);
+  --material-thin-layer1-blend:      lighten;
+  --material-thin-layer2-bg:         rgba(94, 94, 94, 0.13);
+  --material-thin-layer2-blend:      color-dodge;
+
+  /* ── Regular (mid darkening) ── */
+  --material-regular-layer1-bg:      rgba(214, 214, 214, 0.45);
+  --material-regular-layer1-blend:   color-burn;
+  --material-regular-layer2-bg:      rgba(0, 0, 0, 0.08);
+  --material-regular-layer2-blend:   luminosity;
+
+  /* ── Thick (heavy darkening — Figma label "Thicker") ── */
+  --material-thick-layer1-bg:        rgba(218, 218, 218, 0.92);
+  --material-thick-layer1-blend:     color-burn;
+  --material-thick-layer2-bg:        rgba(0, 0, 0, 0.10);
+  --material-thick-layer2-blend:     luminosity;
+}
+
+/* ── Shared structural rules ── */
+.material-recessed,
+.material-thin,
+.material-regular,
+.material-thick {
+  position: relative;
+}
+/* Auto-lift direct children above blend overlays */
+.material-recessed > *,
+.material-thin > *,
+.material-regular > *,
+.material-thick > * {
+  position: relative;
+  z-index: 1;
+}
+.material-recessed::before,
+.material-recessed::after,
+.material-thin::before,
+.material-thin::after,
+.material-regular::before,
+.material-regular::after,
+.material-thick::before,
+.material-thick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* ── Recessed: 2 blend layers + 4-stack inset shadow ── */
+.material-recessed::before {
+  background:     var(--material-recessed-layer1-bg);
+  mix-blend-mode: var(--material-recessed-layer1-blend);
+}
+.material-recessed::after {
+  background:     var(--material-recessed-layer2-bg);
+  mix-blend-mode: var(--material-recessed-layer2-blend);
+}
+.material-recessed {
+  box-shadow: var(--material-recessed-inset-shadow);
+}
+
+/* ── Thin: 2 blend layers (lighten + color-dodge) ── */
+.material-thin::before {
+  background:     var(--material-thin-layer1-bg);
+  mix-blend-mode: var(--material-thin-layer1-blend);
+}
+.material-thin::after {
+  background:     var(--material-thin-layer2-bg);
+  mix-blend-mode: var(--material-thin-layer2-blend);
+}
+
+/* ── Regular: 2 blend layers (color-burn + luminosity) ── */
+.material-regular::before {
+  background:     var(--material-regular-layer1-bg);
+  mix-blend-mode: var(--material-regular-layer1-blend);
+}
+.material-regular::after {
+  background:     var(--material-regular-layer2-bg);
+  mix-blend-mode: var(--material-regular-layer2-blend);
+}
+
+/* ── Thick: 2 blend layers (heavy color-burn + luminosity) ── */
+.material-thick::before {
+  background:     var(--material-thick-layer1-bg);
+  mix-blend-mode: var(--material-thick-layer1-blend);
+}
+.material-thick::after {
+  background:     var(--material-thick-layer2-bg);
+  mix-blend-mode: var(--material-thick-layer2-blend);
+}
