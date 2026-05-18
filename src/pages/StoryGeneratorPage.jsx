@@ -3582,14 +3582,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
            *   目标 desktop 标准视口 (≥768) 不滚动. */
           <div className="animate-fade-in space-y-3">
 
-            {/* ─── Header (page-level intro,与上块宽度对位居中)
-             * 2026-05-18 Leon round-3 — 1440×900 不滚动目标:删 paragraph
-             * (48h review 信息下移到 Terms footer 行 inline).
-             * Header 仅保留 eyebrow + h2,节省 ~30px 垂直高度. */}
-            <div className="max-w-[720px] mx-auto px-1">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
-              <h2 className="text-xl md:text-2xl font-medium text-label tracking-tight mt-1" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
-            </div>
+            {/* 2026-05-18 Leon round-4 — page-level Header 已移入上块 sub-card
+             * 内部顶部 (line ~3608 附近),与 file picker 视觉一体. */}
 
             {uploadResult?.ok ? (
               /* 成功态: 单卡确认,宽度对位下块 512. */
@@ -3608,70 +3602,89 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
             ) : (
               <>
-                {/* ─── 上块 (720): file picker + Title + Description ────
-                 * 三件统一进一个 inner sub-card,语义都是"用户提交的 work data".
-                 * Drop-zone bg transparent + 淡 dashed border → 嵌入玻璃. */}
+                {/* ─── 上块 (720): Header + Left(file picker) + Right(Title/Desc) ──
+                 * 2026-05-18 Leon round-4 — sub-card 顶部内嵌 Header (eyebrow +
+                 * h2),下方左右两列 grid:
+                 *   Left 240px = drop-zone (file picker)
+                 *   Right flex-1 = Title input + Description textarea
+                 * 横排节省 ~80-100px 垂直,助攻 1440×900 不滚动. mobile <md
+                 * 退回纵向 (grid-cols-1). */}
                 <div className="max-w-[720px] mx-auto liquid-glass rounded-2xl p-2">
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 space-y-3">
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 pt-4 space-y-3">
 
-                    {/* Drop-zone — 嵌入: bg 完全透明,dashed border 较淡.
-                     * 2026-05-18 Leon round-3 — min-h 120→100,py 6→5 节省 ~22px. */}
-                    <label className={`relative flex flex-col items-center justify-center w-full min-h-[100px] px-4 py-5 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
-                      <CloudArrowUp size={28} className="text-label-secondary mb-2" />
-                      {uploadFile ? (
-                        <>
-                          <span className="text-sm font-medium text-label">{uploadFile.name}</span>
-                          <span className="text-xs text-label-tertiary mt-0.5">
-                            {(uploadFile.size / 1024 / 1024).toFixed(1)} MB · {uploadFile.type || 'video'}
-                          </span>
-                          <span className="text-xs text-accent mt-1">Click to change</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-sm font-medium text-label">Click to select a video</span>
-                          <span className="text-xs text-label-tertiary mt-0.5">MP4, WebM, MOV — up to 500 MB</span>
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="video/*"
-                        disabled={uploadIsSubmitting}
-                        className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            setUploadFile(f);
-                            setUploadResult(null);
-                            // Auto-fill title from filename if empty
-                            if (!uploadTitle) {
-                              setUploadTitle(f.name.replace(/\.[^.]+$/, '').substring(0, 200));
+                    {/* Header inside sub-card top — eyebrow + h2.
+                     * pt-4 (sub-card 顶部 extra padding) 给 Header 留呼吸. */}
+                    <div>
+                      <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
+                      <h2 className="text-xl md:text-2xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
+                    </div>
+
+                    {/* Left + Right grid (md+) / stacked (sm).
+                     * items-stretch 让左 drop-zone 高度自动 follow 右列高度. */}
+                    <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-3 items-stretch">
+
+                      {/* Left: Drop-zone — bg transparent + 淡 dashed border (嵌入) */}
+                      <label className={`relative flex flex-col items-center justify-center min-h-[120px] px-3 py-4 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                        <CloudArrowUp size={26} className="text-label-secondary mb-2" />
+                        {uploadFile ? (
+                          <>
+                            <span className="text-xs font-medium text-label text-center break-all">{uploadFile.name}</span>
+                            <span className="text-[10px] text-label-tertiary mt-0.5">
+                              {(uploadFile.size / 1024 / 1024).toFixed(1)} MB
+                            </span>
+                            <span className="text-[10px] text-accent mt-1">Click to change</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-sm font-medium text-label">Select a video</span>
+                            <span className="text-[10px] text-label-tertiary mt-0.5 text-center">MP4, WebM, MOV<br/>up to 500 MB</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="video/*"
+                          disabled={uploadIsSubmitting}
+                          className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) {
+                              setUploadFile(f);
+                              setUploadResult(null);
+                              // Auto-fill title from filename if empty
+                              if (!uploadTitle) {
+                                setUploadTitle(f.name.replace(/\.[^.]+$/, '').substring(0, 200));
+                              }
                             }
-                          }
-                        }}
-                      />
-                    </label>
+                          }}
+                        />
+                      </label>
 
-                    {/* Title — no label,placeholder 兼任标识 (含 * required) */}
-                    <input
-                      type="text"
-                      value={uploadTitle}
-                      onChange={(e) => setUploadTitle(e.target.value)}
-                      maxLength={200}
-                      disabled={uploadIsSubmitting}
-                      placeholder="Title *"
-                      className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
-                    />
-
-                    {/* Description — no label,rows 缩为 2 控制总高度 */}
-                    <textarea
-                      value={uploadDescription}
-                      onChange={(e) => setUploadDescription(e.target.value)}
-                      maxLength={2000}
-                      rows={2}
-                      disabled={uploadIsSubmitting}
-                      placeholder="Description (optional)"
-                      className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
-                    />
+                      {/* Right: Title + Description.
+                       * flex-1 让 textarea 自动 fill 剩余高度. */}
+                      <div className="flex flex-col gap-3">
+                        {/* Title — placeholder 含字数上限说明 (≤200) */}
+                        <input
+                          type="text"
+                          value={uploadTitle}
+                          onChange={(e) => setUploadTitle(e.target.value)}
+                          maxLength={200}
+                          disabled={uploadIsSubmitting}
+                          placeholder="Title * (≤200)"
+                          className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
+                        />
+                        {/* Description — placeholder 含字数上限说明 (≤2000),
+                         * flex-1 让 textarea 高度自动配 left 列 drop-zone */}
+                        <textarea
+                          value={uploadDescription}
+                          onChange={(e) => setUploadDescription(e.target.value)}
+                          maxLength={2000}
+                          rows={2}
+                          disabled={uploadIsSubmitting}
+                          placeholder="Description (optional, ≤2000)"
+                          className="w-full flex-1 px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 
