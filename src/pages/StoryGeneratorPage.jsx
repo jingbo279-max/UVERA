@@ -3609,22 +3609,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *   Right flex-1 = Title input + Description textarea
                  * 横排节省 ~80-100px 垂直,助攻 1440×900 不滚动. mobile <md
                  * 退回纵向 (grid-cols-1). */}
-                <div className="max-w-[720px] mx-auto liquid-glass rounded-2xl p-2">
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3">
+                {/* 2026-05-18 Leon round-6:
+                 *   - 上块 height md+ 固定 405px (mobile 自适应避免高度爆 viewport)
+                 *   - drop-zone 宽高比 md+ aspect-[9/16] (portrait 竖向),
+                 *     由 stretch 高度 (~365) 反推 width ≈ 205px
+                 *   - grid template 改 [205px_1fr] 匹配 drop-zone 9:16 自然宽度
+                 *   - Header 水平居中 (text-center) */}
+                <div className="max-w-[720px] mx-auto liquid-glass rounded-2xl p-2 md:h-[405px]">
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 h-full">
 
-                    {/* Left + Right grid (md+) / stacked (sm).
-                     * items-stretch 让左 drop-zone 高度自动 follow 右列高度.
-                     * 2026-05-18 Leon round-5: Header 进一步下移到 drop-zone
-                     * 块内顶部 (不是 sub-card 顶部). */}
-                    <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-3 items-stretch">
+                    <div className="grid grid-cols-1 md:grid-cols-[205px_1fr] gap-3 items-stretch h-full">
 
-                      {/* Left: Drop-zone with embedded Header at top.
-                       * 布局: 顶部 Header (left-aligned) + 下方 flex-1 center 区
-                       * (cloud icon + 文件 info / empty hint).
-                       * min-h 180 给 Header (~55px) + center 区 (~100px) + padding 留空间. */}
-                      <label className={`relative flex flex-col min-h-[180px] px-3 pt-3 pb-3 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
-                        {/* Top: Header (Submit your work + Upload Video) */}
-                        <div className="text-left">
+                      {/* Left: Drop-zone — md+ aspect 9:16 (portrait),
+                       * mobile min-h-180 退回纵向单列 sane height.
+                       * 内部布局: 顶部 Header (centered) + flex-1 center 区
+                       * (cloud icon + 文件 info / empty hint). */}
+                      <label className={`relative flex flex-col min-h-[180px] md:min-h-0 md:aspect-[9/16] px-3 pt-3 pb-3 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                        {/* Top: Header (Submit your work + Upload Video) — 水平居中 */}
+                        <div className="text-center">
                           <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
                           <h2 className="text-lg md:text-xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
                         </div>
@@ -3668,8 +3670,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </label>
 
                       {/* Right: Title + Description.
-                       * flex-1 让 textarea 自动 fill 剩余高度. */}
-                      <div className="flex flex-col gap-3">
+                       * min-h-0 + textarea flex-1 让 textarea 自动 fill 剩余
+                       * 高度 (grid row 365 - Title ~40 - gap 12 ≈ 313px),
+                       * 与左 drop-zone 同底对齐. */}
+                      <div className="flex flex-col gap-3 min-h-0">
                         {/* Title — placeholder 含字数上限说明 (≤200) */}
                         <input
                           type="text"
@@ -3681,7 +3685,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
                         />
                         {/* Description — placeholder 含字数上限说明 (≤2000),
-                         * flex-1 让 textarea 高度自动配 left 列 drop-zone */}
+                         * flex-1 + min-h-0 让 textarea 高度 fill 剩余 grid 行 */}
                         <textarea
                           value={uploadDescription}
                           onChange={(e) => setUploadDescription(e.target.value)}
@@ -3689,7 +3693,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           rows={2}
                           disabled={uploadIsSubmitting}
                           placeholder="Description (optional, ≤2000)"
-                          className="w-full flex-1 px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
+                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
                         />
                       </div>
                     </div>
