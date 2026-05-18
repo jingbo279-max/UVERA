@@ -3612,16 +3612,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  *   Right flex-1 = Title input + Description textarea
                  * 横排节省 ~80-100px 垂直,助攻 1440×900 不滚动. mobile <md
                  * 退回纵向 (grid-cols-1). */}
-                {/* 2026-05-18 Leon round-6:
-                 *   - 上块 height md+ 固定 405px (mobile 自适应避免高度爆 viewport)
-                 *   - drop-zone 宽高比 md+ aspect-[9/16] (portrait 竖向),
-                 *     由 stretch 高度 (~365) 反推 width ≈ 205px
-                 *   - grid template 改 [205px_1fr] 匹配 drop-zone 9:16 自然宽度
-                 *   - Header 水平居中 (text-center) */}
-                <div className="max-w-[720px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 md:h-[405px]">
+                {/* 2026-05-18 Leon round-8:
+                 *   - 上块 height 405 → 360 (帮助 1440×900 不滚动,-45px)
+                 *   - grid height 360 - p-2 - p-3 = 320
+                 *   - drop-zone 9:16 + height 320 → width 180
+                 *   - grid template [205px_1fr] → [180px_1fr] 同步
+                 *   - 风险: 180px 窄列对 Header h2 "Upload Video" 在 Crimson Pro
+                 *     text-lg 下勉强能装,后续可能再调字号. */}
+                <div className="max-w-[720px] mx-auto liquid-glass glass-border-gradient rounded-2xl p-2 md:h-[360px]">
                   <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 h-full">
 
-                    <div className="grid grid-cols-1 md:grid-cols-[205px_1fr] gap-3 items-stretch h-full">
+                    <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] gap-3 items-stretch h-full">
 
                       {/* Left: Drop-zone — md+ aspect 9:16 (portrait),
                        * mobile min-h-180 退回纵向单列 sane height.
@@ -3756,9 +3757,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    * round-7 — 48h note 改为独立一行 (<br/> 换行),与 Terms
                    * 分两层信息更清晰. */}
                   <div className="px-4 pt-2 pb-1 flex items-center justify-between gap-3 flex-wrap">
-                    <p className="text-[10px] text-label-tertiary flex-1 min-w-0 leading-relaxed">
+                    <p className="text-[10px] text-label-secondary flex-1 min-w-0 leading-relaxed">
+                      {/* 2026-05-18 Leon round-8 — text-label-tertiary 在
+                       * light mode Create BG 上对比不够 (浅灰 #c7c7c7 +
+                       * 玻璃 wash + 黑 30% alpha 几乎看不见). 升级到
+                       * label-secondary (60% alpha), 两行同色但都可读. */}
                       By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>.<br/>
-                      <span className="text-label-secondary">~48h review before publishing.</span>
+                      <span className="font-medium">~48h review before publishing.</span>
                     </p>
                     <button
                       onClick={handleVideoSubmitForReview}

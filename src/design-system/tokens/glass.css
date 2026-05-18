@@ -255,19 +255,25 @@
   border: 1px solid transparent;
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
+    /* 2026-05-18 round-8 — 加大 highlight 反差 + 拉长 dim 段 (35%-65%),
+       让 top-left / bottom-right 两个高光更聚焦,中间 stretch 更暗,
+       45° 对角线视觉感更明显 (round-7 等距 3-stop 在细 1px stroke 上
+       看起来偏均匀/垂直). */
     linear-gradient(135deg,
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0.12) 50%,
-      rgba(255, 255, 255, 0.40) 100%
+      rgba(255, 255, 255, 0.80) 0%,
+      rgba(255, 255, 255, 0.06) 35%,
+      rgba(255, 255, 255, 0.06) 65%,
+      rgba(255, 255, 255, 0.55) 100%
     ) border-box;
 }
 .dark .glass-border-gradient {
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
     linear-gradient(135deg,
-      rgba(255, 255, 255, 0.35) 0%,
-      rgba(255, 255, 255, 0.06) 50%,
-      rgba(255, 255, 255, 0.25) 100%
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.04) 35%,
+      rgba(255, 255, 255, 0.04) 65%,
+      rgba(255, 255, 255, 0.40) 100%
     ) border-box;
 }
 
