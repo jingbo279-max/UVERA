@@ -3623,7 +3623,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  * (Leon: visionOS panel 不嵌套另一个完整 panel,直接坐 chip /
                  * control elements). outer padding p-2 → p-4 补回 inner 之前
                  * 提供的内边距. drop-zone / right column 直接在 panel 内. */}
-                <div className="max-w-[720px] mx-auto glass-regular glass-border-gradient rounded-2xl p-4 md:h-[360px]">
+                <div className="max-w-[720px] mx-auto glass-regular glass-border-gradient rounded-[20px] p-4 md:h-[360px]">
                     <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
 
                       {/* Left: Drop-zone — md+ 由 grid template 控制
@@ -3718,7 +3718,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* ─── 下块 (512): Copyright + Submit ───────────────────
                  * sub-card 1 = Copyright affirmation (acknowledgement)
                  * 裸放 action row = Terms footer (left flex-1) + Submit pill (right) */}
-                <div className="max-w-[512px] mx-auto glass-regular glass-border-gradient rounded-2xl p-2 space-y-2">
+                <div className="max-w-[512px] mx-auto glass-regular glass-border-gradient rounded-[20px] p-2 space-y-2">
 
                   {/* sub-card: Copyright affirmation.
                    * 2026-05-18 round-18 — 应用 .material-thin (visionOS Views/Thin)

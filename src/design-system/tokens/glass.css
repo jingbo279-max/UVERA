@@ -104,22 +104,32 @@
   --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 
-/* ── Regular ─────────────────────────────────────────────────────────────── */
+/* ── Regular — visionOS Windows/Glass spec (verbatim per Figma Code Mode) ── */
 .glass-regular {
-  --_glass-bg:         rgba(255, 255, 255, 0.18);
-  --_glass-blur:       40px;
-  --_glass-saturate:   1.8;
-  --_glass-brightness: 1.05;
-  --_glass-border:     rgba(255, 255, 255, 0.42);
+  /* 2026-05-19 round-27 — replaces iOS UIBlur recipe with visionOS Windows/Glass
+     (Leon 5/19 authoritative Figma Code Mode export):
+       background: rgba(128, 128, 128, 0.30);
+       background-blend-mode: luminosity;   ← key visionOS signature
+       backdrop-filter: blur(50px);
+       box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
+
+     Removed (iOS UIBlur signature, NOT visionOS):
+       - saturate(1.8) / brightness(1.05) backdrop boosts
+       - inset top white 0.60 + inset bottom black 0.05 highlights
+
+     Border 1.4px in Figma → kept 1px Desktop convention (Leon: Desktop < visionOS
+     1.4). When stacked with .glass-border-gradient modifier the gradient stroke
+     takes over the border-color anyway. */
+  --_glass-bg:         rgba(128, 128, 128, 0.30);
+  --_glass-blur:       50px;
+  --_glass-border:     rgba(255, 255, 255, 0.40);
 
   background:              var(--_glass-bg);
-  backdrop-filter:         blur(var(--_glass-blur)) saturate(var(--_glass-saturate)) brightness(var(--_glass-brightness));
-  -webkit-backdrop-filter: blur(var(--_glass-blur)) saturate(var(--_glass-saturate)) brightness(var(--_glass-brightness));
-  border:                  1px solid var(--_glass-border);
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.10),
-    inset 0  1px 0 rgba(255, 255, 255, 0.60),
-    inset 0 -1px 0 rgba(0,   0,   0,   0.05);
+  background-blend-mode:   luminosity;
+  backdrop-filter:         blur(var(--_glass-blur));
+  -webkit-backdrop-filter: blur(var(--_glass-blur));
+  border:                  var(--glass-stroke-width, 1px) solid var(--_glass-border);
+  box-shadow:              0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 
 /* ── Clear — iOS .thinMaterial spec (ultra-transparent over media-rich bg) ── */
@@ -232,17 +242,12 @@
     inset 0 -1px 0 rgba(0,   0,   0,   0.06);
 }
 
-/* ── Dark Mode — Liquid Glass (override variables + box-shadow) ──────────── */
-.dark .glass-regular {
-  --_glass-bg:         rgba(255, 255, 255, 0.08);
-  --_glass-saturate:   1.4;
-  --_glass-brightness: 0.85;
-  --_glass-border:     rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.35),
-    inset 0  1px 0 rgba(255, 255, 255, 0.10),
-    inset 0 -1px 0 rgba(0,   0,   0,   0.20);
-}
+/* ── Dark Mode — Glass family overrides ─────────────────────────────────────
+   2026-05-19 round-27 — .dark .glass-regular intentionally NO override.
+   Figma Windows/Glass var is mode-agnostic (single value across light/dark),
+   so .glass-regular's gray 30% LUMINOSITY recipe applies in both modes. The
+   prior iOS UIBlur-style overrides (white 0.08 + saturate/brightness/inset
+   shadows) are removed. */
 
 .dark .glass-clear {
   --_glass-bg:         rgba(255, 255, 255, 0.05);
@@ -320,24 +325,28 @@
      <div className="glass-regular glass-border-gradient ..."/>
    ───────────────────────────────────────────────────────────────────────────── */
 .glass-border-gradient {
-  /* 2026-05-18 round-12 — refactor to shared `--glass-stroke-*` vars (SSOT).
-     round-19 fix — specificity 战争修复:
-     `.dark .glass-regular` (0,0,2,0) 之前赢过原 `.glass-border-gradient`
-     (0,0,1,0) 的 box-shadow → stroke inset highlight 在 dark mode 被
-     `.dark .glass-regular` 默认 inset shadow stack 覆盖,gradient 效果消失.
-     现在 `.dark .glass-border-gradient` (0,0,2,0) 平起 specificity,
-     source order 在后保证赢,显式 override box-shadow. */
+  /* 2026-05-18 round-12 + 19 + 27 evolution:
+     - round-12: stroke recipe to shared --glass-stroke-* vars (SSOT)
+     - round-19: specificity fix via explicit .dark .glass-border-gradient
+     - round-27: + `background-blend-mode: luminosity, normal`
+                 Layer 1 (padding-box fill) → luminosity blend (visionOS sig.)
+                 Layer 2 (border-box stroke) → normal (gradient keeps its color)
+                 + fallback --_glass-bg switched to gray rgba(128,128,128,0.30)
+                   matching Figma Windows/Glass var default. */
   border: var(--glass-stroke-width) solid transparent;
   background:
-    var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
+    var(--_glass-bg, rgba(128, 128, 128, 0.30)) padding-box,
     var(--glass-stroke-spec) border-box;
+  background-blend-mode: luminosity, normal;
   box-shadow: var(--glass-stroke-shadow);
 }
 .dark .glass-border-gradient {
-  /* Dark mode: specificity-match override (background + box-shadow 同步) */
+  /* Dark mode: same spec — Figma Windows/Glass is mode-agnostic. Specificity
+     match against .dark .glass-regular preserved (round-19 fix). */
   background:
-    var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
+    var(--_glass-bg, rgba(128, 128, 128, 0.30)) padding-box,
     var(--glass-stroke-spec) border-box;
+  background-blend-mode: luminosity, normal;
   box-shadow: var(--glass-stroke-shadow);
 }
 
