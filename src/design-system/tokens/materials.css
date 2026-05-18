@@ -140,19 +140,27 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    Controls / Fills (visionOS) + Separator
    ───────────────────────────────────────────────────────────────────────────
-   2026-05-18 Leon round-16 — 5 control fill states + Separator overlay
-   verified from Figma:
+   2026-05-18 round-16: 5 control fill states + Separator overlay
+                        verified from Figma.
+   2026-05-18 round-17: Hover alpha 适配 Desktop pointer-hover UX.
+
      .fill-idle      ← node 139:23932 — default visible (layer 1 NO blend)
-     .fill-hover     ← node 139:23934 — subtle (visionOS gaze-hover semantics)
+     .fill-hover     ← node 139:23934 — Desktop-adjusted (alpha bumped above
+                                        Idle; Figma 原值 weaker than Idle 是
+                                        visionOS gaze-hover spec,不适合 Desktop)
      .fill-pinch     ← node 139:23933 — active press (heaviest non-selected)
      .fill-selected  ← node 139:23931 — full white + color-dodge (single layer)
-     .fill-disabled  ← node 139:23930 — same values as Hover per Figma
+     .fill-disabled  ← node 139:23930 — Figma 原值保留 (visually muted; 不再
+                                        与 Hover 同值 because Hover 已被 Desktop
+                                        adjustment 拉高)
      .fill-separator ← node 139:23903 — Separators/Separator overlay
 
-   ⚠️ visionOS state semantics 不直接映射到 web pointer events:
-     · Hover (Figma) < Idle (Figma)  — visionOS Hover = eye-tracking gaze
-       attention, 是 subtle ambient feedback,不是 pointer-hover 的视觉强调
-     · Pinch (Figma) = "捏合点击" 的 active press,对应 web `:active`
+   ⚠️ visionOS state semantics 注意:
+     · Figma "Hover" 原值 < "Idle" — visionOS Hover = eye-tracking gaze
+       attention,subtle ambient feedback,不是 pointer-hover 的视觉强调.
+       Desktop 我们已把 Hover alpha 提升 (0.10/0.24) 让其 > Idle (0.07/0.18)
+       < Pinch (0.16/0.36),符合 pointer-hover 直觉.
+     · Pinch (Figma) = "捏合点击" active press,对应 web `:active`.
    不做 :hover / :active auto-binding,consumer 按 UX 意图手动应用 class.
 
    实现策略同 .material-*: ::before + ::after 双层 mix-blend-mode overlay,
@@ -169,10 +177,14 @@
   --fill-idle-layer2-bg:        rgba(94, 94, 94, 0.18);
   --fill-idle-layer2-blend:     color-dodge;
 
-  /* Hover — subtle ambient attention (gaze in visionOS) */
-  --fill-hover-layer1-bg:       rgba(255, 255, 255, 0.04);
+  /* Hover — Desktop pointer-hover adjustment (2026-05-18 Leon round-17).
+     Figma 原值 (visionOS gaze-hover spec): 0.04 / 0.06 — 弱于 Idle.
+     Desktop pointer-hover 直觉是"hover 比 idle 更明显" → 提升 alpha 到
+     Idle 与 Pinch 之间约 40% 过渡点 (0.10 / 0.24). Blend modes 保留
+     原 visionOS spec (lighten + color-dodge) 不变. */
+  --fill-hover-layer1-bg:       rgba(255, 255, 255, 0.10);
   --fill-hover-layer1-blend:    lighten;
-  --fill-hover-layer2-bg:       rgba(94, 94, 94, 0.06);
+  --fill-hover-layer2-bg:       rgba(94, 94, 94, 0.24);
   --fill-hover-layer2-blend:    color-dodge;
 
   /* Pinch — active press (heaviest non-selected) */
@@ -185,7 +197,9 @@
   --fill-selected-bg:           rgba(255, 255, 255, 1.00);
   --fill-selected-blend:        color-dodge;
 
-  /* Disabled — Figma values identical to Hover (visually muted on dark BG) */
+  /* Disabled — Figma 原值保留 (0.04/0.06,visually muted on dark BG).
+     Note: Figma 中 Hover ≡ Disabled,但 round-17 已把 Desktop Hover 拉高,
+     这里 Disabled 保持原 Figma 值不动 (禁用反馈需要"被压暗"的 affordance). */
   --fill-disabled-layer1-bg:    rgba(255, 255, 255, 0.04);
   --fill-disabled-layer1-blend: lighten;
   --fill-disabled-layer2-bg:    rgba(94, 94, 94, 0.06);
