@@ -2163,12 +2163,22 @@ export default function SparkMode({
           className="glass-pane-container flex-shrink-0 flex flex-col"
           style={{ width: 440 }}
         >
-          {/* SVG stroke overlay — Figma 157deg/4-stop authoritative
-           * stroke-width 2.8 = 2 × 1.4,SVG stroke 居中在 rect 边界,
-           * 一半 (1.4px) 外溢被 parent overflow:hidden 截掉,一半 (1.4px)
-           * 在 panel 内可见 = 等效 1.4px inside-aligned stroke。 */}
+          {/* SVG stroke overlay — Figma 157deg/4-stop authoritative.
+           * 2026-05-19 round-31: 使用 SVG 原生 width/height attributes +
+           * inline style position,排除 Tailwind class load 顺序 / CSS
+           * 解析 quirk 导致 SVG fallback 到 default 300×150 viewport 的
+           * 问题。stroke-width 2.8 = 2 × 1.4 (SVG center-aligned + parent
+           * overflow:hidden 截外半 = 1.4px inside-aligned)。 */}
           <svg
-            className="absolute inset-0 w-full h-full pointer-events-none z-[2]"
+            width="100%"
+            height="100%"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              pointerEvents: 'none',
+              zIndex: 2,
+            }}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -2180,8 +2190,12 @@ export default function SparkMode({
               </linearGradient>
             </defs>
             <rect
-              x="0" y="0" width="100%" height="100%"
-              rx="20" ry="20"
+              x="0"
+              y="0"
+              width="100%"
+              height="100%"
+              rx="20"
+              ry="20"
               fill="none"
               stroke="url(#glass-pane-stroke)"
               strokeWidth="2.8"
