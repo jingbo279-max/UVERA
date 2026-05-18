@@ -255,19 +255,21 @@
   border: 1px solid transparent;
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
-    /* 2026-05-18 round-9 — 加大 highlight 至 0.95 / dim 至 0.03,极端反差
-       让 1px stroke 上对角线视觉感最大化. */
     linear-gradient(135deg,
       rgba(255, 255, 255, 0.95) 0%,
       rgba(255, 255, 255, 0.03) 30%,
       rgba(255, 255, 255, 0.03) 70%,
       rgba(255, 255, 255, 0.70) 100%
     ) border-box;
-  /* 关键: override .liquid-glass 自带的 horizontal inset shadows
-     (inset 0 +1px white + inset 0 -1px black) — 那两条水平方向的 1px
-     inset stroke 在视觉上主导,会盖掉 gradient border 的对角线感.
-     这里只保留外部 drop shadow,让 gradient border 唱主角. */
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.10);
+  /* 2026-05-18 round-10 — round-9 完全去 inset 让 border 失去内圈 depth.
+     这里恢复 inset,但改为"对角方向"(top-left highlight + bottom-right
+     shadow),与 gradient 同 135° 方向一致,不再 vertical-dominant.
+     `inset 1px 1px 0 white` 在 top + left edges 画 1px 高光;
+     `inset -1px -1px 0 black` 在 bottom + right edges 画 1px 阴影. */
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.10),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.40),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.06);
 }
 .dark .glass-border-gradient {
   background:
@@ -278,7 +280,10 @@
       rgba(255, 255, 255, 0.03) 70%,
       rgba(255, 255, 255, 0.55) 100%
     ) border-box;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.35),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.14),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.20);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
