@@ -2149,25 +2149,51 @@ export default function SparkMode({
         </div>
 
         {/* ── Right: Info / Actions pane (440 wide, Figma node 139:23912) ──
-         * 2026-05-06 Phase 1 refactor: outer styling extracted to
-         * .glass-pane-container utility class (glass.css).
-         * 2026-05-19 round-29 (Leon): .glass-pane-container 拆成 3 层
-         *   · parent: stroke gradient (157deg/4-stop SSOT) + drop shadow
-         *   · ::before (z:0): backdrop-filter blur(50px) ONLY
+         * 2026-05-19 round-30 (Leon): .glass-pane-container 4 层 stack
+         *   · parent: drop shadow + clip
+         *   · ::before (z:0): backdrop-filter blur(50px)
          *   · ::after  (z:1): rgba(128,128,128,0.30) + mix-blend luminosity
-         *   · 本 wrapper (z:2): content
-         * 必须 z-[2] (而非之前 z-[1]),才能在 ::after 之上 render content。 */}
+         *   · SVG stroke overlay (z:2): 157deg/4-stop gradient via Skia
+         *     paint server (跨 browser render parity with Figma — 替代之前
+         *     CSS gradient border 在 Chrome 上视觉偏弱的问题)
+         *   · 本 wrapper (z:3): content
+         * Stroke gradient 数据 1:1 Figma authoritative,SSOT 在 glass.css
+         * --glass-stroke-spec,这里 SVG inline 是 render path 切换。 */}
         <aside
           className="glass-pane-container flex-shrink-0 flex flex-col"
           style={{ width: 440 }}
         >
+          {/* SVG stroke overlay — Figma 157deg/4-stop authoritative
+           * stroke-width 2.8 = 2 × 1.4,SVG stroke 居中在 rect 边界,
+           * 一半 (1.4px) 外溢被 parent overflow:hidden 截掉,一半 (1.4px)
+           * 在 panel 内可见 = 等效 1.4px inside-aligned stroke。 */}
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none z-[2]"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient id="glass-pane-stroke" x1="0" y1="0" x2="0.42" y2="1">
+                <stop offset="2.12%" stopColor="white" stopOpacity="0.40" />
+                <stop offset="39%" stopColor="white" stopOpacity="0" />
+                <stop offset="54.33%" stopColor="white" stopOpacity="0" />
+                <stop offset="93.02%" stopColor="white" stopOpacity="0.10" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="0" y="0" width="100%" height="100%"
+              rx="20" ry="20"
+              fill="none"
+              stroke="url(#glass-pane-stroke)"
+              strokeWidth="2.8"
+            />
+          </svg>
           {/* 2026-05-06 Leon — Right pane 三段式 layout（XHS 风格）：
            *   [Header sticky 顶]   Avatar + Username + Follow
            *   [Scroll 中段]        Title + 时间 + Tags + Comments
            *   [Bottom sticky 底]   Comment input + Like/Save/Share counts
            * Comments 真实功能（schema/API/RLS）Phase 2 高危需费对齐 — 当前
            * 仅 UI shell + empty state placeholder。 */}
-          <div className="relative z-[2] flex flex-col flex-1 min-h-0">
+          <div className="relative z-[3] flex flex-col flex-1 min-h-0">
 
             {/* ── Header (sticky 顶) ─────────────────────────────────── */}
             <div className="flex-shrink-0 px-6 pt-5 pb-3">

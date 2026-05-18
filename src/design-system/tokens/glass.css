@@ -529,42 +529,50 @@
      box-shadow:              0 2px 4px 0 rgba(0,0,0,0.10)
      backdrop-filter:         blur(50px)
 
-   2026-05-19 round-29 — Three-layer split:
-     · parent: stroke gradient (border-box) + drop shadow
-     · ::before (z:0): backdrop-filter blur ONLY (decoupled)
+   2026-05-19 round-30 — Four-layer split with SVG stroke:
+     · parent: drop shadow + clip
+     · ::before (z:0): backdrop-filter blur(50px) ONLY
      · ::after  (z:1): fill rgba(128,128,128,0.30) + mix-blend luminosity
-                        (decoupled from blur)
-     · children (z:2): content
-   Reason: round-27/28 put fill+blend+blur on a single ::before pseudo.
-   Chrome's compositing of backdrop-filter (creates stacking context) +
-   mix-blend-mode on same element + neighboring background-image stroke
-   produced visually weak stroke vs Figma reference render. Splitting
-   gives each effect an independent paint phase; stroke at border-box
-   composites cleanly without stacking-context entanglement.
+     · consumer SVG overlay (z:2): 157deg/4-stop stroke gradient
+     · consumer children (z:3): content
 
-   CSS implementation notes:
-   • Stroke width 1.4px (Figma authoritative for large panels; override
-     SSOT --glass-stroke-width=1px which targets chips/controls).
-   • Stroke gradient refs SSOT `--glass-stroke-spec` (round-25
-     authoritative 157deg/4-stop from Figma Code panel).
-   • `background-blend-mode: luminosity` from Figma export is a no-op
-     on single-color CSS background. CSS-correct equivalent of Figma's
-     layer-blend = `mix-blend-mode: luminosity` on a dedicated layer.
-     No `isolation: isolate` — blend must reach external backdrop.
-   • Direct children MUST be `relative z-[2]` so they render above
-     ::before (z:0) and ::after (z:1).
+   Why SVG stroke (round-30): round-27/28/29 used CSS
+   `background-image border-box` for stroke gradient with SSOT
+   --glass-stroke-spec. CSS gradient string was 1:1 identical to Figma
+   Code panel export, but Chrome render of the 1.4px stroke with
+   extreme alpha (0.40 → 0.0001 → 0.0001 → 0.10) visually appeared
+   much weaker than Figma's reference render. Root cause: Chrome CSS
+   gradient engine vs Figma Skia GPU renderer produce different
+   antialiasing/subpixel behavior on thin-stroke + sharp-alpha cases.
+   SVG `<rect stroke="url(#linearGradient)">` paints via the same
+   Skia GPU pipeline as Figma → cross-browser render parity.
+
+   Consumer JSX requirement (see SparkMode.jsx for canonical example):
+     <aside className="glass-pane-container ...">
+       <svg className="absolute inset-0 w-full h-full pointer-events-none z-[2]">
+         <defs>
+           <linearGradient id="..." x1="0" y1="0" x2=".42" y2="1">
+             ...157deg/4-stop stops...
+           </linearGradient>
+         </defs>
+         <rect x="0" y="0" width="100%" height="100%" rx="20" ry="20"
+               fill="none" stroke="url(#...)" stroke-width="2.8" />
+       </svg>
+       <div className="relative z-[3] ...">{content}</div>
+     </aside>
+
+   Note: stroke-width="2.8" (= 2 × 1.4) because SVG stroke is centered
+   on rect boundary; half (1.4) extends outside viewport (clipped by
+   parent overflow:hidden), half (1.4) visible inside = matches Figma
+   1.4px inside-aligned stroke.
    ─────────────────────────────────────────────────────────────────── */
 .glass-pane-container {
   position: relative;
   border-radius: 20px;
-  border: 1.4px solid transparent;
-  background:
-    linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)) padding-box,
-    var(--glass-stroke-spec) border-box;
   box-shadow: var(--glass-stroke-shadow);
   overflow: hidden;
 }
-/* Layer 1: backdrop blur ONLY (decoupled from fill + blend) */
+/* Layer 1: backdrop blur ONLY */
 .glass-pane-container::before {
   content: '';
   position: absolute;
@@ -574,7 +582,7 @@
   pointer-events: none;
   z-index: 0;
 }
-/* Layer 2: fill + luminosity blend (decoupled from blur) */
+/* Layer 2: fill + luminosity blend */
 .glass-pane-container::after {
   content: '';
   position: absolute;
