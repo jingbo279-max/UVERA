@@ -3610,36 +3610,44 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  * 横排节省 ~80-100px 垂直,助攻 1440×900 不滚动. mobile <md
                  * 退回纵向 (grid-cols-1). */}
                 <div className="max-w-[720px] mx-auto liquid-glass rounded-2xl p-2">
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3 pt-4 space-y-3">
-
-                    {/* Header inside sub-card top — eyebrow + h2.
-                     * pt-4 (sub-card 顶部 extra padding) 给 Header 留呼吸. */}
-                    <div>
-                      <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
-                      <h2 className="text-xl md:text-2xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
-                    </div>
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] p-3">
 
                     {/* Left + Right grid (md+) / stacked (sm).
-                     * items-stretch 让左 drop-zone 高度自动 follow 右列高度. */}
+                     * items-stretch 让左 drop-zone 高度自动 follow 右列高度.
+                     * 2026-05-18 Leon round-5: Header 进一步下移到 drop-zone
+                     * 块内顶部 (不是 sub-card 顶部). */}
                     <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-3 items-stretch">
 
-                      {/* Left: Drop-zone — bg transparent + 淡 dashed border (嵌入) */}
-                      <label className={`relative flex flex-col items-center justify-center min-h-[120px] px-3 py-4 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
-                        <CloudArrowUp size={26} className="text-label-secondary mb-2" />
-                        {uploadFile ? (
-                          <>
-                            <span className="text-xs font-medium text-label text-center break-all">{uploadFile.name}</span>
-                            <span className="text-[10px] text-label-tertiary mt-0.5">
-                              {(uploadFile.size / 1024 / 1024).toFixed(1)} MB
-                            </span>
-                            <span className="text-[10px] text-accent mt-1">Click to change</span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="text-sm font-medium text-label">Select a video</span>
-                            <span className="text-[10px] text-label-tertiary mt-0.5 text-center">MP4, WebM, MOV<br/>up to 500 MB</span>
-                          </>
-                        )}
+                      {/* Left: Drop-zone with embedded Header at top.
+                       * 布局: 顶部 Header (left-aligned) + 下方 flex-1 center 区
+                       * (cloud icon + 文件 info / empty hint).
+                       * min-h 180 给 Header (~55px) + center 区 (~100px) + padding 留空间. */}
+                      <label className={`relative flex flex-col min-h-[180px] px-3 pt-3 pb-3 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                        {/* Top: Header (Submit your work + Upload Video) */}
+                        <div className="text-left">
+                          <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
+                          <h2 className="text-lg md:text-xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
+                        </div>
+
+                        {/* Center fill: Cloud icon + file info / empty hint */}
+                        <div className="flex-1 flex flex-col items-center justify-center text-center">
+                          <CloudArrowUp size={26} className="text-label-secondary mb-1.5" />
+                          {uploadFile ? (
+                            <>
+                              <span className="text-xs font-medium text-label text-center break-all">{uploadFile.name}</span>
+                              <span className="text-[10px] text-label-tertiary mt-0.5">
+                                {(uploadFile.size / 1024 / 1024).toFixed(1)} MB
+                              </span>
+                              <span className="text-[10px] text-accent mt-1">Click to change</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-sm font-medium text-label">Select a video</span>
+                              <span className="text-[10px] text-label-tertiary mt-0.5">MP4, WebM, MOV · ≤500 MB</span>
+                            </>
+                          )}
+                        </div>
+
                         <input
                           type="file"
                           accept="video/*"
