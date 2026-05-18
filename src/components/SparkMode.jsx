@@ -2151,11 +2151,12 @@ export default function SparkMode({
         {/* ── Right: Info / Actions pane (440 wide, Figma node 139:23912) ──
          * 2026-05-06 Phase 1 refactor: outer styling extracted to
          * .glass-pane-container utility class (glass.css).
-         * 2026-05-19 round-27 (Leon): .glass-pane-container 收编到
-         * authoritative Windows/Glass spec — stroke 走 SSOT
-         * --glass-stroke-spec (157deg/4-stop), fill 加 mix-blend-mode:
-         * luminosity 让 panel 跟视频 backdrop 做 luminosity blend
-         * (Figma node 139:23912 / swatch 865:1172). */}
+         * 2026-05-19 round-29 (Leon): .glass-pane-container 拆成 3 层
+         *   · parent: stroke gradient (157deg/4-stop SSOT) + drop shadow
+         *   · ::before (z:0): backdrop-filter blur(50px) ONLY
+         *   · ::after  (z:1): rgba(128,128,128,0.30) + mix-blend luminosity
+         *   · 本 wrapper (z:2): content
+         * 必须 z-[2] (而非之前 z-[1]),才能在 ::after 之上 render content。 */}
         <aside
           className="glass-pane-container flex-shrink-0 flex flex-col"
           style={{ width: 440 }}
@@ -2166,7 +2167,7 @@ export default function SparkMode({
            *   [Bottom sticky 底]   Comment input + Like/Save/Share counts
            * Comments 真实功能（schema/API/RLS）Phase 2 高危需费对齐 — 当前
            * 仅 UI shell + empty state placeholder。 */}
-          <div className="relative z-[1] flex flex-col flex-1 min-h-0">
+          <div className="relative z-[2] flex flex-col flex-1 min-h-0">
 
             {/* ── Header (sticky 顶) ─────────────────────────────────── */}
             <div className="flex-shrink-0 px-6 pt-5 pb-3">

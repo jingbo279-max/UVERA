@@ -529,31 +529,34 @@
      box-shadow:              0 2px 4px 0 rgba(0,0,0,0.10)
      backdrop-filter:         blur(50px)
 
+   2026-05-19 round-29 — Three-layer split:
+     · parent: stroke gradient (border-box) + drop shadow
+     · ::before (z:0): backdrop-filter blur ONLY (decoupled)
+     · ::after  (z:1): fill rgba(128,128,128,0.30) + mix-blend luminosity
+                        (decoupled from blur)
+     · children (z:2): content
+   Reason: round-27/28 put fill+blend+blur on a single ::before pseudo.
+   Chrome's compositing of backdrop-filter (creates stacking context) +
+   mix-blend-mode on same element + neighboring background-image stroke
+   produced visually weak stroke vs Figma reference render. Splitting
+   gives each effect an independent paint phase; stroke at border-box
+   composites cleanly without stacking-context entanglement.
+
    CSS implementation notes:
-   • Stroke: refs SSOT `--glass-stroke-spec` (round-25 authoritative
-     157deg/4-stop). Stroke width follows `--glass-stroke-width` (=1px
-     desktop, < visionOS 1.4px per Leon disambiguation 2026-05-18).
-   • Fill + blur: ::before pseudo-element so consumer JSX stays clean.
-   • `background-blend-mode: luminosity` from Figma export does NOT work
-     on single-color background (MDN spec: needs ≥2 bg layers to blend).
-     CSS-correct equivalent of Figma's layer-blend = `mix-blend-mode:
-     luminosity` on the fill layer. To reach the panel's external
-     backdrop (the video / page bg), the parent must NOT be a blend
-     isolation root — so `isolation: isolate` is intentionally removed.
-     `backdrop-filter` already creates its own backdrop root for the
-     blur, independent of mix-blend-mode reach.
-   • Direct children should be `relative z-[1]` so they render above
-     the fill layer (which is z-index: 0).
+   • Stroke width 1.4px (Figma authoritative for large panels; override
+     SSOT --glass-stroke-width=1px which targets chips/controls).
+   • Stroke gradient refs SSOT `--glass-stroke-spec` (round-25
+     authoritative 157deg/4-stop from Figma Code panel).
+   • `background-blend-mode: luminosity` from Figma export is a no-op
+     on single-color CSS background. CSS-correct equivalent of Figma's
+     layer-blend = `mix-blend-mode: luminosity` on a dedicated layer.
+     No `isolation: isolate` — blend must reach external backdrop.
+   • Direct children MUST be `relative z-[2]` so they render above
+     ::before (z:0) and ::after (z:1).
    ─────────────────────────────────────────────────────────────────── */
 .glass-pane-container {
   position: relative;
   border-radius: 20px;
-  /* 2026-05-19 round-28 — Stroke 1.4px (Figma authoritative, override SSOT
-     --glass-stroke-width=1px). Leon 5/18 "重 ring" 决策针对的是 chip/
-     control 这种小尺寸 element;440×800 大 panel 1px 太细,在 dark
-     backdrop 上 stroke 视觉强度远不及 Figma ref。Panel 1.4px 不会有
-     "重 ring" 感(stroke 相对 panel 面积比例小)。B2 推广时再考虑是否
-     抽 --glass-stroke-width-panel SSOT。 */
   border: 1.4px solid transparent;
   background:
     linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0)) padding-box,
@@ -561,16 +564,25 @@
   box-shadow: var(--glass-stroke-shadow);
   overflow: hidden;
 }
+/* Layer 1: backdrop blur ONLY (decoupled from fill + blend) */
 .glass-pane-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(50px);
+  -webkit-backdrop-filter: blur(50px);
+  pointer-events: none;
+  z-index: 0;
+}
+/* Layer 2: fill + luminosity blend (decoupled from blur) */
+.glass-pane-container::after {
   content: '';
   position: absolute;
   inset: 0;
   background: rgba(128, 128, 128, 0.30);
   mix-blend-mode: luminosity;
-  backdrop-filter: blur(50px);
-  -webkit-backdrop-filter: blur(50px);
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
