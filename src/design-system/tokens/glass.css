@@ -74,33 +74,41 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --glass-stroke-width:  1px;
-  /* 2026-05-18 round-22 — Figma 权威 spec 应用 (Leon 截图 Code 模式 Color
-     style details for var "Windows/(Stroke) Glass Specular").
-     真实 spec: linear-gradient(157deg, white 40%, 0.01%, 0.01%, 10%).
-     角度: 157° (不是 135° 不是 180°,我之前两次都靠目测 168×168 抽象色卡
-     失败 — MCP get_variable_defs 返回空,无法获取 gradient stops).
-     Stop 分布: 极不对称 — 一端 40% 强高光,另一端 10% subtle 反射,
-     中段两个 ~0 alpha (视觉 invisible by design).
-     这意味着 panel 视觉边界主要靠 fill + drop shadow + backdrop-blur 撑,
-     stroke 仅是一角的"specular highlight"加强. */
+  /* 2026-05-19 round-24 — Figma 权威 spec via REST API (Leon 给 PAT 后).
+     拉自 Figma node 865:1172 (Windows/Glass swatch) — 不再凭目测/截图转译.
+     Tool: scripts/fetch-figma-node.mjs 865:1172
+     完整 spec:
+       fill:    rgba(127,127,127,0.30) LUMINOSITY blend (待落 .glass-regular)
+       stroke:  GRADIENT_LINEAR 1.4px INSIDE
+       blur:    BACKGROUND_BLUR radius 100
+       shadow:  DROP_SHADOW (0,2) radius 4 rgba(0,0,0,0.10)
+       corner:  20px
+     Stroke 角度: Figma Code panel 显示 157deg (handle vector 计算为 177°,
+     差异因 Figma 3-handle gradient with skew, trust Figma 自身 CSS export).
+     Stops EXACT positions:
+       0.00%  → white 0.40
+       40.57% → white 0.0001 (~invisible by design)
+       57.44% → white 0.0001
+       100%   → white 0.10
+     (round-22 stops 用了 33%/66% 是估算,这次用 REST API 真实位置). */
   --glass-stroke-spec:
     linear-gradient(157deg,
       rgba(255, 255, 255, 0.40) 0%,
-      rgba(255, 255, 255, 0.0001) 33%,
-      rgba(255, 255, 255, 0.0001) 66%,
+      rgba(255, 255, 255, 0.0001) 40.57%,
+      rgba(255, 255, 255, 0.0001) 57.44%,
       rgba(255, 255, 255, 0.10) 100%);
   --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 .dark {
-  /* Figma var is mode-agnostic per current spec — same values for dark.
-     If Leon later confirms dark mode has different stops, override here. */
+  /* Figma var 在 REST API 返回是 mode-agnostic (我拉了 file 的 default state).
+     如果未来 Leon 确认 dark mode 有独立 stops,override here. */
   --glass-stroke-spec:
     linear-gradient(157deg,
       rgba(255, 255, 255, 0.40) 0%,
-      rgba(255, 255, 255, 0.0001) 33%,
-      rgba(255, 255, 255, 0.0001) 66%,
+      rgba(255, 255, 255, 0.0001) 40.57%,
+      rgba(255, 255, 255, 0.0001) 57.44%,
       rgba(255, 255, 255, 0.10) 100%);
-  --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.20);
+  --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 
 /* ── Regular ─────────────────────────────────────────────────────────────── */
