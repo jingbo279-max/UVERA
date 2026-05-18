@@ -69,7 +69,19 @@ function paintToString(p) {
     const dx = h1.x - h0.x;
     const dy = h1.y - h0.y;
     const angleCss = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-    return `GRADIENT_LINEAR  blend=${blend}\n  approx CSS angle: ${angleCss.toFixed(1)}deg (⚠ trust Figma Code panel if differs)\n  handles:\n${handles}\n  stops:\n${stops}`;
+    return `GRADIENT_LINEAR  blend=${blend}
+  ⚠ STOP POSITIONS ARE AXIS-INTERNAL — NOT directly CSS-compatible.
+    REST API gives stops in [0, 1] along handle0→handle1 axis, but
+    handles can extend beyond the box (e.g. handle1.y > 1.0). The
+    CSS percentage needs reprojection onto the box-visible segment.
+    Best practice: copy authoritative CSS from Figma Code panel.
+    Round-24 burnt evidence: round-24 used REST positions (0/40.57/57.44/100)
+    but real CSS is (2.12/39/54.33/93.02) — burnt 1 round to discover.
+  approx CSS angle: ${angleCss.toFixed(1)}deg (⚠ also unreliable — trust Code panel)
+  handles:
+${handles}
+  stops (axis-internal):
+${stops}`;
   }
   return `${p.type}  ${JSON.stringify(p).slice(0, 120)}`;
 }

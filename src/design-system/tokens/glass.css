@@ -74,40 +74,33 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --glass-stroke-width:  1px;
-  /* 2026-05-19 round-24 — Figma 权威 spec via REST API (Leon 给 PAT 后).
-     拉自 Figma node 865:1172 (Windows/Glass swatch) — 不再凭目测/截图转译.
-     Tool: scripts/fetch-figma-node.mjs 865:1172
-     完整 spec:
-       fill:    rgba(127,127,127,0.30) LUMINOSITY blend (待落 .glass-regular)
-       stroke:  GRADIENT_LINEAR 1.4px INSIDE
-       blur:    BACKGROUND_BLUR radius 100
-       shadow:  DROP_SHADOW (0,2) radius 4 rgba(0,0,0,0.10)
-       corner:  20px
-     Stroke 角度: Figma Code panel 显示 157deg (handle vector 计算为 177°,
-     差异因 Figma 3-handle gradient with skew, trust Figma 自身 CSS export).
-     Stops EXACT positions:
-       0.00%  → white 0.40
-       40.57% → white 0.0001 (~invisible by design)
-       57.44% → white 0.0001
-       100%   → white 0.10
-     (round-22 stops 用了 33%/66% 是估算,这次用 REST API 真实位置). */
+  /* 2026-05-19 round-25 — Figma authoritative CSS (Leon 贴 Code panel CSS).
+     上轮 round-24 我用 REST API 的 stop positions (0/40.57/57.44/100) 错了 —
+     那是 gradient axis 内部坐标,需经 Figma 坐标系转换才是 CSS percentage.
+     Authoritative CSS from Figma Code panel:
+       linear-gradient(157deg,
+         rgba(255,255,255,0.40)  2.12%,
+         rgba(255,255,255,0.00)  39%,
+         rgba(255,255,255,0.00)  54.33%,
+         rgba(255,255,255,0.10)  93.02%);
+     Process lesson: REST API position values 是 axis-internal (handle0→1
+     normalized),与 CSS 用的 box-visible percentage 不同. 直接复制粘贴
+     Figma Code panel CSS 最 reliable; helper script 待加坐标转换. */
   --glass-stroke-spec:
     linear-gradient(157deg,
-      rgba(255, 255, 255, 0.40) 0%,
-      rgba(255, 255, 255, 0.0001) 40.57%,
-      rgba(255, 255, 255, 0.0001) 57.44%,
-      rgba(255, 255, 255, 0.10) 100%);
+      rgba(255, 255, 255, 0.40) 2.12%,
+      rgba(255, 255, 255, 0.00) 39%,
+      rgba(255, 255, 255, 0.00) 54.33%,
+      rgba(255, 255, 255, 0.10) 93.02%);
   --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 .dark {
-  /* Figma var 在 REST API 返回是 mode-agnostic (我拉了 file 的 default state).
-     如果未来 Leon 确认 dark mode 有独立 stops,override here. */
   --glass-stroke-spec:
     linear-gradient(157deg,
-      rgba(255, 255, 255, 0.40) 0%,
-      rgba(255, 255, 255, 0.0001) 40.57%,
-      rgba(255, 255, 255, 0.0001) 57.44%,
-      rgba(255, 255, 255, 0.10) 100%);
+      rgba(255, 255, 255, 0.40) 2.12%,
+      rgba(255, 255, 255, 0.00) 39%,
+      rgba(255, 255, 255, 0.00) 54.33%,
+      rgba(255, 255, 255, 0.10) 93.02%);
   --glass-stroke-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.10);
 }
 
