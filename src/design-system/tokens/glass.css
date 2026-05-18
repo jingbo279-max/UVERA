@@ -74,22 +74,26 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --glass-stroke-width:  1px;
+  /* 2026-05-18 round-19 — alpha bumped to 0.45 / 0.18 (light) and 0.40 /
+     0.15 (dark) per Figma reference (node 139:23912 had border 0.4 alpha
+     transcribed by MCP). 1px 细 stroke 上 0.22 太低看不清,需要 ~0.4 才
+     与 Figma swatch 视觉一致. Inset highlight 也 bump 同步. */
   --glass-stroke-spec:
     linear-gradient(180deg,
-      rgba(255, 255, 255, 0.30) 0%,
-      rgba(255, 255, 255, 0.10) 100%);
+      rgba(255, 255, 255, 0.45) 0%,
+      rgba(255, 255, 255, 0.18) 100%);
   --glass-stroke-shadow:
     0 2px 6px rgba(0, 0, 0, 0.20),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.20);
 }
 .dark {
   --glass-stroke-spec:
     linear-gradient(180deg,
-      rgba(255, 255, 255, 0.22) 0%,
-      rgba(255, 255, 255, 0.06) 100%);
+      rgba(255, 255, 255, 0.40) 0%,
+      rgba(255, 255, 255, 0.15) 100%);
   --glass-stroke-shadow:
     0 2px 6px rgba(0, 0, 0, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* ── Regular ─────────────────────────────────────────────────────────────── */
@@ -308,23 +312,25 @@
      <div className="glass-regular glass-border-gradient ..."/>
    ───────────────────────────────────────────────────────────────────────────── */
 .glass-border-gradient {
-  /* 2026-05-18 round-12 — refactor to use shared `--glass-stroke-*` vars
-     (see top of file). Single source of truth — 调一处全同步 (此 class +
-     .glass-frosted-edge + future panels). dark mode 自动通过 .dark root
-     var override 生效,不需独立 .dark .glass-border-gradient 块. */
+  /* 2026-05-18 round-12 — refactor to shared `--glass-stroke-*` vars (SSOT).
+     round-19 fix — specificity 战争修复:
+     `.dark .glass-regular` (0,0,2,0) 之前赢过原 `.glass-border-gradient`
+     (0,0,1,0) 的 box-shadow → stroke inset highlight 在 dark mode 被
+     `.dark .glass-regular` 默认 inset shadow stack 覆盖,gradient 效果消失.
+     现在 `.dark .glass-border-gradient` (0,0,2,0) 平起 specificity,
+     source order 在后保证赢,显式 override box-shadow. */
   border: var(--glass-stroke-width) solid transparent;
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.18)) padding-box,
     var(--glass-stroke-spec) border-box;
   box-shadow: var(--glass-stroke-shadow);
 }
-/* dark .glass-border-gradient — bg fallback (.glass-regular 通常已经在
-   .dark 下提供 --_glass-bg,这里给 raw 用户用 .glass-border-gradient 独立
-   时一个 dark 合理值). */
 .dark .glass-border-gradient {
+  /* Dark mode: specificity-match override (background + box-shadow 同步) */
   background:
     var(--_glass-bg, rgba(255, 255, 255, 0.05)) padding-box,
     var(--glass-stroke-spec) border-box;
+  box-shadow: var(--glass-stroke-shadow);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
