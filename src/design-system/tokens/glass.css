@@ -74,26 +74,29 @@
    ───────────────────────────────────────────────────────────────────────── */
 :root {
   --glass-stroke-width:  1px;
-  /* 2026-05-18 round-19 — alpha bumped to 0.45 / 0.18 (light) and 0.40 /
-     0.15 (dark) per Figma reference (node 139:23912 had border 0.4 alpha
-     transcribed by MCP). 1px 细 stroke 上 0.22 太低看不清,需要 ~0.4 才
-     与 Figma swatch 视觉一致. Inset highlight 也 bump 同步. */
+  /* 2026-05-18 round-20 — CORRECT 方向: 135° diagonal 4-stop.
+     Leon 5/18 重读 Figma node 139:23912 swatch: 实际是"top-left + bottom-right
+     corners 亮 / left-bottom-mid + right-top-mid 暗"= linear-gradient 135°
+     起止两端 highlight + 中段 dim. 我 round-7~10 直觉对但被 .dark .glass-
+     regular inset shadow 覆盖 (specificity 战争),round-11 误判改 180° vertical
+     是 wrong turn. round-19 修了 specificity; round-20 补回正确 135° spec.
+     去掉 inset highlight (让 gradient stroke 单独承担,避免 inset 干扰对角线感). */
   --glass-stroke-spec:
-    linear-gradient(180deg,
-      rgba(255, 255, 255, 0.45) 0%,
-      rgba(255, 255, 255, 0.18) 100%);
-  --glass-stroke-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.20),
-    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    linear-gradient(135deg,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.08) 35%,
+      rgba(255, 255, 255, 0.08) 65%,
+      rgba(255, 255, 255, 0.45) 100%);
+  --glass-stroke-shadow: 0 2px 6px rgba(0, 0, 0, 0.20);
 }
 .dark {
   --glass-stroke-spec:
-    linear-gradient(180deg,
-      rgba(255, 255, 255, 0.40) 0%,
-      rgba(255, 255, 255, 0.15) 100%);
-  --glass-stroke-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    linear-gradient(135deg,
+      rgba(255, 255, 255, 0.50) 0%,
+      rgba(255, 255, 255, 0.06) 35%,
+      rgba(255, 255, 255, 0.06) 65%,
+      rgba(255, 255, 255, 0.40) 100%);
+  --glass-stroke-shadow: 0 2px 6px rgba(0, 0, 0, 0.30);
 }
 
 /* ── Regular ─────────────────────────────────────────────────────────────── */
