@@ -3673,7 +3673,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        * md:aspect — grid stretch 已锁宽高,aspect 多余).
                        * 内部布局: 顶部 Header (centered) + flex-1 center 区
                        * (cloud icon + 文件 info / empty hint). */}
-                      <label className={`relative flex flex-col min-h-[180px] md:min-h-0 px-3 pt-3 pb-3 border-2 border-dashed rounded-xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                      <label className={`relative flex flex-col min-h-[180px] md:min-h-0 px-3 pt-3 pb-3 border-2 border-dashed rounded-2xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
                         {/* Top: Header (Submit your work + Upload Video) — 水平居中 */}
                         <div className="text-center">
                           <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
@@ -3762,7 +3762,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                  * 2026-05-19 round-34 — 同上块,迁到 <GlassPane>。 */}
                 <GlassPane
                   className="max-w-[512px] mx-auto"
-                  contentClassName="relative z-[3] p-2 space-y-2"
+                  contentClassName="relative z-[3] p-3 space-y-2"
                   radius={24}
                 >
 
@@ -3770,7 +3770,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    * 2026-05-18 round-18 — 应用 .material-thin (visionOS Views/Thin)
                    * 同款模式 (见上块同段注释): light bg-black/[0.04] 撑场,
                    * dark dark:bg-transparent + material-thin 接管. */}
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin px-4 py-3">
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin p-4">
                     {/* 2026-05-19 round-46 — Checkbox primitive API 改:outer 是
                      * `<label>`,label text 作 children 传入。Click 任何 children
                      * 区域通过 HTML label-control association toggle (a11y 恢复)。 */}
