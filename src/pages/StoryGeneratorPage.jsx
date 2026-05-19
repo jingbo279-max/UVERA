@@ -3763,7 +3763,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <GlassPane
                   className="max-w-[512px] mx-auto"
                   contentClassName="relative z-[3] p-2 space-y-2"
-                  radius={32}
+                  radius={24}
                 >
 
                   {/* sub-card: Copyright affirmation.
