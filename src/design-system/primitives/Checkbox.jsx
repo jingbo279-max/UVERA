@@ -153,9 +153,7 @@ export function Checkbox({
           *       rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.00) 55.59%),
           *     #0A84FF;
           *   background-blend-mode: color-dodge, normal, normal;
-          * Hover 时 fade-in (overlay 整个 swap idle blue to hover gloss)。
-          * Gaze Glow 不加 (Leon spec 没含 — checked state 已 bright blue
-          * 视觉够强;REST API 虽然有 child node 但 conservative 不脑补)。 */}
+          * Hover 时 fade-in (overlay 整个 swap idle blue to hover gloss)。 */}
         {checked && (
           <span
             aria-hidden
@@ -165,6 +163,34 @@ export function Checkbox({
             style={{
               background: 'radial-gradient(101.08% 100% at 50% 100%, rgba(94, 94, 94, 0.14) 0%, rgba(94, 94, 94, 0.00) 73.85%), radial-gradient(100.02% 100% at 50% 100%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.00) 55.59%), #0A84FF',
               backgroundBlendMode: 'color-dodge, normal, normal',
+            }}
+          />
+        )}
+
+        {/* State 4 Hover Checked Gaze Glow (Leon 5/19 round-45,Figma node
+          * 137:9568 SVG verbatim):
+          *   <circle cx="21" cy="21" r="16" fill="white"/>   = 32×32 同 State 2
+          *   feGaussianBlur stdDeviation="9"                = CSS blur(9px)
+          *   opacity="0.3"                                  = 30% (跟 State 2
+          *      Unchecked 0.15 翻倍,checked 加亮 2×)
+          *   mix-blend-mode: plus-lighter
+          * 跟 State 2 spec 完全一致除 opacity (0.15 vs 0.30)。Position / size /
+          * blur / blend 同源。 */}
+        {checked && (
+          <span
+            aria-hidden
+            className={`absolute pointer-events-none transition-opacity duration-150 ${
+              disabled ? 'opacity-0' : 'opacity-0 group-hover:opacity-[0.3]'
+            }`}
+            style={{
+              width: 32,
+              height: 32,
+              left: 5,
+              top: 5,
+              borderRadius: '50%',
+              background: 'rgb(255, 255, 255)',
+              filter: 'blur(9px)',
+              mixBlendMode: 'plus-lighter',
             }}
           />
         )}
