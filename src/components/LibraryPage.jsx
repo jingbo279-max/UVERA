@@ -1238,8 +1238,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 </div>
 
                 <div className="mt-8 flex justify-center">
+                  {/* 2026-05-13 Leon — 与 L1144 empty state CTA 同 target，
+                      深链到 Create > Short > Upload Video 模式。 */}
                   <Link
-                    to="/create"
+                    to="/create/short/upload"
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-label-secondary hover:text-accent transition-colors"
                   >
                     <CloudArrowUp size={14} /> Upload another video
