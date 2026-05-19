@@ -466,29 +466,47 @@ export const pollVolcengineVideoStatus = async (taskId) => {
 
 
 /**
- * Downloads a video from a URL and uploads it to Cloudflare Stream via server-side Worker.
- * Uses /api/stream/upload-from-url which calls Cloudflare's copy-by-URL API server-side,
- * bypassing CORS restrictions on Volcengine TOS video URLs.
+ * Downloads a video from a URL and stores it permanently. Worker handles
+ * tier branching: free/lite → CF Stream + "uvera.ai" watermark, paid → R2.
+ * Function name is legacy (predates the tier split) — kept for compatibility.
+ *
+ * @param {string} videoUrl - source video URL (Volcengine TOS signed URL)
+ * @param {Object} [opts]
+ * @param {string} [opts.taskId] - BytePlus task ID for generation_logs
+ *                                 correlation (§2026-05-15 P0.b). When
+ *                                 provided, worker PATCHes file_size_bytes
+ *                                 back to generation_logs for cost analytics.
+ * @returns {Promise<string>} permanent playback URL (R2 OR CF Stream form)
  */
-export const uploadUrlToCloudflareStream = async (videoUrl) => {
+export const uploadUrlToCloudflareStream = async (videoUrl, opts = {}) => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s since Cloudflare Worker max is 30s
 
   try {
+    // Forward the user's session so worker can detect tier for routing
+    // (free/lite → CF Stream + watermark, paid → R2 direct).
+    let authHeader = {};
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) authHeader = { 'Authorization': `Bearer ${session.access_token}` };
+    } catch { /* anon = free routing */ }
+
     const res = await fetch('/api/stream/upload-from-url', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ videoUrl }),
+      headers: { 'Content-Type': 'application/json', ...authHeader },
+      body: JSON.stringify({
+        videoUrl,
+        ...(opts.taskId ? { taskId: opts.taskId } : {}),
+      }),
       signal: controller.signal
     });
     clearTimeout(timeoutId);
 
     const data = await res.json();
     if (!data.success || !data.videoUrl) {
-      throw new Error('Failed to upload video to Cloudflare Stream: ' + (data.errMessage || 'unknown error'));
+      throw new Error('Failed to upload video to permanent storage: ' + (data.errMessage || 'unknown error'));
     }
 
-    // Returns a permanent asset.uvera.ai R2 URL
     return data.videoUrl;
   } catch (err) {
     clearTimeout(timeoutId);

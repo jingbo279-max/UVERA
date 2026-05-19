@@ -94,8 +94,9 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
       
       setPreviewVideoUrl(outVideoUrl);
       setRenderProgress(3.5); // CDN
-      
-      const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl);
+
+      // §2026-05-15 P0.b: pass taskId for file_size_bytes capture in generation_logs
+      const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
       
       // Save to recommended_content
       const { data: authData } = await supabase.auth.getSession();

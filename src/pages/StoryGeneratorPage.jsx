@@ -1497,8 +1497,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
 
       // Upload to permanent storage
-      const permanentUrl = await uploadUrlToCloudflareStream(outVideoUrl);
-      
+      // §2026-05-15 P0.b: pass taskId so worker can PATCH file_size_bytes
+      // back to generation_logs for cost / quota analytics.
+      const permanentUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
+
       setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, status: 'ready' } : s));
       // Save current assets to history before clearing
       setHistoryAssets(prev => {
@@ -1703,6 +1705,41 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setUploadProgress(0);
 
     try {
+      // §2026-05-15: extract duration from the file BEFORE upload so we can
+      // pass it to /api/user-videos/finalize. Without this, the column stays
+      // NULL — verified all 12 historical rows were NULL pre-fix. Browser
+      // HTMLVideoElement parses metadata-only (preload='metadata' avoids
+      // downloading the entire file just to read duration).
+      // Best-effort: if duration read fails (e.g. corrupt header), continue
+      // with durationSeconds=null — better to lose the metadata than to
+      // block the upload entirely.
+      let durationSeconds = null;
+      try {
+        durationSeconds = await new Promise((resolve, reject) => {
+          const video = document.createElement('video');
+          video.preload = 'metadata';
+          const objUrl = URL.createObjectURL(uploadFile);
+          video.src = objUrl;
+          const timeoutId = setTimeout(() => {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('Duration probe timeout (5s)'));
+          }, 5000);
+          video.onloadedmetadata = () => {
+            clearTimeout(timeoutId);
+            URL.revokeObjectURL(objUrl);
+            const d = Number.isFinite(video.duration) ? Math.round(video.duration) : null;
+            resolve(d);
+          };
+          video.onerror = () => {
+            clearTimeout(timeoutId);
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('Duration probe failed: invalid video metadata'));
+          };
+        });
+      } catch (e) {
+        console.warn('[user-video-upload] duration probe failed, proceeding without:', e.message);
+      }
+
       // Step 1: get session token + init upload
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('You must be logged in to upload videos.');
@@ -1775,6 +1812,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         body: JSON.stringify({
           recordId,
           fileSize: uploadFile.size,
+          // §2026-05-15: durationSeconds probed above via HTMLVideoElement.
+          // null is OK — server-side column is nullable.
+          durationSeconds,
           originalFilename: uploadFile.name,
         })
       });
@@ -1890,8 +1930,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       setPreviewVideoUrl(outVideoUrl); // Instant TOS playback
       setRenderProgress(3.5); // visually advance UI to Cloudflare upload step
-      // Mirror video to R2 for permanent storage (Worker downloads TOS URL server-side)
-      const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl);
+      // Mirror video to permanent storage (R2 for paid / CF Stream + watermark for free/lite).
+      // §2026-05-15 P0.b: taskId enables file_size_bytes PATCH back to generation_logs.
+      const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
 
       setFinalVideoUrl(permanentVideoUrl);
       setPreviewVideoUrl(permanentVideoUrl); // upgrade to permanent R2 URL for playback
