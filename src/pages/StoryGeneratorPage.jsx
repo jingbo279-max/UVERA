@@ -3621,8 +3621,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              * 内部顶部 (line ~3608 附近),与 file picker 视觉一体. */}
 
             {uploadResult?.ok ? (
-              /* 成功态: 单卡确认,宽度对位下块 512. */
-              <div className="max-w-[512px] mx-auto glass-regular rounded-2xl p-5 text-center space-y-3">
+              /* 成功态: 单卡确认,宽度对位下块 512.
+               * 2026-05-19 round-35 — Leon: 迁到 <GlassPane> 看视觉判断
+               * (原 .glass-regular 是 chip-utility,panel-size 用属误用)。
+               * GlassPane 内置 border-radius:20px (替代 rounded-2xl 16px)。 */
+              <GlassPane
+                className="max-w-[512px] mx-auto"
+                contentClassName="relative z-[3] p-5 text-center space-y-3"
+              >
                 <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
                 <h3 className="text-lg font-medium text-label">Submitted for review</h3>
                 <p className="text-sm text-label-secondary max-w-md mx-auto">
@@ -3634,7 +3640,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 >
                   Upload another
                 </button>
-              </div>
+              </GlassPane>
             ) : (
               <>
                 {/* ─── 上块 (720): Header + Left(file picker) + Right(Title/Desc) ──
