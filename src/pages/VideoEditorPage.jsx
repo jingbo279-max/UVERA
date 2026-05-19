@@ -64,11 +64,14 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
         finalPrompt = tp;
       }
       
+      // §2026-05-15: model omitted → worker reads default from system_settings
+      // (admin-rotatable). Was hardcoded 'ep-20260423195810-cx7nc' which is
+      // now deprecated. Worker default is currently 'ep-20260507183959-d7mr2'
+      // (Seedance 2.0 Fast).
       const payload = {
         prompt: finalPrompt,
         videoUrl: draft.videoUrl, // Main video
         videoUrls: trackVideos, // Pass array if backend supports Seedance 2.0 multi-video
-        model: 'ep-20260423195810-cx7nc',
         duration: 5,
         ratio: '16:9',
         resolution: '720p',

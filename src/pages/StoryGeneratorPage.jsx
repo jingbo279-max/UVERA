@@ -307,7 +307,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Video generation options
   const [videoResolution, setVideoResolution] = useState('720p');
-  const [videoModel, setVideoModel] = useState('ep-20260423195810-cx7nc'); // default to fast
+  // §2026-05-15: model IDs are now admin-configurable via system_settings
+  // (see /api/video-models endpoint). Frontend fetches on mount + when
+  // tier changes, renders dropdown from the response. Hardcoded fallback
+  // here covers the brief window before /api/video-models returns.
+  const [videoModel, setVideoModel] = useState('ep-20260507183959-d7mr2'); // default to Seedance 2.0 Fast (DB value)
+  const [videoModelOptions, setVideoModelOptions] = useState([
+    // Bootstrap fallback so the dropdown renders SOMETHING even before
+    // /api/video-models resolves (~50-200ms latency on cold mount).
+    { id: 'ep-20260507183959-d7mr2', label: 'Seedance 2.0 Fast', tier_required: 'free' },
+  ]);
 
   const [promptBubbles, setPromptBubbles] = useState([]);
   
@@ -539,7 +548,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Load Profile on Mount
   useEffect(() => {
-    getUserProfile().then(profile => {
+    getUserProfile().then(async profile => {
       setCredits(profile.credits);
       setTier(profile.tier);
       setDailyShareCount(profile.dailyShareCount || 0);
@@ -550,10 +559,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (!allowed.includes(videoResolution)) {
         setVideoResolution(allowed[allowed.length - 1]); // cap to highest allowed
       }
-      // FREE 用基础 model,其他 tier 保持已选 model
-      if (profile.tier === 'free') {
-        setVideoModel('ep-20260423195810-cx7nc');
-      }
+
+      // §2026-05-15: fetch the live model list from /api/video-models —
+      // admin can rotate endpoint IDs in System Settings without redeploy.
+      // Returns models filtered by caller tier (Free only sees Fast, paid
+      // tiers see Fast + Standard). On failure, keeps the bootstrap state.
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const headers = session ? { 'Authorization': `Bearer ${session.access_token}` } : {};
+        const r = await fetch('/api/video-models', { headers });
+        if (r.ok) {
+          const data = await r.json();
+          if (data.success && Array.isArray(data.models) && data.models.length > 0) {
+            setVideoModelOptions(data.models);
+            // Auto-pick default: Free forced to Fast (default returned),
+            // paid tier keeps whatever they had selected if still available
+            // in the list; otherwise resets to default.
+            const stillAvailable = data.models.some(m => m.id === videoModel);
+            if ((profile.tier || 'free') === 'free' || !stillAvailable) {
+              setVideoModel(data.default || data.models[0].id);
+            }
+          }
+        }
+      } catch { /* keep bootstrap state */ }
     });
   }, []);
 
@@ -3323,10 +3351,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-background-tertiary pt-6 mt-6 gap-4">
               <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
-                  <Cube size={16}/> 
+                  <Cube size={16}/>
                   <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoModel} onChange={e => setVideoModel(e.target.value)}>
-                    <option value="ep-20260423195810-cx7nc">Seedance 2.0 Fast</option>
-                    <option value="ep-20260423195810-pro">Seedance 2.0 Pro</option>
+                    {/* §2026-05-15: options come from /api/video-models (admin-rotatable IDs).
+                        Free tier sees only Fast; paid tier sees Fast + Standard. */}
+                    {videoModelOptions.map(m => (
+                      <option key={m.id} value={m.id}>{m.label}</option>
+                    ))}
                   </select>
                 </div>
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
@@ -4300,8 +4331,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            onChange={e => setVideoModel(e.target.value)}
                            className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
                          >
-                           <option value="ep-20260423195810-cx7nc">Seedance Fast</option>
-                           <option value="ep-20260423195732-8mpzm" disabled={tier === 'free'}>Seedance Normal (Creator/Studio)</option>
+                           {/* §2026-05-15: same source as the other dropdown — admin
+                               rotatable IDs from /api/video-models. Free tier sees
+                               only Fast; paid tiers see Fast + Standard. */}
+                           {videoModelOptions.map(m => (
+                             <option key={m.id} value={m.id}>{m.label}</option>
+                           ))}
                          </select>
                        </div>
                      </div>

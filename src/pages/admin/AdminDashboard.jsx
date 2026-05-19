@@ -5921,9 +5921,13 @@ const RuntimeSettingsCard = () => {
       const d = await r.json();
       if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
       setSettings(d.settings || []);
-      // Reset drafts to mirror persisted values
+      // Reset drafts. For NON-secret rows mirror the persisted value (so
+      // admin can see + inline-edit). For SECRET rows, leave draft EMPTY —
+      // admin must type the new value to save (no echo of "••••abcd" mask).
       const dr = {};
-      for (const s of (d.settings || [])) dr[s.key] = s.value;
+      for (const s of (d.settings || [])) {
+        dr[s.key] = s.is_secret ? '' : (s.value ?? '');
+      }
       setDrafts(dr);
     } catch (e) {
       setError(e.message);
@@ -5960,12 +5964,61 @@ const RuntimeSettingsCard = () => {
 
   // Human-friendly labels + units per known key. Falls back to raw key
   // for any setting we haven't given a custom label.
+  // §2026-05-15: grouped — secrets at top with rotation-prominent UX,
+  // non-secrets below as regular text inputs.
   const LABELS = {
+    // ─── Lite pricing ─────────────────────────────────────────────
     lite_price_cooldown_hours: {
       title: 'Lite price cooldown',
       suffix: 'hours',
       help: 'After this many hours of no Lite purchases, the price decays one tier ($7.99 → $5.99 → $3.99). Set to 0 to disable decay (price only ever goes up, capped at $7.99).',
       placeholder: '3',
+      group: 'Lite pricing',
+    },
+    // ─── CF Stream watermark ─────────────────────────────────────
+    stream_watermark_uid: {
+      title: 'CF Stream watermark UID',
+      suffix: '',
+      help: 'Cloudflare Stream watermark UID applied to free/lite tier video output (burn-in). 32-char lowercase hex. Generate via scripts/setup-stream-watermark.mjs.',
+      placeholder: '32-char hex UID',
+      group: 'Video output',
+    },
+    // ─── BytePlus Seedance endpoints (non-secret model IDs) ──────
+    seedance_fast_endpoint: {
+      title: 'Seedance 2.0 Fast endpoint',
+      suffix: '',
+      help: 'BytePlus model endpoint ID for the Fast model. Free tier is locked to this. Form: ep-<14-digit-timestamp>-<hash>.',
+      placeholder: 'ep-20260507183959-d7mr2',
+      group: 'Video output',
+    },
+    seedance_standard_endpoint: {
+      title: 'Seedance 2.0 Standard endpoint',
+      suffix: '',
+      help: 'BytePlus model endpoint ID for the Standard / Pro model. Paid tier opt-in. Form: ep-<14-digit-timestamp>-<hash>.',
+      placeholder: 'ep-20260507184058-tpr79',
+      group: 'Video output',
+    },
+    // ─── BytePlus secrets ────────────────────────────────────────
+    byteplus_ark_api_key: {
+      title: 'BytePlus ARK API key',
+      suffix: '',
+      help: 'Bearer token for ark.ap-southeast.bytepluses.com (video gen). Get from BytePlus console → API Keys. Falls back to Cloudflare env ARK_API_KEY if unset here.',
+      placeholder: 'Paste new key to rotate',
+      group: 'BytePlus secrets',
+    },
+    byteplus_ark_ak: {
+      title: 'BytePlus Trusted Asset Library — AK',
+      suffix: '',
+      help: 'Access Key ID for Trusted Asset Library (real-person upload bypass). Get from BytePlus console → IAM → Access Keys. Falls back to Cloudflare env ARK_AK.',
+      placeholder: 'Paste new AK to rotate',
+      group: 'BytePlus secrets',
+    },
+    byteplus_ark_sk: {
+      title: 'BytePlus Trusted Asset Library — SK',
+      suffix: '',
+      help: 'Secret Access Key for Trusted Asset Library. Pairs with AK above. Falls back to Cloudflare env ARK_SK.',
+      placeholder: 'Paste new SK to rotate',
+      group: 'BytePlus secrets',
     },
   };
 
@@ -5989,61 +6042,117 @@ const RuntimeSettingsCard = () => {
             No settings yet. Run migration <code>20260514_system_settings.up.sql</code> to seed defaults.
           </div>
         )}
-        {!loading && !error && settings.map(s => {
-          const meta = LABELS[s.key] || { title: s.key, suffix: '', help: s.description || '', placeholder: '' };
-          const isDirty = drafts[s.key] !== s.value;
-          const isSaving = savingKey === s.key;
-          const justSaved = savedAt[s.key] && Date.now() - savedAt[s.key] < 2000;
+        {!loading && !error && (() => {
+          // §2026-05-15: group settings by their LABELS[].group so admin
+          // sees logically clustered controls (Lite pricing / Video output /
+          // BytePlus secrets) instead of one long list. Unknown keys go
+          // under "Other".
+          const grouped = {};
+          for (const s of settings) {
+            const meta = LABELS[s.key] || { group: 'Other' };
+            const g = meta.group || 'Other';
+            if (!grouped[g]) grouped[g] = [];
+            grouped[g].push(s);
+          }
+          const GROUP_ORDER = ['Lite pricing', 'Video output', 'BytePlus secrets', 'Other'];
+          const sortedGroups = Object.keys(grouped).sort((a, b) => {
+            const ai = GROUP_ORDER.indexOf(a);
+            const bi = GROUP_ORDER.indexOf(b);
+            if (ai === -1 && bi === -1) return a.localeCompare(b);
+            if (ai === -1) return 1;
+            if (bi === -1) return -1;
+            return ai - bi;
+          });
 
-          return (
-            <div key={s.key} className="space-y-2">
-              <label className="block">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-sm font-medium text-white">{meta.title}</span>
-                  <span className="text-[10px] text-zinc-500 font-mono">{s.key}</span>
-                </div>
-                {meta.help && (
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{meta.help}</p>
-                )}
-                <div className="mt-2 flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={drafts[s.key] ?? ''}
-                    onChange={(e) => setDrafts(prev => ({ ...prev, [s.key]: e.target.value }))}
-                    placeholder={meta.placeholder}
-                    disabled={isSaving}
-                    className="flex-1 px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono"
-                  />
-                  {meta.suffix && (
-                    <span className="text-xs text-zinc-500">{meta.suffix}</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleSave(s.key)}
-                    disabled={!isDirty || isSaving}
-                    className={`px-4 py-2 text-sm font-medium rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                      justSaved
-                        ? 'bg-emerald-600 text-white'
-                        : isDirty
-                          ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                          : 'bg-zinc-800 text-zinc-500'
-                    }`}
-                  >
-                    {isSaving ? 'Saving…' : justSaved ? '✓ Saved' : 'Save'}
-                  </button>
-                </div>
-              </label>
-              <div className="text-[10px] text-zinc-600 flex items-center gap-2">
-                {s.updated_at && (
-                  <span>Last updated {new Date(s.updated_at).toLocaleString()}</span>
-                )}
-                {s.updated_by_user && (
-                  <span>· by {s.updated_by_user.email || s.updated_by_user.name}</span>
-                )}
+          return sortedGroups.map(group => (
+            <div key={group} className="space-y-4">
+              <div className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 pt-2 border-t border-zinc-800/50 first:border-t-0 first:pt-0">
+                {group}
               </div>
+              {grouped[group].map(s => {
+                const meta = LABELS[s.key] || { title: s.key, suffix: '', help: s.description || '', placeholder: '' };
+                const isSecret = !!s.is_secret;
+                const isConfigured = isSecret ? (s.configured || !!s.value) : !!s.value;
+                // For secrets: dirty whenever draft is non-empty (user typed something).
+                // For non-secrets: dirty when draft != saved value.
+                const isDirty = isSecret
+                  ? (drafts[s.key] || '').length > 0
+                  : drafts[s.key] !== (s.value ?? '');
+                const isSaving = savingKey === s.key;
+                const justSaved = savedAt[s.key] && Date.now() - savedAt[s.key] < 2000;
+
+                return (
+                  <div key={s.key} className="space-y-2">
+                    <label className="block">
+                      <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                        <span className="text-sm font-medium text-white flex items-center gap-2">
+                          {meta.title}
+                          {isSecret && (
+                            isConfigured ? (
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                                ✓ configured
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                                ⚠ not set (using Cloudflare env fallback)
+                              </span>
+                            )
+                          )}
+                        </span>
+                        <span className="text-[10px] text-zinc-500 font-mono">{s.key}</span>
+                      </div>
+                      {meta.help && (
+                        <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{meta.help}</p>
+                      )}
+                      {isSecret && isConfigured && (
+                        <p className="text-[10px] text-zinc-500 mt-1 font-mono">
+                          Current: <span className="text-zinc-400">{s.value}</span>
+                          {s.updated_at && <span className="ml-2 text-zinc-600">(set {new Date(s.updated_at).toLocaleDateString()})</span>}
+                        </p>
+                      )}
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type={isSecret ? 'password' : 'text'}
+                          autoComplete={isSecret ? 'new-password' : 'off'}
+                          value={drafts[s.key] ?? ''}
+                          onChange={(e) => setDrafts(prev => ({ ...prev, [s.key]: e.target.value }))}
+                          placeholder={meta.placeholder}
+                          disabled={isSaving}
+                          className="flex-1 px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono"
+                        />
+                        {meta.suffix && (
+                          <span className="text-xs text-zinc-500">{meta.suffix}</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleSave(s.key)}
+                          disabled={!isDirty || isSaving}
+                          className={`px-4 py-2 text-sm font-medium rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                            justSaved
+                              ? 'bg-emerald-600 text-white'
+                              : isDirty
+                                ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                                : 'bg-zinc-800 text-zinc-500'
+                          }`}
+                        >
+                          {isSaving ? 'Saving…' : justSaved ? '✓ Saved' : (isSecret && isConfigured ? 'Rotate' : 'Save')}
+                        </button>
+                      </div>
+                    </label>
+                    <div className="text-[10px] text-zinc-600 flex items-center gap-2">
+                      {s.updated_at && !isSecret && (
+                        <span>Last updated {new Date(s.updated_at).toLocaleString()}</span>
+                      )}
+                      {s.updated_by_user && (
+                        <span>· by {s.updated_by_user.email || s.updated_by_user.name}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          ));
+        })()}
       </div>
     </div>
   );
