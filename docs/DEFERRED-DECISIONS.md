@@ -324,6 +324,27 @@ contract / 上传流程）
 
 ---
 
+## D-012 — Checkbox light mode Hover Gaze Glow 视觉稍弱
+
+**当前状态**:light mode 下 Hover Unchecked Gaze Glow(opacity 0.15 + plus-lighter blend)在白色 panel backdrop 上视觉显弱。Dark mode 完美。Leon 2026-05-19 round-45 接受现状,未来微调。
+
+**所在文件**:`src/design-system/primitives/Checkbox.jsx` Gaze Glow span(`{!checked && (<span ...>)}`)
+
+**重启条件**:
+- [ ] light mode 实际 use(Settings / Auth)实测视觉明显不足
+- [ ] Figma 上有 light-mode-specific Gaze Glow spec(node 暴露)
+
+**触发后的动作**:
+1. light mode opacity 提到 0.25–0.30(dark mode 维持 0.15)
+2. 或 swap mix-blend-mode 在 light mode → `multiply` 让 glow 反而暗化
+3. 通过 CSS `.dark .checkbox-glow / :not(.dark) .checkbox-glow` 切换
+
+**估算成本**:10 分钟(加 1 个 CSS class + 改 Checkbox.jsx)
+
+**相关讨论**:2026-05-19 round-45,Leon 验收 4 状态后反馈
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 /**
  * Checkbox — visionOS spec (Figma node 137:9566)
@@ -46,46 +46,38 @@ export function Checkbox({
   className = '',
   id,
   name,
+  children,
   ...rest
 }) {
-  const toggle = () => {
-    if (disabled) return;
-    onChange?.({ target: { checked: !checked } });
-  };
-  const handleKeyDown = (e) => {
-    if (disabled) return;
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      toggle();
-    }
-  };
+  // 2026-05-19 round-46 — API refactor: outer 是 `<label>`,native `<input>`
+  // 在 label 内部走 HTML label-control association(click anywhere on label
+  // toggles input)。Round-39~45 用 `<div role="checkbox">` 自己 onClick 是
+  // a11y 回归 — label text click 不能 toggle。新 API:children prop 接收
+  // 旁边的 label text,outer 一个 label 全部 clickable。
+  const autoId = useId();
+  const inputId = id ?? autoId;
 
   return (
-    <div
-      role="checkbox"
-      aria-checked={checked}
-      aria-disabled={disabled || undefined}
-      tabIndex={disabled ? -1 : 0}
-      onClick={toggle}
-      onKeyDown={handleKeyDown}
-      className={`group relative inline-flex items-center justify-center select-none ${
+    <label
+      htmlFor={inputId}
+      className={`group inline-flex items-start gap-2.5 ${
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
       } ${className}`.trim()}
-      style={{ width: 28, height: 28 }}
-      {...rest}
     >
-      {/* Hidden native input — form submission + a11y tree */}
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={() => {}}
-        disabled={disabled}
-        id={id}
-        name={name}
-        tabIndex={-1}
-        className="sr-only"
-        aria-hidden
-      />
+      {/* Visual wrapper 28×28 — relative positioning anchor for Gaze Glow + 主圆 */}
+      <span className="relative inline-flex items-center justify-center select-none flex-shrink-0" style={{ width: 28, height: 28 }}>
+        {/* Native input — sr-only,visual hidden 但参与 label 关联 + form 提交 + 键盘
+          * 焦点 + Space toggle native 行为(无需 ARIA 手动 handlers)。 */}
+        <input
+          type="checkbox"
+          id={inputId}
+          checked={checked}
+          onChange={(e) => !disabled && onChange?.(e)}
+          disabled={disabled}
+          name={name}
+          className="sr-only"
+          {...rest}
+        />
 
       {/* Main checkbox circle 28×28.
         * Unchecked spec (Leon 5/19 round-41,Figma node 137:9574 CSS panel
@@ -216,8 +208,12 @@ export function Checkbox({
             />
           </svg>
         )}
+        </span>
       </span>
-    </div>
+      {/* Optional inline label text — children prop。Click 任何 children 区域
+        * 通过 outer label htmlFor 关联触发 input toggle (HTML 标准)。 */}
+      {children && <span className="flex-1 min-w-0">{children}</span>}
+    </label>
   );
 }
 

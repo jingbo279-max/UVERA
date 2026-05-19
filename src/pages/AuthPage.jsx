@@ -10,6 +10,7 @@ import {
   CaretLeft,
 } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
+import { Checkbox } from '../design-system/primitives/Checkbox';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  Constants                                                   */
@@ -708,18 +709,18 @@ export default function AuthPage({ onLogin }) {
               </button>
             </p>
 
-            <label className="flex items-start gap-2.5 cursor-pointer text-left">
-              <input
-                type="checkbox"
-                checked={subscribe}
-                onChange={e => setSubscribe(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded cursor-pointer shrink-0"
-                style={{ accentColor: 'var(--color-accent)' }}
-              />
+            {/* 2026-05-19 round-46 — native checkbox → visionOS <Checkbox>
+              * primitive (Figma node 137:9566 spec)。children prop 传 label
+              * text,outer label HTML association,text click 也 toggle。 */}
+            <Checkbox
+              checked={subscribe}
+              onChange={e => setSubscribe(e.target.checked)}
+              className="text-left"
+            >
               <span className="text-xs text-white/40 leading-relaxed">
                 Receive updates & promotional emails
               </span>
-            </label>
+            </Checkbox>
           </div>
         </div>
       </div>

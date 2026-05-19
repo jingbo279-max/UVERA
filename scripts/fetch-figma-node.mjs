@@ -100,7 +100,17 @@ ${stops}`;
 
 function effectToString(e) {
   const c = e.color;
-  if (e.type === 'BACKGROUND_BLUR') return `BACKGROUND_BLUR  radius=${e.radius}`;
+  // 2026-05-19 round-46 — Figma REST API blur radius → CSS uses 2:1 conversion
+  // (Figma model "radius" = 2 × SVG feGaussianBlur stdDeviation = 2 × CSS blur).
+  // Round-43 verified: BACKGROUND_BLUR radius=40 → CSS backdrop-filter: blur(20px).
+  if (e.type === 'BACKGROUND_BLUR') {
+    const cssVal = (e.radius / 2).toFixed(1).replace(/\.0$/, '');
+    return `BACKGROUND_BLUR  radius=${e.radius}  →  CSS backdrop-filter: blur(${cssVal}px)`;
+  }
+  if (e.type === 'LAYER_BLUR') {
+    const cssVal = (e.radius / 2).toFixed(1).replace(/\.0$/, '');
+    return `LAYER_BLUR  radius=${e.radius}  →  CSS filter: blur(${cssVal}px)  (SVG feGaussianBlur stdDeviation=${cssVal})`;
+  }
   if (e.type === 'DROP_SHADOW' || e.type === 'INNER_SHADOW') {
     const a = c ? c.a.toFixed(3) : '?';
     const rgb = c ? `${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0}` : '?';
@@ -109,52 +119,81 @@ function effectToString(e) {
   return `${e.type}  ${JSON.stringify(e).slice(0, 120)}`;
 }
 
+// 2026-05-19 round-46 — recursive dump for Component Set variants & nested
+// children. Default depth=5 hits typical 4-state component sets + filter
+// chains (filter > children > effects).
+function dumpNode(n, indent = 0) {
+  const pad = '  '.repeat(indent);
+  const bb = n.absoluteBoundingBox;
+  console.log(`${pad}┌─ [${n.name}] (${n.type})${bb ? ` ${bb.width}×${bb.height}` : ''}`);
+  if (n.fills?.length) {
+    n.fills.forEach((p, i) => {
+      if (p.visible === false) return;
+      const s = paintToString(p).split('\n').map(l => `${pad}│   ${l}`).join('\n');
+      console.log(`${pad}│ fill[${i}] ${paintToString(p).split('\n')[0]}`);
+      const rest = paintToString(p).split('\n').slice(1);
+      if (rest.length) rest.forEach(l => console.log(`${pad}│   ${l}`));
+    });
+  }
+  if (n.strokes?.length) {
+    n.strokes.forEach((p, i) => {
+      if (p.visible === false) return;
+      console.log(`${pad}│ stroke[${i}] ${paintToString(p).split('\n')[0]}`);
+      const rest = paintToString(p).split('\n').slice(1);
+      if (rest.length) rest.forEach(l => console.log(`${pad}│   ${l}`));
+    });
+    if (n.strokeWeight != null) console.log(`${pad}│   weight=${n.strokeWeight} align=${n.strokeAlign}`);
+  }
+  if (n.effects?.length) {
+    n.effects.forEach((e, i) => {
+      if (e.visible === false) return;
+      console.log(`${pad}│ effect[${i}] ${effectToString(e)}`);
+    });
+  }
+  if (n.cornerRadius != null) console.log(`${pad}│ corner: ${n.cornerRadius}`);
+  if (n.children?.length) {
+    for (const c of n.children) dumpNode(c, indent + 1);
+  }
+  console.log(`${pad}└────`);
+}
+
 // ── Main ──
 async function main() {
-  const nodeId = process.argv[2];
-  if (!nodeId) {
-    console.error('Usage: node scripts/fetch-figma-node.mjs <node-id>');
+  const args = process.argv.slice(2);
+  const depthFlag = args.findIndex(a => a === '--depth' || a === '-d');
+  const depth = depthFlag >= 0 ? parseInt(args[depthFlag + 1], 10) : 5;
+  const nodeIds = args.filter((a, i) => {
+    if (depthFlag >= 0 && (i === depthFlag || i === depthFlag + 1)) return false;
+    return !a.startsWith('-');
+  });
+  if (!nodeIds.length) {
+    console.error('Usage: node scripts/fetch-figma-node.mjs <node-id> [<node-id> ...] [--depth N]');
+    console.error('Default: depth=5, single or multiple node IDs');
     console.error('Example: node scripts/fetch-figma-node.mjs 865:1172');
+    console.error('Example: node scripts/fetch-figma-node.mjs 137:9574 137:9572 --depth 3');
     process.exit(1);
   }
   const token = loadToken();
-  const url = `https://api.figma.com/v1/files/${FILE_KEY}/nodes?ids=${encodeURIComponent(nodeId)}`;
+  const url = `https://api.figma.com/v1/files/${FILE_KEY}/nodes?ids=${nodeIds.map(encodeURIComponent).join(',')}&depth=${depth}&geometry=paths`;
   const res = await fetch(url, { headers: { 'X-Figma-Token': token } });
   if (!res.ok) {
     console.error(`HTTP ${res.status}: ${await res.text()}`);
     process.exit(1);
   }
   const json = await res.json();
-  const entry = json.nodes?.[nodeId];
-  if (!entry || !entry.document) {
-    console.error(`Node ${nodeId} not found. (REST API may see different state than MCP — try canvas-deep-fetch first.)`);
-    process.exit(1);
+  for (const nodeId of nodeIds) {
+    const entry = json.nodes?.[nodeId];
+    if (!entry || !entry.document) {
+      console.error(`Node ${nodeId} not found. (REST API may see different state than MCP — try canvas-deep-fetch first.)`);
+      continue;
+    }
+    console.log(`\n========== ${nodeId} ==========`);
+    dumpNode(entry.document);
   }
-  const doc = entry.document;
-  const bb = doc.absoluteBoundingBox;
-  console.log(`\n=== ${nodeId}  ${doc.name}  (${doc.type}) ===`);
-  if (bb) console.log(`size: ${bb.width} × ${bb.height}`);
-  console.log();
-  if (doc.fills?.length) {
-    console.log('--- fills ---');
-    doc.fills.forEach((p, i) => console.log(`[${i}] ${paintToString(p)}`));
-    console.log();
-  }
-  if (doc.strokes?.length) {
-    console.log('--- strokes ---');
-    doc.strokes.forEach((p, i) => console.log(`[${i}] ${paintToString(p)}`));
-    console.log(`strokeWeight: ${doc.strokeWeight}`);
-    console.log(`strokeAlign: ${doc.strokeAlign}`);
-    console.log();
-  }
-  if (doc.effects?.length) {
-    console.log('--- effects ---');
-    doc.effects.forEach((e, i) => console.log(`[${i}] ${effectToString(e)}`));
-    console.log();
-  }
-  if (doc.cornerRadius != null) {
-    console.log(`cornerRadius: ${doc.cornerRadius}`);
-  }
+  console.log(`\n💡 Reminder: For visual-critical CSS (blur, blend mode, gradient stops):`);
+  console.log(`   ALSO ask user to paste Figma Code panel CSS (5-sec paste).`);
+  console.log(`   Figma CSS panel applies 2:1 blur conversion + WebKit-specific keywords`);
+  console.log(`   (plus-darker, etc.) that REST API doesn't translate.`);
 }
 
 main().catch(err => {

@@ -3792,21 +3792,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    * 同款模式 (见上块同段注释): light bg-black/[0.04] 撑场,
                    * dark dark:bg-transparent + material-thin 接管. */}
                   <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin px-4 py-3">
-                    {/* 2026-05-19 round-39 — native checkbox 换成 visionOS
-                     * <Checkbox> primitive (Figma node 137:9566, 28×28 圆形)。
-                     * outer label → div(避免 nested label HTML 非法)。 */}
-                    <div className="flex items-start gap-3">
-                      <Checkbox
-                        checked={uploadCopyrightChecked}
-                        onChange={(e) => setUploadCopyrightChecked(e.target.checked)}
-                        disabled={uploadIsSubmitting}
-                        className="mt-0.5 shrink-0"
-                      />
+                    {/* 2026-05-19 round-46 — Checkbox primitive API 改:outer 是
+                     * `<label>`,label text 作 children 传入。Click 任何 children
+                     * 区域通过 HTML label-control association toggle (a11y 恢复)。 */}
+                    <Checkbox
+                      checked={uploadCopyrightChecked}
+                      onChange={(e) => setUploadCopyrightChecked(e.target.checked)}
+                      disabled={uploadIsSubmitting}
+                      className="gap-3"
+                    >
                       <span className="text-xs text-label-secondary leading-relaxed">
                         <span className="font-medium text-label block mb-1">Copyright Acknowledgement (required)</span>
                         {COPYRIGHT_TEXT}
                       </span>
-                    </div>
+                    </Checkbox>
                   </div>
 
                   {/* Progress (uploading 时) */}
