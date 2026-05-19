@@ -144,9 +144,18 @@ export function Checkbox({
             }}
           />
         )}
-        {/* Checked Hover overlay — radial gradient gloss
-          * 用 2 层 radial-gradient + background-blend-mode color-dodge,
-          * Figma fill 2 + fill 3 复刻。Hover 时 fade-in。 */}
+        {/* State 4 Hover Checked overlay (Leon 5/19 round-44, Figma node
+          * 137:9567 CSS panel verbatim):
+          *   background:
+          *     radial-gradient(101.08% 100% at 50% 100%,
+          *       rgba(94, 94, 94, 0.14) 0%, rgba(94, 94, 94, 0.00) 73.85%),
+          *     radial-gradient(100.02% 100% at 50% 100%,
+          *       rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.00) 55.59%),
+          *     #0A84FF;
+          *   background-blend-mode: color-dodge, normal, normal;
+          * Hover 时 fade-in (overlay 整个 swap idle blue to hover gloss)。
+          * Gaze Glow 不加 (Leon spec 没含 — checked state 已 bright blue
+          * 视觉够强;REST API 虽然有 child node 但 conservative 不脑补)。 */}
         {checked && (
           <span
             aria-hidden
@@ -154,11 +163,7 @@ export function Checkbox({
               disabled ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
             }`}
             style={{
-              background: `
-                radial-gradient(ellipse at 50% 100%, rgba(94, 94, 94, 0.14) 0%, rgba(94, 94, 94, 0) 74%),
-                radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 55%),
-                #0A84FF
-              `,
+              background: 'radial-gradient(101.08% 100% at 50% 100%, rgba(94, 94, 94, 0.14) 0%, rgba(94, 94, 94, 0.00) 73.85%), radial-gradient(100.02% 100% at 50% 100%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.00) 55.59%), #0A84FF',
               backgroundBlendMode: 'color-dodge, normal, normal',
             }}
           />
