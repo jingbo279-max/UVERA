@@ -1035,8 +1035,14 @@ function IndexPage() {
            * Header's own interactive children (CTA, language, theme, mute
            * buttons) re-enable pointer events locally.
            *
-           * Hidden during SparkMode fullscreen+playing (immerseChromeVisible=false). */}
-          {immerseChromeVisible && (
+           * Hidden during SparkMode fullscreen+playing (immerseChromeVisible=false).
+           *
+           * 2026-05-19 round-47 (docs/asks/2026-05-19-mobile-empty-header-toplevel-
+           * padding.md) — Mobile + non-discover section 时 NavigationBar 3 slots
+           * 全空(Left/Centre/Right 都没渲染内容),52px header 视觉为空白。
+           * 隐藏 Header wrapper 避免占位。Discover (browse 跟 immerse 都) 仍 keep。
+           * 对应 main wrapper pt 也降到 pt-1 (Create line 1159 + Profile line 1179)。*/}
+          {immerseChromeVisible && !(isSmallScreen && activeSection !== 'discover') && (
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 40, pointerEvents: 'none' }}>
             <Header
               sidebar={effectiveSidebar}
@@ -1154,9 +1160,11 @@ function IndexPage() {
              * (NavigationBar ~52 + 4 breathing) / desktop pt-24 (NavigationBar
              * 80px + 16px breathing。2026-05-11 升级 header 72 → 80 容纳
              * Create channel pills,pt 20 → 24 保留 breathing。
-             * SelfProfile/UserProfile 仍 pt-20。 */
+             * SelfProfile/UserProfile 仍 pt-20。
+             * 2026-05-19 round-47 — mobile pt-[56px] → pt-1 (Header wrapper
+             * 在 mobile + non-discover 时已隐藏,line 1039 条件)。 */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${isSmallScreen ? 'pt-[56px]' : 'pt-24'} ${getMainPaddingLeft(effectiveSidebar.mode)}`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${isSmallScreen ? 'pt-1' : 'pt-24'} ${getMainPaddingLeft(effectiveSidebar.mode)}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <Suspense fallback={null}>
@@ -1174,9 +1182,11 @@ function IndexPage() {
             /* 2026-05-08 Leon — outer wrapper：mobile pt-[56px] (NavigationBar
              * ~52px + 4px breathing), desktop pt-20 (NavigationBar ~96px tall)。
              * 之前 mobile pt-20 (80) 让 avatar 偏低；Discover MasonryGrid 用同
-             * 模式 (52 mobile / 96 desktop)。 */
+             * 模式 (52 mobile / 96 desktop)。
+             * 2026-05-19 round-47 — mobile pt-[56px] → pt-1 (Header wrapper
+             * 在 mobile + non-discover 时已隐藏,line 1039 条件)。 */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-[56px]' : 'pt-20'}`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <SelfProfilePage
