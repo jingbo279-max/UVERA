@@ -3,29 +3,41 @@ import React from 'react';
 /**
  * Checkbox — visionOS spec (Figma node 137:9566)
  *
- * Spec(Figma authoritative):
- *   · Size: 28×28 圆形(corner=100/full)
- *   · Selected(checked):
- *      - Idle:  bg `#0091FF` + 白 checkmark (opacity 0.96)
- *      - Hover: bg `#0A84FF` + 32×32 white "Gaze Glow" ellipse
- *   · Unselected(unchecked):
- *      - Idle:  bg `rgba(0,0,0,0.10)`
- *      - Hover: 同上 + 32×32 white Gaze Glow
+ * Figma authoritative spec (REST API depth-fetch 5 + effects):
  *
- * Desktop hover ≈ visionOS gaze hover (用 pointer hover 触发同 visual)。
+ *   Unchecked Idle:
+ *     fill:   rgba(0, 0, 0, 0.10) blend=LINEAR_BURN
+ *     effect: inner-shadow rgba(0, 0, 0, 0.08) offset(1, 1.5) blur 4
+ *     effect: inner-shadow rgba(255, 255, 255, 0.30) offset(0, -0.5) blur 1
+ *     corner: 100 (full circle)
  *
- * Implementation:实现 ARIA checkbox 模式(role="checkbox" + aria-checked),
- * 隐藏的 `<input type="checkbox">` 保留 form submission 行为。Space/Enter
- * 键盘触发 toggle,onChange callback 用 synthetic event 兼容 native input
- * 接口 `e.target.checked`。
+ *   Unchecked Hover:
+ *     同 Idle +
+ *     Gaze Glow child:  32×32 ellipse, white, LAYER_BLUR 18px
  *
- * @param {object} props
- * @param {boolean} [props.checked=false]
- * @param {(e: { target: { checked: boolean } }) => void} [props.onChange]
- * @param {boolean} [props.disabled=false]
- * @param {string} [props.className] - 加在 wrapper 上(用于 layout/spacing 调整)
- * @param {string} [props.id] - 可选,用于关联外部 label
- * @param {string} [props.name] - 可选,form name
+ *   Checked Idle:
+ *     fill:   rgba(0, 145, 255, 1.0)  = #0091FF
+ *     effect: BACKGROUND_BLUR 40px (backdrop-filter blur)
+ *     child:  checkmark `􀆅` (SF Symbols) white opacity 0.96
+ *
+ *   Checked Hover:
+ *     fill 1: rgba(10, 132, 255, 1.0) = #0A84FF (solid base)
+ *     fill 2: GRADIENT_RADIAL  blend=NORMAL
+ *             handles: center (0.5, 1.0) → top (0.505, 0.0)
+ *             stops: 0% white 0.07 → 55.59% white 0.00
+ *     fill 3: GRADIENT_RADIAL  blend=COLOR_DODGE
+ *             同 handles
+ *             stops: 0% rgba(94,94,94,0.14) → 73.85% rgba(94,94,94,0.00)
+ *     Gaze Glow child + checkmark
+ *
+ * CSS approximation 取舍:
+ *   - LINEAR_BURN blend on Unchecked fill — CSS 无精确等价,
+ *     bg-black/10 + inner shadow stack 视觉等效 ("recessed" 凹陷感)
+ *   - BACKGROUND_BLUR on Checked Idle — CSS backdrop-filter 实现
+ *   - COLOR_DODGE blend on Hover gradient 2 — CSS background-blend-mode
+ *     原生支持
+ *   - Gaze Glow LAYER_BLUR 18 — CSS filter: blur(18px) on absolute
+ *     positioned 32×32 white circle,溢出 4px (32-28=4)
  */
 export function Checkbox({
   checked = false,
@@ -56,10 +68,13 @@ export function Checkbox({
       tabIndex={disabled ? -1 : 0}
       onClick={toggle}
       onKeyDown={handleKeyDown}
-      className={`group relative inline-flex items-center justify-center select-none ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className}`.trim()}
+      className={`group relative inline-flex items-center justify-center select-none ${
+        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+      } ${className}`.trim()}
+      style={{ width: 28, height: 28 }}
       {...rest}
     >
-      {/* Hidden native input — 保留 form submission + accessibility tree */}
+      {/* Hidden native input — form submission + a11y tree */}
       <input
         type="checkbox"
         checked={checked}
@@ -71,28 +86,72 @@ export function Checkbox({
         className="sr-only"
         aria-hidden
       />
-      {/* visionOS Gaze Glow — 32×32 white ellipse 围绕 checkbox,hover 时显
-        * 出现(Figma Hover variant 子元素)。pointer-events-none 让 hover
-        * 仍触发在父 div 上。 */}
+
+      {/* Gaze Glow — 32×32 white circle with 18px blur,溢出 4px (-2 each side)。
+        * Hover 时 fade-in。pointer-events-none 让 hover 仍触发在父 div。 */}
       <span
         aria-hidden
-        className={`absolute w-8 h-8 rounded-full bg-white pointer-events-none transition-opacity ${
+        className={`absolute pointer-events-none transition-opacity duration-150 ${
           disabled ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
         }`}
+        style={{
+          width: 32,
+          height: 32,
+          left: -2,
+          top: -2,
+          borderRadius: '50%',
+          background: 'rgba(255, 255, 255, 1)',
+          filter: 'blur(18px)',
+        }}
       />
-      {/* Main checkbox circle — 28×28 (w-7 h-7) */}
+
+      {/* Main checkbox circle 28×28 */}
       <span
         aria-hidden
-        className={`relative w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
-          checked
-            ? `bg-[#0091FF] ${disabled ? '' : 'group-hover:bg-[#0A84FF]'}`
-            : `bg-black/10 ${disabled ? '' : 'group-hover:bg-black/15'}`
-        }`}
+        className="relative rounded-full flex items-center justify-center transition-colors"
+        style={{
+          width: 28,
+          height: 28,
+          background: checked ? '#0091FF' : 'rgba(0, 0, 0, 0.10)',
+          backdropFilter: checked ? 'blur(40px)' : undefined,
+          WebkitBackdropFilter: checked ? 'blur(40px)' : undefined,
+          // Unchecked: 双 inner shadow stack — depth 凹陷感
+          boxShadow: !checked
+            ? 'inset 1px 1.5px 4px rgba(0, 0, 0, 0.08), inset 0 -0.5px 1px rgba(255, 255, 255, 0.30)'
+            : 'none',
+        }}
       >
+        {/* Checked Hover overlay — radial gradient gloss
+          * 用 2 层 radial-gradient + background-blend-mode color-dodge,
+          * Figma fill 2 + fill 3 复刻。Hover 时 fade-in。 */}
         {checked && (
-          /* Checkmark — Figma 用 `􀆅` SF Symbols glyph,跨平台 fallback 用
-           * SVG path。stroke white opacity 0.96 (Figma spec)。 */
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+          <span
+            aria-hidden
+            className={`absolute inset-0 rounded-full pointer-events-none transition-opacity duration-150 ${
+              disabled ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
+            }`}
+            style={{
+              background: `
+                radial-gradient(ellipse at 50% 100%, rgba(94, 94, 94, 0.14) 0%, rgba(94, 94, 94, 0) 74%),
+                radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 55%),
+                #0A84FF
+              `,
+              backgroundBlendMode: 'color-dodge, normal, normal',
+            }}
+          />
+        )}
+
+        {/* Checkmark — Figma `􀆅` SF Symbols glyph 跨平台 fallback 用 SVG path。
+          * relative z-10 让它在 hover overlay 之上。 */}
+        {checked && (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden
+            className="relative z-10"
+          >
             <path
               d="M3.5 8.5L6.5 11.5L12.5 5.5"
               stroke="white"
