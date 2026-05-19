@@ -602,6 +602,28 @@
   z-index: 1;
 }
 
+/* GlassPane SVG stroke stop colors — light/dark variant via CSS class.
+   2026-05-19 round-33 — light mode 反推:
+     · Dark mode (default Figma authoritative): white stroke gradient
+     · Light mode: black stroke,alpha 减半(black on light vs white on
+       dark perceived contrast ~2×,减半 alpha 保持相近视觉)。Propose
+       起始值,可能需要 visual tune (round-33 Leon visual review)。
+   SVG `<stop>` 用 className → CSS `stop-color` / `stop-opacity`
+   presentation attributes,跨 browser 支持(Chrome/Safari/Firefox).
+   ───────────────────────────────────────────────────────────────────── */
+
+/* Light mode (default, no .dark): black stroke, alpha halved */
+.glass-pane-stop-1 { stop-color: rgb(0, 0, 0); stop-opacity: 0.20; }
+.glass-pane-stop-2 { stop-color: rgb(0, 0, 0); stop-opacity: 0; }
+.glass-pane-stop-3 { stop-color: rgb(0, 0, 0); stop-opacity: 0; }
+.glass-pane-stop-4 { stop-color: rgb(0, 0, 0); stop-opacity: 0.05; }
+
+/* Dark mode (Figma authoritative): white stroke */
+.dark .glass-pane-stop-1 { stop-color: rgb(255, 255, 255); stop-opacity: 0.40; }
+.dark .glass-pane-stop-2 { stop-color: rgb(255, 255, 255); stop-opacity: 0; }
+.dark .glass-pane-stop-3 { stop-color: rgb(255, 255, 255); stop-opacity: 0; }
+.dark .glass-pane-stop-4 { stop-color: rgb(255, 255, 255); stop-opacity: 0.10; }
+
 /* ═══════════════════════════════════════════════════════════════════════════
    Control State Tokens — variablized
    ═══════════════════════════════════════════════════════════════════════════ */

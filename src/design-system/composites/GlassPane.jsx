@@ -78,11 +78,15 @@ export function GlassPane({
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
+          {/* Stop color/opacity via CSS class — light/dark variants 在
+           * glass.css 控制 (.glass-pane-stop-N { stop-color, stop-opacity })。
+           * SVG `stop-color`/`stop-opacity` 是 CSS presentation attribute,
+           * 浏览器支持充分。round-33 增加 light mode (black stroke). */}
           <linearGradient id={gradientId} x1="0" y1="0" x2="0.42" y2="1">
-            <stop offset="2.12%" stopColor="white" stopOpacity="0.40" />
-            <stop offset="39%" stopColor="white" stopOpacity="0" />
-            <stop offset="54.33%" stopColor="white" stopOpacity="0" />
-            <stop offset="93.02%" stopColor="white" stopOpacity="0.10" />
+            <stop offset="2.12%" className="glass-pane-stop-1" />
+            <stop offset="39%" className="glass-pane-stop-2" />
+            <stop offset="54.33%" className="glass-pane-stop-3" />
+            <stop offset="93.02%" className="glass-pane-stop-4" />
           </linearGradient>
         </defs>
         <rect
