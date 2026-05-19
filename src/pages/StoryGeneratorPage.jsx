@@ -547,6 +547,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [dailyShareCount, setDailyShareCount] = useState(0);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
 
+  // 2026-05-19 round-36 (Leon) — dev shortcut: ?_devMockUploadSuccess=1 直接
+  // 进 success-card 状态,跳过 file pick → submit 整条 path,方便 visual review
+  // success card 视觉。 prod 无意义 query param (无副作用,obscure 名字)。
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('_devMockUploadSuccess') === '1') {
+      setGenerationMode('upload');
+      setUploadResult({ ok: true });
+    }
+  }, []);
+
   // Load Profile on Mount
   useEffect(() => {
     getUserProfile().then(async profile => {

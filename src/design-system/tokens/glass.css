@@ -592,14 +592,22 @@
   z-index: 0;
 }
 /* Layer 2: fill + luminosity blend */
+/* Layer 2: fill + luminosity blend.
+   2026-05-19 round-36 (Leon) — light mode fill 改 white,因为 gray 30%
+   + luminosity 在 light backdrop 上视觉显灰偏暗。White 30% + luminosity
+   在 light backdrop 上保持通透。Dark mode 保留 gray 30% (Figma
+   Windows/Glass authoritative)。 */
 .glass-pane-container::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(128, 128, 128, 0.30);
+  background: rgba(255, 255, 255, 0.30);  /* light mode: white 30% */
   mix-blend-mode: luminosity;
   pointer-events: none;
   z-index: 1;
+}
+.dark .glass-pane-container::after {
+  background: rgba(128, 128, 128, 0.30);  /* dark mode: gray 30% (Figma authoritative) */
 }
 
 /* GlassPane SVG stroke stop colors — Figma authoritative (跨 light/dark).
