@@ -107,8 +107,11 @@ export function Checkbox({
           height: 28,
           background: checked ? '#0091FF' : 'rgba(0, 0, 0, 0.10)',
           backgroundBlendMode: !checked ? 'plus-darker' : undefined,
-          backdropFilter: checked ? 'blur(40px)' : undefined,
-          WebkitBackdropFilter: checked ? 'blur(40px)' : undefined,
+          // round-43 (Leon, Figma node 137:9570 CSS panel verbatim):
+          // backdrop-filter: blur(20px). Figma BACKGROUND_BLUR radius=40
+          // → CSS blur(20px) via 2:1 conversion(跟 LAYER_BLUR 同 pattern)
+          backdropFilter: checked ? 'blur(20px)' : undefined,
+          WebkitBackdropFilter: checked ? 'blur(20px)' : undefined,
           boxShadow: !checked
             ? 'inset 0 -0.5px 1px rgba(255, 255, 255, 0.30), inset 1px 1.5px 4px rgba(0, 0, 0, 0.08)'
             : 'none',
