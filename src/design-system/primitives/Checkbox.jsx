@@ -87,37 +87,21 @@ export function Checkbox({
         aria-hidden
       />
 
-      {/* Gaze Glow — 32×32 white circle with 18px blur,溢出 4px (-2 each side)。
-        * Hover 时 fade-in。pointer-events-none 让 hover 仍触发在父 div。 */}
-      <span
-        aria-hidden
-        className={`absolute pointer-events-none transition-opacity duration-150 ${
-          disabled ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'
-        }`}
-        style={{
-          width: 32,
-          height: 32,
-          left: -2,
-          top: -2,
-          borderRadius: '50%',
-          background: 'rgba(255, 255, 255, 1)',
-          filter: 'blur(18px)',
-        }}
-      />
-
       {/* Main checkbox circle 28×28.
         * Unchecked spec (Leon 5/19 round-41,Figma node 137:9574 CSS panel
-        * verbatim, State 1 lock-in):
+        * verbatim,State 1 lock-in):
         *   border-radius: 100px              (= rounded-full on 28×28)
         *   background: rgba(0, 0, 0, 0.10)
         *   background-blend-mode: plus-darker  (WebKit only,Chrome fallback)
         *   box-shadow:
         *     0 -0.5px 1px 0 rgba(255,255,255,0.30) inset,   ← white 高光 on top
         *     1px 1.5px 4px 0 rgba(0,0,0,0.08) inset           ← black 阴影 under
-        * 注:CSS box-shadow 多层顺序 = 前在上。Round-40 顺序反了已修正。 */}
+        *
+        * 2026-05-19 round-42 — overflow:hidden 让 inside Gaze Glow (Hover
+        * state 子 child) clip 到圆角 (Figma SVG clip-path rx=14)。 */}
       <span
         aria-hidden
-        className="relative rounded-full flex items-center justify-center transition-colors"
+        className="relative rounded-full flex items-center justify-center transition-colors overflow-hidden"
         style={{
           width: 28,
           height: 28,
@@ -130,6 +114,33 @@ export function Checkbox({
             : 'none',
         }}
       >
+        {/* State 2 Hover Unchecked — Inside Gaze Glow (Figma node 137:9572
+          * SVG verbatim,Leon round-42):
+          *   <circle cx="21" cy="21" r="16" fill="white"/>   = 32×32 圆中
+          *      心在(21,21)= box 右下偏移
+          *   feGaussianBlur stdDeviation="9"   = CSS filter:blur(9px)
+          *   opacity="0.15"                    = 15% group opacity
+          *   mix-blend-mode: plus-lighter      = CSS standard,跨 browser ✓
+          *   clipPath rect rx=14               = parent overflow:hidden 实现
+          * Only Hover Unchecked,所以 !checked && group-hover trigger。 */}
+        {!checked && (
+          <span
+            aria-hidden
+            className={`absolute pointer-events-none transition-opacity duration-150 ${
+              disabled ? 'opacity-0' : 'opacity-0 group-hover:opacity-[0.15]'
+            }`}
+            style={{
+              width: 32,
+              height: 32,
+              left: 5,
+              top: 5,
+              borderRadius: '50%',
+              background: 'rgb(255, 255, 255)',
+              filter: 'blur(9px)',
+              mixBlendMode: 'plus-lighter',
+            }}
+          />
+        )}
         {/* Checked Hover overlay — radial gradient gloss
           * 用 2 层 radial-gradient + background-blend-mode color-dodge,
           * Figma fill 2 + fill 3 复刻。Hover 时 fade-in。 */}
