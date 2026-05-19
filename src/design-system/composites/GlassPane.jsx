@@ -43,6 +43,7 @@ import React, { useId } from 'react';
  * @param {string} [props.className] - Additional class on outer container
  * @param {object} [props.style] - Inline style on outer container
  * @param {string} [props.contentClassName='relative z-[3] flex flex-col flex-1 min-h-0'] - Inner content wrapper class
+ * @param {number} [props.radius=20] - Border radius in px (also drives SVG stroke corner rx). Default 20 = Figma Windows/Glass authoritative. Use 32 for hero glass (--radius-glass).
  * @param {React.ReactNode} props.children - Panel content
  */
 export function GlassPane({
@@ -50,6 +51,7 @@ export function GlassPane({
   className = '',
   style,
   contentClassName = 'relative z-[3] flex flex-col flex-1 min-h-0',
+  radius = 20,
   children,
   ...rest
 }) {
@@ -59,7 +61,7 @@ export function GlassPane({
   return (
     <Component
       className={`glass-pane-container ${className}`.trim()}
-      style={style}
+      style={{ borderRadius: `${radius}px`, ...style }}
       {...rest}
     >
       {/* SVG stroke overlay (z:2) — Figma 157deg/4-stop authoritative
@@ -94,8 +96,8 @@ export function GlassPane({
           y="0"
           width="100%"
           height="100%"
-          rx="20"
-          ry="20"
+          rx={radius}
+          ry={radius}
           fill="none"
           stroke={`url(#${gradientId})`}
           strokeWidth="2.8"

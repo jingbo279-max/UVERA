@@ -3636,25 +3636,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
             {uploadResult?.ok ? (
               /* 成功态: 单卡确认,宽度对位下块 512.
-               * 2026-05-19 round-35 — Leon: 迁到 <GlassPane> 看视觉判断
-               * (原 .glass-regular 是 chip-utility,panel-size 用属误用)。
-               * GlassPane 内置 border-radius:20px (替代 rounded-2xl 16px)。 */
-              <GlassPane
-                className="max-w-[512px] mx-auto"
-                contentClassName="relative z-[3] p-5 text-center space-y-3"
-              >
-                <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
-                <h3 className="text-lg font-medium text-label">Submitted for review</h3>
-                <p className="text-sm text-label-secondary max-w-md mx-auto">
-                  Your video is in our admin queue. We'll review it within 48 hours and notify you of the result.
-                </p>
-                <button
-                  onClick={() => setUploadResult(null)}
-                  className="mt-2 px-5 py-2 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
+               * 2026-05-19 round-38 (Leon):
+               *   1. flex centering wrapper 让 success card 在视口中心
+               *   2. radius 改 32px (--radius-glass token, visionOS hero glass 同档)
+               *   3. Title ↔ description 间距增大 (description mt-3) */
+              <div className="flex items-center justify-center min-h-[60vh]">
+                <GlassPane
+                  className="max-w-[512px] w-full"
+                  contentClassName="relative z-[3] p-5 text-center"
+                  radius={32}
                 >
-                  Upload another
-                </button>
-              </GlassPane>
+                  <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
+                  <h3 className="text-lg font-medium text-label mt-3">Submitted for review</h3>
+                  <p className="text-sm text-label-secondary max-w-md mx-auto mt-5">
+                    Your video is in our admin queue. We'll review it within 48 hours and notify you of the result.
+                  </p>
+                  <button
+                    onClick={() => setUploadResult(null)}
+                    className="mt-5 px-5 py-2 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
+                  >
+                    Upload another
+                  </button>
+                </GlassPane>
+              </div>
             ) : (
               <>
                 {/* ─── 上块 (720): Header + Left(file picker) + Right(Title/Desc) ──
