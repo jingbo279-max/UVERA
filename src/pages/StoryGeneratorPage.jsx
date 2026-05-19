@@ -357,6 +357,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
      effect 都引用 generationMode/setGenerationMode,TDZ 不能反过来。 */
   const [generationMode, setGenerationMode] = useState(() => {
     if (typeof window === 'undefined') return 'quick';
+    /* 2026-05-19 round-37 (Leon) — dev shortcut:
+       ?_devMockUploadSuccess=1 → 直接进 upload mode + success card,
+       跳过 file pick → submit path,方便 visual review success card。
+       必须在 useState init 里 check (而非 mount useEffect),否则
+       state→URL effect navigate replace 会先丢 query string。 */
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('_devMockUploadSuccess') === '1') return 'upload';
     const parts = window.location.pathname.split('/').filter(Boolean);
     if (parts[0] === 'create' && parts[1] === 'short') {
       if (parts[2] === 'upload') return 'upload';
@@ -483,7 +490,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [uploadCopyrightChecked, setUploadCopyrightChecked] = useState(false);
   const [uploadIsSubmitting, setUploadIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadResult, setUploadResult] = useState(null); // null | { ok: true } | { ok: false, message }
+  const [uploadResult, setUploadResult] = useState(() => {
+    // 2026-05-19 round-37 — dev shortcut 同 generationMode init
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('_devMockUploadSuccess') === '1') return { ok: true };
+    }
+    return null;
+  }); // null | { ok: true } | { ok: false, message }
 
   const [freePrompt, setFreePrompt] = useState('');
   const [isOptimizingPrompt, setIsOptimizingPrompt] = useState(false);
@@ -546,18 +560,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [tier, setTier] = useState('free');
   const [dailyShareCount, setDailyShareCount] = useState(0);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
-
-  // 2026-05-19 round-36 (Leon) — dev shortcut: ?_devMockUploadSuccess=1 直接
-  // 进 success-card 状态,跳过 file pick → submit 整条 path,方便 visual review
-  // success card 视觉。 prod 无意义 query param (无副作用,obscure 名字)。
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('_devMockUploadSuccess') === '1') {
-      setGenerationMode('upload');
-      setUploadResult({ ok: true });
-    }
-  }, []);
 
   // Load Profile on Mount
   useEffect(() => {
