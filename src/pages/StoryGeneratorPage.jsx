@@ -2432,59 +2432,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       {/* ── Persistent pills bar (Short/Series/Flow) ────────────────────────
         * Desktop pills 已移到 Header center (NavigationBar.jsx CreateChannelPills)。
         * 此处只为 mobile 渲染 — mobile header 太挤放不下 3 pills,保留在内容区上方。 */}
+      {/* 2026-05-19 round-48 (Leon) — Mobile pills 改 horizontal 3 等分:
+        * · flex-col → flex-row,3 个 pill 平行
+        * · 去掉 eyebrow (INSTANT/EPISODIC/PRO label)
+        * · 去掉 chevron toggle (mobile 不展开 detail panel,tap = onSelect 直入)
+        * · rounded-[24px] → rounded-full (短 pill 视觉更紧凑)
+        * · icon background circle (32×32) → 裸 icon 16px (节省 horizontal 空间)
+        * Desktop layout 不变 — 此 branch 已是 `isSmallScreen &&` mobile-only。 */}
       {isSmallScreen && !(isSequel || isRecast) && (
-        <div className={`shrink-0 ${isSmallScreen ? 'px-4 pt-1' : 'px-6 pt-2'} animate-fade-in`}>
-          <div className="w-full max-w-3xl mx-auto lg:-translate-x-10">
-            <div className={`flex ${isSmallScreen ? 'flex-col' : 'flex-row max-w-xl mx-auto w-full'} gap-3 items-start`}>
+        <div className="shrink-0 px-4 pt-1 animate-fade-in">
+          <div className="w-full max-w-3xl mx-auto">
+            <div className="flex flex-row gap-2 items-stretch">
               {cards.map(card => {
-                const isActive  = pinnedCard === card.key || hoveredCard === card.key || isCurrentMode(card.key);
+                const isActive  = pinnedCard === card.key || isCurrentMode(card.key);
                 const Icon      = card.icon;
-                const iconBg    = 'bg-fill-secondary';
-                const iconBgHov = 'group-hover:bg-fill-tertiary';
                 const iconColor = card.accent === 'purple' ? 'text-label-tertiary' : 'text-accent';
                 return (
-                  <div
+                  <button
                     key={card.key}
-                    className={`group flex-1 w-full rounded-[24px] ${isActive ? 'glass-clear' : 'glass-ultra-thin'}`}
-                    onMouseEnter={() => !isSmallScreen && setHoveredCard(card.key)}
-                    onMouseLeave={() => !isSmallScreen && setHoveredCard(null)}
+                    onClick={card.onSelect}
+                    disabled={card.disabled}
+                    className={`group flex-1 min-w-0 rounded-full ${isActive ? 'glass-clear' : 'glass-ultra-thin'} px-3 py-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed`}
                   >
-                    <div className="flex items-center">
-                      <button
-                        onClick={card.onSelect}
-                        disabled={card.disabled}
-                        className="flex-1 min-w-0 flex items-center gap-2.5 pl-2.5 pr-1.5 py-2 text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        <div className={`shrink-0 w-8 h-8 rounded-full ${iconBg} ${iconBgHov} flex items-center justify-center transition-colors`}>
-                          <Icon size={16} weight="fill" className={iconColor} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-[9px] font-semibold tracking-[0.12em] uppercase text-label-tertiary leading-none mb-0.5">
-                            {card.label}
-                          </div>
-                          <div className="text-sm font-medium text-label leading-tight truncate">
-                            {card.title}
-                          </div>
-                        </div>
-                        {card.badge && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[9px] font-semibold tracking-wider uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            {card.badge}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => setPinnedCard(pinnedCard === card.key ? null : card.key)}
-                        className="shrink-0 mr-1.5 p-1.5 rounded-full hover:bg-background-tertiary text-label-tertiary transition-colors cursor-pointer"
-                        aria-label={isActive ? 'Hide details' : 'Show details'}
-                        aria-pressed={isActive}
-                      >
-                        <CaretDown
-                          size={14}
-                          className={`transition-transform duration-200 ${isActive ? 'rotate-180' : ''}`}
-                        />
-                      </button>
-                    </div>
-                  </div>
+                    <Icon size={16} weight="fill" className={`shrink-0 ${iconColor}`} />
+                    <span className="text-sm font-medium text-label truncate">{card.title}</span>
+                    {card.badge && (
+                      <span className="shrink-0 ml-0.5 px-1 py-px rounded-full text-[8px] font-semibold uppercase bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        {card.badge}
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </div>
@@ -3686,6 +3663,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <GlassPane
                   className="max-w-[720px] mx-auto md:h-[360px]"
                   contentClassName="relative z-[3] p-4 h-full"
+                  radius={32}
                 >
                     <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
 
@@ -3785,6 +3763,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <GlassPane
                   className="max-w-[512px] mx-auto"
                   contentClassName="relative z-[3] p-2 space-y-2"
+                  radius={32}
                 >
 
                   {/* sub-card: Copyright affirmation.
