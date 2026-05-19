@@ -105,7 +105,16 @@ export function Checkbox({
         }}
       />
 
-      {/* Main checkbox circle 28×28 */}
+      {/* Main checkbox circle 28×28.
+        * Unchecked spec (Leon 5/19 round-41,Figma node 137:9574 CSS panel
+        * verbatim, State 1 lock-in):
+        *   border-radius: 100px              (= rounded-full on 28×28)
+        *   background: rgba(0, 0, 0, 0.10)
+        *   background-blend-mode: plus-darker  (WebKit only,Chrome fallback)
+        *   box-shadow:
+        *     0 -0.5px 1px 0 rgba(255,255,255,0.30) inset,   ← white 高光 on top
+        *     1px 1.5px 4px 0 rgba(0,0,0,0.08) inset           ← black 阴影 under
+        * 注:CSS box-shadow 多层顺序 = 前在上。Round-40 顺序反了已修正。 */}
       <span
         aria-hidden
         className="relative rounded-full flex items-center justify-center transition-colors"
@@ -113,11 +122,11 @@ export function Checkbox({
           width: 28,
           height: 28,
           background: checked ? '#0091FF' : 'rgba(0, 0, 0, 0.10)',
+          backgroundBlendMode: !checked ? 'plus-darker' : undefined,
           backdropFilter: checked ? 'blur(40px)' : undefined,
           WebkitBackdropFilter: checked ? 'blur(40px)' : undefined,
-          // Unchecked: 双 inner shadow stack — depth 凹陷感
           boxShadow: !checked
-            ? 'inset 1px 1.5px 4px rgba(0, 0, 0, 0.08), inset 0 -0.5px 1px rgba(255, 255, 255, 0.30)'
+            ? 'inset 0 -0.5px 1px rgba(255, 255, 255, 0.30), inset 1px 1.5px 4px rgba(0, 0, 0, 0.08)'
             : 'none',
         }}
       >
