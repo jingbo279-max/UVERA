@@ -13,6 +13,7 @@ import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
 import { VideoReplayButton, VideoEndCTAButton } from '../design-system/composites/VideoOverlayButtons';
+import { GlassPane } from '../design-system/composites/GlassPane';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
@@ -2149,65 +2150,23 @@ export default function SparkMode({
         </div>
 
         {/* ── Right: Info / Actions pane (440 wide, Figma node 139:23912) ──
-         * 2026-05-19 round-30 (Leon): .glass-pane-container 4 层 stack
-         *   · parent: drop shadow + clip
-         *   · ::before (z:0): backdrop-filter blur(50px)
-         *   · ::after  (z:1): rgba(128,128,128,0.30) + mix-blend luminosity
-         *   · SVG stroke overlay (z:2): 157deg/4-stop gradient via Skia
-         *     paint server (跨 browser render parity with Figma — 替代之前
-         *     CSS gradient border 在 Chrome 上视觉偏弱的问题)
-         *   · 本 wrapper (z:3): content
-         * Stroke gradient 数据 1:1 Figma authoritative,SSOT 在 glass.css
-         * --glass-stroke-spec,这里 SVG inline 是 render path 切换。 */}
-        <aside
-          className="glass-pane-container flex-shrink-0 flex flex-col"
+         * 2026-05-19 round-32 (Leon) — refactor:抽 <GlassPane> React wrapper
+         * 复用 .glass-pane-container utility + SVG stroke overlay。组件内部
+         * 自带 4 层 stack(drop shadow + blur ::before + fill+luminosity
+         * ::after + SVG 157deg/4-stop stroke + content wrapper z-[3])。
+         * Stroke 视觉 1.4px (Figma authoritative, visual-verified 1.4 vs 1.0
+         * 实测无明显视觉差,保留 1.4 跟 Figma 一致)。
+         * 三段式 layout(XHS 风格):
+         *   [Header sticky 顶]   Avatar + Username + Follow
+         *   [Scroll 中段]        Title + 时间 + Tags + Comments
+         *   [Bottom sticky 底]   Comment input + Like/Save/Share counts
+         * Comments 真实功能(schema/API/RLS)Phase 2 高危需费对齐 — 当前
+         * 仅 UI shell + empty state placeholder。 */}
+        <GlassPane
+          as="aside"
+          className="flex-shrink-0 flex flex-col"
           style={{ width: 440 }}
         >
-          {/* SVG stroke overlay — Figma 157deg/4-stop authoritative.
-           * 2026-05-19 round-31: 使用 SVG 原生 width/height attributes +
-           * inline style position,排除 Tailwind class load 顺序 / CSS
-           * 解析 quirk 导致 SVG fallback 到 default 300×150 viewport 的
-           * 问题。stroke-width 2.8 = 2 × 1.4 (SVG center-aligned + parent
-           * overflow:hidden 截外半 = 1.4px inside-aligned)。 */}
-          <svg
-            width="100%"
-            height="100%"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              pointerEvents: 'none',
-              zIndex: 2,
-            }}
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <linearGradient id="glass-pane-stroke" x1="0" y1="0" x2="0.42" y2="1">
-                <stop offset="2.12%" stopColor="white" stopOpacity="0.40" />
-                <stop offset="39%" stopColor="white" stopOpacity="0" />
-                <stop offset="54.33%" stopColor="white" stopOpacity="0" />
-                <stop offset="93.02%" stopColor="white" stopOpacity="0.10" />
-              </linearGradient>
-            </defs>
-            <rect
-              x="0"
-              y="0"
-              width="100%"
-              height="100%"
-              rx="20"
-              ry="20"
-              fill="none"
-              stroke="url(#glass-pane-stroke)"
-              strokeWidth="2.8"
-            />
-          </svg>
-          {/* 2026-05-06 Leon — Right pane 三段式 layout（XHS 风格）：
-           *   [Header sticky 顶]   Avatar + Username + Follow
-           *   [Scroll 中段]        Title + 时间 + Tags + Comments
-           *   [Bottom sticky 底]   Comment input + Like/Save/Share counts
-           * Comments 真实功能（schema/API/RLS）Phase 2 高危需费对齐 — 当前
-           * 仅 UI shell + empty state placeholder。 */}
-          <div className="relative z-[3] flex flex-col flex-1 min-h-0">
 
             {/* ── Header (sticky 顶) ─────────────────────────────────── */}
             <div className="flex-shrink-0 px-6 pt-5 pb-3">
@@ -2353,8 +2312,7 @@ export default function SparkMode({
               )}
             </div>
 
-          </div>
-        </aside>
+        </GlassPane>
       </div>
       
       {/* Loading Branch Indicator — 2026-05-06 Leon: 改 mobile-only。
