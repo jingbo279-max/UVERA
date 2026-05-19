@@ -5,6 +5,7 @@ import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, po
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { GlassPane } from '../design-system/composites/GlassPane';
+import { Checkbox } from '../design-system/primitives/Checkbox';
 import {
   getTierLimits,
   canCreateActor,
@@ -3791,19 +3792,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    * 同款模式 (见上块同段注释): light bg-black/[0.04] 撑场,
                    * dark dark:bg-transparent + material-thin 接管. */}
                   <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin px-4 py-3">
-                    <label className="flex items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
+                    {/* 2026-05-19 round-39 — native checkbox 换成 visionOS
+                     * <Checkbox> primitive (Figma node 137:9566, 28×28 圆形)。
+                     * outer label → div(避免 nested label HTML 非法)。 */}
+                    <div className="flex items-start gap-3">
+                      <Checkbox
                         checked={uploadCopyrightChecked}
                         onChange={(e) => setUploadCopyrightChecked(e.target.checked)}
                         disabled={uploadIsSubmitting}
-                        className="mt-1 w-4 h-4 rounded border-background-tertiary text-accent focus:ring-2 focus:ring-accent shrink-0"
+                        className="mt-0.5 shrink-0"
                       />
                       <span className="text-xs text-label-secondary leading-relaxed">
                         <span className="font-medium text-label block mb-1">Copyright Acknowledgement (required)</span>
                         {COPYRIGHT_TEXT}
                       </span>
-                    </label>
+                    </div>
                   </div>
 
                   {/* Progress (uploading 时) */}
