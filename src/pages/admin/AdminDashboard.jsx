@@ -38,6 +38,104 @@ const StatCard = ({ title, value, icon: Icon, color }) => (
 import { supabase } from '../../api/supabaseClient';
 
 /**
+ * Reusable client-side pagination footer for admin tables.
+ *
+ * Why client-side: most admin tables fetch all (or first 200) rows in one
+ * shot and need only "the user wants to skim, not scroll forever" pagination,
+ * not "we have 50k rows" pagination. Server-side pagination (Range header)
+ * is reserved for the truly large lists — OrdersView already does it.
+ *
+ * Usage pattern in each view:
+ *   const [page, setPage] = React.useState(1);
+ *   const perPage = 50;
+ *   React.useEffect(() => { setPage(1); }, [filterDeps...]);  // reset on filter change
+ *   const pageItems = items.slice((page - 1) * perPage, page * perPage);
+ *   // ...render pageItems instead of items
+ *   <AdminPagination
+ *     page={page} perPage={perPage} total={items.length}
+ *     onChange={setPage}
+ *   />
+ *
+ * Matches the OrdersView pagination footer styling so the whole admin
+ * looks coherent.
+ */
+const AdminPagination = ({ page, perPage, total, onChange, label = 'items' }) => {
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  if (totalPages <= 1) {
+    // Single page — still show a quiet count so admin knows total.
+    return total > 0 ? (
+      <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
+        {total} {label}
+      </div>
+    ) : null;
+  }
+  const from = (page - 1) * perPage + 1;
+  const to = Math.min(page * perPage, total);
+  return (
+    <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 flex items-center justify-between text-[11px] text-zinc-500 gap-3 flex-wrap">
+      <div>
+        Showing <span className="text-zinc-300">{from}–{to}</span> of <span className="text-zinc-300">{total}</span> {label}
+        <span className="ml-3 text-zinc-600">· Page {page} of {totalPages}</span>
+      </div>
+      <div className="flex gap-1">
+        <button
+          type="button"
+          onClick={() => onChange(1)}
+          disabled={page === 1}
+          className="px-2 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+          title="First page"
+        >
+          ‹‹
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(1, page - 1))}
+          disabled={page === 1}
+          className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          ‹ Prev
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(Math.min(totalPages, page + 1))}
+          disabled={page === totalPages}
+          className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Next ›
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(totalPages)}
+          disabled={page === totalPages}
+          className="px-2 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+          title="Last page"
+        >
+          ››
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/* React hook that wraps a list with client-side pagination state.
+   Reset to page 1 whenever the input items array reference changes
+   (which happens on filter changes since callers usually `useMemo`
+   the filtered list). */
+const useAdminPagination = (items, perPage = 50) => {
+  const [page, setPage] = React.useState(1);
+  // Auto-reset to page 1 when underlying items count drops below current page's start
+  React.useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil((items?.length || 0) / perPage));
+    if (page > maxPage) setPage(1);
+  }, [items, perPage, page]);
+  const pageItems = React.useMemo(() => {
+    if (!Array.isArray(items)) return [];
+    return items.slice((page - 1) * perPage, page * perPage);
+  }, [items, page, perPage]);
+  return { page, setPage, pageItems, perPage, total: items?.length || 0 };
+};
+
+/**
  * Manual credit-grant tool. Used when a Stripe payment succeeded but
  * the webhook didn't reach our worker (e.g. live-mode webhook misconfigured),
  * or for one-off promo credits. Every grant is audit-logged in
@@ -61,6 +159,10 @@ const CreditGrantsView = () => {
   const [unreconciled, setUnreconciled] = React.useState([]);
   const [reconLoading, setReconLoading] = React.useState(true);
   const [fixingId, setFixingId] = React.useState(null);
+
+  // §2026-05-15 client-side pagination (50/page, OrdersView already does server-side)
+  const grantsPagination = useAdminPagination(grants, 50);
+  const unreconciledPagination = useAdminPagination(unreconciled, 50);
 
   const loadGrants = async () => {
     setLoading(true);
@@ -346,7 +448,7 @@ const CreditGrantsView = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800">
-              {unreconciled.map(o => {
+              {unreconciledPagination.pageItems.map(o => {
                 const tier = inferTier(o.subject);
                 const credits = tier ? TIER_CREDITS[tier] : null;
                 const fixing = fixingId === o.orderNo;
@@ -377,6 +479,13 @@ const CreditGrantsView = () => {
             </tbody>
           </table>
         )}
+        <AdminPagination
+          page={unreconciledPagination.page}
+          perPage={unreconciledPagination.perPage}
+          total={unreconciledPagination.total}
+          onChange={unreconciledPagination.setPage}
+          label="unreconciled orders"
+        />
       </div>
 
       {/* Audit log */}
@@ -416,7 +525,7 @@ const CreditGrantsView = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800">
-              {grants.map(g => (
+              {grantsPagination.pageItems.map(g => (
                 <tr key={g.id} className="hover:bg-zinc-800/50">
                   <td className="px-4 py-3 text-zinc-400 whitespace-nowrap text-xs">{new Date(g.granted_at).toLocaleString()}</td>
                   <td className="px-4 py-3 font-mono text-xs text-zinc-400">{g.user_id?.substring(0, 8)}…</td>
@@ -429,6 +538,13 @@ const CreditGrantsView = () => {
             </tbody>
           </table>
         )}
+        <AdminPagination
+          page={grantsPagination.page}
+          perPage={grantsPagination.perPage}
+          total={grantsPagination.total}
+          onChange={grantsPagination.setPage}
+          label="grants"
+        />
       </div>
     </div>
   );
@@ -438,6 +554,7 @@ const BetaRequestsView = () => {
   const [requests, setRequests] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
+  const pagination = useAdminPagination(requests, 50);
 
   const load = async () => {
     setLoading(true);
@@ -507,7 +624,7 @@ const BetaRequestsView = () => {
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-800">
-          {requests.map(r => (
+          {pagination.pageItems.map(r => (
             <tr key={r.id} className="hover:bg-zinc-800/50">
               <td className="px-6 py-4 font-mono text-xs text-zinc-400">{r.user_id?.substring(0, 12)}…</td>
               <td className="px-6 py-4 text-white">{r.feature}</td>
@@ -550,6 +667,13 @@ const BetaRequestsView = () => {
           ))}
         </tbody>
       </table>
+      <AdminPagination
+        page={pagination.page}
+        perPage={pagination.perPage}
+        total={pagination.total}
+        onChange={pagination.setPage}
+        label="beta requests"
+      />
     </div>
   );
 };
@@ -571,6 +695,7 @@ const UserVideosReviewView = () => {
   const [error, setError] = React.useState(null);
   const [filter, setFilter] = React.useState('pending_review'); // pending_review | approved | rejected | all
   const [reviewingId, setReviewingId] = React.useState(null);
+  const pagination = useAdminPagination(items, 50);
 
   const load = async () => {
     setLoading(true);
@@ -670,7 +795,7 @@ const UserVideosReviewView = () => {
 
       {/* Cards */}
       <div className="grid gap-4 md:grid-cols-2">
-        {items.map(item => {
+        {pagination.pageItems.map(item => {
           const sizeMB = item.file_size_bytes ? (item.file_size_bytes / 1024 / 1024).toFixed(1) : '?';
           const isPending = item.status === 'pending_review';
           const isReviewing = reviewingId === item.id;
@@ -743,6 +868,13 @@ const UserVideosReviewView = () => {
           );
         })}
       </div>
+      <AdminPagination
+        page={pagination.page}
+        perPage={pagination.perPage}
+        total={pagination.total}
+        onChange={pagination.setPage}
+        label="user videos"
+      />
     </div>
   );
 };
@@ -772,8 +904,12 @@ const GenerationLogsView = () => {
   const [typeFilter, setTypeFilter] = React.useState('all');
   const [emailFilter, setEmailFilter] = React.useState('');
   const [daysFilter, setDaysFilter] = React.useState(30);
-  const [pageSize, setPageSize] = React.useState(200);
+  const [pageSize, setPageSize] = React.useState(200);  // server fetch cap
   const [detail, setDetail] = React.useState(null);
+  // §2026-05-15 client-side pagination at 50/page — server fetch can still
+  // pull up to 200/500/1000 via the "Load more" dropdown; client paginates
+  // whatever's loaded.
+  const pagination = useAdminPagination(items, 50);
 
   const load = async () => {
     setLoading(true);
@@ -1059,7 +1195,7 @@ const GenerationLogsView = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
-                {items.map(r => {
+                {pagination.pageItems.map(r => {
                   const renderSec = r.duration_ms ? (r.duration_ms / 1000).toFixed(1) : '—';
                   const summary = r.prompt
                     ? r.prompt
@@ -1117,8 +1253,15 @@ const GenerationLogsView = () => {
               </tbody>
             </table>
           </div>
+          <AdminPagination
+            page={pagination.page}
+            perPage={pagination.perPage}
+            total={pagination.total}
+            onChange={pagination.setPage}
+            label="generation logs"
+          />
           <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
-            Showing {items.length} rows · sorted newest first · click any row for full request/response detail · "Export CSV" for the entire batch
+            {items.length} rows fetched from server (cap: {pageSize}) · click any row for full request/response detail · "Export CSV" for the entire batch
           </div>
         </div>
       )}
@@ -1265,6 +1408,7 @@ const ContentReportsView = () => {
   const [error, setError] = React.useState(null);
   const [statusFilter, setStatusFilter] = React.useState('open');
   const [resolvingId, setResolvingId] = React.useState(null);
+  const pagination = useAdminPagination(items, 50);
 
   const load = async () => {
     setLoading(true);
@@ -1368,7 +1512,7 @@ const ContentReportsView = () => {
       )}
 
       <div className="space-y-3">
-        {items.map(r => {
+        {pagination.pageItems.map(r => {
           const isResolving = resolvingId === r.id;
           const isOpen = r.status === 'open' || r.status === 'investigating';
           // Best-effort link to the reported content
@@ -1468,6 +1612,13 @@ const ContentReportsView = () => {
           );
         })}
       </div>
+      <AdminPagination
+        page={pagination.page}
+        perPage={pagination.perPage}
+        total={pagination.total}
+        onChange={pagination.setPage}
+        label="reports"
+      />
     </div>
   );
 };
@@ -1779,6 +1930,9 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
 
   React.useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
+  // §2026-05-15: client-side pagination (50/page) on the filtered users list.
+  // pagination is computed AFTER filter so changing the filter pill auto-resets
+  // to page 1 (hook detects items reference change).
   const filtered = React.useMemo(() => {
     if (isAdminsMode) {
       /* Admins mode: base 集 = is_admin || is_super_admin。pills 是 super/admin 切分。 */
@@ -1793,6 +1947,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
     if (statusFilter === 'banned') return items.filter(u => u.banned);
     return items;
   }, [items, statusFilter, isAdminsMode]);
+  const pagination = useAdminPagination(filtered, 50);
 
   const counts = isAdminsMode ? (() => {
     const adminItems = items.filter(u => u.is_admin || u.is_super_admin);
@@ -1960,7 +2115,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
-                {filtered.map(u => {
+                {pagination.pageItems.map(u => {
                   const isActing = acting?.id === u.id;
                   const role = u.is_super_admin ? 'super_admin' : u.is_admin ? 'admin' : 'user';
                   return (
@@ -2066,9 +2221,18 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
               </tbody>
             </table>
           </div>
-          <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
-            Showing {filtered.length} of {items.length} loaded users · {items.length === 200 && 'paginated to 200 — refine search if a specific user is missing.'}
-          </div>
+          <AdminPagination
+            page={pagination.page}
+            perPage={pagination.perPage}
+            total={pagination.total}
+            onChange={pagination.setPage}
+            label="users"
+          />
+          {items.length === 200 && (
+            <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
+              Server fetch capped at 200 — refine search if a specific user is missing.
+            </div>
+          )}
         </div>
       )}
 
@@ -3776,11 +3940,12 @@ const CloudflareStreamUploader = () => {
 const WorksView = ({ works, onDelete }) => {
   const [filter, setFilter] = useState('All');
   const [playingVideo, setPlayingVideo] = useState(null);
-  
+
   const filteredWorks = works.filter(item => {
     if (filter === 'All') return true;
     return item.category === filter;
   });
+  const pagination = useAdminPagination(filteredWorks, 50);
 
   return (
     <div>
@@ -3801,7 +3966,7 @@ const WorksView = ({ works, onDelete }) => {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-      {filteredWorks.map((item, idx) => (
+      {pagination.pageItems.map((item, idx) => (
         <div key={item.id || idx} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
           <div 
             className={`aspect-video bg-zinc-800 relative ${item.category === 'Video' ? 'cursor-pointer' : ''}`}
@@ -3854,6 +4019,18 @@ const WorksView = ({ works, onDelete }) => {
         </div>
       )}
       </div>
+
+      {filteredWorks.length > 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden mt-4">
+          <AdminPagination
+            page={pagination.page}
+            perPage={pagination.perPage}
+            total={pagination.total}
+            onChange={pagination.setPage}
+            label="works"
+          />
+        </div>
+      )}
 
       {playingVideo && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
@@ -3997,6 +4174,7 @@ const HelpArticlesView = () => {
   const [error, setError] = React.useState(null);
   const [editing, setEditing] = React.useState(null);  // article object or 'new'
   const [submitting, setSubmitting] = React.useState(false);
+  const pagination = useAdminPagination(articles, 50);
 
   const load = async () => {
     setLoading(true);
@@ -4069,14 +4247,17 @@ const HelpArticlesView = () => {
   };
 
   // Group by category, preserve sort_order within each
+  // §2026-05-15 page over the FLAT list, re-group within the page slice.
+  // Means category headers may show fewer items than the total per category —
+  // pagination footer states the absolute count for clarity.
   const grouped = React.useMemo(() => {
     const out = {};
-    for (const a of articles) {
+    for (const a of pagination.pageItems) {
       if (!out[a.category]) out[a.category] = [];
       out[a.category].push(a);
     }
     return out;
-  }, [articles]);
+  }, [pagination.pageItems]);
 
   return (
     <div className="space-y-4">
@@ -4160,6 +4341,18 @@ const HelpArticlesView = () => {
           </div>
         </div>
       ))}
+
+      {articles.length > 50 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <AdminPagination
+            page={pagination.page}
+            perPage={pagination.perPage}
+            total={pagination.total}
+            onChange={pagination.setPage}
+            label="articles"
+          />
+        </div>
+      )}
 
       {/* Edit / Create modal */}
       {editing && (
@@ -4444,6 +4637,7 @@ const DevLogView = () => {
     if (tagFilter === 'all') return entries;
     return entries.filter(e => (e.tags || []).includes(tagFilter));
   }, [entries, tagFilter]);
+  const pagination = useAdminPagination(filteredEntries, 50);
 
   const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -4513,7 +4707,7 @@ const DevLogView = () => {
         </div>
       )}
 
-      {!loading && !error && filteredEntries.map(entry => (
+      {!loading && !error && pagination.pageItems.map(entry => (
         <article
           key={entry.id}
           className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden"
@@ -4578,6 +4772,18 @@ const DevLogView = () => {
           </div>
         </article>
       ))}
+
+      {filteredEntries.length > 50 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <AdminPagination
+            page={pagination.page}
+            perPage={pagination.perPage}
+            total={pagination.total}
+            onChange={pagination.setPage}
+            label="dev log entries"
+          />
+        </div>
+      )}
 
       {/* Editor modal */}
       {editing && (
@@ -5233,6 +5439,7 @@ const ConfigView = ({ items, setItems }) => {
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const pagination = useAdminPagination(items, 50);
 
   // Media upload states
   const [isUploadingCover, setIsUploadingCover] = useState(false);
@@ -5468,7 +5675,7 @@ const ConfigView = ({ items, setItems }) => {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {items.map(item => (
+        {pagination.pageItems.map(item => (
           <div 
             key={item.id} 
             onClick={() => handleEdit(item)}
@@ -5515,6 +5722,18 @@ const ConfigView = ({ items, setItems }) => {
           </div>
         ))}
       </div>
+
+      {items.length > 50 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden mt-4">
+          <AdminPagination
+            page={pagination.page}
+            perPage={pagination.perPage}
+            total={pagination.total}
+            onChange={pagination.setPage}
+            label="feed items"
+          />
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
