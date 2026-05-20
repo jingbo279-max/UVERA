@@ -19,7 +19,7 @@ import {
   TIER_DISPLAY,
 } from '../data/plans';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -491,6 +491,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [uploadCopyrightChecked, setUploadCopyrightChecked] = useState(false);
   const [uploadIsSubmitting, setUploadIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  /* 2026-05-20 round-57 — drop-zone visionOS Controls/Fills 4 态。
+   * MEMORY.md 设计纪律: "不做 :hover/:active auto-binding,consumer 按 UX
+   * 意图手动 toggle class" — 这里由 React state 显式管。 */
+  const [dropzoneFillState, setDropzoneFillState] = useState('idle'); // 'idle' | 'hover' | 'pinch'
   const [uploadResult, setUploadResult] = useState(() => {
     // 2026-05-19 round-37 — dev shortcut 同 generationMode init
     if (typeof window !== 'undefined') {
@@ -3706,7 +3710,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   contentClassName="relative z-[3] p-4 h-full"
                   radius={32}
                 >
-                    <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-3 items-stretch h-full">
+                    {/* 2026-05-20 round-66 — gap-3 → gap-4: 与 GlassPane p-4 一致,
+                     * panel 内部 4 边 + grid gap 全 16px,符合 visionOS Windows/Glass
+                     * 均匀 spacing spec (Leon 报右侧 spacing 4px 短于其他三边)。 */}
+                    <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 items-stretch h-full">
 
                       {/* Left: Drop-zone — md+ 由 grid template 控制
                        * 200×320 (~5:8 portrait,round-9 加宽).
@@ -3714,28 +3721,76 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        * md:aspect — grid stretch 已锁宽高,aspect 多余).
                        * 内部布局: 顶部 Header (centered) + flex-1 center 区
                        * (cloud icon + 文件 info / empty hint). */}
-                      <label className={`relative flex flex-col min-h-[180px] md:min-h-0 px-3 pt-3 pb-3 border-2 border-dashed rounded-2xl transition-colors ${uploadIsSubmitting ? 'border-black/10 dark:border-white/10 opacity-60 cursor-not-allowed' : 'border-black/15 dark:border-white/20 hover:border-accent hover:bg-accent/5 cursor-pointer'}`}>
+                      {/* 2026-05-20 round-57 — fill 色彩从手抄 bg-accent/5
+                       * 切换到 visionOS Controls/Fills tokens (.fill-idle /
+                       * .fill-hover / .fill-pinch / .fill-disabled).
+                       * Pinch = mousedown active, Hover = pointer hover
+                       * (mobile touch 不触发,无 regression).
+                       * 2026-05-20 round-58 — 移除 border-dashed,fill 自身
+                       * 视觉反馈足够,dashed 在 visionOS 风格里偏老气。
+                       * 2026-05-20 round-61 — 移除 fill-selected:语义错配
+                       * (visionOS 中 selected = active control highlight,不是
+                       * "completed upload"),且 100% white 在 dark mode 突兀,
+                       * 也丢失了 hover/pinch 变化。改为 upload 前后 fill 不变,
+                       * 共享 idle/hover/pinch 三态;"已上传" 反馈完全靠内部
+                       * 内容承担(绿 CheckCircle + 文件名 + size + hint)。 */}
+                      <label
+                        className={`relative flex flex-col min-h-[180px] md:min-h-0 px-3 pt-3 pb-3 rounded-2xl transition-colors ${
+                          uploadIsSubmitting
+                            ? 'fill-disabled cursor-not-allowed'
+                            : dropzoneFillState === 'pinch'
+                              ? 'fill-pinch cursor-pointer'
+                              : dropzoneFillState === 'hover'
+                                ? 'fill-hover cursor-pointer'
+                                : 'fill-idle cursor-pointer'
+                        }`}
+                        onMouseEnter={() => !uploadIsSubmitting && setDropzoneFillState((s) => (s === 'pinch' ? s : 'hover'))}
+                        onMouseLeave={() => setDropzoneFillState('idle')}
+                        onMouseDown={() => !uploadIsSubmitting && setDropzoneFillState('pinch')}
+                        onMouseUp={() => !uploadIsSubmitting && setDropzoneFillState('hover')}
+                      >
                         {/* Top: Header (Submit your work + Upload Video) — 水平居中 */}
                         <div className="text-center">
                           <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
                           <h2 className="text-lg md:text-xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
                         </div>
 
-                        {/* Center fill: Cloud icon + file info / empty hint */}
+                        {/* Center fill: Cloud icon + file info / empty hint.
+                         * 2026-05-20 round-59 — uploadFile 选中态视觉强化:
+                         *   1. icon 换 CheckCircle + emerald-500 (success 语义)
+                         *   2. file size 字号 10 → xs (12) + label-secondary (60% alpha)
+                         *      让"我选了多大的文件"信息更易扫读
+                         *   3. "Click to change" 从 inline link 升级为 pill CTA
+                         *      (fill-idle + rounded-full padding) — visual affordance 更强 */}
                         <div className="flex-1 flex flex-col items-center justify-center text-center">
-                          <CloudArrowUp size={26} className="text-label-secondary mb-1.5" />
                           {uploadFile ? (
                             <>
+                              <CheckCircle size={28} weight="fill" className="text-emerald-500 mb-1.5" />
                               <span className="text-xs font-medium text-label text-center break-all">{uploadFile.name}</span>
-                              <span className="text-[10px] text-label-tertiary mt-0.5">
+                              <span className="text-xs text-label-secondary mt-1">
                                 {(uploadFile.size / 1024 / 1024).toFixed(1)} MB
                               </span>
-                              <span className="text-[10px] text-accent mt-1">Click to change</span>
+                              {/* 2026-05-20 round-60 — pill 形态去掉:整个 drop-zone
+                               * 都是 click target,pill 会误导用户以为"只有 pill 可点".
+                               * 改 subtle inline hint (icon + text).
+                               * 2026-05-20 round-62 — label-tertiary 在 fill-idle
+                               * 上对比度太低,升 label-secondary。
+                               * 2026-05-20 round-63 — secondary 在 light/dark fill 上
+                               * 仍 "几乎不可见"(Leon),升 label 主色。
+                               * 2026-05-20 round-64 — 字号 11 → text-sm (14) font-medium,
+                               * 与 "Select a video" 空态文字同级; icon 同比升到 14。 */}
+                              <span className="inline-flex items-center gap-1 text-sm font-medium text-label mt-2">
+                                <ArrowsClockwise size={14} weight="bold" /> Click to change
+                              </span>
                             </>
                           ) : (
                             <>
+                              <CloudArrowUp size={26} className="text-label-secondary mb-1.5" />
                               <span className="text-sm font-medium text-label">Select a video</span>
-                              <span className="text-[10px] text-label-tertiary mt-0.5">MP4, WebM, MOV · ≤500 MB</span>
+                              {/* 2026-05-20 round-65 — Tertiary 在 fill-idle 上太弱(Leon),
+                               * 升 Secondary,与 selected 态的 file size (label-secondary)
+                               * 形成空态/selected 副提示对称。 */}
+                              <span className="text-[10px] text-label-secondary mt-0.5">MP4, WebM, MOV · ≤500 MB</span>
                             </>
                           )}
                         </div>
@@ -3761,9 +3816,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                       {/* Right: Title + Description.
                        * min-h-0 + textarea flex-1 让 textarea 自动 fill 剩余
-                       * 高度 (grid row 365 - Title ~40 - gap 12 ≈ 313px),
-                       * 与左 drop-zone 同底对齐. */}
-                      <div className="flex flex-col gap-3 min-h-0">
+                       * 高度,与左 drop-zone 同底对齐.
+                       * 2026-05-20 round-67 — gap-3 → gap-4: 与外层 grid gap-4
+                       * 和 panel p-4 一致,panel 内全 16px 均匀 spacing。 */}
+                      <div className="flex flex-col gap-4 min-h-0">
                         {/* Title — placeholder 含字数上限说明 (≤200).
                          * 2026-05-18 round-13 — "陷入"效果替换 v10 手写 inset
                          * 为 Figma 已验证的 .material-recessed inset shadow
@@ -3857,18 +3913,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    * round-7 — 48h note 改为独立一行 (<br/> 换行),与 Terms
                    * 分两层信息更清晰. */}
                   <div className="px-4 pt-2 pb-1 flex items-center justify-between gap-3 flex-wrap">
-                    <p className="text-[10px] text-label-secondary flex-1 min-w-0 leading-relaxed">
-                      {/* 2026-05-18 Leon round-8 — text-label-tertiary 在
-                       * light mode Create BG 上对比不够 (浅灰 #c7c7c7 +
-                       * 玻璃 wash + 黑 30% alpha 几乎看不见). 升级到
-                       * label-secondary (60% alpha), 两行同色但都可读. */}
-                      By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>.<br/>
-                      <span className="font-medium">~48h review before publishing.</span>
-                    </p>
+                    {/* 2026-05-20 Leon round-56 — Info icon prefix (Figma node
+                     * 877:4574, visionOS Controls/Idle fill spec). 28px circle
+                     * (size 与 Checkbox 一致,X 中心天然左对齐 Checkbox 中心),
+                     * via .fill-idle utility (1:1 token,layer1 white 0.07 normal
+                     * + layer2 gray 0.18 color-dodge),不手抄 rgba。 */}
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <div className="fill-idle relative rounded-full w-7 h-7 flex items-center justify-center shrink-0">
+                        <Info size={16} weight="regular" className="text-label relative z-10" />
+                      </div>
+                      <p className="text-[10px] text-label-secondary flex-1 min-w-0 leading-relaxed">
+                        {/* 2026-05-18 Leon round-8 — text-label-tertiary 在
+                         * light mode Create BG 上对比不够 (浅灰 #c7c7c7 +
+                         * 玻璃 wash + 黑 30% alpha 几乎看不见). 升级到
+                         * label-secondary (60% alpha), 两行同色但都可读.
+                         * 2026-05-20 round-56 — 去 <br/> 让 48h review 接到
+                         * License. 后,与 Info icon 缩到 28px 配套(行数减少
+                         * 让 28px circle 与 1-行文字垂直更协调)。 */}
+                        By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. <span className="font-medium">~48h review before publishing.</span>
+                      </p>
+                    </div>
                     <button
                       onClick={handleVideoSubmitForReview}
                       disabled={uploadIsSubmitting || !uploadFile || !uploadTitle.trim() || !uploadCopyrightChecked}
-                      className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-full text-sm font-medium transition-colors flex-shrink-0"
+                      className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary cursor-pointer disabled:cursor-not-allowed text-white rounded-full text-sm font-medium transition-colors flex-shrink-0"
                     >
                       {uploadIsSubmitting ? (
                         <><CircleNotch size={16} className="animate-spin" /> Uploading…</>
