@@ -13,14 +13,18 @@
 
 BEGIN;
 
--- 1. system_settings 4 个新 keys
+-- 0. Allow NULL on value column (Phase A defense — the old NOT NULL was a
+--    legacy assumption when only public settings existed. Now that we have
+--    secrets that admin fills via UI on first use, NULL ≡ "not configured
+--    yet" is a valid state distinct from "" empty string).
+--    Safe: drops NOT NULL only; existing rows with non-null values unaffected.
+ALTER TABLE public.system_settings
+  ALTER COLUMN value DROP NOT NULL;
+
+-- 1. system_settings non-secret defaults (secret openai_api_key NOT seeded
+--    here — admin creates the row on first save in UI. Worker GET endpoint
+--    synthesizes a "not configured" placeholder via ALL_KNOWN_KEYS).
 INSERT INTO public.system_settings (key, value, description, is_secret) VALUES
-  (
-    'openai_api_key',
-    NULL,
-    'OpenAI API key for GPT-image-2 storyboard generation. Bearer token format. Get from https://platform.openai.com/api-keys with "Models: Read" + "Image generation" permissions.',
-    true
-  ),
   (
     'openai_image_model',
     'gpt-image-2',
