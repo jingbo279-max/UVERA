@@ -1,5 +1,44 @@
+// §2026-05-22 fei: trimmed 52 → 11 to 1/5 of original count.
+//
+// Removal criteria (per fei): drop the niche / non-international / film-unsuited.
+// Kept the 11 styles that are (a) globally recognized via mainstream cinema or
+// streaming, (b) work for narrative video (not just craft demos), and (c) have
+// clear visual identity at thumbnail scale.
+//
+// CUT (41 styles):
+//   动画经典 (kept 7/19): dropped dunhuang-mural, ukiyo-e (regional craft);
+//     claymation, belleville, origami, klaus-3d, laika-dark, european-illustration,
+//     lego, illumination (kids / niche); waking-life, scanner-darkly (experimental
+//     rotoscope — too narrow).
+//   现代视觉与实验 (kept 2/14): dropped colored-claymation, low-poly, blown-glass,
+//     neon-wireframe, crochet, ceramic-art, voxel-pixel, classic-comic, cel-animation,
+//     shadow-puppetry, miniature, toon-shaded — all are craft / design demos, not
+//     "film aesthetic" anchors.
+//   传统工艺美术 (kept 0/6): the entire Chinese folk-craft category dropped per
+//     fei's "去掉非国际化" — gongbi, blue-white-porcelain, woodblock-prints,
+//     paper-cutting, suzhou-embroidery, wood-carving. These are beautiful but
+//     narrow appeal outside Chinese-speaking markets, and our user base is global.
+//     ink-wash (in Animation Classics) kept as the single Eastern representative —
+//     legitimized internationally by Crouching Tiger Hidden Dragon / Hero / etc.
+//   游戏前卫与艺术 (kept 2/13): dropped felted-puppet, picture-book, abstract,
+//     psx-retro, y2k-jelly, hd-2d, liquid-metal, gritty-industrial, painterly-npr,
+//     modern-lowpoly, vhs-horror — all niche / fashion-trend / game-only.
+//
+// Category layout collapsed from 4 → 2 (Animation Classics + Cinematic & Genre).
+// Old '传统工艺美术' and '游戏前卫与艺术' tabs are gone since they have no items;
+// the surviving "genre" styles (steampunk, souls-dark, retrowave) merged into
+// the new '电影与类型' category alongside cinematic-photorealistic.
+//
+// All removed style IDs were checked — no code outside this file referenced them
+// directly (only via STYLES.find(s => s.id === payload.styleId), which safely
+// returns undefined for IDs that no longer exist). Existing DB rows referencing
+// dropped style IDs will fall through to defaults in buildStoryboardPrompt.
+
 export const STYLES = [
-  // 一、🖌️ 动画经典（19 种）
+  // ─────────────────────────────────────────────────────────────────
+  // 一、🖌️ Animation Classics (7) — stylized animation looks with
+  //    proven global film/streaming pedigree
+  // ─────────────────────────────────────────────────────────────────
   {
     id: 'ink-wash',
     image: '/styles/ink-wash.jpg',
@@ -13,34 +52,6 @@ export const STYLES = [
     music: '古琴独奏或箫笛，节奏舒缓如流水',
     prompt: 'Chinese ink wash animation style, ethereal flowing brush strokes, black and white monochrome, minimalist poetic landscape, rice-paper texture, misty volumetric atmosphere',
     clothing: 'flowing scholar robes with ink-splash patterns, bamboo hairpin, jade pendant, wide sleeves'
-  },
-  {
-    id: 'dunhuang-mural',
-    image: '/styles/dunhuang.jpg',
-    name: '敦煌壁画 · Dunhuang Mural',
-    icon: '🏛️',
-    category: '动画经典',
-    color: 'from-amber-600/20 to-yellow-500/20',
-    border: 'border-amber-600/30',
-    description: '画面采用矿物重彩（朱砂、石青、金粉），具有石窟壁画的粗糙岩壁纹理，飞天绸带飘逸，佛教装饰纹样繁复华丽。',
-    feel: '庄严、神圣、历史厚重感',
-    music: '编钟与筝的合奏，或敦煌古乐复原曲风',
-    prompt: 'Dunhuang Mogao Caves mural style, rich mineral pigment colors vermilion gold turquoise, flying Apsara ribbons, textured ancient stone wall, intricate Buddhist decorative patterns',
-    clothing: 'ornate Tang-dynasty inspired robes with mineral-color embroidery, golden crown, flowing silk ribbons, celestial jewelry'
-  },
-  {
-    id: 'ukiyo-e',
-    image: '/styles/ukiyoe.jpg',
-    name: '浮世绘 · Ukiyo-e',
-    icon: '🌊',
-    category: '动画经典',
-    color: 'from-blue-600/20 to-indigo-500/20',
-    border: 'border-blue-600/30',
-    description: '画面具有木版画的鲜明线条和平面化色块（靛蓝、朱红、金色），构图大胆夸张，如葛饰北斋浪花翻涌般的动态张力。',
-    feel: '戏剧性、风雅、浮世之美',
-    music: '三味线与太鼓，节奏时急时缓',
-    prompt: 'Ukiyo-e Japanese woodblock print style, bold black outlines, flat color fields indigo red gold, decorative flowing curves, dramatic composition, traditional Japanese art',
-    clothing: 'detailed kimono with woodblock-printed wave patterns, obi sash, geta sandals, hair ornaments'
   },
   {
     id: 'ghibli',
@@ -99,20 +110,6 @@ export const STYLES = [
     clothing: 'bold graphic-print hoodie over skin-tight suit, sneakers with comic-panel patterns, spray-paint splatter accents'
   },
   {
-    id: 'claymation',
-    image: '/styles/claymation.jpg',
-    name: '定格黏土 · Claymation',
-    icon: '🧸',
-    category: '动画经典',
-    color: 'from-orange-500/20 to-yellow-600/20',
-    border: 'border-orange-500/30',
-    description: '画面呈现真实黏土材质（可见指纹痕迹），微缩模型布景，定格动画的逐帧质感，物理触感十足。',
-    feel: '手工温暖、童趣、略带怀旧',
-    music: '手风琴或木琴为主的小品配乐，节奏轻快跳跃',
-    prompt: 'Stop-motion claymation animation, physical clay texture with visible fingerprints, miniature handcrafted set, tactile imperfections, warm workshop lighting',
-    clothing: 'simple clay-molded clothing with visible sculpting marks, knitted scarf texture, oversized buttons'
-  },
-  {
     id: 'cyberpunk-80s',
     image: '/styles/cyberpunk.jpg',
     name: '80年代赛博朋克 · 80s Cyberpunk',
@@ -125,48 +122,6 @@ export const STYLES = [
     music: '合成器驱动的 Synthwave，80 年代电子节拍',
     prompt: '80s retro anime Akira style, hand-painted cel animation, VHS scan-line aesthetic, glowing neon synthwave grids, lo-fi grit texture, dramatic deep shadows, futuristic cyberpunk cityscape, film grain',
     clothing: 'red leather biker jacket with popped collar, tight jeans, chunky boots, retro headband, neon-trimmed visor'
-  },
-  {
-    id: 'belleville',
-    image: '/styles/belleville.jpg',
-    name: '佳丽村三姐妹 · Belleville',
-    icon: '🎭',
-    category: '动画经典',
-    color: 'from-stone-500/20 to-yellow-600/20',
-    border: 'border-stone-500/30',
-    description: '画面为法式 2D 扁平色块，角色比例夸张怪诞（细长四肢、大鼻子），线条感极强，色调怀旧。',
-    feel: '冷幽默、怀旧、怪诞温情',
-    music: '法式手风琴爵士，慵懒而俏皮',
-    prompt: 'Triplets of Belleville aesthetic, whimsical grotesque exaggerated proportions, flattened 2D colors, strong character outlines, melancholic Parisian setting, French animation',
-    clothing: 'old-fashioned French outfit, oversized coat, beret, exaggerated lanky proportions, muted vintage colors'
-  },
-  {
-    id: 'origami',
-    image: '/styles/origami.jpg',
-    name: '折纸定格 · Origami',
-    icon: '📄',
-    category: '动画经典',
-    color: 'from-orange-300/20 to-stone-400/20',
-    border: 'border-orange-300/30',
-    description: '画面中所有元素由折纸和纸艺构成，可见折痕、纸张纹理和切割边缘，如《久保与二弦琴》般的纸艺世界。',
-    feel: '精致、奇幻、手工艺之美',
-    music: '日式筝与弦乐，空灵而有力',
-    prompt: 'Kubo origami stop-motion style, folded paper and cardstock construction, visible paper creases and textures, miniature paper forest scene, warm lantern lighting',
-    clothing: 'paper-folded kimono with visible creases, origami accessories, cardstock armor plates'
-  },
-  {
-    id: 'klaus-3d',
-    image: '/styles/klaus.jpg',
-    name: '克劳斯风格化 3D · Klaus',
-    icon: '🎄',
-    category: '动画经典',
-    color: 'from-sky-500/20 to-blue-400/20',
-    border: 'border-sky-500/30',
-    description: '画面为干净的风格化 3D，融合手绘 2D 体积阴影和扁平色块，如一幅会动的温暖插画。',
-    feel: '温暖、童话感、圣诞氛围',
-    music: '温暖的弦乐四重奏，加入铃铛和竖琴点缀',
-    prompt: 'Klaus stylized 3D animation, flattened color fields, traditional 2D hand-painted volumetric shadows and textures, painterly effect on 3D, warm cozy illustration feel',
-    clothing: 'cozy winter coat with hand-painted shadow details, knitted mittens, warm scarf, snow-dusted boots'
   },
   {
     id: 'wes-anderson',
@@ -182,98 +137,16 @@ export const STYLES = [
     prompt: 'Wes Anderson aesthetic, perfectly symmetrical composition, flat perspective, pastel color palette pink yellow mint, stop-motion charm, whimsical miniature dollhouse feel, deadpan quality',
     clothing: 'vintage tailored suit or corduroy outfit, bow tie, beret, muted pastel tones, retro-preppy accessories'
   },
-  {
-    id: 'laika-dark',
-    image: '/styles/laika.jpg',
-    name: '莱卡黑暗奇幻 · Laika Dark',
-    icon: '👻',
-    category: '动画经典',
-    color: 'from-indigo-800/20 to-purple-900/20',
-    border: 'border-indigo-800/30',
-    description: '画面具有手工定格质感（可见缝合线、木纹），色调沉稳偏暗，哥特式光影，如《鬼妈妈》般的诡谲迷人。',
-    feel: '神秘、诡谲、暗黑童话',
-    music: '音乐盒旋律与暗色弦乐交替，不安中带着童真',
-    prompt: 'Studio Laika Coraline style, physical stop-motion texture, handcrafted miniature world, eerie gothic lighting, tactile imperfections, dark fantasy atmosphere, rich earth tones with teal accents',
-    clothing: 'handknit sweater with visible yarn texture, patched coat with button details, worn leather boots, vintage scarf'
-  },
-  {
-    id: 'european-illustration',
-    image: '/styles/european-art.jpg',
-    name: '欧洲插画绘本 · Euro Illustration',
-    icon: '📖',
-    category: '动画经典',
-    color: 'from-teal-600/20 to-cyan-500/20',
-    border: 'border-teal-600/30',
-    description: '画面以平面 2D 几何形状和凯尔特纹样为基础，水彩手绘质感，装饰性极强，如《海洋之歌》般的民间传说美学。',
-    feel: '神话感、装饰艺术、梦幻诗意',
-    music: '爱尔兰民谣，锡笛与竖琴，空灵悠远',
-    prompt: 'Song of the Sea Tomm Moore style, European art illustration, flat 2D geometric shapes, intricate Celtic patterns, folkloric charm, hand-drawn watercolor textures, ornate decorative details',
-    clothing: 'flowing robe with Celtic knotwork embroidery, woven sash, leaf and vine motifs, muted blue and gold tones'
-  },
-  {
-    id: 'lego',
-    image: '/styles/lego.jpg',
-    name: '乐高积木风 · Lego',
-    icon: '🧱',
-    category: '动画经典',
-    color: 'from-yellow-400/20 to-red-500/20',
-    border: 'border-yellow-400/30',
-    description: '画面中所有物体（包括烟雾、水流）由乐高积木拼砌，塑料材质光泽，移轴摄影般的焦外虚化。',
-    feel: '欢乐、童趣、创造力',
-    music: '欢快的流行电子乐，节奏明快活泼',
-    prompt: 'Lego movie style, entire world made of plastic Lego bricks, brick texture on everything, tilt-shift photography effect, bright primary colors, stop-motion feel, plastic material sheen',
-    clothing: 'classic Lego minifigure outfit with printed torso pattern, simple block-color design, yellow skin, claw hands'
-  },
-  {
-    id: 'illumination',
-    image: '/styles/illumination.jpg',
-    name: '照明娱乐风 · Illumination',
-    icon: '💡',
-    category: '动画经典',
-    color: 'from-yellow-300/20 to-blue-400/20',
-    border: 'border-yellow-300/30',
-    description: '画面色彩明亮高饱和，角色如橡皮般弹性夸张，光滑塑料质感，表情极度夸张搞怪。',
-    feel: '搞笑、活力、阖家欢',
-    music: '流行舞曲或快节奏管弦乐，充满能量',
-    prompt: 'Illumination entertainment style, bright high-saturation colors, rubbery bouncy character animation, exaggerated comical expressions, clean glossy 3D render, shiny plastic-like surfaces',
-    clothing: 'bright primary-color overalls or jumpsuit, oversized buttons, cartoonish proportions, rubber-textured gloves'
-  },
-  {
-    id: 'waking-life',
-    image: '/styles/rotoscope.jpg',
-    name: '半梦半醒人生 · Waking Life',
-    icon: '💭',
-    category: '动画经典',
-    color: 'from-purple-300/20 to-indigo-400/20',
-    border: 'border-purple-300/30',
-    description: '画面为旋转扫描(Rotoscope)风格，线条不断流动变形，色块如梦境般持续偏移融合，如林克莱特电影般的意识流视觉。',
-    feel: '梦幻、哲思、超现实',
-    music: '氛围电子或后摇滚，朦胧缥缈',
-    prompt: 'Waking Life Linklater rotoscope style, fluid brushstrokes and continuously shifting lines over live-action, dreamlike poetic atmosphere, swirling painterly colors',
-    clothing: 'casual everyday clothing with constantly shifting painted outlines, dreamy color-washed fabric'
-  },
-  {
-    id: 'scanner-darkly',
-    image: '/styles/scanner-darkly.jpg',
-    name: '黑暗扫描风 · A Scanner Darkly',
-    icon: '🔍',
-    category: '动画经典',
-    color: 'from-zinc-700/20 to-stone-800/20',
-    border: 'border-zinc-700/30',
-    description: '画面为粗糙的旋转扫描风格，重型黑色轮廓线，数字故障和颗粒纹理，肮脏且不稳定的实验动画美学。',
-    feel: '偏执、不安、赛博惊悚',
-    music: '工业噪音与低频脉冲，Radiohead 式的电子实验',
-    prompt: 'A Scanner Darkly rotoscope style, harsh heavy black outlines, digital glitch-like artifacts, strong digital grain, textured gritty feel, experimental animation',
-    clothing: 'dark hoodie with heavy outline rendering, distorted scramble-suit patterns, gritty urban wear'
-  },
 
-  // 二、🎬 现代视觉 & 实验风格（14 种）
+  // ─────────────────────────────────────────────────────────────────
+  // 二、🎬 Cinematic & Genre (4) — live-action / strong genre worlds
+  // ─────────────────────────────────────────────────────────────────
   {
     id: 'cinematic-photorealistic',
     image: '/styles/cinematic-photorealistic.jpg',
     name: '写实电影感 · Photorealistic',
     icon: '🎬',
-    category: '现代视觉与实验',
+    category: '电影与类型',
     color: 'from-stone-500/20 to-zinc-600/20',
     border: 'border-stone-500/30',
     description: '画面如好莱坞大片摄影棚实拍，变形镜头光晕和焦外散景，伦勃朗式戏剧灯光，精细的皮肤与布料纹理，胶片颗粒感与专业调色。',
@@ -283,95 +156,11 @@ export const STYLES = [
     clothing: 'contemporary realistic wardrobe with detailed fabric weave, natural color palette, subtle wrinkles and wear, cinematic wardrobe styling'
   },
   {
-    id: 'colored-claymation',
-    image: '/styles/colored-claymation.jpg',
-    name: '彩粘土风 · Colored Clay',
-    icon: '🎨',
-    category: '现代视觉与实验',
-    color: 'from-pink-400/20 to-rose-500/20',
-    border: 'border-pink-400/30',
-    description: '画面中一切皆由彩色粘土捏制，可见手指捏塑的纹路和接缝，色彩饱满鲜艳如 Aardman 动画，温暖的工作室灯光照亮每处细节。',
-    feel: '欢快、温馨、手工创造力',
-    music: '欢快的木管乐或手风琴，节奏轻快如英国喜剧片',
-    prompt: 'Colorful claymation stop-motion style, vibrant saturated clay colors, smooth rounded sculptural forms, visible clay fingerprint texture, cheerful Aardman and Laika-inspired aesthetic, warm studio lighting',
-    clothing: 'brightly colored clay-molded outfit with smooth rounded edges, primary color combinations, chunky clay buttons and accessories'
-  },
-  {
-    id: 'low-poly',
-    image: '/styles/low-poly.jpg',
-    name: '低多边形 · Low Poly',
-    icon: '💎',
-    category: '现代视觉与实验',
-    color: 'from-cyan-400/20 to-blue-500/20',
-    border: 'border-cyan-400/30',
-    description: '画面由大量三角形多边形面片构成，几何感极强，色块平涂无渐变，轮廓棱角分明，色彩对比鲜明，画面简洁抽象如现代数字雕塑。',
-    feel: '简洁、现代、数字抽象美',
-    music: '极简电子音乐，重复性合成器旋律',
-    prompt: 'Low-poly geometric art style, angular faceted triangular surfaces, flat-shaded polygon aesthetics, bold silhouette, vibrant gradient color palette, abstract geometric character design',
-    clothing: 'angular geometric patterned outfit, flat-shaded polygonal shapes, bold primary and secondary color blocking, faceted accessories'
-  },
-  {
-    id: 'blown-glass',
-    image: '/styles/blown-glass.jpg',
-    name: '玻璃吹制艺术 · Blown Glass',
-    icon: '🔮',
-    category: '现代视觉与实验',
-    color: 'from-sky-300/20 to-teal-300/20',
-    border: 'border-sky-300/30',
-    description: '角色和场景呈现为透明发光的玻璃器皿质感，内部有旋转的色彩纹路，光线在其中折射出彩虹般的光晕，如奇胡利玻璃艺术般晶莹剔透。',
-    feel: '优雅、神秘、易碎之美',
-    music: '玻璃琴与钢琴，空灵通透，如水晶共鸣',
-    prompt: 'Blown glass art aesthetic, translucent glowing glass character, swirling internal color veins, light refraction and caustics, luminous ethereal quality, Dale Chihuly-inspired organic forms, gradient aquamarine and amber hues',
-    clothing: 'translucent glass-blown garments with swirling internal color patterns, glowing luminous edges, flowing glass-like folds and swirls'
-  },
-  {
-    id: 'neon-wireframe',
-    image: '/styles/neon-wireframe.jpg',
-    name: '发光霓虹线框 · Neon Wireframe',
-    icon: '💠',
-    category: '现代视觉与实验',
-    color: 'from-cyan-400/20 to-fuchsia-500/20',
-    border: 'border-cyan-400/30',
-    description: '纯黑背景上，所有角色与场景以青色和品红色发光线框构成，如全息投影或科幻电影中的数字幽灵，线条脉动发光，带来强烈的赛博科技感。',
-    feel: '冷酷、科幻、赛博格魅力',
-    music: '合成波电子舞曲，高能量节拍，冰冷而迷幻',
-    prompt: 'Neon wireframe holographic style, pure black background, glowing cyan and magenta edge lines, sci-fi hologram aesthetic, translucent grid layers, pulsing neon energy lines, Tron-like digital world',
-    clothing: 'holographic wireframe bodysuit with glowing neon edge outlines, translucent panels, cyan and magenta color scheme, grid-pattern visor'
-  },
-  {
-    id: 'crochet',
-    image: '/styles/crochet.jpg',
-    name: '手工毛线编织 · Crochet',
-    icon: '🧶',
-    category: '现代视觉与实验',
-    color: 'from-rose-400/20 to-orange-400/20',
-    border: 'border-rose-400/30',
-    description: '所有角色和场景由毛线和棉线编织而成，可见每一针法的纹路和毛绒质感，色彩温暖柔和，如从奶奶的毛线筐里走出的温情世界。',
-    feel: '温暖、治愈、手工温情',
-    music: '民谣吉他或尤克里里，节奏舒缓，传递手工温度',
-    prompt: 'Handcrafted crochet and knitting art style, entire scene made of yarn and wool, visible knit stitch patterns, fluffy fiber texture, amigurumi stuffed toy aesthetic, warm cozy color palette',
-    clothing: 'chunky hand-knitted sweater and accessories, visible stitch patterns, yarn pompom details, warm earthy wool tones, crochet bag'
-  },
-  {
-    id: 'ceramic-art',
-    image: '/styles/ceramic-art.jpg',
-    name: '手工陶瓷艺术 · Ceramic Art',
-    icon: '🏺',
-    category: '现代视觉与实验',
-    color: 'from-emerald-600/20 to-stone-500/20',
-    border: 'border-emerald-600/30',
-    description: '角色和场景呈现为手工陶器的质感，可见拉坯痕迹和釉面裂纹，色调以土红、青瓷绿、乳白为主，如一件件手工烧制的艺术陶瓷在讲述故事。',
-    feel: '质朴、宁静、工艺之美',
-    music: '日本禅意音乐或古琴，安静而有质感',
-    prompt: 'Handmade ceramic pottery art style, hand-thrown clay surface with fingerprint textures, earthy terracotta and celadon tones, crackle glaze patterns, artisan kiln-fired aesthetic, tactile rough and smooth contrasts',
-    clothing: 'ceramic-glazed wardrobe with crackle glaze patterns, terracotta and celadon color palette, hand-painted botanical motifs, clay-textured accessories'
-  },
-  {
     id: 'steampunk',
     image: '/styles/steampunk.jpg',
     name: '蒸汽朋克机械 · Steampunk',
     icon: '⚙️',
-    category: '现代视觉与实验',
+    category: '电影与类型',
     color: 'from-yellow-700/20 to-orange-800/20',
     border: 'border-yellow-700/30',
     description: '维多利亚时代工业美学，黄铜齿轮与铜管遍布画面，蒸汽从各处管道喷涌，暖黄煤气灯照明，世界笼罩在复古工业的棕褐色调中。',
@@ -381,281 +170,11 @@ export const STYLES = [
     clothing: 'leather aviator jacket with brass buckles and gear embellishments, goggles with magnifying lenses, riveted pauldrons, pocket watch chain, knee-high boots'
   },
   {
-    id: 'voxel-pixel',
-    image: '/styles/voxel-pixel.jpg',
-    name: '像素艺术 3D · Voxel Pixel',
-    icon: '🕹️',
-    category: '现代视觉与实验',
-    color: 'from-lime-400/20 to-green-500/20',
-    border: 'border-lime-400/30',
-    description: '画面由像素方块（体素）构成的等距视角世界，如《我的世界》般的立方体堆砌，角色和场景均由彩色方块拼砌，配合怀旧的游戏界面感。',
-    feel: '轻松、冒险、游戏乐趣',
-    music: '芯片音乐（Chiptune），8-bit 复古游戏 BGM',
-    prompt: 'Voxel pixel art 3D style, Minecraft-inspired cubic block construction, isometric game perspective, crisp pixelated edges, limited retro color palette, nostalgic 8-bit aesthetic in 3D space',
-    clothing: 'blocky voxel character outfit with distinct pixel color patches, simple cube-shaped accessories, retro game sprite proportions'
-  },
-  {
-    id: 'classic-comic',
-    image: '/styles/classic-comic.jpg',
-    name: '经典美漫 · Classic Comic',
-    icon: '💥',
-    category: '现代视觉与实验',
-    color: 'from-red-600/20 to-blue-600/20',
-    border: 'border-red-600/30',
-    description: '粗黑墨线勾勒轮廓，网点印刷和平涂原色（红蓝黄），夸张的英雄主义透视和动态姿势，如杰克·科比时代的漫威漫画，充满力量感。',
-    feel: '热血、英雄主义、正义力量',
-    music: '约翰·威廉姆斯式交响乐，宏大主题曲，充满英雄感',
-    prompt: 'Classic American comic book style, bold black ink outlines, Ben-Day halftone dots, primary color flat fills, dramatic action poses, Jack Kirby era Marvel aesthetic, dynamic panel composition',
-    clothing: 'superhero costume with bold color blocking, cape and mask details, muscular exaggerated proportions, patriotic or vivid primary color scheme'
-  },
-  {
-    id: 'cel-animation',
-    image: '/styles/cel-animation.jpg',
-    name: '赛璐珞手绘 · Cel Animation',
-    icon: '🎞️',
-    category: '现代视觉与实验',
-    color: 'from-pink-400/20 to-rose-400/20',
-    border: 'border-pink-400/30',
-    description: '模拟 80-90 年代赛璐珞动画的质感，手绘线条偶有细微抖动，色块平涂带有轻微的赛璐珞反光，人物比例和动作符合经典动画美学。',
-    feel: '怀旧、青春、纯粹的动画情感',
-    music: '80年代流行音乐或日式动漫主题曲，活力热血',
-    prompt: '1980s and 1990s cel animation style, hand-painted acetate cels, flat ink-line outlines, limited color palette with cell shading, on-model character design, nostalgic anime and Saturday morning cartoon aesthetic',
-    clothing: 'clean flat-color anime outfit, bold outline inking, classic anime character design proportions, solid color fills with simple highlight marks'
-  },
-  {
-    id: 'shadow-puppetry',
-    image: '/styles/shadow-puppetry.jpg',
-    name: '皮影戏质感 · Shadow Puppetry',
-    icon: '🏮',
-    category: '现代视觉与实验',
-    color: 'from-amber-600/20 to-orange-700/20',
-    border: 'border-amber-600/30',
-    description: '所有角色以中国传统皮影为视觉语言，呈平面剪影效果，透过背光可见精细的镂刻纹样，暖琥珀色的幕布光影随角色移动而跳动。',
-    feel: '古朴、民俗、传统艺术之美',
-    music: '锣鼓打击乐配以二胡，传统戏曲曲牌，节奏鲜明',
-    prompt: 'Chinese shadow puppetry aesthetic, flat silhouette cutout characters, translucent carved leather with intricate cutout patterns, warm amber backlit glow, traditional folk art decorative motifs',
-    clothing: 'flat carved shadow puppet costume with elaborate cutout lace patterns, amber and orange warm tones, ornate traditional motifs, jointed limb design'
-  },
-  {
-    id: 'miniature',
-    image: '/styles/miniature.jpg',
-    name: '超写实微缩模型 · Miniature',
-    icon: '🔬',
-    category: '现代视觉与实验',
-    color: 'from-teal-500/20 to-emerald-600/20',
-    border: 'border-teal-500/30',
-    description: '移轴镜头制造近大远小的精致沙盘幻觉，浅景深让场景边缘模糊，仿佛从上帝视角俯视一个精巧的玩具世界，一切都精致可爱。',
-    feel: '精巧、幽默、上帝视角的超然',
-    music: '轻盈的室内乐或班卓琴，轻快而略带古怪',
-    prompt: 'Hyper-realistic miniature model photography, tilt-shift lens blur effect, shallow depth of field creating toy-world illusion, super-detailed scale model surfaces, top-down god perspective, museum diorama quality',
-    clothing: 'detailed miniature scale-model outfit with painted surface finish, tiny sculpted accessories, museum display quality craftsmanship'
-  },
-  {
-    id: 'toon-shaded',
-    image: '/styles/toon-shaded.jpg',
-    name: '卡通渲染 · Toon-Shaded',
-    icon: '🖍️',
-    category: '现代视觉与实验',
-    color: 'from-orange-500/20 to-red-600/20',
-    border: 'border-orange-500/30',
-    description: '标准赛璐珞着色技术，硬边分区的二色调光影，粗黑描边，高饱和色彩，如《无主之地》漫画游戏的强烈视觉风格。',
-    feel: '夸张、痛快、漫画游戏能量',
-    music: '强劲的摇滚或工业电子摇滚，充满肾上腺素',
-    prompt: 'Classic cel-shaded toon rendering style, hard-edge two-tone lighting, bold black outline shader, vibrant saturated colors, Borderlands graphic novel aesthetic, flat shadow and highlight bands',
-    clothing: 'bold graphic outfit with hard toon-shading lines, strong outline inking, flat color areas with no gradients, comic-style shadow blocking'
-  },
-
-  // 三、🏮 中国传统工艺美术（6 种）
-  {
-    id: 'gongbi',
-    image: '/styles/gongbi.jpg',
-    name: '工笔花鸟 · Gongbi',
-    icon: '🖼️',
-    category: '传统工艺美术',
-    color: 'from-green-600/20 to-emerald-700/20',
-    border: 'border-green-600/30',
-    description: '中国传统工笔画的精细勾线与矿物颜料着色，花鸟描绘细致入微，构图讲究留白，呈现宋代宫廷画院的典雅气息。',
-    feel: '雅致、静谧、文人审美',
-    music: '古筝与箫的对话，如宋代宫廷雅乐，清远悠然',
-    prompt: 'Chinese Gongbi meticulous brushwork painting style, ultra-fine ink outlines, mineral pigment colors, detailed botanical and bird subjects, Song dynasty court painting elegance, delicate artistic refinement',
-    clothing: 'embroidered silk robe with ultra-fine Gongbi-style botanical embroidery, mineral pigment colors, intricate flower and bird motifs, jade accessories'
-  },
-  {
-    id: 'blue-white-porcelain',
-    image: '/styles/blue-white-porcelain.jpg',
-    name: '青花瓷艺 · Blue & White',
-    icon: '🫖',
-    category: '传统工艺美术',
-    color: 'from-blue-600/20 to-sky-500/20',
-    border: 'border-blue-600/30',
-    description: '以白瓷为底，钴蓝色釉下彩绘，呈现明代青花瓷的纹样美学，莲纹、龙凤、云气飘逸，构图清雅而具有装饰张力。',
-    feel: '典雅、含蓄、东方审美',
-    music: '古琴与编钟，配以丝竹管乐，恬淡清远',
-    prompt: 'Chinese blue and white porcelain aesthetic, cobalt blue underglaze painting on white porcelain surface, Ming dynasty ceramic patterns, flowing lotus and dragon motifs, clean elegant decorative style',
-    clothing: 'white and cobalt blue outfit with blue-and-white porcelain pattern prints, flowing Ming-inspired silhouette, ceramic texture accessories, lotus motif embroidery'
-  },
-  {
-    id: 'woodblock-prints',
-    image: '/styles/woodblock-prints.jpg',
-    name: '木版年画 · Woodblock',
-    icon: '🧧',
-    category: '传统工艺美术',
-    color: 'from-red-600/20 to-orange-500/20',
-    border: 'border-red-600/30',
-    description: '中国民间木版印刷的年画风格，色彩浓烈饱满（红、黄、绿），构图饱满热闹，吉祥纹样（鱼、龙、凤、花）充盈画面。',
-    feel: '喜庆、吉祥、民俗热闹',
-    music: '喜庆锣鼓与唢呐，传统节日曲牌，欢天喜地',
-    prompt: 'Chinese woodblock New Year print style, bold saturated folk art colors red yellow green, flat graphic composition, auspicious traditional motifs fish dragon phoenix, festive popular art aesthetic',
-    clothing: 'brightly colored traditional festival outfit with woodblock-printed patterns, red and gold color scheme, folk art decorative motifs, festive accessories'
-  },
-  {
-    id: 'paper-cutting',
-    image: '/styles/paper-cutting.jpg',
-    name: '中国剪纸 · Paper-Cutting',
-    icon: '✂️',
-    category: '传统工艺美术',
-    color: 'from-red-600/20 to-rose-700/20',
-    border: 'border-red-600/30',
-    description: '以大红色为主调，精细的镂空剪纸纹样层叠堆砌，龙凤鱼花等传统吉祥图案形成复杂的负空间美学，如节日窗花般精巧而喜气。',
-    feel: '喜庆、精巧、民间手工艺之美',
-    music: '欢快的民乐合奏，笙与笛子为主，传统喜庆风格',
-    prompt: 'Chinese paper-cutting art style, intricate red paper cutout silhouettes, elaborate negative space patterns, layered folk art decorative motifs dragon phoenix fish, vivid red and gold color palette',
-    clothing: 'red and gold paper-cut inspired outfit with intricate laser-cut lace patterns, silhouette aesthetic, layered folk art motifs, delicate cutwork accessories'
-  },
-  {
-    id: 'suzhou-embroidery',
-    image: '/styles/suzhou-embroidery.jpg',
-    name: '苏式刺绣 · Embroidery',
-    icon: '🪡',
-    category: '传统工艺美术',
-    color: 'from-pink-400/20 to-fuchsia-500/20',
-    border: 'border-pink-400/30',
-    description: '苏州刺绣的丝线细腻光泽，色彩如水墨般渐变过渡，牡丹与金鱼在丝绸上栩栩如生，双面绣技艺的正反皆美。',
-    feel: '精致、柔美、江南水乡的细腻温情',
-    music: '江南丝竹，二胡与琵琶的柔情对话，婉转悠扬',
-    prompt: 'Suzhou silk embroidery art style, ultra-fine thread work with color gradients, lustrous silk sheen, double-sided embroidery technique, botanical peonies and goldfish subjects, iridescent thread color shifts',
-    clothing: 'iridescent silk embroidered robe with ultra-fine Suzhou needlework, gradated color thread botanical motifs, luminous silk base fabric, elegant traditional collar'
-  },
-  {
-    id: 'wood-carving',
-    image: '/styles/wood-carving.jpg',
-    name: '古典木雕 · Wood Carving',
-    icon: '🪵',
-    category: '传统工艺美术',
-    color: 'from-amber-700/20 to-yellow-800/20',
-    border: 'border-amber-700/30',
-    description: '古典木雕的榫卯之美，深浮雕与镂空雕的层次感，暖琥珀色与胡桃木棕的温润色调，云纹与龙纹的流动线条，如徽州古建筑的木雕。',
-    feel: '厚重、传统、岁月沉淀之美',
-    music: '古琴独奏，音调深沉绵长，如时光流逝的吟唱',
-    prompt: 'Classical Chinese wood carving aesthetic, aged hardwood surfaces with deep relief patterns, warm amber and walnut tones, Huizhou architecture-inspired ornamental details, chisel mark textures',
-    clothing: 'carved wood-textured garment with traditional cloud and dragon relief motifs, amber and walnut color tones, architectural ornamental details, carved accessory pieces'
-  },
-
-  // 四、🎮 游戏艺术 & 前卫风格（9 种）
-  {
-    id: 'retrowave',
-    image: '/styles/retrowave.jpg',
-    name: '霓虹波 · Retrowave',
-    icon: '🌆',
-    category: '游戏前卫与艺术',
-    color: 'from-fuchsia-600/20 to-purple-800/20',
-    border: 'border-fuchsia-600/30',
-    description: '霓虹粉紫色渐变天空与反光铬合金格栅地面，复古未来主义日落，发光几何图形，80 年代合成波的视觉符号汇聚成梦境般的夜间都市。',
-    feel: '迷幻、复古未来、孤独夜光',
-    music: '合成波（Synthwave）电子乐',
-    prompt: 'Retrowave and vaporwave aesthetic, neon pink and purple gradient sky, reflective chrome grid floor, 80s synthwave visual, palm tree silhouettes, retro-futuristic sunset, glowing geometric shapes',
-    clothing: 'metallic shiny outfit with neon pink and purple color scheme, chrome accessories, retro-futuristic sunglasses, synth-era fashion silhouette'
-  },
-  {
-    id: 'felted-puppet',
-    image: '/styles/felted-puppet.jpg',
-    name: '毛绒布偶 · Felted Puppet',
-    icon: '🧵',
-    category: '游戏前卫与艺术',
-    color: 'from-orange-300/20 to-rose-300/20',
-    border: 'border-orange-300/30',
-    description: '手工毛毡布偶的定格动画，柔软绒毛质感，可见手工缝线和接缝，温暖的布料色彩，动作生涩营造温馨奇幻的玩具世界感。',
-    feel: '温馨、童话、手工玩具的生命感',
-    music: '木琴和钟琴为主，轻柔神秘，带有轻微的不安暗流',
-    prompt: 'Stop-motion felted wool puppet style, soft fuzzy handmade texture, visible hand-stitched seams, warm fabric colors, artisan puppetry craftsmanship, cozy tactile warmth',
-    clothing: 'soft fleece and felt puppet outfit with visible stitching, button eyes and embroidered details, handmade knitted scarf, earthy warm fabric tones'
-  },
-  {
-    id: 'picture-book',
-    image: '/styles/european-picture-book.jpg',
-    name: '绘本插画 · Picture Book',
-    icon: '📚',
-    category: '游戏前卫与艺术',
-    color: 'from-sky-300/20 to-indigo-300/20',
-    border: 'border-sky-300/30',
-    description: '水粉或水彩手绘的欧式绘本风格，笔触松散而富有活力，色调饱满温暖，叙事性构图，如昆廷·布莱克或爱德华的儿童书插图。',
-    feel: '温暖、故事感、儿童文学的纯真',
-    music: '木管五重奏或钢琴小品，活泼而富有叙事性',
-    prompt: 'European picture book illustration style, loose gouache and watercolor painting, expressive brushwork, warm vibrant palette, Quentin Blake or Edward Ardizzone aesthetic, charming narrative illustration quality',
-    clothing: 'whimsical illustrated clothing with visible painterly brushstrokes, storybook character proportions, warm watercolor wash tones, expressive accessories'
-  },
-  {
-    id: 'abstract',
-    image: '/styles/abstract-experimental.jpg',
-    name: '艺术抽象 · Abstract',
-    icon: '🎆',
-    category: '游戏前卫与艺术',
-    color: 'from-pink-500/20 to-yellow-500/20',
-    border: 'border-pink-500/30',
-    description: '完全摆脱具象形态，以色彩、形态、线条和节奏本身为视觉语言，参考康定斯基的抽象表现或米罗的有机形态。',
-    feel: '自由、颠覆、纯粹情感的视觉诗歌',
-    music: '当代古典或自由爵士，即兴探索',
-    prompt: 'Abstract experimental animation art, non-representational Kandinsky and Miro influences, flowing paint textures and organic shapes, bold color field compositions, gestural brushwork, pure visual poetry',
-    clothing: 'abstract painted body as costume, bold color splashes forming fluid garment shapes, non-literal wearable art installation aesthetic'
-  },
-  {
-    id: 'psx-retro',
-    image: '/styles/psx-retro.jpg',
-    name: 'PS1复古低模 · PSX Retro',
-    icon: '🎮',
-    category: '游戏前卫与艺术',
-    color: 'from-gray-500/20 to-zinc-600/20',
-    border: 'border-gray-500/30',
-    description: '模拟 PlayStation 1 时代的低多边形 3D 美学，贴图像素化且有明显抖动，色彩受限，CRT 扫描线叠加，营造强烈的 90 年代怀旧感。',
-    feel: '怀旧、游戏感、90 年代数字童年',
-    music: 'MIDI 芯片音乐，PSX 游戏 BGM 风格',
-    prompt: 'PlayStation 1 retro low-polygon 3D aesthetic, blocky polygon geometry, low-resolution pixelated textures, CRT scan-line artifacts, PSX era game character design, nostalgic 32-bit gaming atmosphere',
-    clothing: 'retro low-poly game character outfit with visible polygon facets, pixelated texture mapping, PSX-era simple design, limited color palette game sprites'
-  },
-  {
-    id: 'y2k-jelly',
-    image: '/styles/y2k-jelly.jpg',
-    name: 'Y2K果冻色 · Y2K Jelly',
-    icon: '🫧',
-    category: '游戏前卫与艺术',
-    color: 'from-fuchsia-400/20 to-pink-400/20',
-    border: 'border-fuchsia-400/30',
-    description: '千禧年透明糖果色塑料质感，全息彩虹光泽，充气感的圆润造型，Y2K 时代的乐观数字流行美学，粉蓝紫构建甜蜜赛博幻境。',
-    feel: '甜蜜、乐观、千禧年数字流行感',
-    music: '千禧年流行电音，Dance-pop',
-    prompt: 'Y2K jelly color aesthetic, translucent candy-colored plastic materials, holographic shimmer and iridescent surfaces, early 2000s optimistic digital pop culture, bubbly organic shapes',
-    clothing: 'translucent jelly-colored outfit with holographic iridescent accents, Y2K era fashion silhouette, candy-color pink blue yellow palette, glossy plastic accessories'
-  },
-  {
-    id: 'hd-2d',
-    image: '/styles/hd2d-pixel.jpg',
-    name: 'HD-2D像素 · HD-2D',
-    icon: '🗺️',
-    category: '游戏前卫与艺术',
-    color: 'from-teal-600/20 to-emerald-700/20',
-    border: 'border-teal-600/30',
-    description: '2D 像素精灵角色置于高精度 3D 场景中，景深和光照交互营造出古今融合的奇特视觉，如《歧路旅人》般将复古像素美学与现代渲染融合。',
-    feel: '史诗、冒险、古今交融的情怀',
-    music: '西洋古典与电子融合的交响配乐',
-    prompt: 'HD-2D hybrid pixel art style, 2D pixel sprite characters against photorealistic 3D environments, cinematic depth-of-field with tilt-shift, Octopath Traveler aesthetic, retro-meets-modern visual fusion',
-    clothing: '2D pixel sprite character costume with retro JRPG design, flat pixel art proportions, limited color palette with dithering, classic game sprite accessories'
-  },
-  {
     id: 'souls-dark',
     image: '/styles/souls-dark-fantasy.jpg',
     name: '暗黑幻想 · Dark Fantasy',
     icon: '⚔️',
-    category: '游戏前卫与艺术',
+    category: '电影与类型',
     color: 'from-slate-800/20 to-zinc-900/20',
     border: 'border-slate-800/30',
     description: '宫崎英高风格的破败哥特建筑与深渊雾霭，精细腐蚀的铠甲与符文刻印，烛光在黑暗中颤抖，美丽与绝望并存。',
@@ -665,77 +184,17 @@ export const STYLES = [
     clothing: 'elaborate dark fantasy plate armor with tattered cloth undergarments, asymmetrical worn pauldrons, corroded metal surface with rune engravings, ominous cloak'
   },
   {
-    id: 'liquid-metal',
-    image: '/styles/liquid-metal.jpg',
-    name: '液态金属风 · Liquid Metal',
-    icon: '🪞',
-    category: '游戏前卫与艺术',
-    color: 'from-blue-200/20 to-indigo-300/20',
-    border: 'border-blue-200/30',
-    description: '角色与场景具有镜面反射的液态汞质感，能自由流动变形，环境色完整映射在表面，如《终结者 2》中 T-1000 的银色液态金属。',
-    feel: '冷酷、强大、未来科技的极致美感',
-    music: '冷酷的电子工业，金属质感的合成器低鸣',
-    prompt: 'Liquid metal mercury aesthetic, mirror-reflective chrome surface, environmental reflection mapping, T-1000 Terminator-inspired morphing quality, silvery quicksilver flow, seamless metallic form transitions',
-    clothing: 'seamless liquid mercury full-body suit with perfect chrome mirror finish, morphing metallic surface, environmental reflections mapping, no visible seams or features'
+    id: 'retrowave',
+    image: '/styles/retrowave.jpg',
+    name: '霓虹波 · Retrowave',
+    icon: '🌆',
+    category: '电影与类型',
+    color: 'from-fuchsia-600/20 to-purple-800/20',
+    border: 'border-fuchsia-600/30',
+    description: '霓虹粉紫色渐变天空与反光铬合金格栅地面，复古未来主义日落，发光几何图形，80 年代合成波的视觉符号汇聚成梦境般的夜间都市。',
+    feel: '迷幻、复古未来、孤独夜光',
+    music: '合成波（Synthwave）电子乐',
+    prompt: 'Retrowave and vaporwave aesthetic, neon pink and purple gradient sky, reflective chrome grid floor, 80s synthwave visual, palm tree silhouettes, retro-futuristic sunset, glowing geometric shapes',
+    clothing: 'metallic shiny outfit with neon pink and purple color scheme, chrome accessories, retro-futuristic sunglasses, synth-era fashion silhouette'
   }
 ];
-
-// appending the remaining styles
-STYLES.push(
-  {
-    id: 'gritty-industrial',
-    image: '/styles/gritty-realism.jpg',
-    name: '硬核写实 · Industrial Realism',
-    icon: '🏗️',
-    category: '游戏前卫与艺术',
-    color: 'from-stone-600/20 to-zinc-700/20',
-    border: 'border-stone-600/30',
-    description: '原始粗粝的纪录片摄影美学，高反差硬光，冷调钢铁与混凝土纹理，无修饰的直白现实感。',
-    feel: '粗粝、真实、社会底层的生命力',
-    music: '工业噪音或无伴奏人声，沉默有力',
-    prompt: 'Gritty industrial realism photography, raw unfiltered documentary aesthetic, harsh high-contrast lighting, weathered surfaces and worn textures, cold steel and concrete tones, news photography grittiness',
-    clothing: 'worn industrial work clothes with heavy utilitarian details, faded and distressed denim, worn leather boots, functional utility vest with many pockets'
-  },
-  {
-    id: 'painterly-npr',
-    image: '/styles/painterly-npr.jpg',
-    name: '唯美手绘 NPR · Painterly NPR',
-    icon: '🌸',
-    category: '游戏前卫与艺术',
-    color: 'from-rose-200/20 to-teal-200/20',
-    border: 'border-rose-200/30',
-    description: '在 3D 渲染上叠加油画或水彩笔触，光影柔美朦胧，色调如印象派油画般浪漫。',
-    feel: '浪漫、唯美、印象派诗意',
-    music: '法式香颂或德彪西印象派钢琴，轻柔浪漫',
-    prompt: 'Painterly NPR non-photorealistic rendering, visible oil paint or watercolor brushstrokes on 3D models, romantic impressionist visual quality, soft dreamy light effects, lush painterly backgrounds',
-    clothing: 'flowing painterly garments with visible brushstroke texture, soft impressionist color palette, romantic fabric draping, floral and botanical painterly motifs'
-  },
-  {
-    id: 'modern-lowpoly',
-    image: '/styles/modern-lowpoly.jpg',
-    name: '极简几何 · Modern Lowpoly',
-    icon: '🧊',
-    category: '游戏前卫与艺术',
-    color: 'from-sky-200/20 to-indigo-100/20',
-    border: 'border-sky-200/30',
-    description: '以最少的几何面元素构建世界，等距视角，柔和渐变的马卡龙色调，现代极简主义。',
-    feel: '宁静、简洁、现代禅意',
-    music: '极简主义古典，重复性钢琴，空灵宁静',
-    prompt: 'Modern minimalist low-poly geometric art, clean isometric shapes, soft gradient pastel colors, serene elegant composition, contemporary geometric design aesthetic, zen-like minimal visual clarity',
-    clothing: 'clean minimalist geometric patterned outfit, soft pastel color palette, simple architectural silhouette, minimal accessories with geometric shapes'
-  },
-  {
-    id: 'vhs-horror',
-    image: '/styles/vhs-horror.jpg',
-    name: '录像带恐怖 · VHS Horror',
-    icon: '📼',
-    category: '游戏前卫与艺术',
-    color: 'from-gray-700/20 to-stone-800/20',
-    border: 'border-gray-700/30',
-    description: 'VHS 磁带失真效果，静电雪花与扫描线交叠，色彩褪去，手持晃动，liminal 空间诡异感。',
-    feel: '恐惧、不安、现实崩解',
-    music: 'VHS 噪音音效与低沉环境音，合成器恐怖',
-    prompt: 'VHS found footage horror aesthetic, heavy analog tape distortion, static noise and scan-line interference, washed-out low-saturation color, handheld camera shake, eerie liminal space atmosphere, degraded video quality',
-    clothing: 'ordinary everyday clothes appearing distorted by VHS artifacts, washed-out muted colors, grainy texture, liminal and unsettling normalcy'
-  }
-);

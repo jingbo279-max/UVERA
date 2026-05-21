@@ -4283,9 +4283,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             {/* Category filter tabs — replaces 9-per-page pagination so users can
                 browse all styles in a category without paging next/prev repeatedly. */}
             {(() => {
+              // §2026-05-22 fei: STYLES trimmed 52 → 11. Old categories
+              //   '传统工艺美术' / '游戏前卫与艺术' / '现代视觉与实验' have
+              //   no remaining items — labels kept here only as fallback in
+              //   case of legacy DB style refs still using those tags
+              //   (they'd render as 'All'-only browse). New '电影与类型'
+              //   category added for the cinematic / live-action group.
               const CATEGORY_LABELS = {
                 'all': 'All',
                 '动画经典': 'Animation Classics',
+                '电影与类型': 'Cinematic & Genre',
+                // legacy fallbacks (kept for orphan style rows in DB)
                 '传统工艺美术': 'Traditional Crafts',
                 '游戏前卫与艺术': 'Avant-garde & Game Art',
                 '现代视觉与实验': 'Modern & Experimental',
