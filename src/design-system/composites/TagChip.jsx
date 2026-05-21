@@ -19,7 +19,7 @@ export default function TagChip({ tag, onClick }) {
       onClick={() => onClick?.(tag)}
       disabled={!onClick}
       aria-label={`Filter by ${tag}`}
-      className="h-7 px-3 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-vision-secondary hover:text-vision-primary text-xs font-medium flex items-center transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-white/[0.06] disabled:hover:text-vision-secondary"
+      className="h-7 px-3 rounded-md bg-white/6 hover:bg-white/12 text-vision-secondary hover:text-vision-primary text-xs font-medium flex items-center transition-colors cursor-pointer disabled:cursor-default disabled:hover:bg-white/6 disabled:hover:text-vision-secondary"
     >
       {tag}
     </button>

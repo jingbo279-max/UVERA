@@ -415,7 +415,7 @@ export default function Header({
           <div className="flex items-center" style={{ height: '32px' }}>
             <button
               onClick={() => setActiveSection?.('wallet')}
-              className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
+              className="flex items-center cursor-pointer transition-colors hover:bg-white/18"
               style={{
                 height: '28px',
                 // 2026-05-08 Leon — overlap 区域按 upgrade pill 圆角形状蒙版
@@ -516,7 +516,7 @@ export default function Header({
           /* Top tier — only token pill, no upsell to overlap with */
           <button
             onClick={() => setActiveSection?.('wallet')}
-            className="flex items-center cursor-pointer transition-colors hover:bg-white/[0.18]"
+            className="flex items-center cursor-pointer transition-colors hover:bg-white/18"
             style={{
               height: '28px',
               padding: '0 12px',

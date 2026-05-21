@@ -2190,7 +2190,7 @@ export default function SparkMode({
                     <img
                       src={item.artistAvatarUrl}
                       alt={item.artist ?? 'avatar'}
-                      className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/[0.06] group-hover:opacity-80 transition-opacity"
+                      className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/6 group-hover:opacity-80 transition-opacity"
                       referrerPolicy="no-referrer"
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     />
@@ -2224,7 +2224,7 @@ export default function SparkMode({
                       disabled={!canFollow}
                       className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default disabled:opacity-50 ${
                         isFollowing
-                          ? 'bg-white/[0.10] text-vision-secondary'
+                          ? 'bg-white/10 text-vision-secondary'
                           : 'bg-indigo-600 text-white hover:bg-indigo-700'
                       }`}
                     >
@@ -2256,7 +2256,7 @@ export default function SparkMode({
               )}
 
               {/* Comments section — Phase 2 接 backend 后渲染真实评论 */}
-              <div className="border-t border-white/[0.08] pt-4">
+              <div className="border-t border-white/8 pt-4">
                 <p className="text-xs text-vision-secondary mb-4">Comments · 0</p>
                 <div className="py-12 text-center text-vision-tertiary text-sm">
                   No comments yet.<br/>Be the first to comment.
@@ -2265,7 +2265,7 @@ export default function SparkMode({
             </div>
 
             {/* ── Bottom bar (sticky 底) ──────────────────────────────── */}
-            <div className="flex-shrink-0 px-4 py-3 border-t border-white/[0.10]">
+            <div className="flex-shrink-0 px-4 py-3 border-t border-white/10">
               {commentExpanded ? (
                 <div className="flex flex-col gap-2">
                   <textarea

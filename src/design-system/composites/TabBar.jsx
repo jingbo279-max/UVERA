@@ -10,7 +10,7 @@ import { supabase } from '../../api/supabaseClient';
 function Separator({ mx = 20 }) {
   return (
     <div className="relative h-px overflow-hidden my-1" style={{ marginLeft: mx, marginRight: mx }}>
-      <div className="absolute inset-0 bg-white/[0.07] mix-blend-lighten" />
+      <div className="absolute inset-0 bg-white/7 mix-blend-lighten" />
       <div className="absolute inset-0 bg-[rgba(94,94,94,0.15)] mix-blend-color-dodge" />
     </div>
   );
@@ -60,9 +60,9 @@ function GlassOverlay({ visible }) {
         visible ? 'opacity-100' : 'opacity-0 group-hover/btn:opacity-100'
       }`}>
         {/* Light mode — subtle darkening */}
-        <div className="absolute bg-black/[0.04] dark:bg-transparent inset-0 rounded-full" />
+        <div className="absolute bg-black/4 dark:bg-transparent inset-0 rounded-full" />
         {/* Dark mode — visionOS specular highlight */}
-        <div className="absolute bg-transparent dark:bg-white/[0.07] inset-0 rounded-full" />
+        <div className="absolute bg-transparent dark:bg-white/7 inset-0 rounded-full" />
         <div className="absolute bg-transparent dark:bg-[rgba(94,94,94,0.18)] inset-0 dark:mix-blend-color-dodge rounded-full" />
       </div>
 
@@ -263,7 +263,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                   <img
                     src={avatarUrl}
                     alt={displayName}
-                    className="w-10 h-10 rounded-full object-cover bg-white/[0.06] group-hover:opacity-80 transition-opacity"
+                    className="w-10 h-10 rounded-full object-cover bg-white/6 group-hover:opacity-80 transition-opacity"
                     referrerPolicy="no-referrer"
                     onError={(e) => { e.currentTarget.style.display = 'none'; }}
                   />
@@ -394,7 +394,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
               <img
                 src={avatarUrl}
                 alt={displayName}
-                className="w-10 h-10 rounded-full object-cover bg-white/[0.06]"
+                className="w-10 h-10 rounded-full object-cover bg-white/6"
                 referrerPolicy="no-referrer"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />

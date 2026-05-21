@@ -1685,14 +1685,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
              * 外层 glass-clear rounded-2xl 不变,只把内 padding 收
              * 为 p-2 给内嵌 sub-card 让位;Title/ID 与 Actions 各成 inner
              * rounded-xl sub-card,用浅 wash 表达"内嵌一层"的深度感。
-             * Light:  bg-black/[0.04] (黑 wash,在浅玻璃上略沉)
-             * Dark:   bg-white/[0.05] (白 wash,在深玻璃上略亮)
+             * Light:  bg-black/4 (黑 wash,在浅玻璃上略沉)
+             * Dark:   bg-white/5 (白 wash,在深玻璃上略亮)
              * 视觉来源:Leon 5/17 参考图 (Create prompt 区的 nested chips +
              * textarea 双 sub-card 布局)。 */}
             <div className="w-full max-w-[512px] mx-auto glass-clear rounded-2xl shadow-xl p-2">
 
               {/* Header: title + id (2026-05-15 Leon: X close 已移到视频左上 CaretLeft) */}
-              <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-4 py-3 mb-2">
+              <div className="rounded-xl bg-black/4 dark:bg-white/5 px-4 py-3 mb-2">
                 <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
                 <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
               </div>

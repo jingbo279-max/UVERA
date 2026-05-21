@@ -3860,7 +3860,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           maxLength={200}
                           disabled={uploadIsSubmitting}
                           placeholder="Title * (≤200)"
-                          className="w-full px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/[0.06] rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 dark:shadow-[var(--material-recessed-inset-shadow)]"
+                          className="w-full px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 dark:shadow-[var(--material-recessed-inset-shadow)]"
                         />
                         {/* Description — placeholder 含字数上限说明 (≤2000),
                          * flex-1 + min-h-0 让 textarea 高度 fill 剩余 grid 行.
@@ -3872,7 +3872,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           rows={2}
                           disabled={uploadIsSubmitting}
                           placeholder="Description (optional, ≤2000)"
-                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/[0.06] rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none dark:shadow-[var(--material-recessed-inset-shadow)]"
+                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none dark:shadow-[var(--material-recessed-inset-shadow)]"
                         />
                       </div>
                     </div>
@@ -3890,8 +3890,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                   {/* sub-card: Copyright affirmation.
                    * 2026-05-20 round-52 (Leon) — both light/dark "颜色比外围深":
-                   *   light: bg-black/[0.04] + .material-thin (round-18 现状)
-                   *   dark:  bg-black/[0.10] + .material-regular spec
+                   *   light: bg-black/4 + .material-thin (round-18 现状)
+                   *   dark:  bg-black/10 + .material-regular spec
                    *     (加 dark:bg-black overlay 增强"比外围深"视觉,因为
                    *     .material-regular color-burn 在 dark backdrop 单独
                    *     加深不够显眼)
@@ -3920,7 +3920,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         <span>Uploading…</span>
                         <span className="font-medium text-label">{uploadProgress}%</span>
                       </div>
-                      <div className="w-full h-1.5 bg-black/[0.08] dark:bg-white/[0.10] rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-black/8 dark:bg-white/10 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-accent transition-[width] duration-200"
                           style={{ width: `${uploadProgress}%` }}
