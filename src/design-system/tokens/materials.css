@@ -141,23 +141,23 @@
   mix-blend-mode: var(--material-thick-layer2-blend);
 }
 
-/* ── Adaptive card (2026-05-20 round-50 Leon) ───────────────────────────────
-   Light: 颜色比外围深 = 凹陷感 (sub-card 陷入 panel)  → .material-recessed spec
-   Dark:  颜色比外围浅 = 浮贴感 (sub-card 浮在 panel 上) → .material-regular spec
+/* ── Adaptive card (2026-05-20 round-50 Leon,round-51 revise) ──────────────
+   Leon: "我想改的是 Dark mode" + "Light Mode 下块不要有深凹陷感 (no inset shadow)"
+   Light: 维持 .material-thin spec (round-18 现状 — bg-black/[0.04] 已让 sub-card
+          颜色比外围深的视觉,thin 微 wash 加 depth 感,无需 inset shadow)
+   Dark:  改 .material-regular spec (颜色比外围浅 = 浮贴感)
    用 .dark cascade 实现 light/dark variant 切换 (Tailwind `dark:material-*`
    prefix 对 non-utility design-system class 不识别,只能 CSS-side cascade)。
    ───────────────────────────────────────────────────────────────────────── */
 .material-adaptive-card::before {
-  background:     var(--material-recessed-layer1-bg);
-  mix-blend-mode: var(--material-recessed-layer1-blend);
+  background:     var(--material-thin-layer1-bg);
+  mix-blend-mode: var(--material-thin-layer1-blend);
 }
 .material-adaptive-card::after {
-  background:     var(--material-recessed-layer2-bg);
-  mix-blend-mode: var(--material-recessed-layer2-blend);
+  background:     var(--material-thin-layer2-bg);
+  mix-blend-mode: var(--material-thin-layer2-blend);
 }
-.material-adaptive-card {
-  box-shadow: var(--material-recessed-inset-shadow);
-}
+/* light mode 无 box-shadow (round-51 Leon: 不要深凹陷感) */
 .dark .material-adaptive-card::before {
   background:     var(--material-regular-layer1-bg);
   mix-blend-mode: var(--material-regular-layer1-blend);
@@ -165,9 +165,6 @@
 .dark .material-adaptive-card::after {
   background:     var(--material-regular-layer2-bg);
   mix-blend-mode: var(--material-regular-layer2-blend);
-}
-.dark .material-adaptive-card {
-  box-shadow: none;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
