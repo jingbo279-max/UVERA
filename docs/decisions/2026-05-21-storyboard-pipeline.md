@@ -111,7 +111,31 @@ fei 反馈第一版 GPT 出图"信息含量太少 / 看起来还是单人 portra
 把每镜 dialogue 折成 `Character internal beat: "..."` —— 模型看到的有效信息其实就一句 logline
 + 风格名 + 角色名。完全不够画一张能讲故事的电影 key visual。
 
-新模板按 **production design brief**（导演给概念设计师那种）来组织：
+**Round-2 (同日晚)**：fei 给出"荡魂山 / 粉色霜玉孔雀"作为参考 brief，要求 prompt
+用对应的 4-block 中文格式 + 顶部固定指令。模板重排为：
+
+```
+根据下面的描述输出一张信息完整的人设和故事板图片：
+
+【续作连续性】(仅续作)
+主体形象（Subject）：...
+核心灵物（Entity）：...
+背景与光影（Background & Lighting）：...
+AI 视觉提示词（Tags）：东方仙侠幻想 (Eastern Xianxia fantasy)，... [中文（English）双语]
+【剧本 BEATS — 仅作画面推导，绝不渲染】
+【质感锁 — 草帽小蔡 万能尾缀】
+【纯视觉输出 — TEXT-FREE】
+```
+
+灯光提示根据 mood 自动注入（如悬疑 → "冷顶光或单一硬光源、深色阴影占主导、青蓝-暗紫调"），
+Tags 双语化（中文（English）pair 格式 GPT-image-2 在中文 context 下识别更稳）。
+
+**Round-1 模板（被 Round-2 替代）**：曾按 production design brief 拆 8 block
+英文格式（CONTINUITY / VISUAL STYLE / CHARACTER / STORY BRIEF / BEATS / ENVIRONMENT /
+COMPOSITION / QUALITY / TEXT-FREE）—— fei 看完一轮认为不够"分镜设计稿"那种密度，
+换成 4-block 中文格式后效果更聚焦。
+
+旧版 → 新版对比：
 
 | Block | 旧版 | 新版 |
 |---|---|---|
