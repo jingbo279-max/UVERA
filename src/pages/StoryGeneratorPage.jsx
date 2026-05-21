@@ -3889,10 +3889,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 >
 
                   {/* sub-card: Copyright affirmation.
-                   * 2026-05-18 round-18 — 应用 .material-thin (visionOS Views/Thin)
-                   * 同款模式 (见上块同段注释): light bg-black/[0.04] 撑场,
-                   * dark dark:bg-transparent + material-thin 接管. */}
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-thin p-4">
+                   * 2026-05-20 round-50 (Leon) — light/dark 分两种 material
+                   * 通过 .material-adaptive-card 自带 .dark cascade (CSS-side,
+                   * Tailwind `dark:material-*` 对 design-system class 不识别):
+                   *   light: 颜色比外围深 = 凹陷感 (.material-recessed spec)
+                   *   dark:  颜色比外围浅 = 浮贴感 (.material-regular spec)
+                   * 替代 round-18 light/dark 同 .material-thin (light 没陷入,
+                   * dark 没浮感)。 */}
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-adaptive-card p-4">
                     {/* 2026-05-19 round-46 — Checkbox primitive API 改:outer 是
                      * `<label>`,label text 作 children 传入。Click 任何 children
                      * 区域通过 HTML label-control association toggle (a11y 恢复)。 */}

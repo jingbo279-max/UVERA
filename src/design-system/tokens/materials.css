@@ -68,14 +68,16 @@
 .material-recessed,
 .material-thin,
 .material-regular,
-.material-thick {
+.material-thick,
+.material-adaptive-card {
   position: relative;
 }
 /* Auto-lift direct children above blend overlays */
 .material-recessed > *,
 .material-thin > *,
 .material-regular > *,
-.material-thick > * {
+.material-thick > *,
+.material-adaptive-card > * {
   position: relative;
   z-index: 1;
 }
@@ -86,7 +88,9 @@
 .material-regular::before,
 .material-regular::after,
 .material-thick::before,
-.material-thick::after {
+.material-thick::after,
+.material-adaptive-card::before,
+.material-adaptive-card::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -135,6 +139,35 @@
 .material-thick::after {
   background:     var(--material-thick-layer2-bg);
   mix-blend-mode: var(--material-thick-layer2-blend);
+}
+
+/* ── Adaptive card (2026-05-20 round-50 Leon) ───────────────────────────────
+   Light: 颜色比外围深 = 凹陷感 (sub-card 陷入 panel)  → .material-recessed spec
+   Dark:  颜色比外围浅 = 浮贴感 (sub-card 浮在 panel 上) → .material-regular spec
+   用 .dark cascade 实现 light/dark variant 切换 (Tailwind `dark:material-*`
+   prefix 对 non-utility design-system class 不识别,只能 CSS-side cascade)。
+   ───────────────────────────────────────────────────────────────────────── */
+.material-adaptive-card::before {
+  background:     var(--material-recessed-layer1-bg);
+  mix-blend-mode: var(--material-recessed-layer1-blend);
+}
+.material-adaptive-card::after {
+  background:     var(--material-recessed-layer2-bg);
+  mix-blend-mode: var(--material-recessed-layer2-blend);
+}
+.material-adaptive-card {
+  box-shadow: var(--material-recessed-inset-shadow);
+}
+.dark .material-adaptive-card::before {
+  background:     var(--material-regular-layer1-bg);
+  mix-blend-mode: var(--material-regular-layer1-blend);
+}
+.dark .material-adaptive-card::after {
+  background:     var(--material-regular-layer2-bg);
+  mix-blend-mode: var(--material-regular-layer2-blend);
+}
+.dark .material-adaptive-card {
+  box-shadow: none;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
