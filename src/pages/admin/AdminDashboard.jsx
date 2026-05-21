@@ -6257,8 +6257,8 @@ const RuntimeSettingsCard = () => {
     openai_image_quality: {
       title: 'OpenAI image quality',
       suffix: '',
-      help: 'standard ($0.04/image, 1024px) or hd ($0.17/image, 1792px). HD recommended — per 草帽小蔡, wide-format triggers GPT cinematic bias and reduces fragmented detail.',
-      placeholder: 'hd',
+      help: 'gpt-image-2 enum: low ($0.011) | medium ($0.042) | high ($0.167) | auto (model picks). Use "high" for cinematic — matches the old "hd" intent and aligns with 草帽小蔡 wide-format bias. (Legacy gpt-image-1 used "standard"/"hd" — those will error against gpt-image-2.)',
+      placeholder: 'high',
       group: 'OpenAI storyboard',
     },
     openai_image_size: {
