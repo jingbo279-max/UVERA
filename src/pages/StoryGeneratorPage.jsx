@@ -3889,14 +3889,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 >
 
                   {/* sub-card: Copyright affirmation.
-                   * 2026-05-20 round-50 (Leon) — light/dark 分两种 material
-                   * 通过 .material-adaptive-card 自带 .dark cascade (CSS-side,
-                   * Tailwind `dark:material-*` 对 design-system class 不识别):
-                   *   light: 颜色比外围深 = 凹陷感 (.material-recessed spec)
-                   *   dark:  颜色比外围浅 = 浮贴感 (.material-regular spec)
-                   * 替代 round-18 light/dark 同 .material-thin (light 没陷入,
-                   * dark 没浮感)。 */}
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-transparent material-adaptive-card p-4">
+                   * 2026-05-20 round-52 (Leon) — both light/dark "颜色比外围深":
+                   *   light: bg-black/[0.04] + .material-thin (round-18 现状)
+                   *   dark:  bg-black/[0.10] + .material-regular spec
+                   *     (加 dark:bg-black overlay 增强"比外围深"视觉,因为
+                   *     .material-regular color-burn 在 dark backdrop 单独
+                   *     加深不够显眼)
+                   * 无 inset shadow (Leon round-51 明确 light 不要凹陷感)。 */}
+                  <div className="rounded-xl bg-black/[0.04] dark:bg-black/[0.10] material-adaptive-card p-4">
                     {/* 2026-05-19 round-46 — Checkbox primitive API 改:outer 是
                      * `<label>`,label text 作 children 传入。Click 任何 children
                      * 区域通过 HTML label-control association toggle (a11y 恢复)。 */}
