@@ -3896,7 +3896,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    *     .material-regular color-burn 在 dark backdrop 单独
                    *     加深不够显眼)
                    * 无 inset shadow (Leon round-51 明确 light 不要凹陷感)。 */}
-                  <div className="rounded-xl bg-black/[0.04] dark:bg-black/[0.10] material-adaptive-card p-4">
+                  <div className="rounded-xl bg-black/4 dark:bg-black/10 material-adaptive-card p-4">
                     {/* 2026-05-19 round-46 — Checkbox primitive API 改:outer 是
                      * `<label>`,label text 作 children 传入。Click 任何 children
                      * 区域通过 HTML label-control association toggle (a11y 恢复)。 */}
