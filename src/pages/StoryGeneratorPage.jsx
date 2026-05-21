@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, getStoryboardFlagSafe } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { GlassPane } from '../design-system/composites/GlassPane';
@@ -1192,8 +1192,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         styleName,
         mood: generatedScript.mood,
         summary: generatedScript.summary,
+        // §2026-05-21: storyboard pipeline needs all shots (with dialogue
+        // + narration) as emotional context. Legacy Gemini flow ignores
+        // these fields, so this is additive — safe to always pass.
+        shots: generatedScript.shots || [],
         characterId: selectedCharacterId,
-        sourceImageUrl: cleanPhotoUrl  // null if character has no photo
+        characterName: activeChar?.name || null,
+        characterDescription: activeChar?.identity_features || null,
+        sourceImageUrl: cleanPhotoUrl,  // null if character has no photo
+        // Sequel mode: pass the previous video's last frame as the
+        // character/style anchor for continuity.
+        referenceImageUrl: (isSequel && referenceVideoUrl) ? referenceVideoUrl : null,
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0];
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
@@ -1247,24 +1256,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // 3. Video Render
       setRenderProgress(3);
       setRenderStartedAt(Date.now());
-      const basePrompt = generatedScript.videoPrompt || generatedScript.summary;
-      
-      const scriptDetails = generatedScript.shots
-        ? generatedScript.shots
-            .map(s => {
-              const parts = [];
-              if (s.action) parts.push(`Action: ${s.action}`);
-              if (s.dialogue) parts.push(`Dialogue: "${s.dialogue}"`);
-              if (s.narration) parts.push(`Narration: "${s.narration}"`);
-              return parts.join(". ");
-            })
-            .filter(Boolean)
-            .join(". ")
-        : "";
 
-      const finalPrompt = basePrompt 
-        + (scriptDetails ? `. Shot details: ${scriptDetails}` : "")
-        + ", with high-quality cinematic background music and appropriate ambient sound effects.";
+      // §2026-05-21: prompt construction depends on which image-gen
+      // pipeline produced finalConceptUrl. The storyboard pipeline puts
+      // ALL story context (dialogue/narration/style/character) into the
+      // GPT-image-2 prompt, so the resulting image IS the storytelling.
+      // Seedance then needs only minimal motion guidance — long prompts
+      // here would just fight the visual signal that's already baked in.
+      //
+      // Legacy flow uses a generic concept-character sheet, so Seedance
+      // still needs the full script context as text. Branch accordingly.
+      const useStoryboard = await getStoryboardFlagSafe();
+      let finalPrompt;
+      if (useStoryboard) {
+        // 极简 — let the image tell the story
+        finalPrompt = 'Animate this scene with subtle, natural organic motion. Preserve composition and style. Add ambient sound and gentle environmental motion.';
+      } else {
+        // Legacy verbose prompt
+        const basePrompt = generatedScript.videoPrompt || generatedScript.summary;
+        const scriptDetails = generatedScript.shots
+          ? generatedScript.shots
+              .map(s => {
+                const parts = [];
+                if (s.action) parts.push(`Action: ${s.action}`);
+                if (s.dialogue) parts.push(`Dialogue: "${s.dialogue}"`);
+                if (s.narration) parts.push(`Narration: "${s.narration}"`);
+                return parts.join(". ");
+              })
+              .filter(Boolean)
+              .join(". ")
+          : "";
+        finalPrompt = basePrompt
+          + (scriptDetails ? `. Shot details: ${scriptDetails}` : "")
+          + ", with high-quality cinematic background music and appropriate ambient sound effects.";
+      }
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,

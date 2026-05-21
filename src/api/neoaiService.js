@@ -349,7 +349,51 @@ export const generateConceptDesign = async (payload) => {
     "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
   ].join(" ");
 
-  console.log('🚀 [generateConceptDesign] Calling Gemini via ga.neodomain.cn. Has reference:', !!payload.sourceImageUrl);
+  // §2026-05-21: feature-flag dispatch — if admin enabled
+  // system_settings.use_storyboard_pipeline=true, route to the new
+  // OpenAI GPT-image-2 flow. Otherwise fall back to legacy Gemini path
+  // below.
+  //
+  // The flag is fetched once per call via a lightweight public probe
+  // (no auth needed for this read). Worker also reads the same flag on
+  // its end — frontend just needs to know which endpoint to hit. We
+  // cache the result in module-scope for the duration of the page
+  // session so we don't hammer the endpoint on every gen.
+  const useStoryboard = await getStoryboardFlag();
+  if (useStoryboard) {
+    console.log('🚀 [generateConceptDesign] storyboard pipeline enabled → /api/generate-storyboard (OpenAI GPT-image-2)');
+    const res = await fetch('/api/generate-storyboard', {
+      method: 'POST',
+      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        script: {
+          summary: payload.summary,
+          mood: payload.mood,
+          shots: payload.shots || [],  // pass-through if caller provided
+        },
+        style: {
+          id: payload.styleId,
+          name: payload.styleName,
+          prompt: styleObj?.prompt || styleDesc,
+          clothing: costumeDesc,
+        },
+        character: {
+          name: payload.characterName || null,
+          description: payload.characterDescription || null,
+          photoUrl: payload.sourceImageUrl || null,
+        },
+        // Sequel: use prior video's last frame as reference. Falls back
+        // to characterPhoto if no explicit referenceImageUrl provided.
+        referenceImageUrl: payload.referenceImageUrl || payload.sourceImageUrl || null,
+      }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.errMessage || 'Storyboard image generation failed');
+    console.log(`✅ [generateConceptDesign:storyboard] Image ready (model=${data.model}, quality=${data.quality}, size=${data.size}) → ${data.imageUrl}`);
+    return { image_urls: [data.imageUrl] };
+  }
+
+  console.log('🚀 [generateConceptDesign] Calling Gemini via ga.neodomain.cn (legacy flow). Has reference:', !!payload.sourceImageUrl);
 
   // Single synchronous Worker call — image is stored in R2 and URL returned directly
   const res = await fetch('/api/generate-concept-image', {
@@ -368,6 +412,37 @@ export const generateConceptDesign = async (payload) => {
   console.log(`✅ [generateConceptDesign] Image ready. usedReferenceImage=${data.usedReferenceImage} → ${data.imageUrl}`);
   return { image_urls: [data.imageUrl] };
 };
+
+/**
+ * Module-cached fetch of the storyboard pipeline feature flag from
+ * /api/public-flags (no auth required — worker whitelists which
+ * system_settings keys are publicly readable).
+ *
+ * Read once per page session — flag changes via admin UI take effect on
+ * the next page load. Falls back to false on any error so we don't
+ * accidentally route to the new pipeline when configuration is broken.
+ */
+let _storyboardFlagPromise = null;
+const getStoryboardFlag = async () => {
+  if (_storyboardFlagPromise) return _storyboardFlagPromise;
+  _storyboardFlagPromise = (async () => {
+    try {
+      const r = await fetch('/api/public-flags');
+      if (!r.ok) return false;
+      const d = await r.json();
+      return d?.flags?.use_storyboard_pipeline === true;
+    } catch (e) {
+      console.warn('[getStoryboardFlag] /api/public-flags failed:', e.message, '— defaulting to legacy flow');
+      return false;
+    }
+  })();
+  return _storyboardFlagPromise;
+};
+
+// Exported so other modules (e.g. StoryGeneratorPage) can branch on the
+// same cached value without re-querying. Identical signature; the "Safe"
+// suffix is a hint that this never throws (always resolves to boolean).
+export const getStoryboardFlagSafe = getStoryboardFlag;
 
 
 

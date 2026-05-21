@@ -6239,6 +6239,42 @@ const RuntimeSettingsCard = () => {
       placeholder: 'Paste new SK to rotate',
       group: 'BytePlus secrets',
     },
+    // ─── OpenAI GPT-image-2 storyboard pipeline (§2026-05-21) ────────
+    openai_api_key: {
+      title: 'OpenAI API key (GPT-image-2 storyboard)',
+      suffix: '',
+      help: 'Bearer token for OpenAI Images API. Get from https://platform.openai.com/api-keys with permissions: Models:Read + Image generation. Required for the new storyboard pipeline (image-to-video short flow).',
+      placeholder: 'Paste OpenAI sk-... key to rotate',
+      group: 'OpenAI storyboard',
+    },
+    openai_image_model: {
+      title: 'OpenAI image model',
+      suffix: '',
+      help: 'Model name passed to OpenAI Images API. Default: gpt-image-2. Fallback: gpt-image-1, dall-e-3. Switch here for instant rollback if the chosen model returns "model not found".',
+      placeholder: 'gpt-image-2',
+      group: 'OpenAI storyboard',
+    },
+    openai_image_quality: {
+      title: 'OpenAI image quality',
+      suffix: '',
+      help: 'standard ($0.04/image, 1024px) or hd ($0.17/image, 1792px). HD recommended — per 草帽小蔡, wide-format triggers GPT cinematic bias and reduces fragmented detail.',
+      placeholder: 'hd',
+      group: 'OpenAI storyboard',
+    },
+    openai_image_size: {
+      title: 'OpenAI image size',
+      suffix: 'pixels',
+      help: 'Output dimensions. 1792x1024 (wide cinematic) is default — triggers cinematic bias per 草帽小蔡. Other options: 1024x1024, 1024x1792 (vertical for shorts).',
+      placeholder: '1792x1024',
+      group: 'OpenAI storyboard',
+    },
+    use_storyboard_pipeline: {
+      title: 'Use storyboard pipeline (feature flag)',
+      suffix: '',
+      help: 'false → legacy Gemini concept-image flow (character model sheet). true → new GPT-image-2 storyboard flow (key scene from full story context + minimal Seedance prompt). Flip to true ONLY after OpenAI key is configured and tested. Defaults to false to keep PROD safe during rollout.',
+      placeholder: 'false',
+      group: 'OpenAI storyboard',
+    },
   };
 
   return (
@@ -6273,7 +6309,7 @@ const RuntimeSettingsCard = () => {
             if (!grouped[g]) grouped[g] = [];
             grouped[g].push(s);
           }
-          const GROUP_ORDER = ['Lite pricing', 'Video output', 'BytePlus secrets', 'Other'];
+          const GROUP_ORDER = ['Lite pricing', 'Video output', 'BytePlus secrets', 'OpenAI storyboard', 'Other'];
           const sortedGroups = Object.keys(grouped).sort((a, b) => {
             const ai = GROUP_ORDER.indexOf(a);
             const bi = GROUP_ORDER.indexOf(b);
