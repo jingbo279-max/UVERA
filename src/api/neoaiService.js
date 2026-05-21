@@ -390,7 +390,19 @@ export const generateConceptDesign = async (payload) => {
     const data = await res.json();
     if (!data.success) throw new Error(data.errMessage || 'Storyboard image generation failed');
     console.log(`✅ [generateConceptDesign:storyboard] Image ready (model=${data.model}, quality=${data.quality}, size=${data.size}) → ${data.imageUrl}`);
-    return { image_urls: [data.imageUrl] };
+    // §2026-05-22 surface safety-fallback so UI can render a gentle notice
+    //   when OpenAI rejected the reference photo (real-person likeness) and
+    //   we silently fell back to text-only gen. Without this the user
+    //   would not know their continuity reference was dropped.
+    if (data.safetyFallbackTriggered) {
+      console.warn(`[generateConceptDesign:storyboard] safety fallback fired — reason=${data.safetyFallbackReason}. Reference photo was NOT used.`);
+    }
+    return {
+      image_urls: [data.imageUrl],
+      usedReferenceImage: data.usedReferenceImage,
+      safetyFallbackTriggered: !!data.safetyFallbackTriggered,
+      safetyFallbackReason: data.safetyFallbackReason || null,
+    };
   }
 
   console.log('🚀 [generateConceptDesign] Calling Gemini via ga.neodomain.cn (legacy flow). Has reference:', !!payload.sourceImageUrl);

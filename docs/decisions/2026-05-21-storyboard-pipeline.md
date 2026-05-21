@@ -102,6 +102,76 @@ HD vs standard 差 $0.13/视频。按 Lite 100 tokens = $3.99，用户 1 视频�
 | 月费超预算 | Admin 改 `openai_image_quality=standard` 或切回 flag false |
 | 续作（image edit）endpoint 行为不同 | 第一次 sequel 测试时 loud-fail 会暴露问题 |
 
+## 2026-05-22 迭代 — 信息密度 + safety fallback
+
+### 1. Prompt 重写（信息密度太低 → 分镜设计稿级别）
+
+fei 反馈第一版 GPT 出图"信息含量太少 / 看起来还是单人 portrait"。问题是
+之前的 `buildStoryboardPrompt` 用抽象 block header（`[STORY BEATS — for emotional weight]`），
+把每镜 dialogue 折成 `Character internal beat: "..."` —— 模型看到的有效信息其实就一句 logline
++ 风格名 + 角色名。完全不够画一张能讲故事的电影 key visual。
+
+新模板按 **production design brief**（导演给概念设计师那种）来组织：
+
+| Block | 旧版 | 新版 |
+|---|---|---|
+| `[CONTINUITY]` | 短句"保持一致" | 显式列出 anchor 维度（face/build/hair/costume + 色调 + 光线温度），明确"不要复制构图，要新场景" |
+| `[VISUAL STYLE]` | 单行 styleObj.prompt | + style name 显式 + "no mixing of visual languages" 守门 |
+| `[CHARACTER]` | 名字 + costume | + identity_features 描述 + 跨镜一致性显式声明 |
+| `[STORY BRIEF]` | （新增） | logline + mood + beat count，作为"剧本梗概" |
+| `[BEAT-BY-BEAT SCRIPT]` | `· Beat N: Action — Character internal beat — ...` 一行折叠 | 多行展开，每镜 5 字段（Action / Spoken / Narration / Camera / Duration）verbatim，明确"NEVER drawn as subtitle / speech bubble / caption" |
+| `[ENVIRONMENT & STAGING]` | （新增） | 显式指导模型从 beats 推断 location / time-of-day / lighting / set dressing，要求构建有 depth 的真实空间 |
+| `[COMPOSITION]` | （新增） | "production-still / key visual" craft 要求：foreground/midground/background 分层、rule-of-thirds、环境讲故事、单一情绪焦点 |
+| `[QUALITY / RENDERING]` | 草帽小蔡 万能尾缀 | 同上 + "read like a frame pulled from a finished film" |
+| `[TEXT-FREE OUTPUT]` | 短句"no text" | 扩展到 8 类（dialogue bubbles / subtitles / captions / title cards / signage with readable copy / watermarks / signatures / UI / panel borders / annotations） |
+
+**Output 形态决策**：不做多 panel storyboard sheet（如 4-up / 6-up 网格）。
+原因：Seedance image-to-video 输入是单张 coherent frame，多 panel 会被理解
+为"多个区域同时运动"。新 prompt 通过**单帧内的环境叙事**（depth + 暗示其他
+beat 的 set 细节）实现"分镜设计稿"的密度，而不是字面意义的多格。
+
+### 2. OpenAI safety filter auto-fallback
+
+用户报错："Your reference media triggered our safety filter. Please try
+again with material that does not contain real-person likenesses."
+
+触发场景：续作 / 角色照片走 `/v1/images/edits`，OpenAI 对真人 likeness
+有严格 moderation —— 用户上传自己的照片 / 用真人照做续作 anchor 时直接拒绝。
+
+**修复**：worker 端做透明 fallback，不让用户被卡住。
+
+```
+referenceImageUrl 存在
+        ↓
+POST /v1/images/edits (with reference)
+        ↓
+       4xx?
+        ↓
+errBody 包含 "safety filter" | "real-person" | "moderation_blocked" | "likeness" | "content_policy_violation"
+        ↓ yes
+丢掉 reference，prompt 重建（hasReference=false）+ 追加 [CHARACTER ANCHOR NOTE]
+        ↓
+POST /v1/images/generations (text-only, no reference)
+        ↓
+return { success: true, usedReferenceImage: false,
+         safetyFallbackTriggered: true,
+         safetyFallbackReason: 'openai_safety_filter' }
+```
+
+前端 `StoryGeneratorPage` 检测到 `safetyFallbackTriggered` → alert
+"Heads up: OpenAI rejected the reference photo... character may not
+perfectly match your reference."—— 非阻塞，用户继续做视频。
+
+**关键 invariant**：用户**永远拿得到一张图 + 一条视频**。reference 失败
+只降级到 text-only，不让整个 gen 失败。
+
+### 3. usedReferenceImage 字段语义修正
+
+旧 worker 返回 `usedReferenceImage: !!referenceImageUrl` —— 这撒谎：safety
+fallback 触发时虽然有 referenceImageUrl，但实际没用。改为反映 OpenAI 真
+正接受的请求路径：`true` only if `/v1/images/edits` succeeded with the
+reference attached.
+
 ## 还没做（明确告知）
 
 1. **Storyboard preview UI** — 当前 Step 2 渲染 `finalConceptUrl` 不变（只是 URL 现在指向 GPT-image-2 输出）。如果想专门"storyboard 预览"UI（更大幅、更突出风格信息），是后续迭代

@@ -1206,8 +1206,26 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0];
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
-      
+
       setFinalConceptUrl(generatedConceptUrl);
+
+      // §2026-05-22 — surface OpenAI safety-fallback as a non-blocking
+      //   notice. Happens when the reference photo (sequel anchor or
+      //   character upload) contained a real-person likeness OpenAI's
+      //   moderation rejected. We auto-fell-back to text-only gen so the
+      //   user still gets a video, but continuity is reduced — tell them
+      //   so they're not surprised when the character looks different.
+      if (conceptRes?.safetyFallbackTriggered) {
+        const reasonMap = {
+          openai_safety_filter: 'OpenAI rejected the reference photo (real-person likeness in the source image). We generated the storyboard from the script alone — character may not perfectly match your reference.',
+          reference_fetch_failed_403: 'Reference photo URL was inaccessible (403). We generated from the script alone.',
+          reference_fetch_failed_404: 'Reference photo URL was not found (404). We generated from the script alone.',
+        };
+        const msg = reasonMap[conceptRes.safetyFallbackReason] ||
+          `Reference photo could not be used (${conceptRes.safetyFallbackReason}). Storyboard was generated from the script alone.`;
+        // Non-blocking — toast-style alert. User can still proceed to video.
+        try { alert('Heads up: ' + msg); } catch (_) {}
+      }
 
       // 1.5 Save Generated Concept to Database (so it appears in Library Avatars)
       if (generatedConceptUrl && generatedConceptUrl.startsWith('http')) {
