@@ -45,8 +45,8 @@ INSERT INTO public.system_settings (key, value, description, is_secret) VALUES
   ),
   (
     'use_storyboard_pipeline',
-    'false',
-    'Feature flag: false → legacy Gemini concept-image flow; true → new GPT-image-2 storyboard flow. Default false during rollout — flip to true via admin UI after OpenAI key is configured and tested.',
+    'true',
+    'Feature flag: true → GPT-image-2 storyboard pipeline (DEFAULT since 2026-05-22 per fei — promoted from "opt-in trial" to canonical flow after admin connectivity test passed). false → legacy Gemini concept-image flow as rollback path. Frontend session-cached — page reload picks up new value.',
     false
   )
 ON CONFLICT (key) DO NOTHING;

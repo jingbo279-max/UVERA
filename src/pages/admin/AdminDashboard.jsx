@@ -6239,6 +6239,13 @@ const RuntimeSettingsCard = () => {
       placeholder: 'Paste new SK to rotate',
       group: 'BytePlus secrets',
     },
+    byteplus_asset_project: {
+      title: 'BytePlus Asset Library project name',
+      suffix: '',
+      help: 'BytePlus IAM project name the AK/SK has scope on (the trn:iam::project/<name> resource). Default HKBAIZE-005. If real-person fallback fails with "AccessDenied on resource trn:iam::project/X", change this to match the X in the error.',
+      placeholder: 'HKBAIZE-005',
+      group: 'BytePlus secrets',
+    },
     // ─── OpenAI GPT-image-2 storyboard pipeline (§2026-05-21) ────────
     openai_api_key: {
       title: 'OpenAI API key (GPT-image-2 storyboard)',
@@ -6271,8 +6278,8 @@ const RuntimeSettingsCard = () => {
     use_storyboard_pipeline: {
       title: 'Use storyboard pipeline (feature flag)',
       suffix: '',
-      help: 'false → legacy Gemini concept-image flow (character model sheet). true → new GPT-image-2 storyboard flow (key scene from full story context + minimal Seedance prompt). Flip to true ONLY after OpenAI key is configured and tested. Defaults to false to keep PROD safe during rollout.',
-      placeholder: 'false',
+      help: 'true (default since 2026-05-22) → GPT-image-2 storyboard pipeline = canonical flow. false → legacy Gemini concept-image rollback path. Flip to false if OpenAI quota / key has issues and you need instant rollback to the old Gemini flow.',
+      placeholder: 'true',
       group: 'OpenAI storyboard',
     },
   };
