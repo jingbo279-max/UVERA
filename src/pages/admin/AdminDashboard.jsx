@@ -6413,6 +6413,178 @@ const RuntimeSettingsCard = () => {
   );
 };
 
+/**
+ * OpenAI GPT-image-2 connectivity test card.
+ *
+ * Triggers /api/admin/openai/test which calls OpenAI Images API with the
+ * admin's currently-configured model + size + quality, stores result to
+ * R2, and returns either:
+ *   - success: image URL + revised prompt + cost + latency
+ *   - failure: status + error + ACTIONABLE hint (model not found / 401 /
+ *     rate limit / size unsupported)
+ *
+ * Designed as the "click this before flipping use_storyboard_pipeline"
+ * confidence check. Made an early surfacing of issues like:
+ *   - sk-proj-... key typo (truncation during paste)
+ *   - "gpt-image-2" doesn't exist → tells admin to switch to gpt-image-1
+ *   - quality+size combo unsupported by model
+ *
+ * Cost note: each test consumes real OpenAI quota at the configured
+ * size+quality (~$0.04 standard 1024px / ~$0.17 HD 1792px). Button
+ * label includes a cost estimate so admin doesn't accidentally spam.
+ */
+const OpenAITestCard = () => {
+  const [isTesting, setIsTesting] = React.useState(false);
+  const [result, setResult] = React.useState(null);  // { success, message, imageUrl?, hint?, ... }
+  const [customPrompt, setCustomPrompt] = React.useState('');
+  const [showPromptInput, setShowPromptInput] = React.useState(false);
+
+  const handleTest = async () => {
+    setIsTesting(true);
+    setResult({ status: 'pending', message: 'Calling OpenAI Images API…' });
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch('/api/admin/openai/test', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(customPrompt.trim() ? { prompt: customPrompt.trim() } : {}),
+      });
+      const d = await r.json();
+      setResult(d);
+    } catch (e) {
+      setResult({ success: false, message: 'Network error: ' + e.message });
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      <div className="p-6 border-b border-zinc-800">
+        <h3 className="text-lg font-medium text-white flex items-center gap-2">
+          🎨 OpenAI GPT-image-2 connectivity
+        </h3>
+        <p className="text-sm text-zinc-400 mt-1">
+          Verifies the configured <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">openai_api_key</code> + model + size combo works before you flip <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">use_storyboard_pipeline</code> in production. Real OpenAI call — consumes ~$0.04 (standard) to ~$0.17 (HD) per click.
+        </p>
+      </div>
+
+      <div className="p-6 space-y-4">
+        {/* Optional custom prompt — collapsed by default to keep UI calm */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowPromptInput(s => !s)}
+            className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
+          >
+            {showPromptInput ? '▼' : '▶'} Custom test prompt (optional)
+          </button>
+          {showPromptInput && (
+            <textarea
+              value={customPrompt}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              placeholder="Leave blank to use the default minimalist prompt (red apple on wooden table). Override here to test a specific scene description."
+              rows={3}
+              className="mt-2 w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 font-mono"
+            />
+          )}
+        </div>
+
+        <div className="flex gap-3 items-center flex-wrap">
+          <button
+            type="button"
+            onClick={handleTest}
+            disabled={isTesting}
+            className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+          >
+            {isTesting ? 'Generating…' : '🚀 Test OpenAI image gen'}
+          </button>
+          <span className="text-xs text-zinc-500">
+            Uses your live configured model + size + quality.
+          </span>
+        </div>
+
+        {/* Result panel */}
+        {result?.status === 'pending' && (
+          <div className="p-3 rounded-lg text-xs font-mono whitespace-pre-wrap border bg-zinc-950 border-zinc-700 text-zinc-400">
+            ⏳ {result.message}
+          </div>
+        )}
+
+        {result && result.status !== 'pending' && result.success && (
+          <div className="p-3 rounded-lg text-xs border bg-emerald-500/10 border-emerald-500/20 text-emerald-300 space-y-2">
+            <div className="font-mono">✅ {result.message}</div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-emerald-200/80">
+              <div>Model: <span className="text-emerald-100">{result.model}</span></div>
+              <div>Size: <span className="text-emerald-100">{result.size}</span></div>
+              <div>Quality: <span className="text-emerald-100">{result.quality}</span></div>
+              <div>Latency: <span className="text-emerald-100">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>
+              <div>File size: <span className="text-emerald-100">{result.fileSizeKb} KB</span></div>
+              <div>Cost: <span className="text-emerald-100">~${result.costUsd?.toFixed(2)}</span></div>
+            </div>
+            {result.imageUrl && (
+              <div className="mt-3">
+                <div className="text-[10px] uppercase tracking-wider text-emerald-400 mb-2">Preview</div>
+                <a
+                  href={result.imageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-lg overflow-hidden border border-emerald-500/30 hover:border-emerald-500/60 transition-colors"
+                >
+                  <img
+                    src={result.imageUrl}
+                    alt="OpenAI test output"
+                    className="w-full max-h-[400px] object-contain bg-zinc-950"
+                  />
+                </a>
+                <div className="mt-1.5 text-[10px] text-emerald-400/60 font-mono break-all">
+                  {result.imageUrl}
+                </div>
+              </div>
+            )}
+            {result.revisedPrompt && (
+              <details className="mt-2">
+                <summary className="text-[10px] text-emerald-400 cursor-pointer hover:text-emerald-300">▶ Revised prompt (OpenAI rewrites prompts internally)</summary>
+                <div className="mt-1 text-[10px] font-mono text-emerald-200/70 bg-emerald-950/30 p-2 rounded">
+                  {result.revisedPrompt}
+                </div>
+              </details>
+            )}
+            <div className="mt-2 text-[10px] text-emerald-400/80">
+              💡 Safe to flip <code className="bg-emerald-950/40 px-1 rounded">use_storyboard_pipeline = true</code> in Runtime configuration now.
+            </div>
+          </div>
+        )}
+
+        {result && result.status !== 'pending' && !result.success && (
+          <div className="p-3 rounded-lg text-xs border bg-red-500/10 border-red-500/20 text-red-300 space-y-2">
+            <div className="font-mono">
+              ❌ {result.message}
+              {result.status > 0 && <span className="text-red-400/60"> (HTTP {result.status})</span>}
+              {result.errorCode && <span className="text-red-400/60"> [{result.errorCode}]</span>}
+            </div>
+            {result.hint && (
+              <div className="mt-2 p-2 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
+                💡 <strong>Hint:</strong> {result.hint}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-red-300/60 mt-2">
+              {result.model && <div>Model: <span className="text-red-200">{result.model}</span></div>}
+              {result.size && <div>Size: <span className="text-red-200">{result.size}</span></div>}
+              {result.quality && <div>Quality: <span className="text-red-200">{result.quality}</span></div>}
+              {result.elapsedMs && <div>Latency: <span className="text-red-200">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const SystemSettingsView = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
@@ -6456,6 +6628,12 @@ const SystemSettingsView = () => {
     <div className="max-w-[672px] space-y-6">
       {/* Runtime configuration — DB-backed tunable values (Lite cooldown, etc.) */}
       <RuntimeSettingsCard />
+
+      {/* OpenAI GPT-image-2 connectivity test — confidence check before
+          flipping use_storyboard_pipeline=true. Uses the admin-configured
+          model + quality + size so the test reflects real-world cost +
+          behavior. Stores the result image to R2 for inline preview. */}
+      <OpenAITestCard />
 
       {/* ARK API Key — no input, no display, just a connectivity test. */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
