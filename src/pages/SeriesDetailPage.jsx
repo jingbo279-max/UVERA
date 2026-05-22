@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { CaretLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 import ReportContentModal from '../components/ReportContentModal';
+import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 
 /**
  * Public-facing detail page for a Series. Reached by:
@@ -205,24 +206,22 @@ export default function SeriesDetailPage() {
         {activeEp ? (
           <div className="mb-6">
             <div className="aspect-video bg-black rounded-2xl overflow-hidden shadow-lg">
-              {activeEp.streamUid ? (
-                <iframe
-                  // Stream iframe URL works as soon as upload completes.
-                  // controls/autoplay are query params on the embed URL.
-                  src={`https://iframe.cloudflarestream.com/${activeEp.streamUid}?preload=auto`}
-                  className="w-full h-full border-0"
-                  allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                  allowFullScreen
-                />
-              ) : (
-                <video
-                  key={activeEp.url}
-                  src={activeEp.url}
-                  controls
-                  autoPlay
-                  className="w-full h-full object-contain"
-                />
-              )}
+              {/* §2026-05-23 fei: collapsed iframe / direct-mp4 branch into
+                  UnifiedVideoPlayer. Builds the videodelivery.net HLS URL
+                  from streamUid when present (which is everything now post
+                  -migration), or falls back to ep.url for any legacy row
+                  that still has a direct mp4 link. Either way: one native
+                  <video> element, no iframe mount cost. */}
+              <UnifiedVideoPlayer
+                key={activeEp.streamUid || activeEp.url}
+                src={activeEp.streamUid
+                  ? `https://videodelivery.net/${activeEp.streamUid}/manifest/video.m3u8`
+                  : activeEp.url}
+                controls
+                autoPlay
+                playsInline
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="mt-3 flex items-center gap-2">
               <span className="text-xs text-label-tertiary">Now playing</span>

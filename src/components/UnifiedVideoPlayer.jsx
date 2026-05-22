@@ -1,6 +1,22 @@
 import React, { forwardRef, useRef, useEffect } from 'react';
-import Hls from 'hls.js';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
+
+// §2026-05-23 fei: lazy-load hls.js (~500KB).
+//   Before: static `import Hls from 'hls.js'` pulled it into whatever bundle
+//     this component lived in. Once Hero/MasonryGrid/LightboxPlayer migrated
+//     to UnifiedVideoPlayer (all eager-loaded by Explore page), hls.js
+//     leaked into the main bundle and made it ~500KB heavier — for users
+//     who'd never even open SparkMode.
+//   Now: cached module-level promise, fetched on first need. Safari users
+//     never download it (they use native HLS). Other browsers fetch once
+//     and reuse the same import for the lifetime of the page.
+let _hlsPromise = null;
+function loadHls() {
+  if (!_hlsPromise) {
+    _hlsPromise = import('hls.js').then(m => m.default);
+  }
+  return _hlsPromise;
+}
 
 /**
  * UnifiedVideoPlayer — §2026-05-22 fei
@@ -28,8 +44,9 @@ import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } 
  *   reconcile cleanly.
  *
  * Props passed through:
- *   src, poster, controls, autoPlay, muted, playsInline, preload,
- *   className, style, onEnded, onLoadedMetadata, onTimeUpdate, onPlay
+ *   src, poster, controls, autoPlay, muted, loop, playsInline, preload,
+ *   className, style, onEnded, onLoadedMetadata, onTimeUpdate, onPlay,
+ *   onError
  *
  * Ref: forwarded to the underlying <video> in all cases.
  */
@@ -40,6 +57,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     controls,
     autoPlay,
     muted,
+    loop,
     playsInline = true,
     preload,
     className,
@@ -48,6 +66,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     onLoadedMetadata,
     onTimeUpdate,
     onPlay,
+    onError,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -82,27 +101,34 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   useEffect(() => {
     if (!isStream || !hlsUrl) return;
     if (canPlayHlsNatively()) return;  // Safari handles it natively, skip hls.js
-    if (!Hls.isSupported()) {
-      console.warn('[UnifiedVideoPlayer] hls.js not supported in this browser, video may not play');
-      return;
-    }
 
-    const video = internalRef.current;
-    if (!video) return;
+    let cancelled = false;
+    loadHls().then((Hls) => {
+      if (cancelled) return;
+      if (!Hls.isSupported()) {
+        console.warn('[UnifiedVideoPlayer] hls.js not supported in this browser, video may not play');
+        return;
+      }
+      const video = internalRef.current;
+      if (!video) return;
 
-    const hls = new Hls({
-      // Defaults are mostly fine. Tweak as needed for swipe UX:
-      maxBufferLength: 30,     // 30s ahead buffer
-      maxMaxBufferLength: 60,  // hard ceiling
-      enableWorker: true,      // off-main-thread parsing
+      const hls = new Hls({
+        // Defaults are mostly fine. Tweak as needed for swipe UX:
+        maxBufferLength: 30,     // 30s ahead buffer
+        maxMaxBufferLength: 60,  // hard ceiling
+        enableWorker: true,      // off-main-thread parsing
+      });
+      hlsInstanceRef.current = hls;
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
     });
-    hlsInstanceRef.current = hls;
-    hls.loadSource(hlsUrl);
-    hls.attachMedia(video);
 
     return () => {
-      hls.destroy();
-      hlsInstanceRef.current = null;
+      cancelled = true;
+      if (hlsInstanceRef.current) {
+        hlsInstanceRef.current.destroy();
+        hlsInstanceRef.current = null;
+      }
     };
   }, [hlsUrl, isStream]);
 
@@ -121,6 +147,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       controls={controls}
       autoPlay={autoPlay}
       muted={muted}
+      loop={loop}
       playsInline={playsInline}
       preload={preload}
       className={className}
@@ -129,6 +156,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       onLoadedMetadata={onLoadedMetadata}
       onTimeUpdate={onTimeUpdate ? (e) => onTimeUpdate(e.currentTarget.currentTime) : undefined}
       onPlay={onPlay}
+      onError={onError}
     />
   );
 });

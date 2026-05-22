@@ -2,8 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, Lock, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
 import ReportContentModal from './ReportContentModal';
-import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
-import { Stream } from '@cloudflare/stream-react';
+import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
 
@@ -783,55 +782,28 @@ export default function MasonryGrid({
                   />
                 )}
 
-                {/* Video (rendered lazily when card enters viewport) */}
-                {item.video && visibleCards.has(item.id) && (() => {
-                  // Detection now matches both URL forms — videodelivery.net
-                  // (legacy HLS path) and iframe.cloudflarestream.com (new
-                  // canonical form written by /api/admin/user-videos/review
-                  // and /api/series/publish). Without this, user-uploaded
-                  // videos rendered as broken <video src=iframe-html-page>.
-                  const isCF = isStreamUrl(item.video);
-                  const cfUid = isCF ? extractStreamUid(item.video) : null;
-                  const className = `absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                {/* Video (rendered lazily when card enters viewport)
+                    §2026-05-23 fei: UnifiedVideoPlayer collapses what used
+                    to be a CF Stream / direct-mp4 branch into a single
+                    native <video> path. Same lifecycle for both URL flavors,
+                    no iframe mount cost on hover. */}
+                {item.video && visibleCards.has(item.id) && (
+                  <UnifiedVideoPlayer
+                    ref={el => {
+                      videoRefs.current[item.id] = el;
+                      if (el) el.muted = isMuted;
+                    }}
+                    src={item.video}
+                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id ? 'opacity-100' : 'opacity-0'
-                  }`;
-                  
-                  // Fall through to <video> if isCF but UID extraction
-                  // failed (malformed URL). <Stream src={null}> would render
-                  // a blank iframe — better to attempt the original URL.
-                  if (isCF && cfUid) {
-                    return (
-                      <Stream
-                        streamRef={el => {
-                          videoRefs.current[item.id] = el;
-                          if (el) el.muted = isMuted;
-                        }}
-                        src={cfUid}
-                        className={className}
-                        loop
-                        muted={isMuted}
-                        controls={false}
-                        preload="auto"
-                        autoplay={hoveredCard === item.id}
-                      />
-                    );
-                  }
-
-                  return (
-                    <video
-                      ref={el => {
-                        videoRefs.current[item.id] = el;
-                        if (el) el.muted = isMuted;
-                      }}
-                      src={item.video}
-                      className={className}
-                      loop
-                      playsInline
-                      preload="auto"
-                      muted={isMuted}
-                    />
-                  );
-                })()}
+                    }`}
+                    loop
+                    playsInline
+                    preload="auto"
+                    muted={isMuted}
+                    autoPlay={hoveredCard === item.id}
+                  />
+                )}
 
                 {/* Hidden audio element */}
                 {item.audio && visibleCards.has(item.id) && (

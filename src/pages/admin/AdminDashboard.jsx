@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
-import { Stream } from '@cloudflare/stream-react';
+import UnifiedVideoPlayer from '../../components/UnifiedVideoPlayer';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
   fetchRegisteredUsers, fetchPaymentOrders,
@@ -3932,7 +3932,13 @@ const CloudflareStreamUploader = () => {
             </div>
           </div>
           <div className="mt-4 rounded-xl overflow-hidden aspect-video bg-black max-w-lg mx-auto border border-zinc-800">
-            <Stream controls src={uploadResult} />
+            {/* §2026-05-23 fei: was <Stream> iframe; now native via UnifiedVideoPlayer */}
+            <UnifiedVideoPlayer
+              src={`https://videodelivery.net/${uploadResult}/manifest/video.m3u8`}
+              controls
+              playsInline
+              className="w-full h-full"
+            />
           </div>
         </div>
       )}
@@ -4044,17 +4050,14 @@ const WorksView = ({ works, onDelete }) => {
             <X size={24} />
           </button>
           <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative">
-            {playingVideo.includes('cloudflarestream.com') ? (
-              <Stream controls src={playingVideo.split('/').pop()} responsive className="w-full h-full" />
-            ) : (
-              <video 
-                src={playingVideo} 
-                controls 
-                autoPlay 
-                className="w-full h-full object-contain"
-                crossOrigin="anonymous"
-              />
-            )}
+            {/* §2026-05-23 fei: collapsed Stream/<video> branch to UnifiedVideoPlayer */}
+            <UnifiedVideoPlayer
+              src={playingVideo}
+              controls
+              autoPlay
+              playsInline
+              className="w-full h-full object-contain"
+            />
           </div>
         </div>
       )}

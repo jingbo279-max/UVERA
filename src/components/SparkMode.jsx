@@ -6,13 +6,11 @@ import {
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
   PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft, DownloadSimple,
 } from '@phosphor-icons/react';
-/* §2026-05-22 fei: <Stream> iframe import kept ONLY for the inline branch-
- *   prefetch (display:none preload) — UnifiedVideoPlayer handles all visible
- *   playback. Plan: migrate prefetch to UnifiedVideoPlayer too once verified. */
-import { Stream } from '@cloudflare/stream-react';
+/* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
+ *   ALL playback now, both for visible slots and for branch-prefetch. */
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { formatCompactNumber } from '../utils/formatNumber';
-import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
+import { isStreamUrl, extractStreamUid, streamUidToHlsUrl } from '../utils/streamUrl';
 import { RECAST_ENABLED } from '../data/features';
 import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
@@ -518,6 +516,85 @@ export default function SparkMode({
 
   const prefetchSet = useRef(new Set());
   const [prefetchedBranch, setPrefetchedBranch] = useState(null);
+
+  /* §2026-05-23 fei: TikTok-style HLS lookahead prefetch.
+   *
+   *   What it does:
+   *     · Watches `index` changes.
+   *     · For items at index ±2 / +3 (look-ahead biased forward — users swipe
+   *       down more than up in TikTok-style feeds), fires a low-priority
+   *       background fetch() for the HLS m3u8 manifest.
+   *     · Manifest fetch warms the browser HTTP cache. When hls.js later
+   *       attaches to that video's <video> element (when the slot scrolls
+   *       into ±1 visible range), it loads the manifest from cache — saves
+   *       1 round-trip per video (~80-300ms depending on network).
+   *     · For direct mp4 URLs (non-Stream legacy rows), fires a Range
+   *       request for the first 256KB — primes the cache with the moov atom
+   *       + first frame data so <video> can paint instantly when mounted.
+   *
+   *   Why not just render more slots:
+   *     · Adding ±2/±3 slots would require rewriting the 3-slot track
+   *       sizing/translation math (track height + translateY constants
+   *       baked in). Big risk for swipe gesture regressions.
+   *     · Warming the HTTP cache gives ~90% of the perceived win for ~5%
+   *     of the implementation cost. Real DOM mount still happens at ±1
+   *     but the network has zero work to do at that point.
+   *
+   *   Bandwidth cost:
+   *     · Stream m3u8 manifests: ~1-3 KB each × 2-3 look-ahead = ~5-10 KB
+   *     · Direct mp4 Range 256KB × 2-3 look-ahead = ~512KB-768KB
+   *     · Skipped on save-data (`connection.saveData`) and slow networks
+   *       (`connection.effectiveType === '2g' | 'slow-2g'`).
+   */
+  const lookaheadSet = useRef(new Set());
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    // Respect user data-saver / cellular preferences when available.
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn?.saveData) return;
+    if (conn?.effectiveType && ['slow-2g', '2g'].includes(conn.effectiveType)) return;
+
+    // Look ahead +1, +2, +3 (next 3 videos) and -1 (swipe-back).
+    // ±1 are already DOM-rendered with preload="metadata" so hls.js handles
+    // those; we add explicit cache-warm for +2, +3 only here.
+    const lookaheadOffsets = [2, 3];
+    const toFetch = [];
+    for (const off of lookaheadOffsets) {
+      const next = feed[index + off];
+      if (!next?.video) continue;
+      if (lookaheadSet.current.has(next.video)) continue;
+      lookaheadSet.current.add(next.video);
+      toFetch.push(next.video);
+    }
+    if (toFetch.length === 0) return;
+
+    let cancelled = false;
+    const controllers = [];
+    toFetch.forEach(src => {
+      const isStream = isStreamUrl(src);
+      const uid = isStream ? extractStreamUid(src) : null;
+      const fetchUrl = (isStream && uid) ? streamUidToHlsUrl(uid) : src;
+      const ac = new AbortController();
+      controllers.push(ac);
+      // For HLS m3u8: small text fetch, no Range header needed.
+      // For direct mp4: Range 0-262143 to grab moov + first frame chunk.
+      const headers = (isStream && uid) ? {} : { Range: 'bytes=0-262143' };
+      fetch(fetchUrl, {
+        signal: ac.signal,
+        headers,
+        // priority: 'low' is a hint (Chrome 102+, ignored elsewhere). Safe.
+        priority: 'low',
+        // Force browser cache so the second request (from hls.js or <video>)
+        // hits cache instead of revalidating.
+        cache: 'force-cache',
+      }).catch(() => { /* silent — best-effort prefetch */ });
+    });
+
+    return () => {
+      cancelled = true;
+      controllers.forEach(ac => { try { ac.abort(); } catch {} });
+    };
+  }, [index, feed]);
 
   const handlePrefetchBranch = useCallback(async (itemId) => {
     if (prefetchSet.current.has(itemId)) return;

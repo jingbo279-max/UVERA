@@ -4,12 +4,11 @@ import {
   SpeakerHigh, SpeakerSlash, Heart, BookmarkSimple, ShareNetwork, DotsThreeVertical, ArrowLeft, CaretLeft, Queue,
   Monitor, SquaresFour, CircleNotch, TreeStructure, VideoCamera, Globe, Lock,
 } from '@phosphor-icons/react';
-import { Stream } from '@cloudflare/stream-react';
+import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { markAsWatched } from '../utils/watchedHistory';
-import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 import { RECAST_ENABLED } from '../data/features';
 import { togglePublishedStatus } from '../api/worksService';
 
@@ -334,55 +333,26 @@ export default function LightboxPlayer({
             className="rounded-2xl shadow-2xl overflow-hidden flex-shrink-0"
             style={mediaStyle(videoAR || item.aspectRatio, '16/9')}
           >
-            {(() => {
-              // Detection now matches both URL forms; see src/utils/streamUrl.js.
-              // Pre-fix this only matched videodelivery.net, which broke
-              // playback for the iframe.cloudflarestream.com URLs that
-              // /api/admin/user-videos/review and /api/series/publish write.
-              const isCF = isStreamUrl(item.video);
-              const cfUid = isCF ? extractStreamUid(item.video) : null;
-              const className = "w-full h-full object-cover";
-
-              if (isCF && cfUid) {
-                return (
-                  <Stream
-                    streamRef={videoRef}
-                    src={cfUid}
-                    className={className}
-                    controls={false}
-                    muted={isMuted}
-                    preload="auto"
-                    autoplay={isPlaying}
-                    onEnded={() => { setIsVideoEnded(true); setIsPlaying(false); }}
-                    onTimeUpdate={() => {
-                      if (videoRef.current && typeof videoRef.current.currentTime === 'number') {
-                        setCurrentTime(videoRef.current.currentTime);
-                        if (typeof videoRef.current.duration === 'number' && videoRef.current.duration > 0 && videoRef.current.duration !== duration) {
-                          setDuration(videoRef.current.duration);
-                        }
-                      }
-                    }}
-                  />
-                );
-              }
-
-              return (
-                  <video
-                  ref={videoRef}
-                  src={item.video}
-                  playsInline
-                  autoPlay={isPlaying}
-                  muted={isMuted}
-                  className={className}
-                  onEnded={() => { setIsVideoEnded(true); setIsPlaying(false); }}
-                  onLoadedMetadata={(e) => {
-                    setVideoAR(`${e.target.videoWidth}/${e.target.videoHeight}`);
-                    setDuration(e.target.duration);
-                  }}
-                  onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
-                />
-              );
-            })()}
+            {/* §2026-05-23 fei: collapsed CF Stream / direct-mp4 branch into
+                UnifiedVideoPlayer — both URL kinds now play through a single
+                native <video>. ref forwarding preserves existing
+                videoRef.current.currentTime / duration access. */}
+            <UnifiedVideoPlayer
+              ref={videoRef}
+              src={item.video}
+              className="w-full h-full object-cover"
+              controls={false}
+              muted={isMuted}
+              preload="auto"
+              autoPlay={isPlaying}
+              playsInline
+              onEnded={() => { setIsVideoEnded(true); setIsPlaying(false); }}
+              onLoadedMetadata={(e) => {
+                setVideoAR(`${e.target.videoWidth}/${e.target.videoHeight}`);
+                setDuration(e.target.duration);
+              }}
+              onTimeUpdate={(t) => setCurrentTime(t)}
+            />
           </div>
 
         ) : item.audio ? (

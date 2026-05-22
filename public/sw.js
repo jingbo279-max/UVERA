@@ -153,7 +153,20 @@
 //       also relaxed — preview shows whenever `preview` is set, migration
 //       "0 videos" empty-state always shows when phase==='done'. User can
 //       no longer end up staring at a blank card.
-const CACHE_NAME = 'uvera-v31';
+//   v32 (2026-05-23): unify ALL playback to UnifiedVideoPlayer + TikTok-style
+//       HLS lookahead prefetch.
+//       · Migrations: Hero, MasonryGrid, LightboxPlayer, SeriesDetailPage,
+//         admin uploader-preview + works-modal — all now render via
+//         UnifiedVideoPlayer instead of <Stream> iframe / hardcoded iframe.
+//         hls.js is lazy-imported so the main bundle stays slim (~500KB
+//         only loads when a non-Safari user first plays HLS).
+//       · SparkMode prefetch: for items at index+2 / index+3, fires a
+//         low-priority cached fetch() of the HLS manifest (for Stream URLs)
+//         or Range 0-256KB (for direct mp4) to warm the browser HTTP cache.
+//         When the slot scrolls into ±1 visible range, hls.js / <video>
+//         loads from cache → instant first-frame paint. Skipped on
+//         save-data / 2g connections.
+const CACHE_NAME = 'uvera-v32';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
