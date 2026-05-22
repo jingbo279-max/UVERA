@@ -15,7 +15,7 @@
 | `.material-regular` | **d1** (三深) | `rgba(0,0,0,0.05)` | `rgba(0,0,0,0.12)` | — | sub-card (Copyright affirmation 等) |
 | `.material-thick` | **d2** (二深) | `rgba(0,0,0,0.08)` | `rgba(0,0,0,0.20)` | — | 重材质面 (尚未在 codebase 落地) |
 | `.material-recessed` | **d3** (最深) | `rgba(0,0,0,0.12)` + 4-stack | `rgba(0,0,0,0.32)` + 4-stack | ✓ light+dark | 凹陷面 (form wrapper / well) |
-| Title/Desc `<input>` ad-hoc | **d2-ish** | `bg-black/8` + 4-stack inset | `bg-black/40` + 4-stack inset | ✓ light+dark | form input/textarea(直挂 element,因 input 不渲染 ::before pseudo) |
+| `<TextField>` primitive | **d2-ish** | `bg-black/8` + 4-stack inset | `bg-black/40` + 4-stack inset | ✓ light+dark | form input/textarea(visionOS 137:9597 spec, Idle/Typing state + Clear button + caret-accent + Pill/Rounded shape) |
 
 **Depth 单调递增 ranking:**
 ```
@@ -95,27 +95,75 @@ Dark:  rgba(255, 255, 255, 0.06)  (无 inset)
 
 ---
 
-## 3. Ad-hoc Form Input — Title/Desc `<input>` & `<textarea>`
+## 3. Form Input — `<TextField>` primitive
 
-`<input>` / `<textarea>` 不渲染 `::before` pseudo,**无法**直接套 `.material-*` class。当前实现手挂 bg + shadow:
+**Round-71 升级:** 早期 ad-hoc className 堆砌已替换为 `<TextField>` design-system primitive(跟 `<Checkbox>` 同等级,见 `src/design-system/primitives/TextField.jsx`)。
 
+**Spec 来源:** visionOS Figma node `137:9597` (Text Fields page),COMPONENT_SET 含 Idle/Hover/Typing/Disabled × Pill/Rounded Rect 共 8 variants。
+
+**API:**
 ```jsx
-className="w-full px-4 py-2.5
-           bg-black/8 dark:bg-black/40
-           border border-background-tertiary dark:border-white/6
-           rounded-xl text-sm text-label placeholder:text-label-tertiary
-           focus:outline-none focus:ring-2 focus:ring-accent
-           disabled:opacity-50
-           shadow-[var(--material-recessed-inset-shadow)]"
+import { TextField } from 'src/design-system/primitives/TextField';
+
+<TextField
+  value={title}
+  onChange={(e) => setTitle(e.target.value)}
+  placeholder="Title * (≤200)"
+  maxLength={200}
+  disabled={isSubmitting}
+/>
+
+// Multiline
+<TextField
+  multiline rows={3}
+  value={description}
+  onChange={(e) => setDescription(e.target.value)}
+  placeholder="Description"
+  className="flex-1 min-h-0"
+/>
+
+// Search field (with leading icon)
+<TextField
+  leadingIcon={<MagnifyingGlass size={16} />}
+  shape="rounded"   /* or "pill" */
+  value={query}
+  onChange={...}
+/>
 ```
 
-**等效 depth:** Light d2-ish (0.08 = .material-thick light) / Dark 0.40 (比 .material-recessed dark 0.32 更深 — round-55 视觉补偿,Leon 评估 OK)
+**Props:**
 
-**为什么不直接套 .material-recessed?**
-- form element (`<input>`/`<textarea>`) 不渲染 `::before` pseudo,系统 class 失效
-- 退化方案:用 `box-shadow var(--material-recessed-inset-shadow)` 单独应用 inset,bg 手挂 utility class
+| Prop | Type | Default | 说明 |
+|---|---|---|---|
+| `value`, `onChange` | `string`, `function` | — | controlled state(Clear 按钮合成 `{target:{value:''}}` event) |
+| `placeholder` | `string` | — | |
+| `disabled` | `bool` | `false` | |
+| `maxLength` | `number` | — | |
+| `multiline` | `bool` | `false` | `true` → `<textarea>`,`false` → `<input type="text">` |
+| `rows` | `number` | `3` | multiline only |
+| `showClear` | `bool` | `!multiline` | Typing state 显示 Clear button (multiline 默认关 — UX 风险) |
+| `leadingIcon` | `ReactNode` | — | 28×28 `.fill-idle` 容器,Search Field 用 |
+| `shape` | `'rounded' \| 'pill'` | `multiline ? 'rounded' : 'pill'` | corner 16 (`rounded-lg`) vs full pill。Default 跟 `multiline` 绑定:single-line input → pill,textarea → rounded。Consumer 显式 override OK (e.g. Search Field 单行用 rounded) |
+| `className` | `string` | — | 追加到 outer wrapper(Layout 用:`flex-1`, `min-h-0` 等) |
+| `id`, `name`, `onFocus`, `onBlur`, `...rest` | — | — | 透传 native element |
 
-**未来抽象(deferred):** 见 §6 "Depth utility 抽象"
+**视觉 spec(实现 vs Figma 对比):**
+
+| Property | Figma 137:9597 spec | TextField 实现 | 说明 |
+|---|---|---|---|
+| fill bg | `color-burn 208/0.50` + `luminosity 0/0.10` blend | `bg-black/8` (light) / `bg-black/40` (dark) | Z-C 静态色等效 (SC barrier 限制,见 §5) |
+| inner shadow | 4-stack (2 NORMAL + 2 OVERLAY blend) | `shadow-[var(--material-recessed-inset-shadow)]` SSOT | CSS box-shadow 无 OVERLAY blend → 退化 NORMAL (~95% 一致) |
+| corner radius | 16px | `rounded-lg` (codebase `--radius-lg=16`) | ✓ 1:1 |
+| height | 44px | `py-2.5` + `text-sm` line-height | ✓ |
+| caret-color | `#0091FF` (visionOS literal) | `caret-accent` = `#5B53FF` (Uvera brand) | 适配本品牌色保 SSOT |
+| Clear button | 28×28 `.fill-idle` 风格 | 28×28 `.fill-idle` wrap pattern | ✓ |
+| Hover Highlight | radial gradient (visionOS gaze) | focus ring (Desktop pointer-hover) | 简化 |
+
+**等效 depth:** Light `d2-ish` (0.08 ≈ `.material-thick` light) / Dark `0.40` (比 `.material-recessed` dark 0.32 更深 — round-55 视觉补偿)。
+
+**为什么不直接 use `.material-recessed`?**
+- form element (`<input>` / `<textarea>`) 不渲染 `::before` pseudo,system class 失效
+- `<TextField>` 退化方案:用 `box-shadow var(--material-recessed-inset-shadow)` 单独应用 inset(SSOT 一致),bg 通过 wrapper element 挂 Tailwind utility
 
 ---
 
@@ -124,8 +172,8 @@ className="w-full px-4 py-2.5
 | Page | Element | Class | Mode |
 |---|---|---|---|
 | `/create/short/upload` 下块 | Copyright affirmation sub-card | `.material-regular` | light + dark |
-| `/create/short/upload` 上块 | Title `<input>` | ad-hoc `bg-black/8 dark:bg-black/40` + `shadow-[var(--material-recessed-inset-shadow)]` | light + dark |
-| `/create/short/upload` 上块 | Description `<textarea>` | 同 Title | 同 |
+| `/create/short/upload` 上块 | Title input | `<TextField>` primitive (round-71) | light + dark |
+| `/create/short/upload` 上块 | Description textarea | `<TextField multiline>` primitive (round-71) | light + dark |
 
 (其他 page 落地时在此追加)
 
@@ -181,6 +229,7 @@ className="w-full px-4 py-2.5
 | round-68 Z-C | `e4855c1` | `.material-*` 改 Z-C 静态色 + sub-card 用 `.material-regular`,删 sanity-* 测试类 + verify-blend.html |
 | round-69 | `fc9f161` | 矫正 `.material-recessed`/`.material-thick` alpha ranking + Title/Desc input light 凹陷 |
 | round-70 | `9049de0` | GlassPane light bg `white/30 → white/40` |
+| round-71 | (this commit) | 抽 `<TextField>` design-system primitive 替换 round-69 ad-hoc。Figma 137:9597 spec (Idle/Typing state + Clear button + caret-accent + Pill/Rounded shape) |
 
 完整 round 历史见 git log + MEMORY.md #9 "设计系统纪律" + materials.css 头部 Z-C doc block。
 
