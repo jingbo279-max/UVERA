@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, getStoryboardFlagSafe } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
 import InlineCharacterCreator from '../components/InlineCharacterCreator';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { GlassPane } from '../design-system/composites/GlassPane';
@@ -1282,32 +1282,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Seedance then needs only minimal motion guidance — long prompts
       // here would just fight the visual signal that's already baked in.
       //
-      // Legacy flow uses a generic concept-character sheet, so Seedance
-      // still needs the full script context as text. Branch accordingly.
-      const useStoryboard = await getStoryboardFlagSafe();
-      let finalPrompt;
-      if (useStoryboard) {
-        // 极简 — let the image tell the story
-        finalPrompt = 'Animate this scene with subtle, natural organic motion. Preserve composition and style. Add ambient sound and gentle environmental motion.';
-      } else {
-        // Legacy verbose prompt
-        const basePrompt = generatedScript.videoPrompt || generatedScript.summary;
-        const scriptDetails = generatedScript.shots
-          ? generatedScript.shots
-              .map(s => {
-                const parts = [];
-                if (s.action) parts.push(`Action: ${s.action}`);
-                if (s.dialogue) parts.push(`Dialogue: "${s.dialogue}"`);
-                if (s.narration) parts.push(`Narration: "${s.narration}"`);
-                return parts.join(". ");
-              })
-              .filter(Boolean)
-              .join(". ")
-          : "";
-        finalPrompt = basePrompt
-          + (scriptDetails ? `. Shot details: ${scriptDetails}` : "")
-          + ", with high-quality cinematic background music and appropriate ambient sound effects.";
-      }
+      // §2026-05-22: legacy verbose branch + getStoryboardFlagSafe deleted.
+      // Storyboard is canonical — Seedance only ever needs the minimal
+      // animate-this-scene prompt. The storyboard image (built by
+      // buildStoryboardPrompt with full script context) carries all the
+      // narrative weight; a verbose Seedance prompt at this point fights it.
+      const finalPrompt = 'Animate this scene with subtle, natural organic motion. Preserve composition and style. Add ambient sound and gentle environmental motion.';
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
@@ -1390,13 +1370,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
     setIsGeneratingAsset(true);
     try {
-      // Build prompt with optional style
-      let fullPrompt = generateAssetPrompt;
-      const styleObj = generateAssetStyle ? STYLES.find(s => s.id === generateAssetStyle) : null;
-      if (styleObj?.prompt) {
-        fullPrompt = `[Style: ${styleObj.prompt}] ${fullPrompt}`;
-      }
-      const result = await generateConceptDesign({ prompt: fullPrompt, sourceImageUrl: generateAssetRefUrl || null });
+      // §2026-05-22 — generateConceptDesign now always hits the storyboard
+      //   endpoint. For free-mode asset gen we pass the user's free-form
+      //   prompt as `summary` (the storyboard prompt builder treats summary
+      //   as the scene logline) with empty shots → produces a single themed
+      //   image rather than a story-arc storyboard. Reference image (if
+      //   provided) becomes the continuity anchor.
+      const result = await generateConceptDesign({
+        styleId: generateAssetStyle || null,
+        summary: generateAssetPrompt,
+        sourceImageUrl: generateAssetRefUrl || null,
+      });
       const imageUrl = result.image_urls?.[0];
       if (!imageUrl) throw new Error('Image generation failed');
       const assetId = generateAssetId(imageUrl);

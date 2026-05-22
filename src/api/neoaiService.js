@@ -314,147 +314,77 @@ export const generateNeoAIScript = async (payload) => {
  * Generate concept art via ga.neodomain.cn Gemini relay (synchronous, no polling).
  * Returns { image_urls: ['https://asset.uvera.ai/...'] } — permanent R2 URL.
  */
+/**
+ * §2026-05-22 — Storyboard pipeline is now THE only path. Legacy Gemini
+ *   "character model sheet" branch + the feature-flag dispatch + the
+ *   getStoryboardFlag* machinery have all been deleted. Reasons:
+ *
+ *   1. The legacy prompt format ("Professional CHARACTER MODEL SHEET... LEFT
+ *      60% full-body three-view turnaround, RIGHT 40% facial close-up.
+ *      Quality: masterpiece, highly detailed, ... Negative: no watermark...")
+ *      was the exact prompt fei reported still showing up despite the flag
+ *      being on — caused by either old bundle cache or flag-fetch races.
+ *      Killing the code path entirely removes the possibility.
+ *   2. fei confirmed in conversation: storyboard is canonical, no
+ *      requirement to keep the legacy path as a fallback.
+ *   3. Two sources of truth (front + back flag) caused last-write-wins
+ *      bugs. Now there's only one path on each side.
+ *
+ *   The function builds the storyboard payload directly. Caller can omit
+ *   shots/character/etc — buildStoryboardPrompt on the worker side handles
+ *   missing fields gracefully (empty beats block, default character name).
+ */
 export const generateConceptDesign = async (payload) => {
-  const moodExpressionMap = {
-    '温馨': 'gentle smile, soft warm eyes, relaxed brow',
-    '热血': 'fierce determined gaze, clenched jaw, intense piercing eyes',
-    '奇幻': 'wide curious eyes, slightly parted lips, sense of wonder',
-    '治愈': 'serene peaceful expression, closed-eye gentle smile',
-    '悬疑': 'narrowed suspicious eyes, tense brow, stoic guarded expression',
-    '浪漫': 'dreamy half-lidded eyes, subtle warm smile, soft gaze',
-    'default': 'contemplative pensive expression, detailed pupils, clear emotional depth'
-  };
-
   const styleObj = STYLES.find(s => s.id === payload.styleId);
-  const styleDesc = styleObj ? styleObj.prompt : `${payload.styleName || "cinematic"} style`;
-  const costumeDesc = styleObj ? styleObj.clothing : "story-appropriate costume";
-  const summary = payload.summary || "A character embarking on a mysterious journey";
-  const mood = payload.mood || 'mysterious and enchanting';
-  const mappedExpression = moodExpressionMap[mood] || moodExpressionMap['default'];
+  const styleDesc = styleObj ? styleObj.prompt : `${payload.styleName || 'cinematic'} style`;
+  const costumeDesc = styleObj ? styleObj.clothing : 'story-appropriate costume';
 
-  let identitySection = `Original character design. Costume: ${costumeDesc}.`;
-  if (payload.sourceImageUrl) {
-    identitySection = `CRITICAL: Reference photo provided. Precisely preserve face shape, features, skin tone, hairstyle, body type. Adapt clothing to: ${costumeDesc}. Character must be IMMEDIATELY RECOGNIZABLE as the same person.`;
-  }
+  console.log('🚀 [generateConceptDesign] → /api/generate-storyboard (OpenAI GPT-image-2). Has reference:', !!payload.sourceImageUrl);
 
-  const prompt = [
-    "Professional CHARACTER MODEL SHEET (character turnaround + face close-up).",
-    `Art style: ${styleDesc}.`,
-    `Story: ${summary}.`,
-    `Mood: ${mood}.`,
-    identitySection,
-    `Expression: ${mappedExpression}.`,
-    "Layout: clean background with faint grid, LEFT 60% full-body three-view turnaround (front, 3/4 side, back), RIGHT 40% large facial close-up.",
-    "Quality: masterpiece, 1k resolution, highly detailed, production-ready.",
-    "Negative: no watermark, text, signature, extra limbs, deformed, blurry."
-  ].join(" ");
-
-  // §2026-05-21: feature-flag dispatch — if admin enabled
-  // system_settings.use_storyboard_pipeline=true, route to the new
-  // OpenAI GPT-image-2 flow. Otherwise fall back to legacy Gemini path
-  // below.
-  //
-  // The flag is fetched once per call via a lightweight public probe
-  // (no auth needed for this read). Worker also reads the same flag on
-  // its end — frontend just needs to know which endpoint to hit. We
-  // cache the result in module-scope for the duration of the page
-  // session so we don't hammer the endpoint on every gen.
-  const useStoryboard = await getStoryboardFlag();
-  if (useStoryboard) {
-    console.log('🚀 [generateConceptDesign] storyboard pipeline enabled → /api/generate-storyboard (OpenAI GPT-image-2)');
-    const res = await fetch('/api/generate-storyboard', {
-      method: 'POST',
-      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        script: {
-          summary: payload.summary,
-          mood: payload.mood,
-          shots: payload.shots || [],  // pass-through if caller provided
-        },
-        style: {
-          id: payload.styleId,
-          name: payload.styleName,
-          prompt: styleObj?.prompt || styleDesc,
-          clothing: costumeDesc,
-        },
-        character: {
-          name: payload.characterName || null,
-          description: payload.characterDescription || null,
-          photoUrl: payload.sourceImageUrl || null,
-        },
-        // Sequel: use prior video's last frame as reference. Falls back
-        // to characterPhoto if no explicit referenceImageUrl provided.
-        referenceImageUrl: payload.referenceImageUrl || payload.sourceImageUrl || null,
-      }),
-    });
-    const data = await res.json();
-    if (!data.success) throw new Error(data.errMessage || 'Storyboard image generation failed');
-    console.log(`✅ [generateConceptDesign:storyboard] Image ready (model=${data.model}, quality=${data.quality}, size=${data.size}) → ${data.imageUrl}`);
-    // §2026-05-22 surface safety-fallback so UI can render a gentle notice
-    //   when OpenAI rejected the reference photo (real-person likeness) and
-    //   we silently fell back to text-only gen. Without this the user
-    //   would not know their continuity reference was dropped.
-    if (data.safetyFallbackTriggered) {
-      console.warn(`[generateConceptDesign:storyboard] safety fallback fired — reason=${data.safetyFallbackReason}. Reference photo was NOT used.`);
-    }
-    return {
-      image_urls: [data.imageUrl],
-      usedReferenceImage: data.usedReferenceImage,
-      safetyFallbackTriggered: !!data.safetyFallbackTriggered,
-      safetyFallbackReason: data.safetyFallbackReason || null,
-    };
-  }
-
-  console.log('🚀 [generateConceptDesign] Calling Gemini via ga.neodomain.cn (legacy flow). Has reference:', !!payload.sourceImageUrl);
-
-  // Single synchronous Worker call — image is stored in R2 and URL returned directly
-  const res = await fetch('/api/generate-concept-image', {
+  const res = await fetch('/api/generate-storyboard', {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
-      prompt,
-      sourceImageUrl: payload.sourceImageUrl || null,
-      aspectRatio: '16:9'
-    })
+      script: {
+        summary: payload.summary || null,
+        mood: payload.mood || null,
+        shots: payload.shots || [],
+      },
+      style: {
+        id: payload.styleId || null,
+        name: payload.styleName || null,
+        prompt: styleObj?.prompt || styleDesc,
+        clothing: costumeDesc,
+      },
+      character: {
+        name: payload.characterName || null,
+        description: payload.characterDescription || null,
+        photoUrl: payload.sourceImageUrl || null,
+      },
+      // Sequel: prior video's last frame is the continuity anchor. Falls
+      // back to character photo if no explicit referenceImageUrl provided.
+      referenceImageUrl: payload.referenceImageUrl || payload.sourceImageUrl || null,
+    }),
   });
-
   const data = await res.json();
-  if (!data.success) throw new Error(data.errMessage || 'Concept image generation failed');
+  if (!data.success) throw new Error(data.errMessage || 'Storyboard image generation failed');
+  console.log(`✅ [generateConceptDesign] Image ready (model=${data.model}, quality=${data.quality}, size=${data.size}) → ${data.imageUrl}`);
 
-  console.log(`✅ [generateConceptDesign] Image ready. usedReferenceImage=${data.usedReferenceImage} → ${data.imageUrl}`);
-  return { image_urls: [data.imageUrl] };
+  // §2026-05-22 surface safety-fallback so UI can render a gentle notice
+  //   when OpenAI rejected the reference photo (real-person likeness) and
+  //   we silently fell back to text-only gen. Without this the user
+  //   would not know their continuity reference was dropped.
+  if (data.safetyFallbackTriggered) {
+    console.warn(`[generateConceptDesign] safety fallback fired — reason=${data.safetyFallbackReason}. Reference photo was NOT used.`);
+  }
+
+  return {
+    image_urls: [data.imageUrl],
+    usedReferenceImage: data.usedReferenceImage,
+    safetyFallbackTriggered: !!data.safetyFallbackTriggered,
+    safetyFallbackReason: data.safetyFallbackReason || null,
+  };
 };
-
-/**
- * Module-cached fetch of the storyboard pipeline feature flag from
- * /api/public-flags (no auth required — worker whitelists which
- * system_settings keys are publicly readable).
- *
- * Read once per page session — flag changes via admin UI take effect on
- * the next page load. Falls back to false on any error so we don't
- * accidentally route to the new pipeline when configuration is broken.
- */
-let _storyboardFlagPromise = null;
-const getStoryboardFlag = async () => {
-  if (_storyboardFlagPromise) return _storyboardFlagPromise;
-  _storyboardFlagPromise = (async () => {
-    try {
-      const r = await fetch('/api/public-flags');
-      if (!r.ok) return false;
-      const d = await r.json();
-      return d?.flags?.use_storyboard_pipeline === true;
-    } catch (e) {
-      console.warn('[getStoryboardFlag] /api/public-flags failed:', e.message, '— defaulting to legacy flow');
-      return false;
-    }
-  })();
-  return _storyboardFlagPromise;
-};
-
-// Exported so other modules (e.g. StoryGeneratorPage) can branch on the
-// same cached value without re-querying. Identical signature; the "Safe"
-// suffix is a hint that this never throws (always resolves to boolean).
-export const getStoryboardFlagSafe = getStoryboardFlag;
 
 
 
