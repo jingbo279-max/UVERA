@@ -62,7 +62,12 @@
 //     style wrong, did someone else submit?"). Merged Leon's 4 commits
 //     into our 139, redeploying. v13 bump forces eviction of whatever
 //     Leon's deploy cached so browsers fetch fresh /index.html.
-const CACHE_NAME = 'uvera-v13';
+//   v14 (2026-05-22): Render confirm modal embeds resolution + model
+//     selectors with reactive cost. Render-station selectors locked to
+//     read-only (price was lockable BEFORE this). Bumping so old bundle
+//     UI (selectors inside render station) doesn't conflict with new UI
+//     (selectors inside modal).
+const CACHE_NAME = 'uvera-v14';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

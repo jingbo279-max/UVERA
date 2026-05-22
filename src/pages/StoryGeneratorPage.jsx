@@ -1207,12 +1207,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
 
-  // §2026-05-22 fei: render entry now charges (storyboard + video). Modal
-  //   shows the breakdown so user sees exactly what each part costs.
+  // §2026-05-22 fei round-2: pendingRenderConfirm no longer SNAPSHOTS cost
+  //   at open time. Cost was wrong if user opened modal → entered render
+  //   station → changed resolution there → price was already locked at the
+  //   old resolution. Now the modal embeds the resolution + model selectors
+  //   itself; cost is computed REACTIVELY from current videoResolution
+  //   inside the modal. Confirm uses the live state. Render station's
+  //   selectors are locked / read-only since price is fixed at confirm.
+  //
+  //   pendingRenderConfirm is now just { kind: 'entry' | 'regenerate' }.
+
   const handleRequestRenderEntry = () => {
+    // Credits check uses current videoResolution. If user changes resolution
+    //   inside the modal, the modal does its own real-time validation.
     const storyboardCost = STORYBOARD_TOKEN_COST;
-    const videoCost = quickModeVideoCost;
-    const cost = storyboardCost + videoCost;
+    const cost = storyboardCost + quickModeVideoCost;
     if (credits < cost) {
       setTokenAlert({
         required: cost,
@@ -1221,19 +1230,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
       return;
     }
-    setPendingRenderConfirm({
-      kind: 'entry',
-      cost,
-      storyboardCost,
-      videoCost,
-      durationSec: (generatedScript?.totalDuration) || 5,
-      resolution: videoResolution,
-    });
+    setPendingRenderConfirm({ kind: 'entry' });
   };
 
-  // §2026-05-22 fei: regenerating the storyboard from the preview screen
-  //   ("Not quite right — regenerate concept art") now charges another
-  //   storyboard cost. Different modal kind, different action.
   const handleRequestRegenerateStoryboard = () => {
     const storyboardCost = STORYBOARD_TOKEN_COST;
     if (credits < storyboardCost) {
@@ -1244,27 +1243,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
       return;
     }
-    setPendingRenderConfirm({
-      kind: 'regenerate',
-      cost: storyboardCost,
-      storyboardCost,
-      videoCost: 0,
-      durationSec: null,
-      resolution: null,
-    });
+    setPendingRenderConfirm({ kind: 'regenerate' });
   };
 
   const runConfirmedRenderEntry = async () => {
     const confirmInfo = pendingRenderConfirm;
     if (!confirmInfo) return;
+    // Compute cost from current live state at the moment of confirm.
+    //   For 'entry': storyboard + video (live videoResolution × duration).
+    //   For 'regenerate': storyboard only.
+    const cost = confirmInfo.kind === 'regenerate'
+      ? STORYBOARD_TOKEN_COST
+      : STORYBOARD_TOKEN_COST + quickModeVideoCost;
+    // Double-check credits — modal's resolution selector could have nudged
+    //   the cost above what handleRequestRenderEntry checked. If so, bail
+    //   out and show tokenAlert instead of silently failing the deduct.
+    if (credits < cost) {
+      setPendingRenderConfirm(null);
+      setTokenAlert({
+        required: cost,
+        current: credits,
+        context: confirmInfo.kind === 'entry'
+          ? `storyboard + ${(generatedScript?.totalDuration) || 5}s ${videoResolution} video`
+          : 'storyboard regeneration',
+      });
+      return;
+    }
     setPendingRenderConfirm(null);
     let charged = false;
     try {
       // Deduct BEFORE running pipeline — UX promise: "you saw the cost,
       // confirmed, balance is gone now."
-      const newCredits = await updateCredits(-confirmInfo.cost);
+      const newCredits = await updateCredits(-cost);
       if (typeof newCredits === 'number') setCredits(newCredits);
-      else setCredits(c => Math.max(0, c - confirmInfo.cost));
+      else setCredits(c => Math.max(0, c - cost));
       charged = true;
       // Both 'entry' and 'regenerate' call handleNextToRender — the function
       //   runs the storyboard pipeline (with optional video step), idempotent
@@ -1279,9 +1291,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       //   NOT caught here — that's a separate concern.
       if (charged) {
         try {
-          await updateCredits(confirmInfo.cost);
-          setCredits(c => c + confirmInfo.cost);
-          console.log(`[render-${confirmInfo.kind}] refunded ${confirmInfo.cost} tokens after pipeline failure`);
+          await updateCredits(cost);
+          setCredits(c => c + cost);
+          console.log(`[render-${confirmInfo.kind}] refunded ${cost} tokens after pipeline failure`);
         } catch (refundErr) {
           console.error(`[render-${confirmInfo.kind}] refund failed (contact support):`, refundErr);
         }
@@ -4593,48 +4605,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      </div>
                    )}
                    
-                   {/* Advanced Options for Video */}
+                   {/* Video specs summary — read-only (§2026-05-22 fei round-2:
+                       selectors moved to the entry confirm modal so user can't
+                       change after price is locked. This is a display-only
+                       summary of what they confirmed). */}
                    <div className="mb-6 bg-background-secondary/50 rounded-xl p-4 text-left border border-background-tertiary">
-                     <h4 className="text-sm font-semibold text-label mb-3 flex items-center gap-2"><Sparkle size={16} className="text-accent" /> Video generation options</h4>
-                     <div className="grid grid-cols-2 gap-4">
+                     <h4 className="text-sm font-semibold text-label mb-3 flex items-center gap-2">
+                       <Sparkle size={16} className="text-accent" /> Video specs (locked)
+                     </h4>
+                     <div className="grid grid-cols-2 gap-4 text-sm">
                        <div>
-                         <label className="block text-xs text-label-secondary mb-1">Resolution</label>
-                         <select
-                           value={videoResolution}
-                           onChange={e => setVideoResolution(e.target.value)}
-                           className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
-                         >
-                           {(() => {
-                             const allowed = getResolutionOptions(userTier);
-                             const ALL = ['480p', '720p', '1080p'];
-                             return ALL.map(r => {
-                               const locked   = !allowed.includes(r);
-                               const unlockBy = locked ? tierUnlocking(r) : null;
-                               return (
-                                 <option key={r} value={r} disabled={locked}>
-                                   {r}{locked && unlockBy ? ` (${TIER_DISPLAY[unlockBy]?.label}+)` : ''}
-                                 </option>
-                               );
-                             });
-                           })()}
-                         </select>
+                         <div className="text-xs text-label-secondary mb-1">Resolution</div>
+                         <div className="font-medium text-label">{videoResolution}</div>
                        </div>
                        <div>
-                         <label className="block text-xs text-label-secondary mb-1">Model engine</label>
-                         <select
-                           value={videoModel}
-                           onChange={e => setVideoModel(e.target.value)}
-                           className="w-full bg-background border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
-                         >
-                           {/* §2026-05-15: same source as the other dropdown — admin
-                               rotatable IDs from /api/video-models. Free tier sees
-                               only Fast; paid tiers see Fast + Standard. */}
-                           {videoModelOptions.map(m => (
-                             <option key={m.id} value={m.id}>{m.label}</option>
-                           ))}
-                         </select>
+                         <div className="text-xs text-label-secondary mb-1">Model engine</div>
+                         <div className="font-medium text-label">
+                           {videoModelOptions.find(m => m.id === videoModel)?.label || videoModel}
+                         </div>
                        </div>
                      </div>
+                     <p className="text-[11px] text-label-tertiary mt-3">
+                       Specs were set when you confirmed the render. To change, cancel and start a new render.
+                     </p>
                      {hasWatermark(userTier) && (
                        <p className="text-xs text-label-tertiary mt-3 flex items-center gap-1.5">
                          <Lock size={12} weight="fill" className="text-label-tertiary" />
@@ -4955,60 +4948,121 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         </div>
       )}
 
-      {/* ─── Render cost-confirm modal (Quick mode §2026-05-22 fei) ──────────
+      {/* ─── Render cost-confirm modal (§2026-05-22 fei round-2) ──────────
+            Now embeds resolution + model selectors so user can finalize
+            video specs BEFORE confirming. Cost is reactive to current
+            videoResolution. After confirm, render station's selectors
+            are read-only (price is locked).
             Two kinds:
-              · kind='entry'      → initial render entry (storyboard + video)
-              · kind='regenerate' → "Not quite right" storyboard re-gen only
-            Same visual frame, different breakdown rows + title. */}
-      {pendingRenderConfirm && (
+              · kind='entry'      → initial render (storyboard + video + selectors)
+              · kind='regenerate' → "Not quite right" storyboard re-gen only */}
+      {pendingRenderConfirm && (() => {
+        // Reactive cost: re-computed every render of this modal because
+        //   the user can change videoResolution via the embedded selector
+        //   and the prices below should update immediately.
+        const isEntry = pendingRenderConfirm.kind === 'entry';
+        const storyboardCost = STORYBOARD_TOKEN_COST;
+        const videoCost = isEntry ? quickModeVideoCost : 0;
+        const totalCost = storyboardCost + videoCost;
+        const durationSec = (generatedScript?.totalDuration) || 5;
+        const insufficient = credits < totalCost;
+        return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPendingRenderConfirm(null)} />
-          <div className="relative max-w-sm w-full rounded-2xl bg-background-secondary border border-background-tertiary p-6 shadow-2xl">
+          <div className="relative max-w-md w-full rounded-2xl bg-background-secondary border border-background-tertiary p-6 shadow-2xl">
             <div className="flex items-start gap-3 mb-5">
               <div className="w-10 h-10 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0">
-                {pendingRenderConfirm.kind === 'regenerate'
-                  ? <ArrowsClockwise size={20} weight="fill" className="text-accent" />
-                  : <VideoCamera size={20} weight="fill" className="text-accent" />}
+                {isEntry
+                  ? <VideoCamera size={20} weight="fill" className="text-accent" />
+                  : <ArrowsClockwise size={20} weight="fill" className="text-accent" />}
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="text-base font-semibold text-label">
-                  {pendingRenderConfirm.kind === 'regenerate' ? 'Regenerate storyboard?' : 'Confirm render'}
+                  {isEntry ? 'Confirm render' : 'Regenerate storyboard?'}
                 </h3>
                 <p className="text-sm text-label-secondary mt-1">
-                  {pendingRenderConfirm.kind === 'regenerate'
-                    ? 'A new storyboard image costs tokens each attempt. Tokens are deducted now; if generation fails, they are refunded.'
-                    : 'Render charges storyboard + video upfront. If the pipeline fails before video starts, tokens are refunded.'}
+                  {isEntry
+                    ? 'Adjust video specs below — cost updates live. Tokens are deducted on confirm; refunded if pipeline fails before video starts.'
+                    : 'A new storyboard image costs tokens each attempt. Tokens are deducted now; if generation fails, they are refunded.'}
                 </p>
               </div>
             </div>
+
+            {/* Spec selectors — only on entry kind. §2026-05-22 fei round-2:
+                moved here from render station so user picks specs BEFORE
+                price lock, not after. */}
+            {isEntry && (
+              <div className="bg-background border border-background-tertiary rounded-xl p-3 mb-3 space-y-3">
+                <div className="text-xs text-label-tertiary uppercase tracking-wider">Video specs</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-label-secondary mb-1">Resolution</label>
+                    <select
+                      value={videoResolution}
+                      onChange={e => setVideoResolution(e.target.value)}
+                      className="w-full bg-background-secondary border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
+                    >
+                      {(() => {
+                        const allowed = getResolutionOptions(userTier);
+                        const ALL = ['480p', '720p', '1080p'];
+                        return ALL.map(r => {
+                          const locked   = !allowed.includes(r);
+                          const unlockBy = locked ? tierUnlocking(r) : null;
+                          return (
+                            <option key={r} value={r} disabled={locked}>
+                              {r}{locked && unlockBy ? ` (${TIER_DISPLAY[unlockBy]?.label}+)` : ''}
+                            </option>
+                          );
+                        });
+                      })()}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-label-secondary mb-1">Model engine</label>
+                    <select
+                      value={videoModel}
+                      onChange={e => setVideoModel(e.target.value)}
+                      className="w-full bg-background-secondary border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label focus:border-accent/50 outline-none transition"
+                    >
+                      {videoModelOptions.map(m => (
+                        <option key={m.id} value={m.id}>{m.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="bg-background border border-background-tertiary rounded-xl p-3 mb-5 space-y-1.5 text-sm">
-              {pendingRenderConfirm.kind === 'entry' ? (
+              {isEntry ? (
                 <>
                   <div className="flex items-center justify-between">
                     <span className="text-label-secondary">Storyboard image</span>
-                    <span className="font-semibold text-label tabular-nums">{pendingRenderConfirm.storyboardCost} Tokens</span>
+                    <span className="font-semibold text-label tabular-nums">{storyboardCost} Tokens</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-label-secondary">Video ({pendingRenderConfirm.durationSec}s @ {pendingRenderConfirm.resolution})</span>
-                    <span className="font-semibold text-label tabular-nums">{pendingRenderConfirm.videoCost} Tokens</span>
+                    <span className="text-label-secondary">Video ({durationSec}s @ {videoResolution})</span>
+                    <span className="font-semibold text-label tabular-nums">{videoCost} Tokens</span>
                   </div>
                   <div className="text-xs text-label-tertiary pl-2">
-                    rate: {RESOLUTION_CREDITS_PER_SEC[pendingRenderConfirm.resolution] || 6} / sec
+                    rate: {RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6} / sec
                   </div>
                 </>
               ) : (
                 <div className="flex items-center justify-between">
                   <span className="text-label-secondary">New storyboard image</span>
-                  <span className="font-semibold text-label tabular-nums">{pendingRenderConfirm.storyboardCost} Tokens</span>
+                  <span className="font-semibold text-label tabular-nums">{storyboardCost} Tokens</span>
                 </div>
               )}
               <div className="flex items-center justify-between pt-1.5 border-t border-background-tertiary">
                 <span className="text-label-secondary">Total cost</span>
-                <span className="font-semibold text-accent tabular-nums">{pendingRenderConfirm.cost} Tokens</span>
+                <span className="font-semibold text-accent tabular-nums">{totalCost} Tokens</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-label-secondary">Balance after</span>
-                <span className="font-semibold text-label tabular-nums">{credits - pendingRenderConfirm.cost}</span>
+                <span className={`font-semibold tabular-nums ${insufficient ? 'text-red-500' : 'text-label'}`}>
+                  {credits - totalCost}{insufficient && ' (insufficient!)'}
+                </span>
               </div>
             </div>
             <div className="flex gap-2">
@@ -5020,15 +5074,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </button>
               <button
                 onClick={runConfirmedRenderEntry}
-                className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                disabled={insufficient}
+                className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
-                {pendingRenderConfirm.kind === 'regenerate' ? 'Confirm & regenerate' : 'Confirm & render'}
+                {isEntry ? 'Confirm & render' : 'Confirm & regenerate'}
                 <ArrowRight size={14} />
               </button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
