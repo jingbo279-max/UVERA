@@ -6806,10 +6806,14 @@ const MigrateVideosCard = () => {
       let migrated = 0;
       let failed = 0;
       let allItems = [];
-      // Loop until a batch returns 0 items (no more candidates)
-      // Hard cap 50 batches × 10 rows = 500 videos max per session — defensive.
-      while (batches < 50) {
-        const json = await callBatch(jwt, { limit: 10 });
+      // §2026-05-22 fei round-2: batch reduced 10 → 2.
+      //   Worker now polls CF Stream 45s/video before PATCH (so DB never
+      //   has non-playable URL). 2 videos × 45s = 90s per batch, fits
+      //   inside CF Worker wall-time limits. Frontend loops batches —
+      //   slower per batch but rock-solid playability after each.
+      // Hard cap 250 batches × 2 rows = 500 videos max per session — defensive.
+      while (batches < 250) {
+        const json = await callBatch(jwt, { limit: 2 });
         if (!json.items || json.items.length === 0) break;
         batches++;
         migrated += json.migrated || 0;
@@ -6913,15 +6917,29 @@ const MigrateVideosCard = () => {
               )}
             </div>
             <div className="text-xs max-h-60 overflow-y-auto space-y-0.5 font-mono">
-              {progress.items.map(item => (
-                <div key={item.id} className={item.status === 'migrated' ? 'text-green-300' : 'text-red-300'}>
-                  {item.status === 'migrated' ? '✓' : '✘'} {item.id.slice(0, 8)}{' '}
-                  <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
-                  {item.status === 'migrated'
-                    ? <span className="text-zinc-600">→ {item.uid}</span>
-                    : <span className="text-red-500">{item.error?.slice(0, 80)}</span>}
-                </div>
-              ))}
+              {progress.items.map(item => {
+                /* §2026-05-22 fei round-2: 3 row states now:
+                   · 'migrated' → ✅ green, ready to play immediately
+                   · 'patched-while-processing' → ⏳ amber, DB patched
+                     but Stream still transcoding (~30-90s more). Video
+                     will work after Stream finishes async, no action needed.
+                   · 'failed' → ✘ red, DB unchanged, retry later */
+                const color = item.status === 'migrated' ? 'text-green-300'
+                            : item.status === 'patched-while-processing' ? 'text-amber-300'
+                            : 'text-red-300';
+                const icon = item.status === 'migrated' ? '✓'
+                           : item.status === 'patched-while-processing' ? '⏳'
+                           : '✘';
+                return (
+                  <div key={item.id} className={color}>
+                    {icon} {item.id.slice(0, 8)}{' '}
+                    <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                    {item.status === 'failed'
+                      ? <span className="text-red-500">{item.error?.slice(0, 80)}</span>
+                      : <span className="text-zinc-600">→ {item.uid}{item.status === 'patched-while-processing' ? ' (transcoding...)' : ''}</span>}
+                  </div>
+                );
+              })}
             </div>
             {phase === 'done' && (
               <button

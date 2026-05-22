@@ -119,7 +119,13 @@
 //   v26 (2026-05-22): hotfix — CircleNotch missing from AdminDashboard
 //     imports caused MigrateVideosCard to crash on "Preview candidates"
 //     click ("ReferenceError: CircleNotch is not defined").
-const CACHE_NAME = 'uvera-v26';
+//   v27 (2026-05-22): MigrateVideos round-2 — poll-until-ready before
+//     PATCH so DB never has non-playable URL (was: PATCH immediately,
+//     causing 503 for 1-3min while CF Stream transcoded). Batch size
+//     10 → 2 to fit poll budget inside CF Worker wall-time. UI shows
+//     new 'patched-while-processing' state (amber ⏳) for videos where
+//     transcode exceeded 45s timeout but DB was still PATCHed.
+const CACHE_NAME = 'uvera-v27';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
