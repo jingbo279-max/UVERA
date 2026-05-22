@@ -55,7 +55,14 @@
 //     gets cinematic/arcane/steampunk, MV gets spider-verse/cyberpunk/
 //     retrowave, etc). Bump so old bundle's category-tabs UI doesn't
 //     conflict with new curated-trio UI.
-const CACHE_NAME = 'uvera-v12';
+//   v13 (2026-05-22): RECOVERY bump. Leon deployed main branch (4 design
+//     commits, none of mine since 6027362) — wiped out v5-v12 + Character
+//     deletion + storyboard pipeline improvements + BytePlus test card +
+//     videoType-curated styles. fei caught it ("Character alert again,
+//     style wrong, did someone else submit?"). Merged Leon's 4 commits
+//     into our 139, redeploying. v13 bump forces eviction of whatever
+//     Leon's deploy cached so browsers fetch fresh /index.html.
+const CACHE_NAME = 'uvera-v13';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
