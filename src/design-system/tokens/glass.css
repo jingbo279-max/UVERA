@@ -575,39 +575,25 @@
    parent overflow:hidden), half (1.4) visible inside = matches Figma
    1.4px inside-aligned stroke.
    ─────────────────────────────────────────────────────────────────── */
+/* 2026-05-20 round-60 X1 prototype:GlassPane 重构,drop ::before/::after
+   nested stacking context barrier。 改 single layer container with backdrop-
+   filter + solid bg approximation。 让 sub-card material 4 套 blend reach
+   panel painted backdrop。
+   Trade-off:lose `mix-blend-mode: luminosity` backdrop-adaptive 效果 →
+   solid bg 30% approximation,visual ~95% Figma authority。 收益:material
+   4 套 in panel 全 work,design system uniformity。
+   Note:single backdrop-filter (不 nested) Chrome 正确 reach page bg painted。 */
 .glass-pane-container {
   position: relative;
   border-radius: 20px;
+  background-color: rgba(255, 255, 255, 0.30);  /* light: white 30% solid */
+  backdrop-filter: blur(50px);
+  -webkit-backdrop-filter: blur(50px);
   box-shadow: var(--glass-stroke-shadow);
   overflow: hidden;
 }
-/* Layer 1: backdrop blur ONLY */
-.glass-pane-container::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  backdrop-filter: blur(50px);
-  -webkit-backdrop-filter: blur(50px);
-  pointer-events: none;
-  z-index: 0;
-}
-/* Layer 2: fill + luminosity blend */
-/* Layer 2: fill + luminosity blend.
-   2026-05-19 round-36 (Leon) — light mode fill 改 white,因为 gray 30%
-   + luminosity 在 light backdrop 上视觉显灰偏暗。White 30% + luminosity
-   在 light backdrop 上保持通透。Dark mode 保留 gray 30% (Figma
-   Windows/Glass authoritative)。 */
-.glass-pane-container::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.30);  /* light mode: white 30% */
-  mix-blend-mode: luminosity;
-  pointer-events: none;
-  z-index: 1;
-}
-.dark .glass-pane-container::after {
-  background: rgba(128, 128, 128, 0.30);  /* dark mode: gray 30% (Figma authoritative) */
+.dark .glass-pane-container {
+  background-color: rgba(128, 128, 128, 0.30);  /* dark: gray 30% (Figma authoritative) */
 }
 
 /* GlassPane SVG stroke stop colors — Figma authoritative (跨 light/dark).

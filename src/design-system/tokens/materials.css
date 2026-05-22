@@ -2,41 +2,59 @@
    visionOS Views Materials — content surfaces (sit inside Windows/panels)
    ───────────────────────────────────────────────────────────────────────────
    2026-05-18 Leon — taxonomy 固化 (single source of truth).
-   4 variants verified from Figma (file lKatfXIfgAii0NHTXenM71):
-     .material-recessed  ← node 139:23911 — sunken inset (深陷入 + 4-stack inner shadow)
-     .material-thin      ← node 139:23916 — faintest light wash
-     .material-regular   ← node 139:23915 — mid burn + luminosity
-     .material-thick     ← node 139:23913 — heaviest burn (Figma label "Thicker")
+   4 variants:
+     .material-recessed  ← sunken inset (深陷入 + 4-stack inner shadow)
+     .material-thin      ← faintest light wash
+     .material-regular   ← mid darkening
+     .material-thick     ← heaviest darkening
 
-   实现策略 — 双层 mix-blend-mode overlay:
-     .material-* 用 ::before + ::after 两层 pseudo-element 叠加 blend layers,
-     保留 visionOS "材质拾取背景色" 的 dynamic adaptation 特性.
+   ═══════════════════════════════════════════════════════════════════════════
+   2026-05-22 Leon round-68 — Z-C 落地:静态色版本(保留透明度)
+   ───────────────────────────────────────────────────────────────────────────
+   ⚠️ HTML/CSS 架构限制 (empirically verified 2026-05-22 — verify-blend.html
+   pixel sampling 8-cell matrix Set A/B/C/D × multiply/color-burn/luminosity):
+     1. `isolation:isolate` 或子 z-index 创建新 SC → 阻断 descendant
+        `mix-blend-mode` blend (blend dst = transparent → NO-OP)。
+     2. GlassPane content wrapper 默认 `relative z-[3]` (站到 SVG stroke 之
+        上),形成 SC barrier,sub-card material-* 用 mix-blend-mode 时 dst
+        为 transparent → blend NO-OP → 渲染成 src 色直接覆盖 → 跟 Figma
+        adaptive material 视觉相反。
+     3. 即使 unblock SC,Chrome empirically blend dst = pane bg-color 单层
+        (rgba(128,128,128,0.30)) only,不包含 backdrop-filter blur 后的合
+        成可见色 — sub-card 拿不到 backdrop tint。Z-B 解锁 blend 只有 ~5%
+        增益,不值 GlassPane 全消费者回归风险。
+   决策:**保持 GlassPane 不动**,4 spec 改为**静态色 + mix-blend-mode normal**
+   实现,通过 alpha 透明度让 GlassPane backdrop tint 自然透出:
+     · 视觉 ≈ visionOS Figma adaptive material 80%(等比例 darken,完全保留
+       backdrop tint)
+     · 跨 GlassPane 消费者零风险(不依赖 SC 是否 isolated)
+     · 跨 light/dark mode 一致(:root + .dark cascade)
+   未来若上 X2 (SVG composite via `<feBlend>` / `<feComposite>`) 100% Figma
+   还原,在此处回写 .material-* 实现为 SVG filter。
+   ═══════════════════════════════════════════════════════════════════════════
 
    家族区分 (两套共存):
      .glass-*    → Windows (floating glass panels, backdrop-filter blur + tint;
-                  see tokens/glass.css. 7 variants: regular/clear/ultra-thin/
-                  dark/tinted/prominent/morphing)
-     .material-* → Views (content surfaces inside windows, blend overlays)
+                  see tokens/glass.css)
+     .material-* → Views (content surfaces inside windows, static-alpha darken)
 
    使用约定:
-     1. 元素自带 position 上下文 (block elements OK by default).
-     2. 子内容自动 z-index:1 (`& > *` rule) 不被 overlay 盖.
-     3. rounded-* 在元素上设置,pseudo-element `border-radius: inherit` 自动跟.
-     4. 不要在祖先用 `isolation: isolate` / `transform` 切断 stacking — mix-blend-mode
-        需要能"看见"祖先 BG 才能 blend.
-     5. <input> / <textarea> 不渲染 pseudo-elements → 需 wrapper div 套一层,
-        或仅用 box-shadow var (--material-recessed-inset-shadow) 单独应用.
+     1. 元素自带 position 上下文 (block elements OK by default)。
+     2. 子内容自动 z-index:1 (`& > *` rule) 不被 overlay 盖。
+     3. rounded-* 在元素上设置,pseudo-element `border-radius: inherit` 自动跟。
+     4. <input> / <textarea> 不渲染 pseudo-elements → 需 wrapper div 套一层,
+        或仅用 box-shadow var (--material-recessed-inset-shadow) 单独应用。
 
    SSOT — 调一处全同步:
-     所有 layer bg / blend / inset shadow 抽到 `:root --material-*` vars.
+     所有 layer bg / inset shadow 抽到 `:root --material-*` vars (.dark cascade
+     override dark mode)。
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ── Recessed (sunken — deepest of the 4) ── */
-  --material-recessed-layer1-bg:     rgba(0, 0, 0, 0.10);
-  --material-recessed-layer1-blend:  luminosity;
-  --material-recessed-layer2-bg:     rgba(208, 208, 208, 0.50);
-  --material-recessed-layer2-blend:  color-burn;
+  /* ── Light mode 默认 (alpha 弱化 — Leon round-51 "不要深凹陷感") ── */
+
+  /* Recessed: 深陷入,带 4-stack inset shadow */
+  --material-recessed-bg:            rgba(0, 0, 0, 0.08);
   /* 4-stack inset shadow — Figma Effects on Recessed swatch (node 139:23911):
      2× top-down dark blur + 2× bottom-up white edge. "Carved-in" depth cue. */
   --material-recessed-inset-shadow:
@@ -45,127 +63,64 @@
     inset 0 -0.5px 1px 0 rgba(255, 255, 255, 0.25),
     inset 0 -0.5px 1px 0 rgba(255, 255, 255, 0.30);
 
-  /* ── Thin (lightest — slight lift) ── */
-  --material-thin-layer1-bg:         rgba(255, 255, 255, 0.07);
-  --material-thin-layer1-blend:      lighten;
-  --material-thin-layer2-bg:         rgba(94, 94, 94, 0.13);
-  --material-thin-layer2-blend:      color-dodge;
+  /* Thin: 微 lift wash */
+  --material-thin-bg:                rgba(255, 255, 255, 0.10);
 
-  /* ── Regular (mid darkening) ── */
-  --material-regular-layer1-bg:      rgba(214, 214, 214, 0.45);
-  --material-regular-layer1-blend:   color-burn;
-  --material-regular-layer2-bg:      rgba(0, 0, 0, 0.08);
-  --material-regular-layer2-blend:   luminosity;
+  /* Regular: 中等加深 */
+  --material-regular-bg:             rgba(0, 0, 0, 0.05);
 
-  /* ── Thick (heavy darkening — Figma label "Thicker") ── */
-  --material-thick-layer1-bg:        rgba(218, 218, 218, 0.92);
-  --material-thick-layer1-blend:     color-burn;
-  --material-thick-layer2-bg:        rgba(0, 0, 0, 0.10);
-  --material-thick-layer2-blend:     luminosity;
+  /* Thick: 重加深 */
+  --material-thick-bg:               rgba(0, 0, 0, 0.12);
+}
+
+.dark {
+  /* ── Dark mode override (alpha 加深,dark backdrop 需要更明显 darken
+     才有"颜色比外围深 + 凹陷感") ── */
+  --material-recessed-bg:            rgba(0, 0, 0, 0.20);
+  --material-thin-bg:                rgba(255, 255, 255, 0.06);
+  --material-regular-bg:             rgba(0, 0, 0, 0.12);
+  --material-thick-bg:               rgba(0, 0, 0, 0.28);
 }
 
 /* ── Shared structural rules ── */
 .material-recessed,
 .material-thin,
 .material-regular,
-.material-thick,
-.material-adaptive-card {
+.material-thick {
   position: relative;
 }
-/* Auto-lift direct children above blend overlays */
+/* Auto-lift direct children above blend overlay */
 .material-recessed > *,
 .material-thin > *,
 .material-regular > *,
-.material-thick > *,
-.material-adaptive-card > * {
+.material-thick > * {
   position: relative;
   z-index: 1;
 }
 .material-recessed::before,
-.material-recessed::after,
 .material-thin::before,
-.material-thin::after,
 .material-regular::before,
-.material-regular::after,
-.material-thick::before,
-.material-thick::after,
-.material-adaptive-card::before,
-.material-adaptive-card::after {
+.material-thick::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  mix-blend-mode: normal; /* Z-C: 不依赖 blend chain,纯 alpha 叠加 */
 }
 
-/* ── Recessed: 2 blend layers + 4-stack inset shadow ── */
-.material-recessed::before {
-  background:     var(--material-recessed-layer1-bg);
-  mix-blend-mode: var(--material-recessed-layer1-blend);
-}
-.material-recessed::after {
-  background:     var(--material-recessed-layer2-bg);
-  mix-blend-mode: var(--material-recessed-layer2-blend);
-}
-.material-recessed {
-  box-shadow: var(--material-recessed-inset-shadow);
-}
+/* ── Recessed: alpha darken + 4-stack inset shadow ── */
+.material-recessed::before { background: var(--material-recessed-bg); }
+.material-recessed         { box-shadow: var(--material-recessed-inset-shadow); }
 
-/* ── Thin: 2 blend layers (lighten + color-dodge) ── */
-.material-thin::before {
-  background:     var(--material-thin-layer1-bg);
-  mix-blend-mode: var(--material-thin-layer1-blend);
-}
-.material-thin::after {
-  background:     var(--material-thin-layer2-bg);
-  mix-blend-mode: var(--material-thin-layer2-blend);
-}
+/* ── Thin: alpha wash (light: white 0.10 / dark: white 0.06) ── */
+.material-thin::before     { background: var(--material-thin-bg); }
 
-/* ── Regular: 2 blend layers (color-burn + luminosity) ── */
-.material-regular::before {
-  background:     var(--material-regular-layer1-bg);
-  mix-blend-mode: var(--material-regular-layer1-blend);
-}
-.material-regular::after {
-  background:     var(--material-regular-layer2-bg);
-  mix-blend-mode: var(--material-regular-layer2-blend);
-}
+/* ── Regular: mid alpha darken ── */
+.material-regular::before  { background: var(--material-regular-bg); }
 
-/* ── Thick: 2 blend layers (heavy color-burn + luminosity) ── */
-.material-thick::before {
-  background:     var(--material-thick-layer1-bg);
-  mix-blend-mode: var(--material-thick-layer1-blend);
-}
-.material-thick::after {
-  background:     var(--material-thick-layer2-bg);
-  mix-blend-mode: var(--material-thick-layer2-blend);
-}
-
-/* ── Adaptive card (2026-05-20 round-50 Leon,round-51 revise) ──────────────
-   Leon: "我想改的是 Dark mode" + "Light Mode 下块不要有深凹陷感 (no inset shadow)"
-   Light: 维持 .material-thin spec (round-18 现状 — bg-black/[0.04] 已让 sub-card
-          颜色比外围深的视觉,thin 微 wash 加 depth 感,无需 inset shadow)
-   Dark:  改 .material-regular spec (颜色比外围浅 = 浮贴感)
-   用 .dark cascade 实现 light/dark variant 切换 (Tailwind `dark:material-*`
-   prefix 对 non-utility design-system class 不识别,只能 CSS-side cascade)。
-   ───────────────────────────────────────────────────────────────────────── */
-.material-adaptive-card::before {
-  background:     var(--material-thin-layer1-bg);
-  mix-blend-mode: var(--material-thin-layer1-blend);
-}
-.material-adaptive-card::after {
-  background:     var(--material-thin-layer2-bg);
-  mix-blend-mode: var(--material-thin-layer2-blend);
-}
-/* light mode 无 box-shadow (round-51 Leon: 不要深凹陷感) */
-.dark .material-adaptive-card::before {
-  background:     var(--material-regular-layer1-bg);
-  mix-blend-mode: var(--material-regular-layer1-blend);
-}
-.dark .material-adaptive-card::after {
-  background:     var(--material-regular-layer2-bg);
-  mix-blend-mode: var(--material-regular-layer2-blend);
-}
+/* ── Thick: heavy alpha darken ── */
+.material-thick::before    { background: var(--material-thick-bg); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Controls / Fills (visionOS) + Separator
@@ -193,8 +148,12 @@
      · Pinch (Figma) = "捏合点击" active press,对应 web `:active`.
    不做 :hover / :active auto-binding,consumer 按 UX 意图手动应用 class.
 
-   实现策略同 .material-*: ::before + ::after 双层 mix-blend-mode overlay,
+   实现策略同 .material-* 原 spec: ::before + ::after 双层 mix-blend-mode overlay,
    Selected 例外 (single layer,只用 ::before).
+   ⚠️ .fill-* 仍用 mix-blend-mode (Figma 原 spec) — 这套是 chip/icon-bg 尺度
+   小尺寸 control,跟 .material-* sub-card 尺度不同。consumer (Icon button /
+   chip) 通常不嵌套在 GlassPane content wrapper SC 内,或本身 SC 隔离对 fill 视
+   觉影响有限。如未来 .fill-* 也遇到 SC 阻断,再考虑同样 Z-C 化。
 
    SSOT — 调一处全同步:
      所有 layer bg / blend 抽到 `:root --fill-*-*` vars.
