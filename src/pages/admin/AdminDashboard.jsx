@@ -6761,6 +6761,17 @@ const MigrateVideosCard = () => {
   const [preview, setPreview] = useState(null);  // dry-run result
   const [progress, setProgress] = useState({ batches: 0, migrated: 0, failed: 0, items: [] });
   const [error, setError] = useState('');
+  // §2026-05-23 fei: elapsed-time ticker so user knows long batches (90s
+  //   poll-until-ready × 2 rows) are actually progressing, not hung.
+  //   We don't read `tick` directly — the setTick call triggers a re-render
+  //   which causes `elapsed = (Date.now() - batchStartedAt) / 1000` to refresh.
+  const [batchStartedAt, setBatchStartedAt] = useState(null);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (phase !== 'running' || !batchStartedAt) return;
+    const id = setInterval(() => setTick(t => t + 1), 1000);
+    return () => clearInterval(id);
+  }, [phase, batchStartedAt]);
 
   const getJwt = async () => {
     const { data, error: sessErr } = await supabase.auth.getSession();
@@ -6811,6 +6822,7 @@ const MigrateVideosCard = () => {
 
   const runPreview = async () => {
     setError('');
+    setPreview(null);
     setPhase('preview');
     try {
       const jwt = await getJwt();
@@ -6818,6 +6830,11 @@ const MigrateVideosCard = () => {
       setPreview(json);
     } catch (err) {
       setError(err.message);
+    } finally {
+      // §2026-05-23 fei: critical fix — runPreview previously left phase='preview'
+      //   on success, so the spinner span forever and the preview panel (which
+      //   only renders when phase==='idle' && preview) never appeared. Reset
+      //   phase here in finally so both success + error paths return to idle.
       setPhase('idle');
     }
   };
@@ -6826,6 +6843,7 @@ const MigrateVideosCard = () => {
     setError('');
     setPhase('running');
     setProgress({ batches: 0, migrated: 0, failed: 0, items: [] });
+    setBatchStartedAt(Date.now());
     try {
       const jwt = await getJwt();
       let batches = 0;
@@ -6839,6 +6857,7 @@ const MigrateVideosCard = () => {
       //   slower per batch but rock-solid playability after each.
       // Hard cap 250 batches × 2 rows = 500 videos max per session — defensive.
       while (batches < 250) {
+        setBatchStartedAt(Date.now());  // reset timer per batch
         const json = await callBatch(jwt, { limit: 2 });
         if (!json.items || json.items.length === 0) break;
         batches++;
@@ -6852,6 +6871,8 @@ const MigrateVideosCard = () => {
     } catch (err) {
       setError(err.message);
       setPhase('done');
+    } finally {
+      setBatchStartedAt(null);
     }
   };
 
@@ -6956,12 +6977,21 @@ const MigrateVideosCard = () => {
           </div>
         )}
 
-        {phase === 'running' && (
-          <div className="text-sm text-zinc-300 flex items-center gap-2">
-            <CircleNotch size={16} className="animate-spin text-amber-400" />
-            Migrating batch {progress.batches + 1}... ({progress.migrated} done, {progress.failed} failed)
-          </div>
-        )}
+        {phase === 'running' && (() => {
+          // §2026-05-23 fei: each batch waits up to 45s × 2 rows = ~90s
+          //   for CF Stream poll-until-ready, so showing a live elapsed
+          //   counter is essential — otherwise users think it's hung.
+          const elapsed = batchStartedAt ? Math.floor((Date.now() - batchStartedAt) / 1000) : 0;
+          const tooLong = elapsed > 120;  // soft warn threshold
+          return (
+            <div className={`text-sm flex items-center gap-2 ${tooLong ? 'text-red-300' : 'text-zinc-300'}`}>
+              <CircleNotch size={16} className={`animate-spin ${tooLong ? 'text-red-400' : 'text-amber-400'}`} />
+              Migrating batch {progress.batches + 1}... ({progress.migrated} done, {progress.failed} failed)
+              <span className="text-zinc-500 ml-1">· {elapsed}s elapsed</span>
+              {tooLong && <span className="text-red-400 ml-1">· batch taking longer than expected</span>}
+            </div>
+          );
+        })()}
 
         {phase === 'idle' && preview && (
           <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">

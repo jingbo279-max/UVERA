@@ -129,7 +129,15 @@
 //     queries each migrated Stream URL's actual readiness state, surfaces
 //     errorReason / pctComplete for stuck videos. Useful for diagnosing
 //     503 playback on pre-v27 migrated rows.
-const CACHE_NAME = 'uvera-v28';
+//   v29 (2026-05-23): MigrateVideosCard fixes —
+//       · runPreview: missing setPhase('idle') on success kept the spinner
+//         spinning forever (preview panel only renders when phase==='idle'
+//         && preview, so it never appeared). Now uses finally{} to always
+//         reset phase.
+//       · Migration spinner now shows live "Xs elapsed" counter + warns red
+//         when batch exceeds 120s, so users can tell a long poll-until-ready
+//         batch from a hang.
+const CACHE_NAME = 'uvera-v29';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
