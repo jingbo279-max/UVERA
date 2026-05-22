@@ -38,7 +38,11 @@
 //     (Art Film / Product). Old cached bundle missing the new options
 //     in the genre picker AND missing the videoType payload field that
 //     drives storyboard camera language in the worker.
-const CACHE_NAME = 'uvera-v8';
+//   v9 (2026-05-22): Script-gen shot-count hint per videoType. Old bundle
+//     keeps sending vanilla augmentedTranscript without the shot count
+//     section, → still 3-shot output. Bumping forces fresh fetch so the
+//     new prompt augmentation takes effect.
+const CACHE_NAME = 'uvera-v9';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

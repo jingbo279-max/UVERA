@@ -1138,6 +1138,26 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // whatever its default language is, regardless of what the user typed in.
       const detectedLanguage = detectInputLanguage(transcript);
 
+      // §2026-05-22 fei: 之前 script gen 不论 genre 都只出 ~3 shots,
+      //   导致 storyboard prompt 只有 3 个 beat 可参考 → 不够丰富。
+      //   现在按 videoType 注入推荐 shot count + 节奏指令,让 LLM
+      //   按 genre 输出合适密度的镜头。
+      //
+      //   设计原则:
+      //     · MV/Trailer 要快切,多 shot (6-10) 给 storyboard 更多 beat
+      //     · Art Film 要长镜头,少 shot (2-3) 反而对 (storyboard 抓住
+      //       那个 contemplative moment 更准)
+      //     · Vlog/Short Drama/Product 中等 (4-6) 平衡叙事 + 丰富度
+      const SCRIPT_SHOT_COUNT_HINT = {
+        'trailer':     '6-10 shots — build a climactic arc with varied angles (wide establishing → medium action → close-up emotion → climactic hero shot). Each shot is a distinct visual beat.',
+        'mv':          '8-12 shots — rhythmic fast cuts matched to a beat. Mix wide / medium / close shots with dynamic angle changes. Each shot is short, snappy, music-video paced.',
+        'short-drama': '4-6 shots — narrative beats that follow the character\'s emotional journey. Mix of dialogue moments + reaction shots + environmental establishing.',
+        'vlog':        '4-6 shots — casual moments stitched together. Mix of subject talking-head, B-roll of environment / objects, candid reactions.',
+        'art-film':    '2-4 shots — contemplative long takes, each shot lingers on mood + symbolism. Fewer cuts, richer per-shot visual weight.',
+        'product':     '5-8 shots — clean commercial sequence: hero product reveal → feature close-ups → lifestyle context → benefit moment → final logo/CTA frame. Each shot has commercial polish.',
+      };
+      const shotHint = SCRIPT_SHOT_COUNT_HINT[videoType] || SCRIPT_SHOT_COUNT_HINT['trailer'];
+
       const augmentedTranscript = (
         `${transcript}\n\n` +
         `[OUTPUT LANGUAGE]: ${detectedLanguage}\n` +
@@ -1146,7 +1166,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         `Use natural local idioms, register, and cultural conventions for that language; ` +
         `do not translate literally. ` +
         `(IMPORTANT: Generate explicit character dialogue and emotional narration/voiceover ` +
-        `for key shots. Include them in the output.)`
+        `for key shots. Include them in the output.)\n\n` +
+        `[SHOT COUNT & PACING — videoType: ${videoType || 'trailer'}]\n` +
+        `${shotHint}\n` +
+        `Do NOT default to a flat 3-shot structure regardless of genre — match the count + pacing to the videoType above. ` +
+        `Each shot must have distinct action, distinct visual composition, and (where appropriate) distinct dialogue or narration. ` +
+        `Avoid repeating the same beat across shots.`
       );
 
       const result = await generateNeoAIScript({
