@@ -22,6 +22,7 @@
 
 BEGIN;
 
+-- ── generation_type ────────────────────────────────────────────────────────
 ALTER TABLE public.generation_logs DROP CONSTRAINT IF EXISTS generation_logs_generation_type_check;
 ALTER TABLE public.generation_logs ADD CONSTRAINT generation_logs_generation_type_check
   CHECK (generation_type IN (
@@ -36,6 +37,23 @@ ALTER TABLE public.generation_logs ADD CONSTRAINT generation_logs_generation_typ
     -- §2026-05-21 GPT-image-2 storyboard pipeline (commit 9b53b36)
     -- §2026-05-22 constraint extension (this migration)
     'storyboard_image'
+  ));
+
+-- ── vendor ────────────────────────────────────────────────────────────────
+-- §2026-05-22 fei: same class of silent bug — worker uses vendor='openai'
+-- for storyboard gen but old CHECK only allowed volcengine/gemini/neodomain/
+-- cloudflare. Every storyboard INSERT would have been rejected by BOTH
+-- constraints (generation_type AND vendor) even if I'd only fixed
+-- generation_type. Fix both atomically in this migration.
+ALTER TABLE public.generation_logs DROP CONSTRAINT IF EXISTS generation_logs_vendor_check;
+ALTER TABLE public.generation_logs ADD CONSTRAINT generation_logs_vendor_check
+  CHECK (vendor IS NULL OR vendor IN (
+    'volcengine',
+    'gemini',
+    'neodomain',
+    'cloudflare',
+    -- §2026-05-21 OpenAI for GPT-image-2 storyboard pipeline
+    'openai'
   ));
 
 COMMIT;

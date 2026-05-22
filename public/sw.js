@@ -74,7 +74,11 @@
 //     synchronously — bump forces fresh fetch.
 //   v16 (2026-05-22): admin Logs view adds storyboard_image filter +
 //     fuchsia badge. Old bundle's TYPE_FILTERS list missing the entry.
-const CACHE_NAME = 'uvera-v16';
+//   v17 (2026-05-22): defensive validation in logApiStart against the
+//     CHECK constraint allow-lists (VALID_GENERATION_TYPES + VALID_VENDORS).
+//     Plus extended migration to also fix vendor='openai' violation.
+//     Pure worker + migration change, but bump anyway for hygiene.
+const CACHE_NAME = 'uvera-v17';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
