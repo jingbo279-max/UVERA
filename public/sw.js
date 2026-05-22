@@ -86,7 +86,12 @@
 //     main asset picker, generate-asset reference picker, series cast
 //     picker) filtered to show only source Avatars (no AI-generated
 //     character rows). Label simplified to "Pick Actor".
-const CACHE_NAME = 'uvera-v19';
+//   v20 (2026-05-22): iOS Safari "video frame shown then goes black"
+//     fix. Three changes: add playsInline+muted+preload="auto" to the
+//     render-complete <video>; STOP setPreviewVideoUrl(permanentVideoUrl)
+//     mid-playback (was triggering iOS reload-then-black on src swap);
+//     keep finalVideoUrl upgrade for share/publish use.
+const CACHE_NAME = 'uvera-v20';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

@@ -2229,11 +2229,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         try {
           permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
           console.log('[background] ✅ Video mirrored to permanent storage:', permanentVideoUrl);
-          // Silently upgrade the player to the permanent URL. User may or
-          //   may not notice depending on whether they were already playing
-          //   the TOS video.
+          // §2026-05-22 fei iOS Safari fix:
+          //   ❌ DO NOT setPreviewVideoUrl(permanentVideoUrl) here — that
+          //      changes <video src> mid-playback, which iOS Safari handles
+          //      poorly (video goes black + freezes after the swap). Mobile
+          //      users were reporting "看到一个画面，播放开始后又变成黑色,
+          //      卡住不播了" — root cause was this URL swap.
+          //   ✅ Keep playing the TOS URL the user is already on. It works
+          //      for the duration of the page session (Volces TOS URLs valid
+          //      ~24h). DB row gets PATCHed to permanent below for cross-
+          //      session retention.
+          //   ✅ finalVideoUrl is what publish/share use — update it so
+          //      subsequent actions use the permanent URL even though the
+          //      playing video keeps using the TOS one.
           setFinalVideoUrl(permanentVideoUrl);
-          setPreviewVideoUrl(permanentVideoUrl);
         } catch (uploadErr) {
           console.error('[background] ⚠️ Permanent storage upload failed — TOS URL still in DB (expires in hours). Publish flow will retry.', uploadErr);
           // Don't surface this to user — they have a working video for now.
@@ -4784,11 +4793,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    {previewVideoUrl && (
                      <div className="my-6">
                        <div className="relative aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
-                         <video 
-                           src={previewVideoUrl} 
-                           controls 
-                           autoPlay 
-                           style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
+                         {/* §2026-05-22 fei iOS Safari 视频卡黑屏修复:
+                             · playsInline — iOS 必须 (没有的话试图全屏 → inline 黑屏)
+                             · muted — iOS 不允许有声 autoplay (没 muted 直接 silently 失败)
+                             · preload="auto" — 提前 buffer 一段防止 stall
+                           User 可以在 controls 上手动取消静音; autoplay 主要是为了
+                           render 完立刻看到效果, 静音 autoplay 是 iOS 唯一合规姿势。 */}
+                         <video
+                           src={previewVideoUrl}
+                           controls
+                           autoPlay
+                           muted
+                           playsInline
+                           preload="auto"
+                           style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                            className="w-full h-full block"
                            onEnded={() => setIsVideoEnded(true)}
                            onPlay={() => setIsVideoEnded(false)}
