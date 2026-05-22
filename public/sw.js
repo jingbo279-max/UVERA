@@ -34,7 +34,11 @@
 //     Cost breakdown UI changed materially (entry shows storyboard +
 //     video rows; regenerate shows storyboard-only). Old cached bundle
 //     would show flat-cost UI with no breakdown.
-const CACHE_NAME = 'uvera-v7';
+//   v8 (2026-05-22): Genre-aware camera presets + 2 new VIDEO_TYPES
+//     (Art Film / Product). Old cached bundle missing the new options
+//     in the genre picker AND missing the videoType payload field that
+//     drives storyboard camera language in the worker.
+const CACHE_NAME = 'uvera-v8';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

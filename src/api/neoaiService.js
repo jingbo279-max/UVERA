@@ -349,6 +349,8 @@ export const generateConceptDesign = async (payload) => {
         summary: payload.summary || null,
         mood: payload.mood || null,
         shots: payload.shots || [],
+        // §2026-05-22 fei: genre signal for camera + motion presets
+        videoType: payload.videoType || null,
       },
       style: {
         id: payload.styleId || null,

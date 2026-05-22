@@ -27,11 +27,17 @@ import * as tus from 'tus-js-client';
 
 import { STYLES } from '../data/styles';
 
+/* §2026-05-22 fei: added 'art-film' (文艺片) + 'product' (产品宣传) to
+   support more genre variety. Each videoType drives camera + motion
+   presets in buildStoryboardPrompt (worker) and the Seedance motion
+   prompt (handleGenerateVideo). New options first, original 4 after. */
 const VIDEO_TYPES = [
   { id: 'trailer', name: 'Trailer' },
   { id: 'vlog', name: 'Vlog' },
   { id: 'mv', name: 'Music Video' },
   { id: 'short-drama', name: 'Short Drama' },
+  { id: 'art-film', name: 'Art Film' },
+  { id: 'product', name: 'Product' },
 ];
 
 // Copyright affirmation shown in the Upload Video flow. The version string
@@ -1277,6 +1283,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         // + narration) as emotional context. Legacy Gemini flow ignores
         // these fields, so this is additive — safe to always pass.
         shots: generatedScript.shots || [],
+        // §2026-05-22 fei: videoType drives genre-aware camera language
+        // (composition + motion presets) in buildStoryboardPrompt. Without
+        // this, every output reads as the same "single decisive moment"
+        // key visual regardless of MV / art film / product genre.
+        videoType,
         characterId: selectedCharacterId,
         characterName: activeChar?.name || null,
         characterDescription: activeChar?.identity_features || null,
@@ -1352,12 +1363,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Seedance then needs only minimal motion guidance — long prompts
       // here would just fight the visual signal that's already baked in.
       //
-      // §2026-05-22: legacy verbose branch + getStoryboardFlagSafe deleted.
-      // Storyboard is canonical — Seedance only ever needs the minimal
-      // animate-this-scene prompt. The storyboard image (built by
-      // buildStoryboardPrompt with full script context) carries all the
-      // narrative weight; a verbose Seedance prompt at this point fights it.
-      const finalPrompt = 'Animate this scene with subtle, natural organic motion. Preserve composition and style. Add ambient sound and gentle environmental motion.';
+      // §2026-05-22 round-5 (fei: "更丰富的运镜，满足 MV / 文艺片 / 产品宣传"):
+      //   Hardcoded "subtle organic motion" was producing barely-moving
+      //   videos regardless of genre. Now Seedance gets genre-aware motion
+      //   guidance — same storyboard image, different motion energy.
+      //   The image-as-storytelling principle still holds (no verbose
+      //   script paste-through), but motion language varies by videoType.
+      const SEEDANCE_MOTION_PRESETS = {
+        'trailer':     'Animate this scene with dramatic build-up motion: subtle camera push-in toward the subject, climactic energy rising, cinematic ambient sound and impactful low-end music cue.',
+        'mv':          'Animate this scene with rhythmic dynamic motion: noticeable camera movement (push-in, lateral tracking, or arc), character motion has musical beat, ambient music-video atmosphere, energetic sound design.',
+        'short-drama': 'Animate this scene with purposeful narrative motion: slow dolly or pan following the character\'s emotional beat, breathing pacing, dialogue-aware ambient sound and subtle music undertone.',
+        'vlog':        'Animate this scene with handheld natural motion: gentle camera sway as if held, candid subject movement, ambient real-world sound, no overdone effects.',
+        'art-film':    'Animate this scene with meditative slow motion: extremely subtle camera drift or static long-take feel, time-stretched contemplative pacing, atmospheric ambient sound with sparse music.',
+        'product':     'Animate this scene with clean commercial motion: smooth orbital or parallax camera around the product, controlled studio movement, polished ambient sound, no shake.',
+      };
+      const finalPrompt = SEEDANCE_MOTION_PRESETS[videoType]
+        || SEEDANCE_MOTION_PRESETS['trailer'];
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
@@ -2101,7 +2122,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           const draftStr = localStorage.getItem('uvera_story_draft');
           const draftData = draftStr ? JSON.parse(draftStr) : {};
           
-          const baseTags = [videoType === 'vlog' ? '#Vlog' : videoType === 'mv' ? '#MV' : videoType === 'short-drama' ? '#Short Drama' : '#Trailer'];
+          // §2026-05-22 fei: added 'art-film' (#Art Film) + 'product'
+          //   (#Product) to map. Default 'trailer' fallback unchanged.
+          const VIDEO_TYPE_TAG = {
+            vlog: '#Vlog',
+            mv: '#MV',
+            'short-drama': '#Short Drama',
+            trailer: '#Trailer',
+            'art-film': '#Art Film',
+            product: '#Product',
+          };
+          const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
           if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
           if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
           if (draftData.isRecast) baseTags.push('#Recast');
