@@ -13,6 +13,7 @@ import { Stream } from '@cloudflare/stream-react';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
+import { RECAST_ENABLED } from '../data/features';
 import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
@@ -1449,7 +1450,7 @@ export default function SparkMode({
               {/* Recast 仅当原作者在发布时勾选 allow_recast 才显示。
                  (normalizeRecommendedList 把 DB allow_recast → item.allowRecast)。
                  2026-05-13: 修甲方反馈 — 未授权时仍可点的 bug。 */}
-              {item?.allowRecast && (
+              {RECAST_ENABLED && item?.allowRecast && (
                 <MobileActionBtn
                   onClick={handleRecast}
                   icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
@@ -1968,7 +1969,7 @@ export default function SparkMode({
 
               {/* Recast — 2026-05-06 Leon: 唯一 accent 着色按钮（indigo），signal 主创作动作。
                * 2026-05-13: 修甲方反馈 — gate on item.allowRecast,未授权时隐藏。 */}
-              {item?.allowRecast && (
+              {RECAST_ENABLED && item?.allowRecast && (
                 <button
                   onClick={handleRecast}
                   className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"

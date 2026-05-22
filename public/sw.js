@@ -106,7 +106,13 @@
 //     everything in native <video> — no more <Stream> iframe in SparkMode.
 //     iOS Safari swipe smooth; non-Safari uses hls.js via MSE. Old bundle
 //     cached with the dual-player paths would regress. Bump forces fresh.
-const CACHE_NAME = 'uvera-v23';
+//   v24 (2026-05-22): Recast feature flagged off via RECAST_ENABLED=false
+//     in src/data/features.js. All UI surfaces gated: SparkMode Recast
+//     buttons (mobile+desktop), LightboxPlayer Recast button, Library
+//     Recasts tab, UserProfile Recasts segmented control, '#Recast' tag
+//     picker, and the publish-time "Allow Recast" checkbox. Backend +
+//     DB columns untouched. Old bundle still shows the Recast UI.
+const CACHE_NAME = 'uvera-v24';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

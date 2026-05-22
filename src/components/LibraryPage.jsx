@@ -10,6 +10,7 @@ import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseCli
 import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import InlineCharacterCreator from './InlineCharacterCreator';
+import { RECAST_ENABLED } from '../data/features';
 
 /*
  * LibraryPage — IA-v2 §3.2
@@ -23,7 +24,11 @@ import InlineCharacterCreator from './InlineCharacterCreator';
  * First-pass skeleton: each tab renders an "即将推出" placeholder.
  * Data wiring happens after backend/data schema stabilises.
  */
-const TABS = [
+/* §2026-05-22 fei: Recasts tab hidden when RECAST_ENABLED=false. Tab
+   array filtered at module load. Other tabs (Avatars/Works/Series/Uploads/
+   Drafts) untouched. The 'recasts' value is preserved in case feature
+   re-enables — just filter it out of the visible TABS list. */
+const ALL_TABS = [
   { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
   { value: 'recasts',     label: 'Recasts',     icon: VideoCamera  },
@@ -31,6 +36,7 @@ const TABS = [
   { value: 'uploads',     label: 'Uploads',     icon: CloudArrowUp },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
+const TABS = ALL_TABS.filter(t => t.value !== 'recasts' || RECAST_ENABLED);
 
 const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
   const children = node.children.map(cid => allNodes.find(n => n.id === cid)).filter(Boolean);

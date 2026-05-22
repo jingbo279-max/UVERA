@@ -5,6 +5,7 @@ import MasonryGrid from '../components/MasonryGrid';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
+import { RECAST_ENABLED } from '../data/features';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  UserProfilePage — 看别人的主页（route: /u/:userId）         */
@@ -286,10 +287,13 @@ export default function UserProfilePage({
         className="my-3"
       >
         <div className="w-full flex justify-center">
+          {/* §2026-05-22 fei: Recasts tab hidden when RECAST_ENABLED=false.
+              When only one segment remains (Works), SegmentedControl still
+              renders for visual consistency, but it's effectively a label. */}
           <SegmentedControl
             segments={[
               { value: 'works',   label: 'Works' },
-              { value: 'recasts', label: 'Recasts' },
+              ...(RECAST_ENABLED ? [{ value: 'recasts', label: 'Recasts' }] : []),
             ]}
             value={profileTab}
             onChange={setProfileTab}

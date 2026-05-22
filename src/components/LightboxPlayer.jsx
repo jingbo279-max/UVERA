@@ -10,6 +10,7 @@ import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { markAsWatched } from '../utils/watchedHistory';
 import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
+import { RECAST_ENABLED } from '../data/features';
 import { togglePublishedStatus } from '../api/worksService';
 
 /* Shared style for glass control buttons */
@@ -548,7 +549,7 @@ export default function LightboxPlayer({
                     item.allowRecast). Hides for everyone if disabled, including
                     the original creator — they can re-enable via edit-work
                     flow if they want to recast their own work. */}
-                {item.allowRecast && (
+                {RECAST_ENABLED && item.allowRecast && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();

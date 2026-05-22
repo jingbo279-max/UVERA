@@ -10,7 +10,12 @@
  * utils/normalizeRecommended.js#VIDEO_META_BY_TAG 仍保留其 slug 映射，
  * 渲染不会断 —— 本文件只管"新建时可选"的那 4 个。
  * ────────────────────────────────────────────────────────────────────────── */
-export const VIDEO_TAGS = ['#Trailer', '#Vlog', '#MV', '#Short Drama', '#Recast'];
+/* §2026-05-22 fei: '#Recast' removed from the user-facing tag pickers
+   (Admin tag select + Explore filter chips). DB rows tagged '#Recast' from
+   before this change still render via normalizeRecommended.js VIDEO_META_BY_TAG
+   slug mapping — backward compat preserved, just no new ones can be created
+   from the UI. Re-add to this array if RECAST_ENABLED flips back to true. */
+export const VIDEO_TAGS = ['#Trailer', '#Vlog', '#MV', '#Short Drama'];
 
 /* Explore filter chip 行前置 #All sentinel（表示"不过滤"） */
 export const VIDEO_TAG_CHIPS = ['#All', ...VIDEO_TAGS];

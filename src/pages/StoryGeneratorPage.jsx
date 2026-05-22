@@ -21,6 +21,7 @@ import {
   TIER_DISPLAY,
   STORYBOARD_TOKEN_COST,
 } from '../data/plans';
+import { RECAST_ENABLED } from '../data/features';
 import { Lock } from '@phosphor-icons/react';
 import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
@@ -4944,29 +4945,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          </span>
                        </label>
 
-                       <div className="border-t border-background-tertiary my-4" />
-
-                       <label className={`flex items-start gap-3 group ${recastDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
-                         <input
-                           type="checkbox"
-                           checked={allowRecast}
-                           onChange={(e) => setAllowRecast(e.target.checked)}
-                           disabled={recastDisabled}
-                           className="mt-1 w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                           style={{ accentColor: 'var(--color-accent)' }}
-                         />
-                         <span className="flex-1">
-                           <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
-                             <UserSwitch size={16} weight="bold" />
-                             Allow Recast
-                           </span>
-                           <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
-                             {recastDisabled
-                               ? "Not available — this work contains others' protected Avatars."
-                               : 'Let others use their own Avatar in place of characters.'}
-                           </span>
-                         </span>
-                       </label>
+                       {/* §2026-05-22 fei: "Allow Recast" checkbox hidden when
+                           RECAST_ENABLED=false. Divider above only shows when
+                           the checkbox is rendered (避免 dangling divider). */}
+                       {RECAST_ENABLED && (
+                         <>
+                           <div className="border-t border-background-tertiary my-4" />
+                           <label className={`flex items-start gap-3 group ${recastDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
+                             <input
+                               type="checkbox"
+                               checked={allowRecast}
+                               onChange={(e) => setAllowRecast(e.target.checked)}
+                               disabled={recastDisabled}
+                               className="mt-1 w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
+                               style={{ accentColor: 'var(--color-accent)' }}
+                             />
+                             <span className="flex-1">
+                               <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
+                                 <UserSwitch size={16} weight="bold" />
+                                 Allow Recast
+                               </span>
+                               <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
+                                 {recastDisabled
+                                   ? "Not available — this work contains others' protected Avatars."
+                                   : 'Let others use their own Avatar in place of characters.'}
+                               </span>
+                             </span>
+                           </label>
+                         </>
+                       )}
 
                        <p className="mt-4 text-[11px] text-label-quaternary">
                          By publishing, you agree to the{' '}
