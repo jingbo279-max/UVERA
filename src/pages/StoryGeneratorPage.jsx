@@ -2,7 +2,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
-import InlineCharacterCreator from '../components/InlineCharacterCreator';
+// §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
+//   only SELECTS existing Avatars — if user has none, button redirects to
+//   /library. InlineCharacterCreator no longer rendered here.
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { GlassPane } from '../design-system/composites/GlassPane';
 import { Checkbox } from '../design-system/primitives/Checkbox';
@@ -265,7 +267,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [characters, setCharacters] = useState([]);
   const [isLoadingCharacters, setIsLoadingCharacters] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState('');
-  const [isAddingCharacter, setIsAddingCharacter] = useState(false);
+  // §2026-05-22 fei: isAddingCharacter state removed — Actor creation
+  //   moved to LibraryPage. Buttons that used to open the creator now
+  //   navigate('/library') instead.
   const [userTier, setUserTier] = useState('free');
   
   const [transcript, setTranscript] = useState('');
@@ -4220,27 +4224,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </button>
             </div>
             
-            {isAddingCharacter ? (
-              <InlineCharacterCreator 
-                onCancel={() => setIsAddingCharacter(false)} 
-                onSuccess={(newChar) => {
-                  setCharacters(prev => [newChar, ...prev]);
-                  setSelectedCharacterId(newChar.id);
-                  setIsAddingCharacter(false);
-                }} 
-              />
-            ) : isLoadingCharacters ? (
+            {isLoadingCharacters ? (
               <div className="py-20 flex justify-center"><CircleNotch size={32} className="animate-spin text-accent" /></div>
             ) : characters.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
                 <ImageIcon size={48} className="text-label-quaternary mb-4" />
                 <h3 className="text-lg font-medium text-label mb-2">No Actor yet</h3>
-                <p className="text-sm text-label-secondary mb-6 max-w-sm">Capture a photo to create your first Actor — you'll need one before you can generate a story.</p>
-                <button 
-                  onClick={() => setIsAddingCharacter(true)} 
+                <p className="text-sm text-label-secondary mb-6 max-w-sm">
+                  Create your first Actor in the Library — capture a photo or upload one. You'll need an Actor before you can generate a story.
+                </p>
+                <button
+                  onClick={() => navigate('/library')}
                   className="px-6 py-3 bg-label text-background rounded-full font-medium"
                 >
-                  Open camera to create Actor
+                  Go to Library to create Actor
                 </button>
               </div>
             ) : (
@@ -4329,18 +4326,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       );
                     }
 
-                    /* ── Unlocked + New Actor 按钮 ── */
+                    /* §2026-05-22 fei: "+ New Actor" 按钮跳到 Library 而不是
+                       本地打开 creator — Library 现在是 Actor 创建的唯一入口。 */
                     return (
                       <button
-                        onClick={() => setIsAddingCharacter(true)}
+                        onClick={() => navigate('/library')}
                         className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer transition-colors"
-                        title="Create new Actor (real-person photo)"
+                        title="Create new Actor in Library"
                       >
                         <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
                           <span className="text-xl leading-none font-medium">+</span>
                         </div>
                         <span className="text-sm font-medium">New Actor</span>
-                        <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{actorLimit})</span>
+                        <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{actorLimit}) · in Library</span>
                       </button>
                     );
                   })()}

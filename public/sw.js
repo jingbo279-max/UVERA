@@ -78,7 +78,11 @@
 //     CHECK constraint allow-lists (VALID_GENERATION_TYPES + VALID_VENDORS).
 //     Plus extended migration to also fix vendor='openai' violation.
 //     Pure worker + migration change, but bump anyway for hygiene.
-const CACHE_NAME = 'uvera-v17';
+//   v18 (2026-05-22): Actor creation flow moved from StoryGenerator step 0
+//     to LibraryPage. StoryGen empty state + "+New Actor" tile both
+//     navigate('/library') now. Library has InlineCharacterCreator inline
+//     above the avatars grid.
+const CACHE_NAME = 'uvera-v18';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

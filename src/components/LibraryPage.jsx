@@ -9,6 +9,7 @@ import { SIDEBAR_MODE } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseClient';
 import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
+import InlineCharacterCreator from './InlineCharacterCreator';
 
 /*
  * LibraryPage — IA-v2 §3.2
@@ -177,6 +178,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   // Avatars State
   const [avatars, setAvatars] = useState([]);
   const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
+  // §2026-05-22 fei: Actor creation moved from StoryGenerator step 0 to here.
+  //   isAddingActor=true → render InlineCharacterCreator overlay.
+  const [isAddingActor, setIsAddingActor] = useState(false);
 
   // User tier (for +New Avatar tier-gate; mirrors Create/Short Quick Mode locked card UX)
   const [userTier, setUserTier] = useState('free');
@@ -711,27 +715,42 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         {/* Content Area */}
         {tab === 'avatars' ? (
           <div className="animate-fade-in">
+            {/* §2026-05-22 fei: Actor creation now happens HERE in Library
+                instead of inside StoryGenerator step 0. Renders inline above
+                the grid so user has context of their existing Avatars while
+                creating a new one. */}
+            {isAddingActor && (
+              <div className="mb-6">
+                <InlineCharacterCreator
+                  onCancel={() => setIsAddingActor(false)}
+                  onSuccess={(newChar) => {
+                    setAvatars(prev => [newChar, ...prev]);
+                    setIsAddingActor(false);
+                  }}
+                />
+              </div>
+            )}
             {isLoadingAvatars ? (
               <div className="min-h-[50vh] flex justify-center items-center">
                 <CircleNotch size={32} className="animate-spin text-accent" />
               </div>
-            ) : sourceAvatars.length === 0 ? (
+            ) : sourceAvatars.length === 0 && !isAddingActor ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <Smiley size={36} weight="regular" />
                 </div>
                 <p className="text-xl font-medium text-label mb-2">No Actors yet</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  Capture and upload a photo in Create to build your first Actor.
+                  Open the camera or upload a photo to build your first Actor.
                 </p>
                 <button
-                  onClick={() => window.location.href='/create'}
+                  onClick={() => setIsAddingActor(true)}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
                 >
-                  Go to Create
+                  Open camera to create Actor
                 </button>
               </div>
-            ) : (
+            ) : sourceAvatars.length === 0 ? null : (
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {sourceAvatars.map(char => (
                   <AvatarThumbCard
@@ -746,12 +765,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     onDelete={(e) => handleDeleteCharacter(char.id, e)}
                   />
                 ))}
-                
+
                 {(() => {
                   /* 2026-05-14 Leon — locked-state UX 与 Create/Short/Quick Mode 同款,
                      视觉/文案一致(Lock icon + 套餐限额描述 + Upgrade Plan CTA)。
-                     Library 这里和 Create 那里是新增 Actor 的两个入口,达到限额时
-                     行为应该一样:不能继续按,要清楚解释为什么 + 给升级路径。 */
+                     §2026-05-22 fei: New Actor 按钮直接打开 InlineCharacterCreator
+                     (上方 isAddingActor block), 不再 navigate 到 /create。
+                     Library 现在是 Actor 创建的唯一入口。 */
                   const actorLimit = getTierLimits(userTier).actors;
                   const canAddMore = canCreateActor(userTier, sourceAvatars.length);
                   const nextTier   = getNextTier(userTier);
@@ -795,9 +815,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
                   return (
                     <button
-                      onClick={() => navigate('/create/short')}
-                      className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all"
-                      title="Create a new Avatar from a photo"
+                      onClick={() => setIsAddingActor(true)}
+                      disabled={isAddingActor}
+                      className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={isAddingActor ? 'Creator already open above' : 'Create a new Actor from a photo'}
                     >
                       <Plus size={24} className="mb-2" />
                       <span className="text-sm font-medium">New Actor</span>
