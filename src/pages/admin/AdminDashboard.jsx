@@ -6844,6 +6844,7 @@ const MigrateVideosCard = () => {
     setPhase('running');
     setProgress({ batches: 0, migrated: 0, failed: 0, items: [] });
     setBatchStartedAt(Date.now());
+    console.log('[MigrateVideos] starting…');
     try {
       const jwt = await getJwt();
       let batches = 0;
@@ -6858,17 +6859,26 @@ const MigrateVideosCard = () => {
       // Hard cap 250 batches × 2 rows = 500 videos max per session — defensive.
       while (batches < 250) {
         setBatchStartedAt(Date.now());  // reset timer per batch
+        console.log(`[MigrateVideos] requesting batch ${batches + 1}…`);
         const json = await callBatch(jwt, { limit: 2 });
-        if (!json.items || json.items.length === 0) break;
+        console.log(`[MigrateVideos] batch ${batches + 1} response:`, json);
+        if (!json.items || json.items.length === 0) {
+          console.log('[MigrateVideos] no more candidates — done.');
+          break;
+        }
         batches++;
         migrated += json.migrated || 0;
         failed += json.failed || 0;
         allItems = [...allItems, ...json.items];
         setProgress({ batches, migrated, failed, items: allItems });
-        if (json.migrated === 0 && json.failed === 0) break;  // nothing actionable left
+        if (json.migrated === 0 && json.failed === 0) {
+          console.log('[MigrateVideos] batch returned items but 0 actionable — stopping.');
+          break;  // nothing actionable left
+        }
       }
       setPhase('done');
     } catch (err) {
+      console.error('[MigrateVideos] error:', err);
       setError(err.message);
       setPhase('done');
     } finally {
@@ -7014,6 +7024,25 @@ const MigrateVideosCard = () => {
               className="mt-3 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
             >
               ▶️ Migrate {preview.processed} videos
+            </button>
+          </div>
+        )}
+
+        {/* §2026-05-23 fei: empty-state when migration completes with 0 items.
+            Previously this case left the card blank — user clicked Start and
+            saw nothing because both the running spinner and the progress
+            block require items.length > 0, and the idle button row is hidden
+            when phase === 'done'. Now we show an explicit "nothing to do". */}
+        {phase === 'done' && progress.items.length === 0 && (
+          <div className="bg-emerald-950/30 border border-emerald-900 rounded-lg p-4">
+            <div className="text-sm text-emerald-300 mb-3">
+              ✓ All videos are already on Cloudflare Stream — nothing to migrate.
+            </div>
+            <button
+              onClick={() => { setPhase('idle'); setProgress({ batches: 0, migrated: 0, failed: 0, items: [] }); setPreview(null); }}
+              className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              ← Back
             </button>
           </div>
         )}

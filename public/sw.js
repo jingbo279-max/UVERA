@@ -137,7 +137,14 @@
 //       · Migration spinner now shows live "Xs elapsed" counter + warns red
 //         when batch exceeds 120s, so users can tell a long poll-until-ready
 //         batch from a hang.
-const CACHE_NAME = 'uvera-v29';
+//   v30 (2026-05-23): MigrateVideosCard empty-state + console-log diagnostics.
+//       · Migration completing with 0 items previously left the card blank
+//         (running-block needs items.length > 0, done-block needs items.length
+//         > 0, idle-buttons hidden when phase='done'). Now shows explicit
+//         "✓ All videos already on Stream — nothing to migrate" panel.
+//       · runMigration now console.logs each batch request/response so blank
+//         screens can be diagnosed from devtools without redeploying.
+const CACHE_NAME = 'uvera-v30';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
