@@ -519,6 +519,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const RESOLUTION_CREDITS_PER_SEC = { '480p': 4, '720p': 6, '1080p': 12 };
   const computeFreeModeCredits = (dur, res) => (RESOLUTION_CREDITS_PER_SEC[res] || 6) * dur;
   const freeModeCost = computeFreeModeCredits(freeDuration, videoResolution);
+  // §2026-05-22 fei: Quick mode used to silently charge a flat 15 inside
+  //   handleGenerateVideo (deep inside render station, after storyboard
+  //   gen). Users entered render station with no idea what it'd cost.
+  //   Now Quick mode uses the SAME formula as Free mode (resolution ×
+  //   duration), shown upfront on the "Next: Render" entry button with
+  //   a confirm modal. handleGenerateVideo no longer charges (already
+  //   paid at entry). Refund on hard pipeline failure.
+  const quickModeCost = computeFreeModeCredits(
+    (generatedScript?.totalDuration) || 5,
+    videoResolution
+  );
+  // pendingRenderConfirm = { cost, durationSec, resolution } | null
+  //   null  → no modal
+  //   value → modal open with cost preview; user confirms or cancels
+  const [pendingRenderConfirm, setPendingRenderConfirm] = useState(null);
   const [videoRatio, setVideoRatio] = useState('16:9');
   const [showAssetPicker, setShowAssetPicker] = useState(false);
   const [assetPickerPos, setAssetPickerPos] = useState({ top: 0, left: 0 });
@@ -741,8 +756,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       !autoRenderTriggeredRef.current
     ) {
       autoRenderTriggeredRef.current = true;
-      console.log("[Sequel] Script ready — auto-advancing to render…");
-      handleNextToRender();
+      console.log("[Sequel] Script ready — opening render cost-confirm modal…");
+      // §2026-05-22 fei: sequel/continuation flow also goes through the
+      //   cost-confirm modal. User clicked "Continue this story" knowing
+      //   they'd pay, but showing the explicit cost + confirm is consistent
+      //   with the Quick mode entry UX. If they cancel, they're back on
+      //   step 3 with the generated script ready.
+      handleRequestRenderEntry();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSequel, isRecast, generatedScript, isGeneratingScript, renderProgress]);
@@ -1165,9 +1185,66 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
 
+  // §2026-05-22 fei: gates entry to Render Station behind a cost-confirm
+  //   modal. Replaces the old "click Next: Render → silent flat 15 charge
+  //   somewhere later inside the pipeline" UX. User sees the actual cost
+  //   (resolution × duration), confirms explicitly, credits are deducted
+  //   THEN we hand off to handleNextToRender. If the pipeline fails hard
+  //   (storyboard or video), runConfirmedRenderEntry refunds.
+  const handleRequestRenderEntry = () => {
+    const cost = quickModeCost;
+    // Insufficient credits → existing upgrade-nudge modal
+    if (credits < cost) {
+      setTokenAlert({
+        required: cost,
+        current: credits,
+        context: `${(generatedScript?.totalDuration) || 5}s ${videoResolution} video`,
+      });
+      return;
+    }
+    setPendingRenderConfirm({
+      cost,
+      durationSec: (generatedScript?.totalDuration) || 5,
+      resolution: videoResolution,
+    });
+  };
+
+  const runConfirmedRenderEntry = async () => {
+    const confirmInfo = pendingRenderConfirm;
+    if (!confirmInfo) return;
+    setPendingRenderConfirm(null);
+    let charged = false;
+    try {
+      // Deduct BEFORE entering render station — UX promise: "you saw the
+      // cost, confirmed, balance is gone now."
+      const newCredits = await updateCredits(-confirmInfo.cost);
+      if (typeof newCredits === 'number') setCredits(newCredits);
+      else setCredits(c => Math.max(0, c - confirmInfo.cost));
+      charged = true;
+      // Hand off to the existing storyboard + video pipeline. Inside
+      //   handleGenerateVideo we now skip the flat 15 charge (already paid).
+      await handleNextToRender();
+    } catch (err) {
+      console.error('Render entry failed:', err);
+      // Refund if we charged but pipeline broke before video kicked off.
+      //   Video gen happens later inside handleGenerateVideo (separate
+      //   click), so a failure here means we got nothing usable.
+      if (charged) {
+        try {
+          await updateCredits(confirmInfo.cost);
+          setCredits(c => c + confirmInfo.cost);
+          console.log(`[render-entry] refunded ${confirmInfo.cost} tokens after pipeline failure`);
+        } catch (refundErr) {
+          console.error('[render-entry] refund failed (contact support):', refundErr);
+        }
+      }
+      alert(formatError(err, 'Failed to enter render station.'));
+    }
+  };
+
   const handleNextToRender = async () => {
     setStep(4);
-    
+
     try {
       // 1. Concept Art
       setRenderProgress(1);
@@ -1257,16 +1334,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   const handleGenerateVideo = async () => {
-    if (credits < 15) {
-      setTokenAlert({ required: 15, current: credits, context: 'Video generation' });
-      return;
-    }
-
+    // §2026-05-22 fei: Quick mode is now charged UPFRONT at the entry
+    //   button (handleRequestRenderEntry → runConfirmedRenderEntry).
+    //   handleGenerateVideo runs INSIDE render station after storyboard
+    //   preview, so it never charges anymore — user already paid the
+    //   resolution × duration cost to enter. The old flat-15 charge here
+    //   was a UX trap: silent deduction with no upfront preview.
     try {
-      // Deduct 15 credits first
-      await updateCredits(-15);
-      setCredits(c => Math.max(0, c - 15));
-
       // 2. Review Phase
       setRenderProgress(2);
       await new Promise(r => setTimeout(r, 2000)); // Mocking the Ark review for now
@@ -4381,10 +4455,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </p>
                   </div>
                   <button
-                    onClick={handleNextToRender}
+                    onClick={handleRequestRenderEntry}
                     className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
                   >
-                    Next: Render <VideoCamera size={14} />
+                    Render ({quickModeCost} Tokens) <VideoCamera size={14} />
                   </button>
                 </div>
 
@@ -4817,6 +4891,68 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 Top up
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Render entry cost-confirm modal (Quick mode §2026-05-22 fei) ────
+            Shown when user clicks "Render (XX Tokens)" on the script-ready
+            step. Same visual language as tokenAlert above (centered card +
+            backdrop). User can preview cost breakdown then Confirm (deduct
+            + enter render station) or Cancel (back to script review). */}
+      {pendingRenderConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-fade-in">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPendingRenderConfirm(null)} />
+          <div className="relative max-w-sm w-full rounded-2xl bg-background-secondary border border-background-tertiary p-6 shadow-2xl">
+            <div className="flex items-start gap-3 mb-5">
+              <div className="w-10 h-10 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0">
+                <VideoCamera size={20} weight="fill" className="text-accent" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-base font-semibold text-label">Confirm render</h3>
+                <p className="text-sm text-label-secondary mt-1">
+                  Rendering will deduct tokens from your balance immediately.
+                  If the pipeline fails before video starts, tokens are refunded.
+                </p>
+              </div>
+            </div>
+            <div className="bg-background border border-background-tertiary rounded-xl p-3 mb-5 space-y-1.5 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-label-secondary">Duration</span>
+                <span className="font-semibold text-label tabular-nums">{pendingRenderConfirm.durationSec}s</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-label-secondary">Resolution</span>
+                <span className="font-semibold text-label tabular-nums">{pendingRenderConfirm.resolution}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-label-secondary">Rate</span>
+                <span className="font-semibold text-label tabular-nums">{RESOLUTION_CREDITS_PER_SEC[pendingRenderConfirm.resolution] || 6} / sec</span>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-background-tertiary">
+                <span className="text-label-secondary">Total cost</span>
+                <span className="font-semibold text-accent tabular-nums">{pendingRenderConfirm.cost} Tokens</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-label-secondary">Balance after</span>
+                <span className="font-semibold text-label tabular-nums">{credits - pendingRenderConfirm.cost}</span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPendingRenderConfirm(null)}
+                className="flex-1 px-4 py-2.5 rounded-full border border-background-tertiary text-sm font-medium text-label-secondary hover:bg-background-tertiary transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={runConfirmedRenderEntry}
+                className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                Confirm & render
                 <ArrowRight size={14} />
               </button>
             </div>
