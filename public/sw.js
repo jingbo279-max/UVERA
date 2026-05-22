@@ -30,7 +30,11 @@
 //     reason-map extension (openai_prompt_moderation). New deploy needs
 //     SW bump so the safety-fallback alert text comes from the new
 //     bundle, not the v5-cached one.
-const CACHE_NAME = 'uvera-v6';
+//   v7 (2026-05-22): Storyboard token cost + regenerate-confirm modal.
+//     Cost breakdown UI changed materially (entry shows storyboard +
+//     video rows; regenerate shows storyboard-only). Old cached bundle
+//     would show flat-cost UI with no breakdown.
+const CACHE_NAME = 'uvera-v7';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

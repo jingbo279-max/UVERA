@@ -85,6 +85,20 @@ export const VIDEO_TOKEN_COST = {
   // '4K':  TBD —— neodomain 支持后定
 };
 
+/* ── Storyboard image token cost (§2026-05-22 fei) ─────────────────────────────
+ * Per-storyboard-image charge added to the render cost calculation. Each
+ * render entry charges (storyboard + video); each "Not quite right —
+ * regenerate" click charges another storyboard. Tuned to cover OpenAI's
+ * gpt-image-2 pricing with margin:
+ *   · OpenAI 'medium' quality: $0.042/image → 1.3 tokens at our $0.033/tk rate
+ *   · OpenAI 'high' quality:   $0.167/image → 5.0 tokens at our $0.033/tk rate
+ * Flat 3 tokens is between the two: covers medium with healthy margin,
+ * undercharges high (we'd lose ~$0.07/image at high — admin task to bump if
+ * we keep high quality long-term). Default product config is 'medium' since
+ * fei 2026-05-22, so 3 is right.
+ */
+export const STORYBOARD_TOKEN_COST = 3;
+
 /* ── Tier ordering & metadata ────────────────────────────────────────────── */
 export const TIER_ORDER = ['free', 'starter', 'creator', 'studio'];
 
