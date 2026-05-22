@@ -2906,11 +2906,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    <button onClick={() => setShowCastPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                  </div>
                  <div className="flex flex-wrap gap-3">
-                   {characters.map(char => {
+                   {/* §2026-05-22 fei: filter out legacy AI-generated characters
+                       — picker shows only source Avatars (uploaded photos). */}
+                   {characters.filter(char => {
+                     try {
+                       const f = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
+                       return f.createdVia !== 'generated_concept';
+                     } catch { return true; }
+                   }).map(char => {
                      const isSelected = seriesCastIds.includes(char.id);
                      return (
-                       <button 
-                         key={char.id} 
+                       <button
+                         key={char.id}
                          onClick={() => {
                            if(isSelected) setSeriesCastIds(prev => prev.filter(id => id !== char.id));
                            else setSeriesCastIds(prev => [...prev, char.id]);
@@ -3278,14 +3285,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </div>
                 )}
 
-                {/* Add Character as Asset */}
+                {/* §2026-05-22 fei: was "Pick Actor / Char" — Character
+                    concept deleted, label simplified to "Pick Actor". */}
                 {freeAssets.length < 12 && (
                   <button
                     onClick={() => setShowCharacterAssetPicker(prev => !prev)}
                     className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showCharacterAssetPicker ? 'border-accent bg-accent/5 text-accent' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-accent hover:text-accent'}`}
                   >
                     <UserCirclePlus size={24} className="mb-1" />
-                    <span className="text-[10px]">Pick Actor / Char</span>
+                    <span className="text-[10px]">Pick Actor</span>
                   </button>
                 )}
 
@@ -3377,13 +3385,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         </div>
                       )}
                       
-                      {!generateAssetRefUrl && characters.length > 0 && (
-                        <div 
+                      {/* §2026-05-22 fei: filter generated_concept + relabel
+                          "Pick Actor / Char" → "Pick Actor". Picker only shows
+                          source Avatars (uploaded photos). */}
+                      {!generateAssetRefUrl && characters.some(c => {
+                        try {
+                          const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
+                          return f.createdVia !== 'generated_concept';
+                        } catch { return true; }
+                      }) && (
+                        <div
                           className={`relative w-20 h-20 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition shrink-0 ${showGenerateAssetCharPicker ? 'border-purple-500 bg-purple-50 text-purple-600' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
                           <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-purple-500" : "text-label-tertiary"} />
-                          <span className="text-[9px] mt-0.5">Pick Actor / Char</span>
+                          <span className="text-[9px] mt-0.5">Pick Actor</span>
                         </div>
                       )}
 
@@ -3402,26 +3418,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       )}
                     </div>
                     
-                    {/* Character Photos List (Collapsible) */}
-                    {showGenerateAssetCharPicker && characters.length > 0 && !generateAssetRefUrl && (
-                      <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
-                        <p className="text-[10px] text-label-secondary mb-2">Pick an Avatar photo as reference:</p>
-                        <div className="flex gap-2 overflow-x-auto pb-1">
-                          {characters.map(char => (
-                            <button
-                              key={char.id}
-                              onClick={() => {
-                                setGenerateAssetRefUrl(char.photo_url);
-                                setShowGenerateAssetCharPicker(false);
-                              }}
-                              className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-purple-400 transition-colors bg-background"
-                            >
-                              <img src={char.photo_url} className="w-full h-full object-cover" />
-                            </button>
-                          ))}
+                    {/* §2026-05-22 fei: filter to source Avatars only. */}
+                    {showGenerateAssetCharPicker && !generateAssetRefUrl && (() => {
+                      const avatarsOnly = characters.filter(c => {
+                        try {
+                          const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
+                          return f.createdVia !== 'generated_concept';
+                        } catch { return true; }
+                      });
+                      if (avatarsOnly.length === 0) return null;
+                      return (
+                        <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
+                          <p className="text-[10px] text-label-secondary mb-2">Pick an Avatar photo as reference:</p>
+                          <div className="flex gap-2 overflow-x-auto pb-1">
+                            {avatarsOnly.map(char => (
+                              <button
+                                key={char.id}
+                                onClick={() => {
+                                  setGenerateAssetRefUrl(char.photo_url);
+                                  setShowGenerateAssetCharPicker(false);
+                                }}
+                                className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-purple-400 transition-colors bg-background"
+                              >
+                                <img src={char.photo_url} className="w-full h-full object-cover" />
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   <p className="text-[10px] text-label-quaternary mt-2">Generates the image with Gemini, auto-saves to your asset library, and attaches it as a reference.</p>
@@ -3429,17 +3454,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               )}
 
               {/* Character Asset Picker Panel */}
-              {showCharacterAssetPicker && (
+              {/* §2026-05-22 fei: pickers filtered to show only source Avatars
+                  (no AI-generated characters). Empty-state copy points to
+                  Library since Actor creation moved there. */}
+              {showCharacterAssetPicker && (() => {
+                const avatarsOnly = characters.filter(char => {
+                  try {
+                    const f = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
+                    return f.createdVia !== 'generated_concept';
+                  } catch { return true; }
+                });
+                return (
                 <div className="w-full p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="text-sm font-medium text-label">Choose Avatar as reference</h4>
                     <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
-                  {characters.length === 0 ? (
-                    <p className="text-sm text-label-secondary text-center py-4">No Avatar yet — create one in Quick mode first.</p>
+                  {avatarsOnly.length === 0 ? (
+                    <p className="text-sm text-label-secondary text-center py-4">
+                      No Avatar yet —{' '}
+                      <button onClick={() => navigate('/library')} className="text-accent underline hover:opacity-80">
+                        create one in Library
+                      </button>{' '}
+                      first.
+                    </p>
                   ) : (
                     <div className="flex flex-wrap gap-3">
-                      {characters.map(char => {
+                      {avatarsOnly.map(char => {
                         const alreadyAdded = freeAssets.some(a => a.url === char.photo_url);
                         return (
                           <button
@@ -3465,7 +3506,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
 
               {/* History Asset Shortcuts */}
               {historyAssets.length > 0 && (

@@ -82,7 +82,11 @@
 //     to LibraryPage. StoryGen empty state + "+New Actor" tile both
 //     navigate('/library') now. Library has InlineCharacterCreator inline
 //     above the avatars grid.
-const CACHE_NAME = 'uvera-v18';
+//   v19 (2026-05-22): Free mode "Pick Actor / Char" pickers (3 of them —
+//     main asset picker, generate-asset reference picker, series cast
+//     picker) filtered to show only source Avatars (no AI-generated
+//     character rows). Label simplified to "Pick Actor".
+const CACHE_NAME = 'uvera-v19';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
