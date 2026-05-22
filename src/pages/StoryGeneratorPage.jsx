@@ -1262,6 +1262,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (conceptRes?.safetyFallbackTriggered) {
         const reasonMap = {
           openai_safety_filter: 'OpenAI rejected the reference photo (real-person likeness in the source image). We generated the storyboard from the script alone — character may not perfectly match your reference.',
+          openai_prompt_moderation: 'OpenAI flagged some script content as sensitive (violence, real names, mature themes). We rendered a generic key visual based on style + character + mood, without the specific story beats.',
           reference_fetch_failed_403: 'Reference photo URL was inaccessible (403). We generated from the script alone.',
           reference_fetch_failed_404: 'Reference photo URL was not found (404). We generated from the script alone.',
         };

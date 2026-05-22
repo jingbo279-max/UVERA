@@ -26,7 +26,11 @@
 //     that pointed to the OLD bundle hash. Bumping forces every existing
 //     SW instance to evict v4 + re-fetch /index.html on next navigation,
 //     which then loads the new bundle without the alert.
-const CACHE_NAME = 'uvera-v5';
+//   v6 (2026-05-22): OpenAI prompt-moderation auto-retry + frontend
+//     reason-map extension (openai_prompt_moderation). New deploy needs
+//     SW bump so the safety-fallback alert text comes from the new
+//     bundle, not the v5-cached one.
+const CACHE_NAME = 'uvera-v6';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
