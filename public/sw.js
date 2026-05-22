@@ -96,7 +96,11 @@
 //     plus safe URL upgrade onEnded (swap to CDN URL when not playing,
 //     for fast replay). Doesn't fix Volces TOS slowness fundamentally
 //     — that's a CDN routing issue with Chinese-origin signed URLs.
-const CACHE_NAME = 'uvera-v21';
+//   v22 (2026-05-22): Spark feed swipe-back fix. Pre-render prev slot
+//     (pos=0) in addition to active+next, so swipe-down doesn't mount
+//     a fresh <video> from scratch (which causes 1-3s black on iOS).
+//     Bandwidth cost: ~50KB extra metadata per video, worth it for UX.
+const CACHE_NAME = 'uvera-v22';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

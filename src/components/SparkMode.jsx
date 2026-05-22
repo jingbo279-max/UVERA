@@ -1139,9 +1139,23 @@ export default function SparkMode({
                     draggable={false}
                   />
                 )}
-                {/* Render active slot + next slot (pos===2) for preload；prev (pos===0) 跳过以省带宽。
-                 * non-active slot：autoplay=false、muted、无 ref/onEnded/onTimeUpdate，让浏览器仅下载不播放。 */}
-                {slotItem && slotItem.video && (isActive || pos === 2) && (() => {
+                {/* §2026-05-22 fei: include prev slot (pos===0) in the pre-render.
+                 *
+                 *   Original policy: render active (pos=1) + next (pos=2), skip prev (pos=0)
+                 *   to save bandwidth.
+                 *   Bug fei reported: swipe-down (to PREVIOUS video) caused "卡在黑屏"
+                 *   on iOS Safari — video element wasn't pre-mounted, so swipe forced
+                 *   fresh mount + metadata fetch from scratch (~1-3s of black on iOS).
+                 *
+                 *   New policy: pre-render all 3 slots (prev / active / next). Non-active
+                 *   slots use preload="metadata" (only ~50KB per video, just enough for
+                 *   duration + first frame), so bandwidth cost is minimal compared to
+                 *   the active video's full stream. Trade ~50KB per swipe-back for
+                 *   smooth UX.
+                 *
+                 *   non-active slot: autoplay=false, muted, no handlers — browser
+                 *   downloads metadata only. */}
+                {slotItem && slotItem.video && (isActive || pos === 0 || pos === 2) && (() => {
                   // Detection via shared helper — pre-fix only matched
                   // videodelivery.net, missed iframe.cloudflarestream.com
                   // URLs that user-uploaded videos use.
