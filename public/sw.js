@@ -72,7 +72,9 @@
 //     upload runs as fire-and-forget background task, silently upgrading
 //     URLs + DB row when done. Old bundle would still await the upload
 //     synchronously — bump forces fresh fetch.
-const CACHE_NAME = 'uvera-v15';
+//   v16 (2026-05-22): admin Logs view adds storyboard_image filter +
+//     fuchsia badge. Old bundle's TYPE_FILTERS list missing the entry.
+const CACHE_NAME = 'uvera-v16';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

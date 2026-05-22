@@ -1046,11 +1046,13 @@ const GenerationLogsView = () => {
   ];
 
   // Mirrors the generation_type CHECK constraint in
-  // migrations/20260509_generation_logs_extend.up.sql.
+  // migrations/20260509_generation_logs_extend.up.sql
+  // + 20260522_generation_logs_storyboard_type.up.sql (storyboard_image).
   const TYPE_FILTERS = [
     { id: 'all',                label: 'All types' },
     { id: 'video',              label: 'Video gen' },
-    { id: 'concept_image',      label: 'Concept img' },
+    { id: 'storyboard_image',   label: 'Storyboard (GPT-image-2)' },
+    { id: 'concept_image',      label: 'Concept img (Gemini legacy)' },
     { id: 'asset_describe',     label: 'Describe' },
     { id: 'optimize_prompt',    label: 'Optimize prompt' },
     { id: 'random_ideas',       label: 'Ideas' },
@@ -1224,13 +1226,14 @@ const GenerationLogsView = () => {
                       </td>
                       <td className="px-3 py-2">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                          r.generation_type === 'video'           ? 'bg-purple-500/10 text-purple-300' :
-                          r.generation_type === 'concept_image'   ? 'bg-blue-500/10 text-blue-300' :
-                          r.generation_type === 'asset_describe'  ? 'bg-cyan-500/10 text-cyan-300' :
-                          r.generation_type === 'optimize_prompt' ? 'bg-amber-500/10 text-amber-300' :
-                          r.generation_type === 'random_ideas'    ? 'bg-pink-500/10 text-pink-300' :
-                          r.generation_type === 'script'          ? 'bg-emerald-500/10 text-emerald-300' :
-                                                                    'bg-zinc-700/30 text-zinc-300'
+                          r.generation_type === 'video'             ? 'bg-purple-500/10 text-purple-300' :
+                          r.generation_type === 'storyboard_image'  ? 'bg-fuchsia-500/10 text-fuchsia-300' :
+                          r.generation_type === 'concept_image'     ? 'bg-blue-500/10 text-blue-300' :
+                          r.generation_type === 'asset_describe'    ? 'bg-cyan-500/10 text-cyan-300' :
+                          r.generation_type === 'optimize_prompt'   ? 'bg-amber-500/10 text-amber-300' :
+                          r.generation_type === 'random_ideas'      ? 'bg-pink-500/10 text-pink-300' :
+                          r.generation_type === 'script'            ? 'bg-emerald-500/10 text-emerald-300' :
+                                                                      'bg-zinc-700/30 text-zinc-300'
                         }`}>{r.generation_type || '?'}</span>
                       </td>
                       <td className="px-3 py-2 text-zinc-400 font-mono text-[10px] max-w-[200px] truncate" title={r.endpoint || ''}>
