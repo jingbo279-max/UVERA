@@ -19,7 +19,14 @@
 //     甲方-report'd "Offline" plaintext when v3 install partially failed);
 //     navigation fallback returns proper HTML page instead of bare text;
 //     opportunistic SWR caches '/' on every successful fetch.
-const CACHE_NAME = 'uvera-v4';
+//   v5 (2026-05-22): forced eviction after AI-Character concept deletion.
+//     fei reported "9/8 Characters · Upgrade to Studio" alert still firing
+//     post-deploy — source code IS clean (commit 97702a8 deleted the
+//     trigger + the entire concept), but v4 was serving cached /index.html
+//     that pointed to the OLD bundle hash. Bumping forces every existing
+//     SW instance to evict v4 + re-fetch /index.html on next navigation,
+//     which then loads the new bundle without the alert.
+const CACHE_NAME = 'uvera-v5';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
