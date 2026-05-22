@@ -1,0 +1,136 @@
+import React, { forwardRef, useRef, useEffect } from 'react';
+import Hls from 'hls.js';
+import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
+
+/**
+ * UnifiedVideoPlayer — §2026-05-22 fei
+ *
+ * One <video> element, one rendering path, every browser.
+ *
+ * Background:
+ *   Before this, we had TWO players coexisting:
+ *     · <Stream> iframe (cloudflare-stream-react) — for CF Stream videos
+ *     · native <video>  — for direct .mp4 URLs (R2, OSS, etc)
+ *   Two players = two failure modes. iOS Safari swipe-back on the iframe
+ *   variant caused 1-3s black screens (iframe mount cost). AI-gen videos
+ *   (R2 .mp4 → native <video>) worked fine. User-uploaded (CF Stream →
+ *   iframe) didn't.
+ *
+ *   fei 决定: 把所有视频统一迁到 CF Stream + 播放器也统一。
+ *
+ * Strategy (this component):
+ *   ALWAYS render a native <video>. For Stream URLs:
+ *     · Safari (iOS + macOS): native HLS in <video src={hls.m3u8}>
+ *     · Other browsers: hls.js attaches HLS-via-MSE to the same <video>
+ *   Either way, the React tree contains a single <video> element. No
+ *   iframe ever. Same lifecycle, same events, same ref. iOS swipe-back
+ *   stays smooth because the <video> is just a DOM element React can
+ *   reconcile cleanly.
+ *
+ * Props passed through:
+ *   src, poster, controls, autoPlay, muted, playsInline, preload,
+ *   className, style, onEnded, onLoadedMetadata, onTimeUpdate, onPlay
+ *
+ * Ref: forwarded to the underlying <video> in all cases.
+ */
+const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
+  const {
+    src,
+    poster,
+    controls,
+    autoPlay,
+    muted,
+    playsInline = true,
+    preload,
+    className,
+    style,
+    onEnded,
+    onLoadedMetadata,
+    onTimeUpdate,
+    onPlay,
+  } = props;
+
+  // Internal ref for hls.js attachment. We expose the same element via
+  //   the forwarded ref (caller can still call .play() / .pause() / read
+  //   .currentTime), AND keep an internal handle for hls.js teardown.
+  const internalRef = useRef(null);
+  const hlsInstanceRef = useRef(null);
+
+  // Resolve which URL to feed the <video> element + whether we need hls.js
+  const isStream = src && isStreamUrl(src);
+  const cfUid = isStream ? extractStreamUid(src) : null;
+  const hlsUrl = isStream && cfUid ? streamUidToHlsUrl(cfUid) : null;
+
+  // Final video src:
+  //   · Direct URL (mp4/webm/etc) — use as-is
+  //   · Stream URL with native HLS support — use hlsUrl, browser decodes natively
+  //   · Stream URL without native HLS — use empty string, hls.js attaches buffer
+  //     manually via MediaSource (effect below)
+  const videoSrc = !isStream
+    ? src
+    : (canPlayHlsNatively() && hlsUrl)
+      ? hlsUrl
+      : undefined;  // hls.js will set the source via MSE
+
+  // §2026-05-22 fei: hls.js attach effect.
+  //   Only runs when: src is a Stream URL AND browser doesn't support
+  //   native HLS (Chrome/Firefox/Android Chrome/Edge).
+  //   hls.js attaches to the <video> element, fetches HLS manifest,
+  //   processes chunks via Media Source Extensions, feeds them to <video>.
+  //   From React's perspective the <video> is just a normal element —
+  //   same reconciliation, same swipe-friendly behavior.
+  useEffect(() => {
+    if (!isStream || !hlsUrl) return;
+    if (canPlayHlsNatively()) return;  // Safari handles it natively, skip hls.js
+    if (!Hls.isSupported()) {
+      console.warn('[UnifiedVideoPlayer] hls.js not supported in this browser, video may not play');
+      return;
+    }
+
+    const video = internalRef.current;
+    if (!video) return;
+
+    const hls = new Hls({
+      // Defaults are mostly fine. Tweak as needed for swipe UX:
+      maxBufferLength: 30,     // 30s ahead buffer
+      maxMaxBufferLength: 60,  // hard ceiling
+      enableWorker: true,      // off-main-thread parsing
+    });
+    hlsInstanceRef.current = hls;
+    hls.loadSource(hlsUrl);
+    hls.attachMedia(video);
+
+    return () => {
+      hls.destroy();
+      hlsInstanceRef.current = null;
+    };
+  }, [hlsUrl, isStream]);
+
+  // Forward ref to internal video element
+  const setRefs = (el) => {
+    internalRef.current = el;
+    if (typeof ref === 'function') ref(el);
+    else if (ref) ref.current = el;
+  };
+
+  return (
+    <video
+      ref={setRefs}
+      src={videoSrc}
+      poster={poster}
+      controls={controls}
+      autoPlay={autoPlay}
+      muted={muted}
+      playsInline={playsInline}
+      preload={preload}
+      className={className}
+      style={style}
+      onEnded={onEnded}
+      onLoadedMetadata={onLoadedMetadata}
+      onTimeUpdate={onTimeUpdate ? (e) => onTimeUpdate(e.currentTarget.currentTime) : undefined}
+      onPlay={onPlay}
+    />
+  );
+});
+
+export default UnifiedVideoPlayer;

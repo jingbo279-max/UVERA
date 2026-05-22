@@ -52,3 +52,42 @@ export function extractStreamUid(url) {
   const m = url.match(STREAM_UID_RE);
   return m ? m[1] : null;
 }
+
+/**
+ * §2026-05-22 fei: convert a Cloudflare Stream UID to its HLS manifest URL.
+ *
+ * iOS Safari + macOS Safari can natively decode HLS — passing this URL to a
+ * regular <video src=...> works without iframe overhead. This avoids the
+ * <Stream> iframe player which has expensive mount/unmount cost on iOS
+ * (the source of the "swipe-back stuck on black" bug).
+ *
+ * The videodelivery.net hostname is the universal Stream HLS endpoint —
+ * works for all CF Stream accounts without needing the customer subdomain.
+ */
+export function streamUidToHlsUrl(uid) {
+  if (!uid || typeof uid !== 'string') return null;
+  return `https://videodelivery.net/${uid}/manifest/video.m3u8`;
+}
+
+/**
+ * §2026-05-22 fei: detect if the current browser supports HLS playback
+ * natively in a <video> element. iOS Safari + macOS Safari return true;
+ * Chrome / Firefox / Edge / Android Chrome return false (they need hls.js
+ * for HLS, which we haven't added yet).
+ *
+ * Result is cached per session — canPlayType() is cheap but no need to
+ * call it repeatedly.
+ */
+let _hlsNativeCache = null;
+export function canPlayHlsNatively() {
+  if (_hlsNativeCache !== null) return _hlsNativeCache;
+  if (typeof document === 'undefined') { _hlsNativeCache = false; return false; }
+  try {
+    const v = document.createElement('video');
+    const support = v.canPlayType('application/vnd.apple.mpegurl');
+    _hlsNativeCache = support === 'probably' || support === 'maybe';
+  } catch {
+    _hlsNativeCache = false;
+  }
+  return _hlsNativeCache;
+}

@@ -100,7 +100,13 @@
 //     (pos=0) in addition to active+next, so swipe-down doesn't mount
 //     a fresh <video> from scratch (which causes 1-3s black on iOS).
 //     Bandwidth cost: ~50KB extra metadata per video, worth it for UX.
-const CACHE_NAME = 'uvera-v22';
+//   v23 (2026-05-22): UNIFIED VIDEO PLAYER. All videos now go to CF
+//     Stream (worker /api/stream/upload-from-url drops the paid-tier R2
+//     branch; all tiers → Stream). UnifiedVideoPlayer + hls.js renders
+//     everything in native <video> — no more <Stream> iframe in SparkMode.
+//     iOS Safari swipe smooth; non-Safari uses hls.js via MSE. Old bundle
+//     cached with the dual-player paths would regress. Bump forces fresh.
+const CACHE_NAME = 'uvera-v23';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

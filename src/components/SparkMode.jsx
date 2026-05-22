@@ -6,7 +6,11 @@ import {
   UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
   PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft, DownloadSimple,
 } from '@phosphor-icons/react';
+/* §2026-05-22 fei: <Stream> iframe import kept ONLY for the inline branch-
+ *   prefetch (display:none preload) — UnifiedVideoPlayer handles all visible
+ *   playback. Plan: migrate prefetch to UnifiedVideoPlayer too once verified. */
 import { Stream } from '@cloudflare/stream-react';
+import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid } from '../utils/streamUrl';
 import TagChip from '../design-system/composites/TagChip';
@@ -1156,23 +1160,17 @@ export default function SparkMode({
                  *   non-active slot: autoplay=false, muted, no handlers — browser
                  *   downloads metadata only. */}
                 {slotItem && slotItem.video && (isActive || pos === 0 || pos === 2) && (() => {
-                  // Detection via shared helper — pre-fix only matched
-                  // videodelivery.net, missed iframe.cloudflarestream.com
-                  // URLs that user-uploaded videos use.
-                  const isCF = isStreamUrl(slotItem.video);
-                  const cfUid = isCF ? extractStreamUid(slotItem.video) : null;
-
-                  /* ════════════════════════════════════════════════════════
-                   * Hybrid fit policy (Leon 2026-04-23)：
-                   *   portrait video (arW ≤ arH) → 高度撑满 (cover-style，两侧溢出剪裁)
-                   *   landscape video (arW  > arH) → 宽度撑满 (contain-style，上下 dark 留白)
-                   * slot 底色 #0B0E15 已在外层 div，letterbox 自然呈现，不需要再铺 cover IMG。
+                  /* §2026-05-22 fei: 双 player 时代结束。
+                   *   之前 Stream URL → <Stream> iframe, 直链 mp4 → <video>,
+                   *   两个 player 各有各的 lifecycle, iframe 在 iOS swipe-back
+                   *   时巨慢. 现在 UnifiedVideoPlayer 把两条路都收敛到 native
+                   *   <video> + (Safari native HLS / hls.js for others),
+                   *   iframe 永远不出现, swipe 一致流畅.
                    *
-                   * 不用 CSS object-fit 的原因：CF Stream 是 iframe，iframe 不支持
-                   * object-fit；必须给 wrapper 直接算 px 尺寸再让 .spark-stream-fill
-                   * 规则把 Container + iframe 铺满。native <video> 同方案直接套 px
-                   * 尺寸，绕开 iOS Safari object-fit:cover 不稳定的老问题。
-                   * ════════════════════════════════════════════════════════ */
+                   *   下面的 box sizing 逻辑保留 — 跟 player 内部无关, 只是
+                   *   计算 aspect-ratio-aware letterbox/cover dimensions.
+                   *   (旧注释提到"不用 object-fit 是因为 iframe 不支持" —
+                   *   现在没 iframe 了, 但维持 px 计算也没坏处, 兼容性好.) */
                   const ar = slotItem.aspectRatio || '9/16';
                   const [arW, arH] = ar.split('/').map(Number);
                   const slotW = typeof window !== 'undefined' ? window.innerWidth : 390;
@@ -1187,69 +1185,36 @@ export default function SparkMode({
                     width: `${boxW}px`,
                     height: `${boxH}px`,
                     transform: 'translate(-50%, -50%)',
+                    objectFit: 'cover',
                   };
 
-                  // Fall through to <video> if isCF but UID extraction failed
-                  // (malformed Stream URL) — better than rendering an empty Stream.
-                  if (isCF && cfUid) {
-                    return (
-                      <div className="spark-stream-cover" style={boxStyle}>
-                        <Stream
-                          streamRef={isActive ? mobileVideoRef : undefined}
-                          src={cfUid}
-                          poster={slotItem.cover}
-                          controls={false}
-                          /* 2026-04-28 带宽优化：active full preload；next 只 metadata
-                           * 避免 3+ video 同时下载导致 active 卡。Branch swap 时再 buffer */
-                          preload={isActive ? 'auto' : 'metadata'}
-                          autoplay={isActive && isPlaying}
-                          onEnded={isActive ? handleEnded : undefined}
-                          onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
-                          muted={isActive ? isMuted : true}
-                          className="spark-stream-fill"
-                        />
-                        {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
-                          <div style={{ display: 'none' }}>
-                            {/* prefetched branch：metadata only，不抢带宽。Branch CTA 触发后再 full buffer.
-                               Detection now via shared helper to handle iframe.cloudflarestream.com URL form too. */}
-                            {isStreamUrl(prefetchedBranch.branch.video) ? (
-                              <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
-                            ) : (
-                              <video src={prefetchedBranch.branch.video} preload="metadata" />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
                   return (
                     <>
-                      <video
+                      <UnifiedVideoPlayer
                         ref={isActive ? mobileVideoRef : undefined}
                         src={slotItem.video}
                         poster={slotItem.cover}
                         playsInline
                         autoPlay={isActive && isPlaying}
+                        muted={isActive ? isMuted : true}
+                        preload={isActive ? 'auto' : 'metadata'}
+                        style={boxStyle}
                         onEnded={isActive ? handleEnded : undefined}
                         onLoadedMetadata={isActive ? ((e) => {
                           const d = e.currentTarget.duration;
                           if (d && isFinite(d)) setDuration(d);
                         }) : undefined}
-                        onTimeUpdate={isActive ? ((e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, mobileVideoRef)) : undefined}
-                        muted={isActive ? isMuted : true}
-                        /* 2026-04-28 带宽优化：active full preload；next 只 metadata */
-                        preload={isActive ? 'auto' : 'metadata'}
-                        style={{ ...boxStyle, objectFit: 'cover' }}
+                        onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
                       />
+                      {/* Prefetched branch (hidden) — uses UnifiedVideoPlayer too.
+                          Metadata-only preload so it doesn't fight active for bandwidth. */}
                       {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
                         <div style={{ display: 'none' }}>
-                          {/* prefetched branch：metadata only，不抢带宽。
-                             Detection via shared helper for iframe.cloudflarestream.com URLs. */}
-                          {isStreamUrl(prefetchedBranch.branch.video) ? (
-                            <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
-                          ) : (
-                            <video src={prefetchedBranch.branch.video} preload="metadata" />
-                          )}
+                          <UnifiedVideoPlayer
+                            src={prefetchedBranch.branch.video}
+                            preload="metadata"
+                            muted
+                          />
                         </div>
                       )}
                     </>
@@ -1714,65 +1679,33 @@ export default function SparkMode({
               );
             }
             if (!item.video) return null;
-            // Detection via shared helper — covers both videodelivery.net
-            // and iframe.cloudflarestream.com URL forms.
-            const isCF = isStreamUrl(item.video);
-            const cfUid = isCF ? extractStreamUid(item.video) : null;
-            const commonProps = {
-              className: "absolute inset-0 w-full h-full object-contain",
-              muted: isMuted,
-            };
-            if (isCF && cfUid) {
-              return (
-                <div onClick={togglePlay} className="absolute inset-0 z-0">
-                  <Stream
-                    streamRef={videoRef}
-                    src={cfUid}
-                    poster={item.cover}
-                    controls={false}
-                    preload="auto"
-                    autoplay={isPlaying}
-                    onEnded={handleEnded}
-                    onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
-                    {...commonProps}
-                  />
-                  {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
-                    <div style={{ display: 'none' }}>
-                      {/* 2026-04-28 prefetched branch metadata only — Branch CTA 触发后再 buffer.
-                         Detection now goes through shared helper to avoid the
-                         legacy split.pop() that mis-extracted HLS path segments. */}
-                      {isStreamUrl(prefetchedBranch.branch.video) ? (
-                        <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
-                      ) : (
-                        <video src={prefetchedBranch.branch.video} preload="metadata" />
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            }
+            /* §2026-05-22 fei: desktop branch unified — single
+             *   UnifiedVideoPlayer handles both Stream + direct URLs.
+             *   onClick wraps the video itself for togglePlay binding. */
             return (
               <>
-                <video
-                  ref={videoRef}
-                  src={item.video}
-                  poster={item.cover}
-                  playsInline
-                  autoPlay={isPlaying}
-                  onClick={togglePlay}
-                  onEnded={handleEnded}
-                  onTimeUpdate={(e) => handleUnifiedTimeUpdate(e.currentTarget.currentTime, videoRef)}
-                  {...commonProps}
-                />
+                <div onClick={togglePlay} className="absolute inset-0 z-0">
+                  <UnifiedVideoPlayer
+                    ref={videoRef}
+                    src={item.video}
+                    poster={item.cover}
+                    playsInline
+                    autoPlay={isPlaying}
+                    muted={isMuted}
+                    preload="auto"
+                    className="absolute inset-0 w-full h-full object-contain"
+                    onEnded={handleEnded}
+                    onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
+                  />
+                </div>
+                {/* Prefetched branch (hidden, metadata-only) — unified too. */}
                 {prefetchedBranch && prefetchedBranch.parentId === item.id && prefetchedBranch.branch.video && (
                   <div style={{ display: 'none' }}>
-                    {/* 2026-04-28 prefetched branch metadata only.
-                       Detection via shared helper for iframe.cloudflarestream.com URLs. */}
-                    {isStreamUrl(prefetchedBranch.branch.video) ? (
-                      <Stream src={extractStreamUid(prefetchedBranch.branch.video) || ''} preload="metadata" controls={false} />
-                    ) : (
-                      <video src={prefetchedBranch.branch.video} preload="metadata" />
-                    )}
+                    <UnifiedVideoPlayer
+                      src={prefetchedBranch.branch.video}
+                      preload="metadata"
+                      muted
+                    />
                   </div>
                 )}
               </>
