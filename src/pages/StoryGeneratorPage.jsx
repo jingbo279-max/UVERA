@@ -3994,6 +3994,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          * element,只用 shadow var 单独应用,bg approximation
                          * 仍走 dark:bg-black/40 (blend 结果在 Create dark BG
                          * 上的近似). 调 var 一处全同步,不再手抄. */}
+                        {/* 2026-05-22 round-69 (Leon) — light mode 允许凹陷 (Q5 ack):
+                         * - bg 从 bg-background (near-white token) 改 bg-black/8
+                         *   (.material-recessed light 0.12 一致档 — 实测 8 起够,
+                         *   12 在 input 上偏深),让 pane backdrop tint 透出来。
+                         * - shadow var 从 dark-only 改 light + dark 都加 4-stack
+                         *   inset (Q5: input 形态本就该凹陷,跟 sub-card 不同语义)。
+                         * - 形成 pane → sub-card (.material-regular 0.05/0.12) →
+                         *   input (0.08+inset / 0.40+inset) 三档渐深层级。 */}
                         <input
                           type="text"
                           value={uploadTitle}
@@ -4001,7 +4009,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           maxLength={200}
                           disabled={uploadIsSubmitting}
                           placeholder="Title * (≤200)"
-                          className="w-full px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 dark:shadow-[var(--material-recessed-inset-shadow)]"
+                          className="w-full px-4 py-2.5 bg-black/8 dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 shadow-[var(--material-recessed-inset-shadow)]"
                         />
                         {/* Description — placeholder 含字数上限说明 (≤2000),
                          * flex-1 + min-h-0 让 textarea 高度 fill 剩余 grid 行.
@@ -4013,7 +4021,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           rows={2}
                           disabled={uploadIsSubmitting}
                           placeholder="Description (optional, ≤2000)"
-                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-background dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none dark:shadow-[var(--material-recessed-inset-shadow)]"
+                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-black/8 dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none shadow-[var(--material-recessed-inset-shadow)]"
                         />
                       </div>
                     </div>
@@ -4030,14 +4038,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 >
 
                   {/* sub-card: Copyright affirmation.
-                   * 2026-05-20 round-52 (Leon) — both light/dark "颜色比外围深":
-                   *   light: bg-black/4 + .material-thin (round-18 现状)
-                   *   dark:  bg-black/10 + .material-regular spec
-                   *     (加 dark:bg-black overlay 增强"比外围深"视觉,因为
-                   *     .material-regular color-burn 在 dark backdrop 单独
-                   *     加深不够显眼)
-                   * 无 inset shadow (Leon round-51 明确 light 不要凹陷感)。 */}
-                  <div className="rounded-xl bg-black/4 dark:bg-black/20 material-adaptive-card p-4">
+                   * 2026-05-22 round-68 Z-C 落地 — `.material-regular` 静态色版本
+                   * (materials.css 头部 Z-C doc block 详解)。light/dark 自带 cascade:
+                   *   light: rgba(0,0,0,0.05) — 微凹陷,无 inset shadow
+                   *   dark:  rgba(0,0,0,0.12) — 中凹陷,backdrop tint 透出来
+                   * 无 isolation:isolate (旧 sanity-multiply-gray 带的 SC barrier),
+                   * 让 GlassPane backdrop tint 等比例透出来形成"颜色比外围深"视觉。 */}
+                  <div className="rounded-xl material-regular p-4">
                     {/* 2026-05-19 round-46 — Checkbox primitive API 改:outer 是
                      * `<label>`,label text 作 children 传入。Click 任何 children
                      * 区域通过 HTML label-control association toggle (a11y 恢复)。 */}
