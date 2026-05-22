@@ -47,7 +47,10 @@
 //     so admin couldn't see WHY upload failed). Combined with worker's
 //     new step 4b (image-path text-only fallback). Need fresh bundle for
 //     the new formatError logic to kick in.
-const CACHE_NAME = 'uvera-v10';
+//   v11 (2026-05-22): BytePlus Asset Library admin test card. New UI
+//     component (BytePlusTestCard) in System Settings tab triggers
+//     /api/admin/byteplus/test for end-to-end round-trip validation.
+const CACHE_NAME = 'uvera-v11';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

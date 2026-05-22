@@ -6592,6 +6592,150 @@ const OpenAITestCard = () => {
   );
 };
 
+/**
+ * BytePlus Trusted Asset Library connectivity test card.
+ *
+ * §2026-05-22 fei: parallels OpenAITestCard. Triggers
+ * /api/admin/byteplus/test which does the full asset-library round-trip
+ * (ListAssetGroups → CreateAssetGroup if needed → CreateAsset → poll
+ * GetAsset until Active) with the currently-configured AK/SK + project.
+ *
+ * Use as the "click here when you switch BytePlus accounts" check.
+ * Most common diagnosis: AK rotated but byteplus_asset_project still
+ * points at the old account's project → IAM 403. Test surfaces the
+ * actionable hint inline so admin can fix without digging through CF
+ * Worker Logs.
+ *
+ * Cost: trivial. Each test uploads one tiny image to the asset library
+ * + polls until Active. Asset library has plenty of headroom unless
+ * you're shipping production at scale.
+ */
+const BytePlusTestCard = () => {
+  const [isTesting, setIsTesting] = React.useState(false);
+  const [result, setResult] = React.useState(null);
+  const [customImageUrl, setCustomImageUrl] = React.useState('');
+  const [showImageInput, setShowImageInput] = React.useState(false);
+
+  const handleTest = async () => {
+    setIsTesting(true);
+    setResult({ status: 'pending', message: 'Round-tripping BytePlus Asset Library (ListGroups → CreateAsset → poll Active)…' });
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const r = await fetch('/api/admin/byteplus/test', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(customImageUrl.trim() ? { imageUrl: customImageUrl.trim() } : {}),
+      });
+      const d = await r.json();
+      setResult(d);
+    } catch (e) {
+      setResult({ success: false, message: 'Network error: ' + e.message });
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      <div className="p-6 border-b border-zinc-800">
+        <h3 className="text-lg font-medium text-white flex items-center gap-2">
+          🗂️ BytePlus Trusted Asset Library
+        </h3>
+        <p className="text-sm text-zinc-400 mt-1">
+          Verifies the configured <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">byteplus_ark_ak</code> / <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">byteplus_ark_sk</code> / <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">byteplus_asset_project</code> combo works. Run this after switching BytePlus accounts — the most common failure is "AK rotated but project name still pointing at the old account".
+        </p>
+      </div>
+
+      <div className="p-6 space-y-4">
+        {/* Optional custom test image URL — collapsed by default */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowImageInput(s => !s)}
+            className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
+          >
+            {showImageInput ? '▼' : '▶'} Custom test image URL (optional)
+          </button>
+          {showImageInput && (
+            <input
+              type="text"
+              value={customImageUrl}
+              onChange={(e) => setCustomImageUrl(e.target.value)}
+              placeholder="https://... (must be publicly fetchable by BytePlus servers). Default: uvera.ai/styles/ghibli.jpg"
+              className="mt-2 w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 font-mono"
+            />
+          )}
+        </div>
+
+        <div className="flex gap-3 items-center flex-wrap">
+          <button
+            type="button"
+            onClick={handleTest}
+            disabled={isTesting}
+            className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+          >
+            {isTesting ? 'Testing…' : '🚀 Test asset library upload'}
+          </button>
+          <span className="text-xs text-zinc-500">
+            Uses your live AK/SK + project name.
+          </span>
+        </div>
+
+        {/* Result panel */}
+        {result?.status === 'pending' && (
+          <div className="p-3 rounded-lg text-xs font-mono whitespace-pre-wrap border bg-zinc-950 border-zinc-700 text-zinc-400">
+            ⏳ {result.message}
+          </div>
+        )}
+
+        {result && result.status !== 'pending' && result.success && (
+          <div className="p-3 rounded-lg text-xs border bg-emerald-500/10 border-emerald-500/20 text-emerald-300 space-y-2">
+            <div className="font-mono">✅ {result.message}</div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-emerald-200/80">
+              <div>Project: <span className="text-emerald-100">{result.project}</span></div>
+              <div>AK: <span className="text-emerald-100">{result.akPrefix}</span></div>
+              <div>Latency: <span className="text-emerald-100">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>
+              <div>Asset ID: <span className="text-emerald-100 break-all">{result.assetId}</span></div>
+            </div>
+            <details className="mt-2">
+              <summary className="text-[10px] text-emerald-400 cursor-pointer hover:text-emerald-300">▶ Asset URI (use as image_url in Seedance API)</summary>
+              <div className="mt-1 text-[10px] font-mono text-emerald-200/70 bg-emerald-950/30 p-2 rounded break-all">
+                {result.assetUri}
+              </div>
+            </details>
+            <div className="mt-2 text-[10px] text-emerald-400/80">
+              💡 Real-person reference fallback path will work — when Seedance rejects a raw URL, worker auto-uploads to this library and retries with <code className="bg-emerald-950/40 px-1 rounded">asset://</code> URI.
+            </div>
+          </div>
+        )}
+
+        {result && result.status !== 'pending' && !result.success && (
+          <div className="p-3 rounded-lg text-xs border bg-red-500/10 border-red-500/20 text-red-300 space-y-2">
+            <div className="font-mono whitespace-pre-wrap">
+              ❌ {result.message}
+              {result.status > 0 && result.status !== 500 && <span className="text-red-400/60"> (HTTP {result.status})</span>}
+            </div>
+            {result.hint && (
+              <div className="mt-2 p-2 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
+                💡 <strong>Hint:</strong> {result.hint}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-red-300/60 mt-2">
+              {result.project && <div>Project: <span className="text-red-200">{result.project}</span></div>}
+              {result.akPrefix && <div>AK: <span className="text-red-200">{result.akPrefix}</span></div>}
+              {result.elapsedMs && <div>Latency: <span className="text-red-200">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const SystemSettingsView = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
@@ -6641,6 +6785,13 @@ const SystemSettingsView = () => {
           model + quality + size so the test reflects real-world cost +
           behavior. Stores the result image to R2 for inline preview. */}
       <OpenAITestCard />
+
+      {/* §2026-05-22 fei: BytePlus Trusted Asset Library round-trip test.
+          Run after switching BytePlus accounts to verify AK/SK + project
+          name match. The asset library is the real-person-reference
+          bypass path — if it fails, all real-person video gens degrade
+          to text-only fallback (no character match). */}
+      <BytePlusTestCard />
 
       {/* ARK API Key — no input, no display, just a connectivity test. */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
