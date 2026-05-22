@@ -67,7 +67,12 @@
 //     read-only (price was lockable BEFORE this). Bumping so old bundle
 //     UI (selectors inside render station) doesn't conflict with new UI
 //     (selectors inside modal).
-const CACHE_NAME = 'uvera-v14';
+//   v15 (2026-05-22): "Deploy to global CDN" no longer blocks user. Once
+//     Seedance returns, render shows complete + TOS URL playable. CDN
+//     upload runs as fire-and-forget background task, silently upgrading
+//     URLs + DB row when done. Old bundle would still await the upload
+//     synchronously — bump forces fresh fetch.
+const CACHE_NAME = 'uvera-v15';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

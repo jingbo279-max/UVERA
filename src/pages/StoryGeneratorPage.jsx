@@ -2100,140 +2100,169 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         // If queued/running, loop simply continues
       }
 
-      setPreviewVideoUrl(outVideoUrl); // Instant TOS playback
-      setRenderProgress(3.5); // visually advance UI to Cloudflare upload step
-      // Mirror video to permanent storage (R2 for paid / CF Stream + watermark for free/lite).
-      // §2026-05-15 P0.b: taskId enables file_size_bytes PATCH back to generation_logs.
-      const permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
-
-      setFinalVideoUrl(permanentVideoUrl);
-      setPreviewVideoUrl(permanentVideoUrl); // upgrade to permanent R2 URL for playback
-      
-      // Auto-save to 'works'
-      const { data: authData } = await supabase.auth.getSession();
-      if (authData?.session) {
-        try {
-          let coverUrlToSave = currentConceptUrl;
-          try {
-            // Helper to capture the first frame
-            const captureVideoFrame = (url) => {
-              return new Promise((resolve) => {
-                let resolved = false;
-                const safeResolve = (val) => {
-                  if (!resolved) { resolved = true; resolve(val); }
-                };
-                setTimeout(() => safeResolve(null), 8000); // 8s timeout to prevent hanging
-
-                const video = document.createElement('video');
-                video.crossOrigin = 'anonymous';
-                video.muted = true;
-                video.playsInline = true;
-                video.preload = 'auto';
-                video.src = url;
-                
-                let hasSeeked = false;
-
-                video.onloadeddata = () => {
-                  if (!hasSeeked) {
-                    hasSeeked = true;
-                    // Seedance videos might fade in, seek to 0.5s or mid-video for a better cover
-                    video.currentTime = Math.min(0.5, video.duration / 2);
-                  }
-                };
-
-                video.onseeked = () => {
-                  const canvas = document.createElement('canvas');
-                  canvas.width = video.videoWidth;
-                  canvas.height = video.videoHeight;
-                  const ctx = canvas.getContext('2d');
-                  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                  canvas.toBlob((blob) => {
-                    if (blob) {
-                      const file = new File([blob], 'cover.jpg', { type: 'image/jpeg' });
-                      safeResolve(file);
-                    } else safeResolve(null);
-                  }, 'image/jpeg', 0.85);
-                };
-
-                video.onerror = () => safeResolve(null);
-                video.src = url;
-                video.load();
-              });
-            };
-
-            const coverFile = await captureVideoFrame(permanentVideoUrl);
-            if (coverFile) {
-              coverUrlToSave = await uploadToSecureOSS(coverFile);
-            }
-          } catch (capErr) {
-            console.warn('Failed to capture video cover:', capErr);
-          }
-
-          const draftStr = localStorage.getItem('uvera_story_draft');
-          const draftData = draftStr ? JSON.parse(draftStr) : {};
-          
-          // §2026-05-22 fei: added 'art-film' (#Art Film) + 'product'
-          //   (#Product) to map. Default 'trailer' fallback unchanged.
-          const VIDEO_TYPE_TAG = {
-            vlog: '#Vlog',
-            mv: '#MV',
-            'short-drama': '#Short Drama',
-            trailer: '#Trailer',
-            'art-film': '#Art Film',
-            product: '#Product',
-          };
-          const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
-          if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
-          if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
-          if (draftData.isRecast) baseTags.push('#Recast');
-
-          /* 2026-04-27: probe aspect ratio from video metadata before insert.
-           * 之前没写 aspect_ratio 列 → 入库 null → 前端 normalizer 默认 9/16 →
-           * 横版视频在瀑布流被强制竖框显示。改为从 video metadata 实测。
-           * AdminDashboard 路径已有同模式（line 638、653），保持一致。 */
-          const probeAspectRatio = (videoUrl) => new Promise((resolve) => {
-            try {
-              const v = document.createElement('video');
-              v.preload = 'metadata';
-              v.muted = true;
-              const cleanup = () => { v.src = ''; };
-              v.onloadedmetadata = () => {
-                const w = v.videoWidth;
-                const h = v.videoHeight;
-                cleanup();
-                resolve(w > 0 && h > 0 ? `${w}/${h}` : null);
-              };
-              v.onerror = () => { cleanup(); resolve(null); };
-              setTimeout(() => { cleanup(); resolve(null); }, 5000); // 5s timeout
-              v.src = videoUrl;
-            } catch { resolve(null); }
-          });
-          const probedAR = await probeAspectRatio(permanentVideoUrl);
-
-          const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
-            artist: authData.session.user.id,
-            title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
-            video: permanentVideoUrl,
-            cover: coverUrlToSave,
-            media_kind: 'Video',
-            aspect_ratio: probedAR, // null 时 normalizer 兜底
-            published: false,
-            tags: baseTags
-          }]).select();
-          
-          if (!error && insertedData && insertedData.length > 0) {
-            setInsertedWorkId(insertedData[0].id);
-          } else if (error) {
-            console.error('Failed to auto-save to works:', error);
-          }
-        } catch(e) {
-          console.error('Exception saving to works:', e);
-        }
-      }
-
-      setRenderProgress(4); // Done
+      // §2026-05-22 fei: "Step 4 Deploy to global CDN" 经常卡 → 改成后台
+      //   静默运行。用户在 Seedance 完成的瞬间就能看到视频(TOS URL 直接可
+      //   播),不用等 R2/Stream 上传完。流程变成:
+      //
+      //   旧 (blocking):
+      //     Seedance done → upload (await, 30s-2min) → cover (await) →
+      //     DB insert (await) → progress=4 → user sees done
+      //
+      //   新 (background):
+      //     Seedance done → progress=4 immediately → user 立刻看到视频
+      //     ↓ (后台 fire-and-forget)
+      //     upload → cover → DB insert (用 TOS URL 先入库,upload 完再 PATCH 成永久 URL)
+      //
+      //   Edge case: 用户在 background upload 完成前关 tab → DB 里留的是 TOS
+      //   URL (24h 后失效)。后续 publish 流程会 detect TOS URL 并尝试一次
+      //   重新上传 (现有的 uploadUrlToCloudflareStream 调用)。
+      //
+      //   Publish 流程: insertedWorkId 仍立刻可用 (DB row 立刻 insert),
+      //   只是 row.video 起初是 TOS URL 后台 PATCH 成 R2/Stream。Publish 按钮
+      //   永远工作。
+      setPreviewVideoUrl(outVideoUrl);
+      setFinalVideoUrl(outVideoUrl);  // immediately give user playable TOS URL
+      setRenderProgress(4);  // mark visually done — user can interact NOW
       setStep(4);
-      clearPendingTask(); // task successful, clear storage lock
+      clearPendingTask();  // Seedance succeeded; pending-task storage no longer needed
+
+      // ── Background mirror: upload to R2/Stream + capture cover + insert DB row.
+      //    All errors logged, never blocks user. Runs detached (no await).
+      (async () => {
+        const captureVideoFrame = (url) => new Promise((resolve) => {
+          let resolved = false;
+          const safeResolve = (val) => { if (!resolved) { resolved = true; resolve(val); } };
+          setTimeout(() => safeResolve(null), 8000);
+          const video = document.createElement('video');
+          video.crossOrigin = 'anonymous';
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = 'auto';
+          let hasSeeked = false;
+          video.onloadeddata = () => {
+            if (!hasSeeked) {
+              hasSeeked = true;
+              video.currentTime = Math.min(0.5, video.duration / 2);
+            }
+          };
+          video.onseeked = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((blob) => {
+              if (blob) safeResolve(new File([blob], 'cover.jpg', { type: 'image/jpeg' }));
+              else safeResolve(null);
+            }, 'image/jpeg', 0.85);
+          };
+          video.onerror = () => safeResolve(null);
+          video.src = url;
+          video.load();
+        });
+        const probeAspectRatio = (videoUrl) => new Promise((resolve) => {
+          try {
+            const v = document.createElement('video');
+            v.preload = 'metadata';
+            v.muted = true;
+            const cleanup = () => { v.src = ''; };
+            v.onloadedmetadata = () => {
+              const w = v.videoWidth;
+              const h = v.videoHeight;
+              cleanup();
+              resolve(w > 0 && h > 0 ? `${w}/${h}` : null);
+            };
+            v.onerror = () => { cleanup(); resolve(null); };
+            setTimeout(() => { cleanup(); resolve(null); }, 5000);
+            v.src = videoUrl;
+          } catch { resolve(null); }
+        });
+
+        // §2026-05-22 fei round-2: insert DB row IMMEDIATELY with TOS URL
+        //   so Publish flow works even before upload completes. We PATCH
+        //   the row's video field after upload succeeds.
+        let insertedRowId = null;
+        try {
+          const { data: authData } = await supabase.auth.getSession();
+          if (authData?.session) {
+            const probedAR = await probeAspectRatio(outVideoUrl);
+            const draftStr = localStorage.getItem('uvera_story_draft');
+            const draftData = draftStr ? JSON.parse(draftStr) : {};
+            const VIDEO_TYPE_TAG = {
+              vlog: '#Vlog', mv: '#MV', 'short-drama': '#Short Drama',
+              trailer: '#Trailer', 'art-film': '#Art Film', product: '#Product',
+            };
+            const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
+            if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
+            if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
+            if (draftData.isRecast) baseTags.push('#Recast');
+
+            const { data: insertedData, error: insertErr } = await supabase.from('recommended_content').insert([{
+              artist: authData.session.user.id,
+              title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
+              video: outVideoUrl,  // initially TOS URL — patched after upload
+              cover: currentConceptUrl,  // initially storyboard image — patched after frame capture
+              media_kind: 'Video',
+              aspect_ratio: probedAR,
+              published: false,
+              tags: baseTags,
+            }]).select();
+            if (!insertErr && insertedData?.length > 0) {
+              insertedRowId = insertedData[0].id;
+              setInsertedWorkId(insertedRowId);
+            } else if (insertErr) {
+              console.error('[background] Failed to insert works row:', insertErr);
+            }
+          }
+        } catch (insertExn) {
+          console.error('[background] DB insert exception:', insertExn);
+        }
+
+        // Now mirror to permanent storage. May take 30s-2min for free/lite
+        //   tier (Stream watermark processing); paid tier R2 is faster.
+        let permanentVideoUrl = null;
+        try {
+          permanentVideoUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
+          console.log('[background] ✅ Video mirrored to permanent storage:', permanentVideoUrl);
+          // Silently upgrade the player to the permanent URL. User may or
+          //   may not notice depending on whether they were already playing
+          //   the TOS video.
+          setFinalVideoUrl(permanentVideoUrl);
+          setPreviewVideoUrl(permanentVideoUrl);
+        } catch (uploadErr) {
+          console.error('[background] ⚠️ Permanent storage upload failed — TOS URL still in DB (expires in hours). Publish flow will retry.', uploadErr);
+          // Don't surface this to user — they have a working video for now.
+          //   If they navigate away + come back later, the TOS URL will be
+          //   expired. Publish flow should detect this + retry.
+          return;
+        }
+
+        // Capture cover from the permanent URL (CORS works) + upload to OSS
+        let coverUrlToSave = null;
+        try {
+          const coverFile = await captureVideoFrame(permanentVideoUrl);
+          if (coverFile) {
+            coverUrlToSave = await uploadToSecureOSS(coverFile);
+          }
+        } catch (coverErr) {
+          console.warn('[background] cover capture failed:', coverErr);
+        }
+
+        // PATCH the DB row with permanent URL + cover (if we got both)
+        if (insertedRowId) {
+          try {
+            const patchFields = { video: permanentVideoUrl };
+            if (coverUrlToSave) patchFields.cover = coverUrlToSave;
+            const { error: patchErr } = await supabase.from('recommended_content')
+              .update(patchFields)
+              .eq('id', insertedRowId);
+            if (patchErr) console.error('[background] DB PATCH failed:', patchErr);
+            else console.log('[background] ✅ DB row patched with permanent URL + cover');
+          } catch (patchExn) {
+            console.error('[background] DB PATCH exception:', patchExn);
+          }
+        }
+      })();  // fire-and-forget — no await
     } catch (err) {
       console.error('Render pipeline error:', err);
       alert(formatError(err, 'The render pipeline failed.'));
@@ -4688,14 +4717,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
               </div>
 
-              {/* Cloudflare Stream Step */}
-              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 3.5 ? 'opacity-100' : 'opacity-30'}`}>
+              {/* §2026-05-22 fei: "Deploy to global CDN" 不再是 blocking step。
+                  Seedance 完成时 renderProgress 直接跳 4, CDN 上传后台异步跑。
+                  这一行只在 renderProgress>=4 时显示, 视觉上就是个"已经在
+                  后台进行"的状态标记, 不再 spinner block 用户。 */}
+              <div className={`flex items-start gap-4 transition-opacity duration-500 ${renderProgress >= 4 ? 'opacity-100' : 'opacity-30'}`}>
                 <div className="mt-0.5">
-                  {renderProgress > 3.5 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3.5 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
+                  {renderProgress >= 4
+                    ? <CircleNotch size={24} className="text-label-tertiary animate-spin" />
+                    : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 3.5 ? 'text-label' : 'text-label-tertiary'}`}>4. Deploy to global CDN</h4>
-                  <p className="text-xs text-label-secondary mt-1">Syncing the final video to Cloudflare Stream's edge network for fast worldwide delivery.</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 4 ? 'text-label-secondary' : 'text-label-tertiary'}`}>
+                    4. Backing up to global CDN <span className="text-[11px] text-label-tertiary font-normal">(background)</span>
+                  </h4>
+                  <p className="text-xs text-label-tertiary mt-1">Syncing to Cloudflare Stream's edge network for permanent storage. You can preview / publish / share now — no need to wait.</p>
                 </div>
               </div>
 
