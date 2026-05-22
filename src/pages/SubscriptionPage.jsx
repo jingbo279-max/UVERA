@@ -21,7 +21,7 @@ const PRICES = {
  * codified in src/data/plans.js PLAN_LIMITS. Removed bogus claims that
  * never shipped (lip sync, CapCut export, NanoBanana, voice cloning).
  * Real tier gates are: video resolution, AI model access (Seedance Fast
- * vs Pro), Actor/Character allowance, watermark, Series/Flow editor.
+ * vs Pro), Actor allowance, watermark, Series/Flow editor.
  */
 const PLANS = [
   {
@@ -36,7 +36,7 @@ const PLANS = [
     desc: 'Free access to basic features',
     features: [
       '480p video output',
-      '1 Actor · up to 3 Characters per Actor',
+      '1 Actor',
       'Seedance 2.0 Fast model',
       'Watermarked output (uvera.ai)',
       '6 daily login tokens + 20 welcome tokens',
@@ -85,7 +85,7 @@ const PLANS = [
     desc: null,
     features: [
       '720p video output',
-      '2 Actors · up to 5 Characters per Actor',
+      '2 Actors',
       'Seedance 2.0 Pro model',
       'No watermark',
       '500 monthly tokens + 6 daily login tokens',
@@ -104,7 +104,7 @@ const PLANS = [
     popular: true,
     features: [
       '1080p video output',
-      '3 Actors · up to 8 Characters per Actor',
+      '3 Actors',
       'Seedance 2.0 Pro model',
       'No watermark',
       'Series creation enabled',
@@ -123,7 +123,7 @@ const PLANS = [
     desc: null,
     features: [
       '1080p video output today · 4K upscale pipeline in development',
-      '4 Actors · up to 12 Characters per Actor',
+      '4 Actors',
       'Seedance 2.0 Pro model',
       'No watermark',
       'Series + Flow editor (full creative control)',
@@ -138,9 +138,9 @@ const PLANS = [
 const CTA_COPY = {
   free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Output is 480p with a uvera.ai watermark. Upgrade for higher resolution (up to 1080p today, 4K upscale in development), the Seedance 2.0 Pro model, and watermark-free output.', btn: 'Explore plans →', disabled: true },
   lite:     { label: 'Buy Lite — $3.99',          heading: '100 tokens · one-time purchase',                       desc: 'A simple top-up: 100 tokens added to your balance, no recurring charge, no auto-conversion. Buy again anytime (price climbs $3.99 → $5.99 → $7.99 then resets after a 3h cooldown). Your subscription tier and feature limits stay the same — upgrade to a monthly plan if you want higher resolution or no watermark.', btn: 'Buy 100 tokens — $3.99', disabled: false },
-  starter:  { label: 'Upgrade to Starter',        heading: '720p output · Seedance 2.0 Pro · $25/mo',              desc: '500 tokens each month plus 6 daily login tokens. Unlocks 720p output, the Seedance 2.0 Pro model, and watermark-free export. Higher Actor/Character allowance (2 Actors, 5 Characters each).', btn: 'Upgrade to Starter →', disabled: false },
-  creator:  { label: 'Upgrade to Creator',         heading: '1080p output · Series creation · $69/mo',            desc: '1,500 tokens each month plus 6 daily login tokens. 1080p output, Seedance 2.0 Pro model, watermark-free export, plus Series creation. Higher allowance (3 Actors, 8 Characters each).', btn: 'Upgrade to Creator →', disabled: false },
-  studio:   { label: 'Upgrade to Studio',          heading: '1080p · Series + Flow · $189/mo',                   desc: '5,000 tokens each month plus 6 daily login tokens — top tier: 1080p output today (4K upscale pipeline currently in development), full Series + Flow editor, Seedance 2.0 Pro model, and the highest Actor/Character allowance (4 Actors, 12 Characters each).', btn: 'Upgrade to Studio →', disabled: false },
+  starter:  { label: 'Upgrade to Starter',        heading: '720p output · Seedance 2.0 Pro · $25/mo',              desc: '500 tokens each month plus 6 daily login tokens. Unlocks 720p output, the Seedance 2.0 Pro model, and watermark-free export. Higher Actor allowance (2 Actors).', btn: 'Upgrade to Starter →', disabled: false },
+  creator:  { label: 'Upgrade to Creator',         heading: '1080p output · Series creation · $69/mo',            desc: '1,500 tokens each month plus 6 daily login tokens. 1080p output, Seedance 2.0 Pro model, watermark-free export, plus Series creation. Higher allowance (3 Actors).', btn: 'Upgrade to Creator →', disabled: false },
+  studio:   { label: 'Upgrade to Studio',          heading: '1080p · Series + Flow · $189/mo',                   desc: '5,000 tokens each month plus 6 daily login tokens — top tier: 1080p output today (4K upscale pipeline currently in development), full Series + Flow editor, Seedance 2.0 Pro model, and the highest Actor allowance (4 Actors).', btn: 'Upgrade to Studio →', disabled: false },
 };
 
 /* ─── Component ─── */

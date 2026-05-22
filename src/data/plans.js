@@ -16,14 +16,21 @@
  * enforcement (Phase B) is费's territory — RLS policy on characters INSERT etc.
  */
 
-/* ── Tier feature gates (β config, 2026-05-12 Leon) ──────────────────────────
- * "β" = the second iteration after initial proposal. Total Character ≤ 48 per
- * user, UI manageable without pagination. Char/Actor growth ratio designed
- * 3 → 10 → 24 → 48 to preserve upgrade incentive.                            */
+/* ── Tier feature gates ──────────────────────────────────────────────────────
+ * §2026-05-22 fei: REMOVED charactersPerActor. The "AI-generated Character"
+ *   concept (separate entity per generated storyboard image, derived from a
+ *   root Actor/Avatar, with per-plan quota) is deleted from the product.
+ *   Avatars now go directly to storyboard image — no intermediate Character
+ *   record, no quota check. Storyboards live in recommended_content / works
+ *   per gen run; the historical Characters table rows from the old flow are
+ *   left in place but hidden from UI (no UI to display them now).
+ *
+ * Previous β config (kept here as commit-time memo for what was removed):
+ *   free.charactersPerActor: 3,  starter: 5,  creator: 8,  studio: 12
+ */
 export const PLAN_LIMITS = {
   free: {
     actors: 1,
-    charactersPerActor: 3,
     resolution: '480p',
     watermark: true,
     series: false,
@@ -31,7 +38,6 @@ export const PLAN_LIMITS = {
   },
   starter: {
     actors: 2,
-    charactersPerActor: 5,
     resolution: '720p',
     watermark: false,
     series: false,
@@ -39,7 +45,6 @@ export const PLAN_LIMITS = {
   },
   creator: {
     actors: 3,
-    charactersPerActor: 8,
     resolution: '1080p',
     watermark: false,
     series: true,
@@ -47,10 +52,9 @@ export const PLAN_LIMITS = {
   },
   studio: {
     actors: 4,
-    charactersPerActor: 12,
     // §2026-05-15: 降级到 '1080p' — 4K 真实输出需要 HD 二次处理流水线
     // (上采样 + 后处理),目前没开发。Studio 用户依然拿到 Series + Flow
-    // + 4 Actors + 12 Chars 的差异化价值,但 dropdown 不会展示 4K 选项
+    // + 4 Actors 的差异化价值,但 dropdown 不会展示 4K 选项
     // 避免用户选了走 gen 路径反复失败。
     // 等 HD 流水线上线 → 改回 '4K',对应 SubscriptionPage features 同步更新。
     resolution: '1080p',
@@ -131,15 +135,9 @@ export function canCreateActor(tier, currentActorCount) {
   return currentActorCount < getTierLimits(tier).actors;
 }
 
-/**
- * Can the user create another Character under a given Actor?
- * @param {string} tier
- * @param {number} currentCharCountForActor — characters already under this Actor
- * @returns {boolean}
- */
-export function canCreateCharacter(tier, currentCharCountForActor) {
-  return currentCharCountForActor < getTierLimits(tier).charactersPerActor;
-}
+// §2026-05-22 fei: canCreateCharacter() deleted along with the
+//   AI-generated-Character concept. Storyboards now generate per gen
+//   run from the chosen Avatar; no per-Character quota to gate.
 
 /** Tier-level feature gates */
 export const canAccessSeries = (tier) => !!getTierLimits(tier).series;

@@ -9,7 +9,6 @@ import { Checkbox } from '../design-system/primitives/Checkbox';
 import {
   getTierLimits,
   canCreateActor,
-  canCreateCharacter,
   canAccessSeries,
   canAccessFlow,
   getNextTier,
@@ -272,7 +271,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [finalConceptUrl, setFinalConceptUrl] = useState(null);
   
   // States newly added for Draft history filtering and Feed Publishing
-  const [showGeneratedChars, setShowGeneratedChars] = useState(false);
+  // §2026-05-22 fei: showGeneratedChars state deleted — picker now always
+  //   hides legacy AI-Character rows, no toggle needed.
   const [insertedWorkId, setInsertedWorkId] = useState(null);
   // Tracks whether the just-finished work has been published. When true, the
   // Render Station shows a success card with "Go home" / "Continue creating"
@@ -1099,44 +1099,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleGenerateScript = async (isAuto = false) => {
     if (!isAuto && !selectedStyle) return;
 
-    /* 2026-05-12 Leon — Character limit enforce (β config).
-       新 gen 才检查 (isAuto = recast/continuation 复用已有 Character,跳过)。
-       Count Characters derived from selectedCharacterId 的 root Actor。 */
-    if (!isAuto) {
-      const selectedChar = characters.find(c => c.id === selectedCharacterId);
-      if (selectedChar) {
-        const feats = (() => {
-          try {
-            return typeof selectedChar.identity_features === 'string'
-              ? JSON.parse(selectedChar.identity_features)
-              : (selectedChar.identity_features || {});
-          } catch { return {}; }
-        })();
-        // Root Actor id: if selected is Actor → itself; if Character → its source
-        const sourceActorId = feats.createdVia === 'generated_concept'
-          ? (feats.source_actor_id ?? feats.source_character_id) || selectedCharacterId
-          : selectedCharacterId;
-        const charactersUnderActor = characters.filter(c => {
-          try {
-            const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
-            return f.createdVia === 'generated_concept' && (f.source_actor_id ?? f.source_character_id) === sourceActorId;
-          } catch { return false; }
-        }).length;
-        if (!canCreateCharacter(userTier, charactersUnderActor)) {
-          const limit    = getTierLimits(userTier).charactersPerActor;
-          const tierLabel = TIER_DISPLAY[userTier]?.label || userTier;
-          const nextTier  = getNextTier(userTier);
-          const nextLabel = nextTier ? TIER_DISPLAY[nextTier]?.label : null;
-          window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'character_per_actor', currentTier: userTier, nextTier } }));
-          alert(
-            nextLabel
-              ? `This Actor has ${charactersUnderActor}/${limit} Characters (your ${tierLabel} plan limit). Upgrade to ${nextLabel} to generate more styles for this Actor.`
-              : `This Actor has ${charactersUnderActor}/${limit} Characters — ${tierLabel} is the highest tier.`
-          );
-          return;
-        }
-      }
-    }
+    // §2026-05-22 fei: per-Avatar Character quota check deleted along with
+    //   the AI-generated-Character concept. Storyboards are now a per-gen
+    //   artifact (lives in recommended_content), not a saved Character row,
+    //   so there's nothing to quota-gate at script-gen time. Actor count
+    //   itself is still gated (Library actor-create flow); that's unchanged.
 
     if (!isAuto) setStep(3);
     setIsGeneratingScript(true);
@@ -1304,24 +1271,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         try { alert('Heads up: ' + msg); } catch (_) {}
       }
 
-      // 1.5 Save Generated Concept to Database (so it appears in Library Avatars)
-      if (generatedConceptUrl && generatedConceptUrl.startsWith('http')) {
-        const { data: authData } = await supabase.auth.getSession();
-        if (authData?.session) {
-          try {
-            await supabase.from('characters').insert([{
-              user_id: authData.session.user.id,
-              photo_url: generatedConceptUrl,
-              /* 2026-05-13 rename: source_character_id → source_actor_id (字段指 root Actor)。
-                 仍写 source_character_id 给 backward compat 直到 DB migration + 1-2 周观察期后清。 */
-              identity_features: JSON.stringify({ style: selectedStyle, createdVia: "generated_concept", source_actor_id: selectedCharacterId, source_character_id: selectedCharacterId }),
-              status: 'success'
-            }]);
-          } catch(e) {
-            console.error("Failed to save concept character:", e);
-          }
-        }
-      }
+      // §2026-05-22 fei: previously we INSERTed a Character row with
+      //   identity_features.createdVia='generated_concept' into the
+      //   characters table every time a storyboard was generated. That
+      //   created the per-Avatar Character quota problem ("9/8 Characters,
+      //   upgrade to Studio") and the awkward Library drill-down view.
+      //   Deleted. Storyboard images live only in recommended_content.video
+      //   (saved after the video render in resumeVideoPolling), which is
+      //   the right granularity — one storyboard per gen run, not a
+      //   permanent reusable Character.
 
       // Pause here for user to review the image
       setRenderProgress(1.5);
@@ -2648,7 +2606,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <ul className="text-sm text-label-secondary space-y-2 mt-6 mb-2 text-left mx-auto max-w-sm">
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>Infinite canvas, no linear constraint</span></li>
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>Node-based AI workflow composition</span></li>
-                    <li className="flex gap-2"><span className="text-accent">✓</span><span>4 Actors × 12 Characters each, 1080p output (4K upscale in development)</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>4 Actors, 1080p output (4K upscale in development)</span></li>
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>All Series features included</span></li>
                   </ul>
                   <button
@@ -4133,8 +4091,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             ) : (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {/* §2026-05-22 fei: Avatar picker now hides AI-generated
+                      Characters entirely (was: gated by showGeneratedChars
+                      toggle). Legacy generated_concept rows in DB are filtered
+                      out — never shown, never selectable. New generations
+                      don't INSERT them anymore. */}
                   {characters.filter(char => {
-                    if (showGeneratedChars) return true;
                     try {
                       const features = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
                       return features.createdVia !== 'generated_concept';
@@ -4145,17 +4107,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       onClick={() => setSelectedCharacterId(char.id)}
                       className={`relative aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all ${selectedCharacterId === char.id ? 'border-accent ring-4 ring-accent/20' : 'border-transparent hover:border-accent/50'}`}
                     >
-                      <img src={char.photo_url} alt="Character" className="w-full h-full object-cover" />
-                      {(() => {
-                         try {
-                           const feats = typeof char.identity_features === 'string' ? JSON.parse(char.identity_features) : (char.identity_features || {});
-                           return feats.createdVia === 'generated_concept' ? (
-                             <div className="absolute bottom-0 left-0 right-0 bg-black/60 backdrop-blur text-white text-[10px] py-1 text-center font-medium">
-                               AI-derived
-                             </div>
-                           ) : null;
-                         } catch(e) { return null; }
-                      })()}
+                      <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover" />
                       {selectedCharacterId === char.id && (
                         <div className="absolute top-2 right-2 bg-accent text-white rounded-full p-1 shadow-md">
                           <CheckCircle weight="fill" size={20} />
@@ -4239,17 +4191,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   })()}
                 </div>
 
-                <div className="mt-4">
-                  <label className="flex items-center gap-2 text-sm text-label-secondary cursor-pointer w-max hover:text-label transition-colors">
-                    <input 
-                      type="checkbox" 
-                      checked={showGeneratedChars} 
-                      onChange={e => setShowGeneratedChars(e.target.checked)} 
-                      className="rounded accent-accent h-4 w-4 border-background-tertiary"
-                    />
-                    Show past AI-generated characters
-                  </label>
-                </div>
+                {/* §2026-05-22 fei: removed "Show past AI-generated
+                    characters" toggle along with the whole AI-Character
+                    concept. Picker now only shows Avatars. */}
 
                 {/* Next: Story Idea — moved to top-right of card header (2026-05-12) */}
               </div>
