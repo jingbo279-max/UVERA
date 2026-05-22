@@ -6739,6 +6739,211 @@ const BytePlusTestCard = () => {
   );
 };
 
+/**
+ * MigrateVideosCard — §2026-05-22 fei
+ *
+ * One-click batch migration of legacy non-Stream videos (R2 .mp4 / Volces
+ * TOS) to Cloudflare Stream. Auto-grabs JWT from current admin session
+ * via supabase.auth.getSession() — no manual copy/paste from devtools.
+ *
+ * Calls POST /api/admin/migrate-videos-to-stream in batches:
+ *   1. dry-run first (preview candidates, no mutation)
+ *   2. real migration in batches of 10 until no candidates left
+ *   3. live progress + per-row results
+ *
+ * Mistakes are localized to a single row (CF Stream copy might fail for
+ * expired TOS URLs); migration continues. Worker side returns per-row
+ * status (migrated | failed) so we can show the user exactly what's
+ * happening.
+ */
+const MigrateVideosCard = () => {
+  const [phase, setPhase] = useState('idle');  // idle | preview | running | done
+  const [preview, setPreview] = useState(null);  // dry-run result
+  const [progress, setProgress] = useState({ batches: 0, migrated: 0, failed: 0, items: [] });
+  const [error, setError] = useState('');
+
+  const getJwt = async () => {
+    const { data, error: sessErr } = await supabase.auth.getSession();
+    if (sessErr || !data?.session?.access_token) {
+      throw new Error('Not logged in or session expired. Please refresh and re-login.');
+    }
+    return data.session.access_token;
+  };
+
+  const callBatch = async (jwt, opts) => {
+    const res = await fetch('/api/admin/migrate-videos-to-stream', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(opts),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(`HTTP ${res.status}: ${json?.errMessage || res.statusText}`);
+    }
+    return json;
+  };
+
+  const runPreview = async () => {
+    setError('');
+    setPhase('preview');
+    try {
+      const jwt = await getJwt();
+      const json = await callBatch(jwt, { dryRun: true, limit: 100 });
+      setPreview(json);
+    } catch (err) {
+      setError(err.message);
+      setPhase('idle');
+    }
+  };
+
+  const runMigration = async () => {
+    setError('');
+    setPhase('running');
+    setProgress({ batches: 0, migrated: 0, failed: 0, items: [] });
+    try {
+      const jwt = await getJwt();
+      let batches = 0;
+      let migrated = 0;
+      let failed = 0;
+      let allItems = [];
+      // Loop until a batch returns 0 items (no more candidates)
+      // Hard cap 50 batches × 10 rows = 500 videos max per session — defensive.
+      while (batches < 50) {
+        const json = await callBatch(jwt, { limit: 10 });
+        if (!json.items || json.items.length === 0) break;
+        batches++;
+        migrated += json.migrated || 0;
+        failed += json.failed || 0;
+        allItems = [...allItems, ...json.items];
+        setProgress({ batches, migrated, failed, items: allItems });
+        if (json.migrated === 0 && json.failed === 0) break;  // nothing actionable left
+      }
+      setPhase('done');
+    } catch (err) {
+      setError(err.message);
+      setPhase('done');
+    }
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+      <div className="p-6 border-b border-zinc-800">
+        <h3 className="text-lg font-medium text-white flex items-center gap-2">
+          🎬 Migrate legacy videos → Cloudflare Stream
+        </h3>
+        <p className="text-sm text-zinc-400 mt-1">
+          Pulls all <code className="text-amber-300 text-xs">recommended_content</code> rows whose
+          <code className="text-amber-300 text-xs"> video</code> field is on R2 (<code className="text-xs">asset.uvera.ai</code>) or
+          Volcengine (<code className="text-xs">volces.com</code>) and migrates them to Cloudflare Stream
+          via Stream's copy-from-URL API. CF Stream pulls the source directly — zero bandwidth through this worker.
+          DB <code className="text-amber-300 text-xs">video</code> column gets updated to the
+          <code className="text-xs"> iframe.cloudflarestream.com/&lt;uid&gt;</code> URL immediately.
+          Stream transcodes async (1-3 min); old playback URLs return "processing" until ready.
+        </p>
+      </div>
+
+      <div className="p-6 space-y-4">
+        {phase === 'idle' && (
+          <div className="flex gap-3">
+            <button
+              onClick={runPreview}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              🔍 Preview candidates (dry-run)
+            </button>
+            <button
+              onClick={runMigration}
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              ▶️ Start migration
+            </button>
+          </div>
+        )}
+
+        {phase === 'preview' && (
+          <div className="text-sm text-zinc-300 flex items-center gap-2">
+            <CircleNotch size={16} className="animate-spin text-blue-400" />
+            Loading candidates...
+          </div>
+        )}
+
+        {phase === 'running' && (
+          <div className="text-sm text-zinc-300 flex items-center gap-2">
+            <CircleNotch size={16} className="animate-spin text-amber-400" />
+            Migrating batch {progress.batches + 1}... ({progress.migrated} done, {progress.failed} failed)
+          </div>
+        )}
+
+        {phase === 'idle' && preview && (
+          <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">
+            <div className="text-sm text-zinc-300 mb-2">
+              <span className="text-blue-400 font-medium">{preview.processed}</span> candidates found
+              {preview.skipped > 0 && <span className="text-zinc-500"> · {preview.skipped} already on Stream (skipped)</span>}
+            </div>
+            <div className="text-xs text-zinc-500 max-h-40 overflow-y-auto space-y-0.5">
+              {(preview.items || []).slice(0, 20).map(item => (
+                <div key={item.id} className="font-mono">
+                  <span className="text-zinc-600">{item.id.slice(0, 8)}</span>{' '}
+                  <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                  <span className="text-zinc-600">→ {item.oldUrl.slice(0, 50)}…</span>
+                </div>
+              ))}
+              {preview.items?.length > 20 && <div className="text-zinc-600 italic">+{preview.items.length - 20} more...</div>}
+            </div>
+            <button
+              onClick={runMigration}
+              className="mt-3 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
+            >
+              ▶️ Migrate {preview.processed} videos
+            </button>
+          </div>
+        )}
+
+        {(phase === 'running' || phase === 'done') && progress.items.length > 0 && (
+          <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">
+            <div className="text-sm text-zinc-300 mb-2">
+              Batches: <span className="text-blue-400">{progress.batches}</span>
+              <span className="mx-2">·</span>
+              ✓ Migrated: <span className="text-green-400">{progress.migrated}</span>
+              {progress.failed > 0 && (
+                <>
+                  <span className="mx-2">·</span>
+                  ✘ Failed: <span className="text-red-400">{progress.failed}</span>
+                </>
+              )}
+            </div>
+            <div className="text-xs max-h-60 overflow-y-auto space-y-0.5 font-mono">
+              {progress.items.map(item => (
+                <div key={item.id} className={item.status === 'migrated' ? 'text-green-300' : 'text-red-300'}>
+                  {item.status === 'migrated' ? '✓' : '✘'} {item.id.slice(0, 8)}{' '}
+                  <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                  {item.status === 'migrated'
+                    ? <span className="text-zinc-600">→ {item.uid}</span>
+                    : <span className="text-red-500">{item.error?.slice(0, 80)}</span>}
+                </div>
+              ))}
+            </div>
+            {phase === 'done' && (
+              <button
+                onClick={() => { setPhase('idle'); setProgress({ batches: 0, migrated: 0, failed: 0, items: [] }); setPreview(null); }}
+                className="mt-3 px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
+              >
+                Done · Run again
+              </button>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <div className="bg-red-950/30 border border-red-900 rounded-lg p-3 text-sm text-red-300">
+            ✘ {error}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const SystemSettingsView = () => {
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
@@ -6795,6 +7000,12 @@ const SystemSettingsView = () => {
           bypass path — if it fails, all real-person video gens degrade
           to text-only fallback (no character match). */}
       <BytePlusTestCard />
+
+      {/* §2026-05-22 fei: one-click migration of legacy R2/TOS videos to
+          Cloudflare Stream. Auto-pulls JWT from current admin session
+          (no manual copy-paste needed). Calls /api/admin/migrate-videos-
+          to-stream in batches, shows live progress. */}
+      <MigrateVideosCard />
 
       {/* ARK API Key — no input, no display, just a connectivity test. */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">

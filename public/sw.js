@@ -112,7 +112,11 @@
 //     Recasts tab, UserProfile Recasts segmented control, '#Recast' tag
 //     picker, and the publish-time "Allow Recast" checkbox. Backend +
 //     DB columns untouched. Old bundle still shows the Recast UI.
-const CACHE_NAME = 'uvera-v24';
+//   v25 (2026-05-22): MigrateVideosCard in admin System Settings — one-
+//     click batch migration of legacy R2/TOS videos to Cloudflare Stream
+//     (was a CLI-only path requiring manual JWT extraction). Auto-grabs
+//     JWT from active admin session via supabase.auth.getSession().
+const CACHE_NAME = 'uvera-v25';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
