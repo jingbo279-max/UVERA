@@ -586,7 +586,9 @@
 .glass-pane-container {
   position: relative;
   border-radius: 20px;
-  background-color: rgba(255, 255, 255, 0.30);  /* light: white 30% solid */
+  /* 2026-05-22 round-70 (Leon) — light 30%→40%。30% 反馈偏暗,40% 更接近
+     visionOS .regularMaterial 视觉权重。dark 30% 保留 (Figma authoritative)。 */
+  background-color: rgba(255, 255, 255, 0.40);  /* light: white 40% solid */
   backdrop-filter: blur(50px);
   -webkit-backdrop-filter: blur(50px);
   box-shadow: var(--glass-stroke-shadow);
