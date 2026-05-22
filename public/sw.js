@@ -116,7 +116,10 @@
 //     click batch migration of legacy R2/TOS videos to Cloudflare Stream
 //     (was a CLI-only path requiring manual JWT extraction). Auto-grabs
 //     JWT from active admin session via supabase.auth.getSession().
-const CACHE_NAME = 'uvera-v25';
+//   v26 (2026-05-22): hotfix — CircleNotch missing from AdminDashboard
+//     imports caused MigrateVideosCard to crash on "Preview candidates"
+//     click ("ReferenceError: CircleNotch is not defined").
+const CACHE_NAME = 'uvera-v26';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
