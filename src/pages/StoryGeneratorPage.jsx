@@ -8,6 +8,7 @@ import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, po
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { GlassPane } from '../design-system/composites/GlassPane';
 import { Checkbox } from '../design-system/primitives/Checkbox';
+import { TextField } from '../design-system/primitives/TextField';
 import {
   getTierLimits,
   canCreateActor,
@@ -4081,34 +4082,31 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          * element,只用 shadow var 单独应用,bg approximation
                          * 仍走 dark:bg-black/40 (blend 结果在 Create dark BG
                          * 上的近似). 调 var 一处全同步,不再手抄. */}
-                        {/* 2026-05-22 round-69 (Leon) — light mode 允许凹陷 (Q5 ack):
-                         * - bg 从 bg-background (near-white token) 改 bg-black/8
-                         *   (.material-recessed light 0.12 一致档 — 实测 8 起够,
-                         *   12 在 input 上偏深),让 pane backdrop tint 透出来。
-                         * - shadow var 从 dark-only 改 light + dark 都加 4-stack
-                         *   inset (Q5: input 形态本就该凹陷,跟 sub-card 不同语义)。
-                         * - 形成 pane → sub-card (.material-regular 0.05/0.12) →
-                         *   input (0.08+inset / 0.40+inset) 三档渐深层级。 */}
-                        <input
-                          type="text"
+                        {/* 2026-05-22 round-71 (Leon) — 抽 <TextField> primitive 替换
+                         * round-69 ad-hoc className 堆砌。visionOS Figma node 137:9597
+                         * spec 1:1 (Idle/Typing state base + 4-stack inset shadow + Clear
+                         * button + caret-color accent)。详见
+                         * src/design-system/primitives/TextField.jsx 头部 doc。 */}
+                        <TextField
                           value={uploadTitle}
                           onChange={(e) => setUploadTitle(e.target.value)}
                           maxLength={200}
                           disabled={uploadIsSubmitting}
                           placeholder="Title * (≤200)"
-                          className="w-full px-4 py-2.5 bg-black/8 dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 shadow-[var(--material-recessed-inset-shadow)]"
                         />
                         {/* Description — placeholder 含字数上限说明 (≤2000),
-                         * flex-1 + min-h-0 让 textarea 高度 fill 剩余 grid 行.
-                         * Recessed inset shadow var 同源,与 Title 一致. */}
-                        <textarea
+                         * multiline + flex-1 + min-h-0 让 textarea 高度 fill 剩余
+                         * grid 行。Recessed inset shadow var 同源,与 Title 一致。
+                         * multiline 默认不显示 Clear (textarea Clear 误触风险大)。 */}
+                        <TextField
+                          multiline
+                          rows={2}
                           value={uploadDescription}
                           onChange={(e) => setUploadDescription(e.target.value)}
                           maxLength={2000}
-                          rows={2}
                           disabled={uploadIsSubmitting}
                           placeholder="Description (optional, ≤2000)"
-                          className="w-full flex-1 min-h-0 px-4 py-2.5 bg-black/8 dark:bg-black/40 border border-background-tertiary dark:border-white/6 rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none shadow-[var(--material-recessed-inset-shadow)]"
+                          className="flex-1 min-h-0"
                         />
                       </div>
                     </div>
