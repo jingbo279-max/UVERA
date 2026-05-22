@@ -50,7 +50,12 @@
 //   v11 (2026-05-22): BytePlus Asset Library admin test card. New UI
 //     component (BytePlusTestCard) in System Settings tab triggers
 //     /api/admin/byteplus/test for end-to-end round-trip validation.
-const CACHE_NAME = 'uvera-v11';
+//   v12 (2026-05-22): videoType-curated style picker. Was 11-style flat
+//     list with category tabs; now 3 curated styles per genre (Trailer
+//     gets cinematic/arcane/steampunk, MV gets spider-verse/cyberpunk/
+//     retrowave, etc). Bump so old bundle's category-tabs UI doesn't
+//     conflict with new curated-trio UI.
+const CACHE_NAME = 'uvera-v12';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

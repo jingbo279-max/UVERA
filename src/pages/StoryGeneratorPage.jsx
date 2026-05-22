@@ -25,7 +25,7 @@ import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
 import * as tus from 'tus-js-client';
 
-import { STYLES } from '../data/styles';
+import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
 
 /* §2026-05-22 fei: added 'art-film' (文艺片) + 'product' (产品宣传) to
    support more genre variety. Each videoType drives camera + motion
@@ -4358,7 +4358,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {VIDEO_TYPES.map(vt => (
                     <button
                       key={vt.id}
-                      onClick={() => setVideoType(vt.id)}
+                      onClick={() => {
+                        setVideoType(vt.id);
+                        // §2026-05-22 fei: style picker is now videoType-
+                        //   filtered (3 curated styles per genre). If the
+                        //   user had picked a style that's not in the new
+                        //   videoType's curated list, reset it so the picker
+                        //   doesn't show a phantom selection that's invisible
+                        //   in the new filter.
+                        const newGenreStyles = VIDEO_TYPE_STYLES[vt.id];
+                        if (newGenreStyles && selectedStyle && !newGenreStyles.includes(selectedStyle)) {
+                          setSelectedStyle('');
+                          setSelectedStyleName('');
+                        }
+                      }}
                       className={`p-3 rounded-xl border text-left transition-all ${videoType === vt.id ? 'bg-accent/5 text-accent border-accent/50 ring-1 ring-accent/20' : 'bg-background border-background-tertiary text-label-secondary hover:border-accent/30 hover:bg-background-secondary'}`}
                     >
                       <span className="text-sm font-medium">{vt.name}</span>
@@ -4389,52 +4402,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </button>
             </div>
             
-            {/* Category filter tabs — replaces 9-per-page pagination so users can
-                browse all styles in a category without paging next/prev repeatedly. */}
+            {/* §2026-05-22 fei: style picker now filtered by videoType (3
+                curated styles per genre). Was: 11-style flat list with
+                category tabs. Now: focused trio per genre — Trailer gets
+                cinematic/arcane/steampunk, MV gets spider-verse/cyberpunk/
+                retrowave, etc. See VIDEO_TYPE_STYLES in src/data/styles.js
+                for the full mapping.
+                Old category tabs removed (3 items don't need tabs).
+                If videoType unset, fall back to all 11 styles. */}
             {(() => {
-              // §2026-05-22 fei: STYLES trimmed 52 → 11. Old categories
-              //   '传统工艺美术' / '游戏前卫与艺术' / '现代视觉与实验' have
-              //   no remaining items — labels kept here only as fallback in
-              //   case of legacy DB style refs still using those tags
-              //   (they'd render as 'All'-only browse). New '电影与类型'
-              //   category added for the cinematic / live-action group.
-              const CATEGORY_LABELS = {
-                'all': 'All',
-                '动画经典': 'Animation Classics',
-                '电影与类型': 'Cinematic & Genre',
-                // legacy fallbacks (kept for orphan style rows in DB)
-                '传统工艺美术': 'Traditional Crafts',
-                '游戏前卫与艺术': 'Avant-garde & Game Art',
-                '现代视觉与实验': 'Modern & Experimental',
-              };
-              const categories = ['all', ...Array.from(new Set(STYLES.map(s => s.category)))];
-              const filteredStyles = styleCategory === 'all'
-                ? STYLES
-                : STYLES.filter(s => s.category === styleCategory);
+              const genreStyleIds = VIDEO_TYPE_STYLES[videoType];
+              const curatedStyles = genreStyleIds
+                ? genreStyleIds.map(id => STYLES.find(s => s.id === id)).filter(Boolean)
+                : STYLES;
+              const curatedLabel = videoType
+                ? `Curated for ${VIDEO_TYPES.find(v => v.id === videoType)?.name || videoType}`
+                : `All styles`;
               return (
                 <>
-                  <div className="mb-5 flex flex-wrap gap-2 -mx-1 px-1 overflow-x-auto no-scrollbar">
-                    {categories.map(cat => {
-                      const isActive = styleCategory === cat;
-                      const count = cat === 'all' ? STYLES.length : STYLES.filter(s => s.category === cat).length;
-                      return (
-                        <button
-                          key={cat}
-                          onClick={() => setStyleCategory(cat)}
-                          className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
-                            isActive
-                              ? 'bg-accent text-white shadow-sm'
-                              : 'bg-background-secondary text-label-secondary hover:bg-background-tertiary hover:text-label'
-                          }`}
-                        >
-                          {CATEGORY_LABELS[cat] || cat} <span className="opacity-60 ml-0.5">({count})</span>
-                        </button>
-                      );
-                    })}
+                  <div className="mb-5 flex items-center gap-2 text-xs text-label-tertiary">
+                    <span className="px-3 py-1 rounded-full bg-accent/10 text-accent font-medium">
+                      {curatedLabel}
+                    </span>
+                    <span className="text-label-quaternary">
+                      ({curatedStyles.length} {curatedStyles.length === 1 ? 'style' : 'styles'} matched to your video type)
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-h-[60vh] overflow-y-auto pr-1 -mr-1">
-                    {filteredStyles.map(style => (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {curatedStyles.map(style => (
                       <button
                         key={style.id}
                         onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
@@ -4461,10 +4457,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             <CheckCircle weight="fill" size={18} />
                           </div>
                         )}
-                        {/* Name + category overlay (bottom-left, on dark gradient) */}
+                        {/* Name overlay (bottom-left, on dark gradient).
+                            §2026-05-22: removed redundant category sublabel
+                            (was showing 'Animation Classics' / 'Cinematic
+                            & Genre' but with curated trio that's noise). */}
                         <div className="absolute bottom-0 left-0 right-0 p-3 text-left">
                           <p className="text-sm font-semibold text-white leading-tight drop-shadow-md">{style.name}</p>
-                          <p className="text-[11px] text-white/70 mt-0.5 drop-shadow">{CATEGORY_LABELS[style.category] || style.category}</p>
+                          {style.feel && <p className="text-[11px] text-white/70 mt-0.5 drop-shadow">{style.feel}</p>}
                         </div>
                       </button>
                     ))}

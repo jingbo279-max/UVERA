@@ -34,6 +34,37 @@
 // returns undefined for IDs that no longer exist). Existing DB rows referencing
 // dropped style IDs will fall through to defaults in buildStoryboardPrompt.
 
+/* §2026-05-22 fei: VIDEO_TYPE_STYLES — curate 3 styles per videoType so
+ *   the style picker is genre-aware (no more 11-style scrolling list).
+ *   Each genre gets a focused trio that matches its visual language.
+ *
+ *   All 11 STYLES are used at least once. Total slots = 18 (6 × 3),
+ *   some styles fit multiple genres (cinematic-photorealistic for
+ *   trailer/short-drama/product, ghibli for vlog/art-film, etc).
+ *
+ *   Curation rationale (style id → why):
+ *     trailer:     cinematic / arcane / steampunk
+ *       — high impact: Hollywood / Netflix painterly 3D / Victorian epic
+ *     mv:          spider-verse / cyberpunk-80s / retrowave
+ *       — visual punch: comic kinetic / neon Akira / synthwave aesthetic
+ *     vlog:        pixar-disney / ghibli / wes-anderson
+ *       — warm intimate: family animation / natural watercolor / whimsical
+ *     short-drama: cinematic / arcane / souls-dark
+ *       — narrative emotion: HBO drama / painterly story / dark fantasy
+ *     art-film:    ink-wash / ghibli / wes-anderson
+ *       — contemplative: Eastern poetic / Miyazaki contemplation / auteur
+ *     product:     cinematic / pixar-disney / retrowave
+ *       — clean showcase: commercial photo / 3D rendered / tech lifestyle
+ */
+export const VIDEO_TYPE_STYLES = {
+  'trailer':     ['cinematic-photorealistic', 'arcane', 'steampunk'],
+  'mv':          ['spider-verse', 'cyberpunk-80s', 'retrowave'],
+  'vlog':        ['pixar-disney', 'ghibli', 'wes-anderson'],
+  'short-drama': ['cinematic-photorealistic', 'arcane', 'souls-dark'],
+  'art-film':    ['ink-wash', 'ghibli', 'wes-anderson'],
+  'product':     ['cinematic-photorealistic', 'pixar-disney', 'retrowave'],
+};
+
 export const STYLES = [
   // ─────────────────────────────────────────────────────────────────
   // 一、🖌️ Animation Classics (7) — stylized animation looks with
