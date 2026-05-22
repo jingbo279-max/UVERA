@@ -42,7 +42,12 @@
 //     keeps sending vanilla augmentedTranscript without the shot count
 //     section, → still 3-shot output. Bumping forces fresh fetch so the
 //     new prompt augmentation takes effect.
-const CACHE_NAME = 'uvera-v9';
+//   v10 (2026-05-22): formatError surfaces asset-library upload diagnostic
+//     (previously hidden behind generic safety-filter friendly message,
+//     so admin couldn't see WHY upload failed). Combined with worker's
+//     new step 4b (image-path text-only fallback). Need fresh bundle for
+//     the new formatError logic to kick in.
+const CACHE_NAME = 'uvera-v10';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

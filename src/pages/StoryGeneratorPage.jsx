@@ -227,6 +227,19 @@ const buildAssetReference = (asset, allAssets) => {
 const formatError = (err, fallback = 'Something went wrong') => {
   const msg = err?.message || String(err);
   if (msg.includes('SensitiveContent') || msg.includes('PrivacyInformation')) {
+    // §2026-05-22 fei: surface BytePlus Asset Library upload diagnostic if
+    //   present in the error. The worker appends "[Asset Library fallback
+    //   also failed: ...]" to the throw when the real-person bypass path
+    //   couldn't upload (usually IAM 403 from byteplus_asset_project not
+    //   matching the new account's project). Without surfacing this, the
+    //   user sees only the friendly safety-filter message and has no
+    //   actionable diagnostic — they can't fix what they can't see.
+    const assetErrMatch = msg.match(/\[Asset Library fallback also failed: ([^\]]+)\]/);
+    if (assetErrMatch) {
+      return 'Your reference media triggered our safety filter. We tried uploading to the BytePlus trusted asset library as a fallback, but that ALSO failed:\n\n' +
+        assetErrMatch[1].slice(0, 400) +
+        '\n\n👉 Likely fix: check admin → System Settings → "BytePlus Asset Library project name" matches the IAM project your AK/SK is authorized on.';
+    }
     return 'Your reference media triggered our safety filter. Please try again with material that does not contain real-person likenesses.';
   }
   // Worker / DB still call them 'credits' internally (column name in
