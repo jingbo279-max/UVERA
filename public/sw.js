@@ -125,7 +125,11 @@
 //     10 → 2 to fit poll budget inside CF Worker wall-time. UI shows
 //     new 'patched-while-processing' state (amber ⏳) for videos where
 //     transcode exceeded 45s timeout but DB was still PATCHed.
-const CACHE_NAME = 'uvera-v27';
+//   v28 (2026-05-22): + "🏥 Diagnose Stream URLs" button in admin —
+//     queries each migrated Stream URL's actual readiness state, surfaces
+//     errorReason / pctComplete for stuck videos. Useful for diagnosing
+//     503 playback on pre-v27 migrated rows.
+const CACHE_NAME = 'uvera-v28';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

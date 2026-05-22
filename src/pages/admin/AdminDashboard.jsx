@@ -6783,6 +6783,32 @@ const MigrateVideosCard = () => {
     return json;
   };
 
+  // §2026-05-22 fei round-3: status-check for already-migrated videos.
+  //   Diagnostic — answers "which of my Stream URLs are actually playable
+  //   right now?" Useful for finding rows where the early migration
+  //   PATCH'd DB before Stream finished transcoding (or where Stream
+  //   itself errored). Calls /api/admin/check-stream-status and shows
+  //   per-row state with errorReason if any.
+  const [streamStatus, setStreamStatus] = useState(null);
+  const runStatusCheck = async () => {
+    setError('');
+    setStreamStatus({ loading: true });
+    try {
+      const jwt = await getJwt();
+      const res = await fetch('/api/admin/check-stream-status', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 50 }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) throw new Error(`HTTP ${res.status}: ${json?.errMessage || res.statusText}`);
+      setStreamStatus(json);
+    } catch (err) {
+      setError(err.message);
+      setStreamStatus(null);
+    }
+  };
+
   const runPreview = async () => {
     setError('');
     setPhase('preview');
@@ -6848,7 +6874,7 @@ const MigrateVideosCard = () => {
 
       <div className="p-6 space-y-4">
         {phase === 'idle' && (
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-wrap">
             <button
               onClick={runPreview}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors"
@@ -6860,6 +6886,65 @@ const MigrateVideosCard = () => {
               className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
             >
               ▶️ Start migration
+            </button>
+            <button
+              onClick={runStatusCheck}
+              className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
+              title="Check which of the already-migrated Stream URLs are actually playable right now"
+            >
+              🏥 Diagnose Stream URLs
+            </button>
+          </div>
+        )}
+
+        {/* Stream status check results */}
+        {streamStatus?.loading && (
+          <div className="text-sm text-zinc-300 flex items-center gap-2">
+            <CircleNotch size={16} className="animate-spin text-zinc-400" />
+            Checking Stream status for migrated videos...
+          </div>
+        )}
+        {streamStatus && !streamStatus.loading && (
+          <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">
+            <div className="text-sm text-zinc-300 mb-2">
+              Checked: <span className="text-blue-400">{streamStatus.checked}</span>
+              <span className="mx-2">·</span>
+              ✓ Ready: <span className="text-green-400">{streamStatus.ready}</span>
+              <span className="mx-2">·</span>
+              ⏳ Processing: <span className="text-amber-400">{streamStatus.processing}</span>
+              {streamStatus.errored > 0 && (
+                <>
+                  <span className="mx-2">·</span>
+                  ✘ Errored: <span className="text-red-400">{streamStatus.errored}</span>
+                </>
+              )}
+            </div>
+            <div className="text-xs max-h-72 overflow-y-auto space-y-0.5 font-mono">
+              {streamStatus.items?.map(item => {
+                const color = item.state === 'ready' ? 'text-green-300'
+                            : item.state === 'error' || item.state === 'not-found' || item.state?.startsWith('http-') || item.state === 'fetch-failed' ? 'text-red-300'
+                            : 'text-amber-300';
+                const icon = item.state === 'ready' ? '✓'
+                           : item.state === 'error' || item.state === 'not-found' ? '✘'
+                           : '⏳';
+                return (
+                  <div key={item.id} className={color}>
+                    {icon} {item.id.slice(0, 8)}{' '}
+                    <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                    <span className="text-zinc-600">{item.uid?.slice(0, 12)}... [{item.state}]</span>
+                    {item.errorReason && <span className="text-red-500"> · {item.errorReason}</span>}
+                    {item.pctComplete != null && item.state !== 'ready' && (
+                      <span className="text-zinc-500"> · {item.pctComplete}%</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setStreamStatus(null)}
+              className="mt-3 px-3 py-1.5 bg-zinc-700 hover:bg-zinc-600 text-white rounded text-xs font-medium transition-colors"
+            >
+              Close
             </button>
           </div>
         )}
