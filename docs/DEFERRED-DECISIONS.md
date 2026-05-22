@@ -345,6 +345,47 @@ contract / 上传流程）
 
 ---
 
+## D-013 — Actor 创建挪 Library / Character 取消(IA 重组)
+
+**决策(已定 — Leon 2026-05-22 round-72):**
+- **Actor 创建从 Create 频道挪到 Library 频道** — Actor 本质是 asset/素材,跟 photos/videos library 同语义,归属 Library;Create 频道纯化为创作流程(选 Actor + 创作 story/video)
+- **Character 概念取消** — derived character(`createdVia='generated_concept'`)废弃,只保留 base Actor(`createdVia='upload'`)
+
+**当前矛盾点(本决策动机)**:
+- `LibraryPage.jsx:832` Actor empty state CTA "Go to Create" — 用户要建 Actor 被推去 Create,绕一圈
+- `LibraryPage.jsx:897` 限额下的 "New Actor" 卡也 `navigate('/create/short')`
+- `StoryGeneratorPage.jsx:4054` Create 内 "Open camera to create Actor" — Create 既做创作又做 asset 创建,职能混淆
+
+**Phase 分工(2026-05-22 Leon × 费 同步):**
+- **Phase B(费 / 后端先行):** DB schema 改动(`source_character_id` 字段废弃)+ API contract 调整(Actor 创建/查询端点 caller / filter 改 actor-only)
+- **Phase A(Claude / 前端配合,等 Phase B 完成):** UI 重构,清 deprecated 字段引用
+
+**重启条件**:
+- [ ] 费完成 Phase B 后端改动(schema migration + API contract)
+- [ ] 费通知 frontend 可以开始 Phase A
+
+**Phase A frontend 待办(等触发):**
+1. **`LibraryPage.jsx`**
+   - "+ New Actor" 卡:`navigate('/create/short')` → inline 创建(modal / drawer / sub-page)
+   - 删 Character grid section(line 744 附近)+ `handleDeleteCharacter`
+   - empty state CTA "Go to Create" → 改为 inline create button
+2. **`StoryGeneratorPage.jsx`**
+   - 删 "Open camera to create Actor" empty state(line 4054 附近)
+   - Actor empty 时 CTA 改为 "Go to Library to create your first Actor"
+   - 删 `canCreateCharacter` import + 调用(line 13, 1106)
+   - 清 `source_character_id` 引用(line 1103, 1223 等)
+3. **`data/plans.js`**
+   - 删 `canCreateCharacter` export
+4. **FTUE / onboarding flow**
+   - 新用户引导路径:landing → Library(建 Actor) → Create(创作)
+   - 替换原 landing → Create(同时建 Actor + 创作)
+
+**估算成本**:Phase A frontend 约 3-5h(取决于 inline create UI 复杂度,modal vs sub-page)。Phase B 后端由费估。
+
+**相关讨论**:2026-05-22 round-72,Leon × 费 IA 决策对齐
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
