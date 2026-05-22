@@ -166,7 +166,24 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
-const CACHE_NAME = 'uvera-v32';
+//   v33 (2026-05-23): iOS-stuck-after-5-6-swipes fix.
+//       Root cause: browsers IGNORE autoPlay attribute changes after mount.
+//       SparkMode's 3-slot pre-render rendered <video autoPlay={false}> for
+//       prev/next slots; when a swipe reconciled the SAME DOM node from
+//       non-active to active, the autoPlay flip didn't start playback.
+//       Worse, the OLD active slot's video kept PLAYING silently (muted)
+//       because the autoPlay flip true→false also did nothing. After 5-6
+//       swipes, multiple <video> elements held iOS Safari's hard-capped
+//       (~4-6) media decoders, exhausting the pool — new slot couldn't
+//       acquire a decoder, screen sat black.
+//       Fixes:
+//         · UnifiedVideoPlayer: new useEffect driving play()/pause() from
+//           autoPlay prop, so prop changes after mount are honored.
+//         · SparkMode prefetch: skip entirely on Safari (canPlayHlsNatively
+//           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
+//           extra prefetch fetches starved the active video's segments.
+//         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
+const CACHE_NAME = 'uvera-v33';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

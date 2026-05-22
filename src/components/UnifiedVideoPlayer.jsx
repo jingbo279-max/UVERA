@@ -132,6 +132,39 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     };
   }, [hlsUrl, isStream]);
 
+  // §2026-05-23 fei: the play/pause-state-after-mount fix.
+  //   Browsers IGNORE `autoPlay` attribute changes after mount — once a
+  //   <video> is rendered with autoPlay={false}, flipping it to autoPlay={true}
+  //   in a later render does NOT start playback (and vice-versa). Without
+  //   this effect, our SparkMode 3-slot pre-render bug:
+  //     · slot[2] (pos=2, isActive=false) mounts <video autoPlay={false} muted>.
+  //     · User swipes; slot[2] becomes slot[1] (pos=1, isActive=true). React
+  //       reconciles the SAME DOM node — autoPlay attribute changes false→true,
+  //       but the browser sees no event, video stays paused. SparkMode's
+  //       retry-play effect (line ~441) catches this for the ACTIVE slot only.
+  //     · The OLD slot[1] (now slot[0], isActive=false) was playing — autoPlay
+  //       flip true→false does nothing, video keeps playing in the background,
+  //       muted but consuming a decoder + buffering segments.
+  //   After 5-6 swipes on iOS Safari (which caps simultaneous <video>
+  //   decoders at ~4-6), the decoder pool is exhausted and new plays fail.
+  //
+  //   This effect explicitly drives play/pause from the autoPlay prop, so
+  //   non-active slots are paused immediately and active slots resume play
+  //   even when the DOM node was reconciled rather than freshly mounted.
+  useEffect(() => {
+    const v = internalRef.current;
+    if (!v) return;
+    if (autoPlay) {
+      // Defensive: catch is required — play() rejects on user-gesture
+      // restrictions, decoder-busy, etc. The retry logic in callers
+      // (e.g. SparkMode line 441) handles transient failures.
+      const p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } else {
+      if (!v.paused) v.pause();
+    }
+  }, [autoPlay]);
+
   // Forward ref to internal video element
   const setRefs = (el) => {
     internalRef.current = el;
