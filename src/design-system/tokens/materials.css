@@ -50,36 +50,48 @@
      override dark mode)。
    ═══════════════════════════════════════════════════════════════════════════ */
 
-:root {
-  /* ── Light mode 默认 (alpha 弱化 — Leon round-51 "不要深凹陷感") ── */
+/* ─────────────────────────────────────────────────────────────────────────────
+   Depth ranking (Leon 2026-05-22 round-69 矫正,对照 Figma 截图):
+     · Recessed   最深  +  4-stack inset shadow   (sunken / "carved-in")
+     · Thick      二深  (无 inset)
+     · Regular    三深  (无 inset)
+     · Thin       lift  (反向 — 微亮 wash,不在 darken 梯度)
+   round-68 Z-C 首版把 Thick alpha > Recessed alpha 弄反,本轮矫正。Recessed
+   light mode 同 dark 都带 inset shadow (round-51 "light 不要凹陷"是针对
+   sub-card 用 adaptive material 那种情况,Recessed 本身的凹陷 affordance 在
+   light/dark 都成立)。
+   ──────────────────────────────────────────────────────────────────────── */
 
-  /* Recessed: 深陷入,带 4-stack inset shadow */
-  --material-recessed-bg:            rgba(0, 0, 0, 0.08);
-  /* 4-stack inset shadow — Figma Effects on Recessed swatch (node 139:23911):
+:root {
+  /* ── Light mode 默认 ── */
+
+  /* Recessed: 最深 + 4-stack inset shadow
+     4-stack inset shadow — Figma Effects on Recessed swatch (node 139:23911):
      2× top-down dark blur + 2× bottom-up white edge. "Carved-in" depth cue. */
+  --material-recessed-bg:            rgba(0, 0, 0, 0.12);
   --material-recessed-inset-shadow:
     inset 0 1.5px 4px 0 rgba(0, 0, 0, 0.10),
     inset 0 1.5px 4px 0 rgba(0, 0, 0, 0.08),
     inset 0 -0.5px 1px 0 rgba(255, 255, 255, 0.25),
     inset 0 -0.5px 1px 0 rgba(255, 255, 255, 0.30);
 
-  /* Thin: 微 lift wash */
-  --material-thin-bg:                rgba(255, 255, 255, 0.10);
+  /* Thick: 二深 (无 inset) */
+  --material-thick-bg:               rgba(0, 0, 0, 0.08);
 
-  /* Regular: 中等加深 */
+  /* Regular: 三深 (无 inset) */
   --material-regular-bg:             rgba(0, 0, 0, 0.05);
 
-  /* Thick: 重加深 */
-  --material-thick-bg:               rgba(0, 0, 0, 0.12);
+  /* Thin: 反向 lift wash */
+  --material-thin-bg:                rgba(255, 255, 255, 0.10);
 }
 
 .dark {
   /* ── Dark mode override (alpha 加深,dark backdrop 需要更明显 darken
      才有"颜色比外围深 + 凹陷感") ── */
-  --material-recessed-bg:            rgba(0, 0, 0, 0.20);
-  --material-thin-bg:                rgba(255, 255, 255, 0.06);
+  --material-recessed-bg:            rgba(0, 0, 0, 0.32);
+  --material-thick-bg:               rgba(0, 0, 0, 0.20);
   --material-regular-bg:             rgba(0, 0, 0, 0.12);
-  --material-thick-bg:               rgba(0, 0, 0, 0.28);
+  --material-thin-bg:                rgba(255, 255, 255, 0.06);
 }
 
 /* ── Shared structural rules ── */
