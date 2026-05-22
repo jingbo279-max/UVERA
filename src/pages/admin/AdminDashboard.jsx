@@ -6904,29 +6904,35 @@ const MigrateVideosCard = () => {
       </div>
 
       <div className="p-6 space-y-4">
-        {phase === 'idle' && (
-          <div className="flex gap-3 flex-wrap">
-            <button
-              onClick={runPreview}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors"
-            >
-              🔍 Preview candidates (dry-run)
-            </button>
-            <button
-              onClick={runMigration}
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
-            >
-              ▶️ Start migration
-            </button>
-            <button
-              onClick={runStatusCheck}
-              className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
-              title="Check which of the already-migrated Stream URLs are actually playable right now"
-            >
-              🏥 Diagnose Stream URLs
-            </button>
-          </div>
-        )}
+        {/* §2026-05-23 fei: action buttons ALWAYS visible. Previously gated
+            by `phase === 'idle'`, which meant after any operation finished
+            the entire card could go blank if no result-panel happened to
+            match the current state. Now buttons stay put, just disabled
+            while busy, so the user can always tell the card is alive. */}
+        <div className="flex gap-3 flex-wrap">
+          <button
+            onClick={runPreview}
+            disabled={phase === 'preview' || phase === 'running'}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            🔍 Preview candidates (dry-run)
+          </button>
+          <button
+            onClick={runMigration}
+            disabled={phase === 'preview' || phase === 'running'}
+            className="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            ▶️ Start migration
+          </button>
+          <button
+            onClick={runStatusCheck}
+            disabled={phase === 'preview' || phase === 'running' || streamStatus?.loading}
+            className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
+            title="Check which of the already-migrated Stream URLs are actually playable right now"
+          >
+            🏥 Diagnose Stream URLs
+          </button>
+        </div>
 
         {/* Stream status check results */}
         {streamStatus?.loading && (
@@ -7003,46 +7009,62 @@ const MigrateVideosCard = () => {
           );
         })()}
 
-        {phase === 'idle' && preview && (
-          <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">
-            <div className="text-sm text-zinc-300 mb-2">
-              <span className="text-blue-400 font-medium">{preview.processed}</span> candidates found
-              {preview.skipped > 0 && <span className="text-zinc-500"> · {preview.skipped} already on Stream (skipped)</span>}
-            </div>
-            <div className="text-xs text-zinc-500 max-h-40 overflow-y-auto space-y-0.5">
-              {(preview.items || []).slice(0, 20).map(item => (
-                <div key={item.id} className="font-mono">
-                  <span className="text-zinc-600">{item.id.slice(0, 8)}</span>{' '}
-                  <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
-                  <span className="text-zinc-600">→ {item.oldUrl.slice(0, 50)}…</span>
+        {/* Preview result — always shown when preview is set, regardless of phase. */}
+        {preview && phase !== 'preview' && (
+          <div className={`border rounded-lg p-4 ${preview.processed === 0 ? 'bg-emerald-950/30 border-emerald-900' : 'bg-zinc-950 border-zinc-800'}`}>
+            {preview.processed === 0 ? (
+              <div className="text-sm text-emerald-300">
+                ✓ Preview: <span className="font-medium">0 candidates</span> — all videos are already on Cloudflare Stream, nothing to migrate.
+                {preview.skipped > 0 && <span className="text-emerald-400/70"> ({preview.skipped} already-on-Stream rows skipped.)</span>}
+              </div>
+            ) : (
+              <>
+                <div className="text-sm text-zinc-300 mb-2">
+                  <span className="text-blue-400 font-medium">{preview.processed}</span> candidates found
+                  {preview.skipped > 0 && <span className="text-zinc-500"> · {preview.skipped} already on Stream (skipped)</span>}
                 </div>
-              ))}
-              {preview.items?.length > 20 && <div className="text-zinc-600 italic">+{preview.items.length - 20} more...</div>}
-            </div>
-            <button
-              onClick={runMigration}
-              className="mt-3 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
-            >
-              ▶️ Migrate {preview.processed} videos
-            </button>
+                <div className="text-xs text-zinc-500 max-h-40 overflow-y-auto space-y-0.5">
+                  {(preview.items || []).slice(0, 20).map(item => (
+                    <div key={item.id} className="font-mono">
+                      <span className="text-zinc-600">{item.id.slice(0, 8)}</span>{' '}
+                      <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                      <span className="text-zinc-600">→ {item.oldUrl.slice(0, 50)}…</span>
+                    </div>
+                  ))}
+                  {preview.items?.length > 20 && <div className="text-zinc-600 italic">+{preview.items.length - 20} more...</div>}
+                </div>
+                <div className="flex gap-2 mt-3">
+                  <button
+                    onClick={runMigration}
+                    disabled={phase === 'running'}
+                    className="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white rounded-lg text-sm font-medium transition-colors"
+                  >
+                    ▶️ Migrate {preview.processed} videos
+                  </button>
+                  <button
+                    onClick={() => setPreview(null)}
+                    className="px-3 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 
-        {/* §2026-05-23 fei: empty-state when migration completes with 0 items.
-            Previously this case left the card blank — user clicked Start and
-            saw nothing because both the running spinner and the progress
-            block require items.length > 0, and the idle button row is hidden
-            when phase === 'done'. Now we show an explicit "nothing to do". */}
+        {/* Migration result — always shown when phase === 'done', even with 0 items. */}
         {phase === 'done' && progress.items.length === 0 && (
           <div className="bg-emerald-950/30 border border-emerald-900 rounded-lg p-4">
             <div className="text-sm text-emerald-300 mb-3">
-              ✓ All videos are already on Cloudflare Stream — nothing to migrate.
+              ✓ Migration complete — <span className="font-medium">0 videos migrated</span>.
+              All videos are already on Cloudflare Stream, nothing left to do.
             </div>
             <button
               onClick={() => { setPhase('idle'); setProgress({ batches: 0, migrated: 0, failed: 0, items: [] }); setPreview(null); }}
               className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
             >
-              ← Back
+              Dismiss
             </button>
           </div>
         )}

@@ -144,7 +144,16 @@
 //         "✓ All videos already on Stream — nothing to migrate" panel.
 //       · runMigration now console.logs each batch request/response so blank
 //         screens can be diagnosed from devtools without redeploying.
-const CACHE_NAME = 'uvera-v30';
+//   v31 (2026-05-23): MigrateVideosCard — root-cause fix for blank-card.
+//       The v29/v30 fixes patched specific empty-state holes, but the
+//       underlying design flaw was that the action buttons were gated by
+//       `phase === 'idle'`, so ANY phase transition could leave the body
+//       empty if no result-panel matched. Restructured: buttons ALWAYS
+//       visible (disabled while busy). Preview/migration result panels
+//       also relaxed — preview shows whenever `preview` is set, migration
+//       "0 videos" empty-state always shows when phase==='done'. User can
+//       no longer end up staring at a blank card.
+const CACHE_NAME = 'uvera-v31';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
