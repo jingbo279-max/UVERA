@@ -91,7 +91,12 @@
 //     render-complete <video>; STOP setPreviewVideoUrl(permanentVideoUrl)
 //     mid-playback (was triggering iOS reload-then-black on src swap);
 //     keep finalVideoUrl upgrade for share/publish use.
-const CACHE_NAME = 'uvera-v20';
+//   v21 (2026-05-22): iOS "闪黑" round-2 — add poster={storyboardUrl}
+//     so rebuffer/load gaps show storyboard image instead of pure black,
+//     plus safe URL upgrade onEnded (swap to CDN URL when not playing,
+//     for fast replay). Doesn't fix Volces TOS slowness fundamentally
+//     — that's a CDN routing issue with Chinese-origin signed URLs.
+const CACHE_NAME = 'uvera-v21';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

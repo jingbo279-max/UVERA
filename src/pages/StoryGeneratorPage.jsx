@@ -4793,14 +4793,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    {previewVideoUrl && (
                      <div className="my-6">
                        <div className="relative aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
-                         {/* §2026-05-22 fei iOS Safari 视频卡黑屏修复:
+                         {/* §2026-05-22 fei iOS Safari 视频卡黑屏 + 闪黑修复 round-2:
                              · playsInline — iOS 必须 (没有的话试图全屏 → inline 黑屏)
                              · muted — iOS 不允许有声 autoplay (没 muted 直接 silently 失败)
                              · preload="auto" — 提前 buffer 一段防止 stall
-                           User 可以在 controls 上手动取消静音; autoplay 主要是为了
-                           render 完立刻看到效果, 静音 autoplay 是 iOS 唯一合规姿势。 */}
+                             · poster={finalConceptUrl} — rebuffer / load 间隙显示
+                               storyboard 图而不是纯黑, 比"闪黑"看感觉好很多
+                             · onEnded 时机做安全 URL upgrade — 如果后台上传完成
+                               (finalVideoUrl 已 = permanentVideoUrl), 在 onEnded
+                               (非播放中) 时把 src 切到 CDN URL, 用户下次 replay
+                               就是 fast CDN. 避开 iOS 对 mid-playback src swap
+                               的崩溃模式.
+                           Volcengine TOS URL 从中国服务器出来对移动网络/海外用户
+                           偏慢, 第一遍播放可能仍有 buffer 卡顿; 这是 CDN 路径
+                           本身的速度问题, 不是代码 bug. 替换到 R2/Stream URL
+                           才是根本解 (走 onEnded swap 实现). */}
                          <video
                            src={previewVideoUrl}
+                           poster={finalConceptUrl || undefined}
                            controls
                            autoPlay
                            muted
@@ -4808,7 +4818,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            preload="auto"
                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                            className="w-full h-full block"
-                           onEnded={() => setIsVideoEnded(true)}
+                           onEnded={() => {
+                             setIsVideoEnded(true);
+                             // §2026-05-22 fei: safe URL swap window.
+                             //   Background upload may have completed while user
+                             //   was watching. At onEnded (no active playback),
+                             //   it's safe to upgrade src to permanent URL —
+                             //   user's next replay will use the fast CDN URL
+                             //   instead of the slower TOS URL.
+                             if (finalVideoUrl && finalVideoUrl !== previewVideoUrl) {
+                               console.log('[player] safe URL upgrade onEnded: TOS → permanent CDN');
+                               setPreviewVideoUrl(finalVideoUrl);
+                             }
+                           }}
                            onPlay={() => setIsVideoEnded(false)}
                          />
                          {isVideoEnded && (
