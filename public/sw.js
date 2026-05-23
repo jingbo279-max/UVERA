@@ -166,6 +166,13 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v42 (2026-05-23): + [CHARACTER SEED] 5-field block in buildStoryboardPrompt.
+//       User asked to incorporate a structured character seed (CHARACTER
+//       SEED / AGE / VISUAL MEDIUM / STYLE / OTHER DETAILS) inspired by
+//       their Seralya Veil example. New optional `characterSeed` payload
+//       object lets callers pass the 5 fields explicitly; backend falls
+//       back to character.name + description with sensible defaults when
+//       any field is missing, so the block is always populated.
 //   v41 (2026-05-23): buildStoryboardPrompt rewritten — multi-panel storyboard
 //       sheet (rough hand-drawn pencil/ink grid) instead of single key frame.
 //       User request: switch from a single cinematic key image (rendered in
@@ -329,7 +336,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v41';
+const CACHE_NAME = 'uvera-v42';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

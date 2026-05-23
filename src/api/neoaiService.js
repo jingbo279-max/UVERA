@@ -363,6 +363,21 @@ export const generateConceptDesign = async (payload) => {
         description: payload.characterDescription || null,
         photoUrl: payload.sourceImageUrl || null,
       },
+      // §2026-05-23 fei: structured 5-field character seed (matches the
+      //   [CHARACTER SEED] block in buildStoryboardPrompt). Passed through
+      //   to backend if the caller provides it; backend falls back to
+      //   character.name + description when missing.
+      //
+      //   Expected shape (all fields optional):
+      //     {
+      //       name:          'Seralya Veil',
+      //       seed:          'Seralya Veil, mythic ribbon dancer and living choreography performer...',
+      //       ageBody:       'Appears mid-20s. Tall and slender...',
+      //       visualMedium:  'Stylized 3D animation character design...',
+      //       style:         'poetic mythic fantasy...',
+      //       otherDetails:  'Soft asymmetrical facial features...',
+      //     }
+      characterSeed: payload.characterSeed || null,
       // Sequel: prior video's last frame is the continuity anchor. Falls
       // back to character photo if no explicit referenceImageUrl provided.
       referenceImageUrl: payload.referenceImageUrl || payload.sourceImageUrl || null,
