@@ -770,13 +770,22 @@ export default function MasonryGrid({
                 </div>
 
                 {/* Cover image — alt="" prevents double-title on load error;
-                    onError hides the broken-image element, revealing placeholder */}
+                    onError hides the broken-image element, revealing placeholder.
+                    §2026-05-23 fei: object-cover → object-contain. Many rows
+                    have wrong/missing item.aspectRatio (e.g. landscape 16:9
+                    video stored as 9:16 default), so the card is sized as
+                    portrait but the media is landscape. With object-cover the
+                    user saw only a tiny center slice of the original. With
+                    object-contain the full image is visible, letterboxed
+                    inside the card. Better to see the whole picture even
+                    with bars than only see a slice. (Proper fix: backfill
+                    aspectRatio in DB based on actual media dimensions.) */}
                 {item.cover && (
                   <img
                     src={item.cover}
                     alt=""
                     onError={e => { e.currentTarget.style.display = 'none'; }}
-                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                    className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-300 ${
                       hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
                     }`}
                   />
@@ -794,7 +803,9 @@ export default function MasonryGrid({
                       if (el) el.muted = isMuted;
                     }}
                     src={item.video}
-                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                    /* §2026-05-23 fei: object-cover → object-contain (same
+                       reason as the cover img above — see comment there). */
+                    className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-300 ${
                       hoveredCard === item.id ? 'opacity-100' : 'opacity-0'
                     }`}
                     loop

@@ -172,6 +172,27 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     else if (ref) ref.current = el;
   };
 
+  // §2026-05-23 fei: render `poster` as a CSS background-image on the
+  //   <video> element itself. Why not just use the native `poster` attr?
+  //     · Browsers clear the poster the moment they commit a `src` change
+  //       or MSE attaches (hls.js path). For our Chrome users with the
+  //       lazy hls.js dynamic-import (~50-300ms) + manifest fetch + first
+  //       segment decode, there's a 0.5-1s window where the poster is
+  //       gone but no video frame has been painted yet → black flash.
+  //     · CSS background-image stays drawn on the element box until a
+  //       child paints over it. The <video>'s rendered content (the first
+  //       decoded frame) paints over the bg the instant it arrives, so
+  //       the user never sees black between poster and first frame.
+  //   Caveat: only kicks in when caller passed `poster`. For callers that
+  //   don't (e.g. admin preview), behavior is unchanged.
+  const styleWithPosterBg = poster ? {
+    backgroundImage: `url("${poster.replace(/"/g, '\\"')}")`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backgroundColor: 'black',
+    ...style,
+  } : style;
+
   return (
     <video
       ref={setRefs}
@@ -184,7 +205,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       playsInline={playsInline}
       preload={preload}
       className={className}
-      style={style}
+      style={styleWithPosterBg}
       onEnded={onEnded}
       onLoadedMetadata={onLoadedMetadata}
       onTimeUpdate={onTimeUpdate ? (e) => onTimeUpdate(e.currentTarget.currentTime) : undefined}

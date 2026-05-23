@@ -166,6 +166,29 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v34 (2026-05-23): aspect-ratio + poster-to-video gap fixes.
+//       Issue 1: 16:9 landscape videos rendered as 9:16 portrait (only
+//         center slice visible) in MasonryGrid cards, LightboxPlayer, and
+//         SparkMode. Root cause: many recommended_content rows have wrong
+//         /missing aspectRatio metadata; with object-fit:cover the
+//         mismatched media got cropped to fit the assumed-portrait box.
+//       Issue 2: video playback flashed black 0.5-1s between cover and
+//         video. Root cause: the native `poster` attr is cleared the
+//         instant src/MSE attaches; for Chrome (lazy hls.js dynamic
+//         import + manifest fetch + first segment decode) there was a
+//         long gap with no frame to paint.
+//       Fixes:
+//         · UnifiedVideoPlayer: when `poster` prop given, render it as
+//           CSS background-image on the <video> element. Persists until
+//           the first decoded frame paints over it — no black flash.
+//         · MasonryGrid cover img + video: object-cover → object-contain.
+//           Full media visible (letterboxed if AR mismatch) instead of
+//           center-crop.
+//         · LightboxPlayer video: object-cover → object-contain.
+//         · SparkMode: measure actual videoWidth/videoHeight on
+//           loadedmetadata, use measured AR in box sizing (overrides
+//           DB-stale aspectRatio). Switched objectFit to 'contain' so
+//           pre-measurement renders are safe (letterbox not crop).
 //   v33 (2026-05-23): iOS-stuck-after-5-6-swipes fix.
 //       Root cause: browsers IGNORE autoPlay attribute changes after mount.
 //       SparkMode's 3-slot pre-render rendered <video autoPlay={false}> for
@@ -183,7 +206,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v33';
+const CACHE_NAME = 'uvera-v34';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

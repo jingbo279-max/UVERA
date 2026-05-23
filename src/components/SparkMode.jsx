@@ -101,6 +101,35 @@ export default function SparkMode({
   /* ── Shared state ─────────────────────────────────────────────────────── */
   const [index,       setIndex]       = useState(0);
   const [isPlaying,   setIsPlaying]   = useState(true);
+
+  /* §2026-05-23 fei: per-item MEASURED aspect ratio (from <video>.videoWidth /
+   *   videoHeight at loadedmetadata time). Falls back to slotItem.aspectRatio
+   *   if not yet measured.
+   *
+   *   Why: the DB-stored aspectRatio on recommended_content rows is wrong /
+   *   missing for many videos (e.g. 16:9 landscape videos stored as the 9:16
+   *   default). The slot's boxStyle computation below uses aspectRatio to
+   *   decide whether the video is landscape vs portrait — wrong AR meant the
+   *   box was sized as portrait but the video was actually landscape, so
+   *   object-fit:cover would crop the video to show only a tiny center slice.
+   *
+   *   With measured AR, the box exactly matches the video's natural
+   *   dimensions, object-fit:cover === object-fit:contain (no crop, no
+   *   letterbox) — full video shown, properly letterboxed against the slot
+   *   if needed.
+   */
+  const [measuredARs, setMeasuredARs] = useState(() => new Map());
+  const recordMeasuredAR = useCallback((itemId, w, h) => {
+    if (!itemId || !w || !h) return;
+    setMeasuredARs(prev => {
+      const existing = prev.get(itemId);
+      const next = `${w}/${h}`;
+      if (existing === next) return prev;
+      const m = new Map(prev);
+      m.set(itemId, next);
+      return m;
+    });
+  }, []);
   // isFollowing now derived from `followingUsers` Set (passed from IndexPage,
   // sourced from public.follows table). Local state removed — kept persistent
   // across navigation + browser refresh.
@@ -1246,11 +1275,14 @@ export default function SparkMode({
                    *   <video> + (Safari native HLS / hls.js for others),
                    *   iframe 永远不出现, swipe 一致流畅.
                    *
-                   *   下面的 box sizing 逻辑保留 — 跟 player 内部无关, 只是
-                   *   计算 aspect-ratio-aware letterbox/cover dimensions.
-                   *   (旧注释提到"不用 object-fit 是因为 iframe 不支持" —
-                   *   现在没 iframe 了, 但维持 px 计算也没坏处, 兼容性好.) */
-                  const ar = slotItem.aspectRatio || '9/16';
+                   *   §2026-05-23 fei: AR 优先级 measuredARs (实际视频维度) >
+                   *     slotItem.aspectRatio (DB 元数据，可能错) > '9/16' 默认。
+                   *     很多老视频 DB 里 aspectRatio 没设置或设错（16:9 横屏
+                   *     视频被记成 9:16 默认），导致 box 算成竖屏 + objectFit
+                   *     cover 把视频裁掉只剩中间一小条。measured AR 来自
+                   *     <video>.videoWidth/Height，永远准确。 */
+                  const measuredAR = measuredARs.get(slotItem.id);
+                  const ar = measuredAR || slotItem.aspectRatio || '9/16';
                   const [arW, arH] = ar.split('/').map(Number);
                   const slotW = typeof window !== 'undefined' ? window.innerWidth : 390;
                   const slotH = SH;
@@ -1264,7 +1296,11 @@ export default function SparkMode({
                     width: `${boxW}px`,
                     height: `${boxH}px`,
                     transform: 'translate(-50%, -50%)',
-                    objectFit: 'cover',
+                    /* When box matches video AR (measured), cover === contain.
+                       When using stale DB AR (measurement not yet in), contain
+                       is safer: shows full video letterboxed instead of
+                       cropping to a slice. */
+                    objectFit: 'contain',
                   };
 
                   return (
@@ -1279,10 +1315,17 @@ export default function SparkMode({
                         preload={isActive ? 'auto' : 'metadata'}
                         style={boxStyle}
                         onEnded={isActive ? handleEnded : undefined}
-                        onLoadedMetadata={isActive ? ((e) => {
-                          const d = e.currentTarget.duration;
-                          if (d && isFinite(d)) setDuration(d);
-                        }) : undefined}
+                        onLoadedMetadata={(e) => {
+                          // Always record measured AR for any slot (prev/curr/next)
+                          // so the box resizes correctly even before user swipes
+                          // to it. Active also gets duration.
+                          const vid = e.currentTarget;
+                          recordMeasuredAR(slotItem.id, vid.videoWidth, vid.videoHeight);
+                          if (isActive) {
+                            const d = vid.duration;
+                            if (d && isFinite(d)) setDuration(d);
+                          }
+                        }}
                         onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
                       />
                       {/* Prefetched branch (hidden) — uses UnifiedVideoPlayer too.

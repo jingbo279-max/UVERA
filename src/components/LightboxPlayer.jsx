@@ -336,11 +336,15 @@ export default function LightboxPlayer({
             {/* §2026-05-23 fei: collapsed CF Stream / direct-mp4 branch into
                 UnifiedVideoPlayer — both URL kinds now play through a single
                 native <video>. ref forwarding preserves existing
-                videoRef.current.currentTime / duration access. */}
+                videoRef.current.currentTime / duration access.
+                object-cover → object-contain so the full video is always
+                visible in the lightbox detail view (no edge cropping when
+                stored aspectRatio is wrong/missing). */}
             <UnifiedVideoPlayer
               ref={videoRef}
               src={item.video}
-              className="w-full h-full object-cover"
+              poster={item.cover}
+              className="w-full h-full object-contain"
               controls={false}
               muted={isMuted}
               preload="auto"
