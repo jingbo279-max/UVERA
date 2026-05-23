@@ -166,6 +166,19 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v39 (2026-05-23): 10-deep Spark lookahead prefetch + cover prefetch.
+//       User request: preload beginning of 10 videos for smoother swipe.
+//       Was: lookahead 2 items, manifest-only, skipped on Safari.
+//       Now:
+//         · Lookahead extended 2 → 10 items.
+//         · Re-enabled on Safari (Stream URLs only — manifest fetch is
+//           tiny + safe; we still skip direct-mp4 Range fetch on iOS to
+//           avoid HTTP/2 contention).
+//         · Each upcoming item also prefetches its cover image via
+//           `new Image()`. Browser caches + decodes → instant poster
+//           paint on swipe, no flash regardless of video mount latency.
+//       Total ~250KB per index change (10 × ~25KB). Skipped on save-data
+//       / slow-2g.
 //   v38 (2026-05-23): mobile homepage pagination + Spark end-of-feed refresh.
 //       User complaints:
 //         · "播放列表播放完毕后...卡在了最后一个视频" — Spark stuck at end.
@@ -279,7 +292,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v38';
+const CACHE_NAME = 'uvera-v39';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

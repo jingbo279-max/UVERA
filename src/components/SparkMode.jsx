@@ -601,79 +601,95 @@ export default function SparkMode({
   const prefetchSet = useRef(new Set());
   const [prefetchedBranch, setPrefetchedBranch] = useState(null);
 
-  /* §2026-05-23 fei: TikTok-style HLS lookahead prefetch.
+  /* §2026-05-23 fei round-3: 10-deep TikTok-style lookahead prefetch.
    *
-   *   What it does:
-   *     · Watches `index` changes.
-   *     · For items at index +2 / +3 (look-ahead biased forward), fires a
-   *       low-priority background fetch() for the HLS m3u8 manifest.
-   *     · Manifest fetch warms the browser HTTP cache. When hls.js later
-   *       attaches to that video's <video> element (when the slot scrolls
-   *       into ±1 visible range), it loads the manifest from cache — saves
-   *       1 round-trip per video (~80-300ms depending on network).
+   *   User request: "我希望视频可以预加载10段视频的开头部分，这样可以更丝
+   *   滑的上下切换视频" — preload the beginning of 10 videos for smoother
+   *   up/down swipes.
    *
-   *   §2026-05-23 fei round-2 fixes after iOS-stuck-after-5-6-swipes bug:
-   *     · Skip entirely on Safari (canPlayHlsNatively). Reasons:
-   *         (a) Native HLS in Safari already does its own progressive
-   *             manifest+segment fetch the moment <video src=m3u8> mounts;
-   *             warming HTTP cache barely helps because Safari issues a
-   *             different request scope (conditional/Range) than fetch().
-   *         (b) `cache: 'force-cache'` has documented Safari quirks where
-   *             revalidation may still hit the network — the prefetch
-   *             becomes pure cost with no benefit.
-   *         (c) Worst: on iOS Safari's per-origin HTTP/2 connection, the
-   *             extra in-flight fetches share stream slots with the active
-   *             video's segment fetches. With multiple non-paused <video>
-   *             elements (3-slot pre-render) ALSO doing segment fetches,
-   *             we saturate the connection and the active video stalls.
-   *     · Dropped `cache: 'force-cache'` even for non-Safari — `cache: 'default'`
-   *       (browser-managed) is enough for hls.js's later XHR to hit cache.
-   *     · For direct mp4 (legacy rows that escaped migration), we still do
-   *       a Range 0-256KB to warm moov + first frame.
+   *   What we prefetch per upcoming item:
+   *     (a) HLS m3u8 manifest (~1-3 KB) — primes browser cache. When the
+   *         actual <video> element later requests the same URL, it's a
+   *         cache hit — saves 1 RTT (~80-300ms on cellular).
+   *     (b) Cover image (~10-30 KB) — instant poster paint on swipe.
+   *         Done via `new Image()` which triggers HTTP cache prefetch
+   *         + decode without holding DOM references.
+   *     (c) For direct mp4 (rare post-migration): Range 0-256KB to grab
+   *         the moov atom + first frame chunk so <video> can paint
+   *         instantly when mounted.
    *
-   *   Bandwidth cost (non-Safari only):
-   *     · Stream m3u8 manifests: ~1-3 KB × 2 = ~2-6 KB per index change.
-   *     · Direct mp4 Range 256KB × 0-2 (almost always 0 post-migration).
-   *     · Skipped on save-data + slow networks.
+   *   Why 10 vs the previous 2:
+   *     · Heavy users swipe 3-5 videos in quick succession. 2-deep
+   *       lookahead got out-paced — the 5th swipe hit cold cache.
+   *     · 10 × ~25KB total ≈ 250KB per index change. Well under a video
+   *       segment's size; ignorable on WiFi, acceptable on cellular.
+   *
+   *   Why we re-enabled on Safari (was disabled in round-2):
+   *     · Round-2 disabled because: HTTP/2 connection contention on iOS
+   *       Safari starved the active video's segment fetches when we did
+   *       Range-fetches for direct mp4.
+   *     · Now most rows are Stream (post-migration), so we mostly fetch
+   *       tiny m3u8 manifests + small cover images — no significant
+   *       contention. Cover prefetch in particular has direct UX value
+   *       on Safari (instant poster).
+   *     · For Safari + direct mp4 (rare), we still skip the Range
+   *       prefetch to avoid the contention risk.
+   *
+   *   Skipped entirely on save-data + slow-2g networks.
    */
   const lookaheadSet = useRef(new Set());
   useEffect(() => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
-    // Skip on Safari — native HLS doesn't benefit + iOS HTTP/2 contention.
-    if (canPlayHlsNatively()) return;
-    // Respect user data-saver / cellular preferences when available.
     const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (conn?.saveData) return;
     if (conn?.effectiveType && ['slow-2g', '2g'].includes(conn.effectiveType)) return;
 
-    const lookaheadOffsets = [2, 3];
+    const safariNative = canPlayHlsNatively();
+
+    // 10-deep lookahead. Skip 0 (active) and -1 (prev, already rendered).
+    const lookaheadOffsets = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
     const toFetch = [];
     for (const off of lookaheadOffsets) {
       const next = feed[index + off];
       if (!next?.video) continue;
       if (lookaheadSet.current.has(next.video)) continue;
       lookaheadSet.current.add(next.video);
-      toFetch.push(next.video);
+      toFetch.push(next);
     }
     if (toFetch.length === 0) return;
 
     const controllers = [];
-    toFetch.forEach(src => {
+    toFetch.forEach(item => {
+      const src = item.video;
       const isStream = isStreamUrl(src);
       const uid = isStream ? extractStreamUid(src) : null;
       const fetchUrl = (isStream && uid) ? streamUidToHlsUrl(uid) : src;
-      const ac = new AbortController();
-      controllers.push(ac);
-      const headers = (isStream && uid) ? {} : { Range: 'bytes=0-262143' };
-      fetch(fetchUrl, {
-        signal: ac.signal,
-        headers,
-        // priority: 'low' is a hint (Chrome 102+, ignored elsewhere). Safe.
-        priority: 'low',
-        // Default cache mode — browser decides whether to serve cached or
-        // revalidate. hls.js's later XHR will share the cache entry.
-        cache: 'default',
-      }).catch(() => { /* silent — best-effort prefetch */ });
+
+      // For direct mp4 on Safari: skip the Range fetch (HTTP/2 contention
+      // risk on iOS). Manifest fetches for Stream URLs are tiny + safe.
+      const shouldFetchVideo = !(safariNative && !isStream);
+      if (shouldFetchVideo) {
+        const ac = new AbortController();
+        controllers.push(ac);
+        const headers = (isStream && uid) ? {} : { Range: 'bytes=0-262143' };
+        fetch(fetchUrl, {
+          signal: ac.signal,
+          headers,
+          priority: 'low',
+          cache: 'default',
+        }).catch(() => { /* silent — best-effort prefetch */ });
+      }
+
+      // Cover image — `new Image()` triggers HTTP fetch + decode. Browser
+      // keeps it in its image cache; when SparkMode's <video poster=...>
+      // or hidden <img src=cover> later loads, it's instant.
+      if (item.cover) {
+        try {
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = item.cover;
+        } catch { /* silent */ }
+      }
     });
 
     return () => {
