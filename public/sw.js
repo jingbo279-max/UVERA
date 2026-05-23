@@ -166,6 +166,26 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v35 (2026-05-23): iOS Safari unmuted-autoplay-after-swipe fix.
+//       Symptom: "有时候视频不会自动播放，需要点击屏幕才可以继续".
+//       Root cause: Safari rejects v.play() with NotAllowedError when
+//       called outside a user-gesture handler chain AND the video isn't
+//       muted. SparkMode defers setIndex by 330ms (snap animation), so by
+//       the time UnifiedVideoPlayer's autoPlay useEffect calls play() in
+//       the re-render, the user-gesture token is GONE — rejected.
+//       Fixes:
+//         · SparkMode handleTouchEnd: pre-play the target slot's <video>
+//           SYNCHRONOUSLY in the touch handler, BEFORE the 330ms snap
+//           setTimeout. iOS captures the user-gesture token at call time.
+//           The play promise resolves later (when video has enough data)
+//           but the authorization persists across the snap delay.
+//         · Added data-slot-pos={pos} to each slot div so handleTouchEnd
+//           can querySelector the target video without managing refs.
+//         · UnifiedVideoPlayer autoPlay useEffect: defense-in-depth
+//           mute-fallback. If play() rejects with NotAllowedError on an
+//           unmuted video (e.g. a caller that doesn't have the user-gesture
+//           trick), retry muted so the user at least sees video play; they
+//           can tap volume to restore sound.
 //   v34 (2026-05-23): aspect-ratio + poster-to-video gap fixes.
 //       Issue 1: 16:9 landscape videos rendered as 9:16 portrait (only
 //         center slice visible) in MasonryGrid cards, LightboxPlayer, and
@@ -206,7 +226,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v34';
+const CACHE_NAME = 'uvera-v35';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

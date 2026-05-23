@@ -155,11 +155,27 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     const v = internalRef.current;
     if (!v) return;
     if (autoPlay) {
-      // Defensive: catch is required — play() rejects on user-gesture
-      // restrictions, decoder-busy, etc. The retry logic in callers
-      // (e.g. SparkMode line 441) handles transient failures.
-      const p = v.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
+      // §2026-05-23 fei: iOS Safari unmuted-autoplay handling.
+      //   Safari rejects v.play() with NotAllowedError if the call isn't
+      //   inside a user-gesture handler chain AND the video is unmuted.
+      //   In SparkMode, the swipe handler defers setIndex by 330ms (snap
+      //   animation), so by the time this useEffect runs, the user-gesture
+      //   token is gone. SparkMode also pre-plays the target slot inside
+      //   the touch handler (correct fix), but as defense for any other
+      //   caller, we fall back to muted play() so the user at least sees
+      //   something play. They can tap the volume button to restore sound.
+      const tryPlay = (forceMute) => {
+        if (forceMute) v.muted = true;
+        const p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch((err) => {
+            if (err?.name === 'NotAllowedError' && !forceMute && !v.muted) {
+              tryPlay(true);
+            }
+          });
+        }
+      };
+      tryPlay(false);
     } else {
       if (!v.paused) v.pause();
     }

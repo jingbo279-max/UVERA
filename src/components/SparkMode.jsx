@@ -953,6 +953,35 @@ export default function SparkMode({
       const commitNext = (delta < -(SH * V_THRESHOLD_RATIO) || (isFlick && delta < 0)) && canNext;
       const commitPrev = (delta >   SH * V_THRESHOLD_RATIO  || (isFlick && delta > 0)) && canPrev;
 
+      /* §2026-05-23 fei: iOS Safari unmuted-autoplay fix.
+       *   Safari rejects v.play() with NotAllowedError if it's called
+       *   outside a user-gesture handler chain AND the video isn't muted.
+       *   Our snap-to-next/prev defers setIndex by 330ms (snap animation),
+       *   so by the time React re-renders + UnifiedVideoPlayer's autoPlay
+       *   useEffect calls play(), the user-gesture context is GONE.
+       *   Symptom user reported: "有时候视频不会自动播放，需要点击屏幕才可以继续".
+       *
+       *   Fix: pre-play the target slot's <video> RIGHT NOW, synchronously
+       *   inside this touch event handler. iOS captures the user-gesture
+       *   token at call time. The play promise may resolve later (when the
+       *   video has enough data), but the gesture authorization persists.
+       *
+       *   After the 330ms snap completes and React re-renders, that <video>
+       *   element is reconciled into slot[1] (active) — same DOM node,
+       *   still playing. UnifiedVideoPlayer's useEffect then calls play()
+       *   again, which is a no-op since it's already playing. */
+      if (containerRef.current) {
+        const targetPos = commitNext ? 2 : commitPrev ? 0 : null;
+        if (targetPos != null) {
+          const v = containerRef.current.querySelector(
+            `[data-slot-pos="${targetPos}"] video`
+          );
+          if (v) {
+            try { v.play()?.catch(() => {}); } catch {}
+          }
+        }
+      }
+
       if (commitNext) {
         /* ─ Snap to NEXT ─ */
         isSnapping.current = true;
@@ -1235,6 +1264,12 @@ export default function SparkMode({
             return (
               <div
                 key={feedIdx}
+                /* §2026-05-23 fei: data-slot-pos lets handleTouchEnd find
+                   the target slot's <video> element synchronously during
+                   the touch handler, so play() is called with iOS Safari's
+                   user-gesture token still active. See commitNext/commitPrev
+                   in handleTouchEnd. */
+                data-slot-pos={pos}
                 /* 2026-05-17 Leon — letterbox transparent,露 Spark wrapper 自带的
                    Create dark BG (Canvas spotlight + dither + fog,见 index.jsx
                    line ~1438)。视频之外的 letterbox 空白自然继承同款 ambient。 */
