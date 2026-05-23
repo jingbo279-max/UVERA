@@ -166,6 +166,24 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v41 (2026-05-23): buildStoryboardPrompt rewritten — multi-panel storyboard
+//       sheet (rough hand-drawn pencil/ink grid) instead of single key frame.
+//       User request: switch from a single cinematic key image (rendered in
+//       user-selected style) to a planning artifact — N panels in a 2x2/3x2/
+//       4x3 grid, each one a rough hand-drawn sketch of one shot, with
+//       annotation arrows (RED=camera, BLUE=body, GREEN=object, etc.) and
+//       hand-lettered SHOT NAME + SHOT NOTE per panel.
+//       Structure mirrors the reference template fei provided:
+//         [STORYBOARD] meta, [LOOK] (rough pencil), [DETAIL LEVEL],
+//         [PACE / MOTION LOGIC] (videoType-aware), [COLOR LOGIC] (grayscale
+//         base + annotation color key), [ANNOTATION KEY], [ARROW / MARK
+//         STYLE], [WORLD], [CAST], [DIRECTORIAL LANGUAGE], [OPENING /
+//         ENDING LOGIC], [BOARD RULES], [SHOT NOTE RULES], [SEQUENCE
+//         FORMAT], [SEQUENCE], [STYLE FLAVOR] (staging hint only — final
+//         video rendering style does NOT apply to the storyboard sheet).
+//       Decisions: model generates SHOT NAMES from action context, ref
+//       photo used for character continuity (rendered as sketch), no
+//       dialogue bubbles, all English vocabulary for cinematic clarity.
 //   v40 (2026-05-23): real swipe smoothness — preload="auto" for next slot
 //       + hls.js startFragPrefetch + tuned buffer params.
 //       User feedback: v39 cache-warm helped a bit but "切换过去之后" 仍感觉
@@ -311,7 +329,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v40';
+const CACHE_NAME = 'uvera-v41';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
