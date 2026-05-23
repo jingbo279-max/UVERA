@@ -46,7 +46,7 @@ function loadHls() {
  * Props passed through:
  *   src, poster, controls, autoPlay, muted, loop, playsInline, preload,
  *   className, style, onEnded, onLoadedMetadata, onTimeUpdate, onPlay,
- *   onError
+ *   onError, onVolumeChange
  *
  * Ref: forwarded to the underlying <video> in all cases.
  */
@@ -67,6 +67,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     onTimeUpdate,
     onPlay,
     onError,
+    onVolumeChange,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -227,6 +228,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       onTimeUpdate={onTimeUpdate ? (e) => onTimeUpdate(e.currentTarget.currentTime) : undefined}
       onPlay={onPlay}
       onError={onError}
+      onVolumeChange={onVolumeChange}
     />
   );
 });

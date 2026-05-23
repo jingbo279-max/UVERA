@@ -166,6 +166,24 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v37 (2026-05-23): default sound ON + sync isMuted with real video.muted.
+//       User complaint: "声音默认改为开启" + "按钮看上去时打开的，但声音没有
+//       ，点击两次才会打开声音". Default was muted; unmute button required
+//       two taps because UI showed unmuted while actual video.muted was true
+//       (state desync from the v33/v35 iOS-autoplay fallback that force-
+//       mutes when play() rejects on unmuted).
+//       Fixes:
+//         · index.jsx: const [isMuted] = useState(true) → useState(false).
+//           Sound on by default. iOS will still force-mute on first load
+//           (no user gesture) — see sync fix below — but after user
+//           unmutes once, subsequent swipes stay unmuted (gesture credit
+//           + Safari Media Engagement Index).
+//         · UnifiedVideoPlayer: new onVolumeChange prop pass-through.
+//         · SparkMode (mobile + desktop branches): listen to onVolumeChange
+//           on the ACTIVE video; when actual v.muted ≠ React isMuted, call
+//           setIsMuted(actual). The auto-mute fallback now immediately
+//           updates the UI to show "muted" — first unmute tap does the
+//           real unmute (no more 2-tap pattern).
 //   v36 (2026-05-23): Spark feed ordering + watched-history filter.
 //       User complaint: "目前是没有规律的，而且会不停循环播几段视频".
 //       Old behaviour:
@@ -243,7 +261,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v36';
+const CACHE_NAME = 'uvera-v37';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

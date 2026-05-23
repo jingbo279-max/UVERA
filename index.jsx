@@ -426,13 +426,23 @@ function IndexPage() {
     } catch {}
     return 'system';
   }); // 'system' | false | true
-  /* isMuted 默认 true (2026-04-28 Leon)：iOS Safari 严格禁止 unmuted autoplay
-   * 即便已 user gesture 也常被 deny。muted 启动 → autoplay 立即成功 → 用户首次
-   * 看到正常播放 → 主动点 Sound 按钮 unmute（TikTok / IG Reels 行业标准）。
-   * 之前 false 默认导致 mount 时 video 无声尝试 autoplay → 被 iOS 阻止 → state
-   * 仍 isPlaying=true 但 video 实际未播 → 用户首次 tap "togglePlay"翻成 false →
-   * 视频 pause（本来就没在播）→ 用户体验"tap 没反应"，第二次 tap 才真播。 */
-  const [isMuted,        setIsMuted]       = useState(true);
+  /* §2026-05-23 fei: isMuted 默认 false (sound ON by default).
+   *   之前默认 true 是 2026-04-28 Leon 加的，理由是 iOS Safari 禁止 unmuted
+   *   autoplay。但现在两件事改变了这个 tradeoff：
+   *     (1) UnifiedVideoPlayer 有 NotAllowedError 兜底：iOS 拒绝 unmuted
+   *         autoplay 时自动 force muted + retry → 视频一定会播。
+   *     (2) UnifiedVideoPlayer 现在 emit onVolumeChange，SparkMode 监听后
+   *         同步 isMuted 到实际 video.muted —— 兜底触发 mute 时 UI 立刻
+   *         更新成"muted" 图标。
+   *   所以现在的行为：
+   *     · 首次进入（无 user gesture）：默认 isMuted=false → autoplay 被
+   *       iOS 拒绝 → 兜底自动 mute → UI sync 成 muted → 用户 1 次 tap
+   *       unmute 即可。之前是 UI 假装 unmuted 但实际 muted，要 2 次 tap
+   *       才真 unmute。
+   *     · 用户 unmute 之后（有 user gesture 信用）：后续 swipe 都能直接
+   *       unmuted autoplay，无需再 tap。这就是用户要的 "sound on by
+   *       default" 体验。 */
+  const [isMuted,        setIsMuted]       = useState(false);
   const [searchQuery,    setSearchQuery]   = useState(null);   // null = not searching, string = active search
   const [heroSlide,      setHeroSlide]    = useState(0);      // carousel slide index (Discover home)
   const [discoverTab,     setDiscoverTab]   = useState('discover'); // SegmentedControl: follow | discover

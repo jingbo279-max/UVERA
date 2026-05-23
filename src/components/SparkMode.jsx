@@ -1407,6 +1407,22 @@ export default function SparkMode({
                           }
                         }}
                         onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
+                        /* §2026-05-23 fei: sync React isMuted ↔ actual video.muted.
+                           UnifiedVideoPlayer's iOS-autoplay fallback flips
+                           v.muted = true when play() rejects on unmuted (no
+                           user gesture). Without sync, React state still says
+                           muted=false → UI shows "unmuted" → user taps the
+                           toggle → React flips muted=true (in line with
+                           reality) → UI updates → user taps AGAIN to actually
+                           unmute. This sync makes the FIRST tap do the real
+                           unmute. Only attach for active so non-active fallback
+                           mutes don't bubble back to global isMuted. */
+                        onVolumeChange={isActive ? ((e) => {
+                          const actual = e.currentTarget.muted;
+                          if (actual !== isMuted && typeof setIsMuted === 'function') {
+                            setIsMuted(actual);
+                          }
+                        }) : undefined}
                       />
                       {/* Prefetched branch (hidden) — uses UnifiedVideoPlayer too.
                           Metadata-only preload so it doesn't fight active for bandwidth. */}
@@ -1898,6 +1914,14 @@ export default function SparkMode({
                     className="absolute inset-0 w-full h-full object-contain"
                     onEnded={handleEnded}
                     onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
+                    /* §2026-05-23 fei: sync isMuted with actual video.muted —
+                       see mobile branch for the why. */
+                    onVolumeChange={(e) => {
+                      const actual = e.currentTarget.muted;
+                      if (actual !== isMuted && typeof setIsMuted === 'function') {
+                        setIsMuted(actual);
+                      }
+                    }}
                   />
                 </div>
                 {/* Prefetched branch (hidden, metadata-only) — unified too. */}
