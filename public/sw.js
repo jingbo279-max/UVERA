@@ -166,6 +166,19 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v43 (2026-05-23): Character seed UI + AI expand endpoint.
+//       Added a collapsible "Character role" editor on StoryGeneratorPage
+//       step 0 (shown after actor is selected). Has:
+//         · 1 freeform "Quick describe" textarea + [✨ AI 扩写] button.
+//         · 5 editable fields: Name, Visual Medium, Character Seed,
+//           Age/Body, Style, Other Details.
+//         · AI button calls new /api/expand-character-seed worker endpoint
+//           (Gemini, JSON output) which takes a short hint and produces
+//           all 5 fields. Errors shown inline; user can edit by hand.
+//       The 5-field seed is now passed to /api/generate-storyboard as
+//       `characterSeed`; backend uses it to populate the [CHARACTER SEED]
+//       block in buildStoryboardPrompt. Backend still has fallbacks so
+//       users who don't touch the panel get reasonable defaults.
 //   v42 (2026-05-23): + [CHARACTER SEED] 5-field block in buildStoryboardPrompt.
 //       User asked to incorporate a structured character seed (CHARACTER
 //       SEED / AGE / VISUAL MEDIUM / STYLE / OTHER DETAILS) inspired by
@@ -336,7 +349,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v42';
+const CACHE_NAME = 'uvera-v43';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

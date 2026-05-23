@@ -420,6 +420,29 @@ export const generateRandomIdeas = async () => {
   }
 };
 
+/**
+ * §2026-05-23 fei: Expand a short character hint into the 5-field
+ *   CHARACTER SEED structure used by buildStoryboardPrompt.
+ *
+ *   Returns: { name, seed, ageBody, visualMedium, style, otherDetails }
+ *   On failure: returns null so caller can fall back to manual entry.
+ */
+export const expandCharacterSeed = async (hint, context) => {
+  try {
+    const res = await fetch('/api/expand-character-seed', {
+      method: 'POST',
+      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ hint, context: context || null }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.errMessage || 'expandCharacterSeed failed');
+    return data.seed || null;
+  } catch (err) {
+    console.error('[expandCharacterSeed] failed:', err);
+    return null;
+  }
+};
+
 export const optimizePrompt = async (prompt) => {
   try {
     const res = await fetch('/api/optimize-prompt', {

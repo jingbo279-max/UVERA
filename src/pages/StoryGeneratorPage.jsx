@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed } from '../api/neoaiService';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
 //   only SELECTS existing Avatars — if user has none, button redirects to
 //   /library. InlineCharacterCreator no longer rendered here.
@@ -273,6 +273,26 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   //   moved to LibraryPage. Buttons that used to open the creator now
   //   navigate('/library') instead.
   const [userTier, setUserTier] = useState('free');
+
+  // §2026-05-23 fei: 5-field character seed for this story (matches
+  //   buildStoryboardPrompt's [CHARACTER SEED] block in _worker.js).
+  //   Optional — when blank, backend uses fallbacks derived from
+  //   character.name + character.description.
+  //   characterSeedHint: short freeform sentence, used as input to AI expand.
+  //   characterSeed:     the structured 5-field object that gets sent to backend.
+  //   showCharacterSeedPanel: collapsible UI toggle.
+  const [characterSeedHint, setCharacterSeedHint] = useState('');
+  const [characterSeed, setCharacterSeed] = useState({
+    name: '',
+    seed: '',
+    ageBody: '',
+    visualMedium: '',
+    style: '',
+    otherDetails: '',
+  });
+  const [showCharacterSeedPanel, setShowCharacterSeedPanel] = useState(false);
+  const [isExpandingSeed, setIsExpandingSeed] = useState(false);
+  const [seedExpandError, setSeedExpandError] = useState('');
   
   const [transcript, setTranscript] = useState('');
   const [videoType, setVideoType] = useState('trailer');
@@ -1127,6 +1147,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setStep(1);
   };
 
+  // §2026-05-23 fei: AI-expand a short character hint into 5 structured fields.
+  //   Calls /api/expand-character-seed (Gemini). On success, fills the
+  //   characterSeed state which is then sent to /api/generate-storyboard.
+  //   On failure, surfaces an error message so user can edit fields manually.
+  const handleExpandCharacterSeed = async () => {
+    const hint = (characterSeedHint || '').trim();
+    if (!hint || isExpandingSeed) return;
+    setIsExpandingSeed(true);
+    setSeedExpandError('');
+    try {
+      const expanded = await expandCharacterSeed(hint, {
+        videoType,
+        styleName,
+      });
+      if (!expanded) {
+        setSeedExpandError('AI expand failed — please fill the fields manually below.');
+        return;
+      }
+      setCharacterSeed({
+        name:         expanded.name         || '',
+        seed:         expanded.seed         || '',
+        ageBody:      expanded.ageBody      || '',
+        visualMedium: expanded.visualMedium || '',
+        style:        expanded.style        || '',
+        otherDetails: expanded.otherDetails || '',
+      });
+      setShowCharacterSeedPanel(true);  // auto-expand the panel so user sees the result
+    } catch (err) {
+      setSeedExpandError(err.message || 'AI expand failed.');
+    } finally {
+      setIsExpandingSeed(false);
+    }
+  };
+
   const handleNextToStyle = () => {
     if (!transcript.trim()) return;
     setStep(2);
@@ -1348,6 +1402,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         characterName: activeChar?.name || null,
         characterDescription: activeChar?.identity_features || null,
         sourceImageUrl: cleanPhotoUrl,  // null if character has no photo
+        // §2026-05-23 fei: 5-field character seed (optional). If any
+        //   field is empty backend falls back to character.name + description.
+        //   Skipped entirely when all fields are empty to keep payload clean.
+        characterSeed: Object.values(characterSeed).some(v => (v || '').trim())
+          ? { ...characterSeed }
+          : null,
         // Sequel mode: pass the previous video's last frame as the
         // character/style anchor for continuity.
         referenceImageUrl: (isSequel && referenceVideoUrl) ? referenceVideoUrl : null,
@@ -4397,6 +4457,162 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* §2026-05-22 fei: removed "Show past AI-generated
                     characters" toggle along with the whole AI-Character
                     concept. Picker now only shows Avatars. */}
+
+                {/* §2026-05-23 fei: Character role / seed editor (optional).
+                    Shown only when an actor is selected, since the seed only
+                    makes sense in the context of a specific character.
+                    Collapsible — defaults closed so users not interested in
+                    fine-grained character design don't see clutter. */}
+                {selectedCharacterId && (
+                  <div className="mt-6 border-t border-background-tertiary pt-6">
+                    <button
+                      type="button"
+                      onClick={() => setShowCharacterSeedPanel(s => !s)}
+                      className="w-full flex items-center justify-between text-left group"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Sparkle size={16} weight="fill" className="text-accent flex-shrink-0" />
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-medium text-label">
+                            Character role <span className="text-label-tertiary text-xs font-normal">(optional · for this story)</span>
+                          </h3>
+                          <p className="text-xs text-label-secondary mt-0.5">
+                            {Object.values(characterSeed).some(v => (v || '').trim())
+                              ? `Custom seed set${characterSeed.name ? ` — ${characterSeed.name}` : ''}`
+                              : 'Describe who this actor plays. AI fills the details, or you edit by hand.'}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-label-tertiary text-xs flex-shrink-0">
+                        {showCharacterSeedPanel ? '收起 ▴' : '展开 ▾'}
+                      </span>
+                    </button>
+
+                    {showCharacterSeedPanel && (
+                      <div className="mt-5 space-y-4">
+                        {/* Quick describe + AI Expand */}
+                        <div>
+                          <label className="block text-xs font-medium text-label-secondary mb-1.5">
+                            Quick describe
+                          </label>
+                          <textarea
+                            value={characterSeedHint}
+                            onChange={e => setCharacterSeedHint(e.target.value)}
+                            placeholder="e.g. Seralya Veil, a mythic ribbon dancer whose body dissolves into flowing motion."
+                            rows={2}
+                            className="w-full px-3 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent transition-colors resize-none"
+                          />
+                          <div className="flex items-center gap-2 mt-2">
+                            <button
+                              type="button"
+                              onClick={handleExpandCharacterSeed}
+                              disabled={!characterSeedHint.trim() || isExpandingSeed}
+                              className="px-4 py-2 bg-accent text-white rounded-full text-xs font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                            >
+                              {isExpandingSeed ? (
+                                <><CircleNotch size={12} className="animate-spin" /> AI 扩写中...</>
+                              ) : (
+                                <><Sparkle size={12} weight="fill" /> ✨ AI 扩写为 5 个字段</>
+                              )}
+                            </button>
+                            {(characterSeed.name || characterSeed.seed) && (
+                              <button
+                                type="button"
+                                onClick={() => setCharacterSeed({ name: '', seed: '', ageBody: '', visualMedium: '', style: '', otherDetails: '' })}
+                                className="px-3 py-2 text-label-secondary hover:text-label text-xs transition-colors"
+                              >
+                                清空
+                              </button>
+                            )}
+                          </div>
+                          {seedExpandError && (
+                            <p className="text-xs text-red-400 mt-2">{seedExpandError}</p>
+                          )}
+                        </div>
+
+                        {/* 5 editable fields */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
+                              Name
+                            </label>
+                            <input
+                              type="text"
+                              value={characterSeed.name}
+                              onChange={e => setCharacterSeed(s => ({ ...s, name: e.target.value }))}
+                              placeholder="Seralya Veil"
+                              className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
+                              Visual medium
+                            </label>
+                            <input
+                              type="text"
+                              value={characterSeed.visualMedium}
+                              onChange={e => setCharacterSeed(s => ({ ...s, visualMedium: e.target.value }))}
+                              placeholder="Stylized 3D animation character design..."
+                              className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
+                            Character seed <span className="text-label-tertiary normal-case font-normal">— role + identity</span>
+                          </label>
+                          <textarea
+                            value={characterSeed.seed}
+                            onChange={e => setCharacterSeed(s => ({ ...s, seed: e.target.value }))}
+                            placeholder="e.g. Seralya Veil, mythic ribbon dancer and living choreography performer. An unearthly elegant woman whose body and costume dissolve into flowing motion."
+                            rows={2}
+                            className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
+                            Age / body type
+                          </label>
+                          <textarea
+                            value={characterSeed.ageBody}
+                            onChange={e => setCharacterSeed(s => ({ ...s, ageBody: e.target.value }))}
+                            placeholder="e.g. Appears mid-20s. Tall and slender with elongated graceful proportions, lightweight presence, weightless dancer physique."
+                            rows={2}
+                            className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
+                            Style <span className="text-label-tertiary normal-case font-normal">— costume + aesthetic mood</span>
+                          </label>
+                          <textarea
+                            value={characterSeed.style}
+                            onChange={e => setCharacterSeed(s => ({ ...s, style: e.target.value }))}
+                            placeholder="e.g. Poetic mythic fantasy, elegant living-performance aesthetic, ethereal ceremonial costume design, silk-and-wind visual language."
+                            rows={2}
+                            className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
+                            Other details <span className="text-label-tertiary normal-case font-normal">— optional · face / hair / accessories</span>
+                          </label>
+                          <textarea
+                            value={characterSeed.otherDetails}
+                            onChange={e => setCharacterSeed(s => ({ ...s, otherDetails: e.target.value }))}
+                            placeholder="e.g. Soft asymmetrical facial features, captivating beauty, long flowing hair partially merging with ribbon structures."
+                            rows={2}
+                            className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Next: Story Idea — moved to top-right of card header (2026-05-12) */}
               </div>
