@@ -114,10 +114,25 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       if (!video) return;
 
       const hls = new Hls({
-        // Defaults are mostly fine. Tweak as needed for swipe UX:
-        maxBufferLength: 30,     // 30s ahead buffer
-        maxMaxBufferLength: 60,  // hard ceiling
-        enableWorker: true,      // off-main-thread parsing
+        // §2026-05-23 fei: swipe-smoothness tuning.
+        maxBufferLength: 30,      // 30s ahead buffer (default 30)
+        maxMaxBufferLength: 60,   // hard ceiling
+        enableWorker: true,       // off-main-thread parsing
+        // Fetch first fragment immediately on attach — don't wait for
+        // play() to be called. Critical for SparkMode pre-rendered next
+        // slot: when user swipes, the slot's <video> already has data
+        // buffered, so play() can start frame decode immediately instead
+        // of round-tripping for the first segment first.
+        startFragPrefetch: true,
+        // Lower buffer-start threshold so we play sooner (default 10s).
+        maxBufferHole: 0.5,
+        // Don't wait for an extra-large buffer to start playback —
+        // half a segment is enough.
+        startLevel: -1,           // auto-pick initial bitrate by bandwidth
+        // §2026-05-23: be aggressive about back-buffer eviction to free
+        // memory on iOS where multiple pre-rendered slots compete for the
+        // ~4-6 simultaneous decoder slots.
+        backBufferLength: 10,
       });
       hlsInstanceRef.current = hls;
       hls.loadSource(hlsUrl);

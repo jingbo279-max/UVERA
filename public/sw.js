@@ -166,6 +166,25 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v40 (2026-05-23): real swipe smoothness — preload="auto" for next slot
+//       + hls.js startFragPrefetch + tuned buffer params.
+//       User feedback: v39 cache-warm helped a bit but "切换过去之后" 仍感觉
+//       慢. Root cause: v39 only cached the m3u8 manifest (~3KB). The actual
+//       first .ts segment (~500KB-2MB) was still cold when user swiped.
+//       Fixes:
+//         · SparkMode: preload changed from 'metadata' to 'auto' for the
+//           NEXT slot (pos=2). Browser now buffers the first segment +
+//           5-10s of video BEFORE the user swipes. When swipe lands,
+//           play() can decode immediately. Prev (pos=0) kept as 'metadata'
+//           — less likely target, save bandwidth.
+//         · UnifiedVideoPlayer hls.js config:
+//             - startFragPrefetch: true — fetch first fragment on attach
+//               instead of waiting for play().
+//             - maxBufferHole: 0.5 — start playback as soon as 0.5s
+//               buffered (default ~10s).
+//             - backBufferLength: 10 — aggressive memory eviction so
+//               multiple pre-rendered slots don't exhaust iOS decoders.
+//             - startLevel: -1 — auto-pick initial bitrate by bandwidth.
 //   v39 (2026-05-23): 10-deep Spark lookahead prefetch + cover prefetch.
 //       User request: preload beginning of 10 videos for smoother swipe.
 //       Was: lookahead 2 items, manifest-only, skipped on Safari.
@@ -292,7 +311,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v39';
+const CACHE_NAME = 'uvera-v40';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

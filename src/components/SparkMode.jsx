@@ -1423,7 +1423,16 @@ export default function SparkMode({
                         playsInline
                         autoPlay={isActive && isPlaying}
                         muted={isActive ? isMuted : true}
-                        preload={isActive ? 'auto' : 'metadata'}
+                        /* §2026-05-23 fei: aggressive pre-buffer for next slot.
+                           Active (pos=1) gets 'auto' (full buffer).
+                           Next   (pos=2) gets 'auto' too — by the time the
+                             user swipes down, the actual first .ts segment
+                             is already in the browser buffer, not just the
+                             m3u8 manifest. play() starts decoding immediately
+                             instead of round-tripping for segments first.
+                           Prev   (pos=0) stays 'metadata' — less likely to
+                             be swiped to, save the bandwidth. */
+                        preload={(isActive || pos === 2) ? 'auto' : 'metadata'}
                         style={boxStyle}
                         onEnded={isActive ? handleEnded : undefined}
                         onLoadedMetadata={(e) => {
