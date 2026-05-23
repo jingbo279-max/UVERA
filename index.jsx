@@ -694,6 +694,24 @@ function IndexPage() {
 
   /* ── Shuffle once on mount ── */
   const [shuffledMediaItems, setShuffledMediaItems] = useState([]);
+
+  /* §2026-05-23 fei: mobile homepage pagination — show 25 cards at a time,
+   *   "加载更多" extends by 25 more, "换一批" reshuffles + resets to 25.
+   *   Reset to 25 when the active filter changes so users don't see a
+   *   tiny filtered slice. */
+  const MOBILE_PAGE_SIZE = 25;
+  const [mobileGridLimit, setMobileGridLimit] = useState(MOBILE_PAGE_SIZE);
+  // Reset to first page when the filter or section changes — avoids leaving
+  // user at "page 4 of 100 cards" worth of limit when they switch filter to
+  // one that only has 10 items.
+  useEffect(() => { setMobileGridLimit(MOBILE_PAGE_SIZE); }, [activeFilter, discoverTab]);
+  // "换一批" — reshuffle the source feed AND reset to first page.
+  const handleMobileRefresh = useCallback(() => {
+    setShuffledMediaItems(prev => shuffleArray(prev));
+    setMobileGridLimit(MOBILE_PAGE_SIZE);
+    // Scroll to top so the refreshed batch is visible.
+    try { scrollContainer?.scrollTo({ top: 0, behavior: 'smooth' }); } catch {}
+  }, [scrollContainer]);
   // Track Discover content fetch state so we can show a clear retry UI
   // instead of a silent blank when the request fails (network blocked,
   // ITP / extension / firewall, or a clock-skew JWT validation error).
@@ -1419,6 +1437,11 @@ function IndexPage() {
                     hideSearch={isSmallScreen}
                     showUpgradePromo={isSmallScreen && activeSection === 'discover'}
                     onUpgrade={() => setActiveSection('subscription')}
+                    /* §2026-05-23 fei: mobile pagination — 25 per page,
+                       Load more / 换一批 controls in the grid footer. */
+                    mobilePageLimit={isSmallScreen && activeSection === 'discover' ? mobileGridLimit : undefined}
+                    onLoadMore={() => setMobileGridLimit(n => n + MOBILE_PAGE_SIZE)}
+                    onRefreshMobile={handleMobileRefresh}
                   />
                   </>
                 )}
@@ -1491,6 +1514,14 @@ function IndexPage() {
                     isMuted={isMuted}
                     setIsMuted={setIsMuted}
                     onBack={exitImmerse}
+                    /* §2026-05-23 fei: end-of-feed refresh. Bumping
+                       discoverFetchAttempt re-runs the fetch useEffect →
+                       new allItems → baseFeed recomputes (watched filter
+                       skips already-seen rows from the new payload too).
+                       If the user has truly seen everything, the fresh
+                       feed will be tiny — the "all caught up" overlay
+                       will re-appear immediately, which is honest. */
+                    onRefreshFeed={() => retryDiscoverFetch()}
                     onChromeVisibleChange={setImmerseChromeVisible}
                     /* 费 2026-04-27 加的 Branch tree overlay 入口 */
                     onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}

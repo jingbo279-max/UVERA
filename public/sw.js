@@ -166,6 +166,24 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v38 (2026-05-23): mobile homepage pagination + Spark end-of-feed refresh.
+//       User complaints:
+//         · "播放列表播放完毕后...卡在了最后一个视频" — Spark stuck at end.
+//         · "手机上首页推荐每次只显示25个推荐的视频...可以分页刷新" —
+//           homepage should be 25-at-a-time with load-more / refresh.
+//       Fixes:
+//         · MasonryGrid: + mobilePageLimit + onLoadMore + onRefreshMobile
+//           props. On mobile: slices grid to first N (=25 by default),
+//           renders "加载更多" footer button. When all loaded → button
+//           becomes "已加载全部 · 点击换一批" which reshuffles + resets.
+//         · index.jsx: mobileGridLimit state (default 25), increments by
+//           25 on Load More, resets on filter/tab change. handleMobileRefresh
+//           reshuffles shuffledMediaItems + resets limit + scrolls to top.
+//         · SparkMode: + onRefreshFeed prop. New triedEndSwipe state set
+//           when user tries to swipe past last item; reset on index/feed
+//           change. Renders "🎉 已看完所有视频" overlay with [🔄 刷新看
+//           更多] + [⬆ 返回顶部] buttons. Parent's onRefreshFeed re-fetches
+//           from DB (uses existing retryDiscoverFetch path).
 //   v37 (2026-05-23): default sound ON + sync isMuted with real video.muted.
 //       User complaint: "声音默认改为开启" + "按钮看上去时打开的，但声音没有
 //       ，点击两次才会打开声音". Default was muted; unmute button required
@@ -261,7 +279,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v37';
+const CACHE_NAME = 'uvera-v38';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

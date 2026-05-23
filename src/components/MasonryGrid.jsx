@@ -613,6 +613,17 @@ export default function MasonryGrid({
   onUpgrade,           /* () => void — click handler for UpgradePromoCard (navigate to subscription) */
   ownerUserId,         /* string | null — when set, cards owned by this user show a privacy toggle */
   onTogglePublished,   /* (item, makePublished) => Promise<void> — privacy toggle handler */
+  /* §2026-05-23 fei: mobile pagination.
+   *   mobilePageLimit: when set on small screens, cap the grid at this
+   *     many items and render a "Load more" button below to extend.
+   *   onLoadMore: tap handler for the button. Should increment the limit
+   *     state in the parent and pass the new value back.
+   *   onRefreshMobile: tap handler for the "换一批" link next to Load
+   *     More. Should re-shuffle the parent feed AND reset limit back
+   *     to mobilePageLimit's starting value (e.g., 25). */
+  mobilePageLimit,
+  onLoadMore,
+  onRefreshMobile,
 }) {
   const navigate = useNavigate();
 
@@ -647,9 +658,21 @@ export default function MasonryGrid({
    * 条件由父页控制 (showUpgradePromo prop)。合成一个 __isPromo 标记的 item，
    * 底下渲染循环看到此标记就走 <UpgradePromoCard />，其他照常走媒体卡片。
    * ─────────────────────────────────────────────────────────────────── */
+  /* §2026-05-23 fei: mobile pagination. Cap baseGridItems to mobilePageLimit
+   *   on small screens so the user isn't slammed with an unbounded grid.
+   *   Promo card always counts as part of the limit so 25 truly means 25
+   *   cards on screen. hasMoreMobile drives the "Load more" footer. */
+  const baseGridItemsLimited =
+    (isSmallScreen && typeof mobilePageLimit === 'number' && mobilePageLimit > 0)
+      ? baseGridItems.slice(0, Math.max(0, mobilePageLimit - (showUpgradePromo ? 1 : 0)))
+      : baseGridItems;
+  const hasMoreMobile = isSmallScreen
+    && typeof mobilePageLimit === 'number'
+    && baseGridItems.length > baseGridItemsLimited.length;
+
   const gridItems = showUpgradePromo
-    ? [{ id: '__upgrade_promo__', __isPromo: true }, ...baseGridItems]
-    : baseGridItems;
+    ? [{ id: '__upgrade_promo__', __isPromo: true }, ...baseGridItemsLimited]
+    : baseGridItemsLimited;
 
   return (
     <section className={`${isSmallScreen ? 'px-4 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
@@ -1048,6 +1071,40 @@ export default function MasonryGrid({
           ));
         })()}
       </div>
+
+      {/* §2026-05-23 fei: mobile pagination footer. Renders only on small
+       *   screens when mobilePageLimit is set. "加载更多" extends by another
+       *   page; "换一批" reshuffles the source feed and resets the limit.
+       *   When everything's been loaded, the Load more button becomes a
+       *   "换一批" call-to-action so the user always has a fresh option. */}
+      {isSmallScreen && typeof mobilePageLimit === 'number' && (onLoadMore || onRefreshMobile) && (
+        <div className="flex flex-col items-center gap-2 mt-5 mb-3">
+          {hasMoreMobile && onLoadMore && (
+            <button
+              onClick={onLoadMore}
+              className="px-5 py-2.5 rounded-full text-sm font-medium bg-white/10 hover:bg-white/15 text-white border border-white/15 backdrop-blur-md transition-colors"
+            >
+              加载更多
+            </button>
+          )}
+          {!hasMoreMobile && onRefreshMobile && (
+            <button
+              onClick={onRefreshMobile}
+              className="px-5 py-2.5 rounded-full text-sm font-medium bg-white/10 hover:bg-white/15 text-white border border-white/15 backdrop-blur-md transition-colors"
+            >
+              已加载全部 · 点击换一批
+            </button>
+          )}
+          {hasMoreMobile && onRefreshMobile && (
+            <button
+              onClick={onRefreshMobile}
+              className="text-xs text-white/55 hover:text-white/80 transition-colors"
+            >
+              换一批
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Report-content modal — single instance, driven by reportingItem state.
        * Lives at section root so its fixed-positioned overlay isn't clipped

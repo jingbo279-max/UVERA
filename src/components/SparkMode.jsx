@@ -71,6 +71,9 @@ export default function SparkMode({
   onToggleFollow,        // (targetUserId: string) => void — toggle follow on target
   currentUserId,         // string | null — 当前登录用户 UUID;用于 self-follow 隐藏 (2026-05-14)
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
+  onRefreshFeed,         // §2026-05-23 fei: () => void — called from "all caught up" overlay
+                         //   when user reaches end of feed. Parent should re-fetch and pass
+                         //   updated allItems. If omitted, the refresh button is hidden.
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
    * §2026-05-23 fei: rewrote ordering.
@@ -164,6 +167,13 @@ export default function SparkMode({
    *   if needed.
    */
   const [measuredARs, setMeasuredARs] = useState(() => new Map());
+
+  /* §2026-05-23 fei: end-of-feed sentinel. Set true when user tries to
+   *   swipe past the last item; reset when feed/index changes (refresh
+   *   landed or user manually went back). Drives the "all caught up"
+   *   overlay below. */
+  const [triedEndSwipe, setTriedEndSwipe] = useState(false);
+  useEffect(() => { setTriedEndSwipe(false); }, [index, feed.length]);
   const recordMeasuredAR = useCallback((itemId, w, h) => {
     if (!itemId || !w || !h) return;
     setMeasuredARs(prev => {
@@ -995,8 +1005,13 @@ export default function SparkMode({
       const velocity = duration > 0 ? Math.abs(delta) / duration : 0;
       const isFlick  = velocity >= V_FLICK_VELOCITY && Math.abs(delta) >= V_FLICK_MIN_DRIFT;
 
-      const commitNext = (delta < -(SH * V_THRESHOLD_RATIO) || (isFlick && delta < 0)) && canNext;
-      const commitPrev = (delta >   SH * V_THRESHOLD_RATIO  || (isFlick && delta > 0)) && canPrev;
+      const wantsNext  = (delta < -(SH * V_THRESHOLD_RATIO) || (isFlick && delta < 0));
+      const wantsPrev  = (delta >   SH * V_THRESHOLD_RATIO  || (isFlick && delta > 0));
+      const commitNext = wantsNext && canNext;
+      const commitPrev = wantsPrev && canPrev;
+      /* §2026-05-23 fei: user tried to swipe past end → surface the
+         "all caught up" overlay. Reset on next index change. */
+      if (wantsNext && !canNext) setTriedEndSwipe(true);
 
       /* §2026-05-23 fei: iOS Safari unmuted-autoplay fix.
        *   Safari rejects v.play() with NotAllowedError if it's called
@@ -1452,6 +1467,58 @@ export default function SparkMode({
             pointerEvents: 'none',
           }}
         />
+
+        {/* §2026-05-23 fei: "All caught up" overlay — appears when user
+         *   tries to swipe past the last item in the feed. Surfaces a
+         *   refresh action (re-fetch source content from parent) + a
+         *   shortcut back to the top so the user isn't trapped. */}
+        {triedEndSwipe && !canNext && (
+          <div
+            data-spark-passthrough
+            style={{
+              position: 'absolute', inset: 0, zIndex: 4,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              gap: 16, padding: 24,
+              background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(14px)',
+              pointerEvents: 'auto',
+            }}
+          >
+            <div style={{ fontSize: 44, marginBottom: 4 }}>🎉</div>
+            <div style={{ color: 'white', fontSize: 18, fontWeight: 600, textAlign: 'center' }}>
+              已看完所有视频
+            </div>
+            <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, textAlign: 'center', maxWidth: 280, lineHeight: 1.5 }}>
+              You've watched everything in this feed. Refresh to pull the latest, or jump back to the top.
+            </div>
+            <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+              {typeof onRefreshFeed === 'function' && (
+                <button
+                  onClick={() => { onRefreshFeed(); setTriedEndSwipe(false); }}
+                  style={{
+                    padding: '10px 20px', borderRadius: 999,
+                    background: 'white', color: 'black',
+                    fontSize: 14, fontWeight: 600,
+                    border: 'none', cursor: 'pointer',
+                  }}
+                >
+                  🔄 刷新看更多
+                </button>
+              )}
+              <button
+                onClick={() => { setIndex(0); setTriedEndSwipe(false); }}
+                style={{
+                  padding: '10px 20px', borderRadius: 999,
+                  background: 'rgba(255,255,255,0.12)', color: 'white',
+                  fontSize: 14, fontWeight: 500,
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  backdropFilter: 'blur(8px)', cursor: 'pointer',
+                }}
+              >
+                ⬆ 返回顶部
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ── Play / Pause center indicator（ended 态让位给「重播/接龙」） */}
         {!isPlaying && !endedIds.has(item?.id) && (
