@@ -166,6 +166,23 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v36 (2026-05-23): Spark feed ordering + watched-history filter.
+//       User complaint: "目前是没有规律的，而且会不停循环播几段视频".
+//       Old behaviour:
+//         · DB query orders only by published_at (no popularity).
+//         · IndexPage shuffles the result before passing to SparkMode →
+//           any order is randomized away.
+//         · SparkMode baseFeed sorted only by aspect ratio + capped at 20
+//           items. Once index 19 reached, swipe-back hit the same 20.
+//         · markAsWatched existed but no reader → watched filter never
+//           applied → same videos again on next visit.
+//       Fixes:
+//         · watchedHistory.js: + getWatchedIds() / isWatched() readers,
+//           FIFO cap at 1000 entries.
+//         · SparkMode baseFeed: hybrid score sort (popularity × recency
+//           + small vertical-orientation bonus), excludes watched IDs at
+//           mount, 20-cap REMOVED. User now scrolls a real backlog of
+//           unseen content in a meaningful order.
 //   v35 (2026-05-23): iOS Safari unmuted-autoplay-after-swipe fix.
 //       Symptom: "有时候视频不会自动播放，需要点击屏幕才可以继续".
 //       Root cause: Safari rejects v.play() with NotAllowedError when
@@ -226,7 +243,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v35';
+const CACHE_NAME = 'uvera-v36';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

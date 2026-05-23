@@ -20,7 +20,7 @@ import { GlassPane } from '../design-system/composites/GlassPane';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
-import { markAsWatched } from '../utils/watchedHistory';
+import { markAsWatched, getWatchedIds } from '../utils/watchedHistory';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
@@ -73,27 +73,72 @@ export default function SparkMode({
   initialItemId,         // string | null — 进入 immerse 态的起点 item.id；不传则从 feed[0] 开始
 }) {
   /* ── Feed ─────────────────────────────────────────────────────────────────
-   * 2026-04-25: 含视频或封面的任意条目均入 immerse feed；纯图片条目显示 cover 静态
-   * 帧（多图横滑的 carousel 为后续任务）。9:16 优先排前，保持 TikTok 视觉节奏。
+   * §2026-05-23 fei: rewrote ordering.
    *
-   * 2026-04-27: 修 bug — slice(0, 20) 把不在前 20 的 item 排除掉，导致 click 那条
-   * 卡如果原始位置 > 20 时 findIndex 返回 -1 → 落回 feed[0]，看起来像"所有卡都
-   * 播 Born Pink"。改为先把 initialItemId 提到 feed[0]，后面 19 个跟随排序。 */
-  const baseFeed = useMemo(() => {
-    const playable = allItems.filter((i) => i.video || i.cover);
-    if (!initialItemId) {
-      const vertical = playable.filter((i) => i.aspectRatio === '9/16');
-      const others   = playable.filter((i) => i.aspectRatio !== '9/16');
-      return [...vertical, ...others].slice(0, 20);
+   *   User complaint: "目前是没有规律的，而且会不停循环播几段视频" — no clear order,
+   *   keeps looping the same few videos.
+   *
+   *   Root causes:
+   *     · DB query (adminService.fetchRecommendedContent) ORDER BY only
+   *       published_at — no popularity signal.
+   *     · IndexPage.jsx pre-shuffles items with shuffleArray() before
+   *       passing them to us → any DB ordering is randomized away.
+   *     · Old baseFeed only sorted by aspect ratio (9:16 first) and CAPPED
+   *       AT 20 ITEMS. Once user reached index 19 they couldn't swipe
+   *       further; swipe-back hit the same 20 items → felt like a loop.
+   *     · markAsWatched existed but no reader → watched videos never
+   *       excluded; user kept seeing the same ones across sessions.
+   *
+   *   New ordering: hybrid score = popularity (log-compressed likes+saves)
+   *   × recency (exp decay, half-life 7d) + vertical-orientation bonus.
+   *   Vertical preference is soft (bonus, not a hard filter), so a very
+   *   popular landscape video can still surface above a stale vertical.
+   *
+   *   Filtering: exclude rows whose id is in the watched-history Set
+   *   (localStorage, snapshot at mount). Cap removed — show ALL playable
+   *   items so the user has a real backlog to scroll through.
+   */
+  const watchedAtMount = useMemo(() => getWatchedIds(), []);
+
+  const scoreItem = useCallback((item) => {
+    const likes = Number(item.likesCount || item.likes_count || 0);
+    const saves = Number(item.savesCount || item.saves_count || 0);
+    const popularity = Math.log(likes + saves + 1);   // 0..~7 typical
+    const ts = item.publishedAt || item.published_at || item.createdAt;
+    let recency = 0.1;                                 // floor for missing dates
+    if (ts) {
+      const ageMs  = Date.now() - new Date(ts).getTime();
+      const ageDays = Math.max(0, ageMs / 86_400_000);
+      recency = Math.exp(-ageDays / 7);               // half-life ~7 days
     }
-    // 有 initialItemId：lift 到 feed[0]，rest 9/16 优先
-    const clicked = playable.find((x) => x.id === initialItemId);
-    const rest = playable.filter((x) => x.id !== initialItemId);
-    const vertical = rest.filter((i) => i.aspectRatio === '9/16');
-    const others   = rest.filter((i) => i.aspectRatio !== '9/16');
-    const restSorted = [...vertical, ...others];
-    return clicked ? [clicked, ...restSorted].slice(0, 20) : restSorted.slice(0, 20);
-  }, [allItems, initialItemId]);
+    const orientationBonus = item.aspectRatio === '9/16' ? 0.3 : 0;
+    return popularity * 0.4 + recency * 1.0 + orientationBonus;
+  }, []);
+
+  const baseFeed = useMemo(() => {
+    const playable = allItems
+      .filter((i) => i.video || i.cover)
+      .filter((i) => !watchedAtMount.has(i.id));  // exclude already-seen
+
+    const sorted = [...playable].sort((a, b) => scoreItem(b) - scoreItem(a));
+
+    // Lift the user-clicked item to position 0 if it's still playable +
+    // not watched. (If it WAS watched, we let the score sort decide where
+    // it lands — most likely buried.)
+    if (initialItemId) {
+      const clicked = sorted.find((x) => x.id === initialItemId);
+      const rest = sorted.filter((x) => x.id !== initialItemId);
+      // Fallback: if clicked got filtered out by watched-filter, try to
+      // restore it from raw allItems so the click-to-spark path still
+      // lands on the right video.
+      if (!clicked) {
+        const recovered = allItems.find((x) => x.id === initialItemId && (x.video || x.cover));
+        if (recovered) return [recovered, ...sorted];
+      }
+      return clicked ? [clicked, ...rest] : sorted;
+    }
+    return sorted;
+  }, [allItems, initialItemId, watchedAtMount, scoreItem]);
 
   const [feed, setFeed] = useState([]);
   useEffect(() => { setFeed(baseFeed); }, [baseFeed]);
