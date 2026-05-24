@@ -1,10 +1,23 @@
 /**
- * Copy @ffmpeg/core's UMD build (ffmpeg-core.js + ffmpeg-core.wasm) from
+ * Copy @ffmpeg/core's ESM build (ffmpeg-core.js + ffmpeg-core.wasm) from
  * node_modules into public/ffmpeg/ so vite picks them up as static assets
  * served from our own origin. Without this, the lazy-load in StoryGenerator's
- * Free Mode merge step fetches from unpkg.com cross-origin, which fails
- * intermittently with "failed to import ffmpeg-core.js" — Worker / Worker-
- * spawned-Worker contexts can't reach external CDNs reliably.
+ * Free Mode / Quick Mode "Combine into one video" merge step fetches from
+ * unpkg.com cross-origin, which fails intermittently with "failed to
+ * import ffmpeg-core.js".
+ *
+ * §2026-05-25 fei: switched UMD → ESM.
+ *   Vite bundles @ffmpeg/ffmpeg as a MODULE worker (worker.js uses
+ *   `import` statements). In a module worker, `importScripts()` throws
+ *   unconditionally, so the lib falls back to `await import(coreURL)` and
+ *   reads `.default`. The UMD ffmpeg-core attaches createFFmpegCore as
+ *   a `self.createFFmpegCore = ...` global with NO ES default export —
+ *   so `.default` is undefined → worker throws ERROR_IMPORT_FAILURE
+ *   ("failed to import ffmpeg-core.js"). Users hit this on the Combine
+ *   button in Quick Mode for ≥2-segment stories.
+ *   The ESM build ends with `export default createFFmpegCore` which
+ *   satisfies the dynamic-import path. The .wasm payload is byte-identical
+ *   between UMD and ESM, so the existing R2 upload doesn't need to change.
  *
  * Run by `npm run build` before vite. The 32MB .wasm is gitignored under
  * public/ffmpeg/* so we don't bloat the repo; the build always reproduces
@@ -14,7 +27,7 @@ import fs from 'fs';
 import path from 'path';
 
 const cwd = process.cwd();
-const SRC_DIR = path.resolve(cwd, 'node_modules/@ffmpeg/core/dist/umd');
+const SRC_DIR = path.resolve(cwd, 'node_modules/@ffmpeg/core/dist/esm');
 const DST_DIR = path.resolve(cwd, 'public/ffmpeg');
 
 if (!fs.existsSync(SRC_DIR)) {
