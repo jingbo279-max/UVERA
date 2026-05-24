@@ -2351,9 +2351,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     // build time by scripts/copy-ffmpeg.mjs). Loading from same origin avoids
     // the cross-origin failures we hit with unpkg/jsdelivr where the FFmpeg-
     // spawned worker couldn't import the core script.
+    //
+    // §2026-05-25 fei: query-string version-bust on the wasm URL.
+    //   The previous deploy returned a "wasm not in R2" 404 text body, but
+    //   Cloudflare's edge cached it with status 200 + content-type text/html.
+    //   Subsequent (now-correct) Worker responses got shadowed by that
+    //   poisoned cache → browsers downloaded HTML instead of wasm and the
+    //   Combine button died with "WebAssembly.Module doesn't parse at byte 0".
+    //   Adding ?v=0.12.10 creates a new cache key so the bad entry is
+    //   skipped. Bump this string if @ffmpeg/core version ever changes.
     await ffmpeg.load({
       coreURL: '/ffmpeg/ffmpeg-core.js',
-      wasmURL: '/ffmpeg/ffmpeg-core.wasm',
+      wasmURL: '/ffmpeg/ffmpeg-core.wasm?v=0.12.10',
     });
     ffmpegLoadedRef.current = true;
     return ffmpeg;
