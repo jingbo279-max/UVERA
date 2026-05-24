@@ -1251,6 +1251,27 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   const isFree = draft.generationMode === 'free';
                   const isUpload = draft.generationMode === 'upload';
 
+                  /* §2026-05-25 fei: derive Step from highest data present,
+                   *   not draft.step. Some error paths reset step=0 but
+                   *   other data (transcript/style/script) stays — naive
+                   *   "Step 0" is misleading. Use the same inference as
+                   *   StoryGeneratorPage's restore: data → step. */
+                  const inferredStep = (() => {
+                    if (draft.renderProgress >= 1) return 4;
+                    if (draft.generatedScript)     return 3;
+                    if (draft.selectedStyle)       return 2;
+                    if (draft.transcript)          return 1;
+                    return 1;  // never show "Step 0" — minimum is 1
+                  })();
+                  const displayStep = Math.max(draft.step || 0, inferredStep);
+
+                  const STEP_LABELS = {
+                    1: '剧本输入',
+                    2: '风格选择',
+                    3: '剧本审阅',
+                    4: '渲染中',
+                  };
+
                   // §2026-05-24 fei: derive label + title to handle both
                   //   Free Mode (no transcript, has freePrompt/freeSegments)
                   //   and Quick Mode (transcript + script + step) drafts.
@@ -1258,7 +1279,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     ? `Free Mode · ${draft.freeSegments?.length || 0} 段`
                     : isUpload
                     ? 'Upload Mode'
-                    : `Quick Mode · Step ${draft.step || 1}`;
+                    : `Quick Mode · ${STEP_LABELS[displayStep] || `Step ${displayStep}`}`;
                   const title = isFree
                     ? (draft.freePrompt || (draft.freeSegments?.length ? `${draft.freeSegments.length} 段视频草稿` : 'Free Mode 草稿'))
                     : (draft.generatedScript?.summary || draft.transcript || 'Untitled draft');

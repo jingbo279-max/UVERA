@@ -166,6 +166,22 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v58 (2026-05-25): draft restore now lands on highest-data step.
+//       User report: 'Library 草稿中的记录点开后没有回到之前的状态'.
+//       Card showed 'Quick Mode · Step 1' but actually had generatedScript
+//       + style filled in (saved from Step 3 originally). Restore used
+//       draft.step=0 (some prior error handler reset it before
+//       auto-save fired), so user landed back on Step 0 / Avatar select.
+//       Their script + style were silently still in localStorage but
+//       hidden behind a Step 0 page.
+//       Fix: when restoring, infer step from data presence (not from
+//       saved step). renderProgress>=1 → step 4, generatedScript →
+//       step 3, selectedStyle → step 2, transcript → step 1. Use
+//       max(saved_step, inferred_step) so user routes to the latest
+//       valid step their data supports.
+//       Same inference in LibraryPage draft card so the badge shows
+//       a meaningful step name ('剧本审阅' / '渲染中' / etc.) instead
+//       of literal '1'.
 //   v57 (2026-05-25): direct video download for CF Stream URLs.
 //       User report: "下载视频是跳出一个页面，我希望直接下载视频文件，
 //       在 stream 下载视频可能需要预处理后才可以".
@@ -600,7 +616,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v57';
+const CACHE_NAME = 'uvera-v58';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

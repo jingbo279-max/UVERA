@@ -871,7 +871,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const draft = JSON.parse(draftStr);
         // Only restore if the draft isn't fully completed
         if (draft.renderProgress !== 4) {
-          if (draft.step !== undefined) setStep(draft.step);
+          /* §2026-05-25 fei: infer the highest meaningful step from
+           *   present data, then use max(saved_step, inferred_step).
+           *
+           *   Why: some error handlers (handleGenerateScript catch,
+           *   handleFreeSegmentGenerate catch, etc.) call setStep(0)
+           *   on failure to recover gracefully. But other state stays
+           *   set (transcript / style / generatedScript). The
+           *   auto-save runs AFTER that reset, so the draft persists
+           *   with step=0 + all the work intact. On restore, naively
+           *   using draft.step=0 lands the user back on Step 0 (Avatar
+           *   select), hiding all their previous work — they think the
+           *   draft is broken.
+           *
+           *   By inferring, we route them to the LATEST step their
+           *   data supports. e.g., if generatedScript exists, land
+           *   them on Step 3 (script review) so they can see + render.
+           */
+          const inferredStep = (() => {
+            if (draft.renderProgress >= 1) return 4;        // already in render station
+            if (draft.generatedScript)     return 3;         // script ready → review page
+            if (draft.selectedStyle)       return 2;         // style picked → style page
+            if (draft.transcript)          return 1;         // transcript written → transcript page
+            return 0;                                        // nothing → avatar select
+          })();
+          const savedStep = (typeof draft.step === 'number') ? draft.step : 0;
+          const restoredStep = Math.max(savedStep, inferredStep);
+          setStep(restoredStep);
           if (draft.selectedCharacterId) setSelectedCharacterId(draft.selectedCharacterId);
           if (draft.transcript) setTranscript(draft.transcript);
           if (draft.videoType) setVideoType(draft.videoType);
