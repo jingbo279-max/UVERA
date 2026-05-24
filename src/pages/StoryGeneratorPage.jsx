@@ -46,6 +46,21 @@ const VIDEO_TYPES = [
   { id: 'product', name: 'Product' },
 ];
 
+/* §2026-05-25 fei (Leon ask): single source of truth for the genre tag
+ * we write into recommended_content.tags. Quick Mode + Free Mode + future
+ * upload paths all share this so Discover / Library filtering stays
+ * coherent. Lifted out of the inline Quick Mode block where it was
+ * declared previously, because Free Mode was silently writing only
+ * `#FreeSegment` — every Free Mode work showed up as untagged on Discover. */
+const VIDEO_TYPE_TAG = {
+  vlog: '#Vlog',
+  mv: '#MV',
+  'short-drama': '#Short Drama',
+  trailer: '#Trailer',
+  'art-film': '#Art Film',
+  product: '#Product',
+};
+
 // Copyright affirmation shown in the Upload Video flow. The version string
 // is persisted with each user_video_uploads row (copyright_text_version) so
 // that future revisions of this text don't undermine evidentiary value of
@@ -2526,6 +2541,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             coverUrl = `https://videodelivery.net/${streamMatch[1]}/thumbnails/thumbnail.jpg`;
           }
 
+          /* §2026-05-25 fei (Leon ask): include videoType genre tag so
+           *   Free Mode works show up in Discover's genre filters (#Vlog,
+           *   #MV, #Trailer, etc.) just like Quick Mode works do.
+           *   Previously only '#FreeSegment' was written — that meta tag
+           *   tells Library "this came from Free Mode" but doesn't help
+           *   Discover categorize it. Keep '#FreeSegment' as a 2nd tag so
+           *   the existing Library .contains('tags', ['#FreeSegment'])
+           *   filter at line ~2247 still works. */
           const insertRow = {
             artist: authData.session.user.id,
             title: (freePrompt || 'Free Mode segment').substring(0, 50),
@@ -2533,7 +2556,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             cover: coverUrl,
             media_kind: 'Video',
             published: false,
-            tags: ['#FreeSegment'],
+            tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#FreeSegment'],
           };
 
           const { data: inserted, error: insertErr } = await supabase
@@ -2654,13 +2677,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Auto-save to works
       const { data: authData } = await supabase.auth.getSession();
       if (authData?.session) {
+        /* §2026-05-25 fei (Leon ask): also tag the combined-segments row
+         *   with the videoType so it categorizes correctly on Discover.
+         *   '#MultiSegment' stays as a 2nd meta-tag for any future merge-
+         *   only views. */
         const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
           artist: authData.session.user.id,
           title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
           video: mergedUrl,
           media_kind: 'Video',
           published: false,
-          tags: ['#MultiSegment']
+          tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
         }]).select();
         if (!error && insertedData?.length > 0) setInsertedWorkId(insertedData[0].id);
       }
@@ -3062,10 +3089,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             const probedAR = await probeAspectRatio(outVideoUrl);
             const draftStr = localStorage.getItem('uvera_story_draft');
             const draftData = draftStr ? JSON.parse(draftStr) : {};
-            const VIDEO_TYPE_TAG = {
-              vlog: '#Vlog', mv: '#MV', 'short-drama': '#Short Drama',
-              trailer: '#Trailer', 'art-film': '#Art Film', product: '#Product',
-            };
             const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
             if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
             if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
@@ -4625,6 +4648,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             {!showGenerateAssetPanel && (
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-background-tertiary pt-6 mt-6 gap-4">
               <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
+                {/* §2026-05-25 fei (Leon ask): video-type / genre picker for Free Mode.
+                    Mirrors the Quick Mode picker so works are tagged consistently
+                    in recommended_content.tags (#Vlog / #MV / #Trailer / …) and
+                    show up in Discover's genre filters. Defaults to the current
+                    videoType state (initialized as 'trailer'). */}
+                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative" title="Content tag — affects Discover categorization">
+                  <FilmSlate size={16}/>
+                  <select
+                    className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4"
+                    value={videoType}
+                    onChange={e => setVideoType(e.target.value)}
+                  >
+                    {VIDEO_TYPES.map(vt => (
+                      <option key={vt.id} value={vt.id}>{vt.name}</option>
+                    ))}
+                  </select>
+                </div>
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
                   <Cube size={16}/>
                   <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoModel} onChange={e => setVideoModel(e.target.value)}>
