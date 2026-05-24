@@ -2387,24 +2387,74 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         return [...prev, ...newHistory];
       });
 
-      // Persist segment to database
+      /* §2026-05-25 fei: persist segment to recommended_content so it
+       *   shows up in Library → Works.
+       *
+       *   Previous version had two silent-failure bugs:
+       *     (1) Only destructured `data`, not `error`. Supabase doesn't
+       *         throw on RLS / schema errors — it returns them via the
+       *         `error` field. So the insert could fail (e.g., missing
+       *         CHECK constraint, bad column case, RLS denial) and the
+       *         user would never know.
+       *     (2) The wrapping try/catch only caught network exceptions,
+       *         not Supabase data errors. So even loud failures were
+       *         hidden in the console at the warn level.
+       *
+       *   Plus the row was missing `cover` (Works tab needs it for
+       *   thumbnails; derived fallback exists in v53 but it's nicer to
+       *   set it explicitly). For Stream URLs we derive the canonical
+       *   thumbnail URL: videodelivery.net/<uid>/thumbnails/thumbnail.jpg
+       */
       try {
         const { data: authData } = await supabase.auth.getSession();
-        if (authData?.session) {
-          const { data: inserted } = await supabase.from('recommended_content').insert([{
+        if (!authData?.session) {
+          console.warn('[freeSegment] no session — segment not persisted to DB. Sign in to save.');
+          alert('视频已生成，但你未登录所以未保存到 Library。下次请先登录。');
+        } else {
+          // Derive cover URL from CF Stream UID (if applicable)
+          let coverUrl = null;
+          const streamMatch = String(permanentUrl).match(/(?:videodelivery\.net|cloudflarestream\.com)\/([a-f0-9]{32})/i);
+          if (streamMatch) {
+            coverUrl = `https://videodelivery.net/${streamMatch[1]}/thumbnails/thumbnail.jpg`;
+          }
+
+          const insertRow = {
             artist: authData.session.user.id,
             title: (freePrompt || 'Free Mode segment').substring(0, 50),
             video: permanentUrl,
+            cover: coverUrl,
             media_kind: 'Video',
             published: false,
-            tags: ['#FreeSegment']
-          }]).select();
-          if (inserted?.length > 0) {
+            tags: ['#FreeSegment'],
+          };
+
+          const { data: inserted, error: insertErr } = await supabase
+            .from('recommended_content')
+            .insert([insertRow])
+            .select();
+
+          if (insertErr) {
+            // Loud-fail per fei's "no silent swallows" pattern. Tells user
+            // their video DID render but didn't save, and surfaces the
+            // exact Postgres error so we can diagnose (RLS / CHECK / etc.).
+            console.error('[freeSegment] DB insert failed:', insertErr, 'attempted row:', insertRow);
+            alert(
+              '视频已生成成功，但保存到 Library 失败：\n\n' +
+              (insertErr.message || JSON.stringify(insertErr)) +
+              '\n\n视频本身可以在右边「Segment timeline」中播放，但刷新后会丢失。' +
+              '\n\n（请把上面的错误截图发给开发者）'
+            );
+          } else if (inserted?.length > 0) {
             setSavedSegments(prev => [inserted[0], ...prev]);
+            console.log('[freeSegment] ✅ persisted to recommended_content', inserted[0].id);
+          } else {
+            console.warn('[freeSegment] insert returned empty rows (no error). Insert may have been blocked by RLS without raising.');
+            alert('视频已生成，但保存到 Library 没返回任何记录。可能是权限问题。');
           }
         }
       } catch (saveErr) {
-        console.warn('Failed to persist segment:', saveErr);
+        console.error('[freeSegment] persist exception:', saveErr);
+        alert('视频已生成，但保存到 Library 时出现网络错误：\n\n' + (saveErr.message || saveErr));
       }
 
       setFreePrompt('');

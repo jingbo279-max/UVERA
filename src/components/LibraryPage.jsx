@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn, ArrowsClockwise } from '@phosphor-icons/react';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
 import { VideoReplayButton, VideoEndCTAButton } from '../design-system/composites/VideoOverlayButtons';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
@@ -249,6 +249,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [selectedSeries, setSelectedSeries] = useState(null);
   const [isToggling, setIsToggling] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
+  // §2026-05-25 fei: bump to trigger Works tab re-fetch (manual refresh button)
+  const [worksRefreshSeq, setWorksRefreshSeq] = useState(0);
 
   /* 2026-05-15 Leon — work-detail FULL custom video controls.
    * 上一版踩坑: 把自定义 button cluster 叠在 native controls 之上,导致
@@ -653,9 +655,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         setIsLoadingWorks(false);
       }
     }
-    
+
     fetchWorks();
-  }, [tab]);
+  }, [tab, worksRefreshSeq]);
 
   return (
     /* 2026-05-09 Leon — mobile outer pt-20 → pt-[56px] (NavigationBar 净空)，
@@ -844,6 +846,22 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           </div>
         ) : tab === 'works' ? (
           <div className="animate-fade-in">
+            {/* §2026-05-25 fei: manual Refresh button. Helpful when a user
+                just generated something in StoryGenerator and comes back
+                to Library — the per-tab effect won't auto-refetch unless
+                tab actually changes. Click bumps the seq → effect re-runs. */}
+            <div className="flex justify-end mb-3">
+              <button
+                onClick={() => setWorksRefreshSeq(s => s + 1)}
+                disabled={isLoadingWorks}
+                className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                title="重新加载作品列表"
+              >
+                {isLoadingWorks
+                  ? <><CircleNotch size={12} className="animate-spin" /> 加载中...</>
+                  : <><ArrowsClockwise size={12} /> 刷新</>}
+              </button>
+            </div>
             {isLoadingWorks ? (
               <div className="min-h-[50vh] flex justify-center items-center">
                 <CircleNotch size={32} className="animate-spin text-accent" />

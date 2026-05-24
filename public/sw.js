@@ -166,6 +166,32 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v60 (2026-05-25): Free Mode DB persist — surface silent failures + Works
+//       refresh button.
+//       User report: 'FreeMode 生成的内容在 library 看不到记录'.
+//       Root cause: handleFreeSegmentGenerate's insert was destructuring
+//       only `data` from the Supabase call, NOT `error`. Supabase doesn't
+//       throw on RLS / schema / CHECK constraint errors — it returns them
+//       via `error`. The try/catch only caught network errors. So if the
+//       insert silently failed (most likely missing cover/aspect_ratio
+//       field, or RLS blocking, or some other constraint), the user
+//       saw 'video generated' but nothing in Library.
+//       Fix:
+//         · Destructure { data, error } properly. Loud-fail with full
+//           Postgres error message via alert() so user knows what
+//           happened + can screenshot for debug.
+//         · Set cover field explicitly (derived from CF Stream UID:
+//           videodelivery.net/<uid>/thumbnails/thumbnail.jpg). Was
+//           previously omitted — Works tab relied on a derived fallback
+//           added in v53 but having it on the row is cleaner.
+//         · Empty-rows-no-error case (RLS denial that returns 0 rows
+//           silently) — also alert.
+//         · Console.error verbose so devtools shows the failed row.
+//       Library Works tab: added a manual Refresh button (top-right of
+//       grid). Increments worksRefreshSeq state which is in the effect
+//       deps, triggering re-fetch. Helps users who just generated
+//       something elsewhere and come back to Library without changing
+//       tab (per-tab effect won't auto-refetch otherwise).
 //   v59 (2026-05-25): Library work-modal video player — use UnifiedVideoPlayer.
 //       User report: "library 中点击打开预览，应该是播放stream的视频".
 //       The work modal video was using raw <video src={url}> which
@@ -628,7 +654,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v59';
+const CACHE_NAME = 'uvera-v60';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
