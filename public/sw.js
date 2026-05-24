@@ -166,6 +166,43 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v53 (2026-05-24): Free Mode drafts + works visibility in Library.
+//       User report: "Free Mode 创建中的草稿和完成的作品，都应该加入到
+//       Library 中，现在没有添加".
+//       Two real bugs found:
+//
+//       (1) Drafts: the auto-save effect early-returned with
+//             `if (step === 0 && !selectedCharacterId) return`
+//           — Free Mode has no character step so this gate triggered
+//           on every Free Mode session. NO Free Mode draft was ever
+//           saved. The Library drafts tab read uvera_story_draft but
+//           only matched parsed.transcript / parsed.generatedScript
+//           — Free Mode fields ignored either way.
+//
+//           Fix: per-mode persistence gate. Free Mode saves whenever
+//           any of (freePrompt, freeAssets, freeSegments) is non-empty.
+//           Draft now carries generationMode + timestamp + freeAssets
+//           + freeSegments + freeDuration + videoRatio/Resolution/Model.
+//           Restore on mount sets generationMode='free' first, then
+//           restores all Free Mode state. Reset clears Free Mode too.
+//
+//           Library drafts tab: recognizes Free Mode drafts (matches
+//           freePrompt/freeAssets/freeSegments). Draft card shows
+//           "Free Mode · N 段" badge in emerald + Continue button
+//           routes to /create/short/free instead of /create.
+//
+//       (2) Works: completed Free Mode segments WERE saving to
+//           recommended_content with tag #FreeSegment (they appear in
+//           the DB), but the Works tab thumbnail fallback used a fake
+//           `image.mux.com/<url>/thumbnail.jpg` URL that doesn't exist
+//           for our CF Stream videos. So Free Mode works showed broken
+//           thumbnails and looked invisible.
+//
+//           Fix: derive thumb URL from Stream UID
+//           (`videodelivery.net/<uid>/thumbnails/thumbnail.jpg`) when
+//           no cover. + onError handler hides broken images. + neutral
+//           placeholder card underneath. + emerald "Free Mode" badge
+//           on cards tagged #FreeSegment for easy visual identification.
 //   v52 (2026-05-24): fix Free Mode segment / lightbox video playback.
 //       User report: "quickMode 的 segment 中的视频无法播放" — black
 //       player with controls but no actual video.
@@ -494,7 +531,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v52';
+const CACHE_NAME = 'uvera-v53';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

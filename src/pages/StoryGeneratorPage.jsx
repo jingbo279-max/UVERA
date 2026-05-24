@@ -876,6 +876,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (Array.isArray(draft.renderedSegments)) setRenderedSegments(draft.renderedSegments);
           if (typeof draft.currentSegmentIdx === 'number') setCurrentSegmentIdx(draft.currentSegmentIdx);
           if (draft.combinedVideoUrl) setCombinedVideoUrl(draft.combinedVideoUrl);
+
+          // §2026-05-24 fei: Free Mode state restore. When user clicked
+          //   Continue on a Free Mode draft from Library, generationMode
+          //   gets set first (auto-routes URL to /create/short/free
+          //   via the existing URL sync effect at line ~599) so the UI
+          //   shows the Free Mode card with all prior content restored.
+          if (draft.generationMode === 'free') {
+            setGenerationMode('free');
+            if (typeof draft.freePrompt === 'string') setFreePrompt(draft.freePrompt);
+            if (Array.isArray(draft.freeAssets)) setFreeAssets(draft.freeAssets);
+            if (Array.isArray(draft.freeSegments)) setFreeSegments(draft.freeSegments);
+            if (typeof draft.freeDuration === 'number') setFreeDuration(draft.freeDuration);
+            if (typeof draft.videoRatio === 'string') setVideoRatio(draft.videoRatio);
+            if (typeof draft.videoResolution === 'string') setVideoResolution(draft.videoResolution);
+            if (typeof draft.videoModel === 'string') setVideoModel(draft.videoModel);
+          }
         }
       }
     } catch(e) {
@@ -975,12 +991,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Auto-save Draft on State Changes
   useEffect(() => {
-    // Only save if the user has actually started setting up
-    if (step === 0 && !selectedCharacterId) return;
     if (renderProgress === 4) return; // Don't save completed runs
     if (publishComplete) return;       // Already published — no resume needed
-    
+
+    // §2026-05-24 fei: per generationMode persistence gate.
+    //   Quick Mode (and Sequel/Recast variants): the meaningful state
+    //     starts when user has picked a character. Pre-character entry
+    //     = empty draft, don't save.
+    //   Free Mode: there's no character step — meaningful state is when
+    //     user has written a prompt, uploaded an asset, OR generated a
+    //     segment. Save only when at least one of these is non-empty.
+    if (generationMode === 'free') {
+      const hasFreeContent = !!(freePrompt && freePrompt.trim())
+        || (Array.isArray(freeAssets) && freeAssets.length > 0)
+        || (Array.isArray(freeSegments) && freeSegments.length > 0);
+      if (!hasFreeContent) return;
+    } else {
+      if (step === 0 && !selectedCharacterId) return;
+    }
+
     const draft = {
+      // §2026-05-24 fei: generationMode + timestamp so Library can show
+      //   the right draft kind + sort by recency
+      generationMode,
+      timestamp: Date.now(),
+
+      // Quick Mode story flow
       step,
       selectedCharacterId,
       transcript,
@@ -1002,9 +1038,30 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       renderedSegments,
       currentSegmentIdx,
       combinedVideoUrl,
+
+      // §2026-05-24 fei: Free Mode state — must be persisted or the
+      //   "Continue" button in Library would land users on a blank page.
+      //   freeAssets carry public R2 URLs that survive across sessions;
+      //   freeSegments hold Stream URLs. The only thing we drop is
+      //   ephemeral generation status (a segment mid-render at the time
+      //   of save will replay as "ready" if its TOS URL is still valid).
+      freePrompt,
+      freeAssets,
+      freeSegments,
+      freeDuration,
+      videoRatio,
+      videoResolution,
+      videoModel,
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
-  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle, sourceWorkId, seriesId, parentId, publishComplete, segmentCount, renderedSegments, currentSegmentIdx, combinedVideoUrl]);
+  }, [
+    step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript,
+    renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle,
+    sourceWorkId, seriesId, parentId, publishComplete,
+    segmentCount, renderedSegments, currentSegmentIdx, combinedVideoUrl,
+    // §2026-05-24 fei: Free Mode deps
+    generationMode, freePrompt, freeAssets, freeSegments, freeDuration, videoRatio, videoResolution, videoModel,
+  ]);
 
   // Reset all wizard state to step 0. Used by both the cancel button (with
   // confirm prompt) and the post-publish "Continue creating" CTA (no prompt
@@ -1030,6 +1087,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setCurrentSegmentIdx(0);
     setCombinedVideoUrl(null);
     setIsCombining(false);
+    // §2026-05-24 fei: Free Mode reset (so user clicking X on a Free Mode
+    //   draft truly resets everything, not just Quick Mode state).
+    setFreePrompt('');
+    setFreeAssets([]);
+    setFreeSegments([]);
+    setFreeDuration(5);
   };
 
   // Global restart (cancel button — guards against accidental data loss)

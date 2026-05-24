@@ -390,8 +390,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         const localDraft = localStorage.getItem('uvera_story_draft');
         if (localDraft) {
           const parsed = JSON.parse(localDraft);
-          // Only show draft if there's actual content (e.g. transcript or script)
-          if (parsed.transcript || parsed.generatedScript) {
+          // §2026-05-24 fei: recognize BOTH Quick Mode (transcript/script)
+          //   AND Free Mode (freePrompt / freeAssets / freeSegments) drafts.
+          //   Before, Free Mode drafts existed but were never shown here.
+          const hasQuickContent = !!(parsed.transcript || parsed.generatedScript);
+          const hasFreeContent  = !!(parsed.freePrompt
+                                     || (Array.isArray(parsed.freeAssets) && parsed.freeAssets.length > 0)
+                                     || (Array.isArray(parsed.freeSegments) && parsed.freeSegments.length > 0));
+          if (hasQuickContent || hasFreeContent) {
             setDrafts([parsed]);
           } else {
             setDrafts([]);
@@ -859,36 +865,68 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {works.map((work) => (
-                  <div key={work.id} onClick={() => work.type === 'series' ? setSelectedSeries(work) : setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
-                    {/* Preview video or cover */}
-                    <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100" />
-                    
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
-                      <div className="flex justify-end">
-                        {work.type === 'series' && (
-                          <span className="px-2 py-1 bg-accent/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1 absolute top-4 left-4 shadow-lg border border-accent/20">
-                            <TreeStructure size={14} weight="bold" /> Series
-                          </span>
-                        )}
-                        {work.published ? (
-                          <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            Public
-                          </span>
-                        ) : (
-                          <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            Private
-                          </span>
-                        )}
+                {works.map((work) => {
+                  // §2026-05-24 fei: derive thumbnail URL from CF Stream UID
+                  //   when no cover. The old fallback was `image.mux.com`
+                  //   which doesn't exist for our videos — Free Mode
+                  //   segments (which usually have no cover at insert time)
+                  //   were showing broken thumbnails. Now we extract the
+                  //   Stream UID and use CF's thumbnail endpoint.
+                  let thumbUrl = work.cover || null;
+                  if (!thumbUrl && work.video) {
+                    const m = String(work.video).match(/(?:videodelivery\.net|cloudflarestream\.com)\/([a-f0-9]{32})/i);
+                    if (m) thumbUrl = `https://videodelivery.net/${m[1]}/thumbnails/thumbnail.jpg`;
+                  }
+                  // §2026-05-24 fei: Free Mode origin badge — helps user
+                  //   see which works came from Free Mode vs Quick Mode.
+                  const isFreeSegment = Array.isArray(work.tags) && work.tags.includes('#FreeSegment');
+                  return (
+                    <div key={work.id} onClick={() => work.type === 'series' ? setSelectedSeries(work) : setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
+                      {/* Preview thumbnail with onError fallback to a neutral placeholder */}
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt="Work thumbnail"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100"
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        />
+                      ) : null}
+                      {/* Neutral placeholder underneath (visible if no thumb or img errors) */}
+                      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-zinc-700 to-zinc-900 flex items-center justify-center">
+                        <FilmSlate size={36} weight="light" className="text-white/30" />
                       </div>
-                      
-                      <div>
-                        <p className="text-white text-base font-bold line-clamp-1">{work.title}</p>
-                        <p className="text-white/80 text-xs font-medium mt-0.5">#{work.id.substring(0, 5)}</p>
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
+                        <div className="flex justify-end items-start gap-2">
+                          {work.type === 'series' && (
+                            <span className="px-2 py-1 bg-accent/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1 absolute top-4 left-4 shadow-lg border border-accent/20">
+                              <TreeStructure size={14} weight="bold" /> Series
+                            </span>
+                          )}
+                          {isFreeSegment && (
+                            <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                              Free Mode
+                            </span>
+                          )}
+                          {work.published ? (
+                            <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                              Public
+                            </span>
+                          ) : (
+                            <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                              Private
+                            </span>
+                          )}
+                        </div>
+
+                        <div>
+                          <p className="text-white text-base font-bold line-clamp-1">{work.title || 'Untitled'}</p>
+                          <p className="text-white/80 text-xs font-medium mt-0.5">#{work.id.substring(0, 5)}</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1199,32 +1237,68 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {drafts.map((draft, idx) => (
-                  <div key={idx} onClick={() => window.location.href='/create'} className="group relative rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer p-5 flex flex-col justify-between aspect-video">
-                    <div>
-                      <div className="flex items-start justify-between mb-3">
-                        <span className="px-2 py-1 bg-accent/10 text-accent rounded text-[10px] font-bold uppercase tracking-wider">
-                          Draft · Step {draft.step || 1}
-                        </span>
-                        <PencilSimple size={18} className="text-label-secondary" />
+                {drafts.map((draft, idx) => {
+                  // §2026-05-24 fei: route Continue based on draft.generationMode.
+                  //   Free Mode → /create/short/free  (URL sync effect picks
+                  //                                    generationMode='free')
+                  //   Quick    → /create              (default)
+                  //   Upload   → /create/short/upload
+                  const continueHref =
+                    draft.generationMode === 'free' ? '/create/short/free'
+                  : draft.generationMode === 'upload' ? '/create/short/upload'
+                  : '/create';
+
+                  const isFree = draft.generationMode === 'free';
+                  const isUpload = draft.generationMode === 'upload';
+
+                  // §2026-05-24 fei: derive label + title to handle both
+                  //   Free Mode (no transcript, has freePrompt/freeSegments)
+                  //   and Quick Mode (transcript + script + step) drafts.
+                  const badge = isFree
+                    ? `Free Mode · ${draft.freeSegments?.length || 0} 段`
+                    : isUpload
+                    ? 'Upload Mode'
+                    : `Quick Mode · Step ${draft.step || 1}`;
+                  const title = isFree
+                    ? (draft.freePrompt || (draft.freeSegments?.length ? `${draft.freeSegments.length} 段视频草稿` : 'Free Mode 草稿'))
+                    : (draft.generatedScript?.summary || draft.transcript || 'Untitled draft');
+
+                  return (
+                    <div key={idx} onClick={() => window.location.href = continueHref} className="group relative rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer p-5 flex flex-col justify-between aspect-video">
+                      <div>
+                        <div className="flex items-start justify-between mb-3">
+                          <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
+                            isFree   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                          : isUpload ? 'bg-blue-500/15 text-blue-600 dark:text-blue-300'
+                          :            'bg-accent/10 text-accent'
+                          }`}>
+                            {badge}
+                          </span>
+                          <PencilSimple size={18} className="text-label-secondary" />
+                        </div>
+                        <h3 className="text-base font-bold text-label line-clamp-2 mb-2">
+                          {title}
+                        </h3>
+                        {!isFree && draft.styleName && (
+                          <p className="text-sm text-label-secondary mb-1">Style: {draft.styleName}</p>
+                        )}
+                        {isFree && draft.freeAssets?.length > 0 && (
+                          <p className="text-xs text-label-tertiary mb-1">
+                            {draft.freeAssets.length} 张参考素材
+                          </p>
+                        )}
                       </div>
-                      <h3 className="text-base font-bold text-label line-clamp-2 mb-2">
-                        {draft.generatedScript?.summary || draft.transcript || "Untitled draft"}
-                      </h3>
-                      {draft.styleName && (
-                        <p className="text-sm text-label-secondary mb-1">Style: {draft.styleName}</p>
-                      )}
+                      <div className="flex justify-between items-end mt-4">
+                        <p className="text-xs text-label-tertiary">
+                          Last edited: {draft.timestamp ? new Date(draft.timestamp).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                        </p>
+                        <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
+                          Continue
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex justify-between items-end mt-4">
-                      <p className="text-xs text-label-tertiary">
-                        Last edited: {new Date(draft.timestamp || Date.now()).toLocaleDateString()}
-                      </p>
-                      <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
-                        Continue
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
