@@ -166,6 +166,21 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v49 (2026-05-23): Free Mode — +4 aspect ratios + @-picker stability.
+//       (1) Ratio selector extended from 3 to 7 options. Added 21:9, 9:21,
+//           4:3, 3:4. Seedance supports arbitrary ratios via the ratio
+//           param so no backend change needed.
+//       (2) @-mention asset picker bugs fixed:
+//             · Picker no longer jumps as text wraps (was using
+//               document-space caret coords as wrapper-relative).
+//             · Focus no longer snaps to position 0 when typing @ (the
+//               getCaretCoordinates helper appended a hidden mirror div
+//               to document.body, which sometimes triggered a reflow
+//               that stole textarea focus).
+//           Both fixed by dropping the caret-measurement entirely and
+//           anchoring the picker to the textarea's bottom edge via CSS
+//           (top-full + mt-2). Slightly less precise visually but
+//           rock-solid stable.
 //   v48 (2026-05-23): defensive: pending-video-task TTL 24h → 30 min.
 //       User report: "Continue draft" → 503 (Offline) in console.
 //       Most likely cause: pending_video_task localStorage entry from
@@ -428,7 +443,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v48';
+const CACHE_NAME = 'uvera-v49';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

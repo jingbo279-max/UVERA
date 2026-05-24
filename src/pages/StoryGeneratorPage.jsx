@@ -710,7 +710,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [pendingRenderConfirm, setPendingRenderConfirm] = useState(null);
   const [videoRatio, setVideoRatio] = useState('16:9');
   const [showAssetPicker, setShowAssetPicker] = useState(false);
-  const [assetPickerPos, setAssetPickerPos] = useState({ top: 0, left: 0 });
+  // §2026-05-23 fei: assetPickerPos removed — picker is now anchored to
+  //   the bottom of the textarea via CSS (top-full) instead of measured
+  //   caret position. Eliminates the "jumping picker" + "focus-to-start"
+  //   bugs caused by getCaretCoordinates() appending a hidden mirror div
+  //   to document.body.
 
   // Multi-segment Free Mode State
   const [freeSegments, setFreeSegments] = useState([]); // array of { id, url, prompt, duration, status: 'ready'|'generating' }
@@ -4073,11 +4077,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     const val = e.target.value;
                     setFreePrompt(val);
                     if (isPromptOptimized && val !== freePrompt) setIsPromptOptimized(false);
+                    // §2026-05-23 fei: dropped getCaretCoordinates call.
+                    //   It built a hidden mirror div in document.body to
+                    //   measure caret position — that worked at most of
+                    //   the time but had two bugs:
+                    //     1. Returned document-space coordinates that the
+                    //        picker (positioned absolutely inside a relative
+                    //        wrapper) used as wrapper-relative — caused the
+                    //        picker to jump as the textarea content wrapped.
+                    //     2. Appending the mirror to body sometimes triggered
+                    //        a reflow that stole textarea focus (cursor
+                    //        snapping to position 0).
+                    //   Now: picker is anchored to the bottom of the textarea
+                    //   via CSS (top-full). No measuring, no focus theft, no
+                    //   jumping. Less precise (it's always at bottom-left
+                    //   rather than at the @ glyph) but stable.
                     const cursor = e.target.selectionStart;
                     const textBeforeCursor = val.slice(0, cursor);
                     if (textBeforeCursor.endsWith('@')) {
-                      const pos = getCaretCoordinates(e.target, cursor);
-                      setAssetPickerPos({ top: pos.top, left: pos.left });
                       setShowAssetPicker(true);
                     } else {
                       setShowAssetPicker(false);
@@ -4087,15 +4104,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
                 {showAssetPicker && freeAssets.length > 0 && (
-                  <div 
-                    className="absolute bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 flex flex-col gap-1 min-w-[200px]"
-                    style={{ 
-                      top: `${assetPickerPos.top}px`, 
-                      left: `${assetPickerPos.left}px`, 
-                      transform: 'translateY(calc(-100% - 10px))' 
-                    }}
+                  <div
+                    /* §2026-05-23 fei: stable bottom-anchored picker.
+                       top-full + mt-2 places it just below the textarea, full
+                       width of wrapper. max-h with overflow lets the list scroll
+                       when there are many assets. z-50 wins over neighbouring
+                       cards. */
+                    className="absolute left-0 right-0 top-full mt-2 bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 max-h-[260px] overflow-y-auto flex flex-col gap-1"
                   >
-                    <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1">Choose an asset to reference</div>
+                    <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1 sticky top-0 bg-white">Choose an asset to reference</div>
                     {freeAssets.map(asset => {
                       const refLabel = buildAssetReference(asset, freeAssets);
                       return (
@@ -4194,9 +4211,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
                   <MonitorPlay size={16}/>
                   <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoRatio} onChange={e => setVideoRatio(e.target.value)}>
-                    <option value="16:9">16:9</option>
-                    <option value="9:16">9:16</option>
-                    <option value="1:1">1:1</option>
+                    {/* §2026-05-23 fei: extended ratio set per user request.
+                        Standard cinema 16:9 + portrait 9:16 + square 1:1 + new:
+                        ultrawide 21:9, vertical ultrawide 9:21, classic 4:3,
+                        portrait 3:4. Seedance supports arbitrary ratios via
+                        the ratio param. */}
+                    <option value="16:9">16:9 · 横屏</option>
+                    <option value="9:16">9:16 · 竖屏</option>
+                    <option value="1:1">1:1 · 方形</option>
+                    <option value="21:9">21:9 · 超宽</option>
+                    <option value="9:21">9:21 · 超长竖</option>
+                    <option value="4:3">4:3 · 老电视</option>
+                    <option value="3:4">3:4 · 竖向</option>
                   </select>
                 </div>
               </div>
