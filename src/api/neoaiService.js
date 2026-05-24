@@ -403,6 +403,64 @@ export const generateConceptDesign = async (payload) => {
   };
 };
 
+/**
+ * §2026-05-25 fei — fire alongside generateConceptDesign to produce a
+ * polished CHARACTER IDENTITY BOARD (face / costume / proportion sheet
+ * in the user's chosen style). Non-blocking: storyboard is the primary
+ * artifact for proceeding to render; this one is for user QA + future
+ * Seedance reference.
+ *
+ *   payload shape:
+ *     styleId, styleName             — same as generateConceptDesign
+ *     characterName                   — display name
+ *     characterDescription            — fallback for CHARACTER SEED core idea
+ *     characterSeed: {…}              — 5-field structured seed (optional)
+ *     sourceImageUrl                  — Actor photo, used as face-inspiration reference
+ *
+ *   returns: { imageUrl, usedReferenceImage, safetyFallbackTriggered,
+ *              safetyFallbackReason }
+ *   throws on hard failure (caller decides whether to surface or swallow).
+ */
+export const generateCharacterBoard = async (payload) => {
+  const styleObj = STYLES.find(s => s.id === payload.styleId);
+  const styleDesc = styleObj ? styleObj.prompt : `${payload.styleName || 'cinematic'} style`;
+  const costumeDesc = styleObj ? styleObj.clothing : 'story-appropriate costume';
+
+  console.log('🎭 [generateCharacterBoard] → /api/generate-character-board. Has reference:', !!payload.sourceImageUrl);
+
+  const res = await fetch('/api/generate-character-board', {
+    method: 'POST',
+    headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      character: {
+        name: payload.characterName || null,
+        description: payload.characterDescription || null,
+        photoUrl: payload.sourceImageUrl || null,
+      },
+      characterSeed: payload.characterSeed || null,
+      style: {
+        id: payload.styleId || null,
+        name: payload.styleName || null,
+        prompt: styleObj?.prompt || styleDesc,
+        clothing: costumeDesc,
+      },
+      // Actor photo serves as facial-inspiration reference. Worker uses
+      //   "inspired by, not copied" prompt wording to stay clear of
+      //   OpenAI's real-person-likeness moderation.
+      referenceImageUrl: payload.sourceImageUrl || null,
+    }),
+  });
+  const data = await res.json();
+  if (!data.success) throw new Error(data.errMessage || 'Character board generation failed');
+  console.log(`✅ [generateCharacterBoard] image ready → ${data.imageUrl}`);
+
+  return {
+    imageUrl: data.imageUrl,
+    usedReferenceImage: !!data.usedReferenceImage,
+    safetyFallbackTriggered: !!data.safetyFallbackTriggered,
+    safetyFallbackReason: data.safetyFallbackReason || null,
+  };
+};
 
 
 export const generateRandomIdeas = async () => {

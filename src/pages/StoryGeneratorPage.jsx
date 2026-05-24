@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 import { listDrafts, upsertDraft, deleteDraft } from '../api/draftService';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
@@ -486,6 +486,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [renderElapsedSec, setRenderElapsedSec] = useState(0);
   const [finalVideoUrl, setFinalVideoUrl] = useState(null);
   const [finalConceptUrl, setFinalConceptUrl] = useState(null);
+  /* §2026-05-25 fei: second image generated alongside the storyboard —
+   * a polished CHARACTER IDENTITY BOARD (face / costume / proportion
+   * model sheet in the user's chosen art style, optionally inspired by
+   * the Actor photo). Shown in Step 3 next to the storyboard for QA.
+   * Persisted with the draft. Generation is non-blocking — if it fails
+   * the storyboard / render flow keeps working. */
+  const [characterBoardUrl, setCharacterBoardUrl] = useState(null);
+  const [characterBoardGenerating, setCharacterBoardGenerating] = useState(false);
   
   // States newly added for Draft history filtering and Feed Publishing
   // §2026-05-22 fei: showGeneratedChars state deleted — picker now always
@@ -993,6 +1001,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
+          // §2026-05-25 fei: character identity board (sibling of storyboard)
+          if (draft.characterBoardUrl) setCharacterBoardUrl(draft.characterBoardUrl);
           // 2026-05-13 dual-read: backward compat 旧 localStorage drafts 用
           // isContinuation / continuationTitle key,新代码用 isSequel / sequelTitle。
           // 1-2 周观察期后可删除 ?? fallback (Phase 4 cleanup)。
@@ -1159,6 +1169,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       generatedScript,
       renderProgress,
       finalConceptUrl,
+      characterBoardUrl,  // §2026-05-25 fei: persist character identity board with draft
       isSequel,
       isRecast,
       referenceVideoUrl,
@@ -1211,7 +1222,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }, 3000);
   }, [
     step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript,
-    renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle,
+    renderProgress, finalConceptUrl, characterBoardUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle,
     sourceWorkId, seriesId, parentId, publishComplete,
     segmentCount, renderedSegments, currentSegmentIdx, combinedVideoUrl,
     // §2026-05-24 fei: Free Mode deps
@@ -1245,6 +1256,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setGeneratedScript(null);
     setRenderProgress(0);
     setFinalConceptUrl(null);
+    // §2026-05-25 fei: also clear the sibling character board image
+    setCharacterBoardUrl(null);
+    setCharacterBoardGenerating(false);
     setFinalVideoUrl(null);
     setInsertedWorkId(null);
     setIsPublishing(false);
@@ -1875,6 +1889,39 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
 
       setFinalConceptUrl(generatedConceptUrl);
+
+      /* §2026-05-25 fei: fire the CHARACTER IDENTITY BOARD generation
+       *   in parallel with the storyboard preview pause. Non-blocking —
+       *   we don't await it. The board lands in state when ready and the
+       *   Step 3 review pane shows it as a second card. If it fails the
+       *   user still has the storyboard + can proceed to render; we just
+       *   skip showing the board card.
+       *
+       *   Skipped entirely for sequel mode (no Actor reference, character
+       *   identity comes from the previous video's last frame instead). */
+      if (!isSequel) {
+        setCharacterBoardGenerating(true);
+        generateCharacterBoard({
+          styleId: selectedStyle,
+          styleName,
+          characterName: activeChar?.name || null,
+          characterDescription: activeChar?.identity_features || null,
+          characterSeed: Object.values(characterSeed).some(v => (v || '').trim())
+            ? { ...characterSeed }
+            : null,
+          sourceImageUrl: cleanPhotoUrl,
+        }).then(boardRes => {
+          if (boardRes?.imageUrl) setCharacterBoardUrl(boardRes.imageUrl);
+          if (boardRes?.safetyFallbackTriggered) {
+            console.warn('[character-board] safety fallback fired — reason=' + boardRes.safetyFallbackReason);
+          }
+        }).catch(err => {
+          // Soft-fail: the storyboard + render flow doesn't depend on this
+          console.warn('[character-board] generation failed (non-blocking):', err?.message || err);
+        }).finally(() => {
+          setCharacterBoardGenerating(false);
+        });
+      }
 
       // §2026-05-22 — surface OpenAI safety-fallback as a non-blocking
       //   notice. Happens when the reference photo (sequel anchor or
@@ -6024,8 +6071,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    </p>
                    
                    {finalConceptUrl && (
-                     <div className="my-6">
-                       <img src={finalConceptUrl} alt="Concept Art" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                     <div className="my-6 space-y-4">
+                       {/* §2026-05-25 fei: storyboard + character identity
+                           board shown side-by-side. Storyboard is the multi-
+                           panel rough sketch (drives shot composition);
+                           character board is the polished design sheet
+                           (face / costume / proportion reference, rendered
+                           in user's chosen style). The board is generated
+                           in parallel — show a skeleton while it loads, or
+                           skip the column entirely if generation failed. */}
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div className="text-left">
+                           <p className="text-xs text-label-tertiary mb-2 font-medium uppercase tracking-wider">Storyboard</p>
+                           <img src={finalConceptUrl} alt="Storyboard" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                         </div>
+                         <div className="text-left">
+                           <p className="text-xs text-label-tertiary mb-2 font-medium uppercase tracking-wider">Character Identity Board</p>
+                           {characterBoardUrl ? (
+                             <img src={characterBoardUrl} alt="Character Identity Board" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                           ) : characterBoardGenerating ? (
+                             <div className="w-full h-72 rounded-xl border border-background-tertiary bg-background-secondary flex flex-col items-center justify-center gap-3">
+                               <CircleNotch size={28} className="animate-spin text-accent" />
+                               <p className="text-xs text-label-tertiary">生成中… (10-30s)</p>
+                             </div>
+                           ) : (
+                             <div className="w-full h-72 rounded-xl border border-dashed border-background-tertiary bg-background-secondary flex items-center justify-center">
+                               <p className="text-xs text-label-tertiary px-4 text-center">设定图未生成（不影响视频渲染）</p>
+                             </div>
+                           )}
+                         </div>
+                       </div>
                      </div>
                    )}
                    
