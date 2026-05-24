@@ -166,6 +166,18 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v54 (2026-05-25): OpenAI 403 geo-block retry-wrapper.
+//       User report: intermittent "OpenAI image API 403: unsupported_
+//       country_region_territory" 500s on /api/generate-storyboard.
+//       Root cause: CF Workers can route OpenAI requests through colos
+//       whose outbound IPs OpenAI's geo-block treats as unsupported
+//       (HK/CN/etc. randomly). The very next request to the same
+//       endpoint often succeeds because CF reroutes.
+//       Fix: withGeoRetry() wrapper around both /v1/images/generations
+//       and /v1/images/edits. Retries up to 3 times with 600ms-1.8s
+//       backoff on 403+unsupported_country specifically. If all 3
+//       attempts fail, error message tells user to wait 1-2 min and
+//       retry (CF will rebalance routing by then).
 //   v53 (2026-05-24): Free Mode drafts + works visibility in Library.
 //       User report: "Free Mode 创建中的草稿和完成的作品，都应该加入到
 //       Library 中，现在没有添加".
@@ -531,7 +543,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v53';
+const CACHE_NAME = 'uvera-v54';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
