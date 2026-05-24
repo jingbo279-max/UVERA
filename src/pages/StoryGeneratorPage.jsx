@@ -4377,7 +4377,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     }
                   }}
                   placeholder="Upload references and write a prompt — tap @ to insert a reference, e.g. [@Image1: 樱花] mimics motion of [@Video1: 滑板] …"
-                  className="w-full h-40 resize-none rounded-xl border border-background-tertiary bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  /* 2026-05-25 round-72 (Leon, 费 反馈 textarea 看不清):
+                   * 单点改 ad-hoc textarea visual 到 visionOS Recessed spec
+                   * (跟 round-71 <TextField> primitive 一致视觉,但保留 textarea
+                   * + textareaRef + onKeyDown 不变 — Free mode @ mention 复杂
+                   * 逻辑不动,不迁 <TextField multiline>)。
+                   * - bg: bg-background → bg-black/8 dark:bg-black/40
+                   * - 加 inset shadow var + caret-accent + text-label
+                   * - border 加 dark variant */
+                  className="w-full h-40 resize-none rounded-xl border border-background-tertiary dark:border-white/6 bg-black/8 dark:bg-black/40 p-4 text-sm text-label placeholder:text-label-tertiary caret-accent focus:outline-none focus:ring-2 focus:ring-accent shadow-[var(--material-recessed-inset-shadow)]"
                 />
                 {showAssetPicker && freeAssets.length > 0 && (
                   <div
