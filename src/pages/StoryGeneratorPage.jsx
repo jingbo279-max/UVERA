@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript } from '../api/neoaiService';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
 //   only SELECTS existing Avatars — if user has none, button redirects to
 //   /library. InlineCharacterCreator no longer rendered here.
@@ -1420,23 +1420,55 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         segmentStructureHint
       );
 
-      const result = await generateNeoAIScript({
-        style: targetStyle,
-        styleName: styleName || 'Cinematic',
-        stylePrompt: STYLES.find(s => s.id === targetStyle)?.prompt, // Target the specific detailed prompt
-        transcript: augmentedTranscript,
-        videoType: videoType || 'trailer',
-        // §2026-05-23 fei: hint to LLM. Edge fn may or may not consume it;
-        //   the augmentedTranscript above is the actual instruction.
-        segmentCount,
-        hasPhoto: true,
-        photoData: cleanPhotoUrl,
-      });
-      // §2026-05-23 fei: normalize LLM output to always have segments[].
-      //   If LLM returned segments[] directly, use it. Otherwise auto-split
-      //   flat shots[] into segmentCount pieces. Always preserve original
-      //   summary / mood / shots fields too (downstream code reads them).
+      // §2026-05-23 fei: branch on segmentCount.
+      //   · segmentCount === 1 → legacy aiscreenwriter (works fine for single-video stories)
+      //   · segmentCount  > 1 → new /api/generate-multi-segment-script (Gemini, our prompt)
+      //     because the Edge Function aiscreenwriter has a fixed output schema
+      //     that doesn't support segments[] reliably.
+      //   On multi-segment failure we fall back to the legacy endpoint so the
+      //   user still gets *something* — the normalizer will auto-split it.
+      const activeCharForScript = characters.find(c => c.id === selectedCharacterId);
+      const styleObj = STYLES.find(s => s.id === targetStyle);
+      let result;
+      let usedNewEndpoint = false;
+      if (segmentCount > 1) {
+        try {
+          result = await generateMultiSegmentScript({
+            transcript,                                              // raw user transcript
+            videoType: videoType || 'trailer',
+            segmentCount,
+            style: styleObj ? { id: styleObj.id, name: styleObj.name, prompt: styleObj.prompt } : { id: targetStyle, name: styleName, prompt: '' },
+            character: activeCharForScript ? {
+              name:        activeCharForScript.name || null,
+              description: activeCharForScript.identity_features || null,
+            } : null,
+            characterSeed: Object.values(characterSeed).some(v => (v || '').trim()) ? { ...characterSeed } : null,
+            language: detectedLanguage,
+          });
+          usedNewEndpoint = true;
+        } catch (multiErr) {
+          console.warn('[handleGenerateScript] multi-segment endpoint failed, falling back to legacy aiscreenwriter:', multiErr);
+          // fall through to legacy below
+        }
+      }
+      if (!result) {
+        result = await generateNeoAIScript({
+          style: targetStyle,
+          styleName: styleName || 'Cinematic',
+          stylePrompt: styleObj?.prompt,
+          transcript: augmentedTranscript,
+          videoType: videoType || 'trailer',
+          segmentCount,
+          hasPhoto: true,
+          photoData: cleanPhotoUrl,
+        });
+      }
+      // Normalize regardless — new endpoint already produces clean shape, but
+      //   normalizer is idempotent. Legacy path actually NEEDS it.
       const normalized = normalizeMultiSegmentScript(result, segmentCount);
+      // Tag with provenance so the warning banner only fires when LLM truly
+      //   returned nothing (not when our endpoint succeeded cleanly).
+      if (usedNewEndpoint) normalized._scriptSource = 'multi-segment-worker';
       setGeneratedScript(normalized);
       // Reset segment-render state for the new script
       setRenderedSegments([]);

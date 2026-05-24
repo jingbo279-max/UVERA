@@ -421,6 +421,32 @@ export const generateRandomIdeas = async () => {
 };
 
 /**
+ * §2026-05-23 fei: Generate a multi-segment script directly via our worker
+ *   (Gemini-driven). Bypasses the Supabase aiscreenwriter Edge Function
+ *   because that function's output schema doesn't honor our segments[]
+ *   contract — it kept returning empty segment envelopes when asked for
+ *   multi-segment stories.
+ *
+ *   Returns the script object on success, or throws on failure so the
+ *   caller can decide whether to fall back to the legacy single-segment
+ *   path.
+ *
+ *   Output shape: { summary, mood, totalDuration, shots, segments[] }
+ */
+export const generateMultiSegmentScript = async (payload) => {
+  const res = await fetch('/api/generate-multi-segment-script', {
+    method: 'POST',
+    headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!data?.success || !data?.script) {
+    throw new Error(data?.errMessage || 'Multi-segment script generation failed');
+  }
+  return data.script;
+};
+
+/**
  * §2026-05-23 fei: Expand a short character hint into the 5-field
  *   CHARACTER SEED structure used by buildStoryboardPrompt.
  *

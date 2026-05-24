@@ -166,6 +166,20 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v47 (2026-05-23): NEW worker endpoint /api/generate-multi-segment-script.
+//       Bypasses Supabase aiscreenwriter (whose output schema doesn't
+//       support our segments[] contract — kept returning empty segment
+//       envelopes). New endpoint uses Gemini directly with a system prompt
+//       we fully control + server-side enforcement of:
+//         · EXACTLY segmentCount segments (not more, not fewer)
+//         · 2-4 shots per segment (videoType-tuned)
+//         · 10-15s targetDurationSec per segment
+//         · Story arc: hook → escalation → payoff
+//         · Detected user language for all text
+//         · Character continuity across segments
+//       Frontend handleGenerateScript now calls the new endpoint when
+//       segmentCount > 1 (with graceful fallback to legacy aiscreenwriter
+//       on failure). segmentCount === 1 keeps legacy path entirely.
 //   v46 (2026-05-23): multi-segment normalizer fix — empty-shots bug.
 //       User report: picked story length, screenwriter LLM returned
 //       `{ segments: [{}, {}, {}, {}, {}, {}] }` — 6 empty segment
@@ -406,7 +420,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v46';
+const CACHE_NAME = 'uvera-v47';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
