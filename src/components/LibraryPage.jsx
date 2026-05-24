@@ -10,6 +10,7 @@ import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseCli
 import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import { downloadVideo } from '../utils/downloadVideo';
+import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import InlineCharacterCreator from './InlineCharacterCreator';
 import { RECAST_ENABLED } from '../data/features';
 
@@ -1483,19 +1484,25 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               onMouseLeave={() => setIsHoveringVideo(false)}
               className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group"
             >
-              {/* 2026-05-15 Leon — `controls={false}` 关掉 native control bar,
-                  自己画完整的 control bar(下方)。replaced 上一版的 native+surfaced
-                  buttons 叠加方案,根除 native kebab `...` 重复问题。 */}
-              <video
-                ref={workVideoRef}
-                src={selectedWork.video}
-                controls={false}
-                autoPlay
-                onClick={togglePlayPause}
-                className="w-full h-auto max-h-[70vh] object-contain cursor-pointer"
-                onEnded={() => setIsVideoEnded(true)}
-                onPlay={() => setIsVideoEnded(false)}
-              />
+              {/* §2026-05-25 fei: was <video src={selectedWork.video}> —
+                  black player for Cloudflare Stream URLs (HLS) on non-Safari
+                  browsers (Chrome/Firefox/Android Chrome). UnifiedVideoPlayer
+                  branches Safari→native HLS / others→hls.js. forwardRef so
+                  workVideoRef still works for play/pause/currentTime/muted.
+                  onClick moved to wrapper div (UnifiedVideoPlayer doesn't
+                  pass onClick through; div catches the bubbled click). */}
+              <div onClick={togglePlayPause} className="cursor-pointer">
+                <UnifiedVideoPlayer
+                  ref={workVideoRef}
+                  src={selectedWork.video}
+                  controls={false}
+                  autoPlay
+                  playsInline
+                  className="w-full h-auto max-h-[70vh] object-contain"
+                  onEnded={() => setIsVideoEnded(true)}
+                  onPlay={() => setIsVideoEnded(false)}
+                />
+              </div>
 
               {/* Back button — 2026-05-17 Leon: 改 <OverlayCtrlBtn> (Spark immerse 的
                   back 同款 composite,glass-frosted-edge T-1a tier)。绑 isHoveringVideo

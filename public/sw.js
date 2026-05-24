@@ -166,6 +166,18 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v59 (2026-05-25): Library work-modal video player — use UnifiedVideoPlayer.
+//       User report: "library 中点击打开预览，应该是播放stream的视频".
+//       The work modal video was using raw <video src={url}> which
+//       can't play Cloudflare Stream HLS URLs on non-Safari browsers
+//       — showed 0:00/0:00 black player. This is the same class of bug
+//       fixed for StoryGeneratorPage in v52 and confirmed user wanted
+//       direct download (v57's downloadVideo helper handles that path).
+//       Fix: replaced <video> with UnifiedVideoPlayer. forwardRef
+//       preserves the existing workVideoRef.current.play() / .pause() /
+//       .currentTime / .muted usage. onClick moved to a wrapper div
+//       (UnifiedVideoPlayer doesn't pass onClick through; div catches
+//       the bubbled click for play/pause toggle).
 //   v58 (2026-05-25): draft restore now lands on highest-data step.
 //       User report: 'Library 草稿中的记录点开后没有回到之前的状态'.
 //       Card showed 'Quick Mode · Step 1' but actually had generatedScript
@@ -616,7 +628,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v58';
+const CACHE_NAME = 'uvera-v59';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
