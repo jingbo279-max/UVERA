@@ -166,6 +166,22 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v51 (2026-05-24): Free Mode certification UI — visibility + contrast fixes.
+//       User report: "认证提醒的字体颜色看不清" + "没有上传认证的功能按钮".
+//       v50's banner used text-amber-200 on bg-amber-500/10 — invisible
+//       in light mode. The cert button was opacity-0 group-hover, so
+//       on touch/mobile or anywhere user didn't hover it was invisible.
+//       Fixes:
+//         · Banner: text-amber-900 dark:text-amber-100 + bg-amber-50
+//           dark:bg-amber-950/40 with border-amber-500/60 — strong
+//           contrast in both themes.
+//         · Cert button moved BELOW the card thumbnail. Always visible,
+//           full-width of the 24-col card (w-24), color-coded by state:
+//           amber (needs cert) / blue (in progress) / emerald (done) /
+//           red (failed). Text label "认证 / 认证中 / 已认证 / 重试认证"
+//           always shown next to icon — no tooltip-only states.
+//         · Certified badge (ShieldCheck) still shown in card top-left
+//           corner for at-a-glance verification.
 //   v50 (2026-05-24): Free Mode — asset certification UI + Invalid-video_url
 //       error UX.
 //       (1) New endpoint POST /api/byteplus/certify-asset wraps
@@ -462,7 +478,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v50';
+const CACHE_NAME = 'uvera-v51';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

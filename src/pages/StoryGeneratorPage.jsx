@@ -3792,18 +3792,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <p className="text-sm text-label-secondary mb-6">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
             
             <div className="flex flex-col gap-4 items-start w-full">
-              {/* §2026-05-24 fei: safety-filter notice. Visible above asset
-                  list so users know to certify real-person photos first
-                  before they hit generation and get rejected. */}
+              {/* §2026-05-24 fei round-2: safety-filter notice. Uses
+                  semantic label-color (auto-adapts to light/dark) +
+                  stronger background contrast so the message is readable
+                  on any theme. */}
               {freeAssets.length > 0 && freeAssets.some(a => !a.certifiedUri) && (
-                <div className="w-full p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-2.5 text-xs text-amber-200 leading-relaxed">
-                  <ShieldWarning size={18} weight="fill" className="text-amber-400 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-medium mb-0.5">真人参考？先认证素材</p>
-                    <p className="text-amber-200/80">
+                <div className="w-full p-4 rounded-xl border-2 border-amber-500/60 bg-amber-50 dark:bg-amber-950/40 flex items-start gap-3">
+                  <ShieldWarning size={22} weight="fill" className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
+                      真人参考？先认证素材
+                    </p>
+                    <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
                       如果素材包含真人面孔，BytePlus 安全过滤器可能直接拒绝生成。
-                      点击素材右上角的 <ShieldCheck size={11} weight="fill" className="inline align-text-bottom mx-0.5" /> 图标，
-                      将其上传到私有素材库（仅你账号可见，绕过过滤器）。
+                      点击每张素材下方的 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800/60 text-amber-900 dark:text-amber-100 font-medium align-middle"><ShieldWarning size={10} weight="fill" /> 认证</span> 按钮，
+                      上传到私有素材库（仅你账号可见，绕过过滤器）。
                     </p>
                   </div>
                 </div>
@@ -3812,44 +3815,67 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {/* Asset List */}
               <div className="flex flex-wrap gap-4 w-full">
                 {freeAssets.map(asset => (
-                  <div key={asset.id} className="relative aspect-[3/4] w-24 shrink-0 border border-background-tertiary rounded-xl overflow-hidden bg-background-secondary group cursor-pointer" onClick={() => { setLightboxUrl(asset.url); setLightboxIsVideo(asset.isVideo); }}>
-                    {asset.isVideo ? (
-                      <video src={asset.url} className="w-full h-full object-cover" />
-                    ) : (
-                      <img src={asset.url} className="w-full h-full object-cover" />
-                    )}
-                    <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate text-center">
-                      @{asset.name}
+                  <div key={asset.id} className="relative shrink-0">
+                    {/* Thumbnail card */}
+                    <div
+                      className="relative aspect-[3/4] w-24 border border-background-tertiary rounded-xl overflow-hidden bg-background-secondary group cursor-pointer"
+                      onClick={() => { setLightboxUrl(asset.url); setLightboxIsVideo(asset.isVideo); }}
+                    >
+                      {asset.isVideo ? (
+                        <video src={asset.url} className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={asset.url} className="w-full h-full object-cover" />
+                      )}
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate text-center">
+                        @{asset.name}
+                      </div>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setFreeAssets(prev => prev.filter(a => a.id !== asset.id)); }}
+                        className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="删除"
+                      >
+                        <X size={12} weight="bold" />
+                      </button>
+                      {/* §2026-05-24 round-2: certification BADGE in card top-left.
+                          Always-visible state indicator: green check when certified,
+                          amber warning when needs attention. Click region is the
+                          big button BELOW the card. */}
+                      {asset.certifiedUri && (
+                        <div className="absolute top-1 left-1 bg-emerald-500 text-white rounded-full p-1 shadow-md" title="已认证">
+                          <ShieldCheck size={12} weight="fill" />
+                        </div>
+                      )}
                     </div>
-                    {/* §2026-05-24 fei: certification button — bottom-left.
-                        States: not-certified (outline shield), certifying (spinner),
-                        certified (filled green shield). Click certifies via
-                        /api/byteplus/certify-asset → asset gets certifiedUri,
-                        used in subsequent generation calls. */}
+
+                    {/* §2026-05-24 round-2: BIG visible certify button BELOW the
+                        card. Always visible (not hover-only). Touch-friendly.
+                        Color-coded state: amber=需认证, blue=认证中,
+                        green=已认证, red=失败. */}
                     <button
                       onClick={(e) => { e.stopPropagation(); handleCertifyAsset(asset.id); }}
                       disabled={!!asset.certifiedUri || !!asset.certifying}
                       title={
                         asset.certifiedUri ? '已认证 — 可放心使用真人参考'
-                        : asset.certifying ? '认证中...'
-                        : asset.certifyError ? '认证失败 — 点击重试 (' + asset.certifyError + ')'
-                        : '认证素材（推荐用于真人照片）'
+                        : asset.certifying ? '认证中... (5-15 秒)'
+                        : asset.certifyError ? `认证失败 — 点击重试 (${asset.certifyError.slice(0, 60)})`
+                        : '认证素材到 BytePlus 私有库，绕过安全过滤器'
                       }
-                      className={`absolute bottom-6 left-1 rounded-full p-1 transition-all ${
-                        asset.certifiedUri ? 'bg-emerald-500 text-white' :
-                        asset.certifying ? 'bg-amber-500/80 text-white' :
-                        asset.certifyError ? 'bg-red-500/90 text-white opacity-90 hover:opacity-100' :
-                        'bg-black/60 text-white opacity-0 group-hover:opacity-100 hover:bg-amber-500'
+                      className={`mt-1.5 w-24 px-2 py-1.5 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 transition-colors ${
+                        asset.certifiedUri ? 'bg-emerald-500 text-white cursor-default' :
+                        asset.certifying ? 'bg-blue-500 text-white cursor-wait' :
+                        asset.certifyError ? 'bg-red-500 text-white hover:bg-red-600 cursor-pointer' :
+                        'bg-amber-500 text-white hover:bg-amber-600 cursor-pointer'
                       }`}
                     >
-                      {asset.certifying
-                        ? <CircleNotch size={12} className="animate-spin" />
-                        : asset.certifiedUri
-                          ? <ShieldCheck size={12} weight="fill" />
-                          : <ShieldWarning size={12} weight="bold" />}
-                    </button>
-                    <button onClick={(e) => { e.stopPropagation(); setFreeAssets(prev => prev.filter(a => a.id !== asset.id)); }} className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-                      <X size={12} weight="bold" />
+                      {asset.certifying ? (
+                        <><CircleNotch size={11} className="animate-spin" /> 认证中</>
+                      ) : asset.certifiedUri ? (
+                        <><ShieldCheck size={11} weight="fill" /> 已认证</>
+                      ) : asset.certifyError ? (
+                        <><ArrowsClockwise size={11} weight="bold" /> 重试认证</>
+                      ) : (
+                        <><ShieldWarning size={11} weight="fill" /> 认证</>
+                      )}
                     </button>
                   </div>
                 ))}
