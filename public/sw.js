@@ -166,6 +166,25 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v56 (2026-05-25): auto-retry on BytePlus output-audio safety rejection.
+//       User report: "Generation failed: The request failed because the
+//       output audio may contain sensitive information"
+//       Root cause: BytePlus Seedance has a downstream safety filter on
+//       the generated AUDIO track (separate from input image / prompt
+//       moderation). Dialog-rich prompts sometimes produce TTS that the
+//       filter flags. The visual generation succeeded — only the audio
+//       track is the problem.
+//       Fix: detect this specific error message (regex 'output audio.*
+//       sensitive|audio.*sensitive information') in both
+//       renderSegmentVideo (multi-segment Step 4) and
+//       handleFreeSegmentGenerate (Free Mode). On hit, auto-retry the
+//       same prompt with generateAudio=false. User gets a silent video
+//       instead of a hard failure + refund + 0 asset. Alert tells them
+//       the audio was blocked so they understand why their result is
+//       silent.
+//       Plus formatError fallback for any caller without auto-retry
+//       — clean Chinese explanation instead of raw 'Generation failed:'
+//       prefix.
 //   v55 (2026-05-25): cleaner user-facing error for OpenAI geo-block.
 //       After v54's auto-retry exhausts (all 3 attempts hit geo-block),
 //       worker now throws a clean Chinese message instead of raw OpenAI
@@ -555,7 +574,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v55';
+const CACHE_NAME = 'uvera-v56';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

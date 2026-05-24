@@ -259,6 +259,13 @@ const formatError = (err, fallback = 'Something went wrong') => {
   if (msg.toLowerCase().includes('network') || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
     return 'Network error. Check your connection and try again.';
   }
+  // §2026-05-25 fei: BytePlus output-audio safety filter rejection.
+  //   The video CAN be re-rendered without audio (we already auto-retry
+  //   in renderSegmentVideo + handleFreeSegmentGenerate). This branch
+  //   covers callers that don't auto-retry — surface clear instruction.
+  if (/output audio.*sensitive|audio.*sensitive information/i.test(msg)) {
+    return '音频被 BytePlus 安全过滤器拒绝：生成的音频内容被审核认为含敏感信息（通常是台词/旁白触发）。请重试 —— 这次会自动用无声模式生成，画面不受影响。';
+  }
   // §2026-05-25 fei: OpenAI 地区限制 — worker 已经抛出干净的中文消息
   //   并加了 [unsupported_country_region_territory] 末尾 marker。检测
   //   到就原样返回（不要再叠 "Failed (...)" 前缀），用户看到清晰提示。
@@ -1830,6 +1837,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  /* §2026-05-25 fei: detect BytePlus's "output audio may contain sensitive
+   *   information" error. Fires AFTER Seedance has already rendered the
+   *   video — their downstream audio safety filter rejects the audio track.
+   *   The video itself is fine; only the audio synth output is the problem.
+   *
+   *   Recovery: retry with generateAudio=false → user gets silent video.
+   */
+  const isAudioBlockedError = (errMsg) => {
+    if (!errMsg) return false;
+    return /output audio.*sensitive|audio.*sensitive information/i.test(errMsg);
+  };
+
   /* §2026-05-23 fei: per-segment video render for multi-segment stories.
    *
    *   How it works:
@@ -1930,43 +1949,56 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Build segment-specific Seedance prompt
       const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType);
 
-      const taskId = await generateVolcengineVideo({
-        prompt,
-        imageUrl: finalConceptUrl,            // SAME for all segments — the big storyboard
-        videoUrl: null,
-        duration: seg.targetDurationSec || 12,
-        ratio: '16:9',
-        resolution: videoResolution,
-        model: videoModel,
-        generateAudio: true,
-        watermark: tier === 'free',
-      });
-
-      // Record taskId in state for resilience
-      setRenderedSegments(prev => {
-        const next = [...prev];
-        next[segIdx] = { ...(next[segIdx] || {}), taskId, status: 'rendering' };
-        return next;
-      });
-
-      // Poll for completion — simpler than resumeVideoPolling because we
-      // only need the final URL. No background upload here (could be added
-      // later — for now segment videos are TOS URLs valid 24h).
-      const TIMEOUT_MS = 30 * 60 * 1000;
-      const start = Date.now();
-      let videoUrl = null;
-      while (true) {
-        if (Date.now() - start > TIMEOUT_MS) throw new Error('Segment video timed out (over 30 minutes).');
-        await new Promise(r => setTimeout(r, 6000));
-        const status = await pollVolcengineVideoStatus(taskId);
-        if (status.status === 'succeeded') {
-          videoUrl = status.videoUrl;
-          break;
+      /* §2026-05-25 fei: try-with-audio → if BytePlus output-audio safety
+       *   filter rejects the audio track, auto-retry with audio off so user
+       *   gets a silent video instead of a hard failure (no refund + no
+       *   asset). Inner closure so the polling loop can be re-entered on
+       *   the retry path. */
+      const trySubmitAndPoll = async (audioOn) => {
+        const taskIdLocal = await generateVolcengineVideo({
+          prompt,
+          imageUrl: finalConceptUrl,            // SAME for all segments — the big storyboard
+          videoUrl: null,
+          duration: seg.targetDurationSec || 12,
+          ratio: '16:9',
+          resolution: videoResolution,
+          model: videoModel,
+          generateAudio: audioOn,
+          watermark: tier === 'free',
+        });
+        setRenderedSegments(prev => {
+          const next = [...prev];
+          next[segIdx] = { ...(next[segIdx] || {}), taskId: taskIdLocal, status: 'rendering' };
+          return next;
+        });
+        const TIMEOUT_MS = 30 * 60 * 1000;
+        const start = Date.now();
+        while (true) {
+          if (Date.now() - start > TIMEOUT_MS) throw new Error('Segment video timed out (over 30 minutes).');
+          await new Promise(r => setTimeout(r, 6000));
+          const status = await pollVolcengineVideoStatus(taskIdLocal);
+          if (status.status === 'succeeded') return status.videoUrl;
+          if (['failed', 'cancelled', 'timeout'].includes(status.status)) {
+            throw new Error(`Segment render failed: ${status.status} — ${status.errorMessage || 'unknown'}`);
+          }
         }
-        if (['failed', 'cancelled', 'timeout'].includes(status.status)) {
-          throw new Error(`Segment render failed: ${status.status} — ${status.errorMessage || 'unknown'}`);
+      };
+
+      let videoUrl;
+      try {
+        videoUrl = await trySubmitAndPoll(true);
+      } catch (initialErr) {
+        if (isAudioBlockedError(initialErr.message)) {
+          console.warn(`[renderSegment ${segIdx}] audio blocked by BytePlus — auto-retrying with audio off`);
+          // Don't re-deduct credits — the first attempt's charge stays.
+          videoUrl = await trySubmitAndPoll(false);
+          // Use timeout so the alert doesn't block the polling promise resolution
+          setTimeout(() => {
+            alert('⚠️ 音频被 BytePlus 安全过滤器拒绝（输出音频含敏感内容）。已自动重新生成「无声版本」—— 视频画面正常，没有声音。');
+          }, 0);
+        } else {
+          throw initialErr;
         }
-        // queued / running — keep polling
       }
 
       setRenderedSegments(prev => {
@@ -2270,34 +2302,49 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         finalPrompt = `[Continuing from previous segment] ${finalPrompt}`;
       }
 
-      const taskId = await generateVolcengineVideo({
-        prompt: finalPrompt,
-        imageUrl: (!refVideo && imageUrls.length > 0) ? imageUrls[0] : null,
-        imageUrls: (!refVideo && imageUrls.length > 0) ? imageUrls : null,
-        videoUrl: refVideo || null,
-        videoUrls: null,
-        duration: freeDuration,
-        ratio: videoRatio,
-        resolution: videoResolution,
-        model: videoModel,
-        generateAudio: true
-      });
+      /* §2026-05-25 fei: same audio-block auto-retry as renderSegmentVideo.
+       *   BytePlus's output-audio safety filter sometimes rejects the
+       *   generated audio (especially with dialog-rich prompts). On that
+       *   specific failure, retry with audio off so user still gets a
+       *   silent video instead of a hard failure + refund. */
+      const trySubmitAndPoll = async (audioOn) => {
+        const taskIdLocal = await generateVolcengineVideo({
+          prompt: finalPrompt,
+          imageUrl: (!refVideo && imageUrls.length > 0) ? imageUrls[0] : null,
+          imageUrls: (!refVideo && imageUrls.length > 0) ? imageUrls : null,
+          videoUrl: refVideo || null,
+          videoUrls: null,
+          duration: freeDuration,
+          ratio: videoRatio,
+          resolution: videoResolution,
+          model: videoModel,
+          generateAudio: audioOn,
+        });
+        const TIMEOUT_MS = 30 * 60 * 1000;
+        const startTime = Date.now();
+        while (true) {
+          if (Date.now() - startTime > TIMEOUT_MS) throw new Error('Video generation timed out');
+          await new Promise(r => setTimeout(r, 6000));
+          const statusData = await pollVolcengineVideoStatus(taskIdLocal);
+          if (statusData.status === 'succeeded') return { videoUrl: statusData.videoUrl, taskId: taskIdLocal };
+          if (['failed', 'cancelled', 'timeout'].includes(statusData.status)) {
+            throw new Error('Generation failed: ' + (statusData.errorMessage || statusData.status));
+          }
+        }
+      };
 
-      // Segment-aware polling
-      let isDone = false;
-      let outVideoUrl = '';
-      const startTime = Date.now();
-      const TIMEOUT_MS = 30 * 60 * 1000;
-
-      while (!isDone) {
-        if (Date.now() - startTime > TIMEOUT_MS) throw new Error('Video generation timed out');
-        await new Promise(r => setTimeout(r, 6000));
-        const statusData = await pollVolcengineVideoStatus(taskId);
-        if (statusData.status === 'succeeded') {
-          isDone = true;
-          outVideoUrl = statusData.videoUrl;
-        } else if (['failed', 'cancelled', 'timeout'].includes(statusData.status)) {
-          throw new Error('Generation failed: ' + (statusData.errorMessage || statusData.status));
+      let outVideoUrl, taskId;
+      try {
+        ({ videoUrl: outVideoUrl, taskId } = await trySubmitAndPoll(true));
+      } catch (initialErr) {
+        if (isAudioBlockedError(initialErr.message)) {
+          console.warn('[freeSegment] audio blocked by BytePlus — auto-retrying with audio off');
+          ({ videoUrl: outVideoUrl, taskId } = await trySubmitAndPoll(false));
+          setTimeout(() => {
+            alert('⚠️ 音频被 BytePlus 安全过滤器拒绝（输出音频含敏感内容）。已自动重新生成「无声版本」—— 视频画面正常，没有声音。');
+          }, 0);
+        } else {
+          throw initialErr;
         }
       }
 
