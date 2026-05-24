@@ -1241,7 +1241,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   }, [renderProgress, renderStartedAt]);
 
   useEffect(() => {
-    const STALE_TASK_TTL_MS = 24 * 60 * 60 * 1000;
+    // §2026-05-23 fei: reduced TTL 24h → 30 min.
+    //   Reason: legit Seedance tasks complete in 3-5 min; anything older
+    //   than 30 min is almost certainly stale (task already done OR Seedance
+    //   discarded it). Auto-polling a stale taskId tends to 503 the worker,
+    //   which surfaces as "Failed to load resource: 503 (Offline)" in
+    //   console and an alert() on the user. Better to silently drop.
+    const STALE_TASK_TTL_MS = 30 * 60 * 1000;
     const pendingJson = localStorage.getItem('uvera_pending_video_task');
     if (!pendingJson) return;
     try {

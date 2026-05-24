@@ -166,6 +166,14 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v48 (2026-05-23): defensive: pending-video-task TTL 24h → 30 min.
+//       User report: "Continue draft" → 503 (Offline) in console.
+//       Most likely cause: pending_video_task localStorage entry from
+//       a previous session pointed to a Seedance taskId that's now stale
+//       (task done / discarded). resumeVideoPolling auto-fires on mount,
+//       polls the stale ID, worker returns 503, SW shows offline banner.
+//       Fix: cap recovery age at 30 min — legit tasks complete in 3-5
+//       min, anything older is silently dropped at mount with no fetch.
 //   v47 (2026-05-23): NEW worker endpoint /api/generate-multi-segment-script.
 //       Bypasses Supabase aiscreenwriter (whose output schema doesn't
 //       support our segments[] contract — kept returning empty segment
@@ -420,7 +428,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v47';
+const CACHE_NAME = 'uvera-v48';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
