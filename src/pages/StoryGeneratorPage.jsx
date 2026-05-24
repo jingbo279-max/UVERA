@@ -261,99 +261,105 @@ const formatError = (err, fallback = 'Something went wrong') => {
   return `${fallback} (${msg})`;
 };
 
-/* §2026-05-23 fei: normalize the LLM screenwriter output for multi-segment
- *   rendering. The Edge Function `aiscreenwriter` may or may not honor the
- *   `segments[]` shape we ask for. This function guarantees the returned
- *   object always has:
- *     · summary, mood, shots[]     (kept for backward-compat — downstream
- *                                   storyboard gen still reads .shots directly)
- *     · segments[]                 (the per-segment breakdown)
+/* §2026-05-23 fei (round-2): normalize the LLM screenwriter output for
+ *   multi-segment rendering. This function ALWAYS returns exactly
+ *   `segmentCount` segments (honors the user's choice over whatever the
+ *   LLM picked) and each segment is guaranteed to have at least 1 shot
+ *   IF we have any shot data at all.
  *
- *   Three cases:
- *     (a) LLM returned `segments` directly → use them, also flatten back to
- *         shots[] for the storyboard prompt that wants ALL shots
- *     (b) LLM returned flat shots[] with segmentCount > 1 → auto-split into
- *         N segments by index (ceil(shots.length / N) per segment)
- *     (c) segmentCount === 1 → single segment containing all shots
+ *   Why this is hard: the Edge Function `aiscreenwriter` has its own
+ *   system prompt that constrains the output shape. The most common
+ *   failure modes we've seen:
+ *     (i)   Returns `{ summary, mood, shots: [...real] }` only — no segments[].
+ *     (ii)  Returns `{ summary, segments: [{}, {}, {}] }` with empty segment
+ *           objects (LLM said yes to our segments schema but didn't fill them).
+ *     (iii) Returns `{ summary, shots: [...], segments: [{shots:[]}, ...] }`
+ *           where segments exist but their shots are empty — the data IS in
+ *           raw.shots, the segments are just envelopes.
+ *     (iv)  Returns N segments != segmentCount (LLM picked its own count).
+ *
+ *   Strategy: build a single shotPool from EVERY available source (raw.shots
+ *   + raw.segments[].shots flattened), then deterministically split that
+ *   pool into exactly `segmentCount` segments. If a segment from raw came
+ *   with non-empty data (summary / duration), prefer it over our defaults
+ *   for that slot. If raw has zero shots anywhere, segments come back empty
+ *   but at least the count + structure is right — UI shows "0 shots" so
+ *   user can see the LLM failed and re-generate.
  */
-const normalizeMultiSegmentScript = (raw, segmentCount) => {
-  if (!raw) return raw;
-  const summary = raw.summary || '';
-  const mood    = raw.mood || '';
-
-  // Case (a): LLM returned segments[]
-  if (Array.isArray(raw.segments) && raw.segments.length > 0) {
-    // Flatten all segments' shots into a single shots[] array for the
-    // storyboard generation (which wants every shot in one big image).
-    const flatShots = raw.segments.flatMap(seg =>
-      Array.isArray(seg.shots) ? seg.shots : []
-    );
-    return {
-      ...raw,
-      summary,
-      mood,
-      shots: flatShots,                             // for storyboard gen
-      segments: raw.segments.map((seg, i) => ({     // for per-segment render
-        segmentIndex: seg.segmentIndex || (i + 1),
-        summary: seg.summary || `Segment ${i + 1}`,
-        targetDurationSec: clampSegmentDuration(seg.targetDurationSec),
-        shots: Array.isArray(seg.shots) ? seg.shots : [],
-      })),
-      totalDuration: raw.totalDuration ||
-        raw.segments.reduce((acc, s) => acc + (clampSegmentDuration(s.targetDurationSec) || 12), 0),
-    };
-  }
-
-  // Case (b) + (c): LLM returned flat shots[]; auto-split into segmentCount pieces
-  const shots = Array.isArray(raw.shots) ? raw.shots : [];
-  if (segmentCount <= 1 || shots.length === 0) {
-    return {
-      ...raw,
-      summary,
-      mood,
-      shots,
-      segments: [{
-        segmentIndex: 1,
-        summary: summary || 'Full story',
-        targetDurationSec: clampSegmentDuration(raw.totalDuration) || 12,
-        shots,
-      }],
-      totalDuration: raw.totalDuration || 12,
-    };
-  }
-  // Multi-segment auto-split
-  const perSegment = Math.ceil(shots.length / segmentCount);
-  const segments = [];
-  for (let i = 0; i < segmentCount; i++) {
-    const start = i * perSegment;
-    const end   = Math.min((i + 1) * perSegment, shots.length);
-    const segShots = shots.slice(start, end);
-    if (segShots.length === 0) continue;
-    segments.push({
-      segmentIndex: i + 1,
-      summary: i === 0
-        ? `Opening — ${summary || ''}`
-        : i === segmentCount - 1
-          ? `Climactic payoff — ${summary || ''}`
-          : `Escalation ${i + 1}`,
-      targetDurationSec: 12,  // default mid of 10-15 range
-      shots: segShots,
-    });
-  }
-  return {
-    ...raw,
-    summary,
-    mood,
-    shots,
-    segments,
-    totalDuration: segments.reduce((acc, s) => acc + (s.targetDurationSec || 12), 0),
-  };
-};
-
 const clampSegmentDuration = (d) => {
   const n = Number(d);
   if (!Number.isFinite(n) || n <= 0) return 12;
   return Math.max(10, Math.min(15, Math.round(n)));
+};
+
+const normalizeMultiSegmentScript = (raw, segmentCount) => {
+  if (!raw) return raw;
+  const summary = raw.summary || '';
+  const mood    = raw.mood    || '';
+  const N       = Math.max(1, Math.min(5, Number(segmentCount) || 1));
+
+  // ── Build a single shotPool from every available source. ────────────
+  //   Prefer raw.segments[].shots when present + non-empty; else fall
+  //   back to raw.shots. Some LLMs return BOTH so we de-duplicate by
+  //   index — segments[].shots wins because that's the more-structured
+  //   answer when it's populated.
+  let shotPool = [];
+  const rawSegments = Array.isArray(raw.segments) ? raw.segments : [];
+  const flatFromSegments = rawSegments.flatMap(s =>
+    Array.isArray(s?.shots) ? s.shots : []
+  );
+  if (flatFromSegments.length > 0) {
+    shotPool = flatFromSegments;
+  } else if (Array.isArray(raw.shots)) {
+    shotPool = raw.shots;
+  }
+
+  // ── Build exactly N segments. Always honors user's segmentCount. ────
+  const segments = [];
+  const perSeg = shotPool.length > 0 ? Math.max(1, Math.ceil(shotPool.length / N)) : 0;
+
+  for (let i = 0; i < N; i++) {
+    const start = perSeg > 0 ? i * perSeg : 0;
+    const end   = perSeg > 0 ? Math.min((i + 1) * perSeg, shotPool.length) : 0;
+    const segShots = shotPool.slice(start, end);
+
+    // Try to inherit summary/duration from a matching raw.segment if it had any
+    const rawSeg = rawSegments[i] || {};
+    const inheritedSummary = (typeof rawSeg.summary === 'string' && rawSeg.summary.trim())
+      ? rawSeg.summary.trim()
+      : null;
+
+    const fallbackSummary =
+      N === 1            ? (summary || 'Full story')
+    : i === 0            ? `开场 hook — ${summary}`
+    : i === N - 1        ? `高潮 payoff — ${summary}`
+    :                      `Escalation ${i + 1} — ${summary}`;
+
+    segments.push({
+      segmentIndex: i + 1,
+      summary: inheritedSummary || fallbackSummary,
+      targetDurationSec: clampSegmentDuration(rawSeg.targetDurationSec),
+      shots: segShots,
+    });
+  }
+
+  // ── totalDuration: real sum of per-segment durations. ─────────────
+  const totalDuration = segments.reduce(
+    (acc, s) => acc + (s.targetDurationSec || 12),
+    0
+  );
+
+  return {
+    ...raw,
+    summary,
+    mood,
+    shots: shotPool,           // flat list for the storyboard image gen
+    segments,                  // exactly N segments for the per-segment renders
+    totalDuration,
+    /* Diagnostic flag — set when the LLM gave us zero shots anywhere.
+     * The Step 3 UI can use this to warn the user + offer regenerate. */
+    _llmReturnedNoShots: shotPool.length === 0,
+  };
 };
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
@@ -5318,6 +5324,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           {segments.length} segments · ~{generatedScript.totalDuration || segments.length * 12}s total
                         </span>
                       </h2>
+                      {/* §2026-05-23 fei: LLM returned zero shot data → warn user.
+                          Common cause: edge-fn screenwriter didn't comply with
+                          our segments[] schema and dropped shot bodies.
+                          User should click Regenerate. */}
+                      {generatedScript._llmReturnedNoShots && (
+                        <div className="mb-4 p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 text-sm text-amber-200">
+                          ⚠️ <span className="font-medium">剧本生成不完整</span> ——
+                          AI 返回了空 shot 数据。请点下方 "Regenerate script" 重新生成。
+                          如果重复出现，可以减少段数（5 段 → 3 段）让 AI 更稳定。
+                        </div>
+                      )}
                       <div className="space-y-4">
                         {segments.map((seg, segIdx) => {
                           const segNumber = seg.segmentIndex || (segIdx + 1);

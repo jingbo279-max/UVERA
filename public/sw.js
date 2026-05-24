@@ -166,6 +166,19 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v46 (2026-05-23): multi-segment normalizer fix — empty-shots bug.
+//       User report: picked story length, screenwriter LLM returned
+//       `{ segments: [{}, {}, {}, {}, {}, {}] }` — 6 empty segment
+//       envelopes with no shot bodies. v45 normalizer faithfully echoed
+//       this back, producing 6 cards each showing "0 shots ~12s".
+//       Fix:
+//         · Always honor user's segmentCount (not the LLM's count).
+//         · Build a shotPool from BOTH raw.shots AND
+//           raw.segments[].shots.flat() — whichever has data wins.
+//         · Split shotPool evenly across exactly N segments.
+//         · New _llmReturnedNoShots diagnostic flag → Step 3 shows a
+//           clear warning banner asking user to Regenerate or reduce
+//           the segment count.
 //   v45 (2026-05-23): multi-segment story rendering.
 //       User can now pick 1-5 segments at Step 1 ("Story length" selector).
 //       Each segment = 10-15s of video. ONE big storyboard image gets
@@ -393,7 +406,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v45';
+const CACHE_NAME = 'uvera-v46';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
