@@ -8,6 +8,7 @@ import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseClient';
 import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
+import { listDrafts, deleteDraft as deleteServerDraft } from '../api/draftService';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import { downloadVideo } from '../utils/downloadVideo';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
@@ -388,19 +389,59 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [drafts, setDrafts] = useState([]);
 
   useEffect(() => {
-    if (tab === 'drafts') {
+    /* §2026-05-25 fei: drafts now persisted server-side (story_drafts).
+     *   Load order:
+     *     1. Server (one row per generation_mode, RLS-scoped to user)
+     *     2. localStorage fallback if server returned empty
+     *        (covers anonymous users + offline + brand-new accounts
+     *         that hadn't synced yet)
+     *
+     *   Server drafts include `updated_at` from Postgres, which we use
+     *   for the "Last edited" line + sort order. Local fallback only has
+     *   the older `draft.timestamp` field. */
+    if (tab !== 'drafts') return;
+    let cancelled = false;
+    (async () => {
+      const hasMeaningfulContent = (d) => {
+        if (!d || typeof d !== 'object') return false;
+        const quick = !!(d.transcript || d.generatedScript);
+        const free  = !!(d.freePrompt
+                         || (Array.isArray(d.freeAssets)   && d.freeAssets.length > 0)
+                         || (Array.isArray(d.freeSegments) && d.freeSegments.length > 0));
+        return quick || free;
+      };
+
+      try {
+        const rows = await listDrafts();
+        if (cancelled) return;
+        if (rows && rows.length > 0) {
+          // Hydrate each server row into the shape the renderer expects.
+          //   We carry through id + generation_mode + updated_at so the
+          //   card can show "edited 2 hours ago" + we can delete one row
+          //   without affecting siblings.
+          const hydrated = rows
+            .filter(r => hasMeaningfulContent(r.data))
+            .map(r => ({
+              ...r.data,
+              _serverId: r.id,
+              _serverMode: r.generation_mode,
+              _updatedAt: r.updated_at,
+              // ensure generationMode is set for routing even on legacy rows
+              generationMode: r.data?.generationMode || r.generation_mode,
+            }));
+          setDrafts(hydrated);
+          return;
+        }
+      } catch (err) {
+        console.warn('[LibraryPage] server drafts fetch failed:', err);
+      }
+
+      // Fallback: localStorage
       try {
         const localDraft = localStorage.getItem('uvera_story_draft');
         if (localDraft) {
           const parsed = JSON.parse(localDraft);
-          // §2026-05-24 fei: recognize BOTH Quick Mode (transcript/script)
-          //   AND Free Mode (freePrompt / freeAssets / freeSegments) drafts.
-          //   Before, Free Mode drafts existed but were never shown here.
-          const hasQuickContent = !!(parsed.transcript || parsed.generatedScript);
-          const hasFreeContent  = !!(parsed.freePrompt
-                                     || (Array.isArray(parsed.freeAssets) && parsed.freeAssets.length > 0)
-                                     || (Array.isArray(parsed.freeSegments) && parsed.freeSegments.length > 0));
-          if (hasQuickContent || hasFreeContent) {
+          if (hasMeaningfulContent(parsed)) {
             setDrafts([parsed]);
           } else {
             setDrafts([]);
@@ -411,7 +452,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       } catch (err) {
         setDrafts([]);
       }
-    }
+    })();
+    return () => { cancelled = true; };
   }, [tab]);
 
   // Series State — pulls user's drafts + published + archived from public.series.
@@ -1330,11 +1372,36 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       </div>
                       <div className="flex justify-between items-end mt-4">
                         <p className="text-xs text-label-tertiary">
-                          Last edited: {draft.timestamp ? new Date(draft.timestamp).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {/* §2026-05-25 fei: prefer server _updatedAt over the
+                              legacy draft.timestamp — server is authoritative
+                              now. localStorage-only fallback still works. */}
+                          Last edited: {(draft._updatedAt || draft.timestamp)
+                            ? new Date(draft._updatedAt || draft.timestamp).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                            : '—'}
                         </p>
-                        <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
-                          Continue
-                        </button>
+                        <div className="flex gap-2">
+                          {/* Per-mode delete — only shown when this is a
+                              server row (we can't safely delete a server row
+                              that doesn't exist; local fallback still uses the
+                              clear-button on /create) */}
+                          {draft._serverId && (
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (!window.confirm(`Delete this ${draft._serverMode} draft? This cannot be undone.`)) return;
+                                await deleteServerDraft(draft._serverMode);
+                                setDrafts(prev => prev.filter(d => d._serverId !== draft._serverId));
+                              }}
+                              className="px-3 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium text-label-secondary hover:text-red-500 hover:border-red-500 transition-colors"
+                              title="Delete draft"
+                            >
+                              <Trash size={14} />
+                            </button>
+                          )}
+                          <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
+                            Continue
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

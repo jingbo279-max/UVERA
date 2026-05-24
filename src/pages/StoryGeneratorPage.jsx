@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
+import { listDrafts, upsertDraft, deleteDraft } from '../api/draftService';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
 //   only SELECTS existing Avatars — if user has none, button redirects to
 //   /library. InlineCharacterCreator no longer rendered here.
@@ -443,6 +444,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [generatedScript, setGeneratedScript] = useState(null);
   const scriptGenAttemptedRef = useRef(false);
+  // §2026-05-25 fei: debounced server-side draft save timer.
+  //   localStorage write happens immediately on every state change; server
+  //   write is debounced 3s via this timeout so we don't spam Supabase with
+  //   one upsert per keystroke. The timer is cleared + re-armed on each
+  //   change so only the LAST snapshot per quiet period gets uploaded.
+  const draftSaveTimerRef = useRef(null);
+  useEffect(() => {
+    // Flush + cleanup on unmount: clear the pending timer so an unmounted
+    //   component doesn't try to schedule more upserts. Don't await — we
+    //   accept losing the last 0-3s of changes (localStorage still has it).
+    return () => {
+      if (draftSaveTimerRef.current) {
+        clearTimeout(draftSaveTimerRef.current);
+        draftSaveTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Render station state
   const [renderProgress, setRenderProgress] = useState(0); // 0 = idle, 1 = character, 1.5 = concept preview, 2 = review, 3 = video, 4 = done
@@ -865,10 +883,64 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   
   // Auto-restore Draft on Mount
   useEffect(() => {
-    try {
-      const draftStr = localStorage.getItem('uvera_story_draft');
-      if (draftStr) {
-        const draft = JSON.parse(draftStr);
+    /* §2026-05-25 fei: hybrid restore — server FIRST, localStorage fallback.
+     *
+     *   Why this order:
+     *     · Server source of truth means a draft saved on iPhone shows up
+     *       on Mac. localStorage only ever saw one device.
+     *     · If user is anonymous OR offline OR server returns empty, we
+     *       still have the local copy — no regression from the old behavior.
+     *     · We pick the most-recently-updated server row across all modes
+     *       (matches old "single most recent draft" semantics; multi-mode
+     *       Library card now exposes the others explicitly).
+     *
+     *   Conflict policy: server wins when both exist. The user's last
+     *   action on ANY device is what we believe. localStorage gets a
+     *   re-write from the auto-save effect once state loads, so the two
+     *   sides re-converge naturally. */
+    let cancelled = false;
+    (async () => {
+      let draft = null;
+      try {
+        const serverDrafts = await listDrafts();
+        if (cancelled) return;
+        if (serverDrafts && serverDrafts.length > 0) {
+          /* §2026-05-25 fei: prefer the row matching the URL-derived
+           *   generationMode (e.g. /create/short/free → 'free'). This
+           *   matters when the user has multiple drafts on the server —
+           *   landing on /create/short/free should restore the FREE
+           *   draft, not just "most recent across all modes". The initial
+           *   value of generationMode comes from useState's URL parser
+           *   (line ~561) so by the time this async runs after first
+           *   render, it's already correct.
+           *   Falls back to the most-recently-updated row if no match. */
+          const preferredMode = generationMode || 'quick';
+          const matchingRow = serverDrafts.find(r => r.generation_mode === preferredMode);
+          const top = matchingRow || serverDrafts[0];
+          if (top?.data && typeof top.data === 'object') {
+            draft = top.data;
+            // Ensure generationMode survives even if the JSONB blob predates
+            //   our schema (older Quick Mode rows didn't store it).
+            if (!draft.generationMode && top.generation_mode) {
+              draft.generationMode = top.generation_mode;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('[draft] server fetch failed, falling back to local:', e);
+      }
+      if (cancelled) return;
+      if (!draft) {
+        try {
+          const draftStr = localStorage.getItem('uvera_story_draft');
+          if (draftStr) draft = JSON.parse(draftStr);
+        } catch (e) {
+          console.warn('[draft] local parse failed:', e);
+        }
+      }
+      if (cancelled || !draft) return;
+
+      try {
         // Only restore if the draft isn't fully completed
         if (draft.renderProgress !== 4) {
           /* §2026-05-25 fei: infer the highest meaningful step from
@@ -938,10 +1010,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             if (typeof draft.videoModel === 'string') setVideoModel(draft.videoModel);
           }
         }
+      } catch(e) {
+        console.warn("Failed to restore draft:", e);
       }
-    } catch(e) {
-      console.warn("Failed to restore draft:", e);
-    }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   // Auto-run script generation for Continuation / Recast flows.
@@ -1099,6 +1172,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       videoModel,
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
+
+    /* §2026-05-25 fei: also persist to Supabase, debounced 3s.
+     *   localStorage write is immediate (offline-resilient, no network).
+     *   Server write is debounced so we don't hammer the DB on every
+     *   keystroke. The debounce timer is re-armed on each state change;
+     *   when state settles for 3s, the final draft hits server.
+     *   draftSaveTimerRef tracks the in-flight timeout so subsequent
+     *   changes can cancel + re-arm cleanly.
+     *   Anonymous users (no session) silently skip — server has nothing
+     *   to associate the draft with. localStorage still works for them. */
+    if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    draftSaveTimerRef.current = setTimeout(() => {
+      upsertDraft(generationMode || 'quick', draft).then(ok => {
+        if (ok) {
+          // Light log so devs can see syncing is happening; no UI surface
+          //   (the toast / status indicator would be too noisy on every
+          //   keystroke pause). LibraryPage's Drafts tab is where users
+          //   see persistence happened.
+          console.debug('[draft] synced to server', generationMode || 'quick');
+        }
+      });
+    }, 3000);
   }, [
     step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript,
     renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle,
@@ -1113,6 +1208,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // since the work has already been published).
   const resetWorkflowState = () => {
     localStorage.removeItem('uvera_story_draft');
+    /* §2026-05-25 fei: also delete the server-side row for THIS mode.
+     *   resetWorkflowState is called by:
+     *     · the cancel ✕ button (user said "discard this work")
+     *     · post-publish "Continue creating" CTA (work already shipped)
+     *   In both cases, the user is done with the draft. Leaving it on
+     *   the server would re-appear next time they open the app on
+     *   another device — confusing. Fire-and-forget; failure is fine
+     *   since the row would just get UPSERTed away on next save anyway. */
+    if (draftSaveTimerRef.current) {
+      clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+    deleteDraft(generationMode || 'quick').catch(() => { /* logged inside */ });
     setStep(0);
     setSelectedCharacterId('');
     setTranscript('');
@@ -3095,6 +3203,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // published, there's nothing to resume.
       localStorage.removeItem('uvera_story_draft');
       localStorage.removeItem('uvera_pending_video_task');
+      // §2026-05-25 fei: also clear the server row for this mode so the
+      //   published draft doesn't reappear on another device. Fire-and-forget.
+      deleteDraft(generationMode || 'quick').catch(() => {});
       // Show in-app success card — replaces the old blocking alert().
       setPublishComplete(true);
       setInsertedWorkId(null); // Prevent re-publishing
@@ -6333,7 +6444,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        above already provides Go home / Continue creating CTAs. */}
                    {!publishComplete && (
                      <div className="flex flex-wrap justify-center gap-4">
-                       <button onClick={() => { localStorage.removeItem('uvera_story_draft'); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
+                       <button onClick={() => { localStorage.removeItem('uvera_story_draft'); deleteDraft(generationMode || 'quick').catch(() => {}); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
                          Start a new creation
                        </button>
                        {insertedWorkId && (
