@@ -166,6 +166,25 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v50 (2026-05-24): Free Mode — asset certification UI + Invalid-video_url
+//       error UX.
+//       (1) New endpoint POST /api/byteplus/certify-asset wraps
+//           uploadRealPersonAssetToBytePlus so users can manually certify
+//           reference assets (uploads to BytePlus Private Asset Library,
+//           returns asset://<id> URI that bypasses the safety filter).
+//       (2) Free Mode UI: each asset card now has a Shield icon button
+//           bottom-left. States: ShieldWarning (uncertified) → spinner
+//           (certifying) → ShieldCheck green (certified) → red on failure
+//           (click to retry). Hover-visible by default; certified state
+//           always visible.
+//       (3) Banner above asset list when any asset is uncertified:
+//           "真人参考？先认证素材" with explanation + how-to.
+//       (4) Generation: imageUrls / videoUrls use asset.certifiedUri when
+//           present, fallback to asset.url. So certified assets ride
+//           through as asset://xxx URIs that BytePlus accepts.
+//       (5) Error handler: when Seedance returns "Invalid video_url" /
+//           "Invalid image_url", translate to actionable message —
+//           "需要参考素材" (no assets) or "尝试认证素材" (has assets).
 //   v49 (2026-05-23): Free Mode — +4 aspect ratios + @-picker stability.
 //       (1) Ratio selector extended from 3 to 7 options. Added 21:9, 9:21,
 //           4:3, 3:4. Seedance supports arbitrary ratios via the ratio
@@ -443,7 +462,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v49';
+const CACHE_NAME = 'uvera-v50';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

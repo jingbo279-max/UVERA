@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
 //   only SELECTS existing Avatars — if user has none, button redirects to
 //   /library. InlineCharacterCreator no longer rendered here.
@@ -23,7 +23,7 @@ import {
 } from '../data/plans';
 import { RECAST_ENABLED } from '../data/features';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -2117,6 +2117,37 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  /* §2026-05-24 fei: certify a Free Mode asset to BytePlus's Private
+   *   Asset Library so Seedance accepts it as reference even if it
+   *   contains real-person content. After certification we store
+   *   `certifiedUri` on the asset object — generation uses that URI
+   *   (asset://xxx) instead of the public URL.
+   *
+   *   In-flight tracking via the asset's own `certifying` flag (per-asset
+   *   spinner without needing extra state). */
+  const handleCertifyAsset = async (assetId) => {
+    const target = freeAssets.find(a => a.id === assetId);
+    if (!target) return;
+    if (target.certifiedUri) return;  // already certified — idempotent
+    if (target.certifying) return;    // double-click guard
+
+    // Mark as certifying
+    setFreeAssets(prev => prev.map(a =>
+      a.id === assetId ? { ...a, certifying: true, certifyError: null } : a
+    ));
+    try {
+      const assetUri = await certifyAsset(target.url, target.isVideo ? 'Video' : 'Image');
+      setFreeAssets(prev => prev.map(a =>
+        a.id === assetId ? { ...a, certifying: false, certifiedUri: assetUri, certifyError: null } : a
+      ));
+    } catch (err) {
+      console.error('[handleCertifyAsset] failed:', err);
+      setFreeAssets(prev => prev.map(a =>
+        a.id === assetId ? { ...a, certifying: false, certifyError: err.message || 'Certification failed' } : a
+      ));
+    }
+  };
+
   // Generate a single segment in free mode (segment-aware)
   const handleFreeSegmentGenerate = async (referenceVideoUrl = null) => {
     if (freeSegmentGenerating) return; // guard against double-click
@@ -2146,18 +2177,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setFreeSegments(prev => [...prev, newSeg]);
     
     try {
-      const imageUrls = freeAssets.filter(a => !a.isVideo).map(a => a.url);
-      const videoUrls = freeAssets.filter(a => a.isVideo).map(a => a.url);
-      
+      // §2026-05-24 fei: prefer certifiedUri over raw URL when present.
+      //   certifiedUri is BytePlus's `asset://xxx` form for assets uploaded
+      //   to the Private Asset Library — bypasses the safety filter for
+      //   real-person reference photos. Falls back to the public URL when
+      //   the asset isn't certified.
+      const imageUrls = freeAssets.filter(a => !a.isVideo).map(a => a.certifiedUri || a.url);
+      const videoUrls = freeAssets.filter(a => a.isVideo).map(a => a.certifiedUri || a.url);
+
       // If continuing from a previous segment, use it as the video reference
       const refVideo = referenceVideoUrl || (videoUrls.length > 0 ? videoUrls[0] : null);
-      
+
       // Build prompt: if continuing, prepend continuation hint
       let finalPrompt = freePrompt || 'Video generation';
       if (referenceVideoUrl && freeSegments.length > 0) {
         finalPrompt = `[Continuing from previous segment] ${finalPrompt}`;
       }
-      
+
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
         imageUrl: (!refVideo && imageUrls.length > 0) ? imageUrls[0] : null,
@@ -2226,8 +2262,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setFreeAssets([]);
     } catch (err) {
       console.error('Segment generation error:', err);
-      if (err.message?.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
-        alert('Generation blocked: your reference contains real-person likenesses that trigger our safety filter.');
+      const msg = err.message || '';
+      const hasAnyAssets = freeAssets.length > 0;
+      if (msg.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
+        alert('Generation blocked: your reference contains real-person likenesses that trigger our safety filter.\n\n👉 试一下：点击素材卡上的「认证」按钮，将素材上传到 BytePlus 私有素材库，绕过安全过滤器。');
+      } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && !hasAnyAssets) {
+        // §2026-05-24 fei: the active Seedance endpoint likely requires
+        //   a reference image (i2v) and the user submitted text-only.
+        //   BytePlus surfaces this as "Invalid video_url" which is
+        //   confusing — translate to actionable instruction.
+        alert('当前视频模型需要参考素材才能生成。\n\n请在 Free Mode 上传至少一张图片或一段视频（点击 [+ Upload] 按钮），然后再点 Generate。\n\n如果上传的是真人照片，建议先点素材上的「认证」按钮做安全过滤旁路。');
+      } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && hasAnyAssets) {
+        alert('参考素材被 BytePlus 安全过滤器拒绝。\n\n👉 试一下：点击每个素材卡上的「认证」按钮，将素材上传到 BytePlus 私有素材库后再 Generate。这能让真人照片或敏感内容通过审核。');
       } else {
         alert(formatError(err, 'Generation failed.'));
       }
@@ -3745,7 +3791,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
             <p className="text-sm text-label-secondary mb-6">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
             
-            <div className="flex flex-col gap-4 items-start">
+            <div className="flex flex-col gap-4 items-start w-full">
+              {/* §2026-05-24 fei: safety-filter notice. Visible above asset
+                  list so users know to certify real-person photos first
+                  before they hit generation and get rejected. */}
+              {freeAssets.length > 0 && freeAssets.some(a => !a.certifiedUri) && (
+                <div className="w-full p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-2.5 text-xs text-amber-200 leading-relaxed">
+                  <ShieldWarning size={18} weight="fill" className="text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium mb-0.5">真人参考？先认证素材</p>
+                    <p className="text-amber-200/80">
+                      如果素材包含真人面孔，BytePlus 安全过滤器可能直接拒绝生成。
+                      点击素材右上角的 <ShieldCheck size={11} weight="fill" className="inline align-text-bottom mx-0.5" /> 图标，
+                      将其上传到私有素材库（仅你账号可见，绕过过滤器）。
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Asset List */}
               <div className="flex flex-wrap gap-4 w-full">
                 {freeAssets.map(asset => (
@@ -3758,6 +3821,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1 py-0.5 truncate text-center">
                       @{asset.name}
                     </div>
+                    {/* §2026-05-24 fei: certification button — bottom-left.
+                        States: not-certified (outline shield), certifying (spinner),
+                        certified (filled green shield). Click certifies via
+                        /api/byteplus/certify-asset → asset gets certifiedUri,
+                        used in subsequent generation calls. */}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleCertifyAsset(asset.id); }}
+                      disabled={!!asset.certifiedUri || !!asset.certifying}
+                      title={
+                        asset.certifiedUri ? '已认证 — 可放心使用真人参考'
+                        : asset.certifying ? '认证中...'
+                        : asset.certifyError ? '认证失败 — 点击重试 (' + asset.certifyError + ')'
+                        : '认证素材（推荐用于真人照片）'
+                      }
+                      className={`absolute bottom-6 left-1 rounded-full p-1 transition-all ${
+                        asset.certifiedUri ? 'bg-emerald-500 text-white' :
+                        asset.certifying ? 'bg-amber-500/80 text-white' :
+                        asset.certifyError ? 'bg-red-500/90 text-white opacity-90 hover:opacity-100' :
+                        'bg-black/60 text-white opacity-0 group-hover:opacity-100 hover:bg-amber-500'
+                      }`}
+                    >
+                      {asset.certifying
+                        ? <CircleNotch size={12} className="animate-spin" />
+                        : asset.certifiedUri
+                          ? <ShieldCheck size={12} weight="fill" />
+                          : <ShieldWarning size={12} weight="bold" />}
+                    </button>
                     <button onClick={(e) => { e.stopPropagation(); setFreeAssets(prev => prev.filter(a => a.id !== asset.id)); }} className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
                       <X size={12} weight="bold" />
                     </button>

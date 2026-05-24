@@ -447,6 +447,31 @@ export const generateMultiSegmentScript = async (payload) => {
 };
 
 /**
+ * §2026-05-24 fei: Certify an uploaded reference asset to BytePlus's
+ *   Private Asset Library. The returned asset:// URI bypasses BytePlus's
+ *   automatic safety filter — required for real-person reference photos
+ *   that would otherwise be rejected as "InputImageSensitiveContentDetected".
+ *
+ *   Frontend stores the returned URI alongside the asset and uses it as
+ *   the imageUrl / videoUrl in subsequent generation calls.
+ *
+ *   Returns: 'asset://<id>' on success, throws on failure (caller shows
+ *   error to user — typically a config issue worth surfacing not silenting).
+ */
+export const certifyAsset = async (assetUrl, assetType = 'Image') => {
+  const res = await fetch('/api/byteplus/certify-asset', {
+    method: 'POST',
+    headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ assetUrl, assetType }),
+  });
+  const data = await res.json();
+  if (!data?.success || !data?.assetUri) {
+    throw new Error(data?.errMessage || 'Asset certification failed');
+  }
+  return data.assetUri;
+};
+
+/**
  * §2026-05-23 fei: Expand a short character hint into the 5-field
  *   CHARACTER SEED structure used by buildStoryboardPrompt.
  *
