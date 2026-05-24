@@ -2461,6 +2461,99 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
+  /* §2026-05-25 fei: persist a Free Mode segment to recommended_content.
+   *
+   *   Extracted from the inline auto-save block in handleFreeSegmentGenerate
+   *   so the per-segment "重试保存" button can call it too. The previous
+   *   inline-only version meant that if the insert failed (RLS denial, network
+   *   blip), the user had no way to retry short of regenerating the whole
+   *   segment from scratch (and burning another N credits). Now: the segment
+   *   carries its DB save state (dbId on success, dbSaveError on failure),
+   *   the timeline card shows it visually, and a single click retries.
+   *
+   *   Args:
+   *     segId          — freeSegment.id to update with results
+   *     permanentUrl   — CF Stream URL of the rendered video
+   *     prompt         — user prompt (used for title); falls back to placeholder
+   *     isAutoSave     — true when called from auto-save (suppresses success log
+   *                      alert; failures STILL alert so user knows to retry).
+   *                      false when called from manual retry button.
+   *
+   *   Returns true on success, false otherwise. Always updates freeSegments
+   *   state with dbId / dbSaveError so the UI reflects current truth. */
+  const saveFreeSegmentToLibrary = async ({ segId, permanentUrl, prompt, isAutoSave }) => {
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session) {
+        const msg = '未登录 — 请先登录再保存。';
+        setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
+        alert('视频已生成，但你未登录所以未保存到 Library。\n\n请先登录，然后在 Segment Timeline 中点击对应片段的「重试保存」按钮。');
+        return false;
+      }
+
+      // Derive cover URL from CF Stream UID (works for any Stream-hosted video)
+      let coverUrl = null;
+      const streamMatch = String(permanentUrl).match(/(?:videodelivery\.net|cloudflarestream\.com)\/([a-f0-9]{32})/i);
+      if (streamMatch) {
+        coverUrl = `https://videodelivery.net/${streamMatch[1]}/thumbnails/thumbnail.jpg`;
+      }
+
+      const insertRow = {
+        artist: authData.session.user.id,
+        title: (prompt || 'Free Mode segment').substring(0, 50),
+        video: permanentUrl,
+        cover: coverUrl,
+        media_kind: 'Video',
+        published: false,
+        tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#FreeSegment'],
+      };
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from('recommended_content')
+        .insert([insertRow])
+        .select();
+
+      if (insertErr) {
+        console.error('[freeSegment] DB insert failed:', insertErr, 'row=', insertRow);
+        const msg = insertErr.message || JSON.stringify(insertErr);
+        setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
+        alert(
+          '保存到 Library 失败：\n\n' + msg +
+          '\n\n视频本身仍可在 Segment Timeline 中播放。点击片段卡上的「重试保存」按钮可以再试一次。'
+        );
+        return false;
+      }
+
+      if (!inserted || inserted.length === 0) {
+        // RLS denial with no error is the typical case here. Supabase
+        //   returns empty rows when the policy blocks the insert silently.
+        console.warn('[freeSegment] insert returned empty rows (no error) — likely RLS denial');
+        const msg = '数据库权限拒绝（RLS 政策阻止了写入，但没有返回错误信息）';
+        setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
+        alert('保存到 Library 没返回任何记录 — 可能是权限问题。\n\n请把这条消息截图发给开发者，并尝试重新登录后再点击片段卡的「重试保存」按钮。');
+        return false;
+      }
+
+      // Success
+      setFreeSegments(prev => prev.map(s => s.id === segId ? {
+        ...s, dbSaveStatus: 'saved', dbId: inserted[0].id, dbSaveError: null,
+      } : s));
+      setSavedSegments(prev => [inserted[0], ...prev]);
+      console.log(`[freeSegment] ✅ ${isAutoSave ? 'auto-saved' : 'manually saved'} segment ${segId} → recommended_content.id=${inserted[0].id}`);
+      if (!isAutoSave) {
+        // Manual retry succeeded — give the user a small confirmation toast
+        try { alert('✅ 已保存到 Library。'); } catch (_) {}
+      }
+      return true;
+    } catch (err) {
+      console.error('[freeSegment] persist exception:', err);
+      const msg = err?.message || String(err);
+      setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
+      alert('保存到 Library 出现网络错误：\n\n' + msg + '\n\n点击片段卡上的「重试保存」按钮可以再试一次。');
+      return false;
+    }
+  };
+
   // Generate a single segment in free mode (segment-aware)
   const handleFreeSegmentGenerate = async (referenceVideoUrl = null) => {
     if (freeSegmentGenerating) return; // guard against double-click
@@ -2558,7 +2651,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // back to generation_logs for cost / quota analytics.
       const permanentUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
 
-      setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, status: 'ready' } : s));
+      setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, status: 'ready', dbSaveStatus: 'pending' } : s));
       // Save current assets to history before clearing
       setHistoryAssets(prev => {
         const existingUrls = new Set(prev.map(a => a.url));
@@ -2566,83 +2659,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         return [...prev, ...newHistory];
       });
 
-      /* §2026-05-25 fei: persist segment to recommended_content so it
-       *   shows up in Library → Works.
-       *
-       *   Previous version had two silent-failure bugs:
-       *     (1) Only destructured `data`, not `error`. Supabase doesn't
-       *         throw on RLS / schema errors — it returns them via the
-       *         `error` field. So the insert could fail (e.g., missing
-       *         CHECK constraint, bad column case, RLS denial) and the
-       *         user would never know.
-       *     (2) The wrapping try/catch only caught network exceptions,
-       *         not Supabase data errors. So even loud failures were
-       *         hidden in the console at the warn level.
-       *
-       *   Plus the row was missing `cover` (Works tab needs it for
-       *   thumbnails; derived fallback exists in v53 but it's nicer to
-       *   set it explicitly). For Stream URLs we derive the canonical
-       *   thumbnail URL: videodelivery.net/<uid>/thumbnails/thumbnail.jpg
-       */
-      try {
-        const { data: authData } = await supabase.auth.getSession();
-        if (!authData?.session) {
-          console.warn('[freeSegment] no session — segment not persisted to DB. Sign in to save.');
-          alert('视频已生成，但你未登录所以未保存到 Library。下次请先登录。');
-        } else {
-          // Derive cover URL from CF Stream UID (if applicable)
-          let coverUrl = null;
-          const streamMatch = String(permanentUrl).match(/(?:videodelivery\.net|cloudflarestream\.com)\/([a-f0-9]{32})/i);
-          if (streamMatch) {
-            coverUrl = `https://videodelivery.net/${streamMatch[1]}/thumbnails/thumbnail.jpg`;
-          }
-
-          /* §2026-05-25 fei (Leon ask): include videoType genre tag so
-           *   Free Mode works show up in Discover's genre filters (#Vlog,
-           *   #MV, #Trailer, etc.) just like Quick Mode works do.
-           *   Previously only '#FreeSegment' was written — that meta tag
-           *   tells Library "this came from Free Mode" but doesn't help
-           *   Discover categorize it. Keep '#FreeSegment' as a 2nd tag so
-           *   the existing Library .contains('tags', ['#FreeSegment'])
-           *   filter at line ~2247 still works. */
-          const insertRow = {
-            artist: authData.session.user.id,
-            title: (freePrompt || 'Free Mode segment').substring(0, 50),
-            video: permanentUrl,
-            cover: coverUrl,
-            media_kind: 'Video',
-            published: false,
-            tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#FreeSegment'],
-          };
-
-          const { data: inserted, error: insertErr } = await supabase
-            .from('recommended_content')
-            .insert([insertRow])
-            .select();
-
-          if (insertErr) {
-            // Loud-fail per fei's "no silent swallows" pattern. Tells user
-            // their video DID render but didn't save, and surfaces the
-            // exact Postgres error so we can diagnose (RLS / CHECK / etc.).
-            console.error('[freeSegment] DB insert failed:', insertErr, 'attempted row:', insertRow);
-            alert(
-              '视频已生成成功，但保存到 Library 失败：\n\n' +
-              (insertErr.message || JSON.stringify(insertErr)) +
-              '\n\n视频本身可以在右边「Segment timeline」中播放，但刷新后会丢失。' +
-              '\n\n（请把上面的错误截图发给开发者）'
-            );
-          } else if (inserted?.length > 0) {
-            setSavedSegments(prev => [inserted[0], ...prev]);
-            console.log('[freeSegment] ✅ persisted to recommended_content', inserted[0].id);
-          } else {
-            console.warn('[freeSegment] insert returned empty rows (no error). Insert may have been blocked by RLS without raising.');
-            alert('视频已生成，但保存到 Library 没返回任何记录。可能是权限问题。');
-          }
-        }
-      } catch (saveErr) {
-        console.error('[freeSegment] persist exception:', saveErr);
-        alert('视频已生成，但保存到 Library 时出现网络错误：\n\n' + (saveErr.message || saveErr));
-      }
+      // §2026-05-25 fei: actual insert is now in saveFreeSegmentToLibrary
+      //   (defined outside this function for retry-button reuse). Auto-call
+      //   it here on first ready; user can also click the per-segment retry
+      //   button if it fails.
+      await saveFreeSegmentToLibrary({
+        segId,
+        permanentUrl,
+        prompt: freePrompt,
+        isAutoSave: true,
+      });
 
       setFreePrompt('');
       setFreeAssets([]);
@@ -4924,6 +4950,40 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           <span className="text-[9px] text-accent">{seg.assets.length} ref{seg.assets.length === 1 ? '' : 's'}</span>
                         )}
                       </div>
+                      {/* §2026-05-25 fei: per-segment DB save state.
+                          User can see at a glance whether the segment landed
+                          in Library and click "重试" if not. The auto-save runs
+                          on first ready; this is the recovery path. */}
+                      {seg.status === 'ready' && (
+                        <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
+                          {seg.dbSaveStatus === 'saved' ? (
+                            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400" title="已保存到 Library">
+                              <CheckCircle size={11} weight="fill" /> 已入库
+                            </span>
+                          ) : seg.dbSaveStatus === 'pending' || (!seg.dbSaveStatus && !seg.dbSaveError) ? (
+                            <span className="flex items-center gap-1 text-label-tertiary" title="正在保存到 Library">
+                              <CircleNotch size={11} className="animate-spin" /> 保存中
+                            </span>
+                          ) : (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setFreeSegments(prev => prev.map(s => s.id === seg.id ? { ...s, dbSaveStatus: 'pending', dbSaveError: null } : s));
+                                saveFreeSegmentToLibrary({
+                                  segId: seg.id,
+                                  permanentUrl: seg.url,
+                                  prompt: seg.prompt,
+                                  isAutoSave: false,
+                                });
+                              }}
+                              title={seg.dbSaveError || '点击重试保存到 Library'}
+                              className="flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 transition-colors"
+                            >
+                              <ArrowsClockwise size={11} weight="bold" /> 重试保存
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); handleRemoveSegment(seg.id); }} className="absolute top-1 right-1 bg-black/50 p-1 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={12} /></button>
                     {idx < freeSegments.length - 1 && <div className="absolute top-1/2 -right-3 transform -translate-y-1/2 text-label-quaternary z-10"><ArrowRight size={14} /></div>}
