@@ -166,6 +166,32 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v44 (2026-05-23): Style library full rewrite — 21 GPT-image-2-optimized
+//       styles in 5 new categories.
+//       User feedback: the old 11-style + previously-proposed 114-style sets
+//       both underperformed because their prompts were tuned for older
+//       diffusion models (buzzword-heavy: 8K / masterpiece / intricate /
+//       ultra-detailed) — GPT-image-2 doesn't reward that vocabulary and
+//       actually dilutes the chosen style.
+//       New design:
+//         · 5 categories: 写实电影 / 动画 / 插画 / 概念艺术 / 商业
+//         · 21 curated styles total
+//         · Prompts rewritten for GPT-image-2:
+//             ✓ Specific lighting (Rembrandt, chiaroscuro, volumetric,
+//               golden-hour, wet-on-wet)
+//             ✓ Specific composition (anamorphic 2.39:1, negative space,
+//               handheld, near-lens passes)
+//             ✓ Specific rendering medium (cel-shaded, oil impasto,
+//               halftone, painterly oil-stroke on 3D)
+//             ✓ Cultural references (Demon Slayer, Spider-Verse, Rembrandt,
+//               Vogue, Miyazaki-FromSoftware)
+//             ✗ No 8K / masterpiece / intricate / ultra-detailed
+//         · VIDEO_TYPE_STYLES re-curated: 6 styles per videoType (was 3).
+//       UI: image=null for all — placeholder is gradient + style.icon emoji
+//       at large size. Real GPT-image-2 sample renders to replace later.
+//       Backwards compat: old style IDs (cinematic-photorealistic, ghibli,
+//       wes-anderson, etc.) fall through to defaults in buildStoryboardPrompt
+//       — drafts referencing them get reset on videoType change as before.
 //   v43 (2026-05-23): Character seed UI + AI expand endpoint.
 //       Added a collapsible "Character role" editor on StoryGeneratorPage
 //       step 0 (shown after actor is selected). Has:
@@ -349,7 +375,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v43';
+const CACHE_NAME = 'uvera-v44';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

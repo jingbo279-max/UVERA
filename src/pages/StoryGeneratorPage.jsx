@@ -4748,7 +4748,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         onClick={() => { setSelectedStyle(style.id); setSelectedStyleName(style.name); }}
                         className={`group relative aspect-[4/3] rounded-2xl overflow-hidden border-2 transition-all cursor-pointer ${selectedStyle === style.id ? 'border-accent shadow-md shadow-accent/20 scale-[1.02]' : `${style.border} hover:border-label-tertiary opacity-90 hover:opacity-100`}`}
                       >
-                        {/* Style preview image */}
+                        {/* Style preview image — §2026-05-23 fei: with the
+                            new 21-style set we don't have generated previews
+                            yet. Fall back to a gradient + large style.icon
+                            emoji so the cards still feel distinct. Will be
+                            replaced with real GPT-image-2 sample renders
+                            later. */}
                         {style.image ? (
                           <img
                             src={style.image}
@@ -4758,7 +4763,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           />
                         ) : (
                           <div className={`absolute inset-0 bg-gradient-to-br ${style.color} flex items-center justify-center`}>
-                            <ImageIcon size={32} weight="light" className="text-label-tertiary" />
+                            <span className="text-5xl md:text-6xl drop-shadow-lg select-none" role="img" aria-label={style.name}>
+                              {style.icon || '🎨'}
+                            </span>
                           </div>
                         )}
                         {/* Gradient overlay for text legibility */}
