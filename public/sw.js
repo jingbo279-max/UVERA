@@ -166,6 +166,18 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v55 (2026-05-25): cleaner user-facing error for OpenAI geo-block.
+//       After v54's auto-retry exhausts (all 3 attempts hit geo-block),
+//       worker now throws a clean Chinese message instead of raw OpenAI
+//       JSON:
+//         "OpenAI 在当前地区不可用：本次请求被路由到了 OpenAI 不支持的
+//          出口节点（CF Workers 跨地区调度有时会命中黑名单）。已自动
+//          重试 3 次仍失败。请等 1-2 分钟后重试 —— Cloudflare 会换出口
+//          路由，通常下一次就能成功。"
+//       Frontend formatError() recognizes the marker tag and shows the
+//       worker's Chinese message verbatim (no 'Failed: (...)' prefix
+//       wrapping). Backward-compat fallback handles older worker
+//       responses that still leak raw OpenAI JSON.
 //   v54 (2026-05-25): OpenAI 403 geo-block retry-wrapper.
 //       User report: intermittent "OpenAI image API 403: unsupported_
 //       country_region_territory" 500s on /api/generate-storyboard.
@@ -543,7 +555,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v54';
+const CACHE_NAME = 'uvera-v55';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

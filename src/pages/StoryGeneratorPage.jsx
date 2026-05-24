@@ -259,6 +259,18 @@ const formatError = (err, fallback = 'Something went wrong') => {
   if (msg.toLowerCase().includes('network') || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
     return 'Network error. Check your connection and try again.';
   }
+  // §2026-05-25 fei: OpenAI 地区限制 — worker 已经抛出干净的中文消息
+  //   并加了 [unsupported_country_region_territory] 末尾 marker。检测
+  //   到就原样返回（不要再叠 "Failed (...)" 前缀），用户看到清晰提示。
+  if (msg.includes('unsupported_country_region_territory') || msg.includes('Country, region, or territory not supported')) {
+    // worker 抛的中文版本（v54+）含 "OpenAI 在当前地区不可用" 前缀，直接返回
+    if (msg.includes('OpenAI 在当前地区不可用')) {
+      // 剥掉末尾 marker 让用户看到干净文案
+      return msg.replace(/\s*\[unsupported_country_region_territory\]\s*$/, '').trim();
+    }
+    // 兜底：worker 旧版（v53 及之前）会返回原始 OpenAI JSON，包装成中文
+    return 'OpenAI 在当前地区不可用：本次请求被路由到了 OpenAI 不支持的出口节点。请等 1-2 分钟后重试 —— Cloudflare 会换出口路由，下一次通常就能成功。';
+  }
   return `${fallback} (${msg})`;
 };
 
