@@ -261,6 +261,101 @@ const formatError = (err, fallback = 'Something went wrong') => {
   return `${fallback} (${msg})`;
 };
 
+/* §2026-05-23 fei: normalize the LLM screenwriter output for multi-segment
+ *   rendering. The Edge Function `aiscreenwriter` may or may not honor the
+ *   `segments[]` shape we ask for. This function guarantees the returned
+ *   object always has:
+ *     · summary, mood, shots[]     (kept for backward-compat — downstream
+ *                                   storyboard gen still reads .shots directly)
+ *     · segments[]                 (the per-segment breakdown)
+ *
+ *   Three cases:
+ *     (a) LLM returned `segments` directly → use them, also flatten back to
+ *         shots[] for the storyboard prompt that wants ALL shots
+ *     (b) LLM returned flat shots[] with segmentCount > 1 → auto-split into
+ *         N segments by index (ceil(shots.length / N) per segment)
+ *     (c) segmentCount === 1 → single segment containing all shots
+ */
+const normalizeMultiSegmentScript = (raw, segmentCount) => {
+  if (!raw) return raw;
+  const summary = raw.summary || '';
+  const mood    = raw.mood || '';
+
+  // Case (a): LLM returned segments[]
+  if (Array.isArray(raw.segments) && raw.segments.length > 0) {
+    // Flatten all segments' shots into a single shots[] array for the
+    // storyboard generation (which wants every shot in one big image).
+    const flatShots = raw.segments.flatMap(seg =>
+      Array.isArray(seg.shots) ? seg.shots : []
+    );
+    return {
+      ...raw,
+      summary,
+      mood,
+      shots: flatShots,                             // for storyboard gen
+      segments: raw.segments.map((seg, i) => ({     // for per-segment render
+        segmentIndex: seg.segmentIndex || (i + 1),
+        summary: seg.summary || `Segment ${i + 1}`,
+        targetDurationSec: clampSegmentDuration(seg.targetDurationSec),
+        shots: Array.isArray(seg.shots) ? seg.shots : [],
+      })),
+      totalDuration: raw.totalDuration ||
+        raw.segments.reduce((acc, s) => acc + (clampSegmentDuration(s.targetDurationSec) || 12), 0),
+    };
+  }
+
+  // Case (b) + (c): LLM returned flat shots[]; auto-split into segmentCount pieces
+  const shots = Array.isArray(raw.shots) ? raw.shots : [];
+  if (segmentCount <= 1 || shots.length === 0) {
+    return {
+      ...raw,
+      summary,
+      mood,
+      shots,
+      segments: [{
+        segmentIndex: 1,
+        summary: summary || 'Full story',
+        targetDurationSec: clampSegmentDuration(raw.totalDuration) || 12,
+        shots,
+      }],
+      totalDuration: raw.totalDuration || 12,
+    };
+  }
+  // Multi-segment auto-split
+  const perSegment = Math.ceil(shots.length / segmentCount);
+  const segments = [];
+  for (let i = 0; i < segmentCount; i++) {
+    const start = i * perSegment;
+    const end   = Math.min((i + 1) * perSegment, shots.length);
+    const segShots = shots.slice(start, end);
+    if (segShots.length === 0) continue;
+    segments.push({
+      segmentIndex: i + 1,
+      summary: i === 0
+        ? `Opening — ${summary || ''}`
+        : i === segmentCount - 1
+          ? `Climactic payoff — ${summary || ''}`
+          : `Escalation ${i + 1}`,
+      targetDurationSec: 12,  // default mid of 10-15 range
+      shots: segShots,
+    });
+  }
+  return {
+    ...raw,
+    summary,
+    mood,
+    shots,
+    segments,
+    totalDuration: segments.reduce((acc, s) => acc + (s.targetDurationSec || 12), 0),
+  };
+};
+
+const clampSegmentDuration = (d) => {
+  const n = Number(d);
+  if (!Number.isFinite(n) || n <= 0) return 12;
+  return Math.max(10, Math.min(15, Math.round(n)));
+};
+
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -296,6 +391,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   
   const [transcript, setTranscript] = useState('');
   const [videoType, setVideoType] = useState('trailer');
+
+  // §2026-05-23 fei: multi-segment story support.
+  //   User picks 1-5 segments at Step 1. Each segment is 10-15s of video.
+  //   ONE big storyboard image is generated (showing all shots across all
+  //   segments). For video rendering: same reference image (the storyboard)
+  //   for all segments, different per-segment prompts targeting that
+  //   segment's shot range. Segments rendered one at a time — user confirms
+  //   "continue to next segment" between renders. After all done, optional
+  //   "combine into one mp4" via ffmpeg concat.
+  const MAX_SEGMENTS = 5;
+  const [segmentCount, setSegmentCount] = useState(1);
+  // renderedSegments: [{ idx, videoUrl, taskId, durationSec, status }]
+  //   status: 'pending' (not started) | 'rendering' | 'ready' | 'failed'
+  const [renderedSegments, setRenderedSegments] = useState([]);
+  const [currentSegmentIdx, setCurrentSegmentIdx] = useState(0);
+  const [combinedVideoUrl, setCombinedVideoUrl] = useState(null);
+  const [isCombining, setIsCombining] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState('');
   const [styleName, setSelectedStyleName] = useState('');
   const [stylePage, setStylePage] = useState(0); // legacy — retained in case other refs exist
@@ -748,6 +860,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.sourceWorkId) setSourceWorkId(draft.sourceWorkId);
           if (draft.seriesId) setSeriesId(draft.seriesId);
           if (draft.parentId) setParentId(draft.parentId);
+          // §2026-05-23 fei: multi-segment state restore
+          if (typeof draft.segmentCount === 'number') setSegmentCount(draft.segmentCount);
+          if (Array.isArray(draft.renderedSegments)) setRenderedSegments(draft.renderedSegments);
+          if (typeof draft.currentSegmentIdx === 'number') setCurrentSegmentIdx(draft.currentSegmentIdx);
+          if (draft.combinedVideoUrl) setCombinedVideoUrl(draft.combinedVideoUrl);
         }
       }
     } catch(e) {
@@ -868,10 +985,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       sequelTitle,
       sourceWorkId,
       seriesId,
-      parentId
+      parentId,
+      // §2026-05-23 fei: multi-segment state persistence
+      segmentCount,
+      renderedSegments,
+      currentSegmentIdx,
+      combinedVideoUrl,
     };
     localStorage.setItem('uvera_story_draft', JSON.stringify(draft));
-  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle, sourceWorkId, seriesId, parentId, publishComplete]);
+  }, [step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript, renderProgress, finalConceptUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle, sourceWorkId, seriesId, parentId, publishComplete, segmentCount, renderedSegments, currentSegmentIdx, combinedVideoUrl]);
 
   // Reset all wizard state to step 0. Used by both the cancel button (with
   // confirm prompt) and the post-publish "Continue creating" CTA (no prompt
@@ -891,6 +1013,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setInsertedWorkId(null);
     setIsPublishing(false);
     setPublishComplete(false);
+    // §2026-05-23 fei: multi-segment reset
+    setSegmentCount(1);
+    setRenderedSegments([]);
+    setCurrentSegmentIdx(0);
+    setCombinedVideoUrl(null);
+    setIsCombining(false);
   };
 
   // Global restart (cancel button — guards against accidental data loss)
@@ -1231,6 +1359,44 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       };
       const shotHint = SCRIPT_SHOT_COUNT_HINT[videoType] || SCRIPT_SHOT_COUNT_HINT['trailer'];
 
+      // §2026-05-23 fei: multi-segment structure instruction.
+      //   Only emitted when segmentCount > 1. When = 1 the script LLM
+      //   returns flat shots[] like before — full backwards compatibility.
+      //   When > 1 we ask for nested segments[]. Frontend parser handles
+      //   both shapes (auto-splits flat shots[] across N segments as a
+      //   fallback if the LLM doesn't honor the segments schema).
+      const segmentStructureHint = segmentCount > 1 ? (
+        `\n\n[STORY STRUCTURE — segmentCount: ${segmentCount}]\n` +
+        `Break the story into ${segmentCount} sequential segments. Each segment is 10-15 seconds of video.\n` +
+        `Each segment must be a complete narrative beat with internal beginning / middle / end.\n` +
+        `Decide each segment's exact length within 10-15s based on shot density — heavy-action segments may run longer (closer to 15s), contemplative ones shorter (10s).\n` +
+        `\n` +
+        `Structural arc across all segments:\n` +
+        `  · Segment 1 = opening hook (establish character + world + central question)\n` +
+        `  · Segments 2 through ${segmentCount - 1} = continuous escalation (raise stakes, deepen mystery, build to peak)\n` +
+        `  · Segment ${segmentCount} = climactic payoff (resolve the central question, land the emotional beat)\n` +
+        `\n` +
+        `CRITICAL — rendering pipeline behavior:\n` +
+        `  All ${segmentCount} segments will be rendered FROM THE SAME storyboard image.\n` +
+        `  Each segment's video is generated with the SAME visual reference but a DIFFERENT prompt\n` +
+        `  targeting its shot range (e.g., segment 2 prompt = "render shots N+1 through 2N").\n` +
+        `  So shots in different segments MUST be visually distinct enough to render as separate clips —\n` +
+        `  do not repeat the same composition / camera / character pose across segment boundaries.\n` +
+        `\n` +
+        `Preferred output format (the frontend will auto-split flat shots[] if you can't comply):\n` +
+        `{\n` +
+        `  "summary": "overall story arc, 1-2 sentences",\n` +
+        `  "mood": "...",\n` +
+        `  "totalDuration": <number, total seconds across all segments>,\n` +
+        `  "segments": [\n` +
+        `    { "segmentIndex": 1, "summary": "segment 1 beat", "targetDurationSec": 12, "shots": [...] },\n` +
+        `    { "segmentIndex": 2, "summary": "segment 2 beat", "targetDurationSec": 13, "shots": [...] },\n` +
+        `    ...${segmentCount} total\n` +
+        `  ]\n` +
+        `}\n` +
+        `Distribute the shotHint count above across the ${segmentCount} segments — each segment should get a roughly equal share, adjusted by pacing.`
+      ) : '';
+
       const augmentedTranscript = (
         `${transcript}\n\n` +
         `[OUTPUT LANGUAGE]: ${detectedLanguage}\n` +
@@ -1244,7 +1410,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         `${shotHint}\n` +
         `Do NOT default to a flat 3-shot structure regardless of genre — match the count + pacing to the videoType above. ` +
         `Each shot must have distinct action, distinct visual composition, and (where appropriate) distinct dialogue or narration. ` +
-        `Avoid repeating the same beat across shots.`
+        `Avoid repeating the same beat across shots.` +
+        segmentStructureHint
       );
 
       const result = await generateNeoAIScript({
@@ -1253,10 +1420,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         stylePrompt: STYLES.find(s => s.id === targetStyle)?.prompt, // Target the specific detailed prompt
         transcript: augmentedTranscript,
         videoType: videoType || 'trailer',
+        // §2026-05-23 fei: hint to LLM. Edge fn may or may not consume it;
+        //   the augmentedTranscript above is the actual instruction.
+        segmentCount,
         hasPhoto: true,
         photoData: cleanPhotoUrl,
       });
-      setGeneratedScript(result);
+      // §2026-05-23 fei: normalize LLM output to always have segments[].
+      //   If LLM returned segments[] directly, use it. Otherwise auto-split
+      //   flat shots[] into segmentCount pieces. Always preserve original
+      //   summary / mood / shots fields too (downstream code reads them).
+      const normalized = normalizeMultiSegmentScript(result, segmentCount);
+      setGeneratedScript(normalized);
+      // Reset segment-render state for the new script
+      setRenderedSegments([]);
+      setCurrentSegmentIdx(0);
+      setCombinedVideoUrl(null);
     } catch (err) {
       console.error(err);
       alert(formatError(err, 'Script generation failed.'));
@@ -1524,6 +1703,234 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       alert(formatError(err, 'Video generation failed.'));
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
+    }
+  };
+
+  /* §2026-05-23 fei: per-segment video render for multi-segment stories.
+   *
+   *   How it works:
+   *     · ONE storyboard image (finalConceptUrl) is generated upfront in
+   *       handleNextToRender — it contains ALL shots across all segments
+   *       in a multi-panel grid.
+   *     · Each segment is rendered independently:
+   *         - Same reference image: finalConceptUrl (the big storyboard)
+   *         - Different prompt: targets that segment's shot range
+   *         - Different duration: per-segment targetDurationSec (10-15s)
+   *     · User clicks "Render Segment N" → costs are charged per segment.
+   *     · State tracked in renderedSegments[]; each item:
+   *         { idx, status: 'pending'|'rendering'|'ready'|'failed',
+   *           videoUrl, taskId, durationSec, error }
+   */
+  const SEEDANCE_MOTION_PRESETS_MULTI = {
+    'trailer':     'dramatic build-up motion, subtle push-in, climactic energy rising, cinematic ambient sound',
+    'mv':          'rhythmic dynamic motion, noticeable camera movement (push-in, lateral tracking, or arc), musical beat',
+    'short-drama': 'purposeful narrative motion, slow dolly or pan following the emotional beat, breathing pacing',
+    'vlog':        'handheld natural motion, gentle camera sway, candid subject movement',
+    'art-film':    'meditative slow motion, extremely subtle camera drift, time-stretched contemplative pacing',
+    'product':     'clean commercial motion, smooth orbital or parallax camera, controlled studio movement',
+  };
+
+  const buildSeedancePromptForSegment = (segments, segIdx, vt) => {
+    const totalSegs = segments.length;
+    const seg = segments[segIdx];
+    const motion = SEEDANCE_MOTION_PRESETS_MULTI[vt] || SEEDANCE_MOTION_PRESETS_MULTI['trailer'];
+    if (!seg) return motion;
+    const shots = seg.shots || [];
+    const firstShotNum = shots[0]?.number || (segIdx * Math.max(1, shots.length) + 1);
+    const lastShotNum = shots[shots.length - 1]?.number || (firstShotNum + shots.length - 1);
+
+    const shotLines = shots.map((s, i) => {
+      const n = s.number || (firstShotNum + i);
+      const parts = [];
+      if (s.action) parts.push(s.action);
+      if (s.camera) parts.push(`(${s.camera})`);
+      return `  Panel ${n}: ${parts.join(' ') || '(no detail)'}`;
+    }).join('\n');
+
+    return (
+      `Animate segment ${segIdx + 1} of ${totalSegs} from the attached storyboard sheet (rough hand-drawn multi-panel reference).\n` +
+      `This segment covers panels ${firstShotNum}-${lastShotNum} of the storyboard.\n` +
+      `Scene: ${seg.summary || 'continuation of the story'}.\n` +
+      `Shot-by-shot action:\n${shotLines}\n` +
+      `Motion direction: ${motion}.\n` +
+      `Maintain character identity and visual style consistent with the storyboard reference. ` +
+      `Target duration: ${seg.targetDurationSec || 12} seconds. ` +
+      `${segIdx === 0 ? 'Open with immediate visual hook.' : segIdx === totalSegs - 1 ? 'Land the climactic final image.' : 'Continuous escalation from the previous segment.'}`
+    );
+  };
+
+  // Cost per segment — uses live videoResolution + segment's target duration
+  const costForSegment = (seg) => {
+    return computeFreeModeCredits(seg?.targetDurationSec || 12, videoResolution);
+  };
+
+  const renderSegmentVideo = async (segIdx) => {
+    const segments = generatedScript?.segments || [];
+    const seg = segments[segIdx];
+    if (!seg) {
+      alert(`Segment ${segIdx + 1} not found in script.`);
+      return;
+    }
+    if (!finalConceptUrl) {
+      alert('Storyboard image not ready yet. Please wait for the storyboard to finish generating.');
+      return;
+    }
+
+    // Cost + credits check
+    const cost = costForSegment(seg);
+    if (credits < cost) {
+      setTokenAlert({
+        required: cost,
+        current: credits,
+        context: `Segment ${segIdx + 1} · ${seg.targetDurationSec || 12}s ${videoResolution} video`,
+      });
+      return;
+    }
+
+    // Mark this segment as rendering BEFORE the await so UI reflects the click immediately.
+    setRenderedSegments(prev => {
+      const next = [...prev];
+      next[segIdx] = { idx: segIdx, status: 'rendering', videoUrl: null, taskId: null, durationSec: seg.targetDurationSec || 12 };
+      return next;
+    });
+    setCurrentSegmentIdx(segIdx);
+
+    let charged = false;
+    try {
+      // Deduct credits first
+      const newCredits = await updateCredits(-cost);
+      if (typeof newCredits === 'number') setCredits(newCredits);
+      else setCredits(c => Math.max(0, c - cost));
+      charged = true;
+
+      // Build segment-specific Seedance prompt
+      const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType);
+
+      const taskId = await generateVolcengineVideo({
+        prompt,
+        imageUrl: finalConceptUrl,            // SAME for all segments — the big storyboard
+        videoUrl: null,
+        duration: seg.targetDurationSec || 12,
+        ratio: '16:9',
+        resolution: videoResolution,
+        model: videoModel,
+        generateAudio: true,
+        watermark: tier === 'free',
+      });
+
+      // Record taskId in state for resilience
+      setRenderedSegments(prev => {
+        const next = [...prev];
+        next[segIdx] = { ...(next[segIdx] || {}), taskId, status: 'rendering' };
+        return next;
+      });
+
+      // Poll for completion — simpler than resumeVideoPolling because we
+      // only need the final URL. No background upload here (could be added
+      // later — for now segment videos are TOS URLs valid 24h).
+      const TIMEOUT_MS = 30 * 60 * 1000;
+      const start = Date.now();
+      let videoUrl = null;
+      while (true) {
+        if (Date.now() - start > TIMEOUT_MS) throw new Error('Segment video timed out (over 30 minutes).');
+        await new Promise(r => setTimeout(r, 6000));
+        const status = await pollVolcengineVideoStatus(taskId);
+        if (status.status === 'succeeded') {
+          videoUrl = status.videoUrl;
+          break;
+        }
+        if (['failed', 'cancelled', 'timeout'].includes(status.status)) {
+          throw new Error(`Segment render failed: ${status.status} — ${status.errorMessage || 'unknown'}`);
+        }
+        // queued / running — keep polling
+      }
+
+      setRenderedSegments(prev => {
+        const next = [...prev];
+        next[segIdx] = { ...(next[segIdx] || {}), status: 'ready', videoUrl };
+        return next;
+      });
+
+      // Auto-advance to next pending segment for the UI cursor (user still
+      // has to click to actually render it — no auto-charge).
+      if (segIdx + 1 < segments.length) {
+        setCurrentSegmentIdx(segIdx + 1);
+      }
+    } catch (err) {
+      console.error(`[renderSegment ${segIdx}] failed:`, err);
+      // Refund credits if we charged
+      if (charged) {
+        try {
+          await updateCredits(cost);
+          setCredits(c => c + cost);
+        } catch (refundErr) {
+          console.error(`[renderSegment ${segIdx}] refund failed (contact support):`, refundErr);
+        }
+      }
+      setRenderedSegments(prev => {
+        const next = [...prev];
+        next[segIdx] = { ...(next[segIdx] || {}), status: 'failed', error: err.message };
+        return next;
+      });
+      alert(formatError(err, `Segment ${segIdx + 1} render failed.`));
+    }
+  };
+
+  /* §2026-05-23 fei: combine all rendered segments into one mp4 using ffmpeg.wasm.
+   *   Reuses the existing loadFFmpeg + uploadToSecureOSS infrastructure
+   *   already in use by the free-mode multi-segment merger (handleMergeSegments).
+   *   On success: sets previewVideoUrl + finalVideoUrl + advances renderProgress
+   *   so the rest of the publish flow takes over.
+   */
+  const handleCombineSegments = async () => {
+    const segments = generatedScript?.segments || [];
+    const ready = segments
+      .map((_, i) => renderedSegments[i])
+      .filter(r => r && r.status === 'ready' && r.videoUrl);
+
+    if (ready.length < 2) {
+      alert('需要至少 2 段已渲染的视频才能合并。');
+      return;
+    }
+    setIsCombining(true);
+    try {
+      const ffmpeg = await loadFFmpeg();
+      const inputFiles = [];
+      for (let i = 0; i < ready.length; i++) {
+        const fileName = `seg_${i}.mp4`;
+        // Use /api/proxy-asset for CORS — Seedance TOS URLs aren't CORS-friendly
+        const proxyUrl = `/api/proxy-asset?url=${encodeURIComponent(ready[i].videoUrl)}`;
+        const data = await fetchFile(proxyUrl);
+        await ffmpeg.writeFile(fileName, data);
+        inputFiles.push(fileName);
+      }
+      const concatList = inputFiles.map(f => `file '${f}'`).join('\n');
+      await ffmpeg.writeFile('concat.txt', concatList);
+      // -c copy: stream copy, no re-encode → fast (typically <5s for 5×15s clips)
+      // -movflags +faststart: moov atom at the start for streaming
+      await ffmpeg.exec(['-f', 'concat', '-safe', '0', '-i', 'concat.txt',
+                         '-c', 'copy', '-movflags', '+faststart', 'output.mp4']);
+      const outputData = await ffmpeg.readFile('output.mp4');
+      const blob = new Blob([outputData.buffer], { type: 'video/mp4' });
+      const file = new File([blob], `combined_${Date.now()}.mp4`, { type: 'video/mp4' });
+
+      // Upload to R2 / CDN via existing helper. Returns the permanent URL.
+      const combinedUrl = await uploadToSecureOSS(file);
+
+      setCombinedVideoUrl(combinedUrl);
+      setPreviewVideoUrl(combinedUrl);
+      setFinalVideoUrl(combinedUrl);
+      setRenderProgress(4);  // unblock the publish flow
+
+      // Cleanup ffmpeg FS so subsequent merges have clean state
+      for (const f of inputFiles) { try { await ffmpeg.deleteFile(f); } catch {} }
+      try { await ffmpeg.deleteFile('concat.txt'); } catch {}
+      try { await ffmpeg.deleteFile('output.mp4'); } catch {}
+    } catch (err) {
+      console.error('[handleCombineSegments] failed:', err);
+      alert(formatError(err, '合并视频失败。'));
+    } finally {
+      setIsCombining(false);
     }
   };
 
@@ -4691,6 +5098,44 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   ))}
                 </div>
               </div>
+
+              {/* §2026-05-23 fei: Story length picker — multi-segment story.
+                  Each segment is one 10-15s rendered video clip. The user
+                  pays per segment as they render (controlled by Step 4 flow),
+                  so picking 5 here doesn't lock them into rendering all 5. */}
+              <div>
+                <label className="block text-sm font-medium text-label mb-2">
+                  Story length
+                  <span className="ml-2 text-xs font-normal text-label-tertiary">
+                    Each segment = 10-15s · render one at a time
+                  </span>
+                </label>
+                <div className="grid grid-cols-5 gap-2">
+                  {[1, 2, 3, 4, 5].map(n => {
+                    const estMinSec = n * 10;
+                    const estMaxSec = n * 15;
+                    return (
+                      <button
+                        key={n}
+                        onClick={() => setSegmentCount(n)}
+                        className={`p-3 rounded-xl border text-center transition-all ${segmentCount === n ? 'bg-accent/5 text-accent border-accent/50 ring-1 ring-accent/20' : 'bg-background border-background-tertiary text-label-secondary hover:border-accent/30 hover:bg-background-secondary'}`}
+                      >
+                        <div className="text-lg font-semibold">{n}</div>
+                        <div className="text-[10px] mt-0.5 leading-tight">
+                          {n === 1 ? '~12s' : `~${estMinSec}-${estMaxSec}s`}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {segmentCount > 1 && (
+                  <p className="mt-2 text-xs text-label-tertiary leading-relaxed">
+                    AI 会把故事拆成 <span className="text-accent font-medium">{segmentCount} 段</span>，每段 10-15 秒的连续视频。
+                    渲染时<span className="text-label-secondary font-medium">一段一段来</span>，每段单独扣费，可中途停。
+                    所有段共享同一张大故事板图作为视觉参考。
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Next: Visual Style — moved to top-right (2026-05-12) */}
@@ -4831,25 +5276,107 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </button>
                 </div>
 
-                <div>
-                  <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Generated shots</h2>
-                  <div className="space-y-3">
-                    {generatedScript.shots.map(shot => (
-                      <div key={shot.number} className="flex gap-4 p-4 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors">
-                         <div className="w-8 h-8 rounded-full bg-background-tertiary flex items-center justify-center font-bold text-xs text-label-secondary flex-shrink-0">
-                           {shot.number}
-                         </div>
-                         <div>
-                           <p className="text-sm font-medium text-label mb-1">
-                             <FilmStrip size={14} className="inline mr-1 text-label-tertiary align-text-bottom" />
-                             {shot.camera} ({shot.duration}s)
-                           </p>
-                           <p className="text-xs text-label-secondary">{shot.action}</p>
-                         </div>
+                {/* §2026-05-23 fei: multi-segment script display.
+                    Backwards compat: when segmentCount === 1, show shots flat
+                    like before. When > 1, show N segment cards, each with
+                    its own shot list + target duration + segment summary. */}
+                {(() => {
+                  const segments = generatedScript.segments || [];
+                  const isMultiSegment = segmentCount > 1 && segments.length > 1;
+
+                  if (!isMultiSegment) {
+                    // Single-segment view (legacy)
+                    return (
+                      <div>
+                        <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Generated shots</h2>
+                        <div className="space-y-3">
+                          {(generatedScript.shots || []).map((shot, i) => (
+                            <div key={shot.number || i} className="flex gap-4 p-4 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors">
+                              <div className="w-8 h-8 rounded-full bg-background-tertiary flex items-center justify-center font-bold text-xs text-label-secondary flex-shrink-0">
+                                {shot.number || (i + 1)}
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium text-label mb-1">
+                                  <FilmStrip size={14} className="inline mr-1 text-label-tertiary align-text-bottom" />
+                                  {shot.camera || '—'} {shot.duration ? `(${shot.duration}s)` : ''}
+                                </p>
+                                <p className="text-xs text-label-secondary">{shot.action}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                    );
+                  }
+
+                  // Multi-segment view — one card per segment, expandable
+                  return (
+                    <div>
+                      <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
+                        Segments
+                        <span className="ml-2 text-sm font-normal text-label-tertiary">
+                          {segments.length} segments · ~{generatedScript.totalDuration || segments.length * 12}s total
+                        </span>
+                      </h2>
+                      <div className="space-y-4">
+                        {segments.map((seg, segIdx) => {
+                          const segNumber = seg.segmentIndex || (segIdx + 1);
+                          const shotCount = (seg.shots || []).length;
+                          return (
+                            <div
+                              key={segNumber}
+                              className="rounded-2xl border border-background-tertiary bg-background-secondary/30 overflow-hidden"
+                            >
+                              {/* Segment header */}
+                              <div className="px-4 py-3 bg-accent/5 border-b border-background-tertiary flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
+                                  {segNumber}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-semibold text-label leading-tight truncate">
+                                    Segment {segNumber} of {segments.length}
+                                  </p>
+                                  <p className="text-xs text-label-secondary mt-0.5">
+                                    {shotCount} shot{shotCount === 1 ? '' : 's'} · ~{seg.targetDurationSec || 12}s
+                                  </p>
+                                </div>
+                              </div>
+                              {/* Segment summary */}
+                              {seg.summary && (
+                                <p className="px-4 py-2.5 text-xs text-label-secondary italic border-b border-background-tertiary leading-relaxed">
+                                  {seg.summary}
+                                </p>
+                              )}
+                              {/* Shots inside this segment */}
+                              <div className="p-3 space-y-2">
+                                {(seg.shots || []).map((shot, shotIdx) => (
+                                  <div
+                                    key={shot.number || `${segNumber}-${shotIdx}`}
+                                    className="flex gap-3 p-3 rounded-lg bg-background/50 hover:bg-background transition-colors"
+                                  >
+                                    <div className="w-7 h-7 rounded-full bg-background-tertiary flex items-center justify-center font-semibold text-[11px] text-label-secondary flex-shrink-0">
+                                      {shot.number || (shotIdx + 1)}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-xs font-medium text-label mb-0.5">
+                                        <FilmStrip size={12} className="inline mr-1 text-label-tertiary align-text-bottom" />
+                                        {shot.camera || '—'} {shot.duration ? `(${shot.duration}s)` : ''}
+                                      </p>
+                                      <p className="text-xs text-label-secondary leading-snug">{shot.action}</p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-3 text-xs text-label-tertiary">
+                        Step 4 will render one segment at a time. You pay per segment and can stop after any segment.
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {/* Secondary actions only — primary "Next: Render" moved to top-right header. */}
                 <div className="mt-8 flex justify-end flex-wrap gap-4">
@@ -4939,14 +5466,166 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      )}
                    </div>
                    
-                   <button onClick={handleGenerateVideo} className="px-6 py-3 mt-2 bg-accent text-white rounded-xl text-sm font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer">
-                     {isSequel ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
-                   </button>
-                   {!isSequel && (
-                     <button onClick={handleRequestRegenerateStoryboard} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
-                       <ArrowsClockwise size={18} /> Not quite right — regenerate ({STORYBOARD_TOKEN_COST} Tokens)
-                     </button>
-                   )}
+                   {/* §2026-05-23 fei: branch on segmentCount.
+                       Single-segment: keep legacy "Confirm & generate" flow.
+                       Multi-segment: render per-segment list with individual
+                       render buttons. */}
+                   {(() => {
+                     const segments = generatedScript?.segments || [];
+                     const isMultiSegment = segmentCount > 1 && segments.length > 1;
+                     if (!isMultiSegment) {
+                       return (
+                         <>
+                           <button onClick={handleGenerateVideo} className="px-6 py-3 mt-2 bg-accent text-white rounded-xl text-sm font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer">
+                             {isSequel ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
+                           </button>
+                           {!isSequel && (
+                             <button onClick={handleRequestRegenerateStoryboard} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
+                               <ArrowsClockwise size={18} /> Not quite right — regenerate ({STORYBOARD_TOKEN_COST} Tokens)
+                             </button>
+                           )}
+                         </>
+                       );
+                     }
+
+                     // Multi-segment per-segment render list
+                     const allReady = segments.every((_, i) => renderedSegments[i]?.status === 'ready');
+                     const anyRendering = segments.some((_, i) => renderedSegments[i]?.status === 'rendering');
+                     return (
+                       <div className="space-y-3 text-left">
+                         <div className="text-xs text-label-tertiary text-center mb-3">
+                           渲染时一段一段来，每段单独扣费。可以中途停。
+                         </div>
+                         {segments.map((seg, segIdx) => {
+                           const rendered = renderedSegments[segIdx];
+                           const status = rendered?.status || 'pending';
+                           const cost = costForSegment(seg);
+                           const isPrevReady = segIdx === 0 || (renderedSegments[segIdx - 1]?.status === 'ready');
+                           const canRender = isPrevReady && status === 'pending' && !anyRendering;
+
+                           return (
+                             <div
+                               key={segIdx}
+                               className={`rounded-xl border p-4 transition-colors ${
+                                 status === 'ready' ? 'border-emerald-500/40 bg-emerald-500/5' :
+                                 status === 'rendering' ? 'border-accent/50 bg-accent/5' :
+                                 status === 'failed' ? 'border-red-500/40 bg-red-500/5' :
+                                 isPrevReady ? 'border-background-tertiary bg-background-secondary/30' :
+                                 'border-background-tertiary/50 bg-background-secondary/10 opacity-60'
+                               }`}
+                             >
+                               <div className="flex items-start gap-3 mb-2">
+                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
+                                   status === 'ready' ? 'bg-emerald-500 text-white' :
+                                   status === 'rendering' ? 'bg-accent text-white' :
+                                   status === 'failed' ? 'bg-red-500 text-white' :
+                                   'bg-background-tertiary text-label-secondary'
+                                 }`}>
+                                   {status === 'ready' ? <CheckCircle size={14} weight="fill" />
+                                    : status === 'rendering' ? <CircleNotch size={14} className="animate-spin" />
+                                    : (segIdx + 1)}
+                                 </div>
+                                 <div className="min-w-0 flex-1">
+                                   <p className="text-sm font-medium text-label">
+                                     Segment {segIdx + 1} / {segments.length}
+                                     <span className="ml-2 text-xs font-normal text-label-tertiary">
+                                       ~{seg.targetDurationSec || 12}s · {cost} tokens
+                                     </span>
+                                   </p>
+                                   {seg.summary && (
+                                     <p className="text-xs text-label-secondary mt-1 leading-snug">{seg.summary}</p>
+                                   )}
+                                 </div>
+                               </div>
+
+                               {/* Per-segment video player when ready */}
+                               {status === 'ready' && rendered.videoUrl && (
+                                 <video
+                                   src={rendered.videoUrl}
+                                   controls
+                                   className="w-full rounded-lg bg-black mt-3"
+                                   playsInline
+                                 />
+                               )}
+
+                               {/* Per-segment failure */}
+                               {status === 'failed' && (
+                                 <div className="text-xs text-red-300 mt-2 mb-2">
+                                   ✘ {rendered?.error || 'unknown error'}
+                                 </div>
+                               )}
+
+                               {/* Per-segment render button */}
+                               {(status === 'pending' || status === 'failed') && (
+                                 <button
+                                   onClick={() => renderSegmentVideo(segIdx)}
+                                   disabled={!canRender && status !== 'failed'}
+                                   className={`mt-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-opacity ${
+                                     canRender || status === 'failed'
+                                       ? 'bg-accent text-white hover:opacity-90 cursor-pointer'
+                                       : 'bg-background-tertiary text-label-tertiary cursor-not-allowed'
+                                   }`}
+                                 >
+                                   {!isPrevReady ? (
+                                     <><Lock size={14} /> 等待前一段渲染完成</>
+                                   ) : anyRendering ? (
+                                     <><CircleNotch size={14} className="animate-spin" /> Other segment rendering...</>
+                                   ) : status === 'failed' ? (
+                                     <><ArrowsClockwise size={14} /> 重试 Segment {segIdx + 1} ({cost} tokens)</>
+                                   ) : (
+                                     <><VideoCamera size={14} /> 渲染 Segment {segIdx + 1} ({cost} tokens)</>
+                                   )}
+                                 </button>
+                               )}
+
+                               {status === 'rendering' && (
+                                 <div className="text-xs text-accent flex items-center gap-2 mt-2">
+                                   <CircleNotch size={12} className="animate-spin" /> Rendering... (~30s-3min)
+                                 </div>
+                               )}
+                             </div>
+                           );
+                         })}
+
+                         {/* When all segments ready, show combine CTA */}
+                         {allReady && (
+                           <div className="mt-6 p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/30 text-center">
+                             <div className="text-emerald-400 text-2xl mb-2">🎬</div>
+                             <p className="text-sm font-medium text-label mb-1">All {segments.length} segments rendered</p>
+                             <p className="text-xs text-label-secondary mb-4">
+                               Combine them into one continuous {generatedScript.totalDuration}s video,
+                               or publish each segment separately.
+                             </p>
+                             {combinedVideoUrl ? (
+                               <video
+                                 src={combinedVideoUrl}
+                                 controls
+                                 className="w-full rounded-lg bg-black"
+                                 playsInline
+                               />
+                             ) : (
+                               <button
+                                 disabled={isCombining}
+                                 onClick={handleCombineSegments}
+                                 className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-full text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
+                               >
+                                 {isCombining
+                                   ? <><CircleNotch size={14} className="animate-spin" /> Combining…(ffmpeg.wasm)</>
+                                   : <><VideoCamera size={14} /> Combine into one {generatedScript.totalDuration}s video</>}
+                               </button>
+                             )}
+                           </div>
+                         )}
+
+                         {/* Regenerate storyboard (multi-segment) */}
+                         {!anyRendering && !allReady && (
+                           <button onClick={handleRequestRegenerateStoryboard} className="px-6 py-2.5 mt-4 bg-transparent text-label-secondary rounded-lg text-xs w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
+                             <ArrowsClockwise size={14} /> Storyboard 不满意 — 重新生成 ({STORYBOARD_TOKEN_COST} Tokens)
+                           </button>
+                         )}
+                       </div>
+                     );
+                   })()}
                 </div>
               )}
 

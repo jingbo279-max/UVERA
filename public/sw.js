@@ -166,6 +166,24 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v45 (2026-05-23): multi-segment story rendering.
+//       User can now pick 1-5 segments at Step 1 ("Story length" selector).
+//       Each segment = 10-15s of video. ONE big storyboard image gets
+//       generated upfront (multi-panel grid showing ALL shots across all
+//       segments). Then each video segment is rendered separately with
+//       the SAME reference image (the storyboard) and a DIFFERENT prompt
+//       targeting that segment's shot range (panels X-Y).
+//       Pipeline:
+//         Step 1: pick segmentCount (1-5, default 1)
+//         Step 2: pick style (unchanged)
+//         Step 3: screenwriter returns segments[] (or frontend auto-splits
+//                 flat shots[] into N pieces); UI shows per-segment cards
+//         Step 4: storyboard generated once. Then per-segment render list —
+//                 user clicks "Render Segment N" → pays cost → polls
+//                 Seedance → 15s video shown inline. Repeat for each.
+//         After all N done: "Combine into one video" button uses ffmpeg.wasm
+//         to concat segment mp4s + uploads result via uploadToSecureOSS.
+//       Backwards compat: segmentCount=1 keeps the entire legacy flow.
 //   v44 (2026-05-23): Style library full rewrite — 21 GPT-image-2-optimized
 //       styles in 5 new categories.
 //       User feedback: the old 11-style + previously-proposed 114-style sets
@@ -375,7 +393,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v44';
+const CACHE_NAME = 'uvera-v45';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
