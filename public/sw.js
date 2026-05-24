@@ -166,6 +166,32 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v57 (2026-05-25): direct video download for CF Stream URLs.
+//       User report: "下载视频是跳出一个页面，我希望直接下载视频文件，
+//       在 stream 下载视频可能需要预处理后才可以".
+//       Root cause: clicking Download on a Stream-hosted video did one of:
+//         · `window.open('iframe.cloudflarestream.com/<uid>')` → new tab
+//           opens the iframe player HTML page, not a video file
+//         · `fetch(url).blob()` → got a 1KB m3u8 HLS manifest text, not
+//           an mp4. Saved as video.mp4 it's a corrupt file.
+//       CF Stream requires you to POST /downloads first to GENERATE the
+//       mp4 (takes 10-60s server-side), then GET the resulting URL.
+//       Fix:
+//         · NEW worker endpoint POST /api/stream/enable-download.
+//           Idempotent. Returns { status: ready|inprogress|error,
+//           url?, percentComplete? }
+//         · NEW src/utils/downloadVideo.js shared helper:
+//             1. Detect Stream URL via existing streamUrl utils
+//             2. If Stream: poll the endpoint every 3s up to 2min,
+//                report progress via onProgress hook
+//             3. Once ready, fetch the mp4 URL as blob + trigger
+//                browser native download (synthetic <a download> click)
+//             4. For non-Stream URLs (R2 direct), skip pre-process and
+//                blob-fetch immediately
+//         · Replaced inline download code in LibraryPage (work modal
+//           player) + SparkMode (spark video download). Both surface
+//           progress text + spinner on the button so user sees it
+//           working through the (potentially long) Stream mp4 prep.
 //   v56 (2026-05-25): auto-retry on BytePlus output-audio safety rejection.
 //       User report: "Generation failed: The request failed because the
 //       output audio may contain sensitive information"
@@ -574,7 +600,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v56';
+const CACHE_NAME = 'uvera-v57';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

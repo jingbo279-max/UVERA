@@ -21,6 +21,7 @@ import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { markAsWatched, getWatchedIds } from '../utils/watchedHistory';
+import { downloadVideo } from '../utils/downloadVideo';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
@@ -858,30 +859,23 @@ export default function SparkMode({
     }
   }, [item]);
 
-  /* 2026-05-17 Leon — Download video,fetch+blob 触发原生下载。
-     与 LibraryPage `handleDownloadWorkVideo` 同款实现:cross-origin 时
-     `<a download>` 不可靠,改 fetch → blob → synthetic anchor click。
-     R2 CORS 已允许 uvera.ai/localhost fetch。 */
+  /* §2026-05-25 fei: use shared downloadVideo helper (handles CF Stream
+     pre-process). The old inline fetch→blob worked for R2 but failed for
+     Stream URLs (saved iframe HTML or m3u8 manifest, not the mp4). */
+  const [sparkDownloadStatus, setSparkDownloadStatus] = useState(null);
   const handleDownloadSparkVideo = useCallback(async () => {
-    const url = item?.video;
-    if (!url) return;
+    if (!item?.video) return;
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const ext = (url.split('.').pop() || 'mp4').split('?')[0].toLowerCase();
-      const safeName = (item.title || 'video').replace(/[^\w\-一-龥\s]/g, '_').trim().slice(0, 80) || 'video';
-      const a = document.createElement('a');
-      a.href = objUrl;
-      a.download = `${safeName}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+      await downloadVideo(item.video, item.title, {
+        onPrepare:  () => setSparkDownloadStatus('准备 MP4 中…'),
+        onProgress: (pct) => setSparkDownloadStatus(`Cloudflare Stream 生成 MP4… ${pct}%`),
+        onDownload: () => setSparkDownloadStatus('下载中…'),
+      });
     } catch (e) {
-      console.warn('Download failed, falling back:', e?.message);
-      window.open(url, '_blank', 'noopener,noreferrer');
+      console.error('Download failed:', e);
+      alert('下载失败：' + (e.message || '未知错误'));
+    } finally {
+      setSparkDownloadStatus(null);
     }
   }, [item?.video, item?.title]);
 

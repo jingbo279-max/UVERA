@@ -9,6 +9,7 @@ import { SIDEBAR_MODE } from '../hooks/useSidebarState';
 import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseClient';
 import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
+import { downloadVideo } from '../utils/downloadVideo';
 import InlineCharacterCreator from './InlineCharacterCreator';
 import { RECAST_ENABLED } from '../data/features';
 
@@ -354,30 +355,29 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       else if (workVideoRef.current?.requestPictureInPicture) await workVideoRef.current.requestPictureInPicture();
     } catch (e) { console.warn('PiP failed:', e?.message); }
   };
-  /* 2026-05-16 Leon — 强制下载,不靠 `<a download>` (cross-origin 时浏览器
-     忽略它,加 target="_blank" 反而打开新 tab 播放,Leon 报「逻辑不对」)。
-     fetch → blob → a.click() 把视频拉成本地 blob 触发原生下载,R2 CORS 已经
-     allow uvera.ai + localhost:5176,fetch 不会被拦。文件名用 work title 净化
-     后 + 原后缀。失败 fallback 到新 tab,至少用户能右键 Save。 */
+  /* §2026-05-25 fei: replaced inline fetch→blob with the new shared
+     downloadVideo() helper. The old code did `fetch(work.video).blob()`
+     which works for R2 URLs but for Cloudflare Stream URLs returned a
+     1KB HTML iframe page OR a m3u8 manifest text — saving that as
+     video.mp4 produced a corrupt file. The new helper detects Stream
+     URLs and runs the mp4-generation step first (POST to CF Stream
+     /downloads → poll until ready → return mp4 URL), THEN blob-fetches.
+     For non-Stream URLs (R2 direct) it just blob-fetches immediately.
+     Surfaces progress via setDownloadStatus so user knows it's working. */
+  const [downloadStatus, setDownloadStatus] = useState(null);
   const handleDownloadWorkVideo = async () => {
     if (!selectedWork?.video) return;
     try {
-      const res = await fetch(selectedWork.video);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const ext = (selectedWork.video.split('.').pop() || 'mp4').split('?')[0].toLowerCase();
-      const safeName = (selectedWork.title || 'video').replace(/[^\w\-一-龥\s]/g, '_').trim().slice(0, 80) || 'video';
-      const a = document.createElement('a');
-      a.href = objUrl;
-      a.download = `${safeName}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+      await downloadVideo(selectedWork.video, selectedWork.title, {
+        onPrepare:  () => setDownloadStatus('准备视频中...'),
+        onProgress: (pct) => setDownloadStatus(`Cloudflare Stream 正在生成 MP4… ${pct}%`),
+        onDownload: () => setDownloadStatus('下载中...'),
+      });
     } catch (e) {
-      console.warn('Download failed, falling back to new-tab:', e?.message);
-      window.open(selectedWork.video, '_blank', 'noopener,noreferrer');
+      console.error('Download failed:', e);
+      alert('下载失败：' + (e.message || '未知错误') + '\n\n如果一直失败，可以右键视频画面 → Save Video As 作为兜底。');
+    } finally {
+      setDownloadStatus(null);
     }
   };
 
@@ -1613,14 +1613,28 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     )}
                   </div>
 
-                  <button
-                    onClick={handleDownloadWorkVideo}
-                    aria-label="Download video"
-                    title="Download video"
-                    className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white cursor-pointer transition-colors"
-                  >
-                    <DownloadSimple size={16} weight="bold" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {/* §2026-05-25 fei: download progress hint — visible
+                        when CF Stream MP4 generation is in progress, can take
+                        10-60s on first download of a video. Keeps user
+                        informed instead of just spinning silently. */}
+                    {downloadStatus && (
+                      <span className="text-[11px] text-white/80 whitespace-nowrap px-2 py-1 rounded-full bg-black/40 backdrop-blur-sm">
+                        {downloadStatus}
+                      </span>
+                    )}
+                    <button
+                      onClick={handleDownloadWorkVideo}
+                      disabled={!!downloadStatus}
+                      aria-label="Download video"
+                      title={downloadStatus || 'Download video'}
+                      className="w-9 h-9 rounded-full hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center text-white cursor-pointer transition-colors"
+                    >
+                      {downloadStatus
+                        ? <CircleNotch size={16} weight="bold" className="animate-spin" />
+                        : <DownloadSimple size={16} weight="bold" />}
+                    </button>
+                  </div>
 
                   <button
                     onClick={toggleWorkPiP}
