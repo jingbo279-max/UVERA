@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
+import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
 //   only SELECTS existing Avatars — if user has none, button redirects to
 //   /library. InlineCharacterCreator no longer rendered here.
@@ -3781,7 +3782,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <div className="fixed inset-0 bg-black/80 z-[9999] flex items-center justify-center p-4 animate-fade-in" onClick={() => { setLightboxUrl(null); setLightboxIsVideo(false); }}>
               <button className="absolute top-4 right-4 text-white/80 hover:text-white bg-white/10 rounded-full p-2 backdrop-blur-sm z-10" onClick={() => { setLightboxUrl(null); setLightboxIsVideo(false); }}><X size={24} /></button>
               {lightboxIsVideo ? (
-                <video src={lightboxUrl} controls autoPlay className="max-w-full max-h-[85vh] rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
+                /* §2026-05-24 fei: was <video src={lightboxUrl}> — black
+                   screen for Stream HLS URLs on non-Safari. UnifiedVideoPlayer
+                   branches Safari→native HLS / others→hls.js. */
+                <div onClick={e => e.stopPropagation()} className="max-w-full max-h-[85vh]">
+                  <UnifiedVideoPlayer
+                    src={lightboxUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="max-w-full max-h-[85vh] rounded-xl shadow-2xl"
+                  />
+                </div>
               ) : (
                 <img src={lightboxUrl} className="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain" onClick={e => e.stopPropagation()} />
               )}
@@ -4473,7 +4485,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     }}
                   >
                     {seg.status === 'ready' && seg.url ? (
-                      <video src={seg.url} className="w-full aspect-video object-cover bg-black" controls onClick={e => e.stopPropagation()} />
+                      /* §2026-05-24 fei: was <video src={seg.url}> — failed
+                         to play because seg.url is a Cloudflare Stream HLS
+                         URL (videodelivery.net/<uid>/manifest/video.m3u8)
+                         that needs hls.js on non-Safari. UnifiedVideoPlayer
+                         handles both paths transparently. */
+                      <div onClick={e => e.stopPropagation()}>
+                        <UnifiedVideoPlayer
+                          src={seg.url}
+                          className="w-full aspect-video object-cover bg-black"
+                          controls
+                          playsInline
+                        />
+                      </div>
                     ) : (
                       <div className="w-full aspect-video bg-background-secondary flex items-center justify-center">
                         <CircleNotch size={24} className="animate-spin text-accent" />
@@ -4506,7 +4530,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {savedSegments.map(seg => (
                   <div key={seg.id} className="flex items-center gap-4 p-3 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors bg-background">
                     <div className="w-28 shrink-0 aspect-video bg-black rounded-lg overflow-hidden">
-                      <video src={seg.video} className="w-full h-full object-cover" />
+                      {/* §2026-05-24 fei: was <video src> — black for Stream
+                          HLS URLs. UnifiedVideoPlayer renders the first
+                          frame via native HLS / hls.js lazy load. */}
+                      <UnifiedVideoPlayer
+                        src={seg.video}
+                        poster={seg.cover}
+                        className="w-full h-full object-cover"
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-label truncate">{seg.title || 'Segment'}</p>

@@ -166,6 +166,22 @@
 //         When the slot scrolls into ±1 visible range, hls.js / <video>
 //         loads from cache → instant first-frame paint. Skipped on
 //         save-data / 2g connections.
+//   v52 (2026-05-24): fix Free Mode segment / lightbox video playback.
+//       User report: "quickMode 的 segment 中的视频无法播放" — black
+//       player with controls but no actual video.
+//       Root cause: 3 raw <video src={url}> in StoryGeneratorPage that
+//       were never migrated to UnifiedVideoPlayer when we moved
+//       everything to CF Stream in v32. seg.url is a Stream HLS URL
+//       (videodelivery.net/<uid>/manifest/video.m3u8) which plain
+//       <video src=> can't play on non-Safari browsers.
+//       Fixes (replaced <video src={url}> with UnifiedVideoPlayer):
+//         · Free Mode segment timeline player (the segment cards under
+//           "Segment timeline (N)")
+//         · Asset Lightbox (full-screen preview when clicking an asset)
+//         · "Recent segments" thumbnail row
+//       Also imported UnifiedVideoPlayer at the top of the file (was
+//       previously not imported — that's why these sites never got
+//       upgraded in v32).
 //   v51 (2026-05-24): Free Mode certification UI — visibility + contrast fixes.
 //       User report: "认证提醒的字体颜色看不清" + "没有上传认证的功能按钮".
 //       v50's banner used text-amber-200 on bg-amber-500/10 — invisible
@@ -478,7 +494,7 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v51';
+const CACHE_NAME = 'uvera-v52';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
