@@ -29,7 +29,7 @@
 
 import { useState, useEffect } from 'react';
 import { X, Coin, CircleNotch, ShieldCheck, ArrowRight, CheckCircle } from '@phosphor-icons/react';
-import { unlockEpisode, createUcoinsCheckout, createBundleCheckout, fetchUcoinsPackages } from '../api/dramaPayService';
+import { unlockEpisode, createUcoinsCheckout, createBundleCheckout, fetchUcoinsPackages, fetchWalletBalance } from '../api/dramaPayService';
 
 export default function PaywallModal({ open, onClose, episode, series, locked, onUnlocked }) {
   const [packages, setPackages] = useState([]);
@@ -46,12 +46,28 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
     }
   }, [open, packages.length]);
 
-  // Reset phase + sync balance when modal reopens or episode changes
+  // Reset phase + sync balance when modal reopens or episode changes.
+  //   §2026-05-25 fei — ALSO fire fresh fetchWalletBalance() in background
+  //   so the displayed currentBalance reflects what's actually in DB right
+  //   now, not what the caller (SeriesDetailPage /access response) cached
+  //   at page load time. Critical when user just returned from a Stripe
+  //   top-up: /access cache says 0, DB has 200, paywall would otherwise
+  //   show "insufficient balance" + topup options even though user has
+  //   plenty. Background refresh; UI shows passed-in balance immediately
+  //   then upgrades to the live value once the request lands.
   useEffect(() => {
     if (open) {
       setPhase('decide');
       setError(null);
       setCurrentBalance(locked?.balance ?? 0);
+      // Fire-and-forget live balance refresh
+      fetchWalletBalance().then(fresh => {
+        if (typeof fresh?.ucoins === 'number') {
+          setCurrentBalance(fresh.ucoins);
+        }
+      }).catch(err => {
+        console.warn('[PaywallModal] balance refresh failed (using cached value):', err?.message || err);
+      });
     }
   }, [open, locked?.balance, episode?.id]);
 
