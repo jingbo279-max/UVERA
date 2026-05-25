@@ -133,8 +133,63 @@ export function DramaRevenueView() {
       .sort((a, b) => b.usd - a.usd)
       .slice(0, 10);
 
-    return { gmvUsd, netUsd, payingUsers, orderCount, arpu, ucoinsRevenue, bundleRevenue, refundRate, topSeries };
-  }, [ucoinsOrders, bundleOrders, seriesById]);
+    /* §2026-05-25 fei Phase 2 — daily revenue trend.
+     *   Bucket succeeded orders by UTC YYYY-MM-DD (using completed_at).
+     *   Fill missing days with zero so the chart x-axis is continuous —
+     *   no awkward gaps when nothing sold on Tuesday. */
+    const allSucceeded = [
+      ...succeededUcoins.map(o => ({ d: o.completed_at, c: o.amount_usd_cents, t: 'ucoins' })),
+      ...succeededBundle.map(o => ({ d: o.completed_at, c: o.amount_usd_cents, t: 'bundle' })),
+    ].filter(x => x.d);
+
+    const dayKey = (iso) => iso.slice(0, 10);  // 'YYYY-MM-DD' UTC
+    const dailyMap = new Map();  // day → { ucoins, bundle }
+    for (const x of allSucceeded) {
+      const k = dayKey(x.d);
+      const prev = dailyMap.get(k) || { ucoins: 0, bundle: 0 };
+      prev[x.t] += x.c;
+      dailyMap.set(k, prev);
+    }
+
+    // Determine x-axis window: use the active range (1 / 7 / 30 days),
+    //   or for 'all' use min(first order day, 30 days ago).
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const trendDays = [];
+    const windowDays = (() => {
+      const preset = RANGE_PRESETS.find(p => p.id === range);
+      return preset?.days || 30;
+    })();
+    for (let i = windowDays - 1; i >= 0; i--) {
+      const d = new Date(today);
+      d.setUTCDate(d.getUTCDate() - i);
+      const k = d.toISOString().slice(0, 10);
+      const entry = dailyMap.get(k) || { ucoins: 0, bundle: 0 };
+      trendDays.push({
+        date: k,
+        ucoins: entry.ucoins,
+        bundle: entry.bundle,
+        total: entry.ucoins + entry.bundle,
+      });
+    }
+    const trendMaxCents = Math.max(...trendDays.map(d => d.total), 1);
+
+    /* §Composition (PDF §3.1 收入构成占比):
+     *   U-Coins 单集解锁 vs 整剧买断 vs 会员分摊 (Phase 2 没接会员分摊,
+     *   先显示前两类)。 */
+    const compositionParts = [
+      { id: 'ucoins',     label: 'U-Coins 充值', cents: succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#f59e0b' },
+      { id: 'bundle',     label: '整剧买断',     cents: succeededBundle.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#a855f7' },
+      // { id: 'member',  label: '会员分摊',     cents: 0, color: '#3b82f6' },  // Phase 3
+    ];
+    const compositionTotal = compositionParts.reduce((s, p) => s + p.cents, 0);
+
+    return {
+      gmvUsd, netUsd, payingUsers, orderCount, arpu, ucoinsRevenue,
+      bundleRevenue, refundRate, topSeries, trendDays, trendMaxCents,
+      compositionParts, compositionTotal,
+    };
+  }, [ucoinsOrders, bundleOrders, seriesById, range]);
 
   return (
     <div className="space-y-6">
@@ -225,6 +280,24 @@ export function DramaRevenueView() {
               hint="退款 ÷ GMV"
               color="zinc"
             />
+          </div>
+
+          {/* §2026-05-25 fei Phase 2 — daily trend (stacked bar SVG) + composition donut */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 lg:col-span-2">
+              <h3 className="text-base font-medium text-white mb-4 flex items-center gap-2">
+                <ChartBar size={18} className="text-emerald-400" />
+                按日 GMV 趋势 ({metrics.trendDays.length} 天)
+              </h3>
+              <DailyTrendChart days={metrics.trendDays} maxCents={metrics.trendMaxCents} />
+            </div>
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+              <h3 className="text-base font-medium text-white mb-4 flex items-center gap-2">
+                <Coin size={18} className="text-amber-400" />
+                收入构成
+              </h3>
+              <CompositionDonut parts={metrics.compositionParts} total={metrics.compositionTotal} />
+            </div>
           </div>
 
           {/* Series leaderboard */}
@@ -1048,6 +1121,165 @@ function Row({ label, children, emphasize }) {
     <div className={`flex items-center justify-between px-4 py-2.5 ${emphasize ? 'bg-zinc-900/60' : ''}`}>
       <span className={`text-sm ${emphasize ? 'text-white font-medium' : 'text-zinc-400'}`}>{label}</span>
       <div>{children}</div>
+    </div>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────
+ * DailyTrendChart — stacked bar (U-Coins + bundle) per day
+ *
+ * Pure inline SVG so we don't pull in chart.js / recharts (each is
+ * 80-120KB gz). For a ≤90-day trend the manual SVG is < 2KB and
+ * renders at 60fps. Hover tooltip is CSS-only via group-hover.
+ * ─────────────────────────────────────────────────────────────────────── */
+function DailyTrendChart({ days, maxCents }) {
+  if (!days || days.length === 0) {
+    return <p className="text-sm text-zinc-500 text-center py-8">本期内无成交订单</p>;
+  }
+  const CHART_H = 180;
+  const BAR_GAP = 2;
+  const w = 100 / days.length;  // width % per bar slot
+
+  return (
+    <div className="space-y-2">
+      <div className="relative" style={{ height: CHART_H + 28 }}>
+        {/* Y axis labels (top + middle + 0) */}
+        <div className="absolute inset-y-0 left-0 w-12 flex flex-col justify-between text-[10px] text-zinc-500 pr-2 text-right pb-7">
+          <span>${(maxCents / 100).toFixed(0)}</span>
+          <span>${(maxCents / 200).toFixed(0)}</span>
+          <span>$0</span>
+        </div>
+        <svg
+          viewBox={`0 0 100 ${CHART_H + 28}`}
+          preserveAspectRatio="none"
+          className="absolute inset-y-0 right-0 w-[calc(100%-3rem)]"
+          style={{ height: '100%' }}
+        >
+          {/* Horizontal grid lines (3 of them) */}
+          {[0, 0.5, 1].map((p, i) => (
+            <line key={i} x1={0} x2={100} y1={CHART_H * p} y2={CHART_H * p} stroke="#27272a" strokeWidth="0.3" vectorEffect="non-scaling-stroke" />
+          ))}
+          {days.map((day, i) => {
+            const x = i * w + BAR_GAP / 2;
+            const barW = Math.max(0.5, w - BAR_GAP);
+            const ucoinsH = (day.ucoins / maxCents) * CHART_H;
+            const bundleH = (day.bundle / maxCents) * CHART_H;
+            const totalH = ucoinsH + bundleH;
+            return (
+              <g key={day.date} className="group cursor-default">
+                <title>
+                  {day.date}: ${(day.total / 100).toFixed(2)} (U-Coins ${(day.ucoins / 100).toFixed(2)} + 买断 ${(day.bundle / 100).toFixed(2)})
+                </title>
+                {/* Bundle (top) */}
+                {bundleH > 0 && (
+                  <rect x={x} y={CHART_H - totalH} width={barW} height={bundleH} fill="#a855f7" />
+                )}
+                {/* U-Coins (bottom) */}
+                {ucoinsH > 0 && (
+                  <rect x={x} y={CHART_H - ucoinsH} width={barW} height={ucoinsH} fill="#f59e0b" />
+                )}
+                {/* Hover highlight */}
+                <rect x={x} y={0} width={barW} height={CHART_H} fill="transparent" className="opacity-0 group-hover:opacity-10 group-hover:fill-white" />
+              </g>
+            );
+          })}
+        </svg>
+        {/* X axis labels (show every Nth so we don't crowd) */}
+        <div className="absolute inset-x-0 bottom-0 left-12 flex justify-between text-[9px] text-zinc-500">
+          {days.length > 0 && (
+            <>
+              <span>{days[0].date.slice(5)}</span>
+              {days.length > 7 && (
+                <span>{days[Math.floor(days.length / 2)].date.slice(5)}</span>
+              )}
+              <span>{days[days.length - 1].date.slice(5)}</span>
+            </>
+          )}
+        </div>
+      </div>
+      {/* Legend */}
+      <div className="flex items-center justify-end gap-4 text-[11px] text-zinc-400 pt-2">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: '#f59e0b' }} />
+          U-Coins 充值
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: '#a855f7' }} />
+          整剧买断
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────
+ * CompositionDonut — inline SVG donut for revenue composition
+ *
+ * Calculates per-arc start/end angles based on each part's % of total
+ * and renders as <path d="M..A..L.. z" /> arcs. Hover shows tooltip
+ * via <title>. Empty state shows a flat ring.
+ * ─────────────────────────────────────────────────────────────────────── */
+function CompositionDonut({ parts, total }) {
+  if (total === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-8">
+        <div className="w-32 h-32 rounded-full border-8 border-zinc-800" />
+        <p className="text-sm text-zinc-500">暂无收入</p>
+      </div>
+    );
+  }
+  const R = 50, IR = 32;  // outer / inner radius
+  const CX = 60, CY = 60;
+  let currentAngle = -Math.PI / 2;  // start at 12 o'clock
+  const arcs = parts.map(p => {
+    const ratio = p.cents / total;
+    const angle = ratio * 2 * Math.PI;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + angle;
+    currentAngle = endAngle;
+    const x1 = CX + R * Math.cos(startAngle);
+    const y1 = CY + R * Math.sin(startAngle);
+    const x2 = CX + R * Math.cos(endAngle);
+    const y2 = CY + R * Math.sin(endAngle);
+    const x3 = CX + IR * Math.cos(endAngle);
+    const y3 = CY + IR * Math.sin(endAngle);
+    const x4 = CX + IR * Math.cos(startAngle);
+    const y4 = CY + IR * Math.sin(startAngle);
+    const largeArc = angle > Math.PI ? 1 : 0;
+    const d = [
+      `M ${x1} ${y1}`,
+      `A ${R} ${R} 0 ${largeArc} 1 ${x2} ${y2}`,
+      `L ${x3} ${y3}`,
+      `A ${IR} ${IR} 0 ${largeArc} 0 ${x4} ${y4}`,
+      'Z',
+    ].join(' ');
+    return { d, color: p.color, label: p.label, cents: p.cents, ratio };
+  });
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <svg viewBox="0 0 120 120" className="w-32 h-32">
+        {arcs.map((arc, i) => (
+          <path key={i} d={arc.d} fill={arc.color}>
+            <title>{arc.label}: ${(arc.cents / 100).toFixed(2)} ({(arc.ratio * 100).toFixed(1)}%)</title>
+          </path>
+        ))}
+        <text x={CX} y={CY - 4} textAnchor="middle" className="text-[10px] fill-zinc-500">总计</text>
+        <text x={CX} y={CY + 10} textAnchor="middle" className="text-[14px] fill-white font-semibold">
+          ${(total / 100).toFixed(0)}
+        </text>
+      </svg>
+      <div className="w-full space-y-1">
+        {arcs.map((arc, i) => (
+          <div key={i} className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-2 text-zinc-300">
+              <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: arc.color }} />
+              {arc.label}
+            </span>
+            <span className="tabular-nums text-zinc-400">{(arc.ratio * 100).toFixed(1)}%</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
