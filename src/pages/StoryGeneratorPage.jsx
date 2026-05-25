@@ -2940,18 +2940,48 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // The endpoint returned by Worker IS already authorized (it's a
       // one-time URL minted on our CF account), so the browser sends no
       // auth headers — that's by design.
+      /* §2026-05-25 round-74 (Leon, 甲方反馈 VPN 链路 PATCH chunk 失败):
+       * 调小 chunkSize 50MB → 5MB + 加长 retryDelays 让 VPN 链路稳定性问题
+       * 不再致命。VPN 不稳定环境下大 chunk 单 PATCH 失败 = 整个 upload 失败,
+       * tus 协议的 chunk-level retry 优势被绕过。
+       *   chunkSize: 5 MB — Cloudflare Stream 推荐最小值,VPN session 抖动
+       *     时单 chunk 失败,retry 只重传 5MB 不是 50MB
+       *   retryDelays 加 30s + 60s — 给 VPN session 重连时间
+       *   onError 增 detailed log (XHR status / responseText / cause) — 下次
+       *     失败有可读诊断信息,不再是 [object ProgressEvent] 黑盒 */
       await new Promise((resolve, reject) => {
         const upload = new tus.Upload(uploadFile, {
           endpoint: uploadURL,
           uploadUrl: uploadURL,        // pre-created URL — skip the create step
-          chunkSize: 50 * 1024 * 1024, // 50 MB chunks
-          retryDelays: [0, 1000, 3000, 5000, 10000],
+          chunkSize: 5 * 1024 * 1024,  // 5 MB chunks (VPN-friendly)
+          retryDelays: [0, 1000, 3000, 5000, 10000, 30000, 60000],
           metadata: {
             filename: uploadFile.name,
             filetype: uploadFile.type,
           },
           onError: (err) => {
-            reject(new Error(`Stream upload failed: ${err?.message || err}`));
+            /* tus-js-client v4 DetailedError 结构 (node_modules/tus-js-client/
+             * lib.esm/error.js):err.originalRequest (HttpRequest wrapper),
+             * err.originalResponse (HttpResponse wrapper),err.causingError
+             * (root ProgressEvent / TypeError 等)。 */
+            const req = err?.originalRequest;
+            const res = err?.originalResponse;
+            const detail = {
+              method: req?.getMethod?.() ?? null,
+              url:    req?.getURL?.() ?? null,
+              status: res?.getStatus?.() ?? 'n/a (network-level fail before HTTP)',
+              body:   res?.getBody?.()?.slice?.(0, 200) ?? null,
+              requestId: req?.getHeader?.('X-Request-ID') ?? null,
+              cause:  err?.causingError?.message || err?.causingError?.toString?.() || null,
+            };
+            console.error('[tus upload error]', err?.message);
+            console.error('[tus upload detail]', detail);
+            console.error('[tus upload raw err]', err);
+            reject(new Error(
+              `Stream upload failed: ${err?.message || err}` +
+              ` | cause: ${detail.cause || 'unknown'}` +
+              ` | status: ${detail.status}`
+            ));
           },
           onProgress: (bytesUploaded, bytesTotal) => {
             setUploadProgress(Math.round((bytesUploaded / bytesTotal) * 100));
@@ -3592,14 +3622,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
         const { uploadURL, streamUid, playbackUrl, thumbnailUrl } = initData;
 
+        /* §2026-05-25 round-74 — 同 handleVideoSubmitForReview tus tune,
+         * 详见上方 doc block。Series episode upload 同样改 5MB chunk +
+         * 109s retry window + XHR detail log。 */
         await new Promise((resolve, reject) => {
           const upload = new tus.Upload(file, {
             endpoint: uploadURL,
             uploadUrl: uploadURL,
-            chunkSize: 50 * 1024 * 1024,
-            retryDelays: [0, 1000, 3000, 5000, 10000],
+            chunkSize: 5 * 1024 * 1024,
+            retryDelays: [0, 1000, 3000, 5000, 10000, 30000, 60000],
             metadata: { filename: file.name, filetype: file.type },
-            onError: (err) => reject(new Error(`Stream upload failed: ${err?.message || err}`)),
+            onError: (err) => {
+              /* tus-js-client v4 — 同上 doc block,抽 method/url/status/body/cause */
+              const req = err?.originalRequest;
+              const res = err?.originalResponse;
+              const detail = {
+                method: req?.getMethod?.() ?? null,
+                url:    req?.getURL?.() ?? null,
+                status: res?.getStatus?.() ?? 'n/a (network-level fail before HTTP)',
+                body:   res?.getBody?.()?.slice?.(0, 200) ?? null,
+                requestId: req?.getHeader?.('X-Request-ID') ?? null,
+                cause:  err?.causingError?.message || err?.causingError?.toString?.() || null,
+              };
+              console.error('[tus episode upload error]', err?.message);
+              console.error('[tus episode upload detail]', detail);
+              console.error('[tus episode upload raw err]', err);
+              reject(new Error(`Stream upload failed: ${err?.message || err} | cause: ${detail.cause || 'unknown'} | status: ${detail.status}`));
+            },
             onSuccess: resolve,
           });
           upload.start();
