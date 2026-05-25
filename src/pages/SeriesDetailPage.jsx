@@ -284,7 +284,26 @@ export default function SeriesDetailPage() {
       <div className="max-w-5xl mx-auto px-4 py-6 md:py-10">
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <div className="mb-8">
-          <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Series</span>
+          <div className="flex items-center gap-2 flex-wrap mb-2">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Series</span>
+            {/* §2026-05-25 fei Phase 3 — surface curation badges so users
+                see immediately when ops has flagged a series as 首发 or 推荐. */}
+            {series.is_premiere && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                ★ 首发
+              </span>
+            )}
+            {series.is_recommended && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                ♥ 推荐
+              </span>
+            )}
+            {series.member_free && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                会员免费
+              </span>
+            )}
+          </div>
           <h1
             className="text-3xl md:text-4xl font-medium tracking-tight mt-2 mb-3"
             style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}

@@ -475,10 +475,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           setSeriesItems([]);
           return;
         }
+        /* §2026-05-25 fei Phase 3 — same is_premiere/is_recommended priority
+         *   ordering as MySeriesPage so the two listings stay consistent. */
         const { data, error } = await supabase
           .from('series')
           .select('*')
           .eq('user_id', user.id)
+          .order('is_premiere', { ascending: false })
+          .order('is_recommended', { ascending: false })
           .order('updated_at', { ascending: false });
         if (error) throw error;
         if (!cancelled) setSeriesItems(data || []);

@@ -34,10 +34,17 @@ export default function MySeriesPage() {
           navigate('/');
           return;
         }
+        /* §2026-05-25 fei Phase 3 — order by 首发 / 推荐 priority first,
+         *   then most recent. Owner's own listing is mostly chronological
+         *   but if ops flagged any of their series as premiere/recommended
+         *   it floats to the top — matches how curated drops should feel
+         *   on the public-facing side once Discover gets the same sort. */
         const { data, error: e } = await supabase
           .from('series')
           .select('*')
           .eq('user_id', user.id)
+          .order('is_premiere', { ascending: false })
+          .order('is_recommended', { ascending: false })
           .order('updated_at', { ascending: false });
         if (e) throw e;
         if (!cancelled) setItems(data || []);
@@ -190,8 +197,21 @@ export default function MySeriesPage() {
                           <FilmStrip size={40} />
                         </div>
                       )}
-                      <div className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-black/70 text-white border border-white/10">
-                        {s.status}
+                      <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
+                        <div className="px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-black/70 text-white border border-white/10">
+                          {s.status}
+                        </div>
+                        {/* §2026-05-25 fei Phase 3 — 首发/推荐 curation badges */}
+                        {s.is_premiere && (
+                          <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-md">
+                            ★ 首发
+                          </div>
+                        )}
+                        {s.is_recommended && (
+                          <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500 text-white shadow-md">
+                            ♥ 推荐
+                          </div>
+                        )}
                       </div>
                       {epCount > 0 && (
                         <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-[10px] font-medium bg-black/70 text-white">
