@@ -1126,6 +1126,454 @@ function Row({ label, children, emphasize }) {
 }
 
 /* ───────────────────────────────────────────────────────────────────────
+ * PaymentLedgerView — 用户付费详情 (PDF §3.2)
+ *
+ * Unified ledger view across:
+ *   - ucoins_orders     (充值)
+ *   - series_purchases  (整剧买断)
+ *   - episode_unlocks   (单集解锁,即 U-Coins 消费动作)
+ *
+ * Each row normalized to: { ts, user_id, type, amount_cents, ucoins_delta,
+ *                           subject, status, ref_id, source_table }
+ *
+ * Filters: 用户 email/uid 搜索 / 类型 / 时间范围 / 状态
+ * Click row → UserPaymentDrawer (right slide-out) showing that user's
+ * full activity + U-Coins balance + 累计 LTV.
+ *
+ * Phase 2 MVP: client-side union + filter. Backend pagination endpoint
+ * deferred to Phase 3 if order volume grows past ~5k rows / period.
+ * ─────────────────────────────────────────────────────────────────────── */
+
+const TYPE_LABELS = {
+  charge:  { label: '充值',     color: 'text-amber-400',  bg: 'bg-amber-500/15'  },
+  bundle:  { label: '整剧买断', color: 'text-purple-400', bg: 'bg-purple-500/15' },
+  unlock:  { label: '解锁单集', color: 'text-blue-400',   bg: 'bg-blue-500/15'   },
+  member:  { label: '会员解锁', color: 'text-indigo-400', bg: 'bg-indigo-500/15' },
+  refund:  { label: '退款',     color: 'text-rose-400',   bg: 'bg-rose-500/15'   },
+};
+
+const ORDER_STATUS_LABEL = {
+  succeeded:  '成功',
+  pending:    '处理中',
+  refunded:   '退款',
+  failed:     '失败',
+  cancelled:  '已取消',
+};
+
+export function PaymentLedgerView() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [days, setDays] = useState(30);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [ucoinsOrders, setUcoinsOrders] = useState([]);
+  const [bundles, setBundles] = useState([]);
+  const [unlocks, setUnlocks] = useState([]);
+  const [userEmails, setUserEmails] = useState({});
+  const [seriesTitles, setSeriesTitles] = useState({});
+  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 50;
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const floorIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      const [uo, bo, un] = await Promise.all([
+        supabase.from('ucoins_orders').select('*').gte('created_at', floorIso).order('created_at', { ascending: false }).limit(2000),
+        supabase.from('series_purchases').select('*').gte('created_at', floorIso).order('created_at', { ascending: false }).limit(2000),
+        supabase.from('episode_unlocks').select('id,user_id,series_id,episode_id,unlock_type,ucoins_paid,unlocked_at').gte('unlocked_at', floorIso).order('unlocked_at', { ascending: false }).limit(2000),
+      ]);
+      if (uo.error) throw uo.error;
+      if (bo.error) throw bo.error;
+      if (un.error) throw un.error;
+      setUcoinsOrders(uo.data || []);
+      setBundles(bo.data || []);
+      setUnlocks(un.data || []);
+
+      /* §2026-05-25 fei — email hydration deferred to Phase 3 (would need
+       *   a new /api/admin/users/by-ids batch endpoint; the existing
+       *   /api/admin/users/list does substring search only).
+       *   For Phase 2 MVP: short UID is fine, admin can cross-reference
+       *   via the Users tab using the visible UID prefix as a search key. */
+      setUserEmails({});
+
+      // Series titles for bundle + unlock rows
+      const seriesIds = [...new Set([
+        ...(bo.data || []).map(o => o.series_id),
+        ...(un.data || []).map(o => o.series_id),
+      ])].filter(Boolean);
+      if (seriesIds.length > 0) {
+        const { data: sRows } = await supabase.from('series').select('id,title').in('id', seriesIds);
+        const titles = {};
+        for (const s of sRows || []) titles[s.id] = s.title;
+        setSeriesTitles(titles);
+      }
+    } catch (e) {
+      console.error('[PaymentLedgerView] load failed:', e);
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, [days]);
+  useEffect(() => { setPage(0); }, [search, typeFilter, statusFilter, days]);
+
+  /* ── Normalize all three sources to a single row shape ──────────── */
+  const rows = useMemo(() => {
+    const all = [];
+    for (const o of ucoinsOrders) {
+      all.push({
+        ts: o.completed_at || o.created_at,
+        user_id: o.user_id,
+        type: 'charge',
+        amount_cents: o.amount_usd_cents,
+        ucoins_delta: o.status === 'succeeded' ? o.ucoins_to_credit : 0,
+        subject: `充值 ${o.ucoins_to_credit} U-Coins${o.is_first_charge ? ' (首充)' : ''}`,
+        status: o.status,
+        ref_id: o.id,
+        source_table: 'ucoins_orders',
+      });
+    }
+    for (const o of bundles) {
+      all.push({
+        ts: o.completed_at || o.created_at,
+        user_id: o.user_id,
+        type: 'bundle',
+        amount_cents: o.amount_usd_cents,
+        ucoins_delta: 0,
+        subject: `整剧买断:${seriesTitles[o.series_id] || o.series_id.slice(0, 8) + '…'}`,
+        status: o.status,
+        ref_id: o.id,
+        source_table: 'series_purchases',
+      });
+    }
+    for (const u of unlocks) {
+      all.push({
+        ts: u.unlocked_at,
+        user_id: u.user_id,
+        type: u.unlock_type === 'member' ? 'member' : 'unlock',
+        amount_cents: 0,                          // not a $ payment, U-Coins spend or comp
+        ucoins_delta: -(u.ucoins_paid || 0),
+        subject: `解锁 ${seriesTitles[u.series_id] || u.series_id.slice(0, 8) + '…'} (${u.unlock_type})`,
+        status: 'succeeded',                      // unlocks are atomic on success
+        ref_id: u.id,
+        source_table: 'episode_unlocks',
+      });
+    }
+    return all.sort((a, b) => new Date(b.ts) - new Date(a.ts));
+  }, [ucoinsOrders, bundles, unlocks, seriesTitles]);
+
+  const filtered = useMemo(() => {
+    return rows.filter(r => {
+      if (typeFilter !== 'all' && r.type !== typeFilter) return false;
+      if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        const email = (userEmails[r.user_id] || '').toLowerCase();
+        const uid = r.user_id.toLowerCase();
+        if (!email.includes(q) && !uid.includes(q) && !(r.subject || '').toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rows, typeFilter, statusFilter, search, userEmails]);
+
+  const pageRows = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  return (
+    <div className="space-y-4">
+      {/* Filters */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <input
+          type="text"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="搜索 邮箱 / user_id / 主题"
+          className="flex-1 min-w-[260px] bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
+        />
+        <select
+          value={typeFilter}
+          onChange={e => setTypeFilter(e.target.value)}
+          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
+        >
+          <option value="all">全部类型</option>
+          <option value="charge">充值</option>
+          <option value="bundle">整剧买断</option>
+          <option value="unlock">U-Coins 解锁</option>
+          <option value="member">会员解锁</option>
+        </select>
+        <select
+          value={statusFilter}
+          onChange={e => setStatusFilter(e.target.value)}
+          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
+        >
+          <option value="all">全部状态</option>
+          <option value="succeeded">成功</option>
+          <option value="pending">处理中</option>
+          <option value="refunded">退款</option>
+          <option value="failed">失败</option>
+        </select>
+        <select
+          value={days}
+          onChange={e => setDays(Number(e.target.value))}
+          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
+        >
+          <option value={1}>近 1 天</option>
+          <option value={7}>近 7 天</option>
+          <option value={30}>近 30 天</option>
+          <option value={90}>近 90 天</option>
+        </select>
+        <button
+          onClick={load}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm"
+        >
+          <ArrowsClockwise size={14} /> 刷新
+        </button>
+      </div>
+
+      {error && (
+        <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400">{error}</div>
+      )}
+
+      {/* Summary */}
+      <div className="text-xs text-zinc-500">
+        共 {filtered.length} 条记录 (近 {days} 天). 当前页 {page + 1} / {Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))}
+      </div>
+
+      {/* Ledger table */}
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-zinc-500">
+          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+        </div>
+      ) : pageRows.length === 0 ? (
+        <p className="text-sm text-zinc-500 text-center py-12 border border-dashed border-zinc-800 rounded-xl">
+          无匹配记录
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
+          <table className="w-full text-sm">
+            <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
+              <tr>
+                <th className="text-left px-4 py-3">时间</th>
+                <th className="text-left px-4 py-3">用户</th>
+                <th className="text-left px-4 py-3">类型</th>
+                <th className="text-left px-4 py-3">主题</th>
+                <th className="text-right px-4 py-3">金额</th>
+                <th className="text-right px-4 py-3">U-Coins</th>
+                <th className="text-left px-4 py-3">状态</th>
+                <th className="text-left px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/50">
+              {pageRows.map(r => {
+                const tl = TYPE_LABELS[r.type] || TYPE_LABELS.charge;
+                return (
+                  <tr key={`${r.source_table}-${r.ref_id}`} className="hover:bg-zinc-900/30 transition-colors">
+                    <td className="px-4 py-3 text-xs text-zinc-400 whitespace-nowrap">
+                      {r.ts ? new Date(r.ts).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <button
+                        onClick={() => setSelectedUserId(r.user_id)}
+                        className="text-white hover:text-blue-400 truncate max-w-[14rem] block"
+                        title="查看该用户全部活动"
+                      >
+                        {userEmails[r.user_id] || r.user_id.slice(0, 8) + '…'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${tl.bg} ${tl.color}`}>
+                        {tl.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-zinc-300 text-xs truncate max-w-[22rem]">{r.subject}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {r.amount_cents > 0 ? <span className="text-emerald-400">{formatUsdCents(r.amount_cents)}</span> : <span className="text-zinc-600">—</span>}
+                    </td>
+                    <td className={`px-4 py-3 text-right tabular-nums ${r.ucoins_delta > 0 ? 'text-emerald-400' : r.ucoins_delta < 0 ? 'text-rose-400' : 'text-zinc-600'}`}>
+                      {r.ucoins_delta !== 0 ? (r.ucoins_delta > 0 ? '+' : '') + r.ucoins_delta : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                        r.status === 'succeeded' ? 'bg-emerald-500/15 text-emerald-400'
+                      : r.status === 'pending' ? 'bg-amber-500/15 text-amber-400'
+                      : r.status === 'refunded' ? 'bg-rose-500/15 text-rose-400'
+                      : 'bg-zinc-700/40 text-zinc-400'
+                      }`}>
+                        {ORDER_STATUS_LABEL[r.status] || r.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-[10px] text-zinc-600 font-mono">{r.ref_id?.slice(0, 8)}…</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Pagination */}
+      {filtered.length > PAGE_SIZE && (
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <button
+            onClick={() => setPage(p => Math.max(0, p - 1))}
+            disabled={page === 0}
+            className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm disabled:opacity-40"
+          >
+            上一页
+          </button>
+          <span className="text-sm text-zinc-400 tabular-nums">{page + 1} / {Math.ceil(filtered.length / PAGE_SIZE)}</span>
+          <button
+            onClick={() => setPage(p => p + 1)}
+            disabled={(page + 1) * PAGE_SIZE >= filtered.length}
+            className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm disabled:opacity-40"
+          >
+            下一页
+          </button>
+        </div>
+      )}
+
+      {selectedUserId && (
+        <UserPaymentDrawer
+          userId={selectedUserId}
+          userEmail={userEmails[selectedUserId]}
+          allRows={rows.filter(r => r.user_id === selectedUserId)}
+          onClose={() => setSelectedUserId(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── UserPaymentDrawer — 单用户全部活动 + U-Coins 余额 + 累计 LTV ─── */
+function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
+  const [balance, setBalance] = useState(null);
+  const [balanceLoading, setBalanceLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setBalanceLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('wallet_balance')
+          .select('*')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (cancelled) return;
+        if (error) console.warn('[UserPaymentDrawer] balance fetch:', error);
+        setBalance(data || { ucoins_balance: 0, ucoins_lifetime_purchased: 0, ucoins_lifetime_spent: 0 });
+      } finally {
+        if (!cancelled) setBalanceLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  const ltv = useMemo(() => {
+    const charged = allRows.filter(r => (r.type === 'charge' || r.type === 'bundle') && r.status === 'succeeded')
+      .reduce((s, r) => s + r.amount_cents, 0);
+    const succeeded = allRows.filter(r => r.status === 'succeeded').length;
+    const refunded = allRows.filter(r => r.status === 'refunded').reduce((s, r) => s + r.amount_cents, 0);
+    return { charged, succeeded, refunded, net: charged - refunded };
+  }, [allRows]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70" onClick={onClose}>
+      <div
+        className="absolute top-0 right-0 h-full w-full max-w-2xl bg-zinc-950 border-l border-zinc-800 overflow-y-auto"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-medium text-white">用户付费详情</h3>
+            <p className="text-xs text-zinc-500 mt-0.5 font-mono">{userEmail || userId}</p>
+          </div>
+          <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
+        </div>
+
+        <div className="p-6 space-y-5">
+          {/* Wallet balance card */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">当前余额</div>
+              <div className="text-xl font-semibold text-amber-400 tabular-nums">
+                {balanceLoading ? '…' : `${balance?.ucoins_balance || 0}`}
+              </div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">U-Coins</div>
+            </div>
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计充值</div>
+              <div className="text-xl font-semibold text-emerald-400 tabular-nums">
+                {balanceLoading ? '…' : `${balance?.ucoins_lifetime_purchased || 0}`}
+              </div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">U-Coins</div>
+            </div>
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计消费</div>
+              <div className="text-xl font-semibold text-rose-400 tabular-nums">
+                {balanceLoading ? '…' : `${balance?.ucoins_lifetime_spent || 0}`}
+              </div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">U-Coins</div>
+            </div>
+          </div>
+
+          {/* LTV */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计付费 (LTV)</div>
+              <div className="text-2xl font-semibold text-white tabular-nums">{formatUsdCents(ltv.charged)}</div>
+              <div className="text-[10px] text-zinc-500 mt-1">{ltv.succeeded} 笔成功</div>
+            </div>
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">净付费 (扣退款)</div>
+              <div className="text-2xl font-semibold text-emerald-400 tabular-nums">{formatUsdCents(ltv.net)}</div>
+              <div className="text-[10px] text-zinc-500 mt-1">退款 {formatUsdCents(ltv.refunded)}</div>
+            </div>
+          </div>
+
+          {/* Full activity list */}
+          <div>
+            <h4 className="text-xs uppercase tracking-wider text-zinc-500 mb-2">该用户全部活动 ({allRows.length})</h4>
+            {allRows.length === 0 ? (
+              <p className="text-sm text-zinc-500 text-center py-6 border border-dashed border-zinc-800 rounded-xl">无记录</p>
+            ) : (
+              <div className="space-y-1">
+                {allRows.map(r => {
+                  const tl = TYPE_LABELS[r.type] || TYPE_LABELS.charge;
+                  return (
+                    <div key={`${r.source_table}-${r.ref_id}`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-900/40 border border-zinc-800/60">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-medium ${tl.bg} ${tl.color}`}>{tl.label}</span>
+                          <span className="text-[10px] text-zinc-500">{r.ts && new Date(r.ts).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <div className="text-xs text-zinc-300 truncate">{r.subject}</div>
+                      </div>
+                      <div className="text-right ml-3">
+                        {r.amount_cents > 0 && <div className="text-xs text-emerald-400 tabular-nums">{formatUsdCents(r.amount_cents)}</div>}
+                        {r.ucoins_delta !== 0 && (
+                          <div className={`text-[10px] tabular-nums ${r.ucoins_delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {r.ucoins_delta > 0 ? '+' : ''}{r.ucoins_delta} U-Coins
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────
  * DailyTrendChart — stacked bar (U-Coins + bundle) per day
  *
  * Pure inline SVG so we don't pull in chart.js / recharts (each is
