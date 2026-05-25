@@ -212,6 +212,56 @@ export default function SeriesDetailPage() {
     }
   };
 
+  /* §2026-05-25 fei — when the active episode finishes playing, auto-
+   * advance to the next ready episode in the list. Auto-advance respects
+   * the paywall: if the next episode is locked, open PaywallModal instead
+   * of silently doing nothing. User picks "unlock + continue" or closes.
+   *
+   * Legacy (non-v2) episodes: just swap index, no access check.
+   *
+   * Last episode: stop (don't loop). Render station footer below shows
+   * "All done" implicit state. */
+  const handleEpisodeEnded = async () => {
+    const nextIdx = activeIdx + 1;
+    if (nextIdx >= playableEpisodes.length) {
+      console.log('[SeriesDetailPage] series end — no more episodes');
+      return;
+    }
+    const nextEp = playableEpisodes[nextIdx];
+
+    if (!nextEp._is_v2) {
+      // Legacy row — always free
+      setActiveEpIdx(nextIdx);
+      return;
+    }
+
+    // V2 — must check access before continuing
+    let access = accessMap[nextEp.id];
+    if (!access) {
+      setLoadingAccess(nextEp.id);
+      try {
+        access = await fetchEpisodeAccess({ episodeId: nextEp.id });
+        setAccessMap(prev => ({ ...prev, [nextEp.id]: access }));
+      } catch (err) {
+        console.warn('[SeriesDetailPage] auto-advance access check failed:', err);
+        setLoadingAccess(null);
+        return;
+      } finally {
+        setLoadingAccess(null);
+      }
+    }
+
+    if (access?.can_watch) {
+      setActiveEpIdx(nextIdx);
+      setActiveEpV2Id(nextEp.id);
+    } else if (access?.reason === 'locked') {
+      // Open paywall for the next ep without changing the player yet —
+      //   user sees the "ended" state on current ep while paywall asks
+      //   them to unlock the next one.
+      setPaywallEp(nextEp);
+    }
+  };
+
   /* Called by PaywallModal after a successful unlock. Refetch access
    * (now should return can_watch=true), close the modal, start playback. */
   const handlePaywallUnlocked = async (unlockRes) => {
@@ -281,7 +331,9 @@ export default function SeriesDetailPage() {
         contentTitle={series?.title}
       />
 
-      <div className="max-w-5xl mx-auto px-4 py-6 md:py-10">
+      {/* §2026-05-25 fei — bumped max-w-5xl → max-w-7xl to make room for
+          the new 2-col layout (player + sticky episode list sidebar). */}
+      <div className="max-w-7xl mx-auto px-4 py-6 md:py-10">
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <div className="mb-8">
           <div className="flex items-center gap-2 flex-wrap mb-2">
@@ -345,6 +397,11 @@ export default function SeriesDetailPage() {
           )}
         </div>
 
+        {/* §2026-05-25 fei — 2-col layout on lg+ so the episode list stays
+            visible (sticky sidebar) while a video plays. On mobile we keep
+            the original stacked layout: player on top, list below. */}
+        <div className="lg:flex lg:gap-6 lg:items-start">
+          <div className="lg:flex-1 lg:min-w-0">
         {/* ─── Player ─────────────────────────────────────────────────── */}
         {activeEp ? (
           <div className="mb-6">
@@ -358,9 +415,12 @@ export default function SeriesDetailPage() {
                 autoPlay
                 playsInline
                 className="w-full h-full object-contain"
+                /* §2026-05-25 fei — auto-advance on episode end, with
+                   paywall check on the next episode. See handleEpisodeEnded. */
+                onEnded={handleEpisodeEnded}
               />
             </div>
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex items-center gap-2 flex-wrap">
               <span className="text-xs text-label-tertiary">Now playing</span>
               <span className="text-sm font-medium">{activeEp.title || `Episode ${activeIdx + 1}`}</span>
               {/* §2026-05-25 fei — show unlock reason chip if v2 + paid */}
@@ -370,6 +430,12 @@ export default function SeriesDetailPage() {
                   {activeAccess.reason === 'ucoins' && '已解锁'}
                   {activeAccess.reason === 'bundle' && '整剧买断'}
                   {activeAccess.reason === 'member' && '会员'}
+                </span>
+              )}
+              {/* §2026-05-25 fei — "next up" peek so user knows what's coming */}
+              {activeIdx + 1 < playableEpisodes.length && (
+                <span className="text-[11px] text-label-tertiary ml-auto">
+                  下一集自动播放:{playableEpisodes[activeIdx + 1].title || `Episode ${playableEpisodes[activeIdx + 1].episode_no}`}
                 </span>
               )}
             </div>
@@ -392,10 +458,14 @@ export default function SeriesDetailPage() {
             No episodes available yet.
           </div>
         )}
+          </div>
 
-        {/* ─── Episode list ───────────────────────────────────────────── */}
+          {/* ─── Episode list ───────────────────────────────────────────── */}
+          {/* §2026-05-25 fei — sticky sidebar on lg+, stacked on mobile.
+              Wider grid on mobile (1 col), single column on desktop sidebar
+              (was 3-col grid below player; now narrow vertical list). */}
         {playableEpisodes.length > 0 && (
-          <div>
+          <div className="lg:w-80 lg:shrink-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
             <h3 className="text-base font-medium mb-3 flex items-center gap-2">
               All episodes
               {isV2 && series.free_episodes_count > 0 && (
@@ -404,7 +474,7 @@ export default function SeriesDetailPage() {
                 </span>
               )}
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
               {playableEpisodes.map((ep, idx) => {
                 const isActive = idx === activeIdx;
                 const access = accessMap[ep.id];
@@ -506,6 +576,7 @@ export default function SeriesDetailPage() {
             </div>
           </div>
         )}
+        </div>{/* end lg:flex wrapper (player + episode list side by side) */}
 
         {/* §2026-05-25 fei — Paywall modal */}
         <PaywallModal
