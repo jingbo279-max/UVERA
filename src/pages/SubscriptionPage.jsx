@@ -89,6 +89,10 @@ const PLANS = [
       'Seedance 2.0 Pro model',
       'No watermark',
       '500 monthly tokens + 6 daily login tokens',
+      // §2026-05-25 fei Phase 2 — drama membership benefit. Per
+      //   system_settings.drama_member_tiers, starter+ counts as drama
+      //   member: free access to series where member_free=true.
+      '短剧会员:可免费观看标记 "会员免费" 的付费剧集',
     ],
   },
   {
@@ -109,6 +113,7 @@ const PLANS = [
       'No watermark',
       'Series creation enabled',
       '1,500 monthly tokens + 6 daily login tokens',
+      '短剧会员:可免费观看标记 "会员免费" 的付费剧集',
     ],
   },
   {
@@ -128,6 +133,7 @@ const PLANS = [
       'No watermark',
       'Series + Flow editor (full creative control)',
       '5,000 monthly tokens + 6 daily login tokens',
+      '短剧会员:可免费观看标记 "会员免费" 的付费剧集',
     ],
   },
 ];
