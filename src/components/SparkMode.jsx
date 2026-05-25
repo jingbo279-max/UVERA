@@ -1575,17 +1575,9 @@ export default function SparkMode({
                 pointerEvents: 'none',
               }}
             >
-              {/* 2026-05-17 Leon — Replay + Branch CTA 改用 shared composites
-                  (`<VideoReplayButton>` / `<VideoEndCTAButton>`),与 Library 同源,
-                  改一处两处同步。 */}
+              {/* §2026-05-25 fei — Branch CTA removed per product decision
+                  (feature being retired). Replay button kept. */}
               <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
-              <VideoEndCTAButton
-                onClick={handleViewBranchTree}
-                icon={TreeStructure}
-                style={{ pointerEvents: 'auto' }}
-              >
-                Branch
-              </VideoEndCTAButton>
               <span
                 style={{
                   color: 'rgba(255,255,255,0.72)',
@@ -2092,20 +2084,12 @@ export default function SparkMode({
               className="absolute inset-0 flex flex-col items-center justify-center gap-7 z-10"
               style={{ pointerEvents: 'none' }}
             >
-              {/* 2026-05-17 Leon — Replay + Branch 改用 shared composites
-                  (同 mobile 变体 + LibraryPage 同源)。该变体的 inline 样式正是
-                  composites 当前 canonical spec 的来源,迁移后零像素差异。 */}
+              {/* §2026-05-25 fei — Branch CTA removed (feature retired).
+                  Proof text stays as secondary metadata block. */}
               <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
 
-              {/* Group 2: Branch CTA + proof text (bound, secondary) */}
+              {/* Group 2: proof text (secondary metadata, no Branch button) */}
               <div className="flex flex-col items-center gap-2">
-                <VideoEndCTAButton
-                  onClick={handleViewBranchTree}
-                  icon={TreeStructure}
-                  style={{ pointerEvents: 'auto' }}
-                >
-                  Branch
-                </VideoEndCTAButton>
                 {/* 2026-05-06 Leon — proof text 加 subtle chip bg + visionOS
                  * Tertiary 文字（@25）— 比 loading text (@55) 再低一档，
                  * 反映其纯 metadata 角色（非状态信息）。 */}
@@ -2358,16 +2342,14 @@ export default function SparkMode({
                 )}
               </div>
 
-              {/* Download — 2026-05-17 Leon: 新加,与 LibraryPage work-detail 同位
-                  右簇,handler 同款 fetch+blob 流程,触发原生下载对话框。 */}
-              <button
-                onClick={handleDownloadSparkVideo}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors text-white"
-                aria-label="Download video"
-                title="Download video"
-              >
-                <DownloadSimple size={18} weight="bold" />
-              </button>
+              {/* §2026-05-25 fei — Download button removed from public
+                  player chrome. Was showing on EVERY video (not just user's
+                  own), which is a content-protection / copyright issue:
+                  creators don't want their work casually downloaded.
+                  Library still has a per-work download button for the user's
+                  OWN content (LibraryPage work-detail modal). The downloader
+                  helper (handleDownloadSparkVideo) is kept in case admin
+                  surfaces re-add the button later, but no UI invokes it. */}
 
               {/* PiP (P2-2: Picture-in-Picture API) */}
               <button
