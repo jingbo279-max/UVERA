@@ -15,8 +15,8 @@ import {
 import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
 // §2026-05-25 fei — Phase 1 / 2 短剧付费 admin views (separate file to keep
 //   AdminDashboard.jsx from growing past 8k lines).
-import { DramaRevenueView, DramaSeriesView, SettlementsView, PaymentLedgerView } from './DramaAdminViews';
-import { Coin as DramaCoin, FilmReel, Receipt as ReceiptIcon, Wallet as WalletIcon } from '@phosphor-icons/react';
+import { DramaRevenueView, DramaSeriesView, SettlementsView, PaymentLedgerView, AcquisitionCostsView } from './DramaAdminViews';
+import { Coin as DramaCoin, FilmReel, Receipt as ReceiptIcon, Wallet as WalletIcon, Megaphone } from '@phosphor-icons/react';
 
 // Reusable components
 const StatCard = ({ title, value, icon: Icon, color }) => (
@@ -7347,6 +7347,7 @@ export default function AdminDashboard() {
     { id: 'drama-series',      label: '剧集管理',   icon: FilmReel },
     { id: 'drama-settlements', label: '分成结算',   icon: ReceiptIcon },
     { id: 'drama-ledger',      label: '付费流水',   icon: WalletIcon },
+    { id: 'drama-acquisition', label: '投流 ROI',   icon: Megaphone },
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'help', label: 'Help Articles', icon: Question },
@@ -7485,6 +7486,7 @@ export default function AdminDashboard() {
           {activeTab === 'drama-series' && <DramaSeriesView />}
           {activeTab === 'drama-settlements' && <SettlementsView />}
           {activeTab === 'drama-ledger' && <PaymentLedgerView />}
+          {activeTab === 'drama-acquisition' && <AcquisitionCostsView />}
           {activeTab === 'works' && (
             <WorksView 
               works={works} 

@@ -1731,3 +1731,396 @@ function CompositionDonut({ parts, total }) {
     </div>
   );
 }
+
+/* ───────────────────────────────────────────────────────────────────────
+ * AcquisitionCostsView — 归因投流成本管理 (Phase 3 PDF §7 第三期)
+ *
+ * Lets admin record per-series × per-period × per-channel ad spend.
+ * Settlement engine then deducts the SUM from GMV when computing
+ * distributable revenue (system_settings.default_include_acquisition_cost = true).
+ *
+ * UI:
+ *   - Period filter (default current month) + "查看上月 / 下月" arrows
+ *   - "录入花费" button → modal (series picker / channel select / amount)
+ *   - Cost table with ROI column (GMV in same period ÷ acquisition cost)
+ *   - Per-row 编辑 / 删除
+ * ─────────────────────────────────────────────────────────────────────── */
+
+const ACQ_CHANNELS = [
+  { id: 'facebook',   label: 'Facebook / Meta' },
+  { id: 'google',     label: 'Google Ads' },
+  { id: 'tiktok',     label: 'TikTok Ads' },
+  { id: 'influencer', label: 'Influencer / KOL' },
+  { id: 'other',      label: 'Other' },
+];
+
+export function AcquisitionCostsView() {
+  const [period, setPeriod] = useState(currentPeriod());
+  const [loading, setLoading] = useState(true);
+  const [costs, setCosts] = useState([]);
+  const [seriesList, setSeriesList] = useState([]);
+  const [seriesGmv, setSeriesGmv] = useState({});      // for ROI column
+  const [error, setError] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
+
+  const fetchAuthed = async (path, init = {}) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error('Not authenticated');
+    return fetch(path, {
+      ...init,
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+  };
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [costsResp, sList, gmvResp] = await Promise.all([
+        fetchAuthed(`/api/admin/acquisition-costs?period=${encodeURIComponent(period)}`),
+        // For the series picker in the modal + title lookup
+        supabase.from('series').select('id,title,user_id').order('updated_at', { ascending: false }).limit(500),
+        // GMV per series for ROI column — use settlements if generated, else just sum orders
+        fetchAuthed(`/api/admin/settlements?period=${encodeURIComponent(period)}`),
+      ]);
+      const cj = await costsResp.json();
+      if (!costsResp.ok || cj?.success === false) throw new Error(cj?.errMessage || 'Failed to load costs');
+      setCosts(cj.rows || []);
+      setSeriesList(sList.data || []);
+      const gj = await gmvResp.json();
+      if (gj.success && Array.isArray(gj.rows)) {
+        const map = {};
+        for (const r of gj.rows) map[r.series_id] = r.gmv_cents;
+        setSeriesGmv(map);
+      } else {
+        setSeriesGmv({});
+      }
+    } catch (e) {
+      console.error('[AcquisitionCostsView] load failed:', e);
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [period]);
+
+  /* Per-series totals for the ROI summary */
+  const perSeries = useMemo(() => {
+    const map = new Map();
+    for (const c of costs) {
+      const prev = map.get(c.series_id) || { series_id: c.series_id, title: c.series?.title || c.series_id.slice(0,8)+'…', totalCents: 0, channels: [] };
+      prev.totalCents += c.amount_usd_cents;
+      prev.channels.push(c);
+      map.set(c.series_id, prev);
+    }
+    const out = [...map.values()].map(s => ({
+      ...s,
+      gmv: seriesGmv[s.series_id] || 0,
+      roi: s.totalCents > 0 ? (seriesGmv[s.series_id] || 0) / s.totalCents : null,
+    }));
+    out.sort((a, b) => b.totalCents - a.totalCents);
+    return out;
+  }, [costs, seriesGmv]);
+
+  const grandTotal = costs.reduce((s, c) => s + c.amount_usd_cents, 0);
+  const grandGmv = perSeries.reduce((s, p) => s + p.gmv, 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-zinc-400">周期</label>
+          <select
+            value={period}
+            onChange={e => setPeriod(e.target.value)}
+            className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
+          >
+            {lastNPeriods(12).map(p => (
+              <option key={p} value={p}>{p}{p === currentPeriod() ? ' (本月)' : ''}</option>
+            ))}
+          </select>
+          <button onClick={load} className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm">
+            <ArrowsClockwise size={14} /> 刷新
+          </button>
+        </div>
+        <button
+          onClick={() => { setEditingRow(null); setModalOpen(true); }}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium"
+        >
+          <Coin size={14} weight="fill" /> 录入花费
+        </button>
+      </div>
+
+      {error && (
+        <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400 flex items-center gap-2">
+          <Warning size={16} /> {error}
+        </div>
+      )}
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <MetricCard icon={Coin}    label={`${period} 总投流`}  value={formatUsdCents(grandTotal)} hint={`${costs.length} 条记录`} color="rose" />
+        <MetricCard icon={ChartBar} label="同期 GMV (结算)"    value={formatUsdCents(grandGmv)}   hint={perSeries.length ? `${perSeries.length} 部剧` : '需先生成结算'} color="emerald" />
+        <MetricCard
+          icon={Trophy}
+          label="整体 ROI"
+          value={grandTotal > 0 ? `${(grandGmv / grandTotal).toFixed(2)}×` : '—'}
+          hint="GMV ÷ 投流花费"
+          color={grandTotal > 0 && grandGmv / grandTotal >= 1.5 ? 'emerald' : 'amber'}
+        />
+      </div>
+
+      {/* Per-series ROI table */}
+      <div>
+        <h3 className="text-sm font-medium text-zinc-300 mb-2">按剧 ROI</h3>
+        {loading ? (
+          <div className="flex items-center justify-center py-12 text-zinc-500">
+            <CircleNotch size={24} className="animate-spin mr-2" /> 加载中…
+          </div>
+        ) : perSeries.length === 0 ? (
+          <p className="text-sm text-zinc-500 text-center py-8 border border-dashed border-zinc-800 rounded-xl">
+            该周期暂无投流记录。点击"录入花费"录入。
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
+            <table className="w-full text-sm">
+              <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
+                <tr>
+                  <th className="text-left px-4 py-3">剧集</th>
+                  <th className="text-left px-4 py-3">渠道分布</th>
+                  <th className="text-right px-4 py-3">投流合计</th>
+                  <th className="text-right px-4 py-3">同期 GMV</th>
+                  <th className="text-right px-4 py-3">ROI</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/50">
+                {perSeries.map(s => {
+                  const roiColor = s.roi == null ? 'text-zinc-500'
+                    : s.roi >= 2 ? 'text-emerald-400 font-semibold'
+                    : s.roi >= 1 ? 'text-blue-400'
+                    : 'text-rose-400';
+                  return (
+                    <tr key={s.series_id} className="hover:bg-zinc-900/30">
+                      <td className="px-4 py-3 text-white font-medium truncate max-w-[16rem]">{s.title}</td>
+                      <td className="px-4 py-3 text-xs text-zinc-400">
+                        {s.channels.map(c => (
+                          <span key={c.id} className="inline-block mr-2 mb-1 px-1.5 py-0.5 rounded bg-zinc-800/80">
+                            {c.channel}: {formatUsdCents(c.amount_usd_cents)}
+                          </span>
+                        ))}
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-rose-400 font-medium">{formatUsdCents(s.totalCents)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-emerald-400">{formatUsdCents(s.gmv)}</td>
+                      <td className={`px-4 py-3 text-right tabular-nums ${roiColor}`}>{s.roi == null ? '—' : `${s.roi.toFixed(2)}×`}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Raw rows table */}
+      <div>
+        <h3 className="text-sm font-medium text-zinc-300 mb-2">明细 ({costs.length})</h3>
+        {costs.length === 0 ? null : (
+          <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
+            <table className="w-full text-sm">
+              <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
+                <tr>
+                  <th className="text-left px-4 py-3">剧集</th>
+                  <th className="text-left px-4 py-3">渠道</th>
+                  <th className="text-right px-4 py-3">金额</th>
+                  <th className="text-left px-4 py-3">备注</th>
+                  <th className="text-left px-4 py-3">录入时间</th>
+                  <th className="text-left px-4 py-3">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/50">
+                {costs.map(c => (
+                  <tr key={c.id} className="hover:bg-zinc-900/30">
+                    <td className="px-4 py-3 text-white text-xs truncate max-w-[14rem]">{c.series?.title || c.series_id.slice(0,8)+'…'}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">{c.channel}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-white">{formatUsdCents(c.amount_usd_cents)}</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400 truncate max-w-[18rem]">{c.notes || '—'}</td>
+                    <td className="px-4 py-3 text-[10px] text-zinc-500">{c.created_at && new Date(c.created_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td className="px-4 py-3 flex items-center gap-1">
+                      <button onClick={() => { setEditingRow(c); setModalOpen(true); }} className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded text-xs">
+                        <PencilSimple size={11} />
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!window.confirm('删除该条投流记录?该周期结算需重新生成才能反映改动。')) return;
+                          try {
+                            const resp = await fetchAuthed(`/api/admin/acquisition-costs/${c.id}`, { method: 'DELETE' });
+                            const j = await resp.json();
+                            if (!resp.ok || j?.success === false) throw new Error(j?.errMessage || 'Delete failed');
+                            load();
+                          } catch (e) {
+                            alert('删除失败: ' + e.message);
+                          }
+                        }}
+                        className="px-2 py-1 bg-rose-900/40 hover:bg-rose-800/60 text-rose-400 rounded text-xs"
+                      >
+                        <X size={11} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {modalOpen && (
+        <AcquisitionCostModal
+          period={period}
+          seriesList={seriesList}
+          row={editingRow}
+          onClose={() => setModalOpen(false)}
+          onSaved={() => { setModalOpen(false); load(); }}
+        />
+      )}
+
+      <p className="text-[10px] text-zinc-600 text-center">
+        投流花费纳入结算公式的 A (PDF §4.2)。需重新生成本月结算单才能反映改动 (分成结算 → 重新计算)。
+      </p>
+    </div>
+  );
+}
+
+function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose, onSaved }) {
+  const [seriesId, setSeriesId] = useState(row?.series_id || '');
+  const [period, setPeriod] = useState(row?.period || initialPeriod);
+  const [channel, setChannel] = useState(row?.channel || 'facebook');
+  const [amountUsd, setAmountUsd] = useState(row ? (row.amount_usd_cents / 100).toString() : '');
+  const [notes, setNotes] = useState(row?.notes || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  const isEdit = !!row;
+
+  const fetchAuthed = async (path, init = {}) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error('Not authenticated');
+    return fetch(path, {
+      ...init,
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const amount = Math.round(parseFloat(amountUsd) * 100);
+      if (isNaN(amount) || amount < 0) throw new Error('金额无效');
+      if (!seriesId) throw new Error('请选择剧集');
+
+      let resp;
+      if (isEdit) {
+        resp = await fetchAuthed(`/api/admin/acquisition-costs/${row.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ amount_usd_cents: amount, notes }),
+        });
+      } else {
+        resp = await fetchAuthed('/api/admin/acquisition-costs', {
+          method: 'POST',
+          body: JSON.stringify({ series_id: seriesId, period, channel, amount_usd_cents: amount, notes }),
+        });
+      }
+      const j = await resp.json();
+      if (!resp.ok || j?.success === false) throw new Error(j?.errMessage || 'Save failed');
+      onSaved();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+        <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
+          <h3 className="text-base font-medium text-white">{isEdit ? '编辑投流记录' : '录入投流花费'}</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
+        </div>
+        <div className="p-6 space-y-4">
+          <Field label="剧集">
+            <select
+              value={seriesId}
+              onChange={e => setSeriesId(e.target.value)}
+              disabled={isEdit}
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
+            >
+              <option value="">选择剧集…</option>
+              {seriesList.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+            </select>
+          </Field>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="周期">
+              <select
+                value={period}
+                onChange={e => setPeriod(e.target.value)}
+                disabled={isEdit}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
+              >
+                {lastNPeriods(12).map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </Field>
+            <Field label="渠道">
+              <select
+                value={channel}
+                onChange={e => setChannel(e.target.value)}
+                disabled={isEdit}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
+              >
+                {ACQ_CHANNELS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </Field>
+          </div>
+
+          <Field label="金额 (USD)">
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 text-sm">$</span>
+              <input
+                type="number" step="0.01" min="0" placeholder="1500.00"
+                value={amountUsd}
+                onChange={e => setAmountUsd(e.target.value)}
+                className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+              />
+            </div>
+          </Field>
+
+          <Field label="备注 (可选)">
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              rows={2}
+              placeholder="例:5/15-5/20 Meta 信息流 campaign A123"
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm resize-none"
+            />
+          </Field>
+
+          {error && <div className="px-3 py-2 rounded bg-red-500/10 border border-red-500/30 text-xs text-red-400">{error}</div>}
+        </div>
+        <div className="px-6 py-4 border-t border-zinc-800 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">取消</button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
+          >
+            {saving ? <><CircleNotch size={14} className="animate-spin" /> 保存中</> : '保存'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
