@@ -68,6 +68,22 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     onPlay,
     onError,
     onVolumeChange,
+    /* §2026-05-25 fei — content-protection defaults.
+     *
+     * Suppress the browser-native download UI by default everywhere:
+     *   · controlsList="nodownload"  — hides Chrome's overflow-menu
+     *     "Download" item next to fullscreen + PiP
+     *   · onContextMenu preventDefault — disables right-click "Save
+     *     Video As..." (the other obvious save path)
+     *   · disablePictureInPicture — closes the PiP capture vector
+     *
+     * Opt-in via allowDownload={true} for admin / preview surfaces
+     * that legitimately need the native save flow.
+     *
+     * Users still have the per-work Download button in Library for
+     * their OWN content (separate dedicated downloadVideo.js blob flow),
+     * which is fine — they own that work. */
+    allowDownload = false,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -300,6 +316,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       onPlay={onPlay}
       onError={onError}
       onVolumeChange={onVolumeChange}
+      /* §2026-05-25 fei — block native download UI + right-click save
+         unless caller explicitly opts in (allowDownload=true). */
+      controlsList={allowDownload ? undefined : 'nodownload noremoteplayback'}
+      disablePictureInPicture={!allowDownload}
+      onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
     />
   );
 });

@@ -3937,10 +3937,12 @@ const CloudflareStreamUploader = () => {
           </div>
           <div className="mt-4 rounded-xl overflow-hidden aspect-video bg-black max-w-lg mx-auto border border-zinc-800">
             {/* §2026-05-23 fei: was <Stream> iframe; now native via UnifiedVideoPlayer */}
+            {/* §2026-05-25 fei: admin preview — keep native download */}
             <UnifiedVideoPlayer
               src={`https://videodelivery.net/${uploadResult}/manifest/video.m3u8`}
               controls
               playsInline
+              allowDownload
               className="w-full h-full"
             />
           </div>
@@ -4055,11 +4057,13 @@ const WorksView = ({ works, onDelete }) => {
           </button>
           <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative">
             {/* §2026-05-23 fei: collapsed Stream/<video> branch to UnifiedVideoPlayer */}
+            {/* §2026-05-25 fei: admin preview — keep native download for inspection */}
             <UnifiedVideoPlayer
               src={playingVideo}
               controls
               autoPlay
               playsInline
+              allowDownload
               className="w-full h-full object-contain"
             />
           </div>
