@@ -13,6 +13,10 @@ import {
   deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
 import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
+// §2026-05-25 fei — Phase 1 短剧付费 admin views (separate file to keep
+//   AdminDashboard.jsx from growing past 8k lines).
+import { DramaRevenueView, DramaSeriesView } from './DramaAdminViews';
+import { Coin as DramaCoin, FilmReel } from '@phosphor-icons/react';
 
 // Reusable components
 const StatCard = ({ title, value, icon: Icon, color }) => (
@@ -7338,6 +7342,9 @@ export default function AdminDashboard() {
     { id: 'reports', label: 'Reports', icon: Flag },
     { id: 'logs', label: 'Generation Logs', icon: ChartBar },
     { id: 'config', label: 'Homepage Feed', icon: Database },
+    // §2026-05-25 fei — Phase 1 短剧付费
+    { id: 'drama-revenue', label: '剧集收益',   icon: DramaCoin },
+    { id: 'drama-series',  label: '剧集管理',   icon: FilmReel },
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'help', label: 'Help Articles', icon: Question },
@@ -7471,6 +7478,9 @@ export default function AdminDashboard() {
           {activeTab === 'devlog' && <DevLogView />}
           {activeTab === 'chat' && <TeamChatView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
+          {/* §2026-05-25 fei — Phase 1 短剧付费 admin views */}
+          {activeTab === 'drama-revenue' && <DramaRevenueView />}
+          {activeTab === 'drama-series' && <DramaSeriesView />}
           {activeTab === 'works' && (
             <WorksView 
               works={works} 

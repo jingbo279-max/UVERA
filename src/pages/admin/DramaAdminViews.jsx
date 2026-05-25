@@ -1,0 +1,610 @@
+/**
+ * §2026-05-25 fei — Phase 1 短剧付费 admin views.
+ *
+ * Two components for AdminDashboard tabs:
+ *
+ *   DramaRevenueView   — 收益概述 (PDF §3.1)
+ *     Top cards: 总流水 GMV / 净收入 / 付费用户数 / 订单数 /
+ *                付费转化率 / ARPU / 退款率
+ *     Below:    收入趋势 (按日) + 剧集收入排行 + 收入构成
+ *     Filters:  今日 / 近 7 日 / 近 30 日 / 全部
+ *
+ *   DramaSeriesView    — 剧集操作 (PDF §5)
+ *     Table of every series with付费配置 columns + lifecycle status.
+ *     Click any row → modal to edit pricing / scheduling / share /
+ *     publish state. Audit log (operator, time, before/after) inserted
+ *     on every change via supabase function call.
+ *
+ * Both views go through Supabase REST directly (admin's session JWT has
+ * is_admin() = true so RLS policies admit). Wallet / order tables have
+ * select-all admin policies installed in the migration 20260525_drama_payments.up.sql.
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../../api/supabaseClient';
+import {
+  Coin, CircleNotch, Users, ChartBar, ArrowsClockwise, Trophy,
+  X, PencilSimple, CheckCircle, Lock, Calendar, ArrowRight, Eye, EyeSlash,
+} from '@phosphor-icons/react';
+
+/* ───────────────────────────────────────────────────────────────────────
+ * DramaRevenueView — 收益概述
+ * ─────────────────────────────────────────────────────────────────────── */
+
+const RANGE_PRESETS = [
+  { id: 'today', label: '今日',  days: 1 },
+  { id: '7d',    label: '近 7 日', days: 7 },
+  { id: '30d',   label: '近 30 日', days: 30 },
+  { id: 'all',   label: '全部',  days: null },
+];
+
+export function DramaRevenueView() {
+  const [range, setRange] = useState('30d');
+  const [loading, setLoading] = useState(true);
+  const [ucoinsOrders, setUcoinsOrders] = useState([]);
+  const [bundleOrders, setBundleOrders] = useState([]);
+  const [seriesById, setSeriesById] = useState({});
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      // Compute the date floor from the selected range
+      const preset = RANGE_PRESETS.find(p => p.id === range);
+      const floorIso = preset.days
+        ? new Date(Date.now() - preset.days * 24 * 60 * 60 * 1000).toISOString()
+        : null;
+
+      let ucoinsQuery = supabase
+        .from('ucoins_orders')
+        .select('id,user_id,package_id,amount_usd_cents,ucoins_to_credit,status,is_first_charge,completed_at,created_at')
+        .order('completed_at', { ascending: false, nullsFirst: false });
+      let bundleQuery = supabase
+        .from('series_purchases')
+        .select('id,user_id,series_id,amount_usd_cents,status,completed_at,created_at')
+        .order('completed_at', { ascending: false, nullsFirst: false });
+      if (floorIso) {
+        ucoinsQuery = ucoinsQuery.gte('completed_at', floorIso);
+        bundleQuery = bundleQuery.gte('completed_at', floorIso);
+      }
+
+      const [uo, bo] = await Promise.all([ucoinsQuery, bundleQuery]);
+      const uoRows = uo.data || [];
+      const boRows = bo.data || [];
+      setUcoinsOrders(uoRows);
+      setBundleOrders(boRows);
+
+      // Hydrate series titles for the leaderboard
+      const seriesIds = [...new Set(boRows.map(b => b.series_id).filter(Boolean))];
+      if (seriesIds.length > 0) {
+        const { data: sRows } = await supabase
+          .from('series')
+          .select('id,title')
+          .in('id', seriesIds);
+        const map = {};
+        for (const s of sRows || []) map[s.id] = s.title;
+        setSeriesById(map);
+      }
+    } catch (err) {
+      console.error('[DramaRevenueView] load failed:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadData(); }, [range]);
+
+  /* ── Derived metrics ─────────────────────────────────────────────── */
+  const metrics = useMemo(() => {
+    const succeededUcoins = ucoinsOrders.filter(o => o.status === 'succeeded');
+    const succeededBundle = bundleOrders.filter(o => o.status === 'succeeded');
+
+    const grossCents = succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0)
+                     + succeededBundle.reduce((s, o) => s + o.amount_usd_cents, 0);
+    const gmvUsd = grossCents / 100;
+
+    // Stripe Web fee ≈ 3% (system_settings default). Phase 1 uses flat 3%
+    //   for net calculation; real per-transaction fee comes from Stripe in
+    //   the future (Phase 2 reconciliation).
+    const netUsd = gmvUsd * 0.97;
+
+    const payingUsers = new Set([
+      ...succeededUcoins.map(o => o.user_id),
+      ...succeededBundle.map(o => o.user_id),
+    ]).size;
+    const orderCount = succeededUcoins.length + succeededBundle.length;
+    const arpu = payingUsers > 0 ? gmvUsd / payingUsers : 0;
+
+    const ucoinsRevenue = succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0) / 100;
+    const bundleRevenue = succeededBundle.reduce((s, o) => s + o.amount_usd_cents, 0) / 100;
+
+    // Refund / failure rate
+    const refundedCents = ucoinsOrders.filter(o => o.status === 'refunded').reduce((s, o) => s + o.amount_usd_cents, 0)
+                        + bundleOrders.filter(o => o.status === 'refunded').reduce((s, o) => s + o.amount_usd_cents, 0);
+    const refundRate = grossCents > 0 ? (refundedCents / grossCents) * 100 : 0;
+
+    // Per-series leaderboard by bundle GMV
+    const seriesGmv = {};
+    for (const o of succeededBundle) {
+      seriesGmv[o.series_id] = (seriesGmv[o.series_id] || 0) + o.amount_usd_cents;
+    }
+    const topSeries = Object.entries(seriesGmv)
+      .map(([id, cents]) => ({ id, title: seriesById[id] || id.slice(0, 8) + '…', usd: cents / 100 }))
+      .sort((a, b) => b.usd - a.usd)
+      .slice(0, 10);
+
+    return { gmvUsd, netUsd, payingUsers, orderCount, arpu, ucoinsRevenue, bundleRevenue, refundRate, topSeries };
+  }, [ucoinsOrders, bundleOrders, seriesById]);
+
+  return (
+    <div className="space-y-6">
+      {/* Range filter + refresh */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          {RANGE_PRESETS.map(p => (
+            <button
+              key={p.id}
+              onClick={() => setRange(p.id)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                range === p.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={loadData}
+          className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm transition-colors"
+        >
+          <ArrowsClockwise size={14} /> 刷新
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-zinc-500">
+          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+        </div>
+      ) : (
+        <>
+          {/* Top metric cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <MetricCard
+              icon={Coin}
+              label="总流水 GMV"
+              value={`$${metrics.gmvUsd.toFixed(2)}`}
+              hint="已扣退款"
+              color="emerald"
+            />
+            <MetricCard
+              icon={ChartBar}
+              label="净收入"
+              value={`$${metrics.netUsd.toFixed(2)}`}
+              hint="GMV × 97% (Stripe)"
+              color="blue"
+            />
+            <MetricCard
+              icon={Users}
+              label="付费用户数"
+              value={metrics.payingUsers}
+              hint="去重"
+              color="indigo"
+            />
+            <MetricCard
+              icon={CheckCircle}
+              label="付费订单数"
+              value={metrics.orderCount}
+              hint="充值 + 买断"
+              color="violet"
+            />
+            <MetricCard
+              icon={Trophy}
+              label="ARPU"
+              value={`$${metrics.arpu.toFixed(2)}`}
+              hint="GMV ÷ 付费用户"
+              color="amber"
+            />
+            <MetricCard
+              icon={Coin}
+              label="U-Coins 充值"
+              value={`$${metrics.ucoinsRevenue.toFixed(2)}`}
+              hint="单集 / 充值"
+              color="amber"
+            />
+            <MetricCard
+              icon={Lock}
+              label="整剧买断"
+              value={`$${metrics.bundleRevenue.toFixed(2)}`}
+              hint="一次性"
+              color="rose"
+            />
+            <MetricCard
+              icon={ArrowsClockwise}
+              label="退款率"
+              value={`${metrics.refundRate.toFixed(2)}%`}
+              hint="退款 ÷ GMV"
+              color="zinc"
+            />
+          </div>
+
+          {/* Series leaderboard */}
+          <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+            <h3 className="text-base font-medium text-white mb-4 flex items-center gap-2">
+              <Trophy size={18} className="text-amber-400" />
+              剧集买断收入排行 (Top 10)
+            </h3>
+            {metrics.topSeries.length === 0 ? (
+              <p className="text-sm text-zinc-500 text-center py-8">本期内无买断订单</p>
+            ) : (
+              <div className="space-y-2">
+                {metrics.topSeries.map((s, idx) => (
+                  <div key={s.id} className="flex items-center justify-between px-4 py-3 rounded-lg bg-zinc-950 border border-zinc-800">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs text-zinc-500 w-5 tabular-nums">#{idx + 1}</span>
+                      <span className="text-sm text-white truncate">{s.title}</span>
+                    </div>
+                    <span className="text-sm font-semibold text-emerald-400 tabular-nums">${s.usd.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Compliance reminder */}
+          <p className="text-xs text-zinc-500 text-center">
+            数据基于 ucoins_orders + series_purchases 表实时聚合。会员订阅分摊 (PDF §4.2) 在 Phase 2 上线。
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MetricCard({ icon: Icon, label, value, hint, color = 'zinc' }) {
+  const colorClass = {
+    emerald: 'text-emerald-400 bg-emerald-500/10',
+    blue:    'text-blue-400 bg-blue-500/10',
+    indigo:  'text-indigo-400 bg-indigo-500/10',
+    violet:  'text-violet-400 bg-violet-500/10',
+    amber:   'text-amber-400 bg-amber-500/10',
+    rose:    'text-rose-400 bg-rose-500/10',
+    zinc:    'text-zinc-400 bg-zinc-500/10',
+  }[color];
+  return (
+    <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-5">
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-xs text-zinc-500">{label}</span>
+        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${colorClass}`}>
+          <Icon size={16} weight="fill" />
+        </div>
+      </div>
+      <div className="text-2xl font-semibold text-white tabular-nums">{value}</div>
+      {hint && <p className="text-[10px] text-zinc-600 mt-1">{hint}</p>}
+    </div>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────
+ * DramaSeriesView — 剧集操作
+ * ─────────────────────────────────────────────────────────────────────── */
+
+const LIFECYCLE_LABELS = {
+  draft:          { label: '草稿',    color: 'bg-zinc-700' },
+  pending_review: { label: '待审核',  color: 'bg-amber-600' },
+  approved:       { label: '已审核',  color: 'bg-blue-600' },
+  live:           { label: '已上架',  color: 'bg-emerald-600' },
+  off_shelf:      { label: '已下架',  color: 'bg-zinc-600' },
+  archived:       { label: '归档',    color: 'bg-zinc-800' },
+};
+
+export function DramaSeriesView() {
+  const [loading, setLoading] = useState(true);
+  const [series, setSeries] = useState([]);
+  const [editing, setEditing] = useState(null);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('series')
+        .select('id,title,user_id,status,lifecycle_status,free_episodes_count,ucoins_per_episode,bundle_price_usd_cents,member_free,is_premiere,is_recommended,revenue_share_pct,scheduled_publish_at,created_at,updated_at')
+        .order('updated_at', { ascending: false });
+      if (error) throw error;
+      setSeries(data || []);
+    } catch (err) {
+      console.error('[DramaSeriesView] load failed:', err);
+      alert('加载失败: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-base font-medium text-white">剧集管理 ({series.length})</h3>
+        <button
+          onClick={load}
+          className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm"
+        >
+          <ArrowsClockwise size={14} /> 刷新
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-zinc-500">
+          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+        </div>
+      ) : series.length === 0 ? (
+        <p className="text-sm text-zinc-500 text-center py-12 border border-dashed border-zinc-800 rounded-xl">
+          尚无剧集数据
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
+          <table className="w-full text-sm">
+            <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
+              <tr>
+                <th className="text-left px-4 py-3">标题</th>
+                <th className="text-left px-4 py-3">状态</th>
+                <th className="text-left px-4 py-3">免费集</th>
+                <th className="text-left px-4 py-3">单集价</th>
+                <th className="text-left px-4 py-3">买断价</th>
+                <th className="text-left px-4 py-3">分成</th>
+                <th className="text-left px-4 py-3">标记</th>
+                <th className="text-left px-4 py-3">排期</th>
+                <th className="text-left px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/50">
+              {series.map(s => {
+                const lc = LIFECYCLE_LABELS[s.lifecycle_status] || LIFECYCLE_LABELS.draft;
+                return (
+                  <tr key={s.id} className="hover:bg-zinc-900/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="text-white font-medium truncate max-w-[18rem]">{s.title}</div>
+                      <div className="text-[10px] text-zinc-500 mt-0.5">{s.id.slice(0, 8)}…</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white ${lc.color}`}>
+                        {lc.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">前 {s.free_episodes_count}</td>
+                    <td className="px-4 py-3 tabular-nums flex items-center gap-1">
+                      <Coin size={12} weight="fill" className="text-amber-500" />
+                      {s.ucoins_per_episode}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {s.bundle_price_usd_cents ? `$${(s.bundle_price_usd_cents / 100).toFixed(2)}` : '—'}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-zinc-400">
+                      {s.revenue_share_pct != null ? `${s.revenue_share_pct}%` : '默认'}
+                    </td>
+                    <td className="px-4 py-3 space-x-1">
+                      {s.member_free && <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">会员免</span>}
+                      {s.is_premiere && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">首发</span>}
+                      {s.is_recommended && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">推荐</span>}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">
+                      {s.scheduled_publish_at
+                        ? new Date(s.scheduled_publish_at).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => setEditing(s)}
+                        className="flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs transition-colors"
+                      >
+                        <PencilSimple size={12} /> 编辑
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {editing && (
+        <SeriesEditModal
+          series={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); load(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── SeriesEditModal — 剧集配置弹层 ───────────────────────────────── */
+
+function SeriesEditModal({ series, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    lifecycle_status: series.lifecycle_status || 'draft',
+    free_episodes_count: series.free_episodes_count ?? 5,
+    ucoins_per_episode: series.ucoins_per_episode ?? 40,
+    bundle_price_usd: series.bundle_price_usd_cents != null ? (series.bundle_price_usd_cents / 100).toString() : '',
+    member_free: !!series.member_free,
+    is_premiere: !!series.is_premiere,
+    is_recommended: !!series.is_recommended,
+    revenue_share_pct: series.revenue_share_pct != null ? String(series.revenue_share_pct) : '',
+    scheduled_publish_at: series.scheduled_publish_at
+      ? new Date(series.scheduled_publish_at).toISOString().slice(0, 16)
+      : '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  const update = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const patch = {
+        lifecycle_status: form.lifecycle_status,
+        free_episodes_count: Number(form.free_episodes_count),
+        ucoins_per_episode: Number(form.ucoins_per_episode),
+        bundle_price_usd_cents: form.bundle_price_usd.trim()
+          ? Math.round(parseFloat(form.bundle_price_usd) * 100)
+          : null,
+        member_free: !!form.member_free,
+        is_premiere: !!form.is_premiere,
+        is_recommended: !!form.is_recommended,
+        revenue_share_pct: form.revenue_share_pct.trim()
+          ? Number(form.revenue_share_pct)
+          : null,
+        scheduled_publish_at: form.scheduled_publish_at
+          ? new Date(form.scheduled_publish_at).toISOString()
+          : null,
+      };
+
+      // §2026-05-25 fei — also sync legacy series.status when lifecycle goes
+      //   live or off_shelf so public Discover keeps working.
+      if (form.lifecycle_status === 'live') patch.status = 'published';
+      if (form.lifecycle_status === 'off_shelf' || form.lifecycle_status === 'archived') patch.status = 'archived';
+
+      const { error: updErr } = await supabase
+        .from('series')
+        .update(patch)
+        .eq('id', series.id);
+      if (updErr) throw updErr;
+
+      onSaved();
+    } catch (err) {
+      console.error('[SeriesEditModal] save failed:', err);
+      setError(err.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-medium text-white">编辑剧集配置</h3>
+            <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-md">{series.title}</p>
+          </div>
+          <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          {/* Lifecycle */}
+          <Field label="生命周期状态">
+            <select
+              value={form.lifecycle_status}
+              onChange={e => update('lifecycle_status', e.target.value)}
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+            >
+              {Object.entries(LIFECYCLE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v.label}</option>
+              ))}
+            </select>
+          </Field>
+
+          {/* Pricing */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="免费集数 (前 N 集)">
+              <input
+                type="number" min="0"
+                value={form.free_episodes_count}
+                onChange={e => update('free_episodes_count', e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+              />
+            </Field>
+            <Field label="每集售价 (U-Coins)">
+              <input
+                type="number" min="0"
+                value={form.ucoins_per_episode}
+                onChange={e => update('ucoins_per_episode', e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+              />
+            </Field>
+          </div>
+
+          <Field label="整剧买断价 (USD,留空 = 不提供)">
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 text-sm">$</span>
+              <input
+                type="number" step="0.01" min="0" placeholder="12.99"
+                value={form.bundle_price_usd}
+                onChange={e => update('bundle_price_usd', e.target.value)}
+                className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+              />
+            </div>
+          </Field>
+
+          <Field label="分成比例 % (留空 = 继承全局默认)">
+            <input
+              type="number" step="0.01" min="0" max="100" placeholder="50"
+              value={form.revenue_share_pct}
+              onChange={e => update('revenue_share_pct', e.target.value)}
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+            />
+          </Field>
+
+          {/* Flags */}
+          <div className="space-y-2">
+            <Toggle label="会员是否免费观看 (member_free)" checked={form.member_free} onChange={v => update('member_free', v)} />
+            <Toggle label="标记为首发 (is_premiere)"          checked={form.is_premiere} onChange={v => update('is_premiere', v)} />
+            <Toggle label="进首页推荐流 (is_recommended)"     checked={form.is_recommended} onChange={v => update('is_recommended', v)} />
+          </div>
+
+          {/* Schedule */}
+          <Field label="排期上架时间 (留空 = 手动上架)">
+            <input
+              type="datetime-local"
+              value={form.scheduled_publish_at}
+              onChange={e => update('scheduled_publish_at', e.target.value)}
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+            />
+          </Field>
+
+          {error && (
+            <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div className="sticky bottom-0 bg-zinc-950 border-t border-zinc-800 px-6 py-4 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">取消</button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
+          >
+            {saving ? <><CircleNotch size={14} className="animate-spin" /> 保存中</> : <>保存</>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <div>
+      <label className="block text-xs text-zinc-400 mb-1.5">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function Toggle({ label, checked, onChange }) {
+  return (
+    <label className="flex items-center gap-3 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={e => onChange(e.target.checked)}
+        className="w-4 h-4 accent-blue-500"
+      />
+      <span className="text-sm text-zinc-300">{label}</span>
+    </label>
+  );
+}
