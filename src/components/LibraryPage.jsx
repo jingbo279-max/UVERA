@@ -1910,13 +1910,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   </button>
                 )}
 
-                {/* Right: Share + Continue Story (compact, intrinsic width) */}
+                {/* 2026-05-13 Leon — Share 缩成 icon + pill（去 "Share" 文字），
+                    避免 4-button row 在 detail panel 宽度内换行。capsule 形态保留，
+                    Sparkle "+10" reward 仍内显（不靠 tooltip）。 */}
                 <button
                   onClick={handleShare}
-                  className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium transition text-sm"
+                  title="Share +10"
+                  className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium transition text-sm"
                 >
                   <ShareNetwork size={16} />
-                  Share
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-semibold">
                     <Sparkle size={10} weight="fill" />
                     <span className="tabular-nums">+10</span>
