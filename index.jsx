@@ -627,6 +627,47 @@ function IndexPage() {
   const isSmallScreen  = useMediaQuery('(max-width: 791px)');
   const isMediumScreen = useMediaQuery('(min-width: 792px) and (max-width: 1311px)');
 
+  /* §2026-05-25 fei — direct-URL series redirect.
+   *
+   *   /discover/s/<recommendedContentId> renders SparkMode immerse, which
+   *   plays the row as a single video with no paywall awareness. For rows
+   *   tagged 'series' (root cards of multi-episode works) this is wrong —
+   *   user expects the proper SeriesDetailPage at /series/<realSeriesId>.
+   *
+   *   The 'real' series.id is stored in the 'series:<uuid>' tag on the
+   *   recommended_content row (written at publish time). When the immerse
+   *   URL is set for such a row, look it up and redirect.
+   *
+   *   Only fires when sparkItemId is set (immerse mode active). Falls
+   *   through silently if the row isn't series-tagged or the tag is missing
+   *   (legacy data without the series:<uuid> tag). */
+  useEffect(() => {
+    if (!sparkItemId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: row, error } = await supabase
+          .from('recommended_content')
+          .select('id,tags')
+          .eq('id', sparkItemId)
+          .maybeSingle();
+        if (cancelled || error || !row) return;
+        const tags = Array.isArray(row.tags) ? row.tags : [];
+        if (!tags.includes('series')) return;
+        const idTag = tags.find(t => typeof t === 'string' && t.startsWith('series:'));
+        const realSeriesId = idTag ? idTag.split(':')[1] : null;
+        if (realSeriesId) {
+          navigate(`/series/${realSeriesId}`, { replace: true });
+        }
+      } catch (e) {
+        // Soft-fail: better to show immerse than to crash; user can still
+        //   bail back to Discover.
+        console.warn('[discover-immerse-series-redirect]', e.message);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [sparkItemId, navigate]);
+
   /* ── Discover immerse 态集中 helper ───────────────────────────────────────
    * Spark 不再是独立 section，而是 Discover 频道的 immerse 形态。
    * openImmerse: 瀑布流卡片点击 / URL 直链 /discover/s/:id 的统一入口
@@ -1418,6 +1459,23 @@ function IndexPage() {
                     /* Discover 频道：任意条目（视频/图片）均进 immerse；其他 section 仍走 Lightbox。
                      * 图片条目的多图横滑待 SparkMode 后续扩展（已挂任务）。 */
                     onPlay={(item) => {
+                      /* §2026-05-25 fei — series cards on Discover must
+                       * route to /series/:realSeriesId (paywall-aware
+                       * SeriesDetailPage), NOT /discover/s/:recommendedId
+                       * (SparkMode immerse = single video, no paywall).
+                       * The real series.id is stored in the
+                       * 'series:<uuid>' tag on the recommended_content row.
+                       * Falls through to legacy immerse if tag missing
+                       * (older series rows that pre-date the tag pattern). */
+                      const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
+                      if (isSeriesRoot) {
+                        const idTag = item.tags.find(t => typeof t === 'string' && t.startsWith('series:'));
+                        const realSeriesId = idTag ? idTag.split(':')[1] : null;
+                        if (realSeriesId) {
+                          navigate(`/series/${realSeriesId}`);
+                          return;
+                        }
+                      }
                       if (activeSection === 'discover') {
                         openImmerse(item.id);
                       } else {
