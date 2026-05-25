@@ -20,18 +20,30 @@ const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 // SeriesDetailPage lazy-loaded — only paid for by /series/:id visitors.
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
-/* §2026-05-25 fei — /wallet route was a standalone page (WalletPage.jsx).
- * Per fei's feedback ("保留原来钱包界面 + 加入 U-Coins"), the new
- * U-Coins section now lives inside the existing Settings → Wallet view.
- * /wallet keeps working as a shareable URL by redirecting to /settings.
- * The standalone WalletPage.jsx file is retired (kept on disk for
- * git history; removable in a Phase 4 cleanup commit). */
+/* §2026-05-25 fei v3 — /wallet route redirects to /subscription?tab=ucoins.
+ *
+ *   History:
+ *     v1: standalone WalletPage.jsx (deleted approach — fei wanted
+ *         original Settings→Wallet preserved)
+ *     v2: redirect /wallet → /settings (broke: window.location.replace
+ *         during render hit a race; user couldn't enter the page)
+ *     v3 (this): redirect /wallet → /subscription?tab=ucoins. All
+ *         payment surfaces (subscription tiers + Lite topup + U-Coins
+ *         topup) consolidated under SubscriptionPage tabs. Stripe
+ *         success URL params preserved so post-checkout banners work.
+ *
+ *   Uses useEffect so the redirect only fires after mount (avoids
+ *   render-time side-effect warnings + the v2 race condition). */
 const WalletRedirect = () => {
-  if (typeof window !== 'undefined') {
-    const params = window.location.search; // preserve ?checkout=success etc.
-    window.location.replace('/settings' + params);
-  }
-  return <div className="p-8 text-zinc-500">Redirecting to Settings…</div>;
+  React.useEffect(() => {
+    // Build /subscription?tab=ucoins (+ preserve any existing params
+    //   like ?checkout=success so PaywallModal's Stripe redirect still
+    //   reaches the toast/poll logic on the destination page).
+    const sp = new URLSearchParams(window.location.search);
+    sp.set('tab', 'ucoins');
+    window.location.replace('/subscription?' + sp.toString());
+  }, []);
+  return <div className="p-8 text-zinc-500">Redirecting…</div>;
 };
 // §2026-05-25 fei — Creator earnings dashboard (Phase 3 短剧付费)
 const CreatorEarningsPage = lazy(() => import('./pages/CreatorEarningsPage.jsx'))

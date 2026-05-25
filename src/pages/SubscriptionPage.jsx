@@ -3,8 +3,11 @@ import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
   CaretLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
   Check, ArrowSquareOut, CaretRight, Gear, X,
+  Coin, CircleNotch,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
+/* §2026-05-25 fei — U-Coins tab (drama-pay topup) lives on this page now */
+import { fetchWalletBalance, fetchUcoinsPackages, createUcoinsCheckout } from '../api/dramaPayService';
 
 /* ─── Pricing data ───
  * `price` is the per-month figure for both billings (yearly tab renders the
@@ -156,6 +159,37 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
   const [credits, setCredits] = useState(0);
   const [currentTier, setCurrentTier] = useState(initialTier);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  /* §2026-05-25 fei — Tab switcher between subscription topup and
+   * U-Coins topup. Auto-select logic:
+   *   1. URL ?tab=ucoins / ?tab=subscription  — explicit wins (used by
+   *      the /wallet redirect + the PaywallModal's success_url)
+   *   2. User tier is paid (starter/creator/studio/lite) → 'subscription'
+   *      (likely came here to manage existing plan)
+   *   3. Otherwise → 'subscription' (default tab for first-time visitors)
+   *
+   * Settled after currentTier + URL are known, so the auto-pick only
+   * fires once on mount. User can still flip tabs manually after. */
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search).get('tab');
+      if (p === 'ucoins' || p === 'subscription') return p;
+    }
+    return 'subscription';
+  });
+  // Re-pick once the live tier comes in (overrides default unless URL set)
+  const [tabAutoPicked, setTabAutoPicked] = useState(false);
+  useEffect(() => {
+    if (tabAutoPicked) return;
+    if (typeof window !== 'undefined') {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab) { setTabAutoPicked(true); return; }
+    }
+    if (currentTier && currentTier !== 'free') {
+      setActiveTab('subscription');
+    }
+    setTabAutoPicked(true);
+  }, [currentTier, tabAutoPicked]);
 
   // §2026-05-14 Lite tiered pricing — next-purchase price depends on
   // user's history. Fetched from /api/lite/next-price on mount.
@@ -401,12 +435,46 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
           className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
           style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
         >
-          Subscription
+          {activeTab === 'ucoins' ? 'U-Coins 钱包' : 'Subscription'}
         </h2>
         <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
-          Manage your plan and tokens
+          {activeTab === 'ucoins'
+            ? '充值 U-Coins 解锁短剧付费集'
+            : 'Manage your plan and tokens'}
         </p>
+
+        {/* §2026-05-25 fei — Tab switcher */}
+        <div className="mt-5 inline-flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
+          <button
+            onClick={() => setActiveTab('subscription')}
+            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'subscription'
+                ? 'bg-background text-label shadow-sm'
+                : 'text-label-secondary hover:text-label'
+            }`}
+          >
+            <Crown size={12} weight={activeTab === 'subscription' ? 'fill' : 'regular'} />
+            订阅会员 · Subscription
+          </button>
+          <button
+            onClick={() => setActiveTab('ucoins')}
+            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'ucoins'
+                ? 'bg-background text-label shadow-sm'
+                : 'text-label-secondary hover:text-label'
+            }`}
+          >
+            <Coin size={12} weight={activeTab === 'ucoins' ? 'fill' : 'regular'} />
+            U-Coins 充值
+          </button>
+        </div>
       </div>
+
+      {/* §2026-05-25 fei — U-Coins tab body */}
+      {activeTab === 'ucoins' && <UcoinsTopupTab px={px} />}
+
+      {/* ── Subscription tab body — original content (only shown when active) ── */}
+      {activeTab === 'subscription' && <>
 
       {/* ── Tokens status ── */}
       <div className={`${px} mb-8`}>
@@ -633,11 +701,233 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
         </div>
       </div>
 
+      </>}{/* end subscription tab body */}
+
       {/* Page-bottom footer with legal-doc links — Subscription is a logical home
           since users see legal terms before/after committing to a paid plan. */}
       <div className="mt-12">
         <Footer />
       </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+ * §2026-05-25 fei — UcoinsTopupTab
+ *
+ * Renders the U-Coins balance card + 6-pack topup grid + tx history.
+ * Mounted as the body of SubscriptionPage's "U-Coins" tab. All packs
+ * go through createUcoinsCheckout → Stripe Checkout → webhook credits
+ * wallet_balance + writes wallet_tx (handled in worker).
+ *
+ * Detects ?checkout=success URL param (from PaywallModal's success_url)
+ * and shows a "充值成功" banner + polls for balance change for ~30s.
+ * ────────────────────────────────────────────────────────────────────── */
+function UcoinsTopupTab({ px }) {
+  const [loading, setLoading] = React.useState(true);
+  const [wallet, setWallet] = React.useState(null);
+  const [packages, setPackages] = React.useState([]);
+  const [checkingOut, setCheckingOut] = React.useState(null);
+  const [error, setError] = React.useState(null);
+  const [postCheckoutStatus, setPostCheckoutStatus] = React.useState(null);
+  // Read once on mount — avoids re-firing the poll if user flips tabs
+  const checkoutResult = React.useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('checkout');
+  }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [w, p] = await Promise.all([
+          fetchWalletBalance().catch(() => ({ ucoins: 0, lifetime_purchased: 0, lifetime_spent: 0, recent_tx: [] })),
+          fetchUcoinsPackages(),
+        ]);
+        if (cancelled) return;
+        setWallet(w);
+        setPackages(p);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Post-checkout polling (returned from Stripe with ?checkout=success)
+  React.useEffect(() => {
+    if (checkoutResult === 'cancelled') {
+      setPostCheckoutStatus('cancelled');
+      return;
+    }
+    if (checkoutResult !== 'success') return;
+    setPostCheckoutStatus('waiting');
+    const startBal = wallet?.ucoins ?? 0;
+    let attempts = 0;
+    const interval = setInterval(async () => {
+      attempts += 1;
+      try {
+        const fresh = await fetchWalletBalance();
+        if (fresh && fresh.ucoins > startBal) {
+          setWallet(fresh);
+          setPostCheckoutStatus('credited');
+          clearInterval(interval);
+        }
+      } catch (_) {}
+      if (attempts >= 15) clearInterval(interval);
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [checkoutResult, wallet?.ucoins]);
+
+  const handleBuyPack = async (pkg) => {
+    setCheckingOut(pkg.id);
+    setError(null);
+    try {
+      const res = await createUcoinsCheckout({ packageId: pkg.id });
+      if (res.session_url) {
+        window.location.href = res.session_url;
+      } else {
+        throw new Error('No session URL');
+      }
+    } catch (e) {
+      setError(e.message);
+      setCheckingOut(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className={`${px} mb-8`}>
+        <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5 flex items-center gap-3 text-label-tertiary">
+          <CircleNotch size={18} className="animate-spin" /> 加载 U-Coins 钱包…
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`${px} mb-8 space-y-5`}>
+      {/* Post-checkout banner */}
+      {postCheckoutStatus === 'waiting' && (
+        <div className="px-4 py-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-3">
+          <CircleNotch size={18} className="animate-spin text-blue-500" />
+          <p className="text-sm text-label">支付已确认,U-Coins 即将到账(≤30 秒)…</p>
+        </div>
+      )}
+      {postCheckoutStatus === 'credited' && (
+        <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
+          <Check size={18} weight="bold" className="text-emerald-500" />
+          <p className="text-sm text-label">✅ 充值成功!U-Coins 已到账。可以返回剧集页继续解锁。</p>
+        </div>
+      )}
+      {postCheckoutStatus === 'cancelled' && (
+        <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
+          <X size={18} weight="bold" className="text-amber-500" />
+          <p className="text-sm text-label">充值已取消,可重新选择档位。</p>
+        </div>
+      )}
+
+      {/* Balance card */}
+      <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6">
+        <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">U-Coins 余额</p>
+        <div className="flex items-baseline gap-2">
+          <Coin size={28} weight="fill" className="text-amber-500" />
+          <span className="text-4xl font-semibold text-label tabular-nums">{wallet?.ucoins ?? 0}</span>
+          <span className="text-sm text-label-secondary">U-Coins</span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-4 text-xs text-label-tertiary">
+          <div>
+            <div>累计充值</div>
+            <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} U-Coins</div>
+          </div>
+          <div>
+            <div>累计消费</div>
+            <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} U-Coins</div>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </div>
+      )}
+
+      {/* Top-up packages */}
+      <div>
+        <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">充值档位</h3>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {packages.map(pkg => {
+            const isFirstChargeOnly = pkg.first_charge;
+            const isProcessing = checkingOut === pkg.id;
+            return (
+              <button
+                key={pkg.id}
+                onClick={() => handleBuyPack(pkg)}
+                disabled={isProcessing || !!checkingOut}
+                className={`relative px-4 py-4 rounded-xl border transition-all text-left ${
+                  isFirstChargeOnly
+                    ? 'border-accent bg-accent/5 hover:bg-accent/10'
+                    : 'border-background-tertiary bg-background-secondary hover:border-accent hover:bg-accent/5'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {isFirstChargeOnly && (
+                  <span className="absolute -top-2 left-3 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-accent text-white rounded">
+                    首充翻倍
+                  </span>
+                )}
+                <div className="flex items-center gap-1.5 mb-2">
+                  <Coin size={16} weight="fill" className="text-amber-500" />
+                  <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
+                  <span className="text-xs text-label-tertiary">U-Coins</span>
+                </div>
+                {pkg.bonus > 0 && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">含 {pkg.bonus} 赠送</p>
+                )}
+                <p className="text-sm font-medium text-label">${(pkg.price_cents / 100).toFixed(2)}</p>
+                {isProcessing && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-xl">
+                    <CircleNotch size={20} className="animate-spin text-accent" />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-label-tertiary mt-3">
+          100 U-Coins ≈ $0.99。Stripe 处理支付,自动续费默认关闭,可随时退订。
+        </p>
+      </div>
+
+      {/* Tx history */}
+      {wallet?.recent_tx && wallet.recent_tx.length > 0 && (
+        <div>
+          <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">近期流水</h3>
+          <div className="space-y-1">
+            {wallet.recent_tx.slice(0, 8).map(tx => (
+              <div
+                key={tx.id || `${tx.created_at}-${tx.amount}`}
+                className="flex items-center justify-between px-4 py-3 rounded-lg border border-background-tertiary bg-background-secondary"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-label truncate">{tx.description || tx.tx_type}</p>
+                  <p className="text-[11px] text-label-tertiary">
+                    {tx.created_at ? new Date(tx.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+                  </p>
+                </div>
+                <div className={`font-semibold tabular-nums ml-3 ${
+                  tx.amount > 0 ? 'text-emerald-600 dark:text-emerald-400'
+                  : tx.amount < 0 ? 'text-label'
+                  : 'text-label-tertiary'
+                }`}>
+                  {tx.amount > 0 ? `+${tx.amount}` : tx.amount}
+                  {tx.amount === 0 && '·'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

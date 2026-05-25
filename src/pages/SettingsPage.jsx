@@ -521,11 +521,11 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <p className="text-xs text-label-secondary -mt-4">{claimMessage}</p>
       )}
 
-      {/* §2026-05-25 fei — U-Coins (drama-pay) section. Lives inside the
-          same Wallet view as Tokens so users have ONE place to manage all
-          virtual currency. Card style parallels the Token Balance card
-          above for visual consistency. */}
-      <UcoinsWalletSection />
+      {/* §2026-05-25 fei — short-link to U-Coins topup. The actual top-up
+          UI now lives on SubscriptionPage's U-Coins tab (per fei's call:
+          keep ALL payment surfaces in one place — /subscription).
+          Just a thin CTA here so users discover it from the wallet view. */}
+      <UcoinsBriefCard />
 
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Current Plan</h4>
@@ -1251,18 +1251,55 @@ function HelpView() {
 }
 
 /* ──────────────────────────────────────────────────────────────────────
- * §2026-05-25 fei — UcoinsWalletSection (drama-pay)
+ * §2026-05-25 fei v2 — UcoinsBriefCard (drama-pay)
  *
- * Embedded inside WalletView above. Visually parallel to the Token
- * Balance card up there: same rounded-2xl border + bg-background-secondary,
- * same balance + CTA layout. Adds 3 things tokens don't have:
- *   · 6-pack U-Coins top-up grid (Stripe Checkout per pack)
- *   · lifetime purchased / spent stats
- *   · transaction list (last 10)
+ * Shows current U-Coins balance + "去充值" link to /subscription?tab=ucoins.
+ * The actual top-up UI lives on SubscriptionPage's U-Coins tab now
+ * (单一支付入口 per fei's call).
  *
- * Standalone /wallet route is preserved for direct shareable links but
- * now lives as a thin redirect to /settings (see main.jsx Phase 4).
+ * Kept the bigger UcoinsWalletSection below for legacy reference but
+ * unused — can delete in cleanup commit.
  * ────────────────────────────────────────────────────────────────────── */
+function UcoinsBriefCard() {
+  const [balance, setBalance] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetchWalletBalance()
+      .then(w => { if (!cancelled) setBalance(w?.ucoins ?? 0); })
+      .catch(() => { if (!cancelled) setBalance(0); });
+    return () => { cancelled = true; };
+  }, []);
+  return (
+    <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row items-center gap-6 justify-between">
+      <div className="flex items-center gap-5 w-full md:w-auto">
+        <div className="w-14 h-14 rounded-full bg-amber-500/10 flex items-center justify-center border border-amber-500/20">
+          <Coin size={28} weight="fill" className="text-amber-500" />
+        </div>
+        <div>
+          <div className="text-sm text-label-secondary font-medium mb-1">U-Coins (短剧解锁)</div>
+          <div className="text-3xl font-semibold text-label">
+            {balance === null ? '—' : balance.toLocaleString()} <span className="text-base text-label-tertiary font-normal">U-Coins</span>
+          </div>
+        </div>
+      </div>
+      <a
+        href="/subscription?tab=ucoins"
+        className="w-full md:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap text-center"
+      >
+        充值 U-Coins
+      </a>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+ * §2026-05-25 fei (deprecated) — UcoinsWalletSection
+ *
+ * Embedded inside WalletView. Now superseded by UcoinsBriefCard above
+ * + the U-Coins tab on SubscriptionPage. Kept here as dead code in case
+ * we need the inline pack grid back. Safe to delete in cleanup.
+ * ────────────────────────────────────────────────────────────────────── */
+// eslint-disable-next-line no-unused-vars
 function UcoinsWalletSection() {
   const [loading, setLoading] = useState(true);
   const [wallet, setWallet] = useState(null);
