@@ -249,6 +249,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [selectedWork, setSelectedWork] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState(null);
   const [isToggling, setIsToggling] = useState(false);
+  const [isDeletingWork, setIsDeletingWork] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
   // §2026-05-25 fei: bump to trigger Works tab re-fetch (manual refresh button)
   const [worksRefreshSeq, setWorksRefreshSeq] = useState(0);
@@ -573,6 +574,37 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       alert('Action failed: ' + err.message);
     } finally {
       setIsToggling(false);
+    }
+  };
+
+  // 2026-05-13 Leon — 仅允许删除 Private 状态的 work（防止误删已发布到 Discover 的内容）。
+  // 后端 RLS 应同样限制（DELETE policy 只允许 owner 删除自己的 row），
+  // 前端 check 是 UX 保护，不能替代 backend 授权。
+  const handleDeleteWork = async () => {
+    if (!selectedWork) return;
+    if (selectedWork.published) {
+      alert('Cannot delete a public work. Make it Private first.');
+      return;
+    }
+    if (selectedWork.type === 'series') {
+      alert('Series deletion is not yet supported. Delete individual episodes instead.');
+      return;
+    }
+    if (!confirm(`Delete "${selectedWork.title || 'Untitled'}"? This cannot be undone.`)) return;
+    setIsDeletingWork(true);
+    try {
+      const { error } = await supabase
+        .from('recommended_content')
+        .delete()
+        .eq('id', selectedWork.id);
+      if (error) throw error;
+      setWorks(prev => prev.filter(w => w.id !== selectedWork.id));
+      setSelectedWork(null);
+    } catch (err) {
+      console.error('Delete work error:', err);
+      alert('Delete failed: ' + err.message);
+    } finally {
+      setIsDeletingWork(false);
     }
   };
 
@@ -1862,6 +1894,21 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     />
                   )}
                 </div>
+
+                {/* 2026-05-13 Leon — Delete 仅 Private 状态显示，destructive secondary
+                    样式（ghost button + red hover），与 primary Sequel/Share 区分。
+                    Series 类型的 selectedWork 走 setSelectedSeries 不会到这里，
+                    但 handler 内仍有防御性 check。 */}
+                {!selectedWork.published && selectedWork.type !== 'series' && (
+                  <button
+                    onClick={handleDeleteWork}
+                    disabled={isDeletingWork}
+                    className="inline-flex items-center justify-center gap-2 py-2 px-4 text-label-secondary hover:text-red-500 hover:bg-red-500/10 rounded-full font-medium transition text-sm disabled:opacity-50"
+                  >
+                    {isDeletingWork ? <CircleNotch size={16} className="animate-spin" /> : <Trash size={16} />}
+                    Delete
+                  </button>
+                )}
 
                 {/* Right: Share + Continue Story (compact, intrinsic width) */}
                 <button
