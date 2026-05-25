@@ -25,6 +25,7 @@ import { supabase } from '../../api/supabaseClient';
 import {
   Coin, CircleNotch, Users, ChartBar, ArrowsClockwise, Trophy,
   X, PencilSimple, CheckCircle, Lock, Calendar, ArrowRight, Eye, EyeSlash,
+  Receipt, Hammer, Bank, ClockClockwise, Warning,
 } from '@phosphor-icons/react';
 
 /* ───────────────────────────────────────────────────────────────────────
@@ -606,5 +607,447 @@ function Toggle({ label, checked, onChange }) {
       />
       <span className="text-sm text-zinc-300">{label}</span>
     </label>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────
+ * SettlementsView — 分成结算 (PDF §4)
+ *
+ * Lets admin:
+ *   - Pick a settlement period (default = current month YYYY-MM)
+ *   - Trigger "generate" which calls /api/admin/settlements/generate.
+ *     The worker recomputes per-series GMV / fees / shares per the PDF
+ *     formula and upserts settlement rows on (period, series_id).
+ *   - View the resulting rows in a table — one per series with revenue.
+ *   - Click a row → modal with the full breakdown + status transition
+ *     buttons (pending → confirmed → paid) and "mark paid" form
+ *     (payment reference + notes for audit trail).
+ *
+ * Auth: every endpoint requires admin JWT (handled at worker layer).
+ * ─────────────────────────────────────────────────────────────────────── */
+
+const SETTLEMENT_STATUS = {
+  pending_confirm:    { label: '待确认',    color: 'bg-zinc-600',     next: 'creator_confirmed' },
+  creator_confirmed:  { label: '已确认',    color: 'bg-blue-600',     next: 'paid' },
+  paid:               { label: '已打款',    color: 'bg-emerald-600',  next: null },
+  disputed:           { label: '争议中',    color: 'bg-amber-600',    next: null },
+  cancelled:          { label: '已取消',    color: 'bg-zinc-800',     next: null },
+};
+
+const currentPeriod = () => {
+  const d = new Date();
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+const lastNPeriods = (n) => {
+  const out = [];
+  const d = new Date();
+  for (let i = 0; i < n; i++) {
+    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+  }
+  return out;
+};
+
+const formatUsdCents = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
+
+export function SettlementsView() {
+  const [period, setPeriod] = useState(currentPeriod());
+  const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [data, setData] = useState({ summary: null, rows: [] });
+  const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(null);
+
+  const fetchAuthed = async (path, init = {}) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error('Not authenticated');
+    return fetch(path, {
+      ...init,
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+  };
+
+  const loadPeriod = async (p) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const resp = await fetchAuthed(`/api/admin/settlements?period=${encodeURIComponent(p)}`);
+      const json = await resp.json();
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || 'Failed to load settlements');
+      setData({ summary: json.summary, rows: json.rows || [] });
+    } catch (e) {
+      console.error('[SettlementsView] load failed:', e);
+      setError(e.message);
+      setData({ summary: null, rows: [] });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadPeriod(period); }, [period]);
+
+  const handleGenerate = async () => {
+    if (!window.confirm(`重新生成 ${period} 月度结算?将按 PDF §4 公式重新计算每个剧的分成,已 paid 的状态不会被覆盖。`)) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const resp = await fetchAuthed('/api/admin/settlements/generate', {
+        method: 'POST',
+        body: JSON.stringify({ period }),
+      });
+      const json = await resp.json();
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || '生成失败');
+      alert(`✅ 已生成 ${json.generated} 条结算单${json.message ? `\n${json.message}` : ''}`);
+      await loadPeriod(period);
+    } catch (e) {
+      console.error('[SettlementsView] generate failed:', e);
+      setError(e.message);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const summary = data.summary || {};
+
+  return (
+    <div className="space-y-6">
+      {/* Period selector + generate */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-zinc-400">结算周期</label>
+          <select
+            value={period}
+            onChange={e => setPeriod(e.target.value)}
+            className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
+          >
+            {lastNPeriods(12).map(p => (
+              <option key={p} value={p}>{p}{p === currentPeriod() ? ' (本月)' : ''}</option>
+            ))}
+          </select>
+          <button
+            onClick={() => loadPeriod(period)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm"
+            title="重新拉取该周期数据"
+          >
+            <ArrowsClockwise size={14} /> 刷新
+          </button>
+        </div>
+        <button
+          onClick={handleGenerate}
+          disabled={generating}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium disabled:opacity-50"
+        >
+          {generating ? <><CircleNotch size={14} className="animate-spin" /> 生成中…</> : <><Hammer size={14} /> 生成 / 重新计算 {period} 结算</>}
+        </button>
+      </div>
+
+      {error && (
+        <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400 flex items-center gap-2">
+          <Warning size={16} /> {error}
+        </div>
+      )}
+
+      {/* Period summary cards */}
+      {summary.row_count > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricCard icon={Coin}    label={`${period} GMV 总计`}        value={formatUsdCents(summary.total_gmv_cents)} hint={`${summary.row_count} 条结算单`} color="emerald" />
+          <MetricCard icon={Users}   label="内容方收益合计"               value={formatUsdCents(summary.total_creator_cents)} hint="所有内容方分成" color="amber" />
+          <MetricCard icon={ChartBar} label="平台收益合计"                 value={formatUsdCents(summary.total_platform_cents)} hint="可分配 × (1-n%) + 服务费" color="indigo" />
+          <MetricCard icon={Receipt}  label="渠道手续费"                   value={formatUsdCents(summary.total_channel_fee_cents)} hint="Apple/Google/Stripe" color="rose" />
+        </div>
+      )}
+
+      {/* Settlements table */}
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-zinc-500">
+          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+        </div>
+      ) : data.rows.length === 0 ? (
+        <p className="text-sm text-zinc-500 text-center py-12 border border-dashed border-zinc-800 rounded-xl">
+          {summary.row_count === 0 ? `${period} 月暂无结算单 — 点击上方"生成"按钮试算` : '该周期暂无符合条件的结算单'}
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
+          <table className="w-full text-sm">
+            <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
+              <tr>
+                <th className="text-left px-4 py-3">剧集</th>
+                <th className="text-left px-4 py-3">内容方</th>
+                <th className="text-right px-4 py-3">GMV</th>
+                <th className="text-right px-4 py-3">分成 %</th>
+                <th className="text-right px-4 py-3">内容方</th>
+                <th className="text-right px-4 py-3">平台</th>
+                <th className="text-left px-4 py-3">状态</th>
+                <th className="text-left px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/50">
+              {data.rows.map(row => {
+                const status = SETTLEMENT_STATUS[row.status] || SETTLEMENT_STATUS.pending_confirm;
+                return (
+                  <tr key={row.id} className="hover:bg-zinc-900/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="text-white font-medium truncate max-w-[16rem]">
+                        {row.series?.title || row.series_id.slice(0, 8) + '…'}
+                      </div>
+                      <div className="text-[10px] text-zinc-500 mt-0.5">
+                        {row.unlock_count} 解锁 · {row.bundle_orders_count} 买断
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-zinc-400 truncate max-w-[12rem]">
+                      {row.creator_email || row.content_creator_id.slice(0, 8) + '…'}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-emerald-400 font-medium">{formatUsdCents(row.gmv_cents)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-zinc-400">{row.revenue_share_pct}%</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-amber-400">{formatUsdCents(row.creator_earnings_cents)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-indigo-400">{formatUsdCents(row.platform_earnings_cents)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white ${status.color}`}>
+                        {status.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => setSelected(row)}
+                        className="flex items-center gap-1 px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs transition-colors"
+                      >
+                        <Eye size={12} /> 查看
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected && (
+        <SettlementDetailModal
+          settlement={selected}
+          onClose={() => setSelected(null)}
+          onUpdated={() => { setSelected(null); loadPeriod(period); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── SettlementDetailModal — 结算单详情 + 状态流转 ───────────────────── */
+
+function SettlementDetailModal({ settlement, onClose, onUpdated }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [paidRef, setPaidRef] = useState(settlement.paid_reference || '');
+  const [notes, setNotes] = useState(settlement.notes || '');
+
+  const status = SETTLEMENT_STATUS[settlement.status] || SETTLEMENT_STATUS.pending_confirm;
+  const nextStatus = status.next;
+
+  const fetchAuthed = async (path, init = {}) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error('Not authenticated');
+    return fetch(path, {
+      ...init,
+      headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+  };
+
+  const handleTransition = async (newStatus) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const body = { status: newStatus };
+      if (newStatus === 'paid') body.paid_reference = paidRef;
+      if (notes !== (settlement.notes || '')) body.notes = notes;
+
+      const resp = await fetchAuthed(`/api/admin/settlements/${settlement.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+      const json = await resp.json();
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || 'PATCH failed');
+      onUpdated();
+    } catch (e) {
+      console.error('[SettlementDetailModal] transition failed:', e);
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-medium text-white">结算单 · {settlement.period}</h3>
+            <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-md">
+              {settlement.series?.title || settlement.series_id} · {settlement.creator_email || settlement.content_creator_id.slice(0, 8) + '…'}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white ${status.color}`}>
+              {status.label}
+            </span>
+            <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-6">
+          {/* GMV breakdown */}
+          <Section title="GMV (总流水)">
+            <Row label="U-Coins 单集解锁">
+              <div className="text-right">
+                <div className="text-emerald-400 tabular-nums">{formatUsdCents(settlement.ucoins_gmv_cents)}</div>
+                <div className="text-[10px] text-zinc-500">{settlement.ucoins_consumed} U-Coins × {formatUsdCents(settlement.ucoins_to_usd_cents)} = {settlement.unlock_count} 单</div>
+              </div>
+            </Row>
+            <Row label="整剧买断">
+              <div className="text-right">
+                <div className="text-emerald-400 tabular-nums">{formatUsdCents(settlement.bundle_gmv_cents)}</div>
+                <div className="text-[10px] text-zinc-500">{settlement.bundle_orders_count} 笔订单</div>
+              </div>
+            </Row>
+            <Row label="GMV 合计" emphasize>
+              <span className="text-emerald-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.gmv_cents)}</span>
+            </Row>
+          </Section>
+
+          {/* Cost deductions */}
+          <Section title="成本扣除">
+            <Row label={`渠道支付手续费 (${settlement.channel_fee_pct}%)`}>
+              <span className="text-rose-400 tabular-nums">− {formatUsdCents(settlement.channel_fee_cents)}</span>
+            </Row>
+            <Row label={`平台技术服务费 (${settlement.service_fee_pct}%)`}>
+              <span className="text-zinc-400 tabular-nums">− {formatUsdCents(settlement.service_fee_cents)}</span>
+            </Row>
+            <Row label="归因投流成本">
+              <span className="text-zinc-400 tabular-nums">− {formatUsdCents(settlement.acquisition_cost_cents)}</span>
+            </Row>
+            <Row label="可分配收入" emphasize>
+              <span className="text-blue-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.distributable_cents)}</span>
+            </Row>
+          </Section>
+
+          {/* Revenue split */}
+          <Section title={`分成 (内容方 ${settlement.revenue_share_pct}% / 平台 ${(100 - Number(settlement.revenue_share_pct)).toFixed(2)}%)`}>
+            <Row label="内容方收益" emphasize>
+              <span className="text-amber-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.creator_earnings_cents)}</span>
+            </Row>
+            <Row label="平台收益 (含服务费)" emphasize>
+              <span className="text-indigo-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.platform_earnings_cents)}</span>
+            </Row>
+            <p className="text-[10px] text-zinc-600 px-4 pt-1">
+              校验:内容方 + 平台 + 渠道 + 投流 = {formatUsdCents(settlement.creator_earnings_cents + settlement.platform_earnings_cents + settlement.channel_fee_cents + settlement.acquisition_cost_cents)} (≈ GMV {formatUsdCents(settlement.gmv_cents)})
+            </p>
+          </Section>
+
+          {/* Timeline */}
+          <Section title="时间线">
+            <Row label="生成于">
+              <span className="text-zinc-400 text-xs">{settlement.generated_at ? new Date(settlement.generated_at).toLocaleString('zh-CN') : '—'}</span>
+            </Row>
+            <Row label="内容方确认">
+              <span className="text-zinc-400 text-xs">{settlement.confirmed_at ? new Date(settlement.confirmed_at).toLocaleString('zh-CN') : '—'}</span>
+            </Row>
+            <Row label="打款时间">
+              <span className="text-zinc-400 text-xs">{settlement.paid_at ? new Date(settlement.paid_at).toLocaleString('zh-CN') : '—'}</span>
+            </Row>
+          </Section>
+
+          {/* Paid reference + notes (editable when status allows) */}
+          <Section title="备注 (可编辑)">
+            <div className="space-y-3 px-4 pb-2">
+              <div>
+                <label className="block text-xs text-zinc-500 mb-1">打款流水号 (银行 ref / Stripe transfer id)</label>
+                <input
+                  type="text"
+                  value={paidRef}
+                  onChange={e => setPaidRef(e.target.value)}
+                  placeholder="例:tr_1Abc... 或 银行回单号"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
+                  disabled={settlement.status === 'paid' && !!settlement.paid_reference}
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-500 mb-1">备注</label>
+                <textarea
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  rows={3}
+                  placeholder="备注内容…"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm resize-none"
+                />
+              </div>
+            </div>
+          </Section>
+
+          {error && (
+            <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Footer: state transition buttons */}
+        <div className="sticky bottom-0 bg-zinc-950 border-t border-zinc-800 px-6 py-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {settlement.status !== 'disputed' && settlement.status !== 'cancelled' && (
+              <button
+                onClick={() => handleTransition('disputed')}
+                disabled={saving}
+                className="px-3 py-1.5 text-xs text-amber-400 hover:bg-amber-500/10 rounded-lg disabled:opacity-50"
+              >
+                标记争议
+              </button>
+            )}
+            {settlement.status !== 'cancelled' && settlement.status !== 'paid' && (
+              <button
+                onClick={() => handleTransition('cancelled')}
+                disabled={saving}
+                className="px-3 py-1.5 text-xs text-zinc-500 hover:bg-zinc-800 rounded-lg disabled:opacity-50"
+              >
+                取消
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">关闭</button>
+            {nextStatus && (
+              <button
+                onClick={() => handleTransition(nextStatus)}
+                disabled={saving}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
+              >
+                {saving ? <CircleNotch size={14} className="animate-spin" /> : nextStatus === 'paid' ? <Bank size={14} /> : <ArrowRight size={14} />}
+                {nextStatus === 'creator_confirmed' ? '标记已确认' : nextStatus === 'paid' ? '标记已打款' : '推进'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <div>
+      <h4 className="text-xs uppercase tracking-wider text-zinc-500 px-4 mb-2">{title}</h4>
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 divide-y divide-zinc-800/50">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, children, emphasize }) {
+  return (
+    <div className={`flex items-center justify-between px-4 py-2.5 ${emphasize ? 'bg-zinc-900/60' : ''}`}>
+      <span className={`text-sm ${emphasize ? 'text-white font-medium' : 'text-zinc-400'}`}>{label}</span>
+      <div>{children}</div>
+    </div>
   );
 }
