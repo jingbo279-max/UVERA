@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, MagicWand, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn, ArrowsClockwise } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn, ArrowsClockwise } from '@phosphor-icons/react';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
-import { VideoReplayButton, VideoEndCTAButton } from '../design-system/composites/VideoOverlayButtons';
+import { VideoReplayButton } from '../design-system/composites/VideoOverlayButtons';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
@@ -675,26 +675,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     }
   };
 
-  const handleAndThen = () => {
-    if (!selectedWork) return;
-    const tags = selectedWork.tags || [];
-    const videoType = tags.includes('#Vlog') ? 'vlog' : tags.includes('#MV') ? 'mv' : tags.includes('#Short Drama') ? 'short-drama' : 'trailer';
-    
-    const seriesTag = tags.find(t => typeof t === 'string' && t.startsWith('#Series:'));
-    const seriesId = seriesTag ? seriesTag.split(':')[1] : selectedWork.id;
-    const parentId = selectedWork.id;
-
-    localStorage.setItem('uvera_story_draft', JSON.stringify({ 
-      transcript: `[续集故事] 前情提要：${selectedWork.title}。请紧接着前情继续发展下一集的剧情。`, 
-      referenceVideoUrl: selectedWork.video,
-      parentId,
-      seriesId,
-      isSequel: true,
-      videoType: videoType,
-      step: 0
-    }));
-    window.location.href = '/create';
-  };
+  // §2026-05-26 fei — handleAndThen (Sequel CTA handler) removed alongside
+  // the "Continue this story" + "Sequel" buttons. Both surfaces invoked this
+  // function to seed an `isSequel: true` draft and push the user to /create.
+  // Sequel feature is retired per product decision.
 
   useEffect(() => {
     if (tab !== 'works' && tab !== 'recasts') return;
@@ -1933,9 +1917,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               {isVideoEnded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-none">
 
-                  {/* 2026-05-17 Leon — Replay + Continue this story 改用 shared
-                      composites (`<VideoReplayButton>` / `<VideoEndCTAButton>`),与
-                      Spark immerse end-of-play 同源,修改任一处自动同步。 */}
+                  {/* §2026-05-26 fei — "Continue this story" Sequel CTA removed
+                      alongside the Sequel button in the actions row (Sequel
+                      feature retired per product decision). Replay remains. */}
                   <VideoReplayButton
                     onClick={() => {
                       setIsVideoEnded(false);
@@ -1943,13 +1927,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     }}
                     className="relative z-10 pointer-events-auto"
                   />
-                  <VideoEndCTAButton
-                    onClick={handleAndThen}
-                    icon={MagicWand}
-                    className="relative z-10 pointer-events-auto"
-                  >
-                    Continue this story
-                  </VideoEndCTAButton>
                 </div>
               )}
             </div>
@@ -2038,13 +2015,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   </span>
                 </button>
 
-                <button
-                  onClick={handleAndThen}
-                  className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-full font-medium transition shadow-md text-sm"
-                >
-                  <MagicWand size={16} weight="fill" />
-                  Sequel
-                </button>
+                {/* §2026-05-25 fei — Sequel button removed per product decision
+                    (feature being retired alongside Branch in SparkMode). */}
               </div>
             </div>
           </div>
