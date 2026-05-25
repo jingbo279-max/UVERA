@@ -251,6 +251,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const [isToggling, setIsToggling] = useState(false);
   const [isDeletingWork, setIsDeletingWork] = useState(false);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
+
+  // 2026-05-13 Leon — Works bulk delete mode（仅 Private + 非 series 可选）
+  const [isWorksBulkDeleteMode, setIsWorksBulkDeleteMode] = useState(false);
+  const [selectedWorksForDelete, setSelectedWorksForDelete] = useState([]);
+  const [isBulkDeletingWorks, setIsBulkDeletingWorks] = useState(false);
   // §2026-05-25 fei: bump to trigger Works tab re-fetch (manual refresh button)
   const [worksRefreshSeq, setWorksRefreshSeq] = useState(0);
 
@@ -608,6 +613,46 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     }
   };
 
+  // 2026-05-13 Leon — Bulk delete handlers。Avatar tab 之前的 bulk delete 已删（fei 5/22 砍掉
+  // generated Characters drill-down），但 pattern 对 Works "清理多个 Private 草稿" 场景仍有用，
+  // 所以这里独立给 Works tab 重建。
+  const toggleWorkSelection = (workId) => {
+    setSelectedWorksForDelete(prev =>
+      prev.includes(workId) ? prev.filter(id => id !== workId) : [...prev, workId]
+    );
+  };
+
+  const enterBulkDeleteMode = () => {
+    setIsWorksBulkDeleteMode(true);
+    setSelectedWorksForDelete([]);
+  };
+
+  const exitBulkDeleteMode = () => {
+    setIsWorksBulkDeleteMode(false);
+    setSelectedWorksForDelete([]);
+  };
+
+  const handleBulkDeleteWorks = async () => {
+    if (selectedWorksForDelete.length === 0) return;
+    if (!confirm(`Delete ${selectedWorksForDelete.length} Private work${selectedWorksForDelete.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
+    setIsBulkDeletingWorks(true);
+    try {
+      const { error } = await supabase
+        .from('recommended_content')
+        .delete()
+        .in('id', selectedWorksForDelete);
+      if (error) throw error;
+      setWorks(prev => prev.filter(w => !selectedWorksForDelete.includes(w.id)));
+      setSelectedWorksForDelete([]);
+      setIsWorksBulkDeleteMode(false);
+    } catch (err) {
+      console.error('Bulk delete works error:', err);
+      alert('Bulk delete failed: ' + err.message);
+    } finally {
+      setIsBulkDeletingWorks(false);
+    }
+  };
+
   const handleShare = async () => {
     if (!selectedWork) return;
     try {
@@ -927,18 +972,53 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
             {/* §2026-05-25 fei: manual Refresh button. Helpful when a user
                 just generated something in StoryGenerator and comes back
                 to Library — the per-tab effect won't auto-refetch unless
-                tab actually changes. Click bumps the seq → effect re-runs. */}
-            <div className="flex justify-end mb-3">
-              <button
-                onClick={() => setWorksRefreshSeq(s => s + 1)}
-                disabled={isLoadingWorks}
-                className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                title="重新加载作品列表"
-              >
-                {isLoadingWorks
-                  ? <><CircleNotch size={12} className="animate-spin" /> 加载中...</>
-                  : <><ArrowsClockwise size={12} /> 刷新</>}
-              </button>
+                tab actually changes. Click bumps the seq → effect re-runs.
+                §2026-05-13 Leon: 顺手清中英混用 + 加 Bulk delete 模式入口。 */}
+            <div className="flex justify-end items-center gap-2 mb-3">
+              {isWorksBulkDeleteMode ? (
+                <>
+                  <button
+                    onClick={exitBulkDeleteMode}
+                    disabled={isBulkDeletingWorks}
+                    className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary disabled:opacity-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleBulkDeleteWorks}
+                    disabled={selectedWorksForDelete.length === 0 || isBulkDeletingWorks}
+                    className="px-3 py-1.5 rounded-full text-xs text-white bg-red-500 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-colors"
+                  >
+                    {isBulkDeletingWorks ? (
+                      <><CircleNotch size={12} className="animate-spin" /> Deleting…</>
+                    ) : (
+                      <><Trash size={12} weight="fill" /> Delete {selectedWorksForDelete.length || ''}</>
+                    )}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setWorksRefreshSeq(s => s + 1)}
+                    disabled={isLoadingWorks}
+                    className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                    title="Reload works list"
+                  >
+                    {isLoadingWorks
+                      ? <><CircleNotch size={12} className="animate-spin" /> Loading…</>
+                      : <><ArrowsClockwise size={12} /> Refresh</>}
+                  </button>
+                  {works.some(w => !w.published && w.type !== 'series') && (
+                    <button
+                      onClick={enterBulkDeleteMode}
+                      className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary hover:text-red-500 flex items-center gap-1.5 transition-colors"
+                      title="Bulk delete Private works"
+                    >
+                      <Trash size={12} /> Bulk delete
+                    </button>
+                  )}
+                </>
+              )}
             </div>
             {isLoadingWorks ? (
               <div className="min-h-[50vh] flex justify-center items-center">
@@ -977,8 +1057,31 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   // §2026-05-24 fei: Free Mode origin badge — helps user
                   //   see which works came from Free Mode vs Quick Mode.
                   const isFreeSegment = Array.isArray(work.tags) && work.tags.includes('#FreeSegment');
+                  // 2026-05-13 Leon — Bulk delete mode 下：
+                  //   - Private + 非 series: click toggles selection, 显示 checkbox
+                  //   - Public 或 series: 视觉淡化、不响应 click（uneligible）
+                  const isEligibleForBulkDelete = !work.published && work.type !== 'series';
+                  const isSelectedForDelete = selectedWorksForDelete.includes(work.id);
+                  const handleCardClick = () => {
+                    if (isWorksBulkDeleteMode) {
+                      if (isEligibleForBulkDelete) toggleWorkSelection(work.id);
+                      return;
+                    }
+                    if (work.type === 'series') setSelectedSeries(work);
+                    else setSelectedWork(work);
+                  };
                   return (
-                    <div key={work.id} onClick={() => work.type === 'series' ? setSelectedSeries(work) : setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
+                    <div
+                      key={work.id}
+                      onClick={handleCardClick}
+                      className={`group relative aspect-video rounded-2xl overflow-hidden border bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer ${
+                        isWorksBulkDeleteMode && isSelectedForDelete
+                          ? 'border-red-500 ring-2 ring-red-500/40'
+                          : isWorksBulkDeleteMode && !isEligibleForBulkDelete
+                            ? 'border-background-secondary opacity-40 cursor-not-allowed'
+                            : 'border-background-secondary'
+                      }`}
+                    >
                       {/* Preview thumbnail with onError fallback to a neutral placeholder */}
                       {thumbUrl ? (
                         <img
@@ -994,6 +1097,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       </div>
 
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
+                        {/* Bulk delete checkbox — 仅在 mode 内且 eligible 时显示，左上角 */}
+                        {isWorksBulkDeleteMode && isEligibleForBulkDelete && (
+                          <div className={`absolute top-3 left-3 w-7 h-7 rounded-full flex items-center justify-center transition-all shadow-lg ${
+                            isSelectedForDelete
+                              ? 'bg-red-500 border-2 border-white'
+                              : 'bg-black/40 border-2 border-white/70 backdrop-blur-md'
+                          }`}>
+                            {isSelectedForDelete && <Check size={16} weight="bold" className="text-white" />}
+                          </div>
+                        )}
                         <div className="flex justify-end items-start gap-2">
                           {work.type === 'series' && (
                             <span className="px-2 py-1 bg-accent/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1 absolute top-4 left-4 shadow-lg border border-accent/20">
