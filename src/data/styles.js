@@ -1,336 +1,196 @@
-// §2026-05-23 fei: 全面重写为 21 个风格 + 5 个新分类。
+// §2026-05-25 fei v3 — 全面收敛到 9 个核心风格 + 1 自定义入口。
 //
-// 设计原则（与之前的 v1/v2 区别）：
-//   1. 围绕 GPT-image-2 真正擅长的方向：photoreal + cinematic + animation
-//      + illustration + concept art + commercial，不再用混乱的"动画经典"
-//      和"电影与类型"的旧分类。
-//   2. Prompt 写法换了 —— 不再堆叠 "8K / masterpiece / highly detailed /
-//      intricate" 这种通用 buzzword（GPT-image-2 不吃这套，反而稀释具体
-//      风格）。改用：
-//        ✓ 具体的光线词汇 (Rembrandt / volumetric / chiaroscuro / golden-hour)
-//        ✓ 具体的镜头/构图 (anamorphic / negative space / handheld / shallow focus)
-//        ✓ 具体的渲染媒介 (cel-shaded / wet-on-wet / oil impasto / halftone)
-//        ✓ 文化参照 (Demon Slayer / Spider-Verse / Rembrandt / Vogue)
-//        ✗ 不再用 8K / masterpiece / ultra-detailed / intricate（这些已经在
-//          buildStoryboardPrompt 的 qualityLock 黑名单里）
+// 设计原则:
+//   - 3 大方向 × 各 3 = 9 个 production-ready 风格,覆盖绝大多数用户场景。
+//   - 用户自定义入口 (id='custom'):用户输入自己的风格提示词,
+//     直接拼接到 GPT-image-2 prompt 里。
 //
-// 旧 → 新 id 映射（用户旧 draft 里保存的 styleId 会自动 fallthrough 到默认）：
-//   cinematic-photorealistic → photoreal
-//   ghibli                   → ghibli-watercolor
-//   pixar-disney             → pixar-3d
-//   arcane                   → arcane-painterly
-//   spider-verse             → spider-verse (kept)
-//   cyberpunk-80s            → cyberpunk-noir
-//   wes-anderson             → DROPPED (低频，让位给 9 个新分类风格)
-//   ink-wash                 → ink-illustration
-//   steampunk                → DROPPED (低频)
-//   souls-dark               → dark-fantasy
-//   retrowave                → cyberpunk-noir
+// Prompt 写法 (延续 v2 风格):
+//   ✓ 具体的光线词汇 (Rembrandt / volumetric / golden-hour / chiaroscuro)
+//   ✓ 具体的镜头/构图 (anamorphic 2.39:1 / handheld / hero framing)
+//   ✓ 具体的渲染媒介 (cel-shaded / ink-wash / subsurface scattering)
+//   ✓ 文化参照 (Ghibli / Spider-Verse / Final Fantasy / Pixar / Nolan)
+//   ✗ 不堆叠 8K / masterpiece / ultra-detailed (那些 buzzword 已在 worker
+//     buildStoryboardPrompt 的 qualityLock 黑名单里,GPT-image-2 不吃)
 //
-// 图片：image 字段全部 null —— UI 用 gradient + style.icon emoji 占位。
-//   后续可用 GPT-image-2 各风格自跑一张代表图覆盖。
+// 旧 id → 新 id 兼容映射 (旧 draft 里保存的 styleId 自动 fallthrough):
+//   photoreal / cinematic-drama / golden-hour / noir / documentary
+//     → hollywood-blockbuster (默认电影感) 或 documentary-handheld (纪实感)
+//   anime-cel / ghibli-watercolor
+//     → japan-anime-film
+//   pixar-3d
+//     → pixar-3d (id 保留,prompt 加强)
+//   spider-verse / comic-book / arcane-painterly
+//     → american-cartoon
+//   ink-illustration / oil-painting / watercolor-dream
+//     → chinese-animation (东方水墨融入) 或 custom (让用户写)
+//   sci-fi-concept / fantasy-epic / dark-fantasy / cyberpunk-noir
+//     → final-fantasy-3d (游戏感) 或 hollywood-blockbuster (电影感)
+//   product-shot / editorial-fashion / food-photography
+//     → hollywood-blockbuster (商业大片感) 或 custom
 
-/* VIDEO_TYPE_STYLES — 每个 videoType curated 6 个风格 */
+/* VIDEO_TYPE_STYLES — 用户选了 videoType 后,style 选择器优先 surface
+ * 与该 genre 适配的几个风格。9 个风格里挑 6 个最合适的。
+ * 当 videoType 为 null / 未匹配 → fall back to all 9 styles. */
 export const VIDEO_TYPE_STYLES = {
-  'trailer':     ['cinematic-drama', 'photoreal',        'dark-fantasy',    'sci-fi-concept',  'fantasy-epic',    'comic-book'],
-  'mv':          ['spider-verse',    'anime-cel',        'cyberpunk-noir',  'arcane-painterly','photoreal',       'ink-illustration'],
-  'vlog':        ['photoreal',       'golden-hour',      'ghibli-watercolor','watercolor-dream','documentary',    'pixar-3d'],
-  'short-drama': ['cinematic-drama', 'photoreal',        'anime-cel',       'noir',            'golden-hour',     'comic-book'],
-  'art-film':    ['ink-illustration','watercolor-dream', 'oil-painting',    'noir',            'ghibli-watercolor','golden-hour'],
-  'product':     ['product-shot',    'photoreal',        'editorial-fashion','food-photography','cinematic-drama','pixar-3d'],
+  'trailer':     ['hollywood-blockbuster', 'final-fantasy-3d', 'japan-anime-film', 'american-cartoon', 'chinese-animation', 'cartoon-3d'],
+  'mv':          ['hollywood-blockbuster', 'american-cartoon', 'japan-anime-film', 'final-fantasy-3d', 'chinese-animation', 'pixar-3d'],
+  'vlog':        ['documentary-handheld', 'tv-series', 'hollywood-blockbuster', 'pixar-3d', 'cartoon-3d', 'american-cartoon'],
+  'short-drama': ['tv-series', 'hollywood-blockbuster', 'documentary-handheld', 'japan-anime-film', 'chinese-animation', 'pixar-3d'],
+  'art-film':    ['hollywood-blockbuster', 'japan-anime-film', 'chinese-animation', 'documentary-handheld', 'final-fantasy-3d', 'tv-series'],
+  'product':     ['hollywood-blockbuster', 'tv-series', 'pixar-3d', 'cartoon-3d', 'final-fantasy-3d', 'documentary-handheld'],
 };
 
 export const STYLES = [
-  // ─────────────────────────────────────────────────────────────────
-  // 一、🎬 写实电影 Cinematic Real (5)
-  // ─────────────────────────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════
+  // 一、🎬 真人 (Real / Live-action) × 3
+  // ═══════════════════════════════════════════════════════════════════
   {
-    id: 'photoreal',
+    id: 'hollywood-blockbuster',
     image: null,
-    name: '写实质感 · Photoreal',
-    icon: '📸',
-    category: '写实电影',
-    color: 'from-stone-500/30 to-zinc-700/30',
-    border: 'border-stone-500/30',
-    description: '自然肤质、柔和全局光、轻微胶片颗粒，35mm 电影质感，真实色彩还原。',
-    feel: '真实、可信、当下感',
-    prompt: 'Photorealistic image with natural skin texture, soft global illumination, subtle film grain, 35mm cinema look, true-to-life color rendition, shallow but readable depth of field',
-    clothing: 'contemporary realistic wardrobe with natural fabric weave, lived-in details, character-appropriate styling'
-  },
-  {
-    id: 'cinematic-drama',
-    image: null,
-    name: '戏剧电影感 · Cinematic Drama',
+    name: '好莱坞大片 · Hollywood Blockbuster',
     icon: '🎬',
-    category: '写实电影',
+    category: '真人',
     color: 'from-amber-700/30 to-stone-900/40',
     border: 'border-amber-700/30',
-    description: '伦勃朗式重点光配合深沉对比，宽银幕构图能量，刻意的阴影留白，电影级调色。',
-    feel: '史诗、戏剧、张力',
-    prompt: 'Cinematic drama frame, Rembrandt-style key lighting with deep contrast, anamorphic 2.39:1 framing energy, intentional negative space, controlled shadow shapes, premium film color grade',
-    clothing: 'character-driven wardrobe with cinematic styling, layered textures, costume that hints at backstory'
+    description: '诺兰 / 维伦纽瓦式戏剧光,2.39:1 宽银幕,IMAX 级气场,teal-orange 调色,胶片质感。',
+    feel: '史诗、宏大、戏剧',
+    prompt: 'Hollywood blockbuster cinematography in the manner of Christopher Nolan and Denis Villeneuve, anamorphic 2.39:1 widescreen with IMAX-scale negative space, dramatic chiaroscuro key lighting with deep crushed shadows, 35mm Panavision film grain, premium DI color grade with teal-orange tension, anamorphic lens flares from primary key, atmospheric volumetric haze, photographic skin texture with subsurface warmth, shallow but legible depth of field',
+    clothing: 'high-budget production wardrobe with hero-grade detailing, weathered tactical gear or signature character pieces with practical wear, layered fabrics with realistic weight'
   },
   {
-    id: 'noir',
+    id: 'tv-series',
     image: null,
-    name: '黑色电影 · Film Noir',
-    icon: '🕶️',
-    category: '写实电影',
-    color: 'from-gray-700/40 to-zinc-900/50',
-    border: 'border-gray-700/40',
-    description: '硬光黑白对比，百叶窗投影图案，深邃黑色与明亮高光，1940 年代侦探片氛围。',
-    feel: '神秘、压迫、孤独',
-    prompt: 'Film noir black-and-white, hard chiaroscuro lighting, venetian blind shadow patterns, deep blacks and luminous highlights, 1940s detective film mood, smoke and rain atmosphere',
-    clothing: 'classic noir wardrobe — trench coat, fedora, silk-cut dress, monochrome tones with strong silhouette'
+    name: '电视剧镜头 · Prestige TV',
+    icon: '📺',
+    category: '真人',
+    color: 'from-blue-700/30 to-slate-800/40',
+    border: 'border-blue-700/30',
+    description: 'HBO / Netflix prestige 剧集质感,16:9,自然动机光,Arri Alexa 色调,亲密克制。',
+    feel: '亲密、克制、真实',
+    prompt: 'Prestige TV cinematography (HBO / Netflix premium drama), 16:9 frame with controlled handheld energy, naturalistic key-and-fill lighting motivated by practical sources (lamps, windows, phone screens), soft Arri Alexa color science with desaturated mids, intimate close-up framing, light Kodak 250D film emulation, restrained camera moves, character-first composition that reads as documentary realism',
+    clothing: 'contemporary realistic wardrobe with authentic styling, mid-range fabric textures, lived-in character details that reveal psychology, costume choices appropriate to character economic class and emotional state'
   },
   {
-    id: 'golden-hour',
+    id: 'documentary-handheld',
     image: null,
-    name: '黄金时刻 · Golden Hour',
-    icon: '🌅',
-    category: '写实电影',
-    color: 'from-amber-400/30 to-orange-500/30',
-    border: 'border-amber-400/30',
-    description: '日落暖光低角度照射，体积感雾尘漂浮，柔和的皮肤光晕，浪漫的亲密氛围。',
-    feel: '温暖、浪漫、抒情',
-    prompt: 'Golden-hour cinematography, warm low-angle sunlight, volumetric haze and dust motes, soft skin glow, sun flare leaking through subject, romantic intimate mood',
-    clothing: 'casual layered clothing in warm earth tones, fabric catches the light, hair backlit by sun'
-  },
-  {
-    id: 'documentary',
-    image: null,
-    name: '纪录片真实 · Documentary',
-    icon: '📹',
-    category: '写实电影',
-    color: 'from-slate-500/30 to-stone-600/30',
-    border: 'border-slate-500/30',
-    description: '自然环境光，手持眼平视角，未摆拍的真实瞬间，新闻摄影般诚实的画面。',
-    feel: '真实、诚恳、即时',
-    prompt: 'Documentary realism, available natural light, handheld eye-level framing, candid unposed moment, real-world textures and imperfections, slight motion in the air, journalistic honesty',
-    clothing: 'real-life clothing — what a person would actually wear in their environment, no styling polish'
+    name: '纪录片 / 手机拍摄 · Documentary Handheld',
+    icon: '📱',
+    category: '真人',
+    color: 'from-zinc-500/30 to-stone-700/30',
+    border: 'border-zinc-500/30',
+    description: '手持纪实感,智能手机镜头视角,可用光,自动白平衡,真实生活质感。',
+    feel: '真实、即兴、生活',
+    prompt: 'Handheld documentary cinematography or smartphone-camera vibe, slight wide-angle lens distortion at edges, natural available light only (no professional rigging), authentic skin tones with mild auto-white-balance shift, casual eye-level framing, occasional unstabilized camera shake, cinéma vérité / vlog / news-reportage energy, real-environment depth-of-field (mostly deep)',
+    clothing: 'everyday casual wear with no costume design, real fabrics with natural creases and wrinkles, jeans / t-shirts / sneakers / hoodies, hair and makeup untouched by stylists, age-appropriate ordinary clothing'
   },
 
-  // ─────────────────────────────────────────────────────────────────
-  // 二、✨ 动画 Animation (5)
-  // ─────────────────────────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════
+  // 二、🎨 动漫 (Anime) × 3
+  // ═══════════════════════════════════════════════════════════════════
   {
-    id: 'anime-cel',
+    id: 'japan-anime-film',
     image: null,
-    name: '日漫赛璐璐 · Anime Cel',
-    icon: '✨',
-    category: '动画',
-    color: 'from-sky-400/30 to-blue-500/30',
-    border: 'border-sky-400/30',
-    description: '现代日漫赛璐璐风，锋利墨线轮廓，鲜艳平涂色块，表情夸张富表现力。',
-    feel: '热血、动感、表现力',
-    prompt: 'Modern Japanese cel-shaded anime, sharp ink outlines, vibrant flat color cells with selective gradient, expressive large eyes, dynamic action lines, clean studio finish like Demon Slayer or Jujutsu Kaisen',
-    clothing: 'anime-style outfit with bold silhouette, distinctive accessories, color-coded by character role'
+    name: '日本动漫电影 · Japanese Anime Film',
+    icon: '🌸',
+    category: '动漫',
+    color: 'from-pink-400/30 to-sky-400/30',
+    border: 'border-pink-400/40',
+    description: '宫崎骏 / 新海诚水彩背景,赛璐珞角色,体积光,天空丰富,治愈感色调。',
+    feel: '诗意、治愈、空灵',
+    prompt: 'Japanese cinematic anime in the tradition of Studio Ghibli and Makoto Shinkai, hand-painted watercolor backgrounds with brush-stroke depth, cel-shaded characters with confident black brush outlines, soft volumetric god rays piercing foliage, sky-heavy compositions with painted cloud volumes and atmospheric gradient, melancholic-yet-hopeful color palette (dawn pastels, warm interior amber light, deep night blues), 2D animation rendering throughout',
+    clothing: 'anime-stylized wardrobe with simple but distinctive silhouettes, school sailor uniforms or fantasy travel cloaks or modern casual with cleanly-rendered fabric folds, simplified but expressive design'
   },
   {
-    id: 'ghibli-watercolor',
+    id: 'american-cartoon',
     image: null,
-    name: '吉卜力水彩 · Studio Ghibli',
-    icon: '🌿',
-    category: '动画',
-    color: 'from-green-500/30 to-emerald-400/30',
-    border: 'border-green-500/30',
-    description: '吉卜力手绘水彩背景，柔和的绿与粉彩色调，温柔的环境光，宫崎骏式氛围。',
-    feel: '治愈、温馨、自然',
-    prompt: 'Studio Ghibli hand-painted watercolor backgrounds, soft layered greens and pastels, gentle ambient sunlight, lush natural detail, Miyazaki contemplative atmosphere, warm whimsical mood',
-    clothing: 'simple earth-tone clothing, wind-blown scarves or aprons, natural fabrics, peaceful styling'
+    name: '美式动漫 · American Animation',
+    icon: '💥',
+    category: '动漫',
+    color: 'from-red-500/30 to-blue-600/30',
+    border: 'border-red-500/40',
+    description: 'Marvel / Spider-Verse 动画感,夸张比例,粗黑线条 + 平涂,网点纹理,饱和原色。',
+    feel: '动感、张扬、漫画',
+    prompt: 'American animation style in the manner of Spider-Verse and modern Marvel / DC animated series, bold flat-color cel shading with confident thick black outlines, dynamic exaggerated character proportions, halftone dot patterns layered over color blocks for comic-print texture, comic-book panel framing with motion-line emphasis, saturated primary palette (Kirby red / blue / yellow), action-pose compositions with kinetic energy lines',
+    clothing: 'comic-book hero or stylized contemporary with bold solid color blocks and high-contrast trim, simplified geometric shapes that read at any scale, capes / jackets / battle suits with clean silhouettes'
   },
+  {
+    id: 'chinese-animation',
+    image: null,
+    name: '中国动漫 · Chinese Animation',
+    icon: '🐉',
+    category: '动漫',
+    color: 'from-red-700/30 to-amber-600/30',
+    border: 'border-red-700/40',
+    description: '哪吒 / 白蛇 / 大鱼海棠风格,水墨背景,玉与朱砂色调,飘逸丝绸,东方意境。',
+    feel: '飘逸、东方、磅礴',
+    prompt: 'Chinese animation aesthetic in the tradition of Nezha, White Snake, and Big Fish & Begonia, ink-wash background painting with soft gradient mountain ranges and mist, jade-green and vermilion-red color palette with gold accents, flowing silk physics on character costumes with painterly fabric volumes, ornate embroidery and jewelry detail, traditional Chinese architecture (sloped roofs, lanterns, courtyards) as environmental anchors, wuxia / xianxia cinematic camera energy, 2D/3D hybrid rendering with painterly post-process',
+    clothing: 'hanfu / qipao / wuxia robes with embroidered floral or dragon patterns, flowing silk fabric with visible weave texture, period-accurate Chinese costume design layered for movement (inner robe + outer wrap + waist sash), jade ornaments and tassels'
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // 三、🎮 3D × 3
+  // ═══════════════════════════════════════════════════════════════════
   {
     id: 'pixar-3d',
     image: null,
-    name: '皮克斯 3D · Pixar Animation',
-    icon: '🎨',
-    category: '动画',
-    color: 'from-blue-400/30 to-sky-400/30',
-    border: 'border-blue-400/30',
-    description: '现代皮克斯/迪士尼 3D 动画，柔和全局光，富有表现力的面部比例，材质渲染精致。',
-    feel: '活泼、温馨、感动',
-    prompt: 'Modern Pixar/Disney 3D animation, soft global illumination, expressive stylized facial proportions, polished material rendering (skin/cloth/hair), warm cinematic key light, family-film polish',
-    clothing: 'colorful stylized clothing with playful details, animated fabric folds, character-appropriate'
-  },
-  {
-    id: 'spider-verse',
-    image: null,
-    name: '蜘蛛侠多元宇宙 · Spider-Verse',
-    icon: '🕸️',
-    category: '动画',
-    color: 'from-rose-500/30 to-pink-500/30',
-    border: 'border-rose-500/30',
-    description: '混合 2D/3D 渲染，阴影用网点，运动加色差，手绘墨线漫画面板叠加。',
-    feel: '酷炫、爆裂、Pop Art',
-    prompt: 'Into the Spider-Verse aesthetic, hybrid 2D/3D rendering, halftone dot shading on shadows, chromatic aberration glitch on motion, hand-drawn ink panel overlays, vibrant pop colors, comic-book frame energy',
-    clothing: 'graphic-print hoodie or suit, sneakers, spray-paint accents, comic-styled silhouette'
-  },
-  {
-    id: 'arcane-painterly',
-    image: null,
-    name: '双城之战 · Arcane',
-    icon: '⚡',
-    category: '动画',
-    color: 'from-fuchsia-600/30 to-purple-600/30',
-    border: 'border-fuchsia-600/30',
-    description: 'Arcane 风格，3D 模型上覆油画笔触，霓虹魔法紫青光效，粗犷而精致。',
-    feel: '暗黑、戏剧性、史诗',
-    prompt: 'Arcane Fortiche style, painterly oil-stroke textures over 3D forms, magical neon accent lighting (violet/teal), gritty stylized urban detail, dramatic high-contrast key light, premium animated film finish',
-    clothing: 'worn leather with glowing rune stitching, layered belts, fingerless gloves, weathered metal armor with paint chips'
-  },
-
-  // ─────────────────────────────────────────────────────────────────
-  // 三、🖼️ 插画 Illustration (4)
-  // ─────────────────────────────────────────────────────────────────
-  {
-    id: 'oil-painting',
-    image: null,
-    name: '古典油画 · Oil Painting',
-    icon: '🖼️',
-    category: '插画',
-    color: 'from-amber-800/30 to-yellow-900/40',
-    border: 'border-amber-800/30',
-    description: '古典油画质感，可见笔触厚涂，伦勃朗与卡拉瓦乔式明暗，博物馆画廊氛围。',
-    feel: '古典、厚重、永恒',
-    prompt: 'Classical oil painting with visible impasto brushwork, chiaroscuro lighting in the tradition of Rembrandt and Caravaggio, rich pigment layering, warm museum-gallery atmosphere, painterly imperfection',
-    clothing: 'classical attire from baroque or renaissance era, rich velvet and silk, ornate detail, fabric catches dramatic light'
-  },
-  {
-    id: 'watercolor-dream',
-    image: null,
-    name: '水彩梦境 · Watercolor',
-    icon: '💧',
-    category: '插画',
-    color: 'from-cyan-300/30 to-blue-300/30',
-    border: 'border-cyan-300/30',
-    description: '柔软的湿染水彩，颜料晕染流动，粗纹冷压纸质感，柔和粉彩色调如童话。',
-    feel: '柔软、梦幻、童话',
-    prompt: 'Soft watercolor illustration with wet-on-wet bleeding edges, transparent pigment layering, rough cold-press paper texture, flowing light pastel palette, gentle storybook tenderness',
-    clothing: 'soft layered clothing in pastel tones, fabric edges blur into watercolor washes, romantic and dreamlike'
-  },
-  {
-    id: 'ink-illustration',
-    image: null,
-    name: '水墨插画 · Sumi-e Ink',
-    icon: '🖌️',
-    category: '插画',
-    color: 'from-slate-700/30 to-zinc-900/40',
-    border: 'border-slate-700/30',
-    description: 'Sumi-e 水墨笔法，自信的书法笔触，黑白高对比于米色纸，东方诗意的克制。',
-    feel: '空灵、克制、东方诗意',
-    prompt: 'Bold sumi-e ink illustration, confident calligraphic brushstrokes, stark high-contrast black on cream rice paper, generous negative space, single decisive gesture per frame, Eastern poetic restraint',
-    clothing: 'flowing robes with ink-splash patterns, simple silhouette, Eastern wardrobe with restraint and grace'
-  },
-  {
-    id: 'comic-book',
-    image: null,
-    name: '美漫风格 · Comic Book',
-    icon: '💥',
-    category: '插画',
-    color: 'from-red-500/30 to-yellow-500/30',
-    border: 'border-red-500/30',
-    description: '美漫粗笔墨线，半色调网点中间色阶，饱和的四色 Pop 调色板，动态构图。',
-    feel: '动感、张扬、Pop',
-    prompt: 'American comic book illustration, bold inked outlines with brush variation, halftone dot shading on midtones, saturated four-color pop palette, dynamic action composition with motion lines, panel-art energy',
-    clothing: 'comic-style superhero or noir outfit with bold colors and graphic shapes, dramatic silhouette'
-  },
-
-  // ─────────────────────────────────────────────────────────────────
-  // 四、🛸 概念艺术 Concept Art (4)
-  // ─────────────────────────────────────────────────────────────────
-  {
-    id: 'sci-fi-concept',
-    image: null,
-    name: '科幻概念图 · Sci-Fi Concept',
-    icon: '🛸',
-    category: '概念艺术',
-    color: 'from-indigo-600/30 to-violet-700/30',
-    border: 'border-indigo-600/30',
-    description: '电影级科幻概念图，宏大未来环境，大气透视带雾感，硬表面载具与建筑设计。',
-    feel: '宏大、未来、震撼',
-    prompt: 'Cinematic sci-fi concept art, vast futuristic environment with strong sense of scale, atmospheric perspective with depth haze, hard-surface vehicle/architecture design, hero subject silhouetted against world, premium film-pre-production polish',
-    clothing: 'futuristic functional clothing with hard-surface armor or gear, tech-integrated details, sleek silhouette'
-  },
-  {
-    id: 'fantasy-epic',
-    image: null,
-    name: '史诗奇幻 · Fantasy Epic',
-    icon: '🗡️',
-    category: '概念艺术',
-    color: 'from-amber-500/30 to-orange-700/30',
-    border: 'border-amber-500/30',
-    description: '史诗高奇幻概念图，戏剧性神话尺度，金色魔法光柱，繁复的服装武器设计。',
-    feel: '宏伟、奇迹、英雄',
-    prompt: 'Epic high-fantasy concept art, dramatic landscape with mythic scale, golden volumetric magic light, ornate detailed costume and weapon design, painterly cinematic finish, sense of wonder and adventure',
-    clothing: 'ornate fantasy armor with engraved metal and magical accents, flowing cloak, intricate hero costume'
-  },
-  {
-    id: 'dark-fantasy',
-    image: null,
-    name: '暗黑奇幻 · Dark Fantasy',
-    icon: '⚔️',
-    category: '概念艺术',
-    color: 'from-slate-800/30 to-zinc-900/40',
-    border: 'border-slate-800/30',
-    description: 'Souls-like 暗黑奇幻，雾雨中的哥特废墟，精细腐蚀的铠甲符文，烛光地牢氛围。',
-    feel: '绝望、壮烈、孤勇',
-    prompt: 'Souls-like dark fantasy, gothic decayed architecture in mist and rain, intricate corroded armor with rune detail, candlelit dungeon atmosphere, Miyazaki-FromSoftware gloom, beautiful in its melancholy',
-    clothing: 'tattered dark fantasy armor with rune engraving, weathered cloth undergarments, asymmetrical pauldrons, ominous cloak'
-  },
-  {
-    id: 'cyberpunk-noir',
-    image: null,
-    name: '赛博朋克 · Cyberpunk Noir',
-    icon: '🌃',
-    category: '概念艺术',
-    color: 'from-pink-600/30 to-cyan-500/30',
-    border: 'border-pink-600/30',
-    description: '赛博朋克夜景，霓虹粉/青密集招牌，雨湿反光街道，全息广告，铬金属与污垢质感。',
-    feel: '迷幻、孤独、未来',
-    prompt: 'Cyberpunk noir cityscape, dense neon signage in pink-cyan-magenta, rain-slick reflective streets, holographic ads, chrome and grime texture mix, Blade Runner / Akira atmosphere, lonely figure in towering scale',
-    clothing: 'cyberpunk fashion — tech-wear jacket with neon accents, asymmetric cuts, chrome accessories, weathered streetwear'
-  },
-
-  // ─────────────────────────────────────────────────────────────────
-  // 五、📦 商业 Commercial (3)
-  // ─────────────────────────────────────────────────────────────────
-  {
-    id: 'product-shot',
-    image: null,
-    name: '商业产品 · Product Shot',
-    icon: '📦',
-    category: '商业',
-    color: 'from-zinc-300/30 to-slate-400/30',
-    border: 'border-zinc-300/30',
-    description: '干净的商业产品摄影，柔和主光配边缘光，无缝渐变背景，材质渲染精确。',
-    feel: '干净、专业、精致',
-    prompt: 'Clean commercial product photography, controlled studio lighting with soft key + edge rim, seamless gradient background, hero-centered composition, accurate material rendering (metal/glass/fabric), ad-campaign polish',
-    clothing: 'minimal styling — the product is the focus; any person in frame is in neutral coordinated clothing'
-  },
-  {
-    id: 'editorial-fashion',
-    image: null,
-    name: '时尚大片 · Editorial Fashion',
-    icon: '👗',
-    category: '商业',
-    color: 'from-rose-400/30 to-fuchsia-500/30',
-    border: 'border-rose-400/30',
-    description: '高端时尚大片，大胆的姿态，戏剧性主光与刻意的阴影形状，Vogue 级别美学。',
-    feel: '时尚、张扬、高级',
-    prompt: 'High-fashion editorial photography, bold expressive pose, dramatic key light with intentional shadow shapes, clean magazine background, couture-grade fabric and styling detail, Vogue / i-D aesthetic',
-    clothing: 'couture or avant-garde fashion outfit with strong silhouette, bold materials, magazine-cover styling'
-  },
-  {
-    id: 'food-photography',
-    image: null,
-    name: '美食摄影 · Food Photography',
-    icon: '🍽️',
-    category: '商业',
+    name: '皮克斯 3D · Pixar',
+    icon: '🧸',
+    category: '3D',
     color: 'from-orange-400/30 to-amber-500/30',
-    border: 'border-orange-400/30',
-    description: '近距离美食摄影，自然窗光带定向柔阴影，闪烁的纹理细节，温暖的食欲调色。',
-    feel: '诱人、温暖、品质',
-    prompt: 'Close-range food photography, natural window light with soft directional shadow, glistening texture detail (crust, sauce, steam), shallow focus on hero element, appetizing warm palette, restaurant-grade styling',
-    clothing: 'minimal — character (if present) wears simple chef whites or casual apron, focus stays on food'
+    border: 'border-orange-400/40',
+    description: 'Pixar / Disney RenderMan 质感,夸大表情,大眼角色,SSS 皮肤,温暖电影级布光。',
+    feel: '温馨、亲和、童趣',
+    prompt: 'Pixar / Disney 3D animation style with RenderMan-quality rendering, accurate subsurface scattering on skin and translucent materials, stylized character proportions with large expressive eyes and oversized hands, soft global illumination, warm cinematic key light with bounce fill, hero-quality material shading (cloth weave, leather grain, polished plastic), broad family-friendly appeal, whimsical character silhouette design',
+    clothing: 'stylized 3D-animation wardrobe with simplified but recognizable silhouettes, soft cloth simulation with realistic gravity, character-defining color blocking, exaggerated accessory shapes (oversized buttons, chunky boots, fluffy collars)'
+  },
+  {
+    id: 'final-fantasy-3d',
+    image: null,
+    name: '美型游戏 · Final Fantasy / Genshin',
+    icon: '⚔️',
+    category: '3D',
+    color: 'from-violet-600/30 to-indigo-700/30',
+    border: 'border-violet-600/40',
+    description: 'Final Fantasy / 原神 AAA 游戏 CG 感,美型角色设计,精致武器铠甲,魔法 VFX。',
+    feel: '美型、华丽、奇幻',
+    prompt: 'Final Fantasy / Genshin Impact AAA game cinematic style, hyper-detailed bishōnen / bishōjo character design with anime-influenced features rendered in 3D, polished physically-based rendering, ornate weapons and armor with intricate metalwork (filigree, embossed patterns, glowing runes), magical VFX (particle trails, glowing eyes, summoning circles), dramatic Square Enix-style framing with low-angle hero shots, painterly skin shaders blending realism and stylization',
+    clothing: 'ornate fantasy game armor / mage robes / haute couture battle outfits with belt-and-buckle detail, glowing rune accents on fabric edges, designer-fashion silhouettes adapted to fantasy (asymmetric coats, oversized sleeves, layered chiffon)'
+  },
+  {
+    id: 'cartoon-3d',
+    image: null,
+    name: '3D 卡通 · 3D Cartoon',
+    icon: '🎈',
+    category: '3D',
+    color: 'from-yellow-400/30 to-pink-400/30',
+    border: 'border-yellow-400/40',
+    description: 'DreamWorks / Sony 动画风,弹性夸张比例,塑料感高光,饱和原色,搞笑姿态。',
+    feel: '搞笑、活泼、夸张',
+    prompt: '3D cartoon style in the manner of DreamWorks (Trolls / Boss Baby) and Sony Pictures Animation (Hotel Transylvania), exaggerated stretchy proportions with squash-and-stretch poses, plastic-like surface highlights with strong specular, vibrant saturated primary colors, comedic acting beats frozen in pose, simplified facial features with oversized eyes and elastic mouths, family-friendly aesthetic balancing Pixar realism and full-anime stylization',
+    clothing: 'cartoon-stylized everyday wear with blocky simplified shapes, single dominant colors per garment with one accent piece, exaggerated accessory silhouettes (huge bow, chunky sneakers, oversized hat)'
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // 四、✏️ 自定义 (Custom user input)
+  //
+  //   When user picks this card, UI opens a textarea where they enter
+  //   their own style prompt verbatim. StoryGeneratorPage threads it
+  //   through as customStylePrompt → backend uses it as style.prompt.
+  //   The `prompt` field below is a fallback for callers that don't
+  //   know about customStylePrompt (legacy / robustness).
+  // ═══════════════════════════════════════════════════════════════════
+  {
+    id: 'custom',
+    image: null,
+    name: '自定义风格 · Custom',
+    icon: '✏️',
+    category: '自定义',
+    color: 'from-accent/20 to-violet-500/20',
+    border: 'border-accent/40',
+    description: '输入你自己的风格描述。可参照上面的写法:具体光线 + 镜头 + 渲染媒介 + 文化参照。',
+    feel: '完全由你定义',
+    prompt: 'User-defined visual style — see customStylePrompt passed alongside this option for the actual style description',
+    clothing: 'wardrobe consistent with the user-defined style described above'
   },
 ];

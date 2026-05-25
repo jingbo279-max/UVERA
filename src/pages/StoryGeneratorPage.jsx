@@ -455,6 +455,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isCombining, setIsCombining] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState('');
   const [styleName, setSelectedStyleName] = useState('');
+  /* §2026-05-25 fei — custom style prompt (when selectedStyle === 'custom').
+   * Stored separately from selectedStyle so the picker keeps a stable
+   * `id: 'custom'` while the prompt body is user-editable. Threaded
+   * through to generateConceptDesign / generateCharacterBoard payloads
+   * and persisted in the story draft (cross-device + page refresh). */
+  const [customStylePrompt, setCustomStylePrompt] = useState('');
   const [stylePage, setStylePage] = useState(0); // legacy — retained in case other refs exist
   const [styleCategory, setStyleCategory] = useState('all'); // 'all' or a category from STYLES[].category
   
@@ -1048,6 +1054,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.videoType) setVideoType(draft.videoType);
           if (draft.selectedStyle) setSelectedStyle(draft.selectedStyle);
           if (draft.styleName) setSelectedStyleName(draft.styleName);
+          if (draft.customStylePrompt) setCustomStylePrompt(draft.customStylePrompt);
           if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
@@ -1216,6 +1223,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       videoType,
       selectedStyle,
       styleName,
+      customStylePrompt,  // §2026-05-25 fei — persist user-defined style prompt
       generatedScript,
       renderProgress,
       finalConceptUrl,
@@ -1271,7 +1279,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
     }, 3000);
   }, [
-    step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, generatedScript,
+    step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, customStylePrompt, generatedScript,
     renderProgress, finalConceptUrl, characterBoardUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle,
     sourceWorkId, seriesId, parentId, publishComplete,
     segmentCount, renderedSegments, currentSegmentIdx, combinedVideoUrl,
@@ -1303,6 +1311,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setVideoType('trailer');
     setSelectedStyle('');
     setSelectedStyleName('');
+    setCustomStylePrompt('');
     setGeneratedScript(null);
     setRenderProgress(0);
     setFinalConceptUrl(null);
@@ -1910,6 +1919,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
         styleName,
+        // §2026-05-25 fei — when selectedStyle === 'custom' the user
+        //   typed their own style description. Service prefers this over
+        //   STYLES[..].prompt lookup.
+        customStylePrompt: selectedStyle === 'custom' ? customStylePrompt : null,
         mood: generatedScript.mood,
         summary: generatedScript.summary,
         // §2026-05-21: storyboard pipeline needs all shots (with dialogue
@@ -1954,6 +1967,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         generateCharacterBoard({
           styleId: selectedStyle,
           styleName,
+          // §2026-05-25 fei — same custom-style thread-through as storyboard
+          customStylePrompt: selectedStyle === 'custom' ? customStylePrompt : null,
           characterName: activeChar?.name || null,
           characterDescription: activeChar?.identity_features || null,
           characterSeed: Object.values(characterSeed).some(v => (v || '').trim())
@@ -6077,7 +6092,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               const genreStyleIds = VIDEO_TYPE_STYLES[videoType];
               const curatedStyles = genreStyleIds
                 ? genreStyleIds.map(id => STYLES.find(s => s.id === id)).filter(Boolean)
-                : STYLES;
+                : STYLES.filter(s => s.id !== 'custom');
+              /* §2026-05-25 fei — always append the Custom card at the
+               * end so user can write their own style. Not duplicated
+               * when fallthrough 'all styles' branch already includes it. */
+              const customStyle = STYLES.find(s => s.id === 'custom');
+              if (customStyle && !curatedStyles.find(s => s.id === 'custom')) {
+                curatedStyles.push(customStyle);
+              }
               const curatedLabel = videoType
                 ? `Curated for ${VIDEO_TYPES.find(v => v.id === videoType)?.name || videoType}`
                 : `All styles`;
@@ -6138,6 +6160,47 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </button>
                     ))}
                   </div>
+
+                  {/* §2026-05-25 fei — Custom style input panel.
+                      Appears under the grid when 'custom' card is selected.
+                      Textarea is the actual style prompt body that will be
+                      sent to GPT-image-2 as the visual style spec. Empty
+                      input → falls back to a generic "user-defined" stub
+                      string and the user still gets a usable image, but
+                      we surface a soft warning hint to guide them. */}
+                  {selectedStyle === 'custom' && (
+                    <div className="mt-5 p-5 rounded-2xl border-2 border-accent/40 bg-accent/5 animate-fade-in">
+                      <div className="flex items-start gap-3 mb-3">
+                        <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center text-base shrink-0">✏️</div>
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-sm font-medium text-label">自定义风格</h4>
+                          <p className="text-xs text-label-tertiary mt-0.5 leading-relaxed">
+                            写一段英文 (或中文 / 中英混排都行) 描述你想要的视觉风格。
+                            高效写法:具体光线词 + 镜头/构图 + 渲染媒介 + 文化参照。
+                            例如 "1980s Tokyo neon-noir, soft volumetric haze, Wong Kar-wai handheld energy, 16mm grain, jewel-tone palette"。
+                          </p>
+                        </div>
+                      </div>
+                      <textarea
+                        value={customStylePrompt}
+                        onChange={e => setCustomStylePrompt(e.target.value)}
+                        rows={4}
+                        maxLength={1500}
+                        placeholder="例:Studio Ghibli watercolor backgrounds with Kodak Portra 400 film grain on characters, golden-hour rim light, Wes Anderson symmetrical framing…"
+                        className="w-full rounded-xl border border-background-tertiary bg-background p-3 text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 resize-y min-h-[100px]"
+                      />
+                      <div className="flex items-center justify-between mt-2 text-[11px] text-label-tertiary">
+                        <span>
+                          {customStylePrompt.trim().length === 0
+                            ? '⚠️ 留空会用通用 fallback,效果不可控,建议写 30 字以上'
+                            : customStylePrompt.trim().length < 30
+                              ? '📝 太短,GPT 难以把握风格 — 至少 30 字'
+                              : '✓ 长度合适'}
+                        </span>
+                        <span className="tabular-nums">{customStylePrompt.length} / 1500</span>
+                      </div>
+                    </div>
+                  )}
                 </>
               );
             })()}

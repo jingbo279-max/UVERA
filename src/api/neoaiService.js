@@ -336,10 +336,21 @@ export const generateNeoAIScript = async (payload) => {
  */
 export const generateConceptDesign = async (payload) => {
   const styleObj = STYLES.find(s => s.id === payload.styleId);
-  const styleDesc = styleObj ? styleObj.prompt : `${payload.styleName || 'cinematic'} style`;
-  const costumeDesc = styleObj ? styleObj.clothing : 'story-appropriate costume';
+  /* §2026-05-25 fei — custom style prompt path.
+   *   When payload.styleId === 'custom' AND payload.customStylePrompt is
+   *   set, use the user-typed prompt as the style.prompt body, falling
+   *   back through the lookup chain otherwise. The user input is trusted
+   *   verbatim (it's their own prompt; we don't sanitize content beyond
+   *   what GPT-image-2's own moderation does). */
+  const isCustom = payload.styleId === 'custom' && (payload.customStylePrompt || '').trim();
+  const styleDesc = isCustom
+    ? payload.customStylePrompt.trim()
+    : (styleObj ? styleObj.prompt : `${payload.styleName || 'cinematic'} style`);
+  const costumeDesc = isCustom
+    ? 'wardrobe consistent with the user-defined visual style above'
+    : (styleObj ? styleObj.clothing : 'story-appropriate costume');
 
-  console.log('🚀 [generateConceptDesign] → /api/generate-storyboard (OpenAI GPT-image-2). Has reference:', !!payload.sourceImageUrl);
+  console.log('🚀 [generateConceptDesign] → /api/generate-storyboard (OpenAI GPT-image-2). Has reference:', !!payload.sourceImageUrl, 'custom-style:', isCustom);
 
   const res = await fetch('/api/generate-storyboard', {
     method: 'POST',
@@ -355,7 +366,10 @@ export const generateConceptDesign = async (payload) => {
       style: {
         id: payload.styleId || null,
         name: payload.styleName || null,
-        prompt: styleObj?.prompt || styleDesc,
+        // §2026-05-25 fei — styleDesc already encodes custom-prompt
+        //   override (above); styleObj?.prompt would shadow it. Use
+        //   styleDesc so user-typed custom prompt actually reaches worker.
+        prompt: styleDesc,
         clothing: costumeDesc,
       },
       character: {
@@ -423,10 +437,16 @@ export const generateConceptDesign = async (payload) => {
  */
 export const generateCharacterBoard = async (payload) => {
   const styleObj = STYLES.find(s => s.id === payload.styleId);
-  const styleDesc = styleObj ? styleObj.prompt : `${payload.styleName || 'cinematic'} style`;
-  const costumeDesc = styleObj ? styleObj.clothing : 'story-appropriate costume';
+  // §2026-05-25 fei — same custom-style resolution as generateConceptDesign
+  const isCustom = payload.styleId === 'custom' && (payload.customStylePrompt || '').trim();
+  const styleDesc = isCustom
+    ? payload.customStylePrompt.trim()
+    : (styleObj ? styleObj.prompt : `${payload.styleName || 'cinematic'} style`);
+  const costumeDesc = isCustom
+    ? 'wardrobe consistent with the user-defined visual style above'
+    : (styleObj ? styleObj.clothing : 'story-appropriate costume');
 
-  console.log('🎭 [generateCharacterBoard] → /api/generate-character-board. Has reference:', !!payload.sourceImageUrl);
+  console.log('🎭 [generateCharacterBoard] → /api/generate-character-board. Has reference:', !!payload.sourceImageUrl, 'custom-style:', !!isCustom);
 
   const res = await fetch('/api/generate-character-board', {
     method: 'POST',
@@ -441,7 +461,10 @@ export const generateCharacterBoard = async (payload) => {
       style: {
         id: payload.styleId || null,
         name: payload.styleName || null,
-        prompt: styleObj?.prompt || styleDesc,
+        // §2026-05-25 fei — styleDesc already encodes custom-prompt
+        //   override (above); styleObj?.prompt would shadow it. Use
+        //   styleDesc so user-typed custom prompt actually reaches worker.
+        prompt: styleDesc,
         clothing: costumeDesc,
       },
       // Actor photo serves as facial-inspiration reference. Worker uses
