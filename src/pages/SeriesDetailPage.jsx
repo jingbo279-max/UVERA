@@ -166,12 +166,19 @@ export default function SeriesDetailPage() {
 
   // When the active ep is a v2 row, use accessMap entry for the resolved
   //   video URLs (which only exist after access check granted can_watch).
+  //
+  // §2026-05-25 fei BUG FIX — worker /api/episodes/:id/access returns
+  //   { success, can_watch, reason, episode: { video_url, stream_uid, … } }
+  //   (URLs nested under `episode`). We were reading from access.video_url
+  //   (top level, always undefined) → player got src=undefined → black
+  //   player even though the unlock badge correctly showed 已解锁. Read
+  //   from access.episode.* instead.
   const activeAccess = activeEpListed && accessMap[activeEpListed.id];
   const activeEp = activeEpListed && (activeEpListed._is_v2
     ? (activeAccess?.can_watch ? {
         ...activeEpListed,
-        video_url: activeAccess.video_url,
-        stream_uid: activeAccess.stream_uid,
+        video_url: activeAccess.episode?.video_url,
+        stream_uid: activeAccess.episode?.stream_uid,
       } : null)
     : activeEpListed);
 
