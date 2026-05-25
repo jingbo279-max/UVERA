@@ -2303,11 +2303,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       const { data: authData } = await supabase.auth.getSession();
       if (!authData?.session) return;
+      /* §2026-05-25 round-73 (Claude): column 名 created_at → createdAt。
+       * recommended_content schema (migration 20260420_recommended_content_v2)
+       * 用 camelCase column "createdAt",PostgREST 报 42703 (column not found,
+       * hint "Perhaps you meant ...createdAt")。PostgREST 自动 quote 含大写
+       * 的 identifier,所以 select/order 直接写 camelCase 即可。 */
       const { data } = await supabase.from('recommended_content')
-        .select('id, title, video, cover, created_at, tags')
+        .select('id, title, video, cover, createdAt, tags')
         .eq('artist', authData.session.user.id)
         .contains('tags', ['#FreeSegment'])
-        .order('created_at', { ascending: false })
+        .order('createdAt', { ascending: false })
         .range(page * SAVED_SEG_PAGE_SIZE, (page + 1) * SAVED_SEG_PAGE_SIZE - 1);
       const items = data || [];
       if (append) {
@@ -2372,11 +2377,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       const { data: authData } = await supabase.auth.getSession();
       if (!authData?.session) return;
+      /* §2026-05-25 round-73 (Claude): 同上 column 名 createdAt 修。 */
       const { data } = await supabase.from('recommended_content')
         .select('id, title, video, cover')
         .eq('artist', authData.session.user.id)
         .eq('media_kind', 'Video')
-        .order('created_at', { ascending: false })
+        .order('createdAt', { ascending: false })
         .limit(50);
       setLibraryVideos(data || []);
     } catch (e) {
@@ -5017,7 +5023,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-label truncate">{seg.title || 'Segment'}</p>
-                      <p className="text-[11px] text-label-quaternary mt-0.5">{new Date(seg.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                      <p className="text-[11px] text-label-quaternary mt-0.5">{new Date(seg.createdAt).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                     </div>
                     <button
                       onClick={() => {
