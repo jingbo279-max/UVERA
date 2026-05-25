@@ -3,6 +3,9 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
+// §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
+//   upload / merge errors. See src/components/InlineErrorBanner.jsx.
+import InlineErrorBanner from '../components/InlineErrorBanner';
 import { listDrafts, upsertDraft, deleteDraft } from '../api/draftService';
 // §2026-05-22 fei: Actor creation moved to LibraryPage. StoryGenerator now
 //   only SELECTS existing Avatars — if user has none, button redirects to
@@ -486,6 +489,24 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [renderElapsedSec, setRenderElapsedSec] = useState(0);
   const [finalVideoUrl, setFinalVideoUrl] = useState(null);
   const [finalConceptUrl, setFinalConceptUrl] = useState(null);
+
+  /* §2026-05-25 fei — inline error state buckets, replacing alert() for
+   * Seedance / upload / merge errors. Each shape: { message, title?, help?,
+   * retry?: () => void } or null. Each bucket is independent so multiple
+   * concurrent failures (e.g. one Free Mode segment failing + an upload
+   * failing) coexist as stacked banners instead of overwriting each other.
+   *
+   *   renderError       Quick Mode storyboard + render pipeline
+   *   freeSegmentError  Free Mode single-segment Seedance call
+   *   mergeError        ffmpeg.wasm video concat
+   *   uploadError       Asset / reference / drag-drop uploads
+   *
+   * Cleared on successful retry or by the X button on the banner. */
+  const [renderError, setRenderError] = useState(null);
+  const [freeSegmentError, setFreeSegmentError] = useState(null);
+  const [mergeError, setMergeError] = useState(null);
+  const [uploadError, setUploadError] = useState(null);
+
   /* §2026-05-25 fei: second image generated alongside the storyboard —
    * a polished CHARACTER IDENTITY BOARD (face / costume / proportion
    * model sheet in the user's chosen art style, optionally inspired by
@@ -1956,7 +1977,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setRenderProgress(1.5);
     } catch (err) {
       console.error('Render pipeline error:', err);
-      alert(formatError(err, 'The render pipeline failed.'));
+      // §2026-05-25 fei — inline banner; user returns to Step 3 review.
+      setRenderError({
+        title: '渲染管线失败',
+        message: formatError(err, '已回到剧本审阅页,可点击 Render Station 重试。'),
+      });
       setRenderProgress(0);
       setStep(3); // Go back on error
     }
@@ -2027,7 +2052,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('Render pipeline error:', err);
-      alert(formatError(err, 'Video generation failed.'));
+      // §2026-05-25 fei — inline banner instead of alert.
+      setRenderError({
+        title: 'Seedance 视频生成失败',
+        message: formatError(err, '请检查参考素材后再点 Generate。'),
+        retry: () => { setRenderError(null); handleGenerateVideo(); },
+      });
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
@@ -2224,7 +2254,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         next[segIdx] = { ...(next[segIdx] || {}), status: 'failed', error: err.message };
         return next;
       });
-      alert(formatError(err, `Segment ${segIdx + 1} render failed.`));
+      // §2026-05-25 fei — inline banner instead of alert. The segment
+      //   card itself already shows the red "failed" badge; the banner
+      //   provides one-click retry + dismisses to leave the timeline
+      //   readable. Retry re-runs the per-segment render.
+      setRenderError({
+        title: `段 ${segIdx + 1} 渲染失败`,
+        message: formatError(err, '点击 重试 重新跑该段;其他段不受影响。'),
+        retry: () => { setRenderError(null); renderSegmentVideo(segIdx); },
+      });
     }
   };
 
@@ -2280,7 +2318,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       try { await ffmpeg.deleteFile('output.mp4'); } catch {}
     } catch (err) {
       console.error('[handleCombineSegments] failed:', err);
-      alert(formatError(err, '合并视频失败。'));
+      // §2026-05-25 fei — inline merge error banner; retry just re-runs concat.
+      setMergeError({
+        title: '多段合并失败',
+        message: formatError(err, '所有单段视频还在,可重试合并。第一次失败常是 ffmpeg-core wasm 加载问题,等几秒再试通常 ok。'),
+        retry: () => { setMergeError(null); handleCombineSegments(); },
+      });
     } finally {
       setIsCombining(false);
     }
@@ -2682,18 +2725,38 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.error('Segment generation error:', err);
       const msg = err.message || '';
       const hasAnyAssets = freeAssets.length > 0;
+      /* §2026-05-25 fei — surface as InlineErrorBanner inside the Free
+       *   Mode card instead of window.alert(). Each case is mapped to a
+       *   user-actionable message + retry hook. User can dismiss + see
+       *   the segment timeline / re-edit prompt without the alert
+       *   blocking the page. */
       if (msg.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
-        alert('Generation blocked: your reference contains real-person likenesses that trigger our safety filter.\n\n👉 试一下：点击素材卡上的「认证」按钮，将素材上传到 BytePlus 私有素材库，绕过安全过滤器。');
+        setFreeSegmentError({
+          title: '参考素材含真人面孔,被安全过滤器拒绝',
+          message: '点击每张素材卡下方的「认证」按钮,将素材上传到 BytePlus 私有素材库,绕过安全过滤器后再 Generate。',
+          retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
+        });
       } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && !hasAnyAssets) {
         // §2026-05-24 fei: the active Seedance endpoint likely requires
         //   a reference image (i2v) and the user submitted text-only.
         //   BytePlus surfaces this as "Invalid video_url" which is
         //   confusing — translate to actionable instruction.
-        alert('当前视频模型需要参考素材才能生成。\n\n请在 Free Mode 上传至少一张图片或一段视频（点击 [+ Upload] 按钮），然后再点 Generate。\n\n如果上传的是真人照片，建议先点素材上的「认证」按钮做安全过滤旁路。');
+        setFreeSegmentError({
+          title: '当前视频模型需要参考素材',
+          message: '请在上方点 [+ Upload] 至少上传一张图片或一段视频,然后再点 Generate。\n\n如果上传的是真人照片,建议先点素材上的「认证」按钮做安全过滤旁路。',
+        });
       } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && hasAnyAssets) {
-        alert('参考素材被 BytePlus 安全过滤器拒绝。\n\n👉 试一下：点击每个素材卡上的「认证」按钮，将素材上传到 BytePlus 私有素材库后再 Generate。这能让真人照片或敏感内容通过审核。');
+        setFreeSegmentError({
+          title: '参考素材被 BytePlus 安全过滤器拒绝',
+          message: '点击每个素材卡上的「认证」按钮,将素材上传到 BytePlus 私有素材库后再 Generate。这能让真人照片或敏感内容通过审核。',
+          retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
+        });
       } else {
-        alert(formatError(err, 'Generation failed.'));
+        setFreeSegmentError({
+          title: '本段生成失败',
+          message: formatError(err, '请检查 prompt + 参考素材后重试。'),
+          retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
+        });
       }
       setFreeSegments(prev => prev.filter(s => s.id !== segId));
     } finally {
@@ -2787,7 +2850,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('FFmpeg merge error:', err);
-      alert(formatError(err, 'Video merge failed.'));
+      // §2026-05-25 fei — inline merge banner (Free Mode multi-segment merge)
+      setMergeError({
+        title: 'Free Mode 合并失败',
+        message: formatError(err, '请确认每段视频都是 ready 状态;然后再点合并。'),
+        retry: () => { setMergeError(null); handleMergeSegments(); },
+      });
     } finally {
       setIsMergingSegments(false);
     }
@@ -3080,10 +3148,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
     } catch (err) {
       console.error('Free mode error:', err);
+      // §2026-05-25 fei — inline error for the legacy Free-Mode quick-gen
+      //   path. Same safety-filter detection, mapped to the freeSegmentError
+      //   bucket so it shares the Free Mode card's banner area.
       if (err.message && err.message.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
-        alert('Generation blocked: your uploaded video/image likely contains real-person likenesses that triggered our safety filter. Please try material without recognizable faces.');
+        setFreeSegmentError({
+          title: '参考素材含真人面孔,被安全过滤器拒绝',
+          message: '请换不含明显真人面孔的素材,或点素材上的「认证」按钮把素材上传到 BytePlus 私有库再重试。',
+        });
       } else {
-        alert('Error: ' + err.message);
+        setFreeSegmentError({
+          title: '生成失败',
+          message: formatError(err, '请稍后重试。'),
+        });
       }
       setStep(0);
       setRenderProgress(0);
@@ -3289,7 +3366,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       })();  // fire-and-forget — no await
     } catch (err) {
       console.error('Render pipeline error:', err);
-      alert(formatError(err, 'The render pipeline failed.'));
+      // §2026-05-25 fei — inline render error banner (post-Seedance pipeline)
+      setRenderError({
+        title: 'Seedance 渲染管线失败',
+        message: formatError(err, '已回到图片确认页。点击确认图后可重试整段渲染。'),
+      });
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
     }
@@ -3665,7 +3746,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       updatedEps[idx] = { ...updatedEps[idx], ...updatedEpisode, status: 'ready' };
       setSeriesEpisodes(updatedEps);
     } catch (e) {
-      alert(formatError(e, 'Upload failed.'));
+      // §2026-05-25 fei — inline upload banner (series episode upload site)
+      setUploadError({
+        title: 'Episode 上传失败',
+        message: formatError(e, '请重新点上传按钮选择文件。'),
+      });
       const updatedEps = [...seriesEpisodes];
       updatedEps[idx].status = 'empty';
       setSeriesEpisodes(updatedEps);
@@ -4271,6 +4356,22 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
             <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
             <p className="text-sm text-label-secondary mb-6">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
+
+            {/* §2026-05-25 fei — inline error banners for Seedance + upload errors */}
+            <InlineErrorBanner
+              error={freeSegmentError}
+              title={freeSegmentError?.title}
+              help={freeSegmentError?.help}
+              onDismiss={() => setFreeSegmentError(null)}
+              onRetry={freeSegmentError?.retry}
+            />
+            <InlineErrorBanner
+              error={uploadError}
+              title={uploadError?.title}
+              help={uploadError?.help}
+              onDismiss={() => setUploadError(null)}
+              onRetry={uploadError?.retry}
+            />
             
             <div className="flex flex-col gap-4 items-start w-full">
               {/* §2026-05-24 fei round-2: safety-filter notice. Uses
@@ -4399,7 +4500,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           }
                         }
                       } catch(err) {
-                        alert(formatError(err, 'Upload failed.'));
+                        // §2026-05-25 fei — inline upload banner (Free Mode asset)
+                        setUploadError({
+                          title: '素材上传失败',
+                          message: formatError(err, '检查文件大小 (<50MB) 和格式 (图片或 mp4) 后重试。'),
+                        });
                       } finally {
                         setIsUploadingRef(false);
                       }
@@ -4502,7 +4607,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               setGenerateAssetRefUrl(url);
                               setShowGenerateAssetCharPicker(false);
                             } catch (err) {
-                              alert(formatError(err, 'Upload failed.'));
+                              // §2026-05-25 fei — inline upload banner (character reference)
+                              setUploadError({
+                                title: '角色参考图上传失败',
+                                message: formatError(err, '请检查文件后重试。'),
+                              });
                             }
                           }} />
                         </div>
@@ -4918,6 +5027,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           {/* ── Segment Timeline ── */}
           {freeSegments.length > 0 && (
             <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
+              {/* §2026-05-25 fei — inline merge error banner */}
+              <InlineErrorBanner
+                error={mergeError}
+                title={mergeError?.title}
+                help={mergeError?.help}
+                onDismiss={() => setMergeError(null)}
+                onRetry={mergeError?.retry}
+              />
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-medium text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> Segment timeline ({freeSegments.length})</h3>
                 <div className="flex flex-wrap items-center gap-2">
@@ -5991,7 +6108,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 3: SCREENWRITER ── */}
         {step === 3 && (
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
-            
+            {/* §2026-05-25 fei — render error banner reachable from Step 3
+                (handleConfirmStoryboard / handleEnterRenderStation paths) */}
+            <InlineErrorBanner
+              error={renderError}
+              title={renderError?.title}
+              help={renderError?.help}
+              onDismiss={() => setRenderError(null)}
+              onRetry={renderError?.retry}
+            />
             {isGeneratingScript ? (
               <div className="flex flex-col items-center justify-center py-20 text-center space-y-6">
                 <div className="relative">
@@ -6158,6 +6283,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Render station</h2>
             <p className="text-sm text-label-secondary mb-10">The video engine is taking over from here — please bear with us.</p>
+
+            {/* §2026-05-25 fei — inline error banners for Seedance + merge + upload */}
+            <InlineErrorBanner
+              error={renderError}
+              title={renderError?.title}
+              help={renderError?.help}
+              onDismiss={() => setRenderError(null)}
+              onRetry={renderError?.retry}
+            />
+            <InlineErrorBanner
+              error={mergeError}
+              title={mergeError?.title}
+              help={mergeError?.help}
+              onDismiss={() => setMergeError(null)}
+              onRetry={mergeError?.retry}
+            />
+            <InlineErrorBanner
+              error={uploadError}
+              title={uploadError?.title}
+              help={uploadError?.help}
+              onDismiss={() => setUploadError(null)}
+              onRetry={uploadError?.retry}
+            />
 
             <div className="space-y-8 max-w-md mx-auto">
               
