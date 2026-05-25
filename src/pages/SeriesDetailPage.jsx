@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { CaretLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag } from '@phosphor-icons/react';
+import { CaretLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag, Lock, Coin, CheckCircle } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 import ReportContentModal from '../components/ReportContentModal';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
+import PaywallModal from '../components/PaywallModal';
+import { listSeriesEpisodes, fetchEpisodeAccess } from '../api/dramaPayService';
 
 /**
  * Public-facing detail page for a Series. Reached by:
@@ -37,6 +39,22 @@ export default function SeriesDetailPage() {
   const [currentUser, setCurrentUser] = useState(null);
   const [reportOpen, setReportOpen] = useState(false);
 
+  /* §2026-05-25 fei — Phase 1 短剧付费.
+   *   episodesV2     — rows from the new public.episodes table
+   *   accessMap      — { [episode_id]: { can_watch, reason, video_url, stream_uid, locked? } }
+   *                    Populated lazily on first click of each episode card.
+   *   loadingAccess  — episode_id currently being checked (shows spinner)
+   *   paywallEp      — episode object the paywall is currently rendering for
+   *
+   * The legacy series.episodes JSONB is the fallback when episodesV2 is
+   * empty (during the brief window before the data-migration runs in
+   * Supabase). Once migration is in, episodesV2 wins. */
+  const [episodesV2, setEpisodesV2] = useState([]);
+  const [accessMap, setAccessMap] = useState({});
+  const [loadingAccess, setLoadingAccess] = useState(null);
+  const [paywallEp, setPaywallEp] = useState(null);
+  const [activeEpV2Id, setActiveEpV2Id] = useState(null);  // when set, player uses video from accessMap
+
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -67,6 +85,17 @@ export default function SeriesDetailPage() {
             .select('id, name, photo_url, image_url')
             .in('id', seriesRow.cast_ids);
           if (!cancelled) setCharacters(charRows || []);
+        }
+
+        /* §2026-05-25 fei — also fetch episodes from new episodes table
+         *   so we have stable episode_id values to feed /access checks +
+         *   the paywall modal. Fails open: if 0 rows (data migration
+         *   hasn't run yet) we fall back to series.episodes JSONB below. */
+        try {
+          const eps = await listSeriesEpisodes(id);
+          if (!cancelled) setEpisodesV2(eps);
+        } catch (epsErr) {
+          console.warn('[SeriesDetailPage] episodes table fetch failed:', epsErr);
         }
       } catch (e) {
         if (!cancelled) setError(e.message || 'Failed to load series');
@@ -102,13 +131,108 @@ export default function SeriesDetailPage() {
     );
   }
 
-  const episodes = Array.isArray(series.episodes) ? series.episodes : [];
-  const playableEpisodes = episodes.filter(ep => ep && ep.status === 'ready' && ep.url);
+  /* §2026-05-25 fei — prefer episodes from new table when present.
+   *   Normalize to a unified shape: { id, episode_no, title, video_url,
+   *   stream_uid, thumbnail_url }. Both shapes flow through the same
+   *   render loop below. */
+  const isV2 = episodesV2.length > 0;
+  const playableEpisodes = isV2
+    ? episodesV2.map(ep => ({
+        id: ep.id,
+        episode_no: ep.episode_no,
+        title: ep.title,
+        video_url: null,        // resolved via /access on click
+        stream_uid: null,
+        thumbnail_url: ep.thumbnail_url,
+        _is_v2: true,
+      }))
+    : (Array.isArray(series.episodes) ? series.episodes : [])
+        .filter(ep => ep && ep.status === 'ready' && ep.url)
+        .map((ep, idx) => ({
+          id: ep.id || `legacy_${idx}`,
+          episode_no: idx + 1,
+          title: ep.title,
+          video_url: ep.url,
+          stream_uid: ep.streamUid,
+          thumbnail_url: ep.thumbnailUrl,
+          _is_v2: false,
+        }));
+
   const isOwner = currentUser && currentUser.id === series.user_id;
 
   // Clamp active index in case stale state from list switch
   const activeIdx = Math.min(activeEpIdx, playableEpisodes.length - 1);
-  const activeEp = playableEpisodes[activeIdx] || null;
+  const activeEpListed = playableEpisodes[activeIdx] || null;
+
+  // When the active ep is a v2 row, use accessMap entry for the resolved
+  //   video URLs (which only exist after access check granted can_watch).
+  const activeAccess = activeEpListed && accessMap[activeEpListed.id];
+  const activeEp = activeEpListed && (activeEpListed._is_v2
+    ? (activeAccess?.can_watch ? {
+        ...activeEpListed,
+        video_url: activeAccess.video_url,
+        stream_uid: activeAccess.stream_uid,
+      } : null)
+    : activeEpListed);
+
+  /* On user click of an episode card:
+   *   - V2 row: fetch /access. can_watch → play. locked → open paywall.
+   *   - Legacy row: just swap activeEpIdx (no access check, all-free).
+   * Click on the same active episode is a no-op (already loaded). */
+  const handleEpisodeClick = async (ep, idx) => {
+    if (!ep._is_v2) {
+      setActiveEpIdx(idx);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    // V2: check / re-use cached access
+    let access = accessMap[ep.id];
+    if (!access) {
+      setLoadingAccess(ep.id);
+      try {
+        access = await fetchEpisodeAccess({ episodeId: ep.id });
+        setAccessMap(prev => ({ ...prev, [ep.id]: access }));
+      } catch (err) {
+        console.warn('[SeriesDetailPage] access check failed:', err);
+        alert('权限检查失败:' + (err.message || err));
+        setLoadingAccess(null);
+        return;
+      } finally {
+        setLoadingAccess(null);
+      }
+    }
+
+    if (access?.can_watch) {
+      setActiveEpIdx(idx);
+      setActiveEpV2Id(ep.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (access?.reason === 'locked') {
+      setPaywallEp(ep);
+    }
+  };
+
+  /* Called by PaywallModal after a successful unlock. Refetch access
+   * (now should return can_watch=true), close the modal, start playback. */
+  const handlePaywallUnlocked = async (unlockRes) => {
+    const ep = paywallEp;
+    if (!ep) return;
+    setPaywallEp(null);
+    try {
+      const fresh = await fetchEpisodeAccess({ episodeId: ep.id });
+      setAccessMap(prev => ({ ...prev, [ep.id]: fresh }));
+      if (fresh.can_watch) {
+        const idx = playableEpisodes.findIndex(e => e.id === ep.id);
+        if (idx >= 0) {
+          setActiveEpIdx(idx);
+          setActiveEpV2Id(ep.id);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+    } catch (err) {
+      console.warn('[SeriesDetailPage] post-unlock access refresh failed:', err);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-label">
@@ -206,17 +330,11 @@ export default function SeriesDetailPage() {
         {activeEp ? (
           <div className="mb-6">
             <div className="aspect-video bg-black rounded-2xl overflow-hidden shadow-lg">
-              {/* §2026-05-23 fei: collapsed iframe / direct-mp4 branch into
-                  UnifiedVideoPlayer. Builds the videodelivery.net HLS URL
-                  from streamUid when present (which is everything now post
-                  -migration), or falls back to ep.url for any legacy row
-                  that still has a direct mp4 link. Either way: one native
-                  <video> element, no iframe mount cost. */}
               <UnifiedVideoPlayer
-                key={activeEp.streamUid || activeEp.url}
-                src={activeEp.streamUid
-                  ? `https://videodelivery.net/${activeEp.streamUid}/manifest/video.m3u8`
-                  : activeEp.url}
+                key={activeEp.stream_uid || activeEp.video_url}
+                src={activeEp.stream_uid
+                  ? `https://videodelivery.net/${activeEp.stream_uid}/manifest/video.m3u8`
+                  : activeEp.video_url}
                 controls
                 autoPlay
                 playsInline
@@ -226,7 +344,29 @@ export default function SeriesDetailPage() {
             <div className="mt-3 flex items-center gap-2">
               <span className="text-xs text-label-tertiary">Now playing</span>
               <span className="text-sm font-medium">{activeEp.title || `Episode ${activeIdx + 1}`}</span>
+              {/* §2026-05-25 fei — show unlock reason chip if v2 + paid */}
+              {activeAccess && activeAccess.reason && activeAccess.reason !== 'free' && (
+                <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent/20">
+                  {activeAccess.reason === 'unlocked' && '已解锁'}
+                  {activeAccess.reason === 'ucoins' && '已解锁'}
+                  {activeAccess.reason === 'bundle' && '整剧买断'}
+                  {activeAccess.reason === 'member' && '会员'}
+                </span>
+              )}
             </div>
+          </div>
+        ) : activeEpListed && activeEpListed._is_v2 ? (
+          /* §2026-05-25 fei — v2 episode selected but not yet unlocked.
+             Show a paywall-style poster instead of player. */
+          <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
+            <Lock size={36} className="mb-3 text-amber-500" weight="fill" />
+            <p className="text-sm font-medium text-label mb-2">第 {activeEpListed.episode_no} 集需要解锁</p>
+            <button
+              onClick={() => setPaywallEp(activeEpListed)}
+              className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
+            >
+              <Coin size={14} weight="fill" /> 立即解锁
+            </button>
           </div>
         ) : (
           <div className="mb-6 aspect-video bg-background-secondary rounded-2xl flex items-center justify-center text-label-tertiary text-sm">
@@ -237,58 +377,107 @@ export default function SeriesDetailPage() {
         {/* ─── Episode list ───────────────────────────────────────────── */}
         {playableEpisodes.length > 0 && (
           <div>
-            <h3 className="text-base font-medium mb-3">All episodes</h3>
+            <h3 className="text-base font-medium mb-3 flex items-center gap-2">
+              All episodes
+              {isV2 && series.free_episodes_count > 0 && (
+                <span className="text-[10px] uppercase tracking-wider text-label-tertiary font-normal">
+                  · 前 {series.free_episodes_count} 集免费
+                </span>
+              )}
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {playableEpisodes.map((ep, idx) => {
                 const isActive = idx === activeIdx;
-                const thumbSrc = ep.thumbnailUrl || (ep.streamUid
-                  ? `https://videodelivery.net/${ep.streamUid}/thumbnails/thumbnail.jpg`
+                const access = accessMap[ep.id];
+                const isLoading = loadingAccess === ep.id;
+                /* Free-by-position inference for v2 episodes BEFORE we
+                 * fetch /access. Lets us render an accurate lock badge on
+                 * page load without 30 round-trips. */
+                const isLikelyFree = ep._is_v2
+                  ? ep.episode_no <= (series.free_episodes_count || 0)
+                  : true;
+                const isLocked = ep._is_v2 && (access
+                  ? access.reason === 'locked'
+                  : !isLikelyFree);
+                const price = access?.locked?.price || series.ucoins_per_episode || 40;
+
+                const thumbSrc = ep.thumbnail_url || (ep.stream_uid
+                  ? `https://videodelivery.net/${ep.stream_uid}/thumbnails/thumbnail.jpg`
                   : null);
                 return (
                   <button
                     key={ep.id || idx}
-                    onClick={() => {
-                      setActiveEpIdx(idx);
-                      // Scroll player into view on mobile so user sees the change
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onClick={() => handleEpisodeClick(ep, idx)}
+                    disabled={isLoading}
                     className={`group flex items-center gap-3 p-3 rounded-xl border transition-colors text-left ${
                       isActive
                         ? 'border-accent bg-accent/5'
                         : 'border-background-tertiary bg-background-secondary hover:border-accent/40'
-                    }`}
+                    } ${isLoading ? 'opacity-60 cursor-wait' : ''}`}
                   >
                     <div className="relative w-24 aspect-video shrink-0 rounded-lg overflow-hidden bg-black">
                       {thumbSrc ? (
                         <img
                           src={thumbSrc}
-                          alt={ep.title || `Episode ${idx + 1}`}
+                          alt={ep.title || `Episode ${ep.episode_no}`}
                           className="w-full h-full object-cover"
                           onError={(e) => {
-                            // Stream thumbnail can 404 for ~30s post-upload
                             if (!e.target.dataset.retried) {
                               e.target.dataset.retried = '1';
                               setTimeout(() => { e.target.src = thumbSrc + '?t=' + Date.now(); }, 5000);
                             }
                           }}
                         />
+                      ) : ep.video_url ? (
+                        <video src={ep.video_url} className="w-full h-full object-cover" muted />
                       ) : (
-                        <video src={ep.url} className="w-full h-full object-cover" muted />
+                        <div className="w-full h-full bg-background-tertiary" />
                       )}
                       <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <PlayCircle size={28} weight="fill" className="text-white" />
+                        {isLoading ? (
+                          <CircleNotch size={24} className="animate-spin text-white" />
+                        ) : isLocked ? (
+                          <Lock size={26} weight="fill" className="text-amber-400" />
+                        ) : (
+                          <PlayCircle size={28} weight="fill" className="text-white" />
+                        )}
                       </div>
                       <div className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-medium">
-                        {idx + 1}
+                        {ep.episode_no || idx + 1}
                       </div>
+                      {/* Lock / unlock badge — top-right corner */}
+                      {ep._is_v2 && (
+                        access?.can_watch || (isLikelyFree && !access) ? (
+                          isLikelyFree && (
+                            <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-emerald-500/90 text-white text-[9px] font-bold uppercase tracking-wider">
+                              免费
+                            </div>
+                          )
+                        ) : isLocked ? (
+                          <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-amber-500/90 text-white text-[9px] font-bold flex items-center gap-0.5">
+                            <Coin size={9} weight="fill" /> {price}
+                          </div>
+                        ) : null
+                      )}
+                      {/* Already-unlocked check mark (after access fetch) */}
+                      {access?.can_watch && !isLikelyFree && (
+                        <div className="absolute top-1 right-1 bg-emerald-500/90 text-white rounded-full p-0.5">
+                          <CheckCircle size={10} weight="fill" />
+                        </div>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className={`text-sm font-medium truncate ${isActive ? 'text-accent' : ''}`}>
-                        {ep.title || `Episode ${idx + 1}`}
+                        {ep.title || `Episode ${ep.episode_no || idx + 1}`}
                       </div>
                       {isActive && (
                         <div className="text-[10px] uppercase tracking-wider text-accent mt-0.5">
                           Now playing
+                        </div>
+                      )}
+                      {!isActive && isLocked && (
+                        <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 flex items-center gap-1">
+                          <Coin size={9} weight="fill" /> 解锁 {price} U-Coins
                         </div>
                       )}
                     </div>
@@ -298,6 +487,16 @@ export default function SeriesDetailPage() {
             </div>
           </div>
         )}
+
+        {/* §2026-05-25 fei — Paywall modal */}
+        <PaywallModal
+          open={!!paywallEp}
+          onClose={() => setPaywallEp(null)}
+          episode={paywallEp}
+          series={series}
+          locked={paywallEp ? accessMap[paywallEp.id]?.locked : null}
+          onUnlocked={handlePaywallUnlocked}
+        />
       </div>
     </div>
   );

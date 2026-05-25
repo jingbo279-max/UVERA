@@ -20,6 +20,8 @@ const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 // SeriesDetailPage lazy-loaded — only paid for by /series/:id visitors.
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
+// §2026-05-25 fei — U-Coins wallet page (Phase 1 短剧付费)
+const WalletPage = lazy(() => import('./pages/WalletPage.jsx'))
 import './design-system/tokens/index.css'
 
 // Automatically reload when Vite chunk loading fails (usually due to a new
@@ -111,6 +113,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           {/* Series detail + listing — added 2026-05-08 with publish flow */}
           <Route path="/series/:id" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><SeriesDetailPage /></Suspense>} />
           <Route path="/my-series" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><MySeriesPage /></Suspense>} />
+          {/* §2026-05-25 fei — U-Coins wallet (Phase 1 短剧付费) */}
+          <Route path="/wallet" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><WalletPage /></Suspense>} />
           {/* Dev-only Hero AR 视觉实测页 — 决策确定后删除 */}
           <Route path="/test/hero-ar" element={<HeroARTest />} />
           <Route path="*" element={<IndexPage />} />
