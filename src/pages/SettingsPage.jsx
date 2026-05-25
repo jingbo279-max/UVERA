@@ -4,10 +4,14 @@ import {
   UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle,
   Receipt, CreditCard, Prohibit,
+  Coin, CircleNotch,
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 
 import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClient';
+// §2026-05-25 fei — U-Coins (drama-pay) wallet section embedded inside the
+//   existing Settings → Wallet view. See <UcoinsWalletSection> below.
+import { fetchWalletBalance, fetchUcoinsPackages, createUcoinsCheckout } from '../api/dramaPayService';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 
 const TABS = [
@@ -516,6 +520,12 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       {claimMessage && (
         <p className="text-xs text-label-secondary -mt-4">{claimMessage}</p>
       )}
+
+      {/* §2026-05-25 fei — U-Coins (drama-pay) section. Lives inside the
+          same Wallet view as Tokens so users have ONE place to manage all
+          virtual currency. Card style parallels the Token Balance card
+          above for visual consistency. */}
+      <UcoinsWalletSection />
 
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Current Plan</h4>
@@ -1236,6 +1246,192 @@ function HelpView() {
         </section>
 
       </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+ * §2026-05-25 fei — UcoinsWalletSection (drama-pay)
+ *
+ * Embedded inside WalletView above. Visually parallel to the Token
+ * Balance card up there: same rounded-2xl border + bg-background-secondary,
+ * same balance + CTA layout. Adds 3 things tokens don't have:
+ *   · 6-pack U-Coins top-up grid (Stripe Checkout per pack)
+ *   · lifetime purchased / spent stats
+ *   · transaction list (last 10)
+ *
+ * Standalone /wallet route is preserved for direct shareable links but
+ * now lives as a thin redirect to /settings (see main.jsx Phase 4).
+ * ────────────────────────────────────────────────────────────────────── */
+function UcoinsWalletSection() {
+  const [loading, setLoading] = useState(true);
+  const [wallet, setWallet] = useState(null);
+  const [packages, setPackages] = useState([]);
+  const [checkingOut, setCheckingOut] = useState(null);
+  const [error, setError] = useState(null);
+  const [showAllTx, setShowAllTx] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [w, p] = await Promise.all([
+          fetchWalletBalance().catch(() => ({ ucoins: 0, lifetime_purchased: 0, lifetime_spent: 0, recent_tx: [] })),
+          fetchUcoinsPackages(),
+        ]);
+        if (cancelled) return;
+        setWallet(w);
+        setPackages(p);
+      } catch (e) {
+        if (!cancelled) setError(e.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleBuyPack = async (pkg) => {
+    setCheckingOut(pkg.id);
+    setError(null);
+    try {
+      const res = await createUcoinsCheckout({ packageId: pkg.id });
+      if (res.session_url) {
+        window.location.href = res.session_url;
+      } else {
+        throw new Error('No session URL returned');
+      }
+    } catch (e) {
+      setError(e.message);
+      setCheckingOut(null);
+    }
+  };
+
+  const recentTx = wallet?.recent_tx || [];
+  const visibleTx = showAllTx ? recentTx : recentTx.slice(0, 5);
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex items-center justify-center gap-3 text-label-tertiary">
+        <CircleNotch size={18} className="animate-spin" /> 加载 U-Coins 钱包…
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Balance card — same shape as the Token Balance card above */}
+      <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row items-center gap-6 justify-between">
+        <div className="flex items-center gap-5 w-full md:w-auto">
+          <div className="w-14 h-14 rounded-full bg-amber-500/10 flex items-center justify-center border border-amber-500/20">
+            <Coin size={28} weight="fill" className="text-amber-500" />
+          </div>
+          <div>
+            <div className="text-sm text-label-secondary font-medium mb-1">U-Coins (短剧解锁)</div>
+            <div className="text-3xl font-semibold text-label">
+              {(wallet?.ucoins || 0).toLocaleString()} <span className="text-base text-label-tertiary font-normal">U-Coins</span>
+            </div>
+            <div className="text-[11px] text-label-tertiary mt-1 tabular-nums">
+              累计充值 {wallet?.lifetime_purchased || 0} · 累计消费 {wallet?.lifetime_spent || 0}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Top-up packages */}
+      <div className="space-y-3">
+        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">充值档位</h4>
+        {error && (
+          <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+            {error}
+          </div>
+        )}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {packages.map(pkg => {
+            const isFirstChargeOnly = pkg.first_charge;
+            const isProcessing = checkingOut === pkg.id;
+            return (
+              <button
+                key={pkg.id}
+                onClick={() => handleBuyPack(pkg)}
+                disabled={isProcessing || !!checkingOut}
+                className={`relative px-4 py-4 rounded-xl border transition-all text-left ${
+                  isFirstChargeOnly
+                    ? 'border-accent bg-accent/5 hover:bg-accent/10'
+                    : 'border-background-tertiary bg-background-secondary hover:border-accent hover:bg-accent/5'
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {isFirstChargeOnly && (
+                  <span className="absolute -top-2 left-3 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-accent text-white rounded">
+                    首充翻倍
+                  </span>
+                )}
+                <div className="flex items-center gap-1.5 mb-2">
+                  <Coin size={16} weight="fill" className="text-amber-500" />
+                  <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
+                  <span className="text-xs text-label-tertiary">U-Coins</span>
+                </div>
+                {pkg.bonus > 0 && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">
+                    含 {pkg.bonus} 赠送
+                  </p>
+                )}
+                <p className="text-sm font-medium text-label">
+                  ${(pkg.price_cents / 100).toFixed(2)}
+                </p>
+                {isProcessing && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-xl">
+                    <CircleNotch size={20} className="animate-spin text-accent" />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-label-tertiary">
+          100 U-Coins ≈ $0.99。所有支付通过 Stripe 处理。自动续费默认关闭。
+        </p>
+      </div>
+
+      {/* Transaction list */}
+      {recentTx.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">U-Coins 流水</h4>
+          <div className="space-y-1">
+            {visibleTx.map(tx => (
+              <div
+                key={tx.id || `${tx.created_at}-${tx.amount}`}
+                className="flex items-center justify-between px-4 py-3 rounded-lg border border-background-tertiary bg-background-secondary"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-label truncate">{tx.description || tx.tx_type}</p>
+                  <p className="text-[11px] text-label-tertiary">
+                    {tx.created_at ? new Date(tx.created_at).toLocaleString('zh-CN', {
+                      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                    }) : ''}
+                  </p>
+                </div>
+                <div className={`font-semibold tabular-nums ml-3 ${
+                  tx.amount > 0 ? 'text-emerald-600 dark:text-emerald-400'
+                  : tx.amount < 0 ? 'text-label'
+                  : 'text-label-tertiary'
+                }`}>
+                  {tx.amount > 0 ? `+${tx.amount}` : tx.amount}
+                  {tx.amount === 0 && '·'}
+                </div>
+              </div>
+            ))}
+          </div>
+          {recentTx.length > 5 && (
+            <button
+              onClick={() => setShowAllTx(s => !s)}
+              className="text-xs text-label-secondary hover:text-label flex items-center gap-1"
+            >
+              {showAllTx ? <>收起 <CaretDown size={12} className="rotate-180" /></> : <>展开全部 ({recentTx.length}) <CaretDown size={12} /></>}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

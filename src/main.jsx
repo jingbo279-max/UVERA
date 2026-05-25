@@ -20,8 +20,19 @@ const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 // SeriesDetailPage lazy-loaded — only paid for by /series/:id visitors.
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
-// §2026-05-25 fei — U-Coins wallet page (Phase 1 短剧付费)
-const WalletPage = lazy(() => import('./pages/WalletPage.jsx'))
+/* §2026-05-25 fei — /wallet route was a standalone page (WalletPage.jsx).
+ * Per fei's feedback ("保留原来钱包界面 + 加入 U-Coins"), the new
+ * U-Coins section now lives inside the existing Settings → Wallet view.
+ * /wallet keeps working as a shareable URL by redirecting to /settings.
+ * The standalone WalletPage.jsx file is retired (kept on disk for
+ * git history; removable in a Phase 4 cleanup commit). */
+const WalletRedirect = () => {
+  if (typeof window !== 'undefined') {
+    const params = window.location.search; // preserve ?checkout=success etc.
+    window.location.replace('/settings' + params);
+  }
+  return <div className="p-8 text-zinc-500">Redirecting to Settings…</div>;
+};
 // §2026-05-25 fei — Creator earnings dashboard (Phase 3 短剧付费)
 const CreatorEarningsPage = lazy(() => import('./pages/CreatorEarningsPage.jsx'))
 import './design-system/tokens/index.css'
@@ -115,8 +126,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           {/* Series detail + listing — added 2026-05-08 with publish flow */}
           <Route path="/series/:id" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><SeriesDetailPage /></Suspense>} />
           <Route path="/my-series" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><MySeriesPage /></Suspense>} />
-          {/* §2026-05-25 fei — U-Coins wallet (Phase 1 短剧付费) */}
-          <Route path="/wallet" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><WalletPage /></Suspense>} />
+          {/* §2026-05-25 fei — /wallet redirects to /settings (Wallet view
+              now lives inside Settings as one unified surface — Tokens +
+              U-Coins + Plan + Purchases). Preserves Stripe success URL
+              query params so post-checkout banners still work. */}
+          <Route path="/wallet" element={<WalletRedirect />} />
           {/* §2026-05-25 fei — Creator earnings (Phase 3 短剧付费) */}
           <Route path="/creator/earnings" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><CreatorEarningsPage /></Suspense>} />
           {/* Dev-only Hero AR 视觉实测页 — 决策确定后删除 */}
