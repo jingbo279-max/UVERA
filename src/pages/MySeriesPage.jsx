@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { CaretLeft, Plus, FilmStrip, Eye, PencilSimple, CircleNotch, House, CheckCircle, Archive } from '@phosphor-icons/react';
+import { CaretLeft, Plus, FilmStrip, Eye, PencilSimple, CircleNotch, House, CheckCircle, Archive, Coin } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
 /**
@@ -85,6 +85,14 @@ export default function MySeriesPage() {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
           >
             <Plus size={14} /> New series
+          </Link>
+          {/* §2026-05-25 fei Phase 3 — link to creator earnings dashboard */}
+          <Link
+            to="/creator/earnings"
+            className="flex items-center gap-1.5 px-3 py-1.5 border border-background-tertiary hover:bg-background-secondary text-label rounded-lg text-xs font-medium transition-colors"
+            title="查看你的剧集分成结算"
+          >
+            <Coin size={14} weight="fill" className="text-amber-500" /> 我的收益
           </Link>
         </div>
       </div>
