@@ -563,7 +563,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [videoModelOptions, setVideoModelOptions] = useState([
     // Bootstrap fallback so the dropdown renders SOMETHING even before
     // /api/video-models resolves (~50-200ms latency on cold mount).
-    { id: 'ep-20260507183959-d7mr2', label: 'Seedance 2.0 Fast', tier_required: 'free' },
+    // §2026-05-25 fei: cost_multiplier now part of each option — see
+    //   computeQuickModeVideoCost / Free Mode pricing card.
+    { id: 'ep-20260507183959-d7mr2', label: 'Seedance 2.0 Fast', tier_required: 'free', cost_multiplier: 1.0 },
   ]);
 
   const [promptBubbles, setPromptBubbles] = useState([]);
@@ -763,8 +765,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // "cost ~ X credits" UI before submit.
   // 2026-05-11 — adjusted +60% per Leon. Old: 2/3/7 → new: 4/6/12 (2:3:6 ratio).
   const RESOLUTION_CREDITS_PER_SEC = { '480p': 4, '720p': 6, '1080p': 12 };
-  const computeFreeModeCredits = (dur, res) => (RESOLUTION_CREDITS_PER_SEC[res] || 6) * dur;
-  const freeModeCost = computeFreeModeCredits(freeDuration, videoResolution);
+
+  /* §2026-05-25 fei — cost now includes model multiplier.
+   *
+   *   base    = resolution rate × duration
+   *   final   = ceil(base × model.cost_multiplier)
+   *
+   * Fast = 1.0× (no surcharge), Standard = 1.5× per the default
+   * system_settings.seedance_*_cost_multiplier values.
+   *
+   * Looked up via videoModelOptions which is hydrated from
+   * /api/video-models on mount. If model lookup fails (unknown id,
+   * options not yet loaded), defaults to 1.0× — fail open to base
+   * pricing rather than blocking the modal.
+   *
+   * Rounding UP (ceil) because partial tokens are unspendable AND we
+   * never want to undershoot what the worker side might re-compute. */
+  const getModelMultiplier = (modelId) => {
+    const m = videoModelOptions.find(o => o.id === modelId);
+    const x = m?.cost_multiplier;
+    return (typeof x === 'number' && x > 0) ? x : 1.0;
+  };
+  const computeFreeModeCredits = (dur, res, modelId = null) => {
+    const base = (RESOLUTION_CREDITS_PER_SEC[res] || 6) * dur;
+    const multiplier = modelId ? getModelMultiplier(modelId) : 1.0;
+    return Math.ceil(base * multiplier);
+  };
+  // §Pass current videoModel to keep Free Mode price reactive to model too.
+  const freeModeCost = computeFreeModeCredits(freeDuration, videoResolution, videoModel);
   // §2026-05-22 fei: Quick mode cost = storyboard + video.
   //   Initial render entry charges BOTH (one storyboard + one video budget).
   //   "Not quite right — regenerate" charges another storyboard.
@@ -780,7 +808,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   //     · Seedance video failure → no auto-refund (user has usable assets)
   const quickModeVideoCost = computeFreeModeCredits(
     (generatedScript?.totalDuration) || 5,
-    videoResolution
+    videoResolution,
+    videoModel,  // §2026-05-25 fei — Quick Mode price now reacts to model too
   );
   const quickModeCost = STORYBOARD_TOKEN_COST + quickModeVideoCost;
   // pendingRenderConfirm = { cost, storyboardCost, videoCost,
@@ -2129,8 +2158,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   // Cost per segment — uses live videoResolution + segment's target duration
+  //   §2026-05-25 fei: now also factors model multiplier so Standard model
+  //   shows the correct per-segment cost in the multi-segment timeline.
   const costForSegment = (seg) => {
-    return computeFreeModeCredits(seg?.targetDurationSec || 12, videoResolution);
+    return computeFreeModeCredits(seg?.targetDurationSec || 12, videoResolution, videoModel);
   };
 
   const renderSegmentVideo = async (segIdx) => {
@@ -2330,8 +2361,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   // Deduct the dynamically computed credits for free mode
+  //   §2026-05-25 fei: now factors videoModel multiplier so Free Mode users
+  //   are actually charged the higher rate when they pick Standard model.
   const handleDeductCredits = async () => {
-    const cost = computeFreeModeCredits(freeDuration, videoResolution);
+    const cost = computeFreeModeCredits(freeDuration, videoResolution, videoModel);
     const { credits: currentCredits } = await getUserProfile();
     if (currentCredits < cost) {
       return { success: false, reason: 'insufficient_credits' };
@@ -5006,8 +5039,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <Coin size={20} weight="fill" />
                     <span className="tabular-nums">{freeModeCost}</span>
                   </div>
+                  {/* §2026-05-25 fei — rate line now shows model multiplier
+                      when not 1× so user sees why Standard costs more. */}
                   <span className="text-xs text-label-quaternary">
-                    ({RESOLUTION_CREDITS_PER_SEC[videoResolution]} credits/sec × {freeDuration}s)
+                    {(() => {
+                      const base = RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6;
+                      const m = getModelMultiplier(videoModel);
+                      return m === 1
+                        ? `(${base} credits/sec × ${freeDuration}s)`
+                        : `(${base} × ${m}× × ${freeDuration}s)`;
+                    })()}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -7002,8 +7043,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <span className="text-label-secondary">Video ({durationSec}s @ {videoResolution})</span>
                     <span className="font-semibold text-label tabular-nums">{videoCost} Tokens</span>
                   </div>
+                  {/* §2026-05-25 fei — show effective rate including model
+                      multiplier so user sees WHY Standard costs more than
+                      Fast at the same resolution. */}
                   <div className="text-xs text-label-tertiary pl-2">
-                    rate: {RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6} / sec
+                    {(() => {
+                      const base = RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6;
+                      const m = getModelMultiplier(videoModel);
+                      const eff = Math.ceil(base * m);
+                      const modelLabel = videoModelOptions.find(o => o.id === videoModel)?.label || 'Model';
+                      return m === 1
+                        ? `rate: ${base} tokens/sec × ${durationSec}s = ${videoCost}`
+                        : `rate: ${base} × ${m}× (${modelLabel}) ≈ ${eff} tokens/sec`;
+                    })()}
                   </div>
                 </>
               ) : (
