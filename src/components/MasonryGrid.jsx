@@ -632,6 +632,17 @@ export default function MasonryGrid({
    * absolutely-positioned div at the end of the JSX. We only track the
    * minimum needed to render — type / id / display title. */
   const [reportingItem, setReportingItem] = useState(null);
+  /* §2026-05-25 fei — detect real aspect ratio from cover image natural
+   * dimensions to auto-correct cards whose DB row stored a wrong / missing
+   * aspect_ratio. Without this, a landscape 16:9 video stored as 9:16 default
+   * shows as a tall blue placeholder box with the video shrunk at the bottom
+   * (object-contain letterboxing). Once the cover image loads, we have the
+   * real ratio — override the card sizing so the media fills the frame.
+   *
+   * Note: this DOES cause a small layout shift on first load. Acceptable
+   * trade-off vs the "empty box" alternative. Long-term fix is a server-
+   * side backfill of recommended_content.aspect_ratio. */
+  const [detectedAspectRatios, setDetectedAspectRatios] = useState({});
 
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
@@ -709,7 +720,8 @@ export default function MasonryGrid({
           const colHeights = Array.from({ length: colCount }, () => 0);
           for (let i = 0; i < gridItems.length; i++) {
             const item = gridItems[i];
-            const ar = item.aspectRatio || '3/4';
+            // §2026-05-25 fei — prefer detected AR (from cover image) over DB
+            const ar = detectedAspectRatios[item.id] || item.aspectRatio || '3/4';
             const parts = ar.split('/');
             const w = Number(parts[0]);
             const h = Number(parts[1]);
@@ -769,10 +781,15 @@ export default function MasonryGrid({
                 }
               }}
             >
-              {/* Media area */}
+              {/* Media area
+                  §2026-05-25 fei — aspect ratio now sourced from detected
+                  AR (cover img natural dims) first, falling back to DB
+                  stored aspect_ratio, then default. Eliminates the "tall
+                  blue empty box with tiny letterboxed video" symptom for
+                  rows whose DB aspect_ratio is wrong or missing. */}
               <div
                 className="bg-gradient-to-br flex items-center justify-center relative overflow-hidden"
-                style={{ aspectRatio: item.aspectRatio || '3/4' }}
+                style={{ aspectRatio: detectedAspectRatios[item.id] || item.aspectRatio || '3/4' }}
               >
                 {/* ── Placeholder — always rendered as the bottom layer ──
                     Visible when cover/video missing or fails to load.       */}
@@ -794,21 +811,35 @@ export default function MasonryGrid({
 
                 {/* Cover image — alt="" prevents double-title on load error;
                     onError hides the broken-image element, revealing placeholder.
-                    §2026-05-23 fei: object-cover → object-contain. Many rows
-                    have wrong/missing item.aspectRatio (e.g. landscape 16:9
-                    video stored as 9:16 default), so the card is sized as
-                    portrait but the media is landscape. With object-cover the
-                    user saw only a tiny center slice of the original. With
-                    object-contain the full image is visible, letterboxed
-                    inside the card. Better to see the whole picture even
-                    with bars than only see a slice. (Proper fix: backfill
-                    aspectRatio in DB based on actual media dimensions.) */}
+                    §2026-05-25 fei: switched back to object-cover now that
+                    we detect the true aspect ratio from the image's natural
+                    dimensions in onLoad and reflow the card to match.
+                    No more letterboxing because the card matches the image. */}
                 {item.cover && (
                   <img
                     src={item.cover}
                     alt=""
                     onError={e => { e.currentTarget.style.display = 'none'; }}
-                    className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-300 ${
+                    onLoad={e => {
+                      const w = e.currentTarget.naturalWidth;
+                      const h = e.currentTarget.naturalHeight;
+                      if (!w || !h) return;
+                      const detectedAr = `${w}/${h}`;
+                      // Only override if it differs meaningfully (>15%) from
+                      // what's already used — avoids needless re-renders for
+                      // rows whose DB AR was correct.
+                      const currentAr = item.aspectRatio || '3/4';
+                      const [cw, ch] = currentAr.split('/').map(Number);
+                      const currentRatio = (cw && ch) ? (cw / ch) : 0.75;
+                      const detectedRatio = w / h;
+                      const drift = Math.abs(detectedRatio - currentRatio) / currentRatio;
+                      if (drift > 0.15) {
+                        setDetectedAspectRatios(prev =>
+                          prev[item.id] === detectedAr ? prev : { ...prev, [item.id]: detectedAr }
+                        );
+                      }
+                    }}
+                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
                     }`}
                   />
@@ -826,9 +857,10 @@ export default function MasonryGrid({
                       if (el) el.muted = isMuted;
                     }}
                     src={item.video}
-                    /* §2026-05-23 fei: object-cover → object-contain (same
-                       reason as the cover img above — see comment there). */
-                    className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-300 ${
+                    /* §2026-05-25 fei — object-contain → object-cover since
+                       card AR is now auto-corrected from cover / video
+                       metadata. No more letterboxing. */
+                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
                       hoveredCard === item.id ? 'opacity-100' : 'opacity-0'
                     }`}
                     loop
@@ -836,6 +868,25 @@ export default function MasonryGrid({
                     preload="auto"
                     muted={isMuted}
                     autoPlay={hoveredCard === item.id}
+                    /* §2026-05-25 fei — fallback AR detection for items
+                       without a cover image (Stream URL-only rows). Video
+                       metadata gives us videoWidth/videoHeight. Same drift
+                       threshold + idempotent setState as the cover onLoad. */
+                    onLoadedMetadata={e => {
+                      const v = e.target;
+                      const w = v?.videoWidth, h = v?.videoHeight;
+                      if (!w || !h) return;
+                      const detectedAr = `${w}/${h}`;
+                      const currentAr = item.aspectRatio || '3/4';
+                      const [cw, ch] = currentAr.split('/').map(Number);
+                      const currentRatio = (cw && ch) ? (cw / ch) : 0.75;
+                      const drift = Math.abs((w / h) - currentRatio) / currentRatio;
+                      if (drift > 0.15) {
+                        setDetectedAspectRatios(prev =>
+                          prev[item.id] === detectedAr ? prev : { ...prev, [item.id]: detectedAr }
+                        );
+                      }
+                    }}
                   />
                 )}
 

@@ -92,6 +92,62 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       ? hlsUrl
       : undefined;  // hls.js will set the source via MSE
 
+  /* §2026-05-25 fei — mobile fullscreen landscape rotation.
+   *
+   *   When user enters fullscreen on a landscape video (videoWidth >
+   *   videoHeight) on a mobile device, ask the screen to lock to
+   *   landscape orientation. Browser-native fullscreen on Android Chrome
+   *   doesn't auto-rotate (you have to manually turn the phone); iOS
+   *   Safari does it natively when you tap the fullscreen icon and we
+   *   leave its native flow alone.
+   *
+   *   screen.orientation.lock requires:
+   *     · HTTPS (we are)
+   *     · fullscreen API active (we check via fullscreenElement)
+   *     · API support (Safari iOS lacks .lock; gracefully fail)
+   *
+   *   On exit, unlock to let user return to natural rotation. */
+  useEffect(() => {
+    const video = internalRef.current;
+    if (!video) return;
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    if (!isMobile) return;
+
+    const onFsChange = async () => {
+      const isInFs = document.fullscreenElement === video
+                  || video.webkitDisplayingFullscreen;
+      if (isInFs) {
+        const w = video.videoWidth, h = video.videoHeight;
+        const isLandscape = w && h && w > h;
+        if (isLandscape && screen.orientation && typeof screen.orientation.lock === 'function') {
+          try {
+            await screen.orientation.lock('landscape');
+          } catch (e) {
+            // Common: NotSupportedError on iOS, AbortError if user already rotated.
+            // Both harmless — fullscreen still works, just no auto-rotate.
+            console.debug('[UnifiedVideoPlayer] orientation lock skipped:', e?.name || e?.message);
+          }
+        }
+      } else {
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+          try { screen.orientation.unlock(); } catch (_) { /* harmless */ }
+        }
+      }
+    };
+
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);  // older Safari / iOS
+    video.addEventListener('webkitbeginfullscreen', onFsChange);
+    video.addEventListener('webkitendfullscreen', onFsChange);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+      video.removeEventListener('webkitbeginfullscreen', onFsChange);
+      video.removeEventListener('webkitendfullscreen', onFsChange);
+    };
+  }, []);
+
   // §2026-05-22 fei: hls.js attach effect.
   //   Only runs when: src is a Stream URL AND browser doesn't support
   //   native HLS (Chrome/Firefox/Android Chrome/Edge).
