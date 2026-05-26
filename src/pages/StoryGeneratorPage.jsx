@@ -506,12 +506,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    *   freeSegmentError  Free Mode single-segment Seedance call
    *   mergeError        ffmpeg.wasm video concat
    *   uploadError       Asset / reference / drag-drop uploads
+   *   librarySaveError  Quick Mode / multi-segment merge → recommended_content
+   *                     insert failure. §2026-05-26 fei added — previously
+   *                     these inserts only console.error'd, so users with RLS
+   *                     denials or network blips never saw their finished
+   *                     video land in Library and had no way to retry short
+   *                     of burning credits on a full re-render.
    *
    * Cleared on successful retry or by the X button on the banner. */
   const [renderError, setRenderError] = useState(null);
   const [freeSegmentError, setFreeSegmentError] = useState(null);
   const [mergeError, setMergeError] = useState(null);
   const [uploadError, setUploadError] = useState(null);
+  const [librarySaveError, setLibrarySaveError] = useState(null);
 
   /* §2026-05-25 fei: second image generated alongside the storyboard —
    * a polished CHARACTER IDENTITY BOARD (face / costume / proportion
@@ -2068,12 +2075,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         'art-film':    'Animate this scene with meditative slow motion: extremely subtle camera drift or static long-take feel, time-stretched contemplative pacing, atmospheric ambient sound with sparse music.',
         'product':     'Animate this scene with clean commercial motion: smooth orbital or parallax camera around the product, controlled studio movement, polished ambient sound, no shake.',
       };
-      const finalPrompt = SEEDANCE_MOTION_PRESETS[videoType]
+      let finalPrompt = SEEDANCE_MOTION_PRESETS[videoType]
         || SEEDANCE_MOTION_PRESETS['trailer'];
+
+      /* §2026-05-26 fei — Quick Mode single-segment legacy path: same
+       *   multi-reference treatment as renderSegmentVideo. Send character
+       *   board + storyboard so Seedance respects the chosen art style.
+       *   Sequel path keeps videoUrl as the only reference (no images). */
+      const legacyRefImages = isSequel
+        ? []
+        : [characterBoardUrl, finalConceptUrl].filter(Boolean);
+      const legacyHasCharBoard = !isSequel && !!characterBoardUrl;
+      const legacyStyleHint = (customStylePrompt && customStylePrompt.trim()) || styleName || null;
+      if (legacyHasCharBoard || legacyStyleHint) {
+        // Augment the bare motion preset with reference + style guidance so
+        // the model knows what Image 1 vs Image 2 means + which aesthetic.
+        const refsHint = legacyHasCharBoard
+          ? `You receive TWO references: Image 1 = CHARACTER IDENTITY BOARD (use for face/costume/proportions/art style — authoritative); Image 2 = storyboard (use for scene composition only). Match Image 1's aesthetic for every frame. `
+          : '';
+        const styleLine = legacyStyleHint ? `Art style direction: ${legacyStyleHint}. ` : '';
+        finalPrompt = refsHint + styleLine + finalPrompt;
+      }
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
-        imageUrl: isSequel ? null : finalConceptUrl,
+        imageUrl: isSequel ? null : (legacyRefImages[0] || finalConceptUrl),
+        imageUrls: isSequel ? null : (legacyRefImages.length > 0 ? legacyRefImages : null),
         videoUrl: isSequel ? referenceVideoUrl : null,
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
@@ -2143,7 +2170,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     'product':     'clean commercial motion, smooth orbital or parallax camera, controlled studio movement',
   };
 
-  const buildSeedancePromptForSegment = (segments, segIdx, vt) => {
+  /* §2026-05-26 fei — Seedance prompt rewritten to explicitly reference
+   *   BOTH the character identity board AND the storyboard sheet, plus
+   *   the user-chosen art style. Previous prompt only said "Maintain
+   *   character identity and visual style consistent with the storyboard
+   *   reference" — but the storyboard is a rough hand-drawn multi-panel
+   *   sketch, NOT the source of truth for character look or art style.
+   *   Result: rendered videos had inconsistent character faces / outfits
+   *   and reverted to Seedance's default photoreal aesthetic, ignoring
+   *   the chosen style (anime / 3D / paper cut / etc.).
+   *
+   *   New prompt structure (matches the 2 reference images we now send):
+   *     · Image 1 (FIRST in attachment array): character identity board —
+   *       face, costume, proportion model sheet in the chosen art style.
+   *       Authoritative source for who-the-character-is + art aesthetic.
+   *     · Image 2 (SECOND): storyboard sheet — rough multi-panel sketch.
+   *       Authoritative source for scene composition + action beats only.
+   *
+   *   Style line: pulled from styleName / customStylePrompt so Seedance
+   *   knows the explicit aesthetic to enforce, in case it weights text
+   *   stronger than image refs for style. */
+  const buildSeedancePromptForSegment = (segments, segIdx, vt, opts = {}) => {
+    const { hasCharacterBoard = false, styleHint = null } = opts;
     const totalSegs = segments.length;
     const seg = segments[segIdx];
     const motion = SEEDANCE_MOTION_PRESETS_MULTI[vt] || SEEDANCE_MOTION_PRESETS_MULTI['trailer'];
@@ -2160,13 +2208,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       return `  Panel ${n}: ${parts.join(' ') || '(no detail)'}`;
     }).join('\n');
 
+    // Reference image preamble — varies depending on whether we have a
+    // character board to send alongside the storyboard.
+    const refsPreamble = hasCharacterBoard
+      ? `You will receive TWO reference images:\n` +
+        `  • Image 1 — CHARACTER IDENTITY BOARD. Authoritative reference for ` +
+        `the protagonist's face, costume, proportions, AND the overall art ` +
+        `style/aesthetic. Match this image precisely for character look and visual style.\n` +
+        `  • Image 2 — STORYBOARD SHEET (rough hand-drawn multi-panel sketch). ` +
+        `Use ONLY for scene composition, camera angles, and action beats. ` +
+        `DO NOT inherit the rough sketch's style or character rendering — that ` +
+        `comes from Image 1.\n\n`
+      : `You will receive ONE reference image: a storyboard sheet (rough ` +
+        `hand-drawn multi-panel sketch). Use it for scene composition + action ` +
+        `beats, NOT for final art style.\n\n`;
+
+    const styleLine = styleHint
+      ? `\nArt style direction (must enforce, overriding any photoreal default): ${styleHint}.`
+      : '';
+
     return (
-      `Animate segment ${segIdx + 1} of ${totalSegs} from the attached storyboard sheet (rough hand-drawn multi-panel reference).\n` +
+      refsPreamble +
+      `Animate segment ${segIdx + 1} of ${totalSegs}.\n` +
       `This segment covers panels ${firstShotNum}-${lastShotNum} of the storyboard.\n` +
       `Scene: ${seg.summary || 'continuation of the story'}.\n` +
       `Shot-by-shot action:\n${shotLines}\n` +
-      `Motion direction: ${motion}.\n` +
-      `Maintain character identity and visual style consistent with the storyboard reference. ` +
+      `Motion direction: ${motion}.` +
+      styleLine + `\n` +
+      (hasCharacterBoard
+        ? `Maintain the character identity, costume, AND art style from Image 1 throughout the entire segment — every frame must look like Image 1's character in Image 1's aesthetic. `
+        : `Maintain character identity and visual style consistent with the storyboard reference. `) +
       `Target duration: ${seg.targetDurationSec || 12} seconds. ` +
       `${segIdx === 0 ? 'Open with immediate visual hook.' : segIdx === totalSegs - 1 ? 'Land the climactic final image.' : 'Continuous escalation from the previous segment.'}`
     );
@@ -2218,8 +2289,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       else setCredits(c => Math.max(0, c - cost));
       charged = true;
 
-      // Build segment-specific Seedance prompt
-      const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType);
+      /* §2026-05-26 fei — assemble reference image array (character board
+       *   first, storyboard second). Both are global across segments —
+       *   character board defines the look + style, storyboard provides
+       *   per-segment composition. Filter Boolean so missing characterBoard
+       *   (Phase 1 didn't always generate it) gracefully degrades to single
+       *   storyboard ref, matching old behavior. */
+      const refImageUrls = [characterBoardUrl, finalConceptUrl].filter(Boolean);
+      const hasCharacterBoard = !!characterBoardUrl;
+
+      /* Style hint — pulled from user's selectedStyle + customStylePrompt
+       *   so the prompt has an explicit aesthetic anchor, in case Seedance
+       *   weights text more than image refs for art style. customStylePrompt
+       *   takes priority (user wrote it themselves), styleName fallback for
+       *   the preset 9-style picker. */
+      const styleHint = (customStylePrompt && customStylePrompt.trim())
+        || styleName
+        || null;
+
+      // Build segment-specific Seedance prompt with the new multi-ref + style structure
+      const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType, {
+        hasCharacterBoard,
+        styleHint,
+      });
 
       /* §2026-05-25 fei: try-with-audio → if BytePlus output-audio safety
        *   filter rejects the audio track, auto-retry with audio off so user
@@ -2229,7 +2321,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const trySubmitAndPoll = async (audioOn) => {
         const taskIdLocal = await generateVolcengineVideo({
           prompt,
-          imageUrl: finalConceptUrl,            // SAME for all segments — the big storyboard
+          // §2026-05-26 fei — multi-ref path: send both character board +
+          //   storyboard. Worker iterates imageUrls and pushes one image_url
+          //   content entry per URL with role='reference_image'. If BytePlus
+          //   rejects multi-ref, worker auto-falls back to imageUrls[0]
+          //   (character board) — the more important reference.
+          imageUrls: refImageUrls,
+          imageUrl: refImageUrls[0] || null,    // legacy single-image fallback for older worker
           videoUrl: null,
           duration: seg.targetDurationSec || 12,
           ratio: '16:9',
@@ -2879,16 +2977,49 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         /* §2026-05-25 fei (Leon ask): also tag the combined-segments row
          *   with the videoType so it categorizes correctly on Discover.
          *   '#MultiSegment' stays as a 2nd meta-tag for any future merge-
-         *   only views. */
-        const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
+         *   only views.
+         *
+         *   §2026-05-26 fei — surface failure as InlineErrorBanner with
+         *   retry instead of silently swallowing. mergedUrl is already in
+         *   memory + valid for the session, so retry doesn't need any
+         *   re-rendering or re-merging. */
+        const mergePayload = {
           artist: authData.session.user.id,
           title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
           video: mergedUrl,
           media_kind: 'Video',
           published: false,
           tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
-        }]).select();
-        if (!error && insertedData?.length > 0) setInsertedWorkId(insertedData[0].id);
+        };
+        const attemptMergeInsert = async () => {
+          const { data: insertedData, error } = await supabase
+            .from('recommended_content')
+            .insert([mergePayload])
+            .select();
+          if (error) {
+            console.error('[merge] Library save failed:', error, 'payload=', mergePayload);
+            setLibrarySaveError({
+              title: '合并视频保存到 Library 失败',
+              message: error.message || JSON.stringify(error),
+              help: '合并后的视频可以在预览处继续播放(URL 仍有效)。点「重试保存」可以直接写入 Library,不需要重新合并。',
+              retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
+            });
+            return;
+          }
+          if (!insertedData || insertedData.length === 0) {
+            console.warn('[merge] insert returned empty rows — likely RLS denial');
+            setLibrarySaveError({
+              title: '合并视频保存被拒绝',
+              message: '数据库权限拒绝 (无错误信息,通常 session 失效)。',
+              help: '请刷新页面或重新登录后,点「重试保存」。',
+              retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
+            });
+            return;
+          }
+          setInsertedWorkId(insertedData[0].id);
+          setLibrarySaveError(null);
+        };
+        await attemptMergeInsert();
       }
       
       // Cleanup FFmpeg FS
@@ -3337,7 +3468,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
             if (draftData.isRecast) baseTags.push('#Recast');
 
-            const { data: insertedData, error: insertErr } = await supabase.from('recommended_content').insert([{
+            /* §2026-05-26 fei — Library save failure feedback.
+             *   Previously: console.error only. Symptom: user's finished
+             *   Quick Mode video plays in preview, but never appears in
+             *   Library / Works tab. They have no UI signal that anything
+             *   went wrong and no way to retry short of re-rendering from
+             *   scratch (= burning more credits). Fei's 5/25 work loss
+             *   (~6 videos missing) was this exact bug.
+             *
+             *   Now: capture the insert payload + show a banner with a
+             *   one-click retry. Banner mounts both in Free Mode UI and
+             *   Step 4 Render Station so it surfaces no matter which view
+             *   the user is currently on. */
+            const insertPayload = {
               artist: authData.session.user.id,
               title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
               video: outVideoUrl,  // initially TOS URL — patched after upload
@@ -3346,16 +3489,50 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               aspect_ratio: probedAR,
               published: false,
               tags: baseTags,
-            }]).select();
-            if (!insertErr && insertedData?.length > 0) {
+            };
+            const attemptInsert = async () => {
+              const { data: insertedData, error: insertErr } = await supabase
+                .from('recommended_content')
+                .insert([insertPayload])
+                .select();
+              if (insertErr) {
+                console.error('[background] Failed to insert works row:', insertErr, 'payload=', insertPayload);
+                setLibrarySaveError({
+                  title: '保存到 Library 失败',
+                  message: insertErr.message || JSON.stringify(insertErr),
+                  help: '视频本身已渲染成功(在预览处可以播放)。点「重试保存」可以直接把它写到 Library,不需要重新渲染。',
+                  retry: async () => { setLibrarySaveError(null); await attemptInsert(); },
+                });
+                return null;
+              }
+              if (!insertedData || insertedData.length === 0) {
+                // RLS silent denial: Postgrest returns 200 with empty rows
+                // when policy blocks. Most common cause is session expiry
+                // (auth.uid() returns null → artist != auth.uid() check fails).
+                console.warn('[background] insert returned empty rows — likely RLS denial (session expired?)');
+                setLibrarySaveError({
+                  title: '保存到 Library 被拒绝',
+                  message: '数据库权限拒绝 (没有返回错误信息,通常是登录 session 失效)。',
+                  help: '请刷新页面或重新登录后,点「重试保存」。视频已渲染成功,刷新不会丢。',
+                  retry: async () => { setLibrarySaveError(null); await attemptInsert(); },
+                });
+                return null;
+              }
               insertedRowId = insertedData[0].id;
               setInsertedWorkId(insertedRowId);
-            } else if (insertErr) {
-              console.error('[background] Failed to insert works row:', insertErr);
-            }
+              setLibrarySaveError(null);
+              console.log(`[background] ✅ Inserted recommended_content.id=${insertedRowId}`);
+              return insertedRowId;
+            };
+            await attemptInsert();
           }
         } catch (insertExn) {
           console.error('[background] DB insert exception:', insertExn);
+          setLibrarySaveError({
+            title: '保存到 Library 出错',
+            message: insertExn.message || String(insertExn),
+            help: '视频已渲染成功。刷新页面或检查网络后,点「重试保存」可以重新写入 Library。',
+          });
         }
 
         // Now mirror to permanent storage. May take 30s-2min for free/lite
@@ -4420,7 +4597,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               onDismiss={() => setUploadError(null)}
               onRetry={uploadError?.retry}
             />
-            
+            {/* §2026-05-26 fei — Library save failure banner. Mounted here
+                so users still in Free Mode UI see merge-insert failures. */}
+            <InlineErrorBanner
+              error={librarySaveError}
+              title={librarySaveError?.title}
+              help={librarySaveError?.help}
+              onDismiss={() => setLibrarySaveError(null)}
+              onRetry={librarySaveError?.retry}
+            />
+
             <div className="flex flex-col gap-4 items-start w-full">
               {/* §2026-05-24 fei round-2: safety-filter notice. Uses
                   semantic label-color (auto-adapts to light/dark) +
@@ -6409,6 +6595,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               help={uploadError?.help}
               onDismiss={() => setUploadError(null)}
               onRetry={uploadError?.retry}
+            />
+            {/* §2026-05-26 fei — Library save failure banner in Render Station.
+                This is where Quick Mode finishes; if the silent insert at the
+                end of the background pipeline fails, this banner is the
+                user's only signal (otherwise their finished video just
+                doesn't show up in Library and they're left guessing). */}
+            <InlineErrorBanner
+              error={librarySaveError}
+              title={librarySaveError?.title}
+              help={librarySaveError?.help}
+              onDismiss={() => setLibrarySaveError(null)}
+              onRetry={librarySaveError?.retry}
             />
 
             <div className="space-y-8 max-w-md mx-auto">
