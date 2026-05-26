@@ -6316,6 +6316,69 @@ const RuntimeSettingsCard = () => {
       placeholder: 'true',
       group: 'OpenAI storyboard',
     },
+
+    // ─── §2026-05-26 fei (audit #9) — Drama paywall global config ────
+    // Pre-2026-05-26 these required SQL into Supabase to change. Now editable
+    // via this UI. Worker reads them via getSystemSetting at request time
+    // (60s cache TTL). JSON-typed keys (ucoins_packages, drama_member_tiers,
+    // llm_token_prices) are stored as JSON strings — paste/edit raw JSON
+    // here; worker JSON.parse on read.
+    default_revenue_share_pct: {
+      title: '创作者分成默认 %',
+      suffix: '%',
+      help: 'Default percentage of distributable revenue paid to content creators in monthly settlements. Per-series override available via DramaAdminViews → 编辑剧集配置 → 分成比例. Range 0-100.',
+      placeholder: '50',
+      group: 'Drama paywall',
+    },
+    default_channel_fee_pct_web: {
+      title: '渠道费 % (Web/Stripe)',
+      suffix: '%',
+      help: 'Channel processing fee deducted from GMV before split. Stripe ≈ 3% (default). iOS App Store would be 30%; configure a separate key per channel when shipping mobile.',
+      placeholder: '3',
+      group: 'Drama paywall',
+    },
+    default_platform_service_pct: {
+      title: '平台服务费 %',
+      suffix: '%',
+      help: 'Platform service fee skimmed from GMV (separate from channel fee + revenue share). Goes entirely to platform_earnings_cents in each settlement row.',
+      placeholder: '10',
+      group: 'Drama paywall',
+    },
+    ucoins_to_usd_cents: {
+      title: 'U-Coin → USD 汇率 (cents)',
+      suffix: 'cents per coin',
+      help: 'Conversion rate for settlement math (ucoins_gmv_cents = ucoins_consumed × rate). Default 1 = 100 U-Coins per USD. Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time.',
+      placeholder: '1',
+      group: 'Drama paywall',
+    },
+    default_include_acquisition_cost: {
+      title: '结算时扣除投流成本 (true/false)',
+      suffix: '',
+      help: 'When true, monthly settlements deduct series_acquisition_costs.amount_usd_cents from distributable. When false, acquisition costs are tracked only for ROI reporting. Default true since 2026-05-25.',
+      placeholder: 'true',
+      group: 'Drama paywall',
+    },
+    ucoins_packages: {
+      title: 'U-Coins 充值档位 (JSON)',
+      suffix: '',
+      help: 'JSON array of {id, price_cents, ucoins, bonus?, first_charge?, label?}. Each becomes a Stripe checkout button in /subscription?tab=ucoins. Example: [{"id":"pkg_099","price_cents":99,"ucoins":200,"bonus":100,"first_charge":true,"label":"$0.99 首充翻倍"}]',
+      placeholder: '[{"id":"pkg_199","price_cents":199,"ucoins":200,"label":"$1.99"}, ...]',
+      group: 'Drama paywall',
+    },
+    drama_member_tiers: {
+      title: '会员免费观看 — 等级白名单 (JSON)',
+      suffix: '',
+      help: 'JSON array of tier names that get free access when a series has member_free=true. Default ["starter","creator","studio"]. Tiers outside this list still need U-Coins.',
+      placeholder: '["starter","creator","studio"]',
+      group: 'Drama paywall',
+    },
+    llm_token_prices: {
+      title: 'LLM token 单价 (JSON, per million)',
+      suffix: '',
+      help: 'JSON map of model → {input_per_million_usd, output_per_million_usd}. Used by Generation Logs cost_usd. Update when vendor prices change. Example: {"gemini-3-flash-preview":{"input_per_million_usd":0.075,"output_per_million_usd":0.30}}',
+      placeholder: '{"default":{"input_per_million_usd":0.1,"output_per_million_usd":0.4}, ...}',
+      group: 'Drama paywall',
+    },
   };
 
   return (

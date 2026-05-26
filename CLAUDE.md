@@ -1,0 +1,165 @@
+# CLAUDE.md — UVERA 项目协作规约
+
+> 给未来 session 看的 source-of-truth。任何 Claude 进来第一件事就读这个文件。
+> Last updated: 2026-05-26
+
+---
+
+## 🚨 部署 — 最高优先级,**永远不能搞错**
+
+### TL;DR
+
+```bash
+# 正式部署 (production, uvera.ai)
+npm run deploy
+
+# 紧急: 从非 main 分支强制部署
+FORCE_DEPLOY=1 npm run deploy
+```
+
+### 详细说明
+
+本项目用 **Cloudflare Workers + Static Assets**(不是 Pages!)。配置在 `wrangler.jsonc`:
+- `"main": "./public/_worker.js"` — Worker 入口
+- `"assets": { "directory": "./dist" }` — Vite 产物
+- `"routes": [{ pattern: "uvera.ai", custom_domain: true }]` — production 域名
+
+`npm run deploy` 链路:
+```
+scripts/check-deploy-branch.mjs  ← 强制 main 分支 (5/22 Leon 误删 fei 139 commits 后加的护栏)
+  → npm run build                ← copy-ffmpeg + sync-legal-docs + generate-version + vite build
+  → wrangler deploy              ← 部署 Worker + assets 到 uvera.ai
+```
+
+### ⛔ 绝对不要用的命令
+
+| 错误命令 | 实际效果 | 为什么错 |
+|---|---|---|
+| `wrangler pages deploy dist --project-name uvera ...` | 部署到 CF Pages (`uvera.pages.dev`) | **uvera.ai 走 Workers 路由,根本收不到** |
+| `wrangler pages deployment list` | 列 CF Pages 部署 | 跟 uvera.ai 无关 |
+| 任何 `wrangler pages ...` | CF Pages 操作 | 项目不是 Pages |
+
+**5/26 fei 实例:** 我连续跑了 8+ 次 `wrangler pages deploy`,每次都 "Deployment complete!" 但 uvera.ai 一直跑老代码 5 个小时,直到用户报错才发现。**所有 fix 都白部署**,得重新跑一次 `wrangler deploy` 才真正生效。
+
+### CI 不部署
+
+`.github/workflows/build-check.yml` 只做 build 验证(注释明确 "Does NOT deploy")。**production deploy 必须本地 `npm run deploy`**(`wrangler login` 已 OAuth 到 `longvv.dev@gmail.com` 账户)。
+
+如果以后启用 auto-deploy:`secrets.CLOUDFLARE_API_TOKEN` 范围需要 `Workers Scripts:Edit` + `User Details:Read`(不是 Pages 权限)。
+
+### 部署后验证
+
+```bash
+# 1. HTML hash 匹配本地 dist
+curl -sL https://uvera.ai/ | grep -oE 'index-[A-Za-z0-9_]+\.js'
+ls dist/assets/index-*.js
+# ↑ 两者应一致
+
+# 2. SW 版本
+curl -sL https://uvera.ai/sw.js | grep "CACHE_NAME"
+# ↑ 应是最新 v号
+
+# 3. 关键端点存在(返回 4xx/500/200,不是 404)
+curl -sI https://uvera.ai/api/wallet
+```
+
+---
+
+## 💬 用户协作规约
+
+- **永远用中文回复 fei**(他原话:"记住永远和我说中文")
+- **决策点用 AskUserQuestion**,而不是替他决定
+- 长任务用 TaskCreate / TaskUpdate 追踪进度
+- 部署前 build 跑成功才 commit
+
+---
+
+## 🏗️ 项目结构速览
+
+```
+public/
+  _worker.js          ← CF Worker 主文件 (~12000 行,所有后端逻辑)
+  sw.js               ← Service Worker (PWA + cache,每次部署需 bump CACHE_NAME 版本号)
+  _headers            ← CF assets cache 头 (HTML no-cache, /assets/* 长 cache)
+src/
+  pages/              ← 路由级页面 (SeriesDetailPage, LibraryPage, AdminDashboard 等)
+  components/         ← 共用组件
+  api/                ← Supabase/Worker 客户端封装
+  design-system/      ← Leon 主导的设计令牌 + 组件
+index.jsx             ← App 根 (Auth gate + IndexPage)
+src/main.jsx          ← Router 注册 (BrowserRouter + Routes)
+supabase/migrations/  ← Supabase CLI 用的 migrations (`supabase db push --linked`)
+migrations/           ← 历史 migrations (老路径,新的放 supabase/migrations/)
+```
+
+### 重要约定
+
+- **新 worker 端点**:加在 `public/_worker.js` 的 `else if (url.pathname === '/api/...' && ...)` 链里
+- **新 React 页面**:`src/pages/` 下创建,在 `src/main.jsx` 注册 lazy import + Route
+- **新 DB migration**:**两份** —— 一份在 `supabase/migrations/<timestamp>_<name>.sql` (CLI push 用),另一份在 `migrations/<date>_<name>.up.sql` (历史归档)
+- **任何 React.useEffect / React.useState 写法**必须先 `import React, ... from 'react'`,否则 Vite automatic JSX runtime 不会暴露 React 全局 → runtime ReferenceError(5/26 fei 实例:踩了两次)
+
+---
+
+## 🔐 凭据 / 账户
+
+- **Cloudflare**:`wrangler login` OAuth 到 `longvv.dev@gmail.com`(account ID `d2acf946d8f80f382be77437a71c4832`)
+- **Supabase**:`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` 在 `.dev.vars` 文件里(永远不要 commit;`.gitignore` 已挡)
+- **Stripe**:webhook secret + API key 在 Worker env(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`)
+- **OpenAI / Gemini / BytePlus**:在 `system_settings` 表(admin UI 可改)+ CF env fallback
+
+---
+
+## 📦 常见操作 cheat sheet
+
+```bash
+# 开发
+npm run dev                          # vite dev server (5173)
+npm run preview                      # vite build + wrangler dev (本地跑 Worker)
+
+# DB migration
+supabase db push --linked            # push 新 migration 到 production Supabase
+
+# Deploy production
+npm run deploy                       # build + wrangler deploy 到 uvera.ai
+
+# Release ceremony (bump version + release notes)
+npm run release                      # 走 scripts/release.mjs 交互流程
+```
+
+---
+
+## 🎯 关键 schema / 业务规则
+
+- **drama paywall**(短剧付费):核心表 `series` / `episodes` / `episode_unlocks` / `series_purchases` / `ucoins_orders` / `wallet_balance` / `wallet_tx` / `settlements`
+- **U-Coin 汇率**:默认 100 U-Coins ≈ $1 (`system_settings.ucoins_to_usd_cents = 1`)
+- **会员等级**:`free` / `lite` / `starter` / `creator` / `studio`,starter+ 是 "drama 会员" 白名单(`system_settings.drama_member_tiers`)
+- **结算周期**:月度 (`YYYY-MM`),通过 `/api/admin/settlements/generate?period=2026-05` 触发
+- **分成默认**:平台 50% / 创作者 50% (`default_revenue_share_pct`),per-series 可 override
+- **钱包写操作必须走 RPC**:`wallet_unlock_episode` / `wallet_credit_purchase` / `wallet_refund_purchase`(SECURITY DEFINER + FOR UPDATE 锁,防 race condition)。**永远不要直接 PATCH `wallet_balance` 表** — 见 audit #5
+
+---
+
+## 📞 团队
+
+- **fei (费,longvv.dev@gmail.com / feifeixp@gmail.com)** — 项目负责人,前 backend CEO,现全栈;接 Claude 的甲方
+- **Leon** — 产品主导(甲方接口),负责设计 + 产品决策
+- **律师** — 外部,TOS / Privacy / Content License 终审
+- **Claude (我)** — 工程主力,接 fei 的指令执行
+
+---
+
+## 🗓️ 重要节点
+
+- **2026-05-08** GA 上线 (已过,核心功能稳定)
+- **2026-05-26** drama paywall 完整 audit + 收尾(56 个 task 全部 completed)
+
+---
+
+## 🚧 已知未做 / 待办
+
+(随发现更新,目前 audit 全部 closed)
+
+- 创作者一键 publish 流程目前不会自动设付费默认 → 在 `MySeriesPage` 「定价」pill 手动设
+- Refund 退款通知邮件还没接(只在 worker log 里)
+- Stripe webhook 重放 / 缺失检测 admin UI 存在但 drama 部分 (`ucoins_orders` / `series_purchases`) 没接入 reconciliation

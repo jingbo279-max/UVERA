@@ -37,6 +37,19 @@ export default function SeriesDetailPage() {
   const [error, setError] = useState(null);
   const [activeEpIdx, setActiveEpIdx] = useState(0);
   const [currentUser, setCurrentUser] = useState(null);
+  /* §2026-05-26 fei (audit #11) — Stripe checkout return-status banner.
+   * Bundle checkout's cancel_url is /series/:id?checkout=cancelled. SubscriptionPage
+   * already handles its own ?checkout=cancelled for U-Coins topup; this is the
+   * parallel surface for bundle purchases. 'cancelled' is treated as user-initiated
+   * (no error toast just a soft amber notice they can dismiss). */
+  const [checkoutBanner, setCheckoutBanner] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const sp = new URLSearchParams(window.location.search);
+    const status = sp.get('checkout');
+    if (status === 'cancelled') return 'cancelled';
+    if (status === 'success')   return 'success';
+    return null;
+  });
   const [reportOpen, setReportOpen] = useState(false);
 
   /* §2026-05-25 fei — Phase 1 短剧付费.
@@ -133,7 +146,7 @@ export default function SeriesDetailPage() {
    *     - silent catch (unlike handleEpisodeClick we don't alert on failure —
    *       page load shouldn't surface error toasts; user can still tap the
    *       card to retry which DOES alert) */
-  React.useEffect(() => {
+  useEffect(() => {
     if (loading) return;
     if (episodesV2.length === 0) return;
     const idx = Math.min(activeEpIdx, episodesV2.length - 1);
@@ -276,6 +289,15 @@ export default function SeriesDetailPage() {
       setActiveEpIdx(idx);
       setActiveEpV2Id(ep.id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (access?.reason === 'need_login') {
+      /* §2026-05-26 fei — anon visitor clicked a paid episode. App's AuthPage
+       *   is root-gated via IndexPage (no standalone /signin route), so we
+       *   navigate to '/' which forces sign-in if needed. After auth they
+       *   land on Discover (not back to /series/:id — followup task to wire
+       *   a `next` query param into IndexPage's auth handoff). Still better
+       *   than the previous behavior (alert "权限检查失败"). */
+      const ok = window.confirm(`第 ${ep.episode_no} 集需要 ${access.locked?.price ?? '?'} U-Coins 解锁。\n登录后可解锁观看,是否前往登录?`);
+      if (ok) navigate('/');
     } else if (access?.reason === 'locked') {
       setPaywallEp(ep);
     }
@@ -403,6 +425,34 @@ export default function SeriesDetailPage() {
       {/* §2026-05-25 fei — bumped max-w-5xl → max-w-7xl to make room for
           the new 2-col layout (player + sticky episode list sidebar). */}
       <div className="max-w-7xl mx-auto px-4 py-6 md:py-10">
+        {/* §2026-05-26 fei (audit #11) — Bundle checkout return-status banner.
+            Mounted at the top of the page body so users see it the moment they
+            land back from Stripe. Dismiss removes the banner only (URL param
+            stays — clears on next nav). */}
+        {checkoutBanner === 'cancelled' && (
+          <div className="mb-6 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
+            <span className="text-amber-500 text-lg">✕</span>
+            <p className="text-sm text-label flex-1">买断已取消,你可以稍后再试或选择单集解锁。</p>
+            <button
+              onClick={() => setCheckoutBanner(null)}
+              className="text-label-tertiary hover:text-label text-xs"
+            >
+              关闭
+            </button>
+          </div>
+        )}
+        {checkoutBanner === 'success' && (
+          <div className="mb-6 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
+            <span className="text-emerald-500 text-lg">✓</span>
+            <p className="text-sm text-label flex-1">买断成功!所有集已解锁,现在可以连续观看。</p>
+            <button
+              onClick={() => setCheckoutBanner(null)}
+              className="text-label-tertiary hover:text-label text-xs"
+            >
+              关闭
+            </button>
+          </div>
+        )}
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <div className="mb-8">
           <div className="flex items-center gap-2 flex-wrap mb-2">
@@ -511,17 +561,35 @@ export default function SeriesDetailPage() {
           </div>
         ) : activeEpListed && activeEpListed._is_v2 ? (
           /* §2026-05-25 fei — v2 episode selected but not yet unlocked.
-             Show a paywall-style poster instead of player. */
-          <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
-            <Lock size={36} className="mb-3 text-amber-500" weight="fill" />
-            <p className="text-sm font-medium text-label mb-2">第 {activeEpListed.episode_no} 集需要解锁</p>
-            <button
-              onClick={() => setPaywallEp(activeEpListed)}
-              className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
-            >
-              <Coin size={14} weight="fill" /> 立即解锁
-            </button>
-          </div>
+             Show a paywall-style poster instead of player.
+             §2026-05-26 fei — differentiate need_login (anon visitor) from
+             locked (logged-in user without balance). need_login: CTA jumps
+             to sign-in instead of opening PaywallModal (which would have
+             nothing to deduct from). */
+          activeAccess?.reason === 'need_login' ? (
+            <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
+              <Lock size={36} className="mb-3 text-accent" weight="fill" />
+              <p className="text-sm font-medium text-label mb-1">第 {activeEpListed.episode_no} 集需要 {activeAccess.locked?.price ?? '?'} U-Coins</p>
+              <p className="text-xs text-label-tertiary mb-3">登录后可使用 U-Coins 解锁观看</p>
+              <button
+                onClick={() => navigate('/')}
+                className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
+              >
+                登录 / 注册
+              </button>
+            </div>
+          ) : (
+            <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
+              <Lock size={36} className="mb-3 text-amber-500" weight="fill" />
+              <p className="text-sm font-medium text-label mb-2">第 {activeEpListed.episode_no} 集需要解锁</p>
+              <button
+                onClick={() => setPaywallEp(activeEpListed)}
+                className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
+              >
+                <Coin size={14} weight="fill" /> 立即解锁
+              </button>
+            </div>
+          )
         ) : (
           <div className="mb-6 aspect-video bg-background-secondary rounded-2xl flex items-center justify-center text-label-tertiary text-sm">
             No episodes available yet.

@@ -638,6 +638,12 @@ function SeriesEditModal({ series, onClose, onSaved }) {
             />
           </Field>
 
+          {/* §2026-05-26 fei (audit #8) — Per-episode override editor.
+              Loads episodes table on modal mount, lets admin override
+              is_free_override (force free / force paid) and ucoins_price_override
+              (custom price) per episode. NULL = inherit from series default. */}
+          <EpisodeOverridesEditor seriesId={series.id} />
+
           {error && (
             <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">
               {error}
@@ -680,6 +686,114 @@ function Toggle({ label, checked, onChange }) {
       />
       <span className="text-sm text-zinc-300">{label}</span>
     </label>
+  );
+}
+
+/* §2026-05-26 fei (audit #8) — Per-episode override editor.
+ *
+ * For each episode in the series, admin can set:
+ *   · is_free_override: TRUE (always free) / FALSE (always paid) / NULL (inherit
+ *     from series.free_episodes_count)
+ *   · ucoins_price_override: positive integer (custom price) / NULL (inherit
+ *     from series.ucoins_per_episode)
+ *
+ * Saves are per-row PATCH via supabase direct (admin RLS bypasses). No batch
+ * save: each row commits on blur to minimize the "I forgot to click Save"
+ * mistake surface.
+ */
+function EpisodeOverridesEditor({ seriesId }) {
+  const [eps, setEps] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('episodes')
+        .select('id, episode_no, title, status, is_free_override, ucoins_price_override')
+        .eq('series_id', seriesId)
+        .order('episode_no', { ascending: true });
+      if (cancelled) return;
+      if (error) console.warn('[EpisodeOverridesEditor] load failed:', error);
+      setEps(data || []);
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [seriesId]);
+
+  const patchEp = async (epId, patch) => {
+    setSavingId(epId);
+    try {
+      const { error } = await supabase.from('episodes').update(patch).eq('id', epId);
+      if (error) throw error;
+      setEps(prev => prev.map(e => e.id === epId ? { ...e, ...patch } : e));
+    } catch (err) {
+      alert('单集 override 保存失败: ' + (err.message || err));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="block text-xs text-zinc-400 mb-1.5">
+        单集 override
+        <span className="text-zinc-600 ml-1">(留空 = 继承本剧默认)</span>
+      </label>
+      <div className="border border-zinc-800 rounded-lg divide-y divide-zinc-800/60 max-h-64 overflow-y-auto">
+        {loading ? (
+          <div className="px-3 py-4 text-xs text-zinc-500 text-center">加载中…</div>
+        ) : eps.length === 0 ? (
+          <div className="px-3 py-4 text-xs text-zinc-500 text-center">本剧无可配置 episode</div>
+        ) : eps.map(ep => (
+          <div key={ep.id} className="px-3 py-2 grid grid-cols-[2rem_1fr_5rem_5rem] gap-2 items-center text-xs">
+            <div className="text-zinc-500 tabular-nums">#{ep.episode_no}</div>
+            <div className="text-zinc-300 truncate" title={ep.title}>
+              {ep.title || `Episode ${ep.episode_no}`}
+              {ep.status !== 'ready' && <span className="ml-2 text-amber-500 text-[10px]">{ep.status}</span>}
+            </div>
+            {/* is_free_override tri-state: yes / no / inherit */}
+            <select
+              value={ep.is_free_override === true ? 'yes' : ep.is_free_override === false ? 'no' : 'inherit'}
+              disabled={savingId === ep.id}
+              onChange={e => {
+                const v = e.target.value;
+                const next = v === 'yes' ? true : v === 'no' ? false : null;
+                patchEp(ep.id, { is_free_override: next });
+              }}
+              className="bg-zinc-900 border border-zinc-800 rounded px-1 py-1 text-[10px] text-white"
+              title="是否强制免费/付费"
+            >
+              <option value="inherit">继承</option>
+              <option value="yes">强制免费</option>
+              <option value="no">强制付费</option>
+            </select>
+            {/* ucoins_price_override: empty input = inherit */}
+            <input
+              type="number"
+              min="0"
+              placeholder="—"
+              value={ep.ucoins_price_override ?? ''}
+              disabled={savingId === ep.id}
+              onChange={e => {
+                const v = e.target.value;
+                setEps(prev => prev.map(x => x.id === ep.id ? { ...x, ucoins_price_override: v === '' ? null : Number(v) } : x));
+              }}
+              onBlur={e => {
+                const v = e.target.value;
+                const next = v === '' ? null : Math.max(0, parseInt(v, 10) || 0);
+                patchEp(ep.id, { ucoins_price_override: next });
+              }}
+              className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-[10px] text-white w-full tabular-nums"
+              title="单集自定义价 (U-Coins)。留空 = 继承本剧 ucoins_per_episode"
+            />
+          </div>
+        ))}
+      </div>
+      <p className="text-[10px] text-zinc-600">改动自动保存(改下拉立即保存,改价格在失焦后保存)</p>
+    </div>
   );
 }
 
@@ -1222,6 +1336,56 @@ export function PaymentLedgerView() {
   useEffect(() => { load(); }, [days]);
   useEffect(() => { setPage(0); }, [search, typeFilter, statusFilter, days]);
 
+  /* §2026-05-26 fei (audit #10) — Admin refund button handler. Calls the new
+   * /api/admin/drama/refund endpoint with source_table + source_id + reason
+   * (prompted). Server handles Stripe refunds.create + atomic DB reversal
+   * (wallet decrement via RPC for ucoins / bundle unlocks revoke for
+   * series_purchases). On success, refetch list so row flips to refunded. */
+  const [refundingId, setRefundingId] = useState(null);
+  const handleRefund = async (row) => {
+    if (!['charge', 'bundle'].includes(row.type)) return;
+    const sourceTable = row.source_table;  // 'ucoins_orders' or 'series_purchases'
+    const usd = (row.amount_cents / 100).toFixed(2);
+    const reason = window.prompt(
+      `确认对此订单退款?\n\n` +
+      `类型: ${row.subject}\n` +
+      `金额: $${usd}\n` +
+      `用户: ${userEmails[row.user_id] || row.user_id.slice(0, 8)}\n\n` +
+      `操作将:\n` +
+      `· 调 Stripe API 把款退回用户支付方式\n` +
+      `· ${sourceTable === 'ucoins_orders' ? '从用户 wallet_balance 扣回 U-Coins(余额不足时扣到 0)' : '撤销该用户对本剧的整剧解锁'}\n` +
+      `· 标记订单 status=refunded\n\n` +
+      `请输入退款原因 (审计用):`
+    );
+    if (!reason || !reason.trim()) return;
+    setRefundingId(row.ref_id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const resp = await fetch('/api/admin/drama/refund', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session?.access_token || ''}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          source_table: sourceTable,
+          source_id: row.ref_id,
+          reason: reason.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        throw new Error(data.errMessage || `HTTP ${resp.status}`);
+      }
+      alert(`✅ 已退款 $${(data.refunded_amount_cents / 100).toFixed(2)}\nStripe refund id: ${data.refund_id}`);
+      load();  // refetch
+    } catch (err) {
+      alert('❌ 退款失败: ' + (err.message || err));
+    } finally {
+      setRefundingId(null);
+    }
+  };
+
   /* ── Normalize all three sources to a single row shape ──────────── */
   const rows = useMemo(() => {
     const all = [];
@@ -1406,7 +1570,26 @@ export function PaymentLedgerView() {
                         {ORDER_STATUS_LABEL[r.status] || r.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-[10px] text-zinc-600 font-mono">{r.ref_id?.slice(0, 8)}…</td>
+                    {/* §2026-05-26 fei (audit #10) — Refund button. Eligible
+                        only for charge / bundle rows in succeeded state. Unlock
+                        rows (U-Coins spent on episodes) are not refundable
+                        through Stripe — they'd need a manual +U-Coins grant
+                        via wallet admin. */}
+                    <td className="px-4 py-3 text-[10px]">
+                      {['charge', 'bundle'].includes(r.type) && r.status === 'succeeded' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRefund(r)}
+                          disabled={refundingId === r.ref_id}
+                          className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-[10px] font-medium disabled:opacity-50"
+                          title="调 Stripe API 退款 + 反向 DB 操作"
+                        >
+                          {refundingId === r.ref_id ? '处理中…' : '退款'}
+                        </button>
+                      ) : (
+                        <span className="text-zinc-600 font-mono">{r.ref_id?.slice(0, 8)}…</span>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
