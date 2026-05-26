@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { CaretLeft, Plus, FilmStrip, Eye, PencilSimple, CircleNotch, House, CheckCircle, Archive, Coin } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
+import PaywallSettingsModal from '../components/PaywallSettingsModal';
 
 /**
  * "My Series" listing — drafts + published series owned by the
@@ -22,6 +23,10 @@ export default function MySeriesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all');
+  /* §2026-05-26 fei — paywall settings modal target series. null = closed.
+   * Creator clicks 💰 定价 → modal opens with current values → save → in-place
+   * patch items[] so the card UI reflects new values without a full refetch. */
+  const [paywallEditing, setPaywallEditing] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,6 +256,30 @@ export default function MySeriesPage() {
                         <PencilSimple size={12} /> {s.status === 'published' ? 'Edit' : 'Continue'}
                       </Link>
                     </div>
+                    {/* §2026-05-26 fei — Creator paywall settings (audit #3 fix).
+                        Only show for published series — drafts aren't on sale
+                        yet, no point setting price. Compact pill row under main
+                        actions so the View/Edit primary affordances stay
+                        prominent. Subtitle shows current free-count + price so
+                        creator sees state at a glance without opening modal. */}
+                    {s.status === 'published' && (
+                      <button
+                        type="button"
+                        onClick={() => setPaywallEditing(s)}
+                        className="mt-2 w-full flex items-center justify-between px-3 py-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 rounded-lg text-xs text-label transition-colors group"
+                        title="编辑本剧的免费集数 / 单集价 / 买断价 / 会员免费"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Coin size={12} weight="fill" className="text-amber-500" />
+                          <span className="font-medium">定价</span>
+                        </span>
+                        <span className="text-label-tertiary group-hover:text-label">
+                          前 {s.free_episodes_count ?? 1} 集免费 · {s.ucoins_per_episode ?? 40} U-Coins/集
+                          {s.bundle_price_usd_cents != null && ` · 买断 $${(s.bundle_price_usd_cents / 100).toFixed(2)}`}
+                          {s.member_free && ' · 会员免费'}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -258,6 +287,24 @@ export default function MySeriesPage() {
           </div>
         )}
       </div>
+
+      {/* §2026-05-26 fei — PaywallSettingsModal. Mount at page root so backdrop
+          covers the whole page and click-outside-to-close works. onSaved
+          patches the matching series in items[] in place — no full refetch
+          (avoids the loading spinner flash for a single-row update). */}
+      {paywallEditing && (
+        <PaywallSettingsModal
+          series={paywallEditing}
+          episodeCount={Array.isArray(paywallEditing.episodes)
+            ? paywallEditing.episodes.filter(e => e?.status === 'ready').length
+            : 0}
+          onClose={() => setPaywallEditing(null)}
+          onSaved={(updated) => {
+            setItems(prev => prev.map(it => it.id === updated.id ? { ...it, ...updated } : it));
+            setPaywallEditing(null);
+          }}
+        />
+      )}
     </div>
   );
 }
