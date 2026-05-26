@@ -26,8 +26,11 @@ u.mutao.xyz.*
 .mcp.json
 longvv.code-workspace
 
-# Project config (not for repo)
-CLAUDE.md
+# Project config — kept LOCAL only (NOT for repo / shared dev assets)
+# §2026-05-26 fei: CLAUDE.md REMOVED from ignore — it's now the team-shared
+#   source-of-truth for deploy protocol + project conventions (lives at
+#   project root, auto-picked-up by every Claude Code session). Update it
+#   when conventions change.
 03-Product/
 04-Development/
 
