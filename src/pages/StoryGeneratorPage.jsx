@@ -506,12 +506,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    *   freeSegmentError  Free Mode single-segment Seedance call
    *   mergeError        ffmpeg.wasm video concat
    *   uploadError       Asset / reference / drag-drop uploads
+   *   librarySaveError  Quick Mode / multi-segment merge → recommended_content
+   *                     insert failure. §2026-05-26 fei added — previously
+   *                     these inserts only console.error'd, so users with RLS
+   *                     denials or network blips never saw their finished
+   *                     video land in Library and had no way to retry short
+   *                     of burning credits on a full re-render.
    *
    * Cleared on successful retry or by the X button on the banner. */
   const [renderError, setRenderError] = useState(null);
   const [freeSegmentError, setFreeSegmentError] = useState(null);
   const [mergeError, setMergeError] = useState(null);
   const [uploadError, setUploadError] = useState(null);
+  const [librarySaveError, setLibrarySaveError] = useState(null);
 
   /* §2026-05-25 fei: second image generated alongside the storyboard —
    * a polished CHARACTER IDENTITY BOARD (face / costume / proportion
@@ -2879,16 +2886,49 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         /* §2026-05-25 fei (Leon ask): also tag the combined-segments row
          *   with the videoType so it categorizes correctly on Discover.
          *   '#MultiSegment' stays as a 2nd meta-tag for any future merge-
-         *   only views. */
-        const { data: insertedData, error } = await supabase.from('recommended_content').insert([{
+         *   only views.
+         *
+         *   §2026-05-26 fei — surface failure as InlineErrorBanner with
+         *   retry instead of silently swallowing. mergedUrl is already in
+         *   memory + valid for the session, so retry doesn't need any
+         *   re-rendering or re-merging. */
+        const mergePayload = {
           artist: authData.session.user.id,
           title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
           video: mergedUrl,
           media_kind: 'Video',
           published: false,
           tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
-        }]).select();
-        if (!error && insertedData?.length > 0) setInsertedWorkId(insertedData[0].id);
+        };
+        const attemptMergeInsert = async () => {
+          const { data: insertedData, error } = await supabase
+            .from('recommended_content')
+            .insert([mergePayload])
+            .select();
+          if (error) {
+            console.error('[merge] Library save failed:', error, 'payload=', mergePayload);
+            setLibrarySaveError({
+              title: '合并视频保存到 Library 失败',
+              message: error.message || JSON.stringify(error),
+              help: '合并后的视频可以在预览处继续播放(URL 仍有效)。点「重试保存」可以直接写入 Library,不需要重新合并。',
+              retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
+            });
+            return;
+          }
+          if (!insertedData || insertedData.length === 0) {
+            console.warn('[merge] insert returned empty rows — likely RLS denial');
+            setLibrarySaveError({
+              title: '合并视频保存被拒绝',
+              message: '数据库权限拒绝 (无错误信息,通常 session 失效)。',
+              help: '请刷新页面或重新登录后,点「重试保存」。',
+              retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
+            });
+            return;
+          }
+          setInsertedWorkId(insertedData[0].id);
+          setLibrarySaveError(null);
+        };
+        await attemptMergeInsert();
       }
       
       // Cleanup FFmpeg FS
@@ -3337,7 +3377,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
             if (draftData.isRecast) baseTags.push('#Recast');
 
-            const { data: insertedData, error: insertErr } = await supabase.from('recommended_content').insert([{
+            /* §2026-05-26 fei — Library save failure feedback.
+             *   Previously: console.error only. Symptom: user's finished
+             *   Quick Mode video plays in preview, but never appears in
+             *   Library / Works tab. They have no UI signal that anything
+             *   went wrong and no way to retry short of re-rendering from
+             *   scratch (= burning more credits). Fei's 5/25 work loss
+             *   (~6 videos missing) was this exact bug.
+             *
+             *   Now: capture the insert payload + show a banner with a
+             *   one-click retry. Banner mounts both in Free Mode UI and
+             *   Step 4 Render Station so it surfaces no matter which view
+             *   the user is currently on. */
+            const insertPayload = {
               artist: authData.session.user.id,
               title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
               video: outVideoUrl,  // initially TOS URL — patched after upload
@@ -3346,16 +3398,50 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               aspect_ratio: probedAR,
               published: false,
               tags: baseTags,
-            }]).select();
-            if (!insertErr && insertedData?.length > 0) {
+            };
+            const attemptInsert = async () => {
+              const { data: insertedData, error: insertErr } = await supabase
+                .from('recommended_content')
+                .insert([insertPayload])
+                .select();
+              if (insertErr) {
+                console.error('[background] Failed to insert works row:', insertErr, 'payload=', insertPayload);
+                setLibrarySaveError({
+                  title: '保存到 Library 失败',
+                  message: insertErr.message || JSON.stringify(insertErr),
+                  help: '视频本身已渲染成功(在预览处可以播放)。点「重试保存」可以直接把它写到 Library,不需要重新渲染。',
+                  retry: async () => { setLibrarySaveError(null); await attemptInsert(); },
+                });
+                return null;
+              }
+              if (!insertedData || insertedData.length === 0) {
+                // RLS silent denial: Postgrest returns 200 with empty rows
+                // when policy blocks. Most common cause is session expiry
+                // (auth.uid() returns null → artist != auth.uid() check fails).
+                console.warn('[background] insert returned empty rows — likely RLS denial (session expired?)');
+                setLibrarySaveError({
+                  title: '保存到 Library 被拒绝',
+                  message: '数据库权限拒绝 (没有返回错误信息,通常是登录 session 失效)。',
+                  help: '请刷新页面或重新登录后,点「重试保存」。视频已渲染成功,刷新不会丢。',
+                  retry: async () => { setLibrarySaveError(null); await attemptInsert(); },
+                });
+                return null;
+              }
               insertedRowId = insertedData[0].id;
               setInsertedWorkId(insertedRowId);
-            } else if (insertErr) {
-              console.error('[background] Failed to insert works row:', insertErr);
-            }
+              setLibrarySaveError(null);
+              console.log(`[background] ✅ Inserted recommended_content.id=${insertedRowId}`);
+              return insertedRowId;
+            };
+            await attemptInsert();
           }
         } catch (insertExn) {
           console.error('[background] DB insert exception:', insertExn);
+          setLibrarySaveError({
+            title: '保存到 Library 出错',
+            message: insertExn.message || String(insertExn),
+            help: '视频已渲染成功。刷新页面或检查网络后,点「重试保存」可以重新写入 Library。',
+          });
         }
 
         // Now mirror to permanent storage. May take 30s-2min for free/lite
@@ -4420,7 +4506,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               onDismiss={() => setUploadError(null)}
               onRetry={uploadError?.retry}
             />
-            
+            {/* §2026-05-26 fei — Library save failure banner. Mounted here
+                so users still in Free Mode UI see merge-insert failures. */}
+            <InlineErrorBanner
+              error={librarySaveError}
+              title={librarySaveError?.title}
+              help={librarySaveError?.help}
+              onDismiss={() => setLibrarySaveError(null)}
+              onRetry={librarySaveError?.retry}
+            />
+
             <div className="flex flex-col gap-4 items-start w-full">
               {/* §2026-05-24 fei round-2: safety-filter notice. Uses
                   semantic label-color (auto-adapts to light/dark) +
@@ -6409,6 +6504,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               help={uploadError?.help}
               onDismiss={() => setUploadError(null)}
               onRetry={uploadError?.retry}
+            />
+            {/* §2026-05-26 fei — Library save failure banner in Render Station.
+                This is where Quick Mode finishes; if the silent insert at the
+                end of the background pipeline fails, this banner is the
+                user's only signal (otherwise their finished video just
+                doesn't show up in Library and they're left guessing). */}
+            <InlineErrorBanner
+              error={librarySaveError}
+              title={librarySaveError?.title}
+              help={librarySaveError?.help}
+              onDismiss={() => setLibrarySaveError(null)}
+              onRetry={librarySaveError?.retry}
             />
 
             <div className="space-y-8 max-w-md mx-auto">
