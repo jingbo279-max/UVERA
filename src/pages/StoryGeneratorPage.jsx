@@ -2075,12 +2075,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         'art-film':    'Animate this scene with meditative slow motion: extremely subtle camera drift or static long-take feel, time-stretched contemplative pacing, atmospheric ambient sound with sparse music.',
         'product':     'Animate this scene with clean commercial motion: smooth orbital or parallax camera around the product, controlled studio movement, polished ambient sound, no shake.',
       };
-      const finalPrompt = SEEDANCE_MOTION_PRESETS[videoType]
+      let finalPrompt = SEEDANCE_MOTION_PRESETS[videoType]
         || SEEDANCE_MOTION_PRESETS['trailer'];
+
+      /* §2026-05-26 fei — Quick Mode single-segment legacy path: same
+       *   multi-reference treatment as renderSegmentVideo. Send character
+       *   board + storyboard so Seedance respects the chosen art style.
+       *   Sequel path keeps videoUrl as the only reference (no images). */
+      const legacyRefImages = isSequel
+        ? []
+        : [characterBoardUrl, finalConceptUrl].filter(Boolean);
+      const legacyHasCharBoard = !isSequel && !!characterBoardUrl;
+      const legacyStyleHint = (customStylePrompt && customStylePrompt.trim()) || styleName || null;
+      if (legacyHasCharBoard || legacyStyleHint) {
+        // Augment the bare motion preset with reference + style guidance so
+        // the model knows what Image 1 vs Image 2 means + which aesthetic.
+        const refsHint = legacyHasCharBoard
+          ? `You receive TWO references: Image 1 = CHARACTER IDENTITY BOARD (use for face/costume/proportions/art style — authoritative); Image 2 = storyboard (use for scene composition only). Match Image 1's aesthetic for every frame. `
+          : '';
+        const styleLine = legacyStyleHint ? `Art style direction: ${legacyStyleHint}. ` : '';
+        finalPrompt = refsHint + styleLine + finalPrompt;
+      }
 
       const taskId = await generateVolcengineVideo({
         prompt: finalPrompt,
-        imageUrl: isSequel ? null : finalConceptUrl,
+        imageUrl: isSequel ? null : (legacyRefImages[0] || finalConceptUrl),
+        imageUrls: isSequel ? null : (legacyRefImages.length > 0 ? legacyRefImages : null),
         videoUrl: isSequel ? referenceVideoUrl : null,
         duration: generatedScript.totalDuration || 5,
         ratio: '16:9',
@@ -2150,7 +2170,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     'product':     'clean commercial motion, smooth orbital or parallax camera, controlled studio movement',
   };
 
-  const buildSeedancePromptForSegment = (segments, segIdx, vt) => {
+  /* §2026-05-26 fei — Seedance prompt rewritten to explicitly reference
+   *   BOTH the character identity board AND the storyboard sheet, plus
+   *   the user-chosen art style. Previous prompt only said "Maintain
+   *   character identity and visual style consistent with the storyboard
+   *   reference" — but the storyboard is a rough hand-drawn multi-panel
+   *   sketch, NOT the source of truth for character look or art style.
+   *   Result: rendered videos had inconsistent character faces / outfits
+   *   and reverted to Seedance's default photoreal aesthetic, ignoring
+   *   the chosen style (anime / 3D / paper cut / etc.).
+   *
+   *   New prompt structure (matches the 2 reference images we now send):
+   *     · Image 1 (FIRST in attachment array): character identity board —
+   *       face, costume, proportion model sheet in the chosen art style.
+   *       Authoritative source for who-the-character-is + art aesthetic.
+   *     · Image 2 (SECOND): storyboard sheet — rough multi-panel sketch.
+   *       Authoritative source for scene composition + action beats only.
+   *
+   *   Style line: pulled from styleName / customStylePrompt so Seedance
+   *   knows the explicit aesthetic to enforce, in case it weights text
+   *   stronger than image refs for style. */
+  const buildSeedancePromptForSegment = (segments, segIdx, vt, opts = {}) => {
+    const { hasCharacterBoard = false, styleHint = null } = opts;
     const totalSegs = segments.length;
     const seg = segments[segIdx];
     const motion = SEEDANCE_MOTION_PRESETS_MULTI[vt] || SEEDANCE_MOTION_PRESETS_MULTI['trailer'];
@@ -2167,13 +2208,36 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       return `  Panel ${n}: ${parts.join(' ') || '(no detail)'}`;
     }).join('\n');
 
+    // Reference image preamble — varies depending on whether we have a
+    // character board to send alongside the storyboard.
+    const refsPreamble = hasCharacterBoard
+      ? `You will receive TWO reference images:\n` +
+        `  • Image 1 — CHARACTER IDENTITY BOARD. Authoritative reference for ` +
+        `the protagonist's face, costume, proportions, AND the overall art ` +
+        `style/aesthetic. Match this image precisely for character look and visual style.\n` +
+        `  • Image 2 — STORYBOARD SHEET (rough hand-drawn multi-panel sketch). ` +
+        `Use ONLY for scene composition, camera angles, and action beats. ` +
+        `DO NOT inherit the rough sketch's style or character rendering — that ` +
+        `comes from Image 1.\n\n`
+      : `You will receive ONE reference image: a storyboard sheet (rough ` +
+        `hand-drawn multi-panel sketch). Use it for scene composition + action ` +
+        `beats, NOT for final art style.\n\n`;
+
+    const styleLine = styleHint
+      ? `\nArt style direction (must enforce, overriding any photoreal default): ${styleHint}.`
+      : '';
+
     return (
-      `Animate segment ${segIdx + 1} of ${totalSegs} from the attached storyboard sheet (rough hand-drawn multi-panel reference).\n` +
+      refsPreamble +
+      `Animate segment ${segIdx + 1} of ${totalSegs}.\n` +
       `This segment covers panels ${firstShotNum}-${lastShotNum} of the storyboard.\n` +
       `Scene: ${seg.summary || 'continuation of the story'}.\n` +
       `Shot-by-shot action:\n${shotLines}\n` +
-      `Motion direction: ${motion}.\n` +
-      `Maintain character identity and visual style consistent with the storyboard reference. ` +
+      `Motion direction: ${motion}.` +
+      styleLine + `\n` +
+      (hasCharacterBoard
+        ? `Maintain the character identity, costume, AND art style from Image 1 throughout the entire segment — every frame must look like Image 1's character in Image 1's aesthetic. `
+        : `Maintain character identity and visual style consistent with the storyboard reference. `) +
       `Target duration: ${seg.targetDurationSec || 12} seconds. ` +
       `${segIdx === 0 ? 'Open with immediate visual hook.' : segIdx === totalSegs - 1 ? 'Land the climactic final image.' : 'Continuous escalation from the previous segment.'}`
     );
@@ -2225,8 +2289,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       else setCredits(c => Math.max(0, c - cost));
       charged = true;
 
-      // Build segment-specific Seedance prompt
-      const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType);
+      /* §2026-05-26 fei — assemble reference image array (character board
+       *   first, storyboard second). Both are global across segments —
+       *   character board defines the look + style, storyboard provides
+       *   per-segment composition. Filter Boolean so missing characterBoard
+       *   (Phase 1 didn't always generate it) gracefully degrades to single
+       *   storyboard ref, matching old behavior. */
+      const refImageUrls = [characterBoardUrl, finalConceptUrl].filter(Boolean);
+      const hasCharacterBoard = !!characterBoardUrl;
+
+      /* Style hint — pulled from user's selectedStyle + customStylePrompt
+       *   so the prompt has an explicit aesthetic anchor, in case Seedance
+       *   weights text more than image refs for art style. customStylePrompt
+       *   takes priority (user wrote it themselves), styleName fallback for
+       *   the preset 9-style picker. */
+      const styleHint = (customStylePrompt && customStylePrompt.trim())
+        || styleName
+        || null;
+
+      // Build segment-specific Seedance prompt with the new multi-ref + style structure
+      const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType, {
+        hasCharacterBoard,
+        styleHint,
+      });
 
       /* §2026-05-25 fei: try-with-audio → if BytePlus output-audio safety
        *   filter rejects the audio track, auto-retry with audio off so user
@@ -2236,7 +2321,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const trySubmitAndPoll = async (audioOn) => {
         const taskIdLocal = await generateVolcengineVideo({
           prompt,
-          imageUrl: finalConceptUrl,            // SAME for all segments — the big storyboard
+          // §2026-05-26 fei — multi-ref path: send both character board +
+          //   storyboard. Worker iterates imageUrls and pushes one image_url
+          //   content entry per URL with role='reference_image'. If BytePlus
+          //   rejects multi-ref, worker auto-falls back to imageUrls[0]
+          //   (character board) — the more important reference.
+          imageUrls: refImageUrls,
+          imageUrl: refImageUrls[0] || null,    // legacy single-image fallback for older worker
           videoUrl: null,
           duration: seg.targetDurationSec || 12,
           ratio: '16:9',

@@ -973,6 +973,9 @@ const GenerationLogsView = () => {
       { key: 'has_video_reference',  label: 'Has Video Ref' },
       { key: 'credits_charged',      label: 'Credits' },
       { key: 'cost_usd',             label: 'Cost USD' },
+      // §2026-05-26 fei — per-call token usage (NULL for non-LLM rows)
+      { key: 'input_tokens',         label: 'Input Tokens' },
+      { key: 'output_tokens',        label: 'Output Tokens' },
       { key: 'response_size_bytes',  label: 'Response Bytes' },
       { key: 'prompt_length',        label: 'Prompt Length' },
       { key: 'prompt',               label: 'Prompt' },
@@ -1249,7 +1252,18 @@ const GenerationLogsView = () => {
                       <td className="px-3 py-2 text-zinc-400 max-w-[140px] truncate text-[10px]" title={r.model || ''}>
                         {r.model ? (r.model.length > 24 ? r.model.substring(0, 22) + '…' : r.model) : '—'}
                       </td>
-                      <td className="px-3 py-2 text-emerald-400 text-right">${Number(r.cost_usd || 0).toFixed(3)}</td>
+                      {/* §2026-05-26 fei — 4dp so sub-cent LLM token costs (e.g.
+                          $0.0008 for a multi-segment script call) don't render
+                          as $0.000. Tokens shown as superscript so power users
+                          can sanity-check pricing without expanding the row. */}
+                      <td className="px-3 py-2 text-emerald-400 text-right tabular-nums">
+                        <div>${Number(r.cost_usd || 0).toFixed(4)}</div>
+                        {(r.input_tokens != null || r.output_tokens != null) && (
+                          <div className="text-[9px] text-zinc-500 mt-0.5">
+                            {Number(r.input_tokens || 0).toLocaleString()}↓ {Number(r.output_tokens || 0).toLocaleString()}↑
+                          </div>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-zinc-400 text-right">{renderSec}s</td>
                       <td className="px-3 py-2 text-zinc-400 max-w-[280px] truncate" title={summary}>
                         {summary}
@@ -1334,9 +1348,15 @@ const GenerationLogsView = () => {
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
                   <div className="text-[10px] uppercase tracking-wider text-zinc-500">Cost / Credits</div>
                   <div className="text-zinc-300 mt-1 tabular-nums">
-                    <span className="text-emerald-400">${Number(detail.cost_usd || 0).toFixed(4)}</span>
+                    <span className="text-emerald-400">${Number(detail.cost_usd || 0).toFixed(6)}</span>
                     {detail.credits_charged != null && <span className="text-blue-400 ml-2">{detail.credits_charged}cr</span>}
                   </div>
+                  {/* §2026-05-26 fei — explicit token breakdown for LLM rows */}
+                  {(detail.input_tokens != null || detail.output_tokens != null) && (
+                    <div className="text-[10px] text-zinc-500 mt-1 tabular-nums">
+                      in: {Number(detail.input_tokens || 0).toLocaleString()} · out: {Number(detail.output_tokens || 0).toLocaleString()} tok
+                    </div>
+                  )}
                 </div>
               </div>
 
