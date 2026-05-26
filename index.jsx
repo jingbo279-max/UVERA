@@ -525,10 +525,13 @@ function IndexPage() {
   }, [isImmerseOpen]); // exitImmerse 是 useCallback；依赖 isImmerseOpen 即可
 
   /* ── Perform Supabase Auth Logout ── */
+  /* 2026-05-26 round-78 (Leon,甲方报错):signOut 之后必须改 URL 到 `/`,
+   * 不能用 reload() — URL 仍是 `/logout` 会触发 pathToSection→'logout' 死循环
+   * (signOut → reload(/logout) → 又 signOut → 又 reload → 用户永远登不上)。 */
   useEffect(() => {
     if (activeSection === 'logout') {
       supabase.auth.signOut().then(() => {
-        window.location.reload();
+        window.location.href = '/';
       }).catch(console.error);
     }
   }, [activeSection]);
