@@ -37,6 +37,19 @@ export default function SeriesDetailPage() {
   const [error, setError] = useState(null);
   const [activeEpIdx, setActiveEpIdx] = useState(0);
   const [currentUser, setCurrentUser] = useState(null);
+  /* §2026-05-26 fei (audit #11) — Stripe checkout return-status banner.
+   * Bundle checkout's cancel_url is /series/:id?checkout=cancelled. SubscriptionPage
+   * already handles its own ?checkout=cancelled for U-Coins topup; this is the
+   * parallel surface for bundle purchases. 'cancelled' is treated as user-initiated
+   * (no error toast just a soft amber notice they can dismiss). */
+  const [checkoutBanner, setCheckoutBanner] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const sp = new URLSearchParams(window.location.search);
+    const status = sp.get('checkout');
+    if (status === 'cancelled') return 'cancelled';
+    if (status === 'success')   return 'success';
+    return null;
+  });
   const [reportOpen, setReportOpen] = useState(false);
 
   /* §2026-05-25 fei — Phase 1 短剧付费.
@@ -412,6 +425,34 @@ export default function SeriesDetailPage() {
       {/* §2026-05-25 fei — bumped max-w-5xl → max-w-7xl to make room for
           the new 2-col layout (player + sticky episode list sidebar). */}
       <div className="max-w-7xl mx-auto px-4 py-6 md:py-10">
+        {/* §2026-05-26 fei (audit #11) — Bundle checkout return-status banner.
+            Mounted at the top of the page body so users see it the moment they
+            land back from Stripe. Dismiss removes the banner only (URL param
+            stays — clears on next nav). */}
+        {checkoutBanner === 'cancelled' && (
+          <div className="mb-6 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
+            <span className="text-amber-500 text-lg">✕</span>
+            <p className="text-sm text-label flex-1">买断已取消,你可以稍后再试或选择单集解锁。</p>
+            <button
+              onClick={() => setCheckoutBanner(null)}
+              className="text-label-tertiary hover:text-label text-xs"
+            >
+              关闭
+            </button>
+          </div>
+        )}
+        {checkoutBanner === 'success' && (
+          <div className="mb-6 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
+            <span className="text-emerald-500 text-lg">✓</span>
+            <p className="text-sm text-label flex-1">买断成功!所有集已解锁,现在可以连续观看。</p>
+            <button
+              onClick={() => setCheckoutBanner(null)}
+              className="text-label-tertiary hover:text-label text-xs"
+            >
+              关闭
+            </button>
+          </div>
+        )}
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <div className="mb-8">
           <div className="flex items-center gap-2 flex-wrap mb-2">
