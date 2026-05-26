@@ -133,7 +133,7 @@ export default function SeriesDetailPage() {
    *     - silent catch (unlike handleEpisodeClick we don't alert on failure —
    *       page load shouldn't surface error toasts; user can still tap the
    *       card to retry which DOES alert) */
-  React.useEffect(() => {
+  useEffect(() => {
     if (loading) return;
     if (episodesV2.length === 0) return;
     const idx = Math.min(activeEpIdx, episodesV2.length - 1);
