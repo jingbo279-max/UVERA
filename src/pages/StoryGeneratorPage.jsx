@@ -5551,7 +5551,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     {/* 2026-05-20 round-66 — gap-3 → gap-4: 与 GlassPane p-4 一致,
                      * panel 内部 4 边 + grid gap 全 16px,符合 visionOS Windows/Glass
                      * 均匀 spacing spec (Leon 报右侧 spacing 4px 短于其他三边)。 */}
-                    <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 items-stretch h-full">
+                    {/* 2026-05-25 round-75 — drop-zone 200 → 240px (Leon)。chip 行
+                     * 4 个 10px font 在 200px 内放不下,240px 给舒展空间。右列
+                     * textarea 从 ~472 缩到 ~432,仍宽,无影响。 */}
+                    <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4 items-stretch h-full">
 
                       {/* Left: Drop-zone — md+ 由 grid template 控制
                        * 200×320 (~5:8 portrait,round-9 加宽).
@@ -5623,12 +5626,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             </>
                           ) : (
                             <>
-                              <CloudArrowUp size={26} className="text-label-secondary mb-1.5" />
+                              {/* 2026-05-25 round-75 (Leon, v5 final) — 综合调整:
+                               * - font 9→10px (9px 识别困难)
+                               * - rounded:`rounded-full` (pill) → `rounded-md` (12px) 在
+                               *   chip 高 ~18px 上视觉仍 pill (12 > 18/2) → `rounded`
+                               *   (4px Tailwind base) 才明显 rounded square,Leon 想要的
+                               * - padding px-1.5 → px-2 配 10px font
+                               * - drop-zone grid template 200px → 240px (上方,让 4 chip
+                               *   有舒展空间)
+                               * - icon ↔ chip + chip ↔ "Select a video" mb-3 保留。 */}
+                              <CloudArrowUp size={26} className="text-label-secondary mb-3" />
+                              <div className="flex flex-nowrap gap-1 justify-center mb-3">
+                                {['MP4', 'WebM', 'MOV', '≤500 MB'].map(label => (
+                                  <span
+                                    key={label}
+                                    className="px-2 py-0.5 bg-black/8 dark:bg-white/10 rounded text-[10px] font-medium text-label-secondary whitespace-nowrap"
+                                  >
+                                    {label}
+                                  </span>
+                                ))}
+                              </div>
                               <span className="text-sm font-medium text-label">Select a video</span>
-                              {/* 2026-05-20 round-65 — Tertiary 在 fill-idle 上太弱(Leon),
-                               * 升 Secondary,与 selected 态的 file size (label-secondary)
-                               * 形成空态/selected 副提示对称。 */}
-                              <span className="text-[10px] text-label-secondary mt-0.5">MP4, WebM, MOV · ≤500 MB</span>
                             </>
                           )}
                         </div>
