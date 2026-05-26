@@ -107,6 +107,68 @@ export default function SeriesDetailPage() {
     return () => { cancelled = true; };
   }, [id]);
 
+  /* §2026-05-26 fei — CRITICAL BUG FIX: auto-fetch access for the active
+   *   (default = ep1) V2 episode on page load.
+   *
+   *   Previous behavior: accessMap was lazy-populated only by user clicks on
+   *   episode cards (handleEpisodeClick). Page-load default activeEpIdx=0
+   *   selects ep1, but its accessMap entry stays undefined → activeEp computed
+   *   to null → main player area falls through to the "第 N 集需要解锁 / 立即
+   *   解锁" branch. Clicking "立即解锁" opened PaywallModal even when ep1 is
+   *   FREE (free_episodes_count >= 1) — user could pay U-Coins for content
+   *   they're entitled to watch for $0. Reported by fei 2026-05-26 with
+   *   Neowow screenshots (ep1 chip on right showed "免费 / NOW PLAYING"
+   *   but main area asked to unlock).
+   *
+   *   Root cause was a missing trigger, not bad logic — the worker's access
+   *   endpoint correctly returns can_watch=true for episode_no <=
+   *   free_episodes_count. We just never asked it.
+   *
+   *   Fix: as soon as episodesV2 arrives, auto-fetch access for whichever
+   *   episode is currently active (handles both the initial mount with
+   *   default idx 0 AND subsequent idx changes from auto-advance / direct
+   *   nav). Guards:
+   *     - skip if accessMap already has it (no double-fetch)
+   *     - skip if loadingAccess is already on it (no race)
+   *     - silent catch (unlike handleEpisodeClick we don't alert on failure —
+   *       page load shouldn't surface error toasts; user can still tap the
+   *       card to retry which DOES alert) */
+  React.useEffect(() => {
+    if (loading) return;
+    if (episodesV2.length === 0) return;
+    const idx = Math.min(activeEpIdx, episodesV2.length - 1);
+    const ep = episodesV2[idx];
+    if (!ep) return;
+    if (accessMap[ep.id]) return;
+    if (loadingAccess === ep.id) return;
+
+    let cancelled = false;
+    (async () => {
+      setLoadingAccess(ep.id);
+      try {
+        const access = await fetchEpisodeAccess({ episodeId: ep.id });
+        if (cancelled) return;
+        setAccessMap(prev => ({ ...prev, [ep.id]: access }));
+        // If access grants playback, wire the V2 id so the player uses
+        // accessMap-resolved video_url (matches handleEpisodeClick behavior).
+        if (access?.can_watch) {
+          setActiveEpV2Id(ep.id);
+        }
+      } catch (err) {
+        // Silent: not logged in / network blip. Main UI still shows
+        // the lock screen (correct behavior — user just sees "unlock"
+        // instead of player until they sign in / network recovers).
+        console.warn('[SeriesDetailPage] auto-fetch active ep access failed:', err);
+      } finally {
+        if (!cancelled) setLoadingAccess(null);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  // Re-run when the series finishes loading, when the V2 list arrives,
+  // or when the active index changes (auto-advance / paywall unlock).
+  }, [loading, episodesV2, activeEpIdx]);  // eslint-disable-line react-hooks/exhaustive-deps
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center text-label-secondary">
