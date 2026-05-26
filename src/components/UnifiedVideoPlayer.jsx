@@ -289,10 +289,18 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //       the user never sees black between poster and first frame.
   //   Caveat: only kicks in when caller passed `poster`. For callers that
   //   don't (e.g. admin preview), behavior is unchanged.
+  //
+  // §2026-05-26 Leon round-79 — backgroundSize 跟 video object-fit 对齐:
+  //   caller className 含 `object-contain` 时,bg 也 contain (跟 video frame
+  //   比例一致,letterbox black 区跟 bg 黑底匹配,无错位);否则 cover (fei
+  //   原默认)。SparkMode 是 contain consumer,之前 bg 错位在 video 上下黑
+  //   边显示封面图被拉伸 (Leon 报"视频下出现静态封面图做背景")。
+  const isObjectContain = typeof className === 'string' && /\bobject-contain\b/.test(className);
   const styleWithPosterBg = poster ? {
     backgroundImage: `url("${poster.replace(/"/g, '\\"')}")`,
-    backgroundSize: 'cover',
+    backgroundSize: isObjectContain ? 'contain' : 'cover',
     backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
     backgroundColor: 'black',
     ...style,
   } : style;
