@@ -5603,7 +5603,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          *      让"我选了多大的文件"信息更易扫读
                          *   3. "Click to change" 从 inline link 升级为 pill CTA
                          *      (fill-idle + rounded-full padding) — visual affordance 更强 */}
-                        <div className="flex-1 flex flex-col items-center justify-center text-center">
+                        {/* 2026-05-25 round-76b (Leon) — icon + chips + "Select a video"
+                         * 整体下移 15px。用 translate-y 不影响 layout / click target。 */}
+                        <div className="flex-1 flex flex-col items-center justify-center text-center translate-y-[15px]">
                           {uploadFile ? (
                             <>
                               <CheckCircle size={28} weight="fill" className="text-emerald-500 mb-1.5" />
@@ -5626,16 +5628,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             </>
                           ) : (
                             <>
-                              {/* 2026-05-25 round-75 (Leon, v5 final) — 综合调整:
-                               * - font 9→10px (9px 识别困难)
-                               * - rounded:`rounded-full` (pill) → `rounded-md` (12px) 在
-                               *   chip 高 ~18px 上视觉仍 pill (12 > 18/2) → `rounded`
-                               *   (4px Tailwind base) 才明显 rounded square,Leon 想要的
-                               * - padding px-1.5 → px-2 配 10px font
-                               * - drop-zone grid template 200px → 240px (上方,让 4 chip
-                               *   有舒展空间)
-                               * - icon ↔ chip + chip ↔ "Select a video" mb-3 保留。 */}
-                              <CloudArrowUp size={26} className="text-label-secondary mb-3" />
+                              {/* 2026-05-25 round-76 (Leon) — icon 加 48×48 圆底色
+                               * (rounded-full + bg 跟 chip 同款 black/8 dark white/10,
+                               * 跨 light/dark 视觉一致) + 间距 mb-3 → mb-5 让 icon 跟
+                               * chip 行有明显呼吸感。 */}
+                              <div className="w-12 h-12 rounded-full bg-black/8 dark:bg-white/10 flex items-center justify-center mb-5">
+                                <CloudArrowUp size={22} className="text-label-secondary" />
+                              </div>
                               <div className="flex flex-nowrap gap-1 justify-center mb-3">
                                 {['MP4', 'WebM', 'MOV', '≤500 MB'].map(label => (
                                   <span
