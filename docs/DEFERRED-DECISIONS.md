@@ -386,6 +386,112 @@ contract / 上传流程）
 
 ---
 
+## D-014 — Tooltip animation 在 Safari 上 z-index / paint order race
+
+**当前状态**(Leon 2026-05-27 round-78 反馈):`<Tooltip>` primitive (`src/design-system/primitives/Tooltip.jsx`) 用 React Portal 渲染到 `document.body` + `position:fixed + z-index:9999`,Chrome / Firefox 正常,**Safari** 上首次 hover 显示动画 (`tooltip-emerge` keyframe:opacity+translateY+scale,180ms cubic-bezier) 开始时 tooltip 先被其下方页面内容**短暂覆盖**,然后才完整 paint 到顶层。视觉是 "tooltip 闪一下被挡 → 完整露出"。
+
+**所在文件**:`src/design-system/primitives/Tooltip.jsx`
+
+**Leon 评价**:接受现状作 R78 v4 commit 范围,Safari 用户少且不影响功能(tooltip 仍可读),后续单独修。
+
+**可能根因 hypotheses(待验)**:
+1. Safari 18 上 `position:fixed + animation` 元素在 animation 开始的 first frame 临时降到 lower compositing layer(`will-change` 缺失导致 compositor 没提前 promote layer)
+2. `backdrop-filter: blur(20px)` 跟 `clip-path: path()` + `filter: drop-shadow` 三者组合在 Safari 上有 paint order race condition(Safari 18 known bugs around backdrop-filter + animations)
+3. React Portal 渲染时机晚于 ancestor scroll 引起的 paint,Safari 处理 portal mount 不同
+4. `transform: translateY(2px) scale(0.92)` initial 状态让 Safari 把 element 跟 mid-layer composite(Chrome 处理 zIndex priority 更严)
+
+**重启条件**:
+- [ ] Safari 用户量增加 / 反馈 tooltip 视觉劣化
+- [ ] Safari 26 更新修复 backdrop-filter + animation 问题(等 Apple)
+- [ ] 我们要 wire Tooltip 到更多 chip / icon button(visual flicker 频次上升 user-perceived)
+
+**触发后的动作**(候选 fix):
+1. 加 `willChange: 'transform, opacity'` on tooltip fixed wrapper,提前 promote 到 compositor layer
+2. 拆 `filter: drop-shadow` 跟 `clip-path` — 改用 SVG `<filter>` `<feDropShadow>` inline (避免 CSS filter + clip-path 在 Safari 互动)
+3. animation initial 状态用 `transform: translateZ(0)` 强制 GPU layer,避免 mid-frame composite
+4. Safari-specific:使用 `@supports (-webkit-backdrop-filter)` block 给 Safari 单独 path(减 backdrop-filter blur radius 或换 simple bg-color)
+5. 改用第三方库(Floating UI / Radix Popover)— 已 production-grade Safari 兼容
+
+**估算成本**:1-2h 实验 + verify(诊断 + 试 1-3 个 fix candidates)
+
+**相关讨论**:2026-05-27 round-78,Leon 视觉验收 + 反馈
+
+---
+
+## D-015 — Ratio dropdown 视觉跟 macOS Sequoia 720P 参考截图仍不一致
+
+**当前状态**(Leon 2026-05-27 round-79 反馈):Free mode Settings row Ratio chip 自实现 dropdown menu(`StoryGeneratorPage.jsx` line ~5253 portal block)— v5 多轮调整后(`p-2`,`min-w-180`,`max-w-220`,`rounded-xl`,selected pill `bg-accent text-white` + Check icon absolute left,unselected hover `bg-white/10`,viewport-clamp left)仍跟 macOS Sequoia 720P 参考截图视觉**明显不一致**。Leon 接受当前作 R77/R78 commit 范围,**等 Free mode 整体布局调整完成再回头调 dropdown 细节**。
+
+**所在文件**:`src/pages/StoryGeneratorPage.jsx` (line ~5253 ratio dropdown portal block)
+
+**Leon 评价**:整体布局优先,dropdown 视觉是细节,布局定型后再 nail 细节。
+
+**已尝试 v1-v5 fix(都未完全 match)**:
+1. v1:bg-accent/15 text-accent highlight + 左对齐 → 跟 macOS 习惯不同
+2. v2:macOS native style:Check absolute left + text-center + 无 bg highlight → Leon 反馈"没 highlight 不是 selected 状态"
+3. v3:selected pill `bg-accent text-white` + Check + items mx-1 → pill inset 不明显
+4. v4:p-1.5 + min-w-150 max-w-200 → pill 右边贴 menu container border
+5. v5(current):p-2 + min-w-180 max-w-220 + rounded-xl → 仍不一致
+
+**疑似 root cause(待调查)**:
+- macOS Sequoia menu 实际 inner padding 跟 inner items spacing 比例特殊,需要 element inspector 实测系统 menu 算具体 px
+- Items 之间 vertical gap 可能要(currently 0 stack)
+- menu container shadow / border 跟 macOS native NSPopover 风格不同
+- Items text font weight / line-height 跟 macOS native 不一致
+- Items 高度跟 macOS 24pt 标准不一致
+
+**重启条件**:
+- [ ] Free mode 整体布局(R77-a-4 / R77-b / R77-c)完成定型
+- [ ] Leon 拿 macOS native menu 截图 + 标 spec(padding / gap / corner / shadow 具体数值)
+- [ ] 或者直接 import macOS native style library(如 Floating UI + Apple-style theme)替我们手 nail
+
+**触发后的动作**:
+1. 用 Chrome DevTools / Safari inspector 测 macOS native NSPopover menu 各项 spec
+2. 在 verify-blend.html 做 isolated comparison(参考截图 + 我们 dropdown 并排)
+3. iter 到 100% match
+4. 抽 `<DropdownMenu>` primitive(跟 `<Tooltip>` `<TextField>` 同等级 design system primitive)统一所有 menu 用法
+
+**估算成本**:2-4h spec audit + iter + abstract to primitive
+
+**相关讨论**:2026-05-27 round-79,Leon 提"完全相同元素视觉风格统一"
+
+---
+
+## D-016 — Free mode draft 自动 save server stale(localStorage vs server 3s debounce window)
+
+**当前状态**(Leon 2026-05-27 round-79 确认):Free mode user 删 asset(点卡片右上角 X)/ 改 prompt / 改 settings 后立即 reload,被删的 asset 仍重新出现。
+
+**Root cause**(2026-05-27 audit StoryGeneratorPage.jsx):
+- localStorage 立即 update(`line 1304`)— 任何 state mutation 立刻 local 落地
+- Server upsert **debounced 3s**(`line 1316`)— user 没等 3s 就 reload 时,server `story_drafts` row 仍是旧 draft 含已删 asset
+- Load 时 **server draft 优先**(`line 1022` "server wins when both exist")→ 恢复 server 旧 draft → 删除的 asset 重现
+
+**Leon 决策**:fix 方案 B(load 时比较 server.updated_at vs local.timestamp,取较新),跟 D-013/D-014/D-015 一组 deferred,等 Free mode 整体布局调整完成后批量做。
+
+**所在文件**:`src/pages/StoryGeneratorPage.jsx` line ~1020-1067 (draft load logic) + line ~1259-1326 (draft save logic)
+
+**Fix 实施细节(等触发后)**:
+1. localStorage save 写 `draft.timestamp` 已有(`line 1263`)
+2. server fetch 拿 `row.updated_at`(ISO timestamp)+ `row.data` jsonb
+3. load 比较:
+   ```js
+   const serverTs = matchingRow ? new Date(matchingRow.updated_at).getTime() : 0;
+   const localTs = localDraft?.timestamp ?? 0;
+   draft = (localTs > serverTs) ? localDraft : matchingRow.data;
+   ```
+4. verify:删 asset → reload → 应恢复 local (不含已删 asset)
+5. 同时:确认 server-side `story_drafts` table 已 deployed (D-013 Phase B 跟费同步 migration apply)
+
+**重启条件**:
+- [ ] R77-a-4 / R77-b / R77-c 整体 layout 调整完成
+- [ ] 同 batch 处理 D-013(Phase A frontend 重构)/ D-014(Tooltip Safari)/ D-015(Ratio dropdown 视觉一致)
+
+**估算成本**:30min(load logic timestamp 比较 + verify)
+
+**相关讨论**:2026-05-27 round-79,Leon 反馈"删除 asset 刷新仍出现"
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->

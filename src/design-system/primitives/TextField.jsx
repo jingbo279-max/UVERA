@@ -1,4 +1,4 @@
-import React, { useId, useState, useRef } from 'react';
+import React, { useId, useState, useRef, forwardRef } from 'react';
 import { X } from '@phosphor-icons/react';
 
 /**
@@ -59,7 +59,12 @@ import { X } from '@phosphor-icons/react';
  *   className — 追加到 outer wrapper (Layout 用,如 w-full / flex-1)
  *   id, name, ...rest — 透传 native input/textarea
  */
-export function TextField({
+/* 2026-05-27 round-79 — forwardRef + dual-ref setter:让 caller 拿 underlying
+ * <input>/<textarea> ref(用于 imperative focus / selection / 复杂 onKeyDown
+ * 拿 selectionStart / 自定义 caret position 等)。Free mode prompt textarea 用
+ * @ mention picker 复杂逻辑必须拿 textarea ref,enhance TextField 让它能复用
+ * 而不重造 raw <textarea>。 */
+export const TextField = forwardRef(function TextField({
   value = '',
   onChange,
   placeholder,
@@ -76,11 +81,19 @@ export function TextField({
   onFocus,
   onBlur,
   ...rest
-}) {
+}, forwardedRef) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef(null);
+
+  /* Dual-ref setter:同时 fill internal inputRef (TextField 内 imperative focus
+   * 用,如 Clear handler 调 .focus()) 跟 forwarded external ref (caller 用)。 */
+  const setRefs = (el) => {
+    inputRef.current = el;
+    if (typeof forwardedRef === 'function') forwardedRef(el);
+    else if (forwardedRef) forwardedRef.current = el;
+  };
 
   // multiline 默认不显示 Clear (textarea Clear 按钮在 visionOS spec 不存在,UX 上
   // 多行内容 accidental Clear 风险大 — 误触丢失工作)
@@ -147,7 +160,7 @@ export function TextField({
   const controlProps = {
     id: inputId,
     name,
-    ref: inputRef,
+    ref: setRefs,
     value,
     onChange,
     onFocus: handleFocus,
@@ -204,6 +217,6 @@ export function TextField({
       )}
     </div>
   );
-}
+});
 
 export default TextField;

@@ -2267,7 +2267,7 @@ export default function SparkMode({
               {RECAST_ENABLED && item?.allowRecast && (
                 <button
                   onClick={handleRecast}
-                  className="px-3 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                  className="px-3 h-9 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
                   aria-label="Recast"
                 >
                   <UserSwitch size={14} weight="bold" />
@@ -2466,7 +2466,7 @@ export default function SparkMode({
                       className={`h-8 px-4 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default disabled:opacity-50 ${
                         isFollowing
                           ? 'bg-white/10 text-vision-secondary'
-                          : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                          : 'bg-accent text-white hover:bg-accent/90'
                       }`}
                     >
                       {isFollowing ? 'Following' : '+ Follow'}
@@ -2528,7 +2528,7 @@ export default function SparkMode({
                     <button
                       onClick={() => { /* Phase 2: post comment via API */ setCommentDraft(''); setCommentExpanded(false); }}
                       disabled={!commentDraft.trim()}
-                      className="px-4 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="px-4 h-8 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Send
                     </button>

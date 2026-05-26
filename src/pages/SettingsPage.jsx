@@ -1077,7 +1077,7 @@ function HelpView() {
           <h3 className="text-base font-medium text-label leading-tight">Help Center</h3>
           <p className="text-xs text-label-secondary mt-0.5">Find answers and get support from our team.</p>
         </div>
-        <button className="flex-shrink-0 whitespace-nowrap px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">
+        <button className="flex-shrink-0 whitespace-nowrap px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">
           Contact Support
         </button>
       </div>

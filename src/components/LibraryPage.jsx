@@ -1575,7 +1575,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       </div>
                       
                       <div>
-                        <span className="px-2 py-1 bg-indigo-500/80 text-white rounded text-[10px] font-bold uppercase tracking-wider mb-2 inline-block">
+                        <span className="px-2 py-1 bg-accent/80 text-white rounded text-[10px] font-bold uppercase tracking-wider mb-2 inline-block">
                           #Recast
                         </span>
                         <p className="text-white text-base font-bold line-clamp-1">{work.title}</p>

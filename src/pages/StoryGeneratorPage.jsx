@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
@@ -14,6 +15,7 @@ import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { GlassPane } from '../design-system/composites/GlassPane';
 import { Checkbox } from '../design-system/primitives/Checkbox';
 import { TextField } from '../design-system/primitives/TextField';
+import { Tooltip } from '../design-system/primitives/Tooltip';
 import {
   getTierLimits,
   canCreateActor,
@@ -28,7 +30,7 @@ import {
 } from '../data/plans';
 import { RECAST_ENABLED } from '../data/features';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, ArrowsOut, ArrowsIn, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -47,6 +49,19 @@ const VIDEO_TYPES = [
   { id: 'short-drama', name: 'Short Drama' },
   { id: 'art-film', name: 'Art Film' },
   { id: 'product', name: 'Product' },
+];
+
+/* §2026-05-27 Leon round-79 — Video aspect ratio options (i18n-ready data shape).
+ * `en` / `zh` 两套 label 共存,当前 UI 用 `en` (English-first codebase);未来加
+ * i18n hook 时切到 `zh` 不需要重写 option list,只 swap label 字段。 */
+const RATIO_OPTIONS = [
+  { value: '16:9', en: 'Landscape',   zh: '横屏' },
+  { value: '9:16', en: 'Portrait',    zh: '竖屏' },
+  { value: '1:1',  en: 'Square',      zh: '方形' },
+  { value: '21:9', en: 'Ultrawide',   zh: '超宽' },
+  { value: '9:21', en: 'Tall',        zh: '超长竖' },
+  { value: '4:3',  en: 'Classic',     zh: '老电视' },
+  { value: '3:4',  en: 'Vertical',    zh: '竖向' },
 ];
 
 /* §2026-05-25 fei (Leon ask): single source of truth for the genre tag
@@ -857,6 +872,35 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [generateAssetRefUrl, setGenerateAssetRefUrl] = useState('');
   const [showGenerateAssetCharPicker, setShowGenerateAssetCharPicker] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState(null); // asset lightbox preview
+  // 2026-05-27 round-79 — Prompt expanded mode:点 expand button 把 prompt textarea
+  // "呈现到上块"(便于看长 prompt)。state true 时上块 swap 显示大 textarea (可编辑,
+  // 跟下块 textarea 共享 freePrompt state)。
+  const [promptExpanded, setPromptExpanded] = useState(false);
+
+  // 2026-05-27 round-79 — Ratio custom dropdown:chip 显 short value (`16:9`),
+  // 点击展开 menu items 详细 (`16:9 · Landscape`)。native <select> 不能分开
+  // display vs option text,所以自实现 button + popover。
+  // v2: createPortal to body + position:fixed 逃 GlassPane overflow:hidden clip
+  // (跟 Tooltip primitive 同思路)。click-outside check 跨 portal 两个 ref。
+  const [ratioMenuOpen, setRatioMenuOpen] = useState(false);
+  const [ratioChipRect, setRatioChipRect] = useState(null);
+  const ratioChipRef = useRef(null);
+  const ratioDropdownRef = useRef(null);
+  useLayoutEffect(() => {
+    if (ratioMenuOpen && ratioChipRef.current) {
+      setRatioChipRect(ratioChipRef.current.getBoundingClientRect());
+    }
+  }, [ratioMenuOpen]);
+  useEffect(() => {
+    if (!ratioMenuOpen) return;
+    const handler = (e) => {
+      const inChip = ratioChipRef.current?.contains(e.target);
+      const inDropdown = ratioDropdownRef.current?.contains(e.target);
+      if (!inChip && !inDropdown) setRatioMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [ratioMenuOpen]);
   const [lightboxIsVideo, setLightboxIsVideo] = useState(false);
   const [savedSegments, setSavedSegments] = useState([]);
   const [savedSegmentsPage, setSavedSegmentsPage] = useState(0);
@@ -4578,9 +4622,64 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               )}
             </div>
           )}
-          <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
-            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
-            <p className="text-sm text-label-secondary mb-6">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
+          {/* 2026-05-27 round-77 (Leon, R77-a-1):Free mode 主 panel 改
+           * <GlassPane> (radius=32 max-w-720,跟 Upload mode 上块对齐)。
+           * 内部 layout 暂时保持原 order,R77-a-2/3 才做上下两块 IA split。
+           * 加 eyebrow "SUBMIT YOUR WORK" 跟 Upload mode 视觉一致。 */}
+          <GlassPane className="w-full max-w-[720px] mx-auto animate-fade-in md:h-[360px]" radius={32} contentClassName="relative z-[3] p-4 h-full space-y-3 flex flex-col">
+            {/* 2026-05-27 R77-b-2 (Leon round-79): Header default / Prompt expanded
+              * swap。下块 Expand button 点 → promptExpanded=true → 上块 swap 显大
+              * textarea (跟下块 textarea 共享 freePrompt state,实时 sync)。 */}
+            {promptExpanded ? (
+              <div className="relative">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Prompt — expanded view</span>
+                  <Tooltip content="Collapse back to compact view">
+                    <button
+                      type="button"
+                      onClick={() => setPromptExpanded(false)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label"
+                    >
+                      <ArrowsIn size={14} weight="bold" /> Collapse
+                    </button>
+                  </Tooltip>
+                </div>
+                {/* R79-fix: expanded textarea 也用 <TextField multiline> primitive
+                  * 统一 (跟下块 prompt textarea 同 spec)。无 @ mention 复杂逻辑,
+                  * 简版 onChange 即可。 */}
+                <TextField
+                  multiline
+                  rows={12}
+                  value={freePrompt}
+                  onChange={(e) => {
+                    setFreePrompt(e.target.value);
+                    if (isPromptOptimized && e.target.value !== freePrompt) setIsPromptOptimized(false);
+                  }}
+                  placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
+                />
+              </div>
+            ) : (
+              <>
+                {/* 2026-05-27 round-79 (Leon): 当 Action row 任一 btn 触发上块有内容
+                  * (Character picker / Generate Asset panel / 已上传 assets) 时,
+                  * header (eyebrow + title + description) 隐藏 — 让位给实际内容,
+                  * 避免占用 360px 上块限定高度。Empty state 才显示 header。 */}
+                {!showCharacterAssetPicker && !showGenerateAssetPanel && freeAssets.length === 0 && (
+                  <>
+                    {/* Header: eyebrow + h2 (顶部固定,不 grow) */}
+                    <div className="text-center shrink-0">
+                      <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
+                      <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
+                    </div>
+                    {/* Description: 垂直 center 在 header bottom 跟 上块底之间剩余空间
+                      * (Leon round-79 — flex-1 + items-center,empty state 视觉 spacious)。 */}
+                    <div className="flex-1 flex items-center justify-center">
+                      <p className="text-sm text-label-secondary text-center max-w-md">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
 
             {/* §2026-05-25 fei — inline error banners for Seedance + upload errors */}
             <InlineErrorBanner
@@ -4608,6 +4707,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             />
 
             <div className="flex flex-col gap-4 items-start w-full">
+              {/* 2026-05-27 round-79 (Leon): 子 panel (AI Generate / Character
+                * picker) 展开时,清空上块其他内容 (safety banner / asset list /
+                * history shortcuts) — 让 panel 独占视觉焦点,不跟现有内容混叠。
+                * Panel 自身在下面独立 mount,不受这个 wrapper 影响。 */}
+              {!showGenerateAssetPanel && !showCharacterAssetPicker && (<>
               {/* §2026-05-24 fei round-2: safety-filter notice. Uses
                   semantic label-color (auto-adapts to light/dark) +
                   stronger background contrast so the message is readable
@@ -4696,87 +4800,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </div>
                 ))}
                 
-                {freeAssets.length < 12 && (
-                  <div className="relative aspect-[3/4] w-24 shrink-0 border-2 border-dashed border-background-tertiary rounded-xl flex flex-col items-center justify-center bg-background-secondary cursor-pointer hover:border-accent hover:bg-accent/5 transition overflow-hidden">
-                    <Plus size={24} className="text-label-tertiary mb-2" />
-                    <span className="text-[10px] text-label-secondary">Upload</span>
-                    <input type="file" accept="image/*,video/mp4" multiple className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
-                      const files = Array.from(e.target.files);
-                      if (!files.length) return;
-                      setIsUploadingRef(true);
-                      try {
-                        const newAssets = [];
-                        for (const file of files) {
-                          // Reference videos are passed to Seedance which caps
-                          // input clips at 15s — enforce the same on the client
-                          // so users get a clear error instead of a downstream
-                          // model rejection. The standalone Upload Video mode
-                          // is unaffected (it goes through Stream Direct Upload).
-                          const url = await uploadToSecureOSS(file, { maxVideoDurationSec: 15 });
-                          const isVideo = file.type.startsWith('video/');
-                          const assetId = generateAssetId(url);
-                          newAssets.push({
-                            id: assetId,
-                            url,
-                            isVideo,
-                            name: 'Recognizing…'
-                          });
-                        }
-                        setFreeAssets(prev => [...prev, ...newAssets]);
-                        // Async AI description for each new asset (non-blocking)
-                        for (const asset of newAssets) {
-                          if (!asset.isVideo) {
-                            describeAsset(asset.url).then(desc => {
-                              setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: desc } : a));
-                            });
-                          } else {
-                            setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: 'Video asset' } : a));
-                          }
-                        }
-                      } catch(err) {
-                        // §2026-05-25 fei — inline upload banner (Free Mode asset)
-                        setUploadError({
-                          title: '素材上传失败',
-                          message: formatError(err, '检查文件大小 (<50MB) 和格式 (图片或 mp4) 后重试。'),
-                        });
-                      } finally {
-                        setIsUploadingRef(false);
-                      }
-                    }} />
-                    {isUploadingRef && <div className="absolute inset-0 bg-black/50 flex items-center justify-center"><CircleNotch size={16} className="animate-spin text-white" /></div>}
-                  </div>
-                )}
-
-                {/* §2026-05-22 fei: was "Pick Actor / Char" — Character
-                    concept deleted, label simplified to "Pick Actor". */}
-                {freeAssets.length < 12 && (
-                  <button
-                    onClick={() => setShowCharacterAssetPicker(prev => !prev)}
-                    className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showCharacterAssetPicker ? 'border-accent bg-accent/5 text-accent' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-accent hover:text-accent'}`}
-                  >
-                    <UserCirclePlus size={24} className="mb-1" />
-                    <span className="text-[10px]">Pick Actor</span>
-                  </button>
-                )}
-
-                {/* Generate Asset */}
-                {freeAssets.length < 12 && (
-                  <button
-                    onClick={() => setShowGenerateAssetPanel(prev => !prev)}
-                    className={`aspect-[3/4] w-24 shrink-0 border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition overflow-hidden ${showGenerateAssetPanel ? 'border-purple-500 bg-purple-50 text-purple-600' : 'border-background-tertiary bg-background-secondary text-label-secondary hover:border-purple-400 hover:text-purple-500'}`}
-                  >
-                    <PaintBrush size={24} className="mb-1" />
-                    <span className="text-[10px]">AI generate</span>
-                  </button>
-                )}
               </div>
 
-              {/* Generate Asset Panel */}
+                {/* 2026-05-27 R77-a-4 (Leon): Asset grid 内原 3 dashed-border 大卡
+                  * (Upload / Pick Actor / AI generate) 删除 — 下块 action row 已有
+                  * 3 圆 button (round-78 v2) 共用 handlers (setIsUploadingRef +
+                  * setShowCharacterAssetPicker + setShowGenerateAssetPanel),功能
+                  * 重复 + 视觉冗余。Asset grid 现在只显已选 assets thumbnail。 */}
+              </>)}
+
+              {/* Generate Asset Panel — 2026-05-27 round-79 (Leon):
+                * 1. 移除 panel 自身 p-4 / border / bg / rounded,让 panel fill
+                *    GlassPane content area。Padding 由 GlassPane contentClassName
+                *    p-4 统一提供 (上下左右 16px 严谨一致)。
+                * 2. 全清 hardcode purple,统一改 brand --color-accent (MEMORY #11):
+                *    - Generate CTA: bg-accent + shadow shadow-accent/20 (primary CTA)
+                *    - Style pill selected: bg-accent text-white (selected pill)
+                *    - Style pill hover: hover:bg-black/8 dark:hover:bg-white/10 (wash)
+                *    - Pick Actor toggle: bg-accent/15 text-accent (active toggle)
+                *    - Input focus: ring-accent (focus ring)
+                *    - Asset thumb selected: border-accent / hover: border-accent/60
+                *    - Header icon: MagicWand text-accent (跟 toolbar 一致)
+                * 3. bg-white → bg-white dark:bg-background-secondary (dark mode safe)。 */}
               {showGenerateAssetPanel && (
-                <div className="w-full p-4 border border-purple-200 rounded-xl bg-purple-50/50 animate-fade-in">
+                <div className="w-full animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><PaintBrush size={16} className="text-purple-500" /> AI-generate reference image</h4>
-                    <button onClick={() => setShowGenerateAssetPanel(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
+                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><MagicWand size={16} className="text-accent" /> AI-generate reference image</h4>
+                    <button onClick={() => setShowGenerateAssetPanel(false)} className="text-label-secondary hover:text-label cursor-pointer"><X size={16} /></button>
                   </div>
                   <div className="flex gap-2">
                     <input
@@ -4785,13 +4835,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       onChange={e => setGenerateAssetPrompt(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter' && !isGeneratingAsset && generateAssetPrompt.trim()) handleGenerateAsset(); }}
                       placeholder="Describe the image you want to generate — e.g. a girl smiling in a garden"
-                      className="flex-1 px-3 py-2 text-sm border border-background-tertiary rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-300"
+                      className="flex-1 px-3 py-2 text-sm border border-background-tertiary rounded-lg bg-white dark:bg-background-secondary text-label focus:outline-none focus:ring-2 focus:ring-accent"
                       disabled={isGeneratingAsset}
                     />
                     <button
                       onClick={handleGenerateAsset}
                       disabled={isGeneratingAsset || !generateAssetPrompt.trim()}
-                      className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50 transition flex items-center gap-1.5 shrink-0"
+                      className="px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-sm font-medium shadow-md shadow-accent/20 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:shadow-none cursor-pointer disabled:cursor-not-allowed transition flex items-center gap-1.5 shrink-0"
                     >
                       {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> Generating</> : <><MagicWand size={14} /> Generate</>}
                     </button>
@@ -4803,7 +4853,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <div className="flex gap-2 overflow-x-auto pb-1.5 -mx-1 px-1">
                       <button
                         onClick={() => setGenerateAssetStyle('')}
-                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${!generateAssetStyle ? 'border-purple-400 bg-purple-100 text-purple-700' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
+                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${!generateAssetStyle ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
                       >
                         No style
                       </button>
@@ -4812,7 +4862,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           key={s.id}
                           onClick={() => setGenerateAssetStyle(s.id === generateAssetStyle ? '' : s.id)}
                           title={s.name}
-                          className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${generateAssetStyle === s.id ? 'border-purple-400 bg-purple-100 text-purple-700' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
+                          className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${generateAssetStyle === s.id ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
                         >
                           {s.icon || '🎨'} {s.name.split(' · ')[0]}
                         </button>
@@ -4830,9 +4880,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           <button onClick={(e) => { e.stopPropagation(); setGenerateAssetRefUrl(''); }} className="absolute top-0.5 right-0.5 bg-black/50 p-0.5 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={10} /></button>
                         </div>
                       ) : (
-                        <div className="relative w-20 h-20 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white cursor-pointer hover:border-purple-300 transition shrink-0">
+                        <div className="relative w-20 h-20 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white dark:bg-background-secondary cursor-pointer hover:border-accent transition shrink-0">
                           <Plus size={16} className="text-label-tertiary" />
-                          <span className="text-[9px] text-label-quaternary mt-0.5">Upload</span>
+                          <span className="text-[10px] text-label-tertiary mt-0.5">Upload</span>
                           <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
@@ -4861,10 +4911,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         } catch { return true; }
                       }) && (
                         <div
-                          className={`relative w-20 h-20 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition shrink-0 ${showGenerateAssetCharPicker ? 'border-purple-500 bg-purple-50 text-purple-600' : 'border-background-tertiary bg-white text-label-secondary hover:border-purple-300'}`}
+                          className={`relative w-20 h-20 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition shrink-0 ${showGenerateAssetCharPicker ? 'border-accent bg-accent/15 text-accent' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:border-accent'}`}
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
-                          <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-purple-500" : "text-label-tertiary"} />
+                          <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-accent" : "text-label-tertiary"} />
                           <span className="text-[9px] mt-0.5">Pick Actor</span>
                         </div>
                       )}
@@ -4875,7 +4925,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             <button
                               key={a.id}
                               onClick={() => setGenerateAssetRefUrl(a.url)}
-                              className={`shrink-0 w-10 h-10 rounded-lg overflow-hidden border-2 transition-colors ${generateAssetRefUrl === a.url ? 'border-purple-500' : 'border-transparent hover:border-purple-300'}`}
+                              className={`shrink-0 w-10 h-10 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${generateAssetRefUrl === a.url ? 'border-accent' : 'border-transparent hover:border-accent/60'}`}
                             >
                               <img src={a.url} className="w-full h-full object-cover" />
                             </button>
@@ -4894,7 +4944,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       });
                       if (avatarsOnly.length === 0) return null;
                       return (
-                        <div className="mt-3 p-3 bg-white border border-purple-100 rounded-xl animate-fade-in">
+                        <div className="mt-3 p-3 bg-white dark:bg-background-secondary border border-background-tertiary rounded-xl animate-fade-in">
                           <p className="text-[10px] text-label-secondary mb-2">Pick an Avatar photo as reference:</p>
                           <div className="flex gap-2 overflow-x-auto pb-1">
                             {avatarsOnly.map(char => (
@@ -4904,7 +4954,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   setGenerateAssetRefUrl(char.photo_url);
                                   setShowGenerateAssetCharPicker(false);
                                 }}
-                                className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-purple-400 transition-colors bg-background"
+                                className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-accent transition-colors bg-background cursor-pointer"
                               >
                                 <img src={char.photo_url} className="w-full h-full object-cover" />
                               </button>
@@ -4915,14 +4965,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     })()}
                   </div>
 
-                  <p className="text-[10px] text-label-quaternary mt-2">Generates the image with Gemini, auto-saves to your asset library, and attaches it as a reference.</p>
+                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">Generates the image with Gemini, auto-saves to your asset library, and attaches it as a reference.</p>
                 </div>
               )}
 
-              {/* Character Asset Picker Panel */}
-              {/* §2026-05-22 fei: pickers filtered to show only source Avatars
-                  (no AI-generated characters). Empty-state copy points to
-                  Library since Actor creation moved there. */}
+              {/* Character Asset Picker Panel — 2026-05-27 round-79 (Leon flat 化):
+                * 跟 Generate Asset Panel 一致,移除 panel 自身 p-4/border/bg/rounded,
+                * padding 由 GlassPane 统一提供(上下左右 16px 严谨一致),消除嵌套
+                * card 视觉冗余。Empty-state copy points to Library since Actor
+                * creation moved there (fei §2026-05-22)。 */}
               {showCharacterAssetPicker && (() => {
                 const avatarsOnly = characters.filter(char => {
                   try {
@@ -4931,10 +4982,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   } catch { return true; }
                 });
                 return (
-                <div className="w-full p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
+                <div className="w-full animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label">Choose Avatar as reference</h4>
-                    <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
+                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><UserCirclePlus size={16} className="text-accent" /> Choose Avatar as reference</h4>
+                    <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label cursor-pointer"><X size={16} /></button>
                   </div>
                   {avatarsOnly.length === 0 ? (
                     <p className="text-sm text-label-secondary text-center py-4">
@@ -4975,8 +5026,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 );
               })()}
 
-              {/* History Asset Shortcuts */}
-              {historyAssets.length > 0 && (
+              {/* History Asset Shortcuts — 子 panel open 时同样隐藏(让 panel 独占) */}
+              {!showGenerateAssetPanel && !showCharacterAssetPicker && historyAssets.length > 0 && (
                 <div className="w-full">
                   <p className="text-[11px] text-label-tertiary mb-2">Recent assets (tap to add)</p>
                   <div className="flex flex-wrap gap-2">
@@ -5005,149 +5056,148 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
               )}
               
-              {/* Textarea with Mention — hidden when generate panel is open */}
-              {!showGenerateAssetPanel && (
-              <div className="relative w-full">
-                <textarea
-                  ref={textareaRef}
-                  value={freePrompt}
-                  onKeyDown={handleFreePromptKeyDown}
-                  onBeforeInput={handleFreePromptBeforeInput}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setFreePrompt(val);
-                    if (isPromptOptimized && val !== freePrompt) setIsPromptOptimized(false);
-                    // §2026-05-23 fei: dropped getCaretCoordinates call.
-                    //   It built a hidden mirror div in document.body to
-                    //   measure caret position — that worked at most of
-                    //   the time but had two bugs:
-                    //     1. Returned document-space coordinates that the
-                    //        picker (positioned absolutely inside a relative
-                    //        wrapper) used as wrapper-relative — caused the
-                    //        picker to jump as the textarea content wrapped.
-                    //     2. Appending the mirror to body sometimes triggered
-                    //        a reflow that stole textarea focus (cursor
-                    //        snapping to position 0).
-                    //   Now: picker is anchored to the bottom of the textarea
-                    //   via CSS (top-full). No measuring, no focus theft, no
-                    //   jumping. Less precise (it's always at bottom-left
-                    //   rather than at the @ glyph) but stable.
-                    const cursor = e.target.selectionStart;
-                    const textBeforeCursor = val.slice(0, cursor);
-                    if (textBeforeCursor.endsWith('@')) {
-                      setShowAssetPicker(true);
-                    } else {
-                      setShowAssetPicker(false);
-                    }
-                  }}
-                  placeholder="Upload references and write a prompt — tap @ to insert a reference, e.g. [@Image1: 樱花] mimics motion of [@Video1: 滑板] …"
-                  /* 2026-05-25 round-72 (Leon, 费 反馈 textarea 看不清):
-                   * 单点改 ad-hoc textarea visual 到 visionOS Recessed spec
-                   * (跟 round-71 <TextField> primitive 一致视觉,但保留 textarea
-                   * + textareaRef + onKeyDown 不变 — Free mode @ mention 复杂
-                   * 逻辑不动,不迁 <TextField multiline>)。
-                   * - bg: bg-background → bg-black/8 dark:bg-black/40
-                   * - 加 inset shadow var + caret-accent + text-label
-                   * - border 加 dark variant */
-                  className="w-full h-40 resize-none rounded-xl border border-background-tertiary dark:border-white/6 bg-black/8 dark:bg-black/40 p-4 text-sm text-label placeholder:text-label-tertiary caret-accent focus:outline-none focus:ring-2 focus:ring-accent shadow-[var(--material-recessed-inset-shadow)]"
-                />
-                {showAssetPicker && freeAssets.length > 0 && (
-                  <div
-                    /* §2026-05-23 fei: stable bottom-anchored picker.
-                       top-full + mt-2 places it just below the textarea, full
-                       width of wrapper. max-h with overflow lets the list scroll
-                       when there are many assets. z-50 wins over neighbouring
-                       cards. */
-                    className="absolute left-0 right-0 top-full mt-2 bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 max-h-[260px] overflow-y-auto flex flex-col gap-1"
-                  >
-                    <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1 sticky top-0 bg-white">Choose an asset to reference</div>
-                    {freeAssets.map(asset => {
-                      const refLabel = buildAssetReference(asset, freeAssets);
-                      return (
-                        <button
-                          key={asset.id}
-                          onClick={() => {
-                            // Insert atomic tag — strips the trigger '@' and
-                            // places cursor right after the inserted text + space.
-                            const cursor = textareaRef.current?.selectionStart ?? freePrompt.length;
-                            const before = freePrompt.slice(0, cursor);
-                            const after = freePrompt.slice(cursor);
-                            const insertion = refLabel + ' ';
-                            const stripTrigger = before.endsWith('@');
-                            const newBefore = stripTrigger ? before.slice(0, -1) : before;
-                            const newText = newBefore + insertion + after;
-                            const newCursor = newBefore.length + insertion.length;
+              {/* 2026-05-27 R77-b-1 (Leon): Prompt textarea + @ mention picker +
+                * Optimize button cut 到下块顶部 (Leon 决策 4)。textareaRef +
+                * handleFreePromptKeyDown + handleFreePromptBeforeInput + 等
+                * handlers 都是 component-level,move 无需改 logic。 */}
+            </div>
+          </GlassPane>
 
-                            setFreePrompt(newText);
-                            if (isPromptOptimized) setIsPromptOptimized(false);
-                            setShowAssetPicker(false);
-                            setTimeout(() => {
-                              if (textareaRef.current) {
-                                textareaRef.current.focus();
-                                textareaRef.current.setSelectionRange(newCursor, newCursor);
-                              }
-                            }, 0);
-                          }}
-                          className="flex items-center gap-2 hover:bg-background-secondary p-1.5 rounded-lg text-left"
-                        >
-                          <div className="w-6 h-6 rounded overflow-hidden shrink-0 bg-black">
-                            {asset.isVideo ? <video src={asset.url} className="w-full h-full object-cover" /> : <img src={asset.url} className="w-full h-full object-cover" />}
-                          </div>
-                          <span className="text-sm font-medium font-mono">{refLabel}</span>
-                        </button>
-                      );
-                    })}
+          {/* 2026-05-27 round-77 (Leon, R77-a-3-v2): 下块「主控」垂直 stack:
+            * Settings chip 行 / Duration / Action row (Vireel-style chip layout)。
+            * Chip 统一 visionOS pill 风格 (bg-black/8 dark:bg-white/10 rounded-full)。 */}
+          {!showGenerateAssetPanel && (
+            <GlassPane className="w-full max-w-[512px] mx-auto animate-fade-in" radius={24} contentClassName="relative z-[3] p-3 space-y-2">
+              <div className="flex flex-col gap-3">
+                {/* Top: Prompt textarea + @ mention picker (R77-b-1 cut 自上块).
+                  * R77-b-2 (Leon round-79):
+                  *   1. textarea rows=4 (固定 4 行,~88px,跟下块 width 比例协调)
+                  *   2. Optimize + Expand button 移出 textarea → 下方 button row
+                  *      (textarea 内 text 多时 overflow scroll 不再覆盖 button)
+                  *   3. Expand button 设 promptExpanded state → 上块 swap 显示
+                  *      大 prompt(便于看长 text)。下块 textarea 保留 +sync。 */}
+                <div className="relative w-full">
+                  {/* R79-fix:TextField multiline primitive (Leon "不重造轮子") +
+                    * Expand/Optimize button 浮回 textarea 内 absolute right-bottom
+                    * (button bg-opaque 防 text scroll 透过)。 */}
+                  <TextField
+                    multiline
+                    rows={4}
+                    ref={textareaRef}
+                    value={freePrompt}
+                    onKeyDown={handleFreePromptKeyDown}
+                    onBeforeInput={handleFreePromptBeforeInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFreePrompt(val);
+                      if (isPromptOptimized && val !== freePrompt) setIsPromptOptimized(false);
+                      const cursor = e.target.selectionStart;
+                      const textBeforeCursor = val.slice(0, cursor);
+                      if (textBeforeCursor.endsWith('@')) {
+                        setShowAssetPicker(true);
+                      } else {
+                        setShowAssetPicker(false);
+                      }
+                    }}
+                    placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
+                  />
+                  {/* Floating Expand + Optimize buttons (bg-opaque + backdrop-blur 让
+                    * text scroll 透过仍 button 可读)。 */}
+                  <div className="absolute bottom-2 right-2 flex items-center gap-1.5 pointer-events-none">
+                    <Tooltip content="Expand prompt to top panel">
+                      <button
+                        type="button"
+                        onClick={() => setPromptExpanded(true)}
+                        className="pointer-events-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors bg-black/40 dark:bg-white/20 backdrop-blur-md text-white/95 hover:bg-black/55 dark:hover:bg-white/25"
+                      >
+                        <ArrowsOut size={12} weight="bold" />
+                      </button>
+                    </Tooltip>
+                    <button
+                      type="button"
+                      onClick={handleOptimizePrompt}
+                      disabled={!freePrompt.trim() || isPromptOptimized || isOptimizingPrompt}
+                      className={`pointer-events-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors backdrop-blur-md ${
+                        isPromptOptimized
+                          ? 'bg-green-500/85 text-white cursor-not-allowed'
+                          : !freePrompt.trim()
+                            ? 'bg-black/30 dark:bg-white/15 text-label-tertiary cursor-not-allowed'
+                            : 'bg-accent/90 text-white hover:bg-accent'
+                      }`}
+                    >
+                      {isOptimizingPrompt ? (
+                        <><CircleNotch size={12} className="animate-spin" /> Optimizing</>
+                      ) : isPromptOptimized ? (
+                        <><CheckCircle size={12} /> Optimized</>
+                      ) : (
+                        <><MagicWand size={12} /> Optimize</>
+                      )}
+                    </button>
                   </div>
-                )}
-                
-                {/* Optimize Prompt Button */}
-                <div className="absolute bottom-3 right-3">
-                  <button
-                    onClick={handleOptimizePrompt}
-                    disabled={!freePrompt.trim() || isPromptOptimized || isOptimizingPrompt}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                      isPromptOptimized 
-                        ? 'bg-green-50 text-green-600 border border-green-200 cursor-not-allowed' 
-                        : !freePrompt.trim() 
-                          ? 'bg-background-tertiary text-label-tertiary cursor-not-allowed'
-                          : 'bg-accent/10 text-accent hover:bg-accent hover:text-white border border-accent/20'
-                    }`}
-                  >
-                    {isOptimizingPrompt ? (
-                      <><CircleNotch size={14} className="animate-spin" /> Optimizing…</>
-                    ) : isPromptOptimized ? (
-                      <><CheckCircle size={14} /> Optimized</>
-                    ) : (
-                      <><MagicWand size={14} /> Optimize prompt</>
-                    )}
-                  </button>
+                  {showAssetPicker && freeAssets.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-2 bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 max-h-[260px] overflow-y-auto flex flex-col gap-1">
+                      <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1 sticky top-0 bg-white">Choose an asset to reference</div>
+                      {freeAssets.map(asset => {
+                        const refLabel = buildAssetReference(asset, freeAssets);
+                        return (
+                          <button
+                            key={asset.id}
+                            onClick={() => {
+                              const cursor = textareaRef.current?.selectionStart ?? freePrompt.length;
+                              const before = freePrompt.slice(0, cursor);
+                              const after = freePrompt.slice(cursor);
+                              const insertion = refLabel + ' ';
+                              const stripTrigger = before.endsWith('@');
+                              const newBefore = stripTrigger ? before.slice(0, -1) : before;
+                              const newText = newBefore + insertion + after;
+                              const newCursor = newBefore.length + insertion.length;
+                              setFreePrompt(newText);
+                              if (isPromptOptimized) setIsPromptOptimized(false);
+                              setShowAssetPicker(false);
+                              setTimeout(() => {
+                                if (textareaRef.current) {
+                                  textareaRef.current.focus();
+                                  textareaRef.current.setSelectionRange(newCursor, newCursor);
+                                }
+                              }, 0);
+                            }}
+                            className="flex items-center gap-2 hover:bg-background-secondary p-1.5 rounded-lg text-left cursor-pointer"
+                          >
+                            <div className="w-6 h-6 rounded overflow-hidden shrink-0 bg-black">
+                              {asset.isVideo ? <video src={asset.url} className="w-full h-full object-cover" /> : <img src={asset.url} className="w-full h-full object-cover" />}
+                            </div>
+                            <span className="text-sm font-medium font-mono">{refLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
-              )}
-            </div>            
-            {!showGenerateAssetPanel && (
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-background-tertiary pt-6 mt-6 gap-4">
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
-                {/* §2026-05-25 fei (Leon ask): video-type / genre picker for Free Mode.
-                    Mirrors the Quick Mode picker so works are tagged consistently
-                    in recommended_content.tags (#Vlog / #MV / #Trailer / …) and
-                    show up in Discover's genre filters. Defaults to the current
-                    videoType state (initialized as 'trailer'). */}
-                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative" title="Content tag — affects Discover categorization">
-                  <FilmSlate size={16}/>
-                  <select
-                    className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4"
-                    value={videoType}
-                    onChange={e => setVideoType(e.target.value)}
-                  >
-                    {VIDEO_TYPES.map(vt => (
-                      <option key={vt.id} value={vt.id}>{vt.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
-                  <Cube size={16}/>
-                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoModel} onChange={e => setVideoModel(e.target.value)}>
+
+                {/* Settings: 3 chip (Model / Resolution / Ratio) 单独一行。
+                  *
+                  * 2026-05-27 TODO (Leon round-79): Video Type chip 已 cut 出 Settings
+                  * row,Leon 决定 mount 位置后加回。videoType state + setVideoType +
+                  * VIDEO_TYPES const 仍保留 (drive genre tag #Trailer/#Vlog/#MV 等写入
+                  * recommended_content.tags),default 'trailer' 仍生效。chip JSX template
+                  * 备用 (Leon 指定位置后 paste):
+                  *
+                  *   <div className="px-2.5 py-1 bg-black/8 dark:bg-white/10 rounded-full
+                  *        flex items-center justify-center gap-1.5 text-xs text-label-secondary"
+                  *        title="Content tag — affects Discover categorization">
+                  *     <FilmSlate size={16}/>
+                  *     <select className="bg-transparent text-label-secondary font-medium
+                  *             appearance-none outline-none cursor-pointer pr-3 text-xs text-center"
+                  *             value={videoType} onChange={e => setVideoType(e.target.value)}>
+                  *       {VIDEO_TYPES.map(vt => (
+                  *         <option key={vt.id} value={vt.id}>{vt.name}</option>
+                  *       ))}
+                  *     </select>
+                  *   </div>
+                  */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="px-2.5 py-1 bg-black/8 dark:bg-white/10 rounded-full flex items-center justify-center gap-1.5 text-xs text-label-secondary">
+                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-3 text-xs text-center" value={videoModel} onChange={e => setVideoModel(e.target.value)}>
                     {/* §2026-05-15: options come from /api/video-models (admin-rotatable IDs).
                         Free tier sees only Fast; paid tier sees Fast + Standard. */}
                     {videoModelOptions.map(m => (
@@ -5155,9 +5205,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     ))}
                   </select>
                 </div>
-                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
-                  <VideoCamera size={16}/>
-                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoResolution} onChange={e => setVideoResolution(e.target.value)}>
+                <div className="px-2.5 py-1 bg-black/8 dark:bg-white/10 rounded-full flex items-center justify-center gap-1.5 text-xs text-label-secondary">
+                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-3 text-xs text-center" value={videoResolution} onChange={e => setVideoResolution(e.target.value)}>
                     {(() => {
                       const allowed = getResolutionOptions(userTier);
                       const ALL = ['480p', '720p', '1080p'];
@@ -5173,22 +5222,84 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     })()}
                   </select>
                 </div>
-                <div className="px-3 py-1 bg-background-secondary rounded-lg flex items-center gap-2 text-sm border border-background-tertiary text-label-secondary relative">
-                  <MonitorPlay size={16}/>
-                  <select className="bg-transparent text-label-secondary font-medium appearance-none outline-none cursor-pointer pr-4" value={videoRatio} onChange={e => setVideoRatio(e.target.value)}>
-                    {/* §2026-05-23 fei: extended ratio set per user request.
-                        Standard cinema 16:9 + portrait 9:16 + square 1:1 + new:
-                        ultrawide 21:9, vertical ultrawide 9:21, classic 4:3,
-                        portrait 3:4. Seedance supports arbitrary ratios via
-                        the ratio param. */}
-                    <option value="16:9">16:9 · 横屏</option>
-                    <option value="9:16">9:16 · 竖屏</option>
-                    <option value="1:1">1:1 · 方形</option>
-                    <option value="21:9">21:9 · 超宽</option>
-                    <option value="9:21">9:21 · 超长竖</option>
-                    <option value="4:3">4:3 · 老电视</option>
-                    <option value="3:4">3:4 · 竖向</option>
-                  </select>
+                {/* Ratio custom dropdown — chip 显 short value (`16:9`),点击展开
+                  * portal menu items 详细 (`16:9 · Landscape`)。Dropdown 用
+                  * createPortal to body + fixed positioning 逃 GlassPane
+                  * overflow:hidden clip。 */}
+                <div ref={ratioChipRef} className="relative px-2.5 py-1 bg-black/8 dark:bg-white/10 rounded-full flex items-center justify-center gap-1.5 text-xs text-label-secondary">
+                  <button
+                    type="button"
+                    onClick={() => setRatioMenuOpen(o => !o)}
+                    className="bg-transparent text-label-secondary font-medium cursor-pointer text-xs text-center"
+                  >
+                    {videoRatio}
+                  </button>
+                </div>
+                {/* Ratio dropdown portal (escape GlassPane overflow:hidden clip).
+                  * position:fixed,centered horizontally on chip,below chip + 8px gap. */}
+                {ratioMenuOpen && ratioChipRect && createPortal(
+                  <div
+                    ref={ratioDropdownRef}
+                    style={{
+                      position: 'fixed',
+                      top: ratioChipRect.bottom + 8,
+                      /* Viewport-clamped left:chip center 居中,clamp 让 menu
+                       * 不超出 viewport 两侧 8px margin。estimated menu width 200
+                       * (max option text `16:9 · Landscape` + padding + check). */
+                      left: (() => {
+                        const ESTIMATED_W = 200;
+                        const MARGIN = 8;
+                        const chipCenterX = ratioChipRect.left + ratioChipRect.width / 2;
+                        const naturalLeft = chipCenterX - ESTIMATED_W / 2;
+                        return Math.max(MARGIN, Math.min(naturalLeft, window.innerWidth - ESTIMATED_W - MARGIN));
+                      })(),
+                      zIndex: 9999,
+                    }}
+                    className="min-w-[180px] max-w-[220px] bg-black/55 dark:bg-white/15 backdrop-blur-xl border border-white/15 rounded-xl shadow-lg shadow-black/20 overflow-hidden p-2"
+                  >
+                    {/* macOS native menu pattern:items text-center,selected 项
+                      * 永久 pill-shape accent bg + Check icon(跟参考截图 720P
+                      * selected state 一致)。Hover unselected items subtle wash。
+                      * Items mx 由 menu container p-1 提供 inset,item 自身
+                      * rounded-full → pill 视觉。 */}
+                    {RATIO_OPTIONS.map(r => (
+                      <button
+                        type="button"
+                        key={r.value}
+                        onClick={() => { setVideoRatio(r.value); setRatioMenuOpen(false); }}
+                        className={`relative block w-full text-center px-7 py-1.5 text-xs whitespace-nowrap cursor-pointer transition-colors rounded-full ${
+                          videoRatio === r.value
+                            ? 'bg-accent text-white'
+                            : 'text-white/95 hover:bg-white/10'
+                        }`}
+                      >
+                        {videoRatio === r.value && (
+                          <Check size={12} weight="bold" className="absolute left-2 top-1/2 -translate-y-1/2 text-white" />
+                        )}
+                        {r.value} · {r.en}
+                      </button>
+                    ))}
+                  </div>,
+                  document.body
+                )}
+
+                {/* Duration chip — R79: merge 到 Settings row,chip-style mini slider
+                  * (跟 Settings 3 chip 同 visual: bg-black/8 dark:bg-white/10 pill)。 */}
+                <div className="px-2.5 py-1 bg-black/8 dark:bg-white/10 rounded-full flex items-center gap-1.5 text-xs text-label-secondary">
+                  <Clock size={14}/>
+                  <input
+                    type="range"
+                    min={3}
+                    max={15}
+                    step={1}
+                    value={freeDuration}
+                    onChange={e => setFreeDuration(Number(e.target.value))}
+                    className="w-16 accent-accent h-1 rounded-full appearance-none cursor-pointer"
+                    style={{
+                      background: `linear-gradient(to right, var(--color-accent) 0%, var(--color-accent) ${((freeDuration - 3) / 12) * 100}%, rgba(127,127,127,0.3) ${((freeDuration - 3) / 12) * 100}%, rgba(127,127,127,0.3) 100%)`
+                    }}
+                  />
+                  <span className="font-medium text-label tabular-nums min-w-[24px] text-right">{freeDuration}s</span>
                 </div>
               </div>
 
@@ -5203,46 +5314,90 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </p>
               )}
 
-              {/* Duration Slider */}
-              <div className="w-full mt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2 text-sm text-label-secondary">
-                    <Clock size={16}/>
-                    <span className="font-medium">Duration</span>
-                  </div>
-                  <span className="text-sm font-bold text-label tabular-nums">{freeDuration}s</span>
+              {/* 2026-05-27 round-77 (Leon, R77-a-3): action row 3 段重组 —
+                * 左 [Pick Actor] [+Upload] [AI Generate] 3 chip · 中 Cost coin ·
+                * 右 Generate CTA。3 chip 跟 Asset List grid 内 dashed-border 大卡
+                * 共用 handler (setShowCharacterAssetPicker / setShowGenerateAssetPanel
+                * / file input onChange);Asset List 内 3 卡暂时保留 (R77-a-4 才删),
+                * 让 Leon 视觉决定要不要去重。 */}
+              <div className="flex items-center justify-between w-full mt-2 gap-2 flex-wrap">
+                {/* Left: 3 圆形 icon-only button (round-78 v2) — 高度 40px match
+                  * Generate CTA。Label 通过 <Tooltip> hover 显示,精简空间。 */}
+                <div className="flex items-center gap-1.5">
+                  <Tooltip content="Pick Actor">
+                    <button
+                      onClick={() => { setShowCharacterAssetPicker(prev => !prev); setPromptExpanded(false); }}
+                      disabled={freeAssets.length >= 12}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${showCharacterAssetPicker ? 'bg-accent/15 text-accent' : 'bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label'} disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      <UserCirclePlus size={18}/>
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Upload">
+                    <label
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label ${freeAssets.length >= 12 || isUploadingRef ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {isUploadingRef ? <CircleNotch size={18} className="animate-spin"/> : <Plus size={18}/>}
+                      <input
+                        type="file"
+                        accept="image/*,video/mp4"
+                        multiple
+                        disabled={freeAssets.length >= 12 || isUploadingRef}
+                        className="hidden"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files);
+                          if (!files.length) return;
+                          setPromptExpanded(false);
+                          setIsUploadingRef(true);
+                          try {
+                            const newAssets = [];
+                            for (const file of files) {
+                              const url = await uploadToSecureOSS(file, { maxVideoDurationSec: 15 });
+                              const isVideo = file.type.startsWith('video/');
+                              const assetId = generateAssetId(url);
+                              newAssets.push({ id: assetId, url, isVideo, name: 'Recognizing…' });
+                            }
+                            setFreeAssets(prev => [...prev, ...newAssets]);
+                            for (const asset of newAssets) {
+                              if (!asset.isVideo) {
+                                describeAsset(asset.url).then(desc => {
+                                  setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: desc } : a));
+                                });
+                              } else {
+                                setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: 'Video asset' } : a));
+                              }
+                            }
+                          } catch(err) {
+                            setUploadError({
+                              title: '素材上传失败',
+                              message: formatError(err, '检查文件大小 (<50MB) 和格式 (图片或 mp4) 后重试。'),
+                            });
+                          } finally {
+                            setIsUploadingRef(false);
+                            e.target.value = '';  // reset input so re-selecting same file works
+                          }
+                        }}
+                      />
+                    </label>
+                  </Tooltip>
+                  <Tooltip content="AI Generate image">
+                    <button
+                      onClick={() => { setShowGenerateAssetPanel(prev => !prev); setPromptExpanded(false); }}
+                      disabled={freeAssets.length >= 12}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${showGenerateAssetPanel ? 'bg-accent/15 text-accent' : 'bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label'} disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      <MagicWand size={18}/>
+                    </button>
+                  </Tooltip>
                 </div>
-                <input
-                  type="range"
-                  min={3}
-                  max={15}
-                  step={1}
-                  value={freeDuration}
-                  onChange={e => setFreeDuration(Number(e.target.value))}
-                  className="w-full accent-accent h-2 rounded-full appearance-none cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, var(--color-accent, #7c3aed) 0%, var(--color-accent, #7c3aed) ${((freeDuration - 3) / 12) * 100}%, #e5e7eb ${((freeDuration - 3) / 12) * 100}%, #e5e7eb 100%)`
-                  }}
-                />
-                <div className="flex justify-between text-[10px] text-label-quaternary mt-1 px-0.5">
-                  <span>3s</span>
-                  <span>6s</span>
-                  <span>9s</span>
-                  <span>12s</span>
-                  <span>15s</span>
-                </div>
-              </div>
-              
-              {/* Cost + Generate */}
-              <div className="flex items-center justify-between w-full mt-2">
+
+                {/* Middle: Cost coin · Credits/sec */}
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 text-accent font-semibold text-base">
                     <Coin size={20} weight="fill" />
                     <span className="tabular-nums">{freeModeCost}</span>
                   </div>
-                  {/* §2026-05-25 fei — rate line now shows model multiplier
-                      when not 1× so user sees why Standard costs more. */}
-                  <span className="text-xs text-label-quaternary">
+                  <span className="text-xs text-label-secondary">
                     {(() => {
                       const base = RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6;
                       const m = getModelMultiplier(videoModel);
@@ -5252,23 +5407,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     })()}
                   </span>
                 </div>
-                <div className="flex items-center gap-3">
+
+                {/* Right: Generate CTA — round-78 wrapped with Tooltip
+                  * showing full action description on hover (button label
+                  * itself stays 1-word concise). */}
+                <Tooltip content={freeSegmentGenerating ? null : (freeSegments.length > 0 ? 'Continue next segment' : 'Generate segment')}>
                   <button
-                    onClick={() => handleFreeSegmentGenerate(freeSegments.length > 0 ? freeSegments[freeSegments.length - 1]?.url : null)}
+                    onClick={() => { setPromptExpanded(false); handleFreeSegmentGenerate(freeSegments.length > 0 ? freeSegments[freeSegments.length - 1]?.url : null); }}
                     disabled={freeSegmentGenerating || (!freePrompt && freeAssets.length === 0)}
-                    className="bg-accent text-white px-6 py-2.5 rounded-full font-medium hover:bg-accent/90 disabled:opacity-50 transition shadow-md shadow-accent/20 flex items-center gap-2"
+                    className="bg-accent hover:bg-accent/90 disabled:bg-background-tertiary text-white disabled:text-label-tertiary cursor-pointer disabled:cursor-not-allowed px-6 py-2.5 rounded-full font-medium transition-colors shadow-md shadow-accent/20 disabled:shadow-none flex items-center gap-2"
                   >
-                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> Generating…</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? 'Continue next segment' : 'Generate segment'}</>}
+                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> Generating…</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? 'Continue' : 'Generate'}</>}
                   </button>
-                </div>
+                </Tooltip>
               </div>
             </div>
-            )}
-          </div>
+            </GlassPane>
+          )}
 
           {/* ── Segment Timeline ── */}
           {freeSegments.length > 0 && (
-            <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
+            <GlassPane className="max-w-[720px] mx-auto animate-fade-in" radius={24} contentClassName="relative z-[3] p-6 md:p-7 space-y-6">
               {/* §2026-05-25 fei — inline merge error banner */}
               <InlineErrorBanner
                 error={mergeError}
@@ -5404,11 +5563,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </div>
                 ))}
               </div>
-            </div>
+            </GlassPane>
           )}
 
           {/* ── Saved Segments History ── */}
-          <div className="bg-white border border-background-secondary rounded-3xl p-6 shadow-sm">
+          <GlassPane className="max-w-[720px] mx-auto animate-fade-in" radius={24} contentClassName="relative z-[3] p-6">
             <h3 className="text-base font-medium text-label mb-4 flex items-center gap-2"><FilmStrip size={20} className="text-accent" /> Recent segments</h3>
             {savedSegments.length === 0 && !isLoadingSavedSegments ? (
               <p className="text-sm text-label-secondary text-center py-6">No recent segments yet — once you generate a video it will appear here automatically.</p>
@@ -5466,7 +5625,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 Load more
               </button>
             )}
-          </div>
+          </GlassPane>
           </>
         )}
 

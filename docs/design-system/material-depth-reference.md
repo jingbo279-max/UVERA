@@ -235,7 +235,41 @@ import { TextField } from 'src/design-system/primitives/TextField';
 
 ---
 
-## 8. 设计原则(SSOT)
+## 8. Interactive States — 统一规则(2026-05-27 Leon round-79)
+
+**Principle:同元素同视觉,跨 component 一致**。所有 interactive state 用 brand `--color-accent` (`#5B53FF` Uvera purple),禁混 macOS 系统蓝 / Tailwind 默认 `indigo-*` / `violet-*` / `purple-*`。
+
+| State | 视觉 | 用法示例 |
+|---|---|---|
+| **Selected**(menu/picker/list active item) | `bg-accent text-white` pill highlight(+ optional Check icon `<Check size={12} weight="bold" />` absolute left) | Ratio dropdown 选中 option |
+| **Hover**(menu/chip/button non-active) | `hover:bg-white/10` dark / `hover:bg-black/8` light — subtle wash,**不**用 accent | menu items hover |
+| **Active toggle**(chip toggled on) | `bg-accent/15 text-accent` — softer accent fill | "Pick Actor" chip 展开 picker 时 |
+| **Primary CTA**(form submit / generate) | `bg-accent text-white shadow-md shadow-accent/20` | "Generate" / "Submit" button |
+| **Focus ring**(input/textarea) | `ring-2 ring-accent` | `<TextField>` focus state |
+| **Disabled**(any clickable) | `disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed disabled:shadow-none` | Generate CTA empty-state |
+| **Cursor**(every clickable) | `cursor-pointer disabled:cursor-not-allowed` | 所有 button / label / `<a>` (Tailwind preflight reset cursor → 必须显式加) |
+
+### 禁忌列表
+
+❌ `bg-indigo-*` / `bg-violet-*` / `bg-purple-*` / `text-indigo-*` / `text-violet-*` / `border-indigo-*`(Tailwind 默认 palette)— **必须**用 `--color-accent` token (`bg-accent` / `text-accent` / `border-accent` / `ring-accent`)。
+
+### 例外保留(装饰/区分配色,非 accent 语义)
+
+✅ 以下场景保留 hard-code 颜色 OK:
+- Placeholder gradients(`MasonryGrid` cover fallback)
+- Skeleton loaders(`LibraryPage` pulse animation)
+- Multi-stat charts(`CreatorEarningsPage` violet 是多色 chart 一支)
+- Mock data files(`data/mediaItems.js` / `data/styles.js`)
+- Dev test pages(`HeroARTest.jsx`)
+- Markdown article links(`LegalPage.jsx` / `SettingsPage.jsx` Help markdown renderer)
+
+### Audit 历史
+
+2026-05-27 audit:发现 30+ 处 hard-code indigo/violet/purple,11 处 patch 到 `--color-accent` (SparkMode CTAs / SettingsPage CTAs / LibraryPage badge / VideoEditorPage label),其余按"例外保留"原则留 hard-code。详 git log `round-79`。
+
+---
+
+## 9. 设计原则(SSOT)
 
 - 所有 alpha / shadow / inset 抽到 `:root --material-*` 或 `:root --glass-*` vars
 - 调一处全同步,不手抄 rgba
