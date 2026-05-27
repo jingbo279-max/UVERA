@@ -254,7 +254,25 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     }
     return videoIntrinsicHeight ? `${videoIntrinsicHeight}p` : '';
   })();
-  const showQualitySelector = wantsQualitySelector && !useCustomControls && pillResolutionLabel !== '';
+  /* §2026-05-27 fei round 3 — CRITICAL: wrapper presence is decided by the
+   * caller's INTENT (wantsQualitySelector), NOT by whether label is ready yet.
+   *
+   * The previous gate `... && pillResolutionLabel !== ''` had a fatal flow:
+   *   1. First render: label is '' → showQualitySelector=false → return bare <video>
+   *   2. hls.js attaches to that <video>, manifest parses → setLevels → re-render
+   *   3. label now "Auto" → showQualitySelector=true → return wrapped <div><video></div>
+   *   4. React sees root type change <video>→<div> → UNMOUNTS old video, MOUNTS new
+   *   5. hls.js still pointing at the destroyed DOM node → black screen / no playback
+   *   6. New <video> has src=undefined (hls.js MSE path), nothing ever plays
+   *   7. videoIntrinsicHeight never updates from new video → pill stays empty too
+   *
+   * Symptom fei reported: "在发现首页播放器中还是没有分辨率选择" + black playback.
+   *
+   * Fix: decide wrapper presence at mount time and never change it. Button
+   * visibility (`showPillButton`) gates rendering of the button JSX itself,
+   * not the wrapper. Wrapper presence = caller's opt-in flag, period. */
+  const showQualitySelector = wantsQualitySelector && !useCustomControls;
+  const showPillButton = showQualitySelector && pillResolutionLabel !== '';
 
   // Resolve which URL to feed the <video> element + whether we need hls.js
   const isStream = src && isStreamUrl(src);
@@ -689,7 +707,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
             · controls={false} → bottom-2  (no native bar, sit at edge)
           §2026-05-27 fei round 2 — pill always visible (with read-only
           fallback to videoIntrinsicHeight when no HLS levels). When
-          read-only: no caret, no hover state, tooltip explains why. */}
+          read-only: no caret, no hover state, tooltip explains why.
+          §2026-05-27 fei round 3 — gated on showPillButton (not the
+          wrapper-presence flag) so the wrapper stays mounted while we
+          wait for label data. Suppresses button only, never the wrapper. */}
+      {showPillButton && (
       <button
         type="button"
         onClick={canPickQuality ? ((e) => { e.stopPropagation(); setShowMenu(s => !s); }) : undefined}
@@ -707,6 +729,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         {pillResolutionLabel}
         {canPickQuality && <span className="opacity-70">▾</span>}
       </button>
+      )}
 
       {/* Popover menu — absolutely positioned just above the button.
           Click an option to switch + close. Click anywhere else closes
