@@ -264,16 +264,17 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *   Safari users will see no Quality button (videoLevels stays empty).
    *   They still get ABR auto. Trade accepted in favor of playback speed.
    *
-   *   §2026-05-28 Leon round-87 — customControls 例外重新加回 useHlsJs。
-   *   理由:customControls = caller opt-in 全套 PlayerActionBar 自定义 UI
-   *   (admin / SeriesDetail / Library lightbox 等"工具型"场景),包括 manual
-   *   resolution 切换。这些 surface 用户少 + 关心 quality control,接受 ~500KB
-   *   hls.js + 慢启动换 levels 可见可切。Discover/SparkMode/Hero 等 user-facing
-   *   播放场景没传 customControls,继续走 Safari native HLS 享受快速启动 (fei 原意保留)。 */
-  const useHlsJs = isStream && hlsUrl && (
-    !canPlayHlsNatively()
-    || customControls
-  );
+   *   §2026-05-28 Leon round-87 → round-91:customControls 触发 useHlsJs 实测
+   *   失败 — Safari + hls.js MSE 路径解码 CF Stream HLS fMP4 segments 黑屏 +
+   *   video 无 metadata (Leon round-91 测试反馈)。撤回 customControls trigger,
+   *   回到 fei round 5 revert 后的稳定版本 — Safari 必须走 native HLS。
+   *
+   *   Safari + customControls trade-off:
+   *     · 视频正常播放 (native HLS,~50ms 第一帧)
+   *     · Resolution dropdown 视觉一致 (visibleTiers 基于 intrinsicHeight 算)
+   *     · Tier 点击 disabled (levels=[],已在 round-88 加诊断行 + visual gate)
+   *   D-017 启动时考虑 mobile/Safari mini variant (read-only badge)。 */
+  const useHlsJs = isStream && hlsUrl && !canPlayHlsNatively();
 
   // Final video src:
   //   · Direct URL (mp4/webm/etc) — use as-is
