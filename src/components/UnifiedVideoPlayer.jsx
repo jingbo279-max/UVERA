@@ -264,11 +264,16 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *   Safari users will see no Quality button (videoLevels stays empty).
    *   They still get ABR auto. Trade accepted in favor of playback speed.
    *
-   *   §2026-05-27 Leon round-81 phase 2 — PlayerActionBar (customControls
-   *   path) 同样受此约束:Safari + customControls 时无 levels,PlayerActionBar
-   *   `{levels.length > 1 && ...}` graceful hide resolution dropdown (其他
-   *   controls 正常)。D-017 mobile mini variant 启动时一并考虑 Safari fallback。 */
-  const useHlsJs = isStream && hlsUrl && !canPlayHlsNatively();
+   *   §2026-05-28 Leon round-87 — customControls 例外重新加回 useHlsJs。
+   *   理由:customControls = caller opt-in 全套 PlayerActionBar 自定义 UI
+   *   (admin / SeriesDetail / Library lightbox 等"工具型"场景),包括 manual
+   *   resolution 切换。这些 surface 用户少 + 关心 quality control,接受 ~500KB
+   *   hls.js + 慢启动换 levels 可见可切。Discover/SparkMode/Hero 等 user-facing
+   *   播放场景没传 customControls,继续走 Safari native HLS 享受快速启动 (fei 原意保留)。 */
+  const useHlsJs = isStream && hlsUrl && (
+    !canPlayHlsNatively()
+    || customControls
+  );
 
   // Final video src:
   //   · Direct URL (mp4/webm/etc) — use as-is
