@@ -5,7 +5,7 @@ import {
   SpeakerHigh, SpeakerLow, SpeakerSlash,
   CornersOut, CornersIn,
   Infinity as InfinityIcon,
-  Check, CaretDown,
+  Check,
 } from '@phosphor-icons/react';
 import { Tooltip } from './Tooltip';
 
@@ -79,6 +79,15 @@ export function PlayerActionBar({
   const [speed, setSpeed]           = useState(1);
   const [loop, setLoop]             = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  /* §2026-05-28 Leon round-82 — actual decoded resolution (videoHeight from
+   * <video> element)。Resolution button label 显示当前实际播放的 height,
+   * 而非字面 "Auto"(Leon spec):
+   *   - Auto mode (currentLevel=-1):ABR 自动选的实际 level 不暴露给 React
+   *     (hls.autoLevelEnabled 状态),所以读 videoHeight 直接拿 decoded frame
+   *   - Manual mode:label 由 levels[currentLevel].height 给(精确匹配 picked)
+   * 'resize' 事件 fire on ABR ladder switch (Safari native HLS),保证 badge
+   * 不被冻在 first-load 值。 */
+  const [intrinsicHeight, setIntrinsicHeight] = useState(0);
 
   // popover/dropdown open state
   const [resMenuOpen, setResMenuOpen] = useState(false);
@@ -95,9 +104,20 @@ export function PlayerActionBar({
     const onPlay  = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
     const onTime  = () => setCurrentTime(v.currentTime || 0);
-    const onMeta  = () => setDuration(v.duration || 0);
+    const onMeta  = () => {
+      setDuration(v.duration || 0);
+      // 同步 intrinsic height (一些 caller 早期 setSrc 立刻有 metadata)
+      const h = v.videoHeight || 0;
+      if (h > 0) setIntrinsicHeight(h);
+    };
     const onVol   = () => { setVolume(v.volume); setMuted(v.muted); };
     const onRate  = () => setSpeed(v.playbackRate || 1);
+    const onResize = () => {
+      // ABR ladder switch (Safari native HLS) → videoHeight 变化,Resolution
+      // label 反映实际 playing level (Leon round-82)
+      const h = v.videoHeight || 0;
+      if (h > 0) setIntrinsicHeight(h);
+    };
     // initial sync
     setIsPlaying(!v.paused);
     setCurrentTime(v.currentTime || 0);
@@ -106,6 +126,7 @@ export function PlayerActionBar({
     setMuted(v.muted);
     setSpeed(v.playbackRate || 1);
     setLoop(v.loop);
+    setIntrinsicHeight(v.videoHeight || 0);
 
     v.addEventListener('play', onPlay);
     v.addEventListener('pause', onPause);
@@ -114,6 +135,7 @@ export function PlayerActionBar({
     v.addEventListener('durationchange', onMeta);
     v.addEventListener('volumechange', onVol);
     v.addEventListener('ratechange', onRate);
+    v.addEventListener('resize', onResize);
     return () => {
       v.removeEventListener('play', onPlay);
       v.removeEventListener('pause', onPause);
@@ -122,6 +144,7 @@ export function PlayerActionBar({
       v.removeEventListener('durationchange', onMeta);
       v.removeEventListener('volumechange', onVol);
       v.removeEventListener('ratechange', onRate);
+      v.removeEventListener('resize', onResize);
     };
   }, [videoRef]);
 
@@ -233,16 +256,20 @@ export function PlayerActionBar({
     ? SpeakerSlash
     : volume < 0.5 ? SpeakerLow : SpeakerHigh;
 
-  // Resolution label — 复用 fei labelForLevel 风格 (3-tier 中文)
+  /* Resolution label — §2026-05-28 Leon round-82 (revised):
+   *   显示**当前实际播放分辨率**(浏览者眼里看到的)而非字面 "Auto"。
+   *   - Auto mode (currentLevel=-1):ABR 自动选的实际 level 不暴露给 React,
+   *     用 intrinsicHeight (videoElement.videoHeight) 作为 truth source
+   *     (Safari native HLS / hls.js auto 都更新这个值)。
+   *   - Manual mode:用 levels[currentLevel].height (精确匹配 picked 档位)。
+   *   - Fallback:都没有时显示 — (avoid showing stale 'Auto' label)。 */
   const resLabel = (() => {
-    if (currentLevel === -1) return 'Auto';
-    const lvl = levels.find(l => l.index === currentLevel);
-    if (!lvl) return 'Auto';
-    const h = lvl.height || 0;
-    if (h >= 1080) return `${h}p`;
-    if (h >= 720)  return `${h}p`;
-    if (h >= 480)  return `${h}p`;
-    return h ? `${h}p` : 'Auto';
+    if (currentLevel !== -1) {
+      const lvl = levels.find(l => l.index === currentLevel);
+      if (lvl?.height) return `${lvl.height}p`;
+    }
+    if (intrinsicHeight > 0) return `${intrinsicHeight}p`;
+    return '—';
   })();
 
   // Don't render on mobile / coarse pointer — caller falls back to native controls
@@ -253,49 +280,50 @@ export function PlayerActionBar({
   const volPct = (muted ? 0 : volume) * 100;
   const seekPct = duration ? (currentTime / duration) * 100 : 0;
 
-  // Common chip btn class — glass pill 24×24
+  // Common chip btn class — glass pill 28×28
   const chipBtn = 'w-7 h-7 flex items-center justify-center rounded-full text-white/95 hover:bg-white/15 cursor-pointer transition-colors';
 
+  /* §2026-05-28 Leon round-82 — 2-row layout (参考 SparkMode / 主流 player):
+   *   Row 1 (top):full-width progress bar + 时间 (elapsed 在左,total 在右)
+   *   Row 2 (bot):Play/Pause(左) | 右 action group: Vol/Res/Speed/Autoplay/FS
+   *   原 1-row 单条 (round-81) 视觉拥挤 + 进度条太短不便 seek。 */
   return (
     <div
-      className={`absolute left-0 right-0 bottom-0 px-3 py-2 flex items-center gap-2 bg-gradient-to-t from-black/70 via-black/40 to-transparent ${className}`}
+      className={`absolute left-0 right-0 bottom-0 px-3 pt-2 pb-2 bg-gradient-to-t from-black/70 via-black/40 to-transparent ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* ── Play / Pause ── */}
-      <Tooltip content={isPlaying ? 'Pause' : 'Play'}>
-        <button onClick={togglePlay} className={chipBtn} aria-label={isPlaying ? 'Pause' : 'Play'}>
-          {isPlaying
-            ? <Pause size={16} weight="fill" />
-            : <Play size={16} weight="fill" className="ml-0.5" />}
-        </button>
-      </Tooltip>
+      {/* ════════════════════════ Row 1: Progress + Time ════════════════════════ */}
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="text-[11px] text-white/80 tabular-nums shrink-0">{fmtTime(currentTime)}</span>
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.01}
+          value={currentTime}
+          onChange={handleSeek}
+          className="flex-1 h-1 rounded-full appearance-none cursor-pointer accent-white"
+          style={{ background: trackBg(seekPct) }}
+          aria-label="Seek"
+        />
+        <span className="text-[11px] text-white/80 tabular-nums shrink-0">{fmtTime(duration)}</span>
+      </div>
 
-      {/* ── Time elapsed ── */}
-      <span className="text-[11px] text-white/80 tabular-nums shrink-0">{fmtTime(currentTime)}</span>
+      {/* ════════════════════════ Row 2: Controls ════════════════════════ */}
+      <div className="flex items-center justify-between">
+        {/* Left: Play/Pause */}
+        <Tooltip content={isPlaying ? 'Pause' : 'Play'}>
+          <button onClick={togglePlay} className={chipBtn} aria-label={isPlaying ? 'Pause' : 'Play'}>
+            {isPlaying
+              ? <Pause size={16} weight="fill" />
+              : <Play size={16} weight="fill" className="ml-0.5" />}
+          </button>
+        </Tooltip>
 
-      {/* ── Seek bar ── */}
-      <input
-        type="range"
-        min={0}
-        max={duration || 0}
-        step={0.01}
-        value={currentTime}
-        onChange={handleSeek}
-        className="flex-1 h-1 rounded-full appearance-none cursor-pointer accent-white"
-        style={{ background: trackBg(seekPct) }}
-        aria-label="Seek"
-      />
-
-      {/* ── Total duration ── */}
-      <span className="text-[11px] text-white/80 tabular-nums shrink-0">{fmtTime(duration)}</span>
-
-      {/* ════════════════════════════════════════════════════════════
-        * Right action group:
-        *   [Volume(L)] [Resolution] [Speed] [Autoplay] [Fullscreen]
-        * Volume 是 right-group 最左 item,hover 向左展开 slider
-        * (Leon round-81 spec)。
-        * ════════════════════════════════════════════════════════════ */}
-      <div className="flex items-center gap-1 ml-1">
+        {/* Right action group:
+          *   [Volume(L)] [Resolution] [Speed] [Autoplay] [Fullscreen]
+          * Volume 是 right-group 最左 item,hover 向左展开 slider (Leon round-81 spec)。 */}
+        <div className="flex items-center gap-1">
 
         {/* ── Volume (hover-expand 向左) ──
           * Default:仅 speaker icon (28×28)
@@ -322,42 +350,46 @@ export function PlayerActionBar({
         </div>
 
         {/* ── Resolution dropdown (Speed 左侧) ──
-          * 只有 hls.js 多 level 时显示。Auto 加各档 (1080p/720p/480p)。 */}
-        {levels.length > 1 && (
+          * Label 显示当前实际播放分辨率 (Leon round-82) — Auto / Manual 都给具体
+          * 数字 (e.g. "720p")。无 CaretDown (Leon round-82 #2)。
+          * 只有 hls.js 多 level 时按钮可点 (无 levels 仍显 label 但不交互)。 */}
+        {(levels.length > 1 || intrinsicHeight > 0) && (
           <Tooltip content="Resolution">
             <button
               ref={resBtnRef}
-              onClick={() => setResMenuOpen(o => !o)}
-              className={`${chipBtn} w-auto px-2 gap-0.5 text-[11px] font-medium`}
+              onClick={levels.length > 1 ? (() => setResMenuOpen(o => !o)) : undefined}
+              disabled={levels.length <= 1}
+              className={`${chipBtn} w-auto px-2 text-[11px] font-medium tabular-nums ${levels.length <= 1 ? 'cursor-default opacity-80 hover:bg-transparent' : ''}`}
               aria-label="Resolution"
               aria-expanded={resMenuOpen}
             >
               {resLabel}
-              <CaretDown size={10} weight="bold" className="opacity-70" />
             </button>
           </Tooltip>
         )}
 
-        {/* ── Speed dropdown ── */}
+        {/* ── Speed dropdown ── 无 CaretDown (Leon round-82 #3) */}
         <Tooltip content="Playback speed">
           <button
             ref={speedBtnRef}
             onClick={() => setSpeedMenuOpen(o => !o)}
-            className={`${chipBtn} w-auto px-2 gap-0.5 text-[11px] font-medium tabular-nums`}
+            className={`${chipBtn} w-auto px-2 text-[11px] font-medium tabular-nums`}
             aria-label="Speed"
             aria-expanded={speedMenuOpen}
           >
             {speed}×
-            <CaretDown size={10} weight="bold" className="opacity-70" />
           </button>
         </Tooltip>
 
         {/* ── Autoplay (Infinity loop) ──
-          * Click toggles video.loop。Active state 用 bg-accent/30 区分。 */}
-        <Tooltip content="Autoplay">
+          * Off 状态 = "disabled 灰态" (Leon round-82 #4):text-white/40 暗淡,
+          *   regular weight,无 bg —— 用户看出来"未启用"。
+          * On 状态 = bg-accent/30 + bold weight + 完整 text-white。
+          * Click 切换 video.loop。 */}
+        <Tooltip content={loop ? 'Autoplay on' : 'Autoplay off (click to enable)'}>
           <button
             onClick={toggleLoop}
-            className={`${chipBtn} ${loop ? 'bg-accent/30 text-white' : ''}`}
+            className={`${chipBtn} ${loop ? 'bg-accent/30 text-white' : 'text-white/40'}`}
             aria-label="Autoplay"
             aria-pressed={loop}
           >
@@ -377,7 +409,8 @@ export function PlayerActionBar({
               : <CornersOut size={16} weight="bold" />}
           </button>
         </Tooltip>
-      </div>
+        </div>{/* /Right action group */}
+      </div>{/* /Row 2 controls */}
 
       {/* ── Resolution dropdown portal ── */}
       {resMenuOpen && resMenuRect && createPortal(
