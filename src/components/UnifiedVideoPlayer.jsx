@@ -208,23 +208,53 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   const [levels, setLevels] = useState([]);
   const [currentLevel, setCurrentLevel] = useState(-1);
   const [showMenu, setShowMenu] = useState(false);
-  /* Show selector when:
+  /* §2026-05-27 fei — intrinsic video resolution (videoHeight from the
+   * <video> element's decoded frames). Fallback display when no HLS levels
+   * are available (direct .mp4, Safari native HLS, single-level Stream).
+   * Updates on loadedmetadata + resize so portrait/landscape orientation
+   * changes are reflected. */
+  const [videoIntrinsicHeight, setVideoIntrinsicHeight] = useState(0);
+
+  /* Show pill when:
    *   - explicit prop (showQualitySelector={true}) — used by callers with
    *     custom control bars who still want the pill (LibraryPage)
    *   - OR controls={true} (native browser controls) — original default
    *   AND
-   *   - HLS levels exist + > 1 (no point picking from a single level)
-   *   AND
    *   - NOT useCustomControls (Leon round-81): PlayerActionBar 内置自己的
    *     resolution dropdown,fei popover 让位避免双 picker 重复。
    *
-   * Hidden on: direct mp4 (no manifest), Safari native HLS (no programmatic
-   * level switching), single-level Stream manifests, Hero/MasonryGrid
-   * thumbnails (they don't pass controls or showQualitySelector). */
+   * §2026-05-27 fei round 2 — DROPPED the `levels.length > 1` gate.
+   *   Discover content is mixed: most newer videos run on CF Stream HLS
+   *   (multi-level → picker), older R2 .mp4 direct links have no HLS
+   *   (no levels), and short CF Stream encodes sometimes produce only
+   *   one rendition. The previous gate hid the pill silently in 2 out
+   *   of 3 cases → users on Discover reported "看不到分辨率选择".
+   *
+   *   New behavior: pill is ALWAYS shown when caller opts in.
+   *     · ≥ 2 levels → clickable, opens menu (Auto + level list)
+   *     · 1 level    → read-only badge, shows that level's resolution
+   *     · 0 levels   → read-only badge, falls back to videoIntrinsicHeight
+   *     · No metadata yet → pill suppressed (avoids "...")
+   *   This is consistent with YouTube / Vimeo where the gear is always
+   *   visible and the quality submenu reflects what's actually available.
+   *
+   * Hidden on: Hero / MasonryGrid thumbnails (they don't opt in), AND
+   *   surfaces using Leon's PlayerActionBar (it has its own picker). */
   const wantsQualitySelector = showQualitySelectorProp !== undefined
     ? showQualitySelectorProp
     : !!controls;
-  const showQualitySelector = wantsQualitySelector && !useCustomControls && levels.length > 1;
+  const canPickQuality = levels.length > 1;
+  // pill text source — labelForLevel for HLS data, raw videoHeight otherwise.
+  const pillResolutionLabel = (() => {
+    if (canPickQuality) {
+      return currentLevel === -1 ? 'Auto' : (labelForLevel(levels[currentLevel]) || 'Auto');
+    }
+    if (levels.length === 1) {
+      return labelForLevel(levels[0]) || (videoIntrinsicHeight ? `${videoIntrinsicHeight}p` : '');
+    }
+    return videoIntrinsicHeight ? `${videoIntrinsicHeight}p` : '';
+  })();
+  const showQualitySelector = wantsQualitySelector && !useCustomControls && pillResolutionLabel !== '';
 
   // Resolve which URL to feed the <video> element + whether we need hls.js
   const isStream = src && isStreamUrl(src);
@@ -509,6 +539,28 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     else if (ref) ref.current = el;
   };
 
+  /* §2026-05-27 fei round 2 — track intrinsic videoHeight for the
+   *   read-only pill fallback (direct mp4 / single-level Stream cases).
+   *   Listens to loadedmetadata + resize. Resize fires when the actual
+   *   playback resolution changes (e.g. CF Stream ABR ladder switch
+   *   happens on native Safari HLS) — without it the badge would be
+   *   frozen at first-load value. */
+  useEffect(() => {
+    const v = internalRef.current;
+    if (!v) return;
+    const update = () => {
+      const h = v.videoHeight || 0;
+      if (h > 0) setVideoIntrinsicHeight(h);
+    };
+    update();  // first-paint capture (metadata may already be there)
+    v.addEventListener('loadedmetadata', update);
+    v.addEventListener('resize', update);
+    return () => {
+      v.removeEventListener('loadedmetadata', update);
+      v.removeEventListener('resize', update);
+    };
+  }, [src]);
+
   // §2026-05-23 fei: render `poster` as a CSS background-image on the
   //   <video> element itself. Why not just use the native `poster` attr?
   //     · Browsers clear the poster the moment they commit a `src` change
@@ -634,19 +686,26 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       {/* Quality button — small pill at bottom-right. Click toggles popover.
           §2026-05-27 fei — position adapts to `controls`:
             · controls={true}  → bottom-12 (clear of native browser bar)
-            · controls={false} → bottom-2  (no native bar, sit at edge) */}
+            · controls={false} → bottom-2  (no native bar, sit at edge)
+          §2026-05-27 fei round 2 — pill always visible (with read-only
+          fallback to videoIntrinsicHeight when no HLS levels). When
+          read-only: no caret, no hover state, tooltip explains why. */}
       <button
         type="button"
-        onClick={(e) => { e.stopPropagation(); setShowMenu(s => !s); }}
-        className={`absolute right-2 ${controls ? 'bottom-12' : 'bottom-2'} px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm text-white text-[11px] font-medium hover:bg-black/85 transition-colors flex items-center gap-1`}
+        onClick={canPickQuality ? ((e) => { e.stopPropagation(); setShowMenu(s => !s); }) : undefined}
+        disabled={!canPickQuality}
+        title={canPickQuality
+          ? 'Switch playback quality'
+          : (levels.length === 1
+              ? '此视频仅一档画质'
+              : '原始上传未生成多档(单档播放)')}
+        className={`absolute right-2 ${controls ? 'bottom-12' : 'bottom-2'} px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm text-white text-[11px] font-medium ${canPickQuality ? 'hover:bg-black/85 cursor-pointer' : 'cursor-default opacity-80'} transition-colors flex items-center gap-1`}
         style={{ zIndex: 5 }}
         aria-label="Video quality"
-        aria-expanded={showMenu}
+        aria-expanded={canPickQuality ? showMenu : undefined}
       >
-        {currentLevel === -1
-          ? 'Auto'
-          : labelForLevel(levels[currentLevel]) || 'Auto'}
-        <span className="opacity-70">▾</span>
+        {pillResolutionLabel}
+        {canPickQuality && <span className="opacity-70">▾</span>}
       </button>
 
       {/* Popover menu — absolutely positioned just above the button.
