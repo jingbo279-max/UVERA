@@ -542,9 +542,9 @@ export function PlayerActionBar({
             *   Hover (non-active):hover:bg-white/10 subtle wash
             * 容器 px-1 让 selected pill 留呼吸。 */}
           <div
-            className="fixed z-[9999] min-w-[140px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
+            className="fixed z-[9999] min-w-[160px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
             style={{
-              left: Math.max(8, Math.min(resMenuRect.left, window.innerWidth - 148)),
+              left: Math.max(8, Math.min(resMenuRect.left, window.innerWidth - 168)),
               top: resMenuRect.top - 8,
               transform: 'translateY(-100%)',
             }}
@@ -560,25 +560,40 @@ export function PlayerActionBar({
               <span className={`ml-auto text-[10px] ${currentLevel === -1 ? 'text-white/80' : 'opacity-60'}`}>推荐</span>
             </button>
             {/* 标准档位 1080/720/480/360/240(本体最高以下) — §2026-05-28 Leon
-              * round-86:视觉始终一致,不管 levels 是否能实际切换。
-              *   - hls.js 多档(levels>0):applyTier 找最近 level 切
-              *   - Safari/无 hls.js (levels=0):applyTier early return,点了无效
-              *     但 dropdown 关闭(避免静默无反馈),tier 视觉照常显示
-              * 用户 UX 一致 = 看见的总是 1080/720/480/360/240(≤ max);后端切不切
-              * 得了是 implementation detail,不影响 UI。 */}
+              * round-88:levels=[] (非 HLS Stream / Safari native HLS) 时 tier
+              * disabled 视觉(opacity-40 + cursor-not-allowed),点击 no-op。
+              * 用户一眼看出"为什么切不了" — 不是 UI bug,是源不支持切换。 */}
             {visibleTiers.map(h => {
               const active = currentLevel !== -1 && currentPlayingHeight === h;
+              const tierClickable = levels.length > 0;
               return (
                 <button
                   key={h}
-                  onClick={() => applyTier(h)}
-                  className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${active ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
+                  onClick={tierClickable ? (() => applyTier(h)) : undefined}
+                  disabled={!tierClickable}
+                  title={tierClickable ? `切换到 ${h}p` : '此视频源不支持手动切换画质'}
+                  className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 transition-colors ${
+                    active
+                      ? 'bg-accent text-white cursor-default'
+                      : tierClickable
+                        ? 'cursor-pointer hover:bg-white/10'
+                        : 'cursor-not-allowed opacity-40'
+                  }`}
                 >
                   {active && <Check size={12} weight="bold" />}
                   <span className={active ? '' : 'ml-4'}>{h}p</span>
                 </button>
               );
             })}
+            {/* §2026-05-28 Leon round-88 — levels=[] 时底部加诊断行,告诉用户
+              * 切换不可用 + 原因。HLS Stream + hls.js 跑了 = levels>0;直 mp4 /
+              * Safari native HLS = levels=[]。 */}
+            {levels.length === 0 && visibleTiers.length > 0 && (
+              <div className="mt-1 px-2.5 py-1.5 text-[10px] text-white/50 border-t border-white/10 leading-snug">
+                此视频源不支持手动切画质<br/>
+                (直 mp4 或浏览器原生 HLS)
+              </div>
+            )}
           </div>
         </>,
         document.body
