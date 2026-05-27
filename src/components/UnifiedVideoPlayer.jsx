@@ -1,5 +1,6 @@
 import React, { forwardRef, useRef, useEffect, useState } from 'react';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
+import { PlayerActionBar } from '../design-system/primitives/PlayerActionBar';
 
 /* §2026-05-27 fei — video quality selector helpers.
  *
@@ -147,6 +148,23 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     onLevelsChange,
     onLevelChange,
     qualityLevel,
+    /* §2026-05-27 Leon round-81 — customControls opt-in.
+     *
+     * Default false → native HTML5 <video controls> + fei quality popover
+     * (现有行为不变,保护其他 caller)。
+     *
+     * true + pointer:fine (desktop) → 渲染 PlayerActionBar primitive overlay,
+     * 关闭 native controls。统一 UX:Volume hover-expand / Resolution dropdown /
+     * Speed / Autoplay (Infinity) / Fullscreen (CornersOut/In)。
+     *
+     * true + pointer:coarse (mobile) → 仍走 native controls (PlayerActionBar
+     * 内部 isPointerFine 检测,mobile 返回 null)。Mobile 浏览器原生控件触屏
+     * 优化好,自建不一定改善体验。
+     *
+     * 跟 fei 的 onLevelsChange/onLevelChange/qualityLevel controlled-mode 互补:
+     * fei's path = caller 自渲染 quality picker UI (LibraryPage 等);
+     * Leon's path = PlayerActionBar 内置 resolution dropdown 全套自渲染。 */
+    customControls = false,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -154,6 +172,28 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //   .currentTime), AND keep an internal handle for hls.js teardown.
   const internalRef = useRef(null);
   const hlsInstanceRef = useRef(null);
+  /* §2026-05-27 Leon round-81 — customControls wrapper ref。
+   * PlayerActionBar fullscreen target = wrapper(包 video + bar 一起 enter fs)。
+   * 单 video.requestFullscreen() 会丢失 bar overlay。 */
+  const containerRef = useRef(null);
+
+  /* §2026-05-27 Leon round-81 — pointer:fine 分路。
+   * customControls 仅在 desktop (mouse/trackpad) 生效;mobile (touch) 保留
+   * native controls (浏览器触屏优化好,自建未必更佳)。 */
+  const [isPointerFine, setIsPointerFine] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(pointer: fine)');
+    setIsPointerFine(mq.matches);
+    const h = (e) => setIsPointerFine(e.matches);
+    if (mq.addEventListener) mq.addEventListener('change', h);
+    else mq.addListener(h);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', h);
+      else mq.removeListener(h);
+    };
+  }, []);
+  const useCustomControls = customControls && isPointerFine;
 
   /* §2026-05-27 fei — quality selector state.
    *
@@ -174,6 +214,9 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *   - OR controls={true} (native browser controls) — original default
    *   AND
    *   - HLS levels exist + > 1 (no point picking from a single level)
+   *   AND
+   *   - NOT useCustomControls (Leon round-81): PlayerActionBar 内置自己的
+   *     resolution dropdown,fei popover 让位避免双 picker 重复。
    *
    * Hidden on: direct mp4 (no manifest), Safari native HLS (no programmatic
    * level switching), single-level Stream manifests, Hero/MasonryGrid
@@ -181,7 +224,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   const wantsQualitySelector = showQualitySelectorProp !== undefined
     ? showQualitySelectorProp
     : !!controls;
-  const showQualitySelector = wantsQualitySelector && levels.length > 1;
+  const showQualitySelector = wantsQualitySelector && !useCustomControls && levels.length > 1;
 
   // Resolve which URL to feed the <video> element + whether we need hls.js
   const isStream = src && isStreamUrl(src);
@@ -495,12 +538,19 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     ...style,
   } : style;
 
+  /* §2026-05-27 Leon round-81 — wrapped 路径条件:fei quality selector OR
+   * customControls。两者都需要 PlayerActionBar/popover overlay 跟 video 共存
+   * 在一个 wrapper 里。 */
+  const isWrapped = showQualitySelector || useCustomControls;
+
   const videoElement = (
     <video
       ref={setRefs}
       src={videoSrc}
       poster={poster}
-      controls={controls}
+      /* customControls 走 PlayerActionBar overlay,native controls 必须关
+       * (否则双层控件叠加难用)。 */
+      controls={controls && !useCustomControls}
       autoPlay={autoPlay}
       muted={muted}
       loop={loop}
@@ -509,8 +559,8 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       // When wrapped (quality selector mounted), className lives on the
       // wrapper div and the video fills it. Otherwise className stays on
       // the video so single-element callers are unaffected.
-      className={showQualitySelector ? 'w-full h-full' : className}
-      style={showQualitySelector ? undefined : styleWithPosterBg}
+      className={isWrapped ? 'w-full h-full' : className}
+      style={isWrapped ? undefined : styleWithPosterBg}
       onEnded={onEnded}
       onLoadedMetadata={onLoadedMetadata}
       onTimeUpdate={onTimeUpdate ? (e) => onTimeUpdate(e.currentTarget.currentTime) : undefined}
@@ -531,8 +581,33 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *   change. Quality picker only mounts when:
    *     - controls={true} (caller wants a UI)
    *     - levels.length > 1 (HLS manifest has multiple bitrates)
-   *   Direct mp4 + Safari native HLS + single-level Stream all stay bare. */
-  if (!showQualitySelector) return videoElement;
+   *   Direct mp4 + Safari native HLS + single-level Stream all stay bare.
+   *
+   * §2026-05-27 Leon round-81 — customControls 走 wrapped 路径 (即使无 HLS
+   * levels) 因为 PlayerActionBar 自己也要 wrapper 容器 mount overlay。 */
+  if (!isWrapped) return videoElement;
+
+  /* §2026-05-27 Leon round-81 — customControls 路径 (desktop pointer:fine):
+   *   wrapper div (containerRef) 包 video + PlayerActionBar。Fullscreen 目标 =
+   *   wrapper (这样 bar overlay 也跟 enter fullscreen)。 */
+  if (useCustomControls) {
+    return (
+      <div
+        ref={containerRef}
+        className={className}
+        style={{ position: 'relative', ...styleWithPosterBg }}
+      >
+        {videoElement}
+        <PlayerActionBar
+          videoRef={internalRef}
+          containerRef={containerRef}
+          levels={levels}
+          currentLevel={currentLevel}
+          onResolutionChange={applyLevelChoice}
+        />
+      </div>
+    );
+  }
 
   /* §2026-05-27 fei — wrapped path: video + bottom-right quality popover.
    *

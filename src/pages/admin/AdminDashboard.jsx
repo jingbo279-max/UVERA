@@ -3958,11 +3958,15 @@ const CloudflareStreamUploader = () => {
           <div className="mt-4 rounded-xl overflow-hidden aspect-video bg-black max-w-lg mx-auto border border-zinc-800">
             {/* §2026-05-23 fei: was <Stream> iframe; now native via UnifiedVideoPlayer */}
             {/* §2026-05-25 fei: admin preview — keep native download */}
+            {/* §2026-05-27 Leon round-81: customControls = visionOS unified bar */}
             <UnifiedVideoPlayer
               src={`https://videodelivery.net/${uploadResult}/manifest/video.m3u8`}
               controls
-              /* §2026-05-27 fei — quality picker on every full-size player. */
+              /* §2026-05-27 fei — quality picker on every full-size player (mobile fallback). */
               showQualitySelector
+              /* §2026-05-27 Leon round-81 — desktop (pointer:fine) 自动用 PlayerActionBar
+                 (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。 */
+              customControls
               playsInline
               allowDownload
               className="w-full h-full"
@@ -4080,11 +4084,15 @@ const WorksView = ({ works, onDelete }) => {
           <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative">
             {/* §2026-05-23 fei: collapsed Stream/<video> branch to UnifiedVideoPlayer */}
             {/* §2026-05-25 fei: admin preview — keep native download for inspection */}
+            {/* §2026-05-27 Leon round-81: customControls = visionOS unified bar */}
             <UnifiedVideoPlayer
               src={playingVideo}
               controls
-              /* §2026-05-27 fei — quality picker on every full-size player. */
+              /* §2026-05-27 fei — quality picker on every full-size player (mobile fallback). */
               showQualitySelector
+              /* §2026-05-27 Leon round-81 — desktop (pointer:fine) 自动用 PlayerActionBar
+                 (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。 */
+              customControls
               autoPlay
               playsInline
               allowDownload
