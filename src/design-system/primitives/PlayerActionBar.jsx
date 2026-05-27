@@ -559,9 +559,14 @@ export function PlayerActionBar({
               <span className={currentLevel === -1 ? '' : 'ml-4'}>Auto</span>
               <span className={`ml-auto text-[10px] ${currentLevel === -1 ? 'text-white/80' : 'opacity-60'}`}>推荐</span>
             </button>
-            {/* 标准档位 1080/720/480/360/240(本体最高以下) — 仅 levels.length>0
-              * 时渲染 (Safari/无 hls.js 时跳过,只 Auto 可选)。 */}
-            {levels.length > 0 && visibleTiers.map(h => {
+            {/* 标准档位 1080/720/480/360/240(本体最高以下) — §2026-05-28 Leon
+              * round-86:视觉始终一致,不管 levels 是否能实际切换。
+              *   - hls.js 多档(levels>0):applyTier 找最近 level 切
+              *   - Safari/无 hls.js (levels=0):applyTier early return,点了无效
+              *     但 dropdown 关闭(避免静默无反馈),tier 视觉照常显示
+              * 用户 UX 一致 = 看见的总是 1080/720/480/360/240(≤ max);后端切不切
+              * 得了是 implementation detail,不影响 UI。 */}
+            {visibleTiers.map(h => {
               const active = currentLevel !== -1 && currentPlayingHeight === h;
               return (
                 <button
