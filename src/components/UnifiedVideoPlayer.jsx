@@ -201,78 +201,29 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *     Populated on MANIFEST_PARSED; reset on unmount / src change.
    *   currentLevel: -1 = auto (ABR drives), 0..N = manual pick.
    *     Two-way bound: writing to hls.currentLevel actually changes the
-   *     active level; LEVEL_SWITCHED event mirrors back so the popover
+   *     active level; LEVEL_SWITCHED event mirrors back so the picker
    *     reflects what's actually playing (useful when caller flipped Auto
    *     and ABR decided to switch).
-   *   showMenu: popover toggle. Click-outside dismisses (handled inline). */
+   *
+   * §2026-05-27 Leon round-81 — fei popover state (showMenu) 已废弃,
+   * picker UI 由 PlayerActionBar 提供;levels/currentLevel 数据机制保留。 */
   const [levels, setLevels] = useState([]);
   const [currentLevel, setCurrentLevel] = useState(-1);
-  const [showMenu, setShowMenu] = useState(false);
-  /* §2026-05-27 fei — intrinsic video resolution (videoHeight from the
-   * <video> element's decoded frames). Fallback display when no HLS levels
-   * are available (direct .mp4, Safari native HLS, single-level Stream).
-   * Updates on loadedmetadata + resize so portrait/landscape orientation
-   * changes are reflected. */
-  const [videoIntrinsicHeight, setVideoIntrinsicHeight] = useState(0);
-
-  /* Show pill when:
-   *   - explicit prop (showQualitySelector={true}) — used by callers with
-   *     custom control bars who still want the pill (LibraryPage)
-   *   - OR controls={true} (native browser controls) — original default
-   *   AND
-   *   - NOT useCustomControls (Leon round-81): PlayerActionBar 内置自己的
-   *     resolution dropdown,fei popover 让位避免双 picker 重复。
+  /* wantsQualitySelector — fei 原 popover UI 触发 flag,Leon round-81 phase 2
+   * 删除 popover JSX 后此 flag 仅用作 useHlsJs 决策依据 (合并冲突时已被 fei
+   * round 5 revert,见 useHlsJs 处理)。
    *
-   * §2026-05-27 fei round 2 — DROPPED the `levels.length > 1` gate.
-   *   Discover content is mixed: most newer videos run on CF Stream HLS
-   *   (multi-level → picker), older R2 .mp4 direct links have no HLS
-   *   (no levels), and short CF Stream encodes sometimes produce only
-   *   one rendition. The previous gate hid the pill silently in 2 out
-   *   of 3 cases → users on Discover reported "看不到分辨率选择".
+   * Leon: "取其值,样式位置按照我的来" — 保留 showQualitySelector prop
+   * (callers 兼容),但 UI 由 PlayerActionBar (customControls path) 唯一渲染;
+   * fei pill + 弹层菜单已全删。
    *
-   *   New behavior: pill is ALWAYS shown when caller opts in.
-   *     · ≥ 2 levels → clickable, opens menu (Auto + level list)
-   *     · 1 level    → read-only badge, shows that level's resolution
-   *     · 0 levels   → read-only badge, falls back to videoIntrinsicHeight
-   *     · No metadata yet → pill suppressed (avoids "...")
-   *   This is consistent with YouTube / Vimeo where the gear is always
-   *   visible and the quality submenu reflects what's actually available.
-   *
-   * Hidden on: Hero / MasonryGrid thumbnails (they don't opt in), AND
-   *   surfaces using Leon's PlayerActionBar (it has its own picker). */
+   * showQualitySelector prop 兼容性:
+   *   - LibraryPage controlled-mode (onLevelsChange/qualityLevel) 不受影响
+   *   - 其他 showQualitySelector 调用方 (admin/SeriesDetail) 需补 customControls
+   *     才能拿 PlayerActionBar resolution dropdown */
   const wantsQualitySelector = showQualitySelectorProp !== undefined
     ? showQualitySelectorProp
     : !!controls;
-  const canPickQuality = levels.length > 1;
-  // pill text source — labelForLevel for HLS data, raw videoHeight otherwise.
-  const pillResolutionLabel = (() => {
-    if (canPickQuality) {
-      return currentLevel === -1 ? 'Auto' : (labelForLevel(levels[currentLevel]) || 'Auto');
-    }
-    if (levels.length === 1) {
-      return labelForLevel(levels[0]) || (videoIntrinsicHeight ? `${videoIntrinsicHeight}p` : '');
-    }
-    return videoIntrinsicHeight ? `${videoIntrinsicHeight}p` : '';
-  })();
-  /* §2026-05-27 fei round 3 — CRITICAL: wrapper presence is decided by the
-   * caller's INTENT (wantsQualitySelector), NOT by whether label is ready yet.
-   *
-   * The previous gate `... && pillResolutionLabel !== ''` had a fatal flow:
-   *   1. First render: label is '' → showQualitySelector=false → return bare <video>
-   *   2. hls.js attaches to that <video>, manifest parses → setLevels → re-render
-   *   3. label now "Auto" → showQualitySelector=true → return wrapped <div><video></div>
-   *   4. React sees root type change <video>→<div> → UNMOUNTS old video, MOUNTS new
-   *   5. hls.js still pointing at the destroyed DOM node → black screen / no playback
-   *   6. New <video> has src=undefined (hls.js MSE path), nothing ever plays
-   *   7. videoIntrinsicHeight never updates from new video → pill stays empty too
-   *
-   * Symptom fei reported: "在发现首页播放器中还是没有分辨率选择" + black playback.
-   *
-   * Fix: decide wrapper presence at mount time and never change it. Button
-   * visibility (`showPillButton`) gates rendering of the button JSX itself,
-   * not the wrapper. Wrapper presence = caller's opt-in flag, period. */
-  const showQualitySelector = wantsQualitySelector && !useCustomControls;
-  const showPillButton = showQualitySelector && pillResolutionLabel !== '';
 
   // Resolve which URL to feed the <video> element + whether we need hls.js
   const isStream = src && isStreamUrl(src);
@@ -306,7 +257,12 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *
    *   For surfaces with caller-driven pickers (Library / Spark bar):
    *   Safari users will see no Quality button (videoLevels stays empty).
-   *   They still get ABR auto. Trade accepted in favor of playback speed. */
+   *   They still get ABR auto. Trade accepted in favor of playback speed.
+   *
+   *   §2026-05-27 Leon round-81 phase 2 — PlayerActionBar (customControls
+   *   path) 同样受此约束:Safari + customControls 时无 levels,PlayerActionBar
+   *   `{levels.length > 1 && ...}` graceful hide resolution dropdown (其他
+   *   controls 正常)。D-017 mobile mini variant 启动时一并考虑 Safari fallback。 */
   const useHlsJs = isStream && hlsUrl && !canPlayHlsNatively();
 
   // Final video src:
@@ -464,11 +420,10 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         hlsInstanceRef.current = null;
       }
       // Reset selector state so next src change starts clean (no stale
-      // levels from previous video flashing in the popover before new
+      // levels from previous video flashing in the picker before new
       // manifest parses).
       setLevels([]);
       setCurrentLevel(-1);
-      setShowMenu(false);
       // Tell external picker the levels list went away (so it can hide
       // / disable its button while between videos).
       if (typeof onLevelsChange === 'function') onLevelsChange([]);
@@ -507,7 +462,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     if (!hls) return;
     hls.currentLevel = idx;  // -1 for auto, N for manual
     setCurrentLevel(idx);
-    setShowMenu(false);
   };
 
   // §2026-05-23 fei: the play/pause-state-after-mount fix.
@@ -566,27 +520,10 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     else if (ref) ref.current = el;
   };
 
-  /* §2026-05-27 fei round 2 — track intrinsic videoHeight for the
-   *   read-only pill fallback (direct mp4 / single-level Stream cases).
-   *   Listens to loadedmetadata + resize. Resize fires when the actual
-   *   playback resolution changes (e.g. CF Stream ABR ladder switch
-   *   happens on native Safari HLS) — without it the badge would be
-   *   frozen at first-load value. */
-  useEffect(() => {
-    const v = internalRef.current;
-    if (!v) return;
-    const update = () => {
-      const h = v.videoHeight || 0;
-      if (h > 0) setVideoIntrinsicHeight(h);
-    };
-    update();  // first-paint capture (metadata may already be there)
-    v.addEventListener('loadedmetadata', update);
-    v.addEventListener('resize', update);
-    return () => {
-      v.removeEventListener('loadedmetadata', update);
-      v.removeEventListener('resize', update);
-    };
-  }, [src]);
+  /* §2026-05-27 fei round 2 + Leon round-81 phase 2 — intrinsic videoHeight
+   *   tracking 已删除 (原仅用于 fei pill read-only fallback,popover UI 已废弃)。
+   *   D-017 启动时(mobile mini variant + Safari fallback)若需要 PlayerActionBar
+   *   显示 read-only resolution badge 再恢复此 effect 并把数据传给 PlayerActionBar。 */
 
   // §2026-05-23 fei: render `poster` as a CSS background-image on the
   //   <video> element itself. Why not just use the native `poster` attr?
@@ -617,10 +554,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     ...style,
   } : style;
 
-  /* §2026-05-27 Leon round-81 — wrapped 路径条件:fei quality selector OR
-   * customControls。两者都需要 PlayerActionBar/popover overlay 跟 video 共存
-   * 在一个 wrapper 里。 */
-  const isWrapped = showQualitySelector || useCustomControls;
+  /* §2026-05-27 Leon round-81 — wrapped 路径条件:只 customControls 时 wrap。
+   * fei popover UI 已废弃 (Leon: "取其值,样式位置按照我的来"),resolution
+   * dropdown 唯一视觉 = PlayerActionBar 内 Speed 左侧。showQualitySelector
+   * prop 保留只用于 force hls.js on Safari (拿 levels 数据),不再渲染 UI。 */
+  const isWrapped = useCustomControls;
 
   const videoElement = (
     <video
@@ -668,119 +606,31 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
 
   /* §2026-05-27 Leon round-81 — customControls 路径 (desktop pointer:fine):
    *   wrapper div (containerRef) 包 video + PlayerActionBar。Fullscreen 目标 =
-   *   wrapper (这样 bar overlay 也跟 enter fullscreen)。 */
-  if (useCustomControls) {
-    return (
-      <div
-        ref={containerRef}
-        className={className}
-        style={{ position: 'relative', ...styleWithPosterBg }}
-      >
-        {videoElement}
-        <PlayerActionBar
-          videoRef={internalRef}
-          containerRef={containerRef}
-          levels={levels}
-          currentLevel={currentLevel}
-          onResolutionChange={applyLevelChoice}
-        />
-      </div>
-    );
-  }
-
-  /* §2026-05-27 fei — wrapped path: video + bottom-right quality popover.
+   *   wrapper (这样 bar overlay 也跟 enter fullscreen)。
    *
-   *   Layout: wrapper takes caller's className/style (preserves aspect-
-   *   ratio + bg + rounded corners from parent grids). Video fills wrapper.
-   *   Button positioned absolute bottom-right with safe-area inset for the
-   *   browser-native controls bar that sits across the bottom.
+   *   Leon round-81 phase 2 — 删除 fei 原 popover JSX (bottom-right 小 pill
+   *   + 弹层菜单)。Leon: "费做的 showQualitySelector 取其值,样式位置按照我
+   *   的来" — fei 的 hls.js levels 数据机制 + force hls.js on Safari 保留
+   *   (showQualitySelector 跟 onLevelsChange 都继续工作),但 resolution
+   *   picker 视觉统一由 PlayerActionBar 内的 Speed 左侧 dropdown 提供。
    *
-   *   Why bottom-right not top-right: aligns with YouTube/Bilibili/Twitch
-   *   convention. Above the native controls' fullscreen button so the
-   *   user mental model is "settings near controls".
-   *
-   *   z-index reasoning: native controls render in a higher pseudo-element
-   *   layer than DOM children, so on most browsers our button SHOULD be
-   *   above them. But the popover menu must not get clipped by the video
-   *   element's overflow:hidden — wrapper is overflow:visible by default. */
+   *   Mobile pointer:coarse 走 native controls,native HLS 无法切换 levels
+   *   (Safari 限制),视为 known regression — D-017 待补:为 PlayerActionBar
+   *   设计 mobile mini variant (小屏 resolution chip)。 */
   return (
     <div
+      ref={containerRef}
       className={className}
       style={{ position: 'relative', ...styleWithPosterBg }}
     >
       {videoElement}
-
-      {/* Quality button — small pill at bottom-right. Click toggles popover.
-          §2026-05-27 fei — position adapts to `controls`:
-            · controls={true}  → bottom-12 (clear of native browser bar)
-            · controls={false} → bottom-2  (no native bar, sit at edge)
-          §2026-05-27 fei round 2 — pill always visible (with read-only
-          fallback to videoIntrinsicHeight when no HLS levels). When
-          read-only: no caret, no hover state, tooltip explains why.
-          §2026-05-27 fei round 3 — gated on showPillButton (not the
-          wrapper-presence flag) so the wrapper stays mounted while we
-          wait for label data. Suppresses button only, never the wrapper. */}
-      {showPillButton && (
-      <button
-        type="button"
-        onClick={canPickQuality ? ((e) => { e.stopPropagation(); setShowMenu(s => !s); }) : undefined}
-        disabled={!canPickQuality}
-        title={canPickQuality
-          ? 'Switch playback quality'
-          : (levels.length === 1
-              ? '此视频仅一档画质'
-              : '原始上传未生成多档(单档播放)')}
-        className={`absolute right-2 ${controls ? 'bottom-12' : 'bottom-2'} px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm text-white text-[11px] font-medium ${canPickQuality ? 'hover:bg-black/85 cursor-pointer' : 'cursor-default opacity-80'} transition-colors flex items-center gap-1`}
-        style={{ zIndex: 5 }}
-        aria-label="Video quality"
-        aria-expanded={canPickQuality ? showMenu : undefined}
-      >
-        {pillResolutionLabel}
-        {canPickQuality && <span className="opacity-70">▾</span>}
-      </button>
-      )}
-
-      {/* Popover menu — absolutely positioned just above the button.
-          Click an option to switch + close. Click anywhere else closes
-          via the backdrop overlay (invisible full-bleed div). */}
-      {showMenu && (
-        <>
-          <div
-            onClick={() => setShowMenu(false)}
-            className="absolute inset-0"
-            style={{ zIndex: 4 }}
-          />
-          <div
-            className={`absolute right-2 min-w-[120px] rounded-lg bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 ${controls ? 'bottom-20' : 'bottom-10'}`}
-            style={{ zIndex: 6 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => applyLevelChoice(-1)}
-              className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 ${currentLevel === -1 ? 'text-accent font-medium' : ''}`}
-            >
-              {currentLevel === -1 ? '✓ ' : ''}Auto <span className="text-[10px] opacity-60">(Recommended)</span>
-            </button>
-            {/* Levels sorted high → low (4K/1080p first). hls.js returns them
-                low → high by default — reverse so the menu reads like every
-                other video app (best quality at top). */}
-            {[...levels].sort((a, b) => (b.height || 0) - (a.height || 0)).map((lvl) => {
-              const isActive = currentLevel === lvl.index;
-              return (
-                <button
-                  key={lvl.index}
-                  type="button"
-                  onClick={() => applyLevelChoice(lvl.index)}
-                  className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 ${isActive ? 'text-accent font-medium' : ''}`}
-                >
-                  {isActive ? '✓ ' : ''}{labelForLevel(lvl)}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
+      <PlayerActionBar
+        videoRef={internalRef}
+        containerRef={containerRef}
+        levels={levels}
+        currentLevel={currentLevel}
+        onResolutionChange={applyLevelChoice}
+      />
     </div>
   );
 });

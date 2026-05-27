@@ -536,6 +536,9 @@ export default function SeriesDetailPage() {
                    data usage; let them pin to 480p / 720p instead of
                    leaving ABR to drift up to 1080p. */
                 showQualitySelector
+                /* §2026-05-27 Leon round-81 — desktop 用 PlayerActionBar unified bar
+                   (含 resolution dropdown);mobile 走 native (D-017 待补 mobile mini). */
+                customControls
                 autoPlay
                 playsInline
                 className="w-full h-full object-contain"

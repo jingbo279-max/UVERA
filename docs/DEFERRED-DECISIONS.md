@@ -492,6 +492,48 @@ contract / 上传流程）
 
 ---
 
+## D-017 — Mobile resolution picker (PlayerActionBar mini variant)
+
+**状态**:Deferred(等 mobile drama 用户实际反馈 / 整体 mobile player UX 第二轮迭代)
+
+**触发条件**:
+- 任一条满足即可启动重启:
+  - 甲方 / 用户反馈 mobile 上选不了视频清晰度(尤其 SeriesDetail 长剧场景)
+  - Mobile drama 用户流失数据(分辨率切换是手机用户保流量的关键)
+  - 整体 mobile player UX 第二轮迭代(全 mobile UI 系统盘点时一并)
+
+**背景**:Leon round-81 phase 1 删了 fei popover UI(bottom-12 right-2 pill + 弹层菜单),resolution picker 视觉统一到 PlayerActionBar 内 Speed 左侧 dropdown。但 PlayerActionBar 当前只在 desktop(`pointer:fine` media query)渲染,mobile 走 `<video controls>` 走 native HTML5 controls。
+
+**Mobile 上的现状**:
+- iOS Safari native HLS 解码,但**不暴露 levels 也不让 JS 切 level**(浏览器限制)
+- Android Chrome 用 hls.js,理论上能切但当前没有 UI
+- 删 fei popover 后,mobile 用户完全没有 resolution picker(D-017 之前 fei popover 给 Android Chrome 用户提供过)
+
+**Trade-off**:
+- 短期接受 regression(admin / SeriesDetail mobile 失 picker),换设计统一性
+- Desktop 用户 (绝大多数 admin + dramaq 桌面阅读用户) 已得 PlayerActionBar 完整体验
+
+**Fix Plan (启动时)**:
+
+**Option A:PlayerActionBar mobile mini variant**(推荐)
+- 当 `pointer:coarse` 时不再 return null,改 render 简化版:仅 resolution chip(右上角小 pill,点开 dropdown 同 desktop)
+- 不渲染 Volume / Speed / Autoplay / Fullscreen(让 native controls 处理)
+- 优势:统一一个 component,视觉/逻辑一致
+
+**Option B:复活 fei popover 仅 mobile**
+- mobile 还原 fei 原 pill,desktop 走 PlayerActionBar
+- 双 component 维护,视觉不统一
+
+**Option C:不做**
+- Mobile 用户接受不能选清晰度
+- 后端通过 ABR 自动选(对 4G/5G 切换够用,但 wifi 慢 / 流量节省场景不友好)
+
+**估算成本**:Option A 约 60min(mini variant 渲染 + 触屏 dropdown 触发 logic)
+
+**相关讨论**:2026-05-27 round-81 phase 2,Leon: "费做的 showQualitySelector 取其值,样式位置按照我的来"
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
