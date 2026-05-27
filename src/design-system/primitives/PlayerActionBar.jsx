@@ -392,10 +392,17 @@ export function PlayerActionBar({
 
         {/* ── Resolution dropdown (Speed 左侧) ──
           * Label 显示当前实际播放分辨率 (Leon round-82)。无 CaretDown。
-          * §2026-05-28 Leon round-83 fix Q4 — 只 levels.length > 1 时渲染
-          * (出现就一定可点);之前 levels=0/1 时显 disabled label 造成"看着可点
-          * 但点不开"的困惑。Safari + 单 level 视频不显 Resolution btn。 */}
-        {levels.length > 1 && (
+          * §2026-05-28 Leon round-84 — 渲染条件放宽到 "有 metadata 即可"
+          * (intrinsicHeight > 0 OR levels > 0)。始终 clickable,弹 dropdown:
+          *   - levels > 1:Auto + 各 levels 多选 (hls.js 视频)
+          *   - levels <= 1(Safari native HLS / 单档 Stream / 直 mp4):dropdown
+          *     只显 "Auto" 一项(选不了别的但至少看得到当前 res + 一致 UX)
+          *
+          * 历史:
+          *   round-82 levels<=1 时 disabled button 仍渲染 → Leon "点击不弹出"
+          *   round-83 改成只 levels>1 时渲染 → Leon "不见了" (单档 / Safari 隐藏)
+          *   round-84 折中:始终可见且可点,内容 degrade gracefully */}
+        {(levels.length > 0 || intrinsicHeight > 0) && (
           <Tooltip content="Resolution">
             <button
               ref={resBtnRef}
