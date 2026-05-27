@@ -4075,13 +4075,20 @@ const WorksView = ({ works, onDelete }) => {
 
       {playingVideo && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-          <button 
-            className="absolute top-6 right-6 p-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-full transition-colors z-50"
-            onClick={() => setPlayingVideo(null)}
-          >
-            <X size={24} />
-          </button>
           <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative">
+            {/* §2026-05-28 Leon round-83 Q1 — X 关闭按钮移到视频区域右上角
+              * (通用 close 位置)。之前在 fixed inset-0 backdrop 的 top-6 right-6
+              * 是屏幕角,不是 video card 角。现在 absolute 相对 video container
+              * 定位 top-3 right-3 (rounded-2xl overflow-hidden 框内右上角)。
+              * z-10 确保盖在 PlayerActionBar overlay 之上 (但 PlayerActionBar
+              * 在 bottom,不冲突)。 */}
+            <button
+              className="absolute top-3 right-3 z-10 p-2 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white rounded-full transition-colors cursor-pointer"
+              onClick={() => setPlayingVideo(null)}
+              aria-label="Close video"
+            >
+              <X size={20} weight="bold" />
+            </button>
             {/* §2026-05-23 fei: collapsed Stream/<video> branch to UnifiedVideoPlayer */}
             {/* §2026-05-25 fei: admin preview — keep native download for inspection */}
             {/* §2026-05-27 Leon round-81: customControls = visionOS unified bar */}
@@ -4091,8 +4098,10 @@ const WorksView = ({ works, onDelete }) => {
               /* §2026-05-27 fei — quality picker on every full-size player (mobile fallback). */
               showQualitySelector
               /* §2026-05-27 Leon round-81 — desktop (pointer:fine) 自动用 PlayerActionBar
-                 (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。 */
+                 (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。
+                 §2026-05-28 Leon round-83 Q3 — admin Works 单视频预览不需 autoplay loop,隐藏。 */}
               customControls
+              showAutoplay={false}
               autoPlay
               playsInline
               allowDownload

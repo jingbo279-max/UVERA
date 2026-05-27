@@ -165,6 +165,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
      * fei's path = caller 自渲染 quality picker UI (LibraryPage 等);
      * Leon's path = PlayerActionBar 内置 resolution dropdown 全套自渲染。 */
     customControls = false,
+    /* §2026-05-28 Leon round-83 — PlayerActionBar control visibility passthrough。
+     * Admin Works 单视频预览 (无 autoplay loop 需求) 传 showAutoplay={false} 隐藏。
+     * showPiP 默认 true,caller 偶尔 fullscreen-locked 场景可关。 */
+    showAutoplay = true,
+    showPiP = true,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -630,6 +635,8 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         levels={levels}
         currentLevel={currentLevel}
         onResolutionChange={applyLevelChoice}
+        showAutoplay={showAutoplay}
+        showPiP={showPiP}
       />
     </div>
   );

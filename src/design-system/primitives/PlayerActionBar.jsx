@@ -5,6 +5,7 @@ import {
   SpeakerHigh, SpeakerLow, SpeakerSlash,
   CornersOut, CornersIn,
   Infinity as InfinityIcon,
+  PictureInPicture,
   Check,
 } from '@phosphor-icons/react';
 import { Tooltip } from './Tooltip';
@@ -48,6 +49,11 @@ export function PlayerActionBar({
   currentLevel = -1,
   onResolutionChange,
   onAutoplayChange,
+  /* §2026-05-28 Leon round-83 — control visibility props (caller 决定哪些
+   * 不显)。Admin Works 单视频预览不需要 autoplay loop → showAutoplay=false。
+   * 隐藏比 disable 更干净 (Leon Q3 决策:hide)。 */
+  showAutoplay = true,
+  showPiP = true,
   className = '',
 }) {
   // ─────────────────────────────────────────────────────────────────────
@@ -88,6 +94,11 @@ export function PlayerActionBar({
    * 'resize' 事件 fire on ABR ladder switch (Safari native HLS),保证 badge
    * 不被冻在 first-load 值。 */
   const [intrinsicHeight, setIntrinsicHeight] = useState(0);
+  /* §2026-05-28 Leon round-83 — PiP state。
+   * 仅 desktop Chrome / Edge / Safari 14+ 支持 document.pictureInPictureEnabled。
+   * Firefox 跟移动端均不支持,buton 自动 hide 通过 pipSupported check。 */
+  const [isPiP, setIsPiP] = useState(false);
+  const pipSupported = typeof document !== 'undefined' && document.pictureInPictureEnabled;
 
   // popover/dropdown open state
   const [resMenuOpen, setResMenuOpen] = useState(false);
@@ -163,6 +174,21 @@ export function PlayerActionBar({
     };
   }, [containerRef]);
 
+  /* §2026-05-28 Leon round-83 — sync PiP state via video element events。
+   * enterpictureinpicture / leavepictureinpicture 是 spec 标准事件。 */
+  useEffect(() => {
+    const v = videoRef?.current;
+    if (!v) return;
+    const onEnter = () => setIsPiP(true);
+    const onLeave = () => setIsPiP(false);
+    v.addEventListener('enterpictureinpicture', onEnter);
+    v.addEventListener('leavepictureinpicture', onLeave);
+    return () => {
+      v.removeEventListener('enterpictureinpicture', onEnter);
+      v.removeEventListener('leavepictureinpicture', onLeave);
+    };
+  }, [videoRef]);
+
   // Measure dropdown anchor rect for portal positioning
   useLayoutEffect(() => {
     if (resMenuOpen && resBtnRef.current) {
@@ -227,6 +253,21 @@ export function PlayerActionBar({
     setLoop(next);
     onAutoplayChange?.(next);
   };
+
+  const togglePiP = useCallback(async () => {
+    const v = videoRef?.current;
+    if (!v || !pipSupported) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (v.requestPictureInPicture) {
+        await v.requestPictureInPicture();
+      }
+    } catch (e) {
+      // NotAllowedError if user denied / video too small / etc — harmless
+      console.debug('[PlayerActionBar] PiP toggle skipped:', e?.message);
+    }
+  }, [videoRef, pipSupported]);
 
   const toggleFullscreen = useCallback(() => {
     const c = containerRef?.current;
@@ -350,16 +391,16 @@ export function PlayerActionBar({
         </div>
 
         {/* ── Resolution dropdown (Speed 左侧) ──
-          * Label 显示当前实际播放分辨率 (Leon round-82) — Auto / Manual 都给具体
-          * 数字 (e.g. "720p")。无 CaretDown (Leon round-82 #2)。
-          * 只有 hls.js 多 level 时按钮可点 (无 levels 仍显 label 但不交互)。 */}
-        {(levels.length > 1 || intrinsicHeight > 0) && (
+          * Label 显示当前实际播放分辨率 (Leon round-82)。无 CaretDown。
+          * §2026-05-28 Leon round-83 fix Q4 — 只 levels.length > 1 时渲染
+          * (出现就一定可点);之前 levels=0/1 时显 disabled label 造成"看着可点
+          * 但点不开"的困惑。Safari + 单 level 视频不显 Resolution btn。 */}
+        {levels.length > 1 && (
           <Tooltip content="Resolution">
             <button
               ref={resBtnRef}
-              onClick={levels.length > 1 ? (() => setResMenuOpen(o => !o)) : undefined}
-              disabled={levels.length <= 1}
-              className={`${chipBtn} w-auto px-2 text-[11px] font-medium tabular-nums ${levels.length <= 1 ? 'cursor-default opacity-80 hover:bg-transparent' : ''}`}
+              onClick={() => setResMenuOpen(o => !o)}
+              className={`${chipBtn} w-auto px-2 text-[11px] font-medium tabular-nums`}
               aria-label="Resolution"
               aria-expanded={resMenuOpen}
             >
@@ -382,20 +423,42 @@ export function PlayerActionBar({
         </Tooltip>
 
         {/* ── Autoplay (Infinity loop) ──
+          * §2026-05-28 Leon round-83 — caller 可传 showAutoplay={false} 隐藏
+          * (admin Works 单视频预览不需要 loop)。比 disable 更干净。
           * Off 状态 = "disabled 灰态" (Leon round-82 #4):text-white/40 暗淡,
           *   regular weight,无 bg —— 用户看出来"未启用"。
-          * On 状态 = bg-accent/30 + bold weight + 完整 text-white。
-          * Click 切换 video.loop。 */}
-        <Tooltip content={loop ? 'Autoplay on' : 'Autoplay off (click to enable)'}>
-          <button
-            onClick={toggleLoop}
-            className={`${chipBtn} ${loop ? 'bg-accent/30 text-white' : 'text-white/40'}`}
-            aria-label="Autoplay"
-            aria-pressed={loop}
-          >
-            <InfinityIcon size={16} weight={loop ? 'bold' : 'regular'} />
-          </button>
-        </Tooltip>
+          * On 状态 = bg-accent/30 + bold weight + 完整 text-white。 */}
+        {showAutoplay && (
+          <Tooltip content={loop ? 'Autoplay on' : 'Autoplay off (click to enable)'}>
+            <button
+              onClick={toggleLoop}
+              className={`${chipBtn} ${loop ? 'bg-accent/30 text-white' : 'text-white/40'}`}
+              aria-label="Autoplay"
+              aria-pressed={loop}
+            >
+              <InfinityIcon size={16} weight={loop ? 'bold' : 'regular'} />
+            </button>
+          </Tooltip>
+        )}
+
+        {/* ── Picture-in-Picture (PiP) ──
+          * §2026-05-28 Leon round-83 Q2 — native controls 关掉后 PiP 入口
+          * 没了,需要自建 button。Phosphor PictureInPicture icon。
+          * Browser support:Chrome / Edge / Safari 14+,Firefox 不支持 →
+          * document.pictureInPictureEnabled === false 时整 button 隐藏。
+          * caller 可传 showPiP={false} 隐藏 (e.g. fullscreen-locked context)。 */}
+        {showPiP && pipSupported && (
+          <Tooltip content={isPiP ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}>
+            <button
+              onClick={togglePiP}
+              className={`${chipBtn} ${isPiP ? 'bg-accent/30' : ''}`}
+              aria-label={isPiP ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}
+              aria-pressed={isPiP}
+            >
+              <PictureInPicture size={16} weight="bold" />
+            </button>
+          </Tooltip>
+        )}
 
         {/* ── Fullscreen ── */}
         <Tooltip content={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
@@ -419,8 +482,14 @@ export function PlayerActionBar({
             onClick={() => setResMenuOpen(false)}
             className="fixed inset-0 z-[9998]"
           />
+          {/* §2026-05-28 Leon round-83 Q5 — dropdown items 改用 visionOS
+            * Rule #11 selected pill pattern (MEMORY.md):
+            *   Selected:bg-accent text-white pill highlight (+ Check)
+            *   Hover (non-active):hover:bg-white/10 subtle wash
+            * 之前 text-accent font-medium 不符 design system。
+            * Items 加 mx-1 让 selected pill 不顶满,留视觉呼吸。 */}
           <div
-            className="fixed z-[9999] min-w-[140px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1"
+            className="fixed z-[9999] min-w-[140px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
             style={{
               left: Math.max(8, Math.min(resMenuRect.left, window.innerWidth - 148)),
               top: resMenuRect.top - 8,
@@ -430,11 +499,11 @@ export function PlayerActionBar({
           >
             <button
               onClick={() => applyResolution(-1)}
-              className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 flex items-center gap-2 cursor-pointer ${currentLevel === -1 ? 'text-accent font-medium' : ''}`}
+              className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${currentLevel === -1 ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
             >
               {currentLevel === -1 && <Check size={12} weight="bold" />}
               <span className={currentLevel === -1 ? '' : 'ml-4'}>Auto</span>
-              <span className="ml-auto text-[10px] opacity-60">推荐</span>
+              <span className={`ml-auto text-[10px] ${currentLevel === -1 ? 'text-white/80' : 'opacity-60'}`}>推荐</span>
             </button>
             {[...levels].sort((a, b) => (b.height || 0) - (a.height || 0)).map(lvl => {
               const active = currentLevel === lvl.index;
@@ -442,7 +511,7 @@ export function PlayerActionBar({
                 <button
                   key={lvl.index}
                   onClick={() => applyResolution(lvl.index)}
-                  className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 flex items-center gap-2 cursor-pointer ${active ? 'text-accent font-medium' : ''}`}
+                  className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${active ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
                 >
                   {active && <Check size={12} weight="bold" />}
                   <span className={active ? '' : 'ml-4'}>{lvl.height ? `${lvl.height}p` : 'Unknown'}</span>
@@ -462,7 +531,7 @@ export function PlayerActionBar({
             className="fixed inset-0 z-[9998]"
           />
           <div
-            className="fixed z-[9999] min-w-[110px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1"
+            className="fixed z-[9999] min-w-[110px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
             style={{
               left: Math.max(8, Math.min(speedMenuRect.left, window.innerWidth - 118)),
               top: speedMenuRect.top - 8,
@@ -476,7 +545,7 @@ export function PlayerActionBar({
                 <button
                   key={rate}
                   onClick={() => applySpeed(rate)}
-                  className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 flex items-center gap-2 cursor-pointer tabular-nums ${active ? 'text-accent font-medium' : ''}`}
+                  className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer tabular-nums transition-colors ${active ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
                 >
                   {active && <Check size={12} weight="bold" />}
                   <span className={active ? '' : 'ml-4'}>{rate}×</span>
