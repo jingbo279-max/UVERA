@@ -3,31 +3,28 @@ import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } 
 
 /* §2026-05-27 fei — video quality selector helpers.
  *
- *   Maps an HLS level's `height` to a user-facing Chinese label.
- *   We pick a 3-tier scheme (标清/高清/超清) instead of raw resolution
- *   numbers because CF Stream's auto-generated ladder usually emits
- *   3-4 levels (480p/720p/1080p, sometimes 360p) and a 3-tier mental
- *   model matches what users expect from major Chinese video apps
- *   (iQiyi, Tencent Video, Bilibili). Auto stays the default — hls.js
- *   ABR picks the best level for the user's bandwidth in real time.
+ *   Maps an HLS level's `height` to a user-facing label. We use raw
+ *   resolution numbers (1080p / 720p / 480p) instead of tiered Chinese
+ *   labels (超清/高清/标清) because:
+ *     · YouTube, Vimeo, CF Stream's own player, all major Western video
+ *       platforms use raw resolution — it's the universal mental model
+ *     · International users see English unambiguously
+ *     · Power users can tell the actual quality at a glance
+ *
+ *   Auto stays the default — hls.js ABR picks the best level for the
+ *   user's bandwidth in real time.
  *
  *   Edge cases:
- *     · Height ≥ 1080 → 超清 (Ultra HD / 1080p+)
- *     · Height 720-1079 → 高清 (HD / 720p)
- *     · Height 480-719 → 标清 (SD / 480p)
- *     · Height < 480 → 流畅 (Smooth)
- *     · No height (audio-only level) → fallback to bitrate text
+ *     · Height present → `${h}p` (e.g. "1080p", "720p", "480p", "360p")
+ *     · No height (audio-only level) → fallback to bitrate kbps string
  */
 function labelForLevel(level) {
   const h = level?.height;
   if (!h) {
     const kbps = Math.round((level?.bitrate || 0) / 1000);
-    return kbps ? `${kbps} kbps` : '未知';
+    return kbps ? `${kbps}kbps` : 'Unknown';
   }
-  if (h >= 1080) return `超清 ${h}p`;
-  if (h >= 720)  return `高清 ${h}p`;
-  if (h >= 480)  return `标清 ${h}p`;
-  return `流畅 ${h}p`;
+  return `${h}p`;
 }
 
 // §2026-05-23 fei: lazy-load hls.js (~500KB).
@@ -164,16 +161,32 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   const cfUid = isStream ? extractStreamUid(src) : null;
   const hlsUrl = isStream && cfUid ? streamUidToHlsUrl(cfUid) : null;
 
+  /* §2026-05-27 fei — when to actually use hls.js.
+   *
+   *   Normally we let Safari use its native HLS decoder (cheaper, no
+   *   ~500KB hls.js bundle). BUT native HLS does NOT expose level lists
+   *   or programmatic level switching — Safari handles bitrate switching
+   *   entirely internally, no JS hook.
+   *
+   *   So when the caller explicitly opts into the quality selector
+   *   (`showQualitySelector={true}`), we override that default and force
+   *   hls.js on Safari too. The caller is saying "I want the picker UI,
+   *   even at the bundle cost". Hero / MasonryGrid / SparkMode don't opt
+   *   in → Safari users on those surfaces stay on the cheap native path.
+   *
+   *   Library / SeriesDetail / Lightbox = opt-in surfaces, ~500KB once
+   *   lazy-loaded the first time Safari user opens one. */
+  const useHlsJs = isStream && hlsUrl && (!canPlayHlsNatively() || wantsQualitySelector);
+
   // Final video src:
   //   · Direct URL (mp4/webm/etc) — use as-is
-  //   · Stream URL with native HLS support — use hlsUrl, browser decodes natively
-  //   · Stream URL without native HLS — use empty string, hls.js attaches buffer
-  //     manually via MediaSource (effect below)
+  //   · Stream URL going through hls.js → undefined (hls.js attaches via MSE)
+  //   · Stream URL on Safari native HLS path → use hlsUrl directly
   const videoSrc = !isStream
     ? src
-    : (canPlayHlsNatively() && hlsUrl)
-      ? hlsUrl
-      : undefined;  // hls.js will set the source via MSE
+    : useHlsJs
+      ? undefined  // hls.js will set the source via MSE
+      : hlsUrl;    // Safari native HLS
 
   /* §2026-05-25 fei — mobile fullscreen landscape rotation.
    *
@@ -232,15 +245,16 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   }, []);
 
   // §2026-05-22 fei: hls.js attach effect.
-  //   Only runs when: src is a Stream URL AND browser doesn't support
-  //   native HLS (Chrome/Firefox/Android Chrome/Edge).
+  //   Runs when `useHlsJs` resolves true — i.e. either the browser lacks
+  //   native HLS (Chrome/Firefox/Android Chrome/Edge), or the caller asked
+  //   for the quality selector (forces hls.js on Safari too — see useHlsJs
+  //   comment above for why).
   //   hls.js attaches to the <video> element, fetches HLS manifest,
   //   processes chunks via Media Source Extensions, feeds them to <video>.
   //   From React's perspective the <video> is just a normal element —
   //   same reconciliation, same swipe-friendly behavior.
   useEffect(() => {
-    if (!isStream || !hlsUrl) return;
-    if (canPlayHlsNatively()) return;  // Safari handles it natively, skip hls.js
+    if (!useHlsJs) return;
 
     let cancelled = false;
     loadHls().then((Hls) => {
@@ -319,7 +333,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       setCurrentLevel(-1);
       setShowMenu(false);
     };
-  }, [hlsUrl, isStream]);
+  }, [hlsUrl, useHlsJs]);
 
   /* §2026-05-27 fei — apply level switch to hls.js when user picks.
    *
@@ -483,18 +497,21 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     >
       {videoElement}
 
-      {/* Quality button — small pill at bottom-right. Click toggles popover. */}
+      {/* Quality button — small pill at bottom-right. Click toggles popover.
+          §2026-05-27 fei — position adapts to `controls`:
+            · controls={true}  → bottom-12 (clear of native browser bar)
+            · controls={false} → bottom-2  (no native bar, sit at edge) */}
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); setShowMenu(s => !s); }}
-        className="absolute bottom-12 right-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm text-white text-[11px] font-medium hover:bg-black/85 transition-colors flex items-center gap-1"
+        className={`absolute right-2 ${controls ? 'bottom-12' : 'bottom-2'} px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm text-white text-[11px] font-medium hover:bg-black/85 transition-colors flex items-center gap-1`}
         style={{ zIndex: 5 }}
         aria-label="Video quality"
         aria-expanded={showMenu}
       >
         {currentLevel === -1
-          ? '自动'
-          : (labelForLevel(levels[currentLevel]) || '自动').split(' ')[0]}
+          ? 'Auto'
+          : labelForLevel(levels[currentLevel]) || 'Auto'}
         <span className="opacity-70">▾</span>
       </button>
 
@@ -509,7 +526,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
             style={{ zIndex: 4 }}
           />
           <div
-            className="absolute bottom-20 right-2 min-w-[112px] rounded-lg bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1"
+            className={`absolute right-2 min-w-[120px] rounded-lg bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 ${controls ? 'bottom-20' : 'bottom-10'}`}
             style={{ zIndex: 6 }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -518,7 +535,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
               onClick={() => applyLevelChoice(-1)}
               className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 ${currentLevel === -1 ? 'text-accent font-medium' : ''}`}
             >
-              {currentLevel === -1 ? '✓ ' : ''}自动 <span className="text-[10px] opacity-60">(推荐)</span>
+              {currentLevel === -1 ? '✓ ' : ''}Auto <span className="text-[10px] opacity-60">(Recommended)</span>
             </button>
             {/* Levels sorted high → low (4K/1080p first). hls.js returns them
                 low → high by default — reverse so the menu reads like every
