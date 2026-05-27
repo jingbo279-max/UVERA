@@ -483,6 +483,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
   const [generatedScript, setGeneratedScript] = useState(null);
   const scriptGenAttemptedRef = useRef(false);
+
+  /* §2026-05-27 fei — output language override.
+   *
+   *   null      → Auto (走 detectInputLanguage(transcript) 现有自动检测)
+   *   '<lang>'  → 强制指定 (e.g. 'English', 'Chinese (Simplified)', '日本語', ...)
+   *
+   *   场景: 用户中英混输入(80% 英文 + 20% 中文人名)时 detector 看到任一
+   *   汉字就判 Chinese; 拉丁字符语种(法/西/德/葡)默认 English 无法区分;
+   *   有时英文 transcript 想要中文脚本。手动 override 解决这 3 类。
+   *
+   *   持久化到 draft (localStorage + Supabase) 跟其他 wizard state 同周期. */
+  const [outputLanguage, setOutputLanguage] = useState(null);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   // §2026-05-25 fei: debounced server-side draft save timer.
   //   localStorage write happens immediately on every state change; server
   //   write is debounced 3s via this timeout so we don't spam Supabase with
@@ -1106,6 +1119,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (draft.selectedStyle) setSelectedStyle(draft.selectedStyle);
           if (draft.styleName) setSelectedStyleName(draft.styleName);
           if (draft.customStylePrompt) setCustomStylePrompt(draft.customStylePrompt);
+          // §2026-05-27 fei — persist output-language override across sessions
+          if (draft.outputLanguage !== undefined) setOutputLanguage(draft.outputLanguage);
           if (draft.generatedScript) setGeneratedScript(draft.generatedScript);
           if (draft.renderProgress !== undefined) setRenderProgress(draft.renderProgress);
           if (draft.finalConceptUrl) setFinalConceptUrl(draft.finalConceptUrl);
@@ -1275,6 +1290,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       selectedStyle,
       styleName,
       customStylePrompt,  // §2026-05-25 fei — persist user-defined style prompt
+      outputLanguage,     // §2026-05-27 fei — persist language override (null = auto)
       generatedScript,
       renderProgress,
       finalConceptUrl,
@@ -1330,7 +1346,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
     }, 3000);
   }, [
-    step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, customStylePrompt, generatedScript,
+    step, selectedCharacterId, transcript, videoType, selectedStyle, styleName, customStylePrompt, outputLanguage, generatedScript,
     renderProgress, finalConceptUrl, characterBoardUrl, isSequel, isRecast, referenceVideoUrl, sequelTitle,
     sourceWorkId, seriesId, parentId, publishComplete,
     segmentCount, renderedSegments, currentSegmentIdx, combinedVideoUrl,
@@ -1706,10 +1722,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       
       const targetStyle = selectedStyle || 'cinematic-photorealistic';
       
-      // Detect the user's input language so the LLM outputs dialogue + narration
-      // in the same register. Without this hint the model tends to output
-      // whatever its default language is, regardless of what the user typed in.
-      const detectedLanguage = detectInputLanguage(transcript);
+      /* §2026-05-27 fei — language resolution order:
+       *   1. outputLanguage state (user-picked override)  ← if set, win
+       *   2. detectInputLanguage(transcript) (auto detect)  ← default
+       *
+       *   Auto detection covers the common case (Chinese/Japanese/Korean
+       *   inputs get matching script output). User picks override when
+       *   detection misfires (e.g. English + Chinese name mixed input
+       *   triggering Chinese; or wanting English output from a Chinese
+       *   transcript). UI: pill next to "Next: Summon AI" button on
+       *   step 2 (style picker). */
+      const detectedLanguage = outputLanguage || detectInputLanguage(transcript);
 
       // §2026-05-22 fei: 之前 script gen 不论 genre 都只出 ~3 shots,
       //   导致 storyboard prompt 只有 3 个 beat 可参考 → 不够丰富。
@@ -6704,13 +6727,91 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Choose your visual style</h2>
                 <p className="text-sm text-label-secondary">We'll use this style to generate concept art and the final video. (Photorealistic styles may trigger live-person safety review.)</p>
               </div>
-              <button
-                onClick={() => handleGenerateScript(false)}
-                disabled={!selectedStyle}
-                className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
-              >
-                Next: Summon AI <Sparkle size={14} weight="fill" />
-              </button>
+
+              {/* §2026-05-27 fei — language picker + Next button group.
+                  Auto-detect default: shows the resolved language as a hint
+                  (e.g. "Auto · 中文 ▾") so user can SEE what'll be used
+                  before clicking Next. Click pill to override with explicit
+                  pick (中文 / English / 日本語 / 한국어 / Español / Français /
+                  Deutsch / Português / العربية / Русский). Choice persists
+                  to draft so reload/device switch keeps the pick.
+                  Backdrop overlay closes on click-outside. */}
+              <div className="flex-shrink-0 flex items-center gap-2 relative">
+                {(() => {
+                  const SCRIPT_LANG_OPTIONS = [
+                    // [label_shown_in_pill, llm_lang_directive_string]
+                    ['中文',     'Chinese (Simplified or Traditional, matching the user input)'],
+                    ['English',  'English'],
+                    ['日本語',   'Japanese'],
+                    ['한국어',   'Korean'],
+                    ['Español',  'Spanish'],
+                    ['Français', 'French'],
+                    ['Deutsch',  'German'],
+                    ['Português','Portuguese'],
+                    ['العربية',  'Arabic'],
+                    ['Русский',  'Russian'],
+                  ];
+                  // Resolve current label for pill text. If outputLanguage
+                  // null → run detector against transcript so user sees the
+                  // auto-resolved language before they click Next.
+                  const currentLangRaw = outputLanguage || detectInputLanguage(transcript || '');
+                  const currentEntry = SCRIPT_LANG_OPTIONS.find(([, val]) => val === currentLangRaw);
+                  const pillLabel = outputLanguage
+                    ? (currentEntry ? currentEntry[0] : '自定义')
+                    : `自动 · ${currentEntry ? currentEntry[0] : (currentLangRaw.split(/[\s(]/)[0] || 'English')}`;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setLangMenuOpen(s => !s)}
+                        className="px-3 py-1.5 rounded-full bg-background border border-background-tertiary hover:border-accent/50 text-label-secondary hover:text-label text-xs font-medium flex items-center gap-1.5 transition-colors"
+                        title="输出脚本的语言。默认从输入文本自动检测,点这里可手动覆盖。"
+                      >
+                        🌐 <span>{pillLabel}</span>
+                        <span className="opacity-60">▾</span>
+                      </button>
+                      {langMenuOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setLangMenuOpen(false)}
+                          />
+                          <div className="absolute top-full right-0 mt-1 min-w-[180px] rounded-xl bg-background border border-background-tertiary shadow-xl py-1 z-50 max-h-[60vh] overflow-y-auto">
+                            <button
+                              type="button"
+                              onClick={() => { setOutputLanguage(null); setLangMenuOpen(false); }}
+                              className={`w-full text-left px-3 py-2 text-xs hover:bg-background-secondary ${!outputLanguage ? 'text-accent font-medium' : 'text-label'}`}
+                            >
+                              {!outputLanguage ? '✓ ' : '  '}自动检测 <span className="text-[10px] opacity-60">(根据输入文字)</span>
+                            </button>
+                            <div className="my-1 border-t border-background-tertiary" />
+                            {SCRIPT_LANG_OPTIONS.map(([label, val]) => {
+                              const isActive = outputLanguage === val;
+                              return (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  onClick={() => { setOutputLanguage(val); setLangMenuOpen(false); }}
+                                  className={`w-full text-left px-3 py-2 text-xs hover:bg-background-secondary ${isActive ? 'text-accent font-medium' : 'text-label'}`}
+                                >
+                                  {isActive ? '✓ ' : '  '}{label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
+                <button
+                  onClick={() => handleGenerateScript(false)}
+                  disabled={!selectedStyle}
+                  className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
+                >
+                  Next: Summon AI <Sparkle size={14} weight="fill" />
+                </button>
+              </div>
             </div>
             
             {/* §2026-05-22 fei: style picker now filtered by videoType (3
