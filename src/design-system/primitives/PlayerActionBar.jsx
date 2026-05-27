@@ -245,6 +245,23 @@ export function PlayerActionBar({
     setResMenuOpen(false);
   };
 
+  /* §2026-05-28 Leon round-85 — applyTier:用户点标准档位 (1080p/720p/...),
+   * hls.js 找最接近的实际 level 切。如果 levels 数组缺该 tier,fallback 到
+   * 高度最接近的。Safari (levels=[]) 无 tier 可切,这函数不会被调到 (UI 已
+   * gate by levels.length > 0)。 */
+  const applyTier = (targetHeight) => {
+    if (!levels.length) return;
+    // 1. exact match
+    let match = levels.find(l => l.height === targetHeight);
+    // 2. closest match (height-distance sort)
+    if (!match) {
+      match = [...levels].sort((a, b) =>
+        Math.abs((a.height || 0) - targetHeight) - Math.abs((b.height || 0) - targetHeight)
+      )[0];
+    }
+    applyResolution(match?.index ?? -1);
+  };
+
   const toggleLoop = () => {
     const v = videoRef?.current;
     if (!v) return;
@@ -311,6 +328,34 @@ export function PlayerActionBar({
     }
     if (intrinsicHeight > 0) return `${intrinsicHeight}p`;
     return '—';
+  })();
+
+  /* §2026-05-28 Leon round-85 — Resolution dropdown 改固定标准档位列表
+   * (覆盖 80%+ 视频常见档位),按视频本体最高分辨率截断:
+   *   - 视频本体 720p → 列 720/480/360/240(不显 1080p,超本体上限)
+   *   - 视频本体 1080p → 列 1080/720/480/360/240
+   *   - 视频本体 4K → 列 1080/720/480/360/240(我们 ladder cap 1080,够用)
+   *
+   * 用户点击 tier:applyTier 找 hls.js levels 数组里 height 最接近的实际
+   * level 切。Safari (levels=[]) 无 tier 可切 → tier 列表跳过(只显 Auto)。
+   *
+   * 视频本体最高 = max(...levels.map(h), intrinsicHeight)。先取 hls.js 完整
+   * ladder 的 max,无 levels 时退而求 intrinsic(可能不是真本体最高,但
+   * Safari 场景反正切不了,只用于 visual capping 不影响功能)。 */
+  const STANDARD_TIERS = [1080, 720, 480, 360, 240];
+  const sourceMaxHeight = Math.max(
+    ...levels.map(l => l.height || 0),
+    intrinsicHeight,
+    0
+  );
+  const visibleTiers = STANDARD_TIERS.filter(h => h <= sourceMaxHeight);
+  // Selected tier = 当前 playing label 的 height (Auto 模式下 intrinsic,Manual 下 level)
+  const currentPlayingHeight = (() => {
+    if (currentLevel !== -1) {
+      const lvl = levels.find(l => l.index === currentLevel);
+      if (lvl?.height) return lvl.height;
+    }
+    return intrinsicHeight;
   })();
 
   // Don't render on mobile / coarse pointer — caller falls back to native controls
@@ -489,12 +534,13 @@ export function PlayerActionBar({
             onClick={() => setResMenuOpen(false)}
             className="fixed inset-0 z-[9998]"
           />
-          {/* §2026-05-28 Leon round-83 Q5 — dropdown items 改用 visionOS
-            * Rule #11 selected pill pattern (MEMORY.md):
-            *   Selected:bg-accent text-white pill highlight (+ Check)
+          {/* §2026-05-28 Leon round-85 — dropdown 改固定标准档位 (含 max
+            * 以下的所有)。Auto 永远在最上。各档位用 applyTier 找最近 level 切。
+            *
+            * visionOS Rule #11 (MEMORY.md):
+            *   Selected:bg-accent text-white pill (rounded-lg) + Check
             *   Hover (non-active):hover:bg-white/10 subtle wash
-            * 之前 text-accent font-medium 不符 design system。
-            * Items 加 mx-1 让 selected pill 不顶满,留视觉呼吸。 */}
+            * 容器 px-1 让 selected pill 留呼吸。 */}
           <div
             className="fixed z-[9999] min-w-[140px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
             style={{
@@ -504,6 +550,7 @@ export function PlayerActionBar({
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Auto — 永远在最上 */}
             <button
               onClick={() => applyResolution(-1)}
               className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${currentLevel === -1 ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
@@ -512,16 +559,18 @@ export function PlayerActionBar({
               <span className={currentLevel === -1 ? '' : 'ml-4'}>Auto</span>
               <span className={`ml-auto text-[10px] ${currentLevel === -1 ? 'text-white/80' : 'opacity-60'}`}>推荐</span>
             </button>
-            {[...levels].sort((a, b) => (b.height || 0) - (a.height || 0)).map(lvl => {
-              const active = currentLevel === lvl.index;
+            {/* 标准档位 1080/720/480/360/240(本体最高以下) — 仅 levels.length>0
+              * 时渲染 (Safari/无 hls.js 时跳过,只 Auto 可选)。 */}
+            {levels.length > 0 && visibleTiers.map(h => {
+              const active = currentLevel !== -1 && currentPlayingHeight === h;
               return (
                 <button
-                  key={lvl.index}
-                  onClick={() => applyResolution(lvl.index)}
+                  key={h}
+                  onClick={() => applyTier(h)}
                   className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${active ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
                 >
                   {active && <Check size={12} weight="bold" />}
-                  <span className={active ? '' : 'ml-4'}>{lvl.height ? `${lvl.height}p` : 'Unknown'}</span>
+                  <span className={active ? '' : 'ml-4'}>{h}p</span>
                 </button>
               );
             })}
