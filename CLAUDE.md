@@ -65,6 +65,51 @@ curl -sI https://uvera.ai/api/wallet
 
 ---
 
+## 🔀 GitHub PR 工作流 — **用 gh CLI,不开浏览器**
+
+### TL;DR
+
+```bash
+# Feature branch 开发完成:
+git push feifeixp <branch>                           # 推 branch
+gh pr create --repo feifeixp/uvera --base main \
+  --head <branch> --title "..." --body "..."         # 开 PR
+gh pr merge --repo feifeixp/uvera --squash \
+  --delete-branch <branch>                           # 直接 merge
+
+# 然后(从 main):
+git checkout main && git pull
+npm run deploy                                       # 走规范部署链路
+```
+
+### 5/27 fei 实例
+
+之前每次都让 fei 去 GitHub 网页点 "Merge pull request",pop 浏览器 → 找 PR → 点按钮 → 等 → 切回 terminal。**没必要**。`gh pr merge` 一行命令完成,留 PR 历史 + diff + audit trail(merge commit、PR 编号、commits 列表全在 GitHub 上能看)。
+
+### 三个选项对比
+
+| 方式 | 命令 | 优点 | 缺点 |
+|---|---|---|---|
+| ✅ `gh pr merge`(推荐) | `gh pr merge --squash --delete-branch <branch>` | 不开浏览器、留完整 PR 历史、可被 review、CI 跑、auto-cleanup branch | 需要 `gh` CLI 已安装 + 认证(`gh auth login` 一次性) |
+| ⚡ 直接 push main(紧急) | `git push feifeixp HEAD:main` | 最快、零步骤 | 没 PR 历史、跳过 review、`check-deploy-branch.mjs` 仍能挡(必须在 main 上跑 npm run deploy) |
+| 🐢 GitHub 网页点 Merge | 浏览器 → PR → Merge 按钮 | 可视 diff review | 上下文切换费时,Claude 没法自动化 |
+
+### 标准生命周期
+
+```
+Claude commit/push → gh pr create + gh pr merge
+  (worktree, gh CLI 全自动)         (CI auto-run, branch auto-delete)
+     ↓
+切到 main repo dir → git pull → npm run deploy
+  (CLAUDE.md 部署协议)            (Worker + Static Assets → uvera.ai)
+     ↓
+curl 验证(curl https://uvera.ai/ | grep index-...js)
+```
+
+紧急 hotfix(main 已有这次 fix 之前的 broken state):**worktree 直接 `FORCE_DEPLOY=1 npm run deploy`** 跳过分支检查 + 跳过 PR。fix 上线后再补 PR。
+
+---
+
 ## 💬 用户协作规约
 
 - **永远用中文回复 fei**(他原话:"记住永远和我说中文")
