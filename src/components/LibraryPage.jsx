@@ -1750,6 +1750,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   key={currentVideoSrc}
                   src={currentVideoSrc}
                   controls={false}
+                  /* §2026-05-27 fei — explicit opt-in to the HLS quality
+                     selector pill. controls=false hides native browser
+                     controls (we have a custom controls bar below) but
+                     we still want the quality picker, so override the
+                     default 'tied-to-controls' visibility. Pill renders
+                     in player overlay (bottom-right above progress bar). */
+                  showQualitySelector
                   autoPlay
                   playsInline
                   className="w-full h-auto max-h-[70vh] object-contain"

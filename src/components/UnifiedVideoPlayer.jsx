@@ -113,6 +113,16 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
      * their OWN content (separate dedicated downloadVideo.js blob flow),
      * which is fine — they own that work. */
     allowDownload = false,
+    /* §2026-05-27 fei — quality selector visibility override.
+     *
+     * Default behavior: selector shows when `controls={true}` AND the
+     * HLS manifest has > 1 level. Callers with custom control bars
+     * (LibraryPage, etc.) pass `controls={false}` to hide native
+     * controls, which also unintentionally hid the quality pill.
+     * Pass `showQualitySelector={true}` to force-enable it regardless
+     * of `controls`. Hero / MasonryGrid thumbnails stay clean (they
+     * never opt in, no clutter on tiny previews). */
+    showQualitySelector: showQualitySelectorProp,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -134,11 +144,20 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   const [levels, setLevels] = useState([]);
   const [currentLevel, setCurrentLevel] = useState(-1);
   const [showMenu, setShowMenu] = useState(false);
-  // Show selector only when caller wants visible controls + we actually
-  // have multiple levels to pick from. Hides on direct mp4, Safari native
-  // HLS (we can't programmatically switch native HLS levels), and on
-  // single-level Stream manifests (some short videos transcode to 1 ladder).
-  const showQualitySelector = controls && levels.length > 1;
+  /* Show selector when:
+   *   - explicit prop (showQualitySelector={true}) — used by callers with
+   *     custom control bars who still want the pill (LibraryPage)
+   *   - OR controls={true} (native browser controls) — original default
+   *   AND
+   *   - HLS levels exist + > 1 (no point picking from a single level)
+   *
+   * Hidden on: direct mp4 (no manifest), Safari native HLS (no programmatic
+   * level switching), single-level Stream manifests, Hero/MasonryGrid
+   * thumbnails (they don't pass controls or showQualitySelector). */
+  const wantsQualitySelector = showQualitySelectorProp !== undefined
+    ? showQualitySelectorProp
+    : !!controls;
+  const showQualitySelector = wantsQualitySelector && levels.length > 1;
 
   // Resolve which URL to feed the <video> element + whether we need hls.js
   const isStream = src && isStreamUrl(src);
