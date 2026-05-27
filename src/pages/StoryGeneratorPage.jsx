@@ -4906,6 +4906,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <UnifiedVideoPlayer
                     src={lightboxUrl}
                     controls
+                    /* §2026-05-27 fei — quality picker on every full-size player. */
+                    showQualitySelector
                     autoPlay
                     playsInline
                     className="max-w-full max-h-[85vh] rounded-xl shadow-2xl"
@@ -5801,6 +5803,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           src={seg.url}
                           className="w-full aspect-video object-cover bg-black"
                           controls
+                          /* §2026-05-27 fei — quality picker on every full-size player. */
+                          showQualitySelector
                           playsInline
                         />
                       </div>

@@ -346,6 +346,12 @@ export default function LightboxPlayer({
               poster={item.cover}
               className="w-full h-full object-contain"
               controls={false}
+              /* §2026-05-27 fei — quality picker overlay pill. Lightbox's
+                 custom controls panel sits BELOW the video (separate flex
+                 row, not absolute-overlay), so the bottom-right pill inside
+                 the video frame won't be obscured. controls={false} would
+                 normally hide the pill — explicit prop forces it on. */
+              showQualitySelector
               muted={isMuted}
               preload="auto"
               autoPlay={isPlaying}

@@ -531,6 +531,11 @@ export default function SeriesDetailPage() {
                   ? `https://videodelivery.net/${activeEp.stream_uid}/manifest/video.m3u8`
                   : activeEp.video_url}
                 controls
+                /* §2026-05-27 fei — quality picker pill above native bar.
+                   Drama users watching multi-episode content care about
+                   data usage; let them pin to 480p / 720p instead of
+                   leaving ABR to drift up to 1080p. */
+                showQualitySelector
                 autoPlay
                 playsInline
                 className="w-full h-full object-contain"

@@ -1417,6 +1417,11 @@ export default function SparkMode({
                         playsInline
                         autoPlay={isActive && isPlaying}
                         muted={isActive ? isMuted : true}
+                        /* §2026-05-27 fei — quality picker only on the
+                           active slot. prev/next slots are pre-buffered
+                           previews; showing a pill there would visually
+                           clutter the swipe feed. */
+                        showQualitySelector={isActive}
                         /* §2026-05-23 fei: aggressive pre-buffer for next slot.
                            Active (pos=1) gets 'auto' (full buffer).
                            Next   (pos=2) gets 'auto' too — by the time the
@@ -1989,6 +1994,9 @@ export default function SparkMode({
                     autoPlay={isPlaying}
                     muted={isMuted}
                     preload="auto"
+                    /* §2026-05-27 fei — quality picker for desktop Spark
+                       main video. No custom controls bar competes here. */
+                    showQualitySelector
                     className="absolute inset-0 w-full h-full object-contain"
                     onEnded={handleEnded}
                     onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}

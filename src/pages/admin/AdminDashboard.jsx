@@ -3961,6 +3961,8 @@ const CloudflareStreamUploader = () => {
             <UnifiedVideoPlayer
               src={`https://videodelivery.net/${uploadResult}/manifest/video.m3u8`}
               controls
+              /* §2026-05-27 fei — quality picker on every full-size player. */
+              showQualitySelector
               playsInline
               allowDownload
               className="w-full h-full"
@@ -4081,6 +4083,8 @@ const WorksView = ({ works, onDelete }) => {
             <UnifiedVideoPlayer
               src={playingVideo}
               controls
+              /* §2026-05-27 fei — quality picker on every full-size player. */
+              showQualitySelector
               autoPlay
               playsInline
               allowDownload
