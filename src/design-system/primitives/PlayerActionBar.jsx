@@ -6,7 +6,6 @@ import {
   CornersOut, CornersIn,
   Infinity as InfinityIcon,
   PictureInPicture,
-  Check,
 } from '@phosphor-icons/react';
 import { Tooltip } from './Tooltip';
 
@@ -527,79 +526,82 @@ export function PlayerActionBar({
         </div>{/* /Right action group */}
       </div>{/* /Row 2 controls */}
 
-      {/* ── Resolution dropdown portal ── */}
+      {/* ── Resolution dropdown portal ──
+        * §2026-05-28 Leon round-92 — 完全套 SparkMode speed/quality popup 样式
+        * (Leon: "直接调用 Discover/spark mode 的样式,不要试来试去,直接完整
+        * 套用样式")。Source-of-truth = src/components/SparkMode.jsx:2334-2377。
+        *
+        * Container:.glass-frosted-edge (T-1a supporting tier) + borderRadius:20
+        *   + padding:8 + minWidth:96 (跟 quality dropdown 同 minWidth)。
+        * Items:px-3 py-1.5 rounded-full text-xs font-semibold tabular-nums。
+        *   Active = text-vision-primary + bg rgba(255,255,255,0.20) white well。
+        *   Inactive = text-vision-secondary + transparent;hover bg 0.10。
+        * Position:center-X 到 button (translateX -50%),button 上方 8px gap。
+        *
+        * Safari (levels=[]):只显 Auto(Leon round-92 #1),不显 tier 列表。
+        * Chrome (levels>0):Auto + visibleTiers DESC。 */}
       {resMenuOpen && resMenuRect && createPortal(
         <>
           <div
             onClick={() => setResMenuOpen(false)}
             className="fixed inset-0 z-[9998]"
           />
-          {/* §2026-05-28 Leon round-85 — dropdown 改固定标准档位 (含 max
-            * 以下的所有)。Auto 永远在最上。各档位用 applyTier 找最近 level 切。
-            *
-            * visionOS Rule #11 (MEMORY.md):
-            *   Selected:bg-accent text-white pill (rounded-lg) + Check
-            *   Hover (non-active):hover:bg-white/10 subtle wash
-            * 容器 px-1 让 selected pill 留呼吸。 */}
           <div
-            className="fixed z-[9999] min-w-[160px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
+            className="glass-frosted-edge flex flex-col"
             style={{
-              left: Math.max(8, Math.min(resMenuRect.left, window.innerWidth - 168)),
+              position: 'fixed',
+              zIndex: 9999,
+              left: resMenuRect.left + resMenuRect.width / 2,
               top: resMenuRect.top - 8,
-              transform: 'translateY(-100%)',
+              transform: 'translate(-50%, -100%)',
+              borderRadius: 20,
+              padding: 8,
+              minWidth: 96,
             }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Auto — 永远在最上 */}
-            <button
-              onClick={() => applyResolution(-1)}
-              className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${currentLevel === -1 ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
-            >
-              {currentLevel === -1 && <Check size={12} weight="bold" />}
-              <span className={currentLevel === -1 ? '' : 'ml-4'}>Auto</span>
-              <span className={`ml-auto text-[10px] ${currentLevel === -1 ? 'text-white/80' : 'opacity-60'}`}>推荐</span>
-            </button>
-            {/* 标准档位 1080/720/480/360/240(本体最高以下) — §2026-05-28 Leon
-              * round-88:levels=[] (非 HLS Stream / Safari native HLS) 时 tier
-              * disabled 视觉(opacity-40 + cursor-not-allowed),点击 no-op。
-              * 用户一眼看出"为什么切不了" — 不是 UI bug,是源不支持切换。 */}
-            {visibleTiers.map(h => {
+            {(() => {
+              const active = currentLevel === -1;
+              return (
+                <button
+                  onClick={() => applyResolution(-1)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
+                  style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                  onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                  onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                >
+                  Auto
+                </button>
+              );
+            })()}
+            {/* 标准档位 1080/720/480/360/240(本体最高以下) — Chrome (levels>0)
+              * 才显示;Safari (levels=[]) 跳过,只 Auto 可选 (Leon round-92 #1)。 */}
+            {levels.length > 0 && visibleTiers.map(h => {
               const active = currentLevel !== -1 && currentPlayingHeight === h;
-              const tierClickable = levels.length > 0;
               return (
                 <button
                   key={h}
-                  onClick={tierClickable ? (() => applyTier(h)) : undefined}
-                  disabled={!tierClickable}
-                  title={tierClickable ? `切换到 ${h}p` : '此视频源不支持手动切换画质'}
-                  className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 transition-colors ${
-                    active
-                      ? 'bg-accent text-white cursor-default'
-                      : tierClickable
-                        ? 'cursor-pointer hover:bg-white/10'
-                        : 'cursor-not-allowed opacity-40'
-                  }`}
+                  onClick={() => applyTier(h)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
+                  style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                  onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                  onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
                 >
-                  {active && <Check size={12} weight="bold" />}
-                  <span className={active ? '' : 'ml-4'}>{h}p</span>
+                  {h}p
                 </button>
               );
             })}
-            {/* §2026-05-28 Leon round-88 — levels=[] 时底部加诊断行,告诉用户
-              * 切换不可用 + 原因。HLS Stream + hls.js 跑了 = levels>0;直 mp4 /
-              * Safari native HLS = levels=[]。 */}
-            {levels.length === 0 && visibleTiers.length > 0 && (
-              <div className="mt-1 px-2.5 py-1.5 text-[10px] text-white/50 border-t border-white/10 leading-snug">
-                此视频源不支持手动切画质<br/>
-                (直 mp4 或浏览器原生 HLS)
-              </div>
-            )}
           </div>
         </>,
         document.body
       )}
 
-      {/* ── Speed dropdown portal ── */}
+      {/* ── Speed dropdown portal ──
+        * §2026-05-28 Leon round-92 — 完全套 SparkMode speed popup 样式 +
+        * 倍速顺序高→低 (Leon: "speed list 倍速顺序反了。这个也是已经验证
+        * 通过的东西重新造轮子,给自己制造问题")。
+        * 顺序:2× / 1.5× / 1.25× / 1× / 0.75× / 0.5× (高→低)。 */}
       {speedMenuOpen && speedMenuRect && createPortal(
         <>
           <div
@@ -607,24 +609,32 @@ export function PlayerActionBar({
             className="fixed inset-0 z-[9998]"
           />
           <div
-            className="fixed z-[9999] min-w-[110px] rounded-xl bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 px-1"
+            className="glass-frosted-edge flex flex-col"
             style={{
-              left: Math.max(8, Math.min(speedMenuRect.left, window.innerWidth - 118)),
+              position: 'fixed',
+              zIndex: 9999,
+              left: speedMenuRect.left + speedMenuRect.width / 2,
               top: speedMenuRect.top - 8,
-              transform: 'translateY(-100%)',
+              transform: 'translate(-50%, -100%)',
+              borderRadius: 20,
+              padding: 8,
+              minWidth: 72,
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => {
+            {/* 高→低排序(用户视觉自上而下扫描)*/}
+            {[2, 1.5, 1.25, 1, 0.75, 0.5].map(rate => {
               const active = speed === rate;
               return (
                 <button
                   key={rate}
                   onClick={() => applySpeed(rate)}
-                  className={`w-full text-left px-2.5 py-1.5 text-[12px] rounded-lg flex items-center gap-2 cursor-pointer tabular-nums transition-colors ${active ? 'bg-accent text-white' : 'hover:bg-white/10'}`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
+                  style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                  onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                  onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
                 >
-                  {active && <Check size={12} weight="bold" />}
-                  <span className={active ? '' : 'ml-4'}>{rate}×</span>
+                  {rate}×
                 </button>
               );
             })}
