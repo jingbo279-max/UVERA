@@ -18,7 +18,7 @@ import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } 
  *     · Height present → `${h}p` (e.g. "1080p", "720p", "480p", "360p")
  *     · No height (audio-only level) → fallback to bitrate kbps string
  */
-function labelForLevel(level) {
+export function labelForLevel(level) {
   const h = level?.height;
   if (!h) {
     const kbps = Math.round((level?.bitrate || 0) / 1000);
@@ -120,6 +120,33 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
      * of `controls`. Hero / MasonryGrid thumbnails stay clean (they
      * never opt in, no clutter on tiny previews). */
     showQualitySelector: showQualitySelectorProp,
+    /* §2026-05-27 fei — caller-driven quality picker (controlled).
+     *
+     * Three optional hooks for callers that have their OWN controls bar
+     * and want to render a quality button inline with their other buttons
+     * (LibraryPage). The internal pill is independent; callers using these
+     * hooks typically also leave `showQualitySelector` unset so only the
+     * inline UI appears.
+     *
+     *   onLevelsChange(levels) — fires with the level list when the HLS
+     *     manifest parses; fires with [] on unmount / src change. Same
+     *     shape as the internal `levels` state ({index, height, width,
+     *     bitrate}). Caller decides how to render.
+     *
+     *   onLevelChange(idx) — fires with -1 (auto/ABR) or numeric level
+     *     index on every LEVEL_SWITCHED event. Caller mirrors into local
+     *     state to highlight the active option.
+     *
+     *   qualityLevel — controlled level. When this prop changes, we
+     *     write it to hls.currentLevel. -1 = auto, N = specific. Pass
+     *     undefined to leave control entirely internal.
+     *
+     * Side effect: if `onLevelsChange` is provided, hls.js is forced even
+     * on Safari (native HLS doesn't expose levels). Without this opt-in
+     * Safari users would silently see an empty picker. */
+    onLevelsChange,
+    onLevelChange,
+    qualityLevel,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -176,7 +203,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    *
    *   Library / SeriesDetail / Lightbox = opt-in surfaces, ~500KB once
    *   lazy-loaded the first time Safari user opens one. */
-  const useHlsJs = isStream && hlsUrl && (!canPlayHlsNatively() || wantsQualitySelector);
+  const useHlsJs = isStream && hlsUrl && (
+    !canPlayHlsNatively()
+    || wantsQualitySelector
+    || typeof onLevelsChange === 'function'  // caller wants levels → must run hls.js
+  );
 
   // Final video src:
   //   · Direct URL (mp4/webm/etc) — use as-is
@@ -308,7 +339,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         setLevels(ls);
         // currentLevel may already have switched by the time manifest fires;
         // sync once now in addition to the LEVEL_SWITCHED listener below.
-        setCurrentLevel(hls.currentLevel ?? -1);
+        const initial = hls.currentLevel ?? -1;
+        setCurrentLevel(initial);
+        // Notify caller (LibraryPage custom controls bar etc.)
+        if (typeof onLevelsChange === 'function') onLevelsChange(ls);
+        if (typeof onLevelChange === 'function') onLevelChange(initial);
       });
       hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
         if (cancelled) return;
@@ -316,7 +351,9 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         // -1 (auto). Once ABR resolves, hls.currentLevel returns the
         // actual numeric level, even though `hls.autoLevelEnabled` is true.
         // Use autoLevelEnabled to know whether user picked Auto vs manual.
-        setCurrentLevel(hls.autoLevelEnabled ? -1 : data.level);
+        const lv = hls.autoLevelEnabled ? -1 : data.level;
+        setCurrentLevel(lv);
+        if (typeof onLevelChange === 'function') onLevelChange(lv);
       });
     });
 
@@ -332,8 +369,30 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       setLevels([]);
       setCurrentLevel(-1);
       setShowMenu(false);
+      // Tell external picker the levels list went away (so it can hide
+      // / disable its button while between videos).
+      if (typeof onLevelsChange === 'function') onLevelsChange([]);
     };
   }, [hlsUrl, useHlsJs]);
+
+  /* §2026-05-27 fei — apply caller-controlled qualityLevel prop.
+   *
+   * When the parent (e.g. LibraryPage) changes its picker selection,
+   * `qualityLevel` flips through this effect and we mirror it into
+   * hls.currentLevel. The LEVEL_SWITCHED handler will then echo back
+   * through onLevelChange — caller's state stays in sync without a
+   * setState loop because the value matches.
+   *
+   * Guard: skip when uncontrolled (undefined) or when no hls.js instance
+   * (Safari native HLS path doesn't expose level switching anyway). */
+  useEffect(() => {
+    if (qualityLevel === undefined) return;
+    const hls = hlsInstanceRef.current;
+    if (!hls) return;
+    if (hls.currentLevel !== qualityLevel) {
+      hls.currentLevel = qualityLevel;
+    }
+  }, [qualityLevel]);
 
   /* §2026-05-27 fei — apply level switch to hls.js when user picks.
    *

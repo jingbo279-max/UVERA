@@ -11,7 +11,7 @@ import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../dat
 import { listDrafts, deleteDraft as deleteServerDraft } from '../api/draftService';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import { downloadVideo } from '../utils/downloadVideo';
-import UnifiedVideoPlayer from './UnifiedVideoPlayer';
+import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
 import InlineCharacterCreator from './InlineCharacterCreator';
 import { RECAST_ENABLED } from '../data/features';
 
@@ -269,8 +269,19 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const workVideoRef = useRef(null);
   const workVideoContainerRef = useRef(null);
   const speedWrapperRef = useRef(null);
+  const qualityWrapperRef = useRef(null);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
+  /* §2026-05-27 fei — quality picker state. Mirrors Speed picker structure.
+   *   videoLevels: list pushed from UnifiedVideoPlayer via onLevelsChange
+   *     when the HLS manifest parses. Empty until hls.js is ready, also
+   *     reset to [] whenever src changes (e.g. user picks a segment).
+   *   videoLevel: -1 = Auto (ABR), N = manual level. Pushed via onLevelChange
+   *     when LEVEL_SWITCHED fires; also set when user clicks an option in
+   *     the popup (we then pass back via `qualityLevel` prop → hls applies). */
+  const [videoLevels, setVideoLevels] = useState([]);
+  const [videoLevel, setVideoLevel] = useState(-1);
+  const [qualityPopupOpen, setQualityPopupOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -358,6 +369,26 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [speedPopupOpen]);
+
+  // Quality popup: same outside-click pattern as Speed.
+  useEffect(() => {
+    if (!qualityPopupOpen) return;
+    const handler = (e) => {
+      if (qualityWrapperRef.current && !qualityWrapperRef.current.contains(e.target)) {
+        setQualityPopupOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [qualityPopupOpen]);
+
+  // Reset quality state when modal switches to a different work — avoids
+  // a stale level index pointing into the previous video's manifest.
+  useEffect(() => {
+    setVideoLevels([]);
+    setVideoLevel(-1);
+    setQualityPopupOpen(false);
+  }, [selectedWork?.id]);
 
   const PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2];
   const togglePlayPause = () => {
@@ -1750,13 +1781,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   key={currentVideoSrc}
                   src={currentVideoSrc}
                   controls={false}
-                  /* §2026-05-27 fei — explicit opt-in to the HLS quality
-                     selector pill. controls=false hides native browser
-                     controls (we have a custom controls bar below) but
-                     we still want the quality picker, so override the
-                     default 'tied-to-controls' visibility. Pill renders
-                     in player overlay (bottom-right above progress bar). */
-                  showQualitySelector
+                  /* §2026-05-27 fei — quality picker wired into the
+                     custom control bar below (next to the Speed button)
+                     instead of an overlay pill. UnifiedVideoPlayer pushes
+                     levels via onLevelsChange and we control selection
+                     back via qualityLevel. Subscribing to onLevelsChange
+                     also forces hls.js on Safari so levels are exposed
+                     (native Safari HLS hides them from JS). */
+                  onLevelsChange={setVideoLevels}
+                  onLevelChange={setVideoLevel}
+                  qualityLevel={videoLevel}
                   autoPlay
                   playsInline
                   className="w-full h-auto max-h-[70vh] object-contain"
@@ -1960,6 +1994,63 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       </div>
                     )}
                   </div>
+
+                  {/* §2026-05-27 fei — Quality picker (mirrors Speed pattern).
+                      Only rendered when hls.js has parsed ≥ 1 level. For
+                      direct-mp4 / Safari-without-opt-in / single-level
+                      streams: hidden (no quality to choose between).
+                      Levels sorted high → low so 1080p is at the top —
+                      matches every other video app's mental model. */}
+                  {videoLevels.length > 1 && (
+                    <div ref={qualityWrapperRef} className="relative">
+                      <button
+                        onClick={() => setQualityPopupOpen(v => !v)}
+                        aria-label={`Video quality ${videoLevel === -1 ? 'Auto' : labelForLevel(videoLevels[videoLevel])}`}
+                        aria-expanded={qualityPopupOpen}
+                        className="h-9 px-3 rounded-full hover:bg-white/15 flex items-center justify-center text-white text-xs font-semibold tabular-nums cursor-pointer transition-colors"
+                      >
+                        {videoLevel === -1 ? 'Auto' : (labelForLevel(videoLevels[videoLevel]) || 'Auto')}
+                      </button>
+                      {qualityPopupOpen && (
+                        <div
+                          className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
+                          style={{ bottom: 'calc(100% + 8px)', borderRadius: 20, padding: '8px', minWidth: 96 }}
+                        >
+                          {/* Auto option first (the recommended default) */}
+                          {(() => {
+                            const active = videoLevel === -1;
+                            return (
+                              <button
+                                key="auto"
+                                onClick={() => { setVideoLevel(-1); setQualityPopupOpen(false); }}
+                                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-white' : 'text-white/70'}`}
+                                style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                                onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                              >
+                                Auto
+                              </button>
+                            );
+                          })()}
+                          {[...videoLevels].sort((a, b) => (b.height || 0) - (a.height || 0)).map((lvl) => {
+                            const active = videoLevel === lvl.index;
+                            return (
+                              <button
+                                key={lvl.index}
+                                onClick={() => { setVideoLevel(lvl.index); setQualityPopupOpen(false); }}
+                                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-white' : 'text-white/70'}`}
+                                style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                                onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                              >
+                                {labelForLevel(lvl)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-2">
                     {/* §2026-05-25 fei: download progress hint — visible
