@@ -8,6 +8,7 @@ import {
   PictureInPicture,
 } from '@phosphor-icons/react';
 import { Tooltip } from './Tooltip';
+import { VideoReplayButton } from '../composites/VideoOverlayButtons';
 
 /**
  * PlayerActionBar — unified custom video controls overlay (visionOS spec)
@@ -98,6 +99,10 @@ export function PlayerActionBar({
    * Firefox 跟移动端均不支持,buton 自动 hide 通过 pipSupported check。 */
   const [isPiP, setIsPiP] = useState(false);
   const pipSupported = typeof document !== 'undefined' && document.pictureInPictureEnabled;
+  /* §2026-05-28 Leon round-93 — ended state for center Replay overlay。
+   * 'ended' 事件 fire 后,中心显 VideoReplayButton (80×80 .glass-hero) 替代
+   * Play overlay。再 play 重置 currentTime=0 + clear isEnded。 */
+  const [isEnded, setIsEnded] = useState(false);
 
   // popover/dropdown open state
   const [resMenuOpen, setResMenuOpen] = useState(false);
@@ -111,8 +116,9 @@ export function PlayerActionBar({
   useEffect(() => {
     const v = videoRef?.current;
     if (!v) return;
-    const onPlay  = () => setIsPlaying(true);
+    const onPlay  = () => { setIsPlaying(true); setIsEnded(false); };
     const onPause = () => setIsPlaying(false);
+    const onEnded = () => { setIsPlaying(false); setIsEnded(true); };
     const onTime  = () => setCurrentTime(v.currentTime || 0);
     const onMeta  = () => {
       setDuration(v.duration || 0);
@@ -140,6 +146,7 @@ export function PlayerActionBar({
 
     v.addEventListener('play', onPlay);
     v.addEventListener('pause', onPause);
+    v.addEventListener('ended', onEnded);
     v.addEventListener('timeupdate', onTime);
     v.addEventListener('loadedmetadata', onMeta);
     v.addEventListener('durationchange', onMeta);
@@ -149,6 +156,7 @@ export function PlayerActionBar({
     return () => {
       v.removeEventListener('play', onPlay);
       v.removeEventListener('pause', onPause);
+      v.removeEventListener('ended', onEnded);
       v.removeEventListener('timeupdate', onTime);
       v.removeEventListener('loadedmetadata', onMeta);
       v.removeEventListener('durationchange', onMeta);
@@ -157,6 +165,28 @@ export function PlayerActionBar({
       v.removeEventListener('resize', onResize);
     };
   }, [videoRef]);
+
+  /* §2026-05-28 Leon round-93 — click video toggle play/pause。
+   * customControls 关了 native controls,默认 click 不 toggle。这里给 video
+   * element 加 click listener:click → togglePlay (符合 user expectation +
+   * Leon spec "点击视频暂停")。 */
+  useEffect(() => {
+    const v = videoRef?.current;
+    if (!v) return;
+    const onClick = () => {
+      if (isEnded) {
+        v.currentTime = 0;
+        setIsEnded(false);
+        v.play()?.catch(() => {});
+      } else if (v.paused) {
+        v.play()?.catch(() => {});
+      } else {
+        v.pause();
+      }
+    };
+    v.addEventListener('click', onClick);
+    return () => v.removeEventListener('click', onClick);
+  }, [videoRef, isEnded]);
 
   // Sync fullscreen state
   useEffect(() => {
@@ -210,6 +240,14 @@ export function PlayerActionBar({
     if (!v) return;
     if (v.paused) v.play()?.catch(() => {});
     else v.pause();
+  };
+
+  const handleReplay = () => {
+    const v = videoRef?.current;
+    if (!v) return;
+    v.currentTime = 0;
+    setIsEnded(false);
+    v.play()?.catch(() => {});
   };
 
   const toggleMute = () => {
@@ -371,10 +409,35 @@ export function PlayerActionBar({
   /* §2026-05-28 Leon round-82 — 2-row layout (参考 SparkMode / 主流 player):
    *   Row 1 (top):full-width progress bar + 时间 (elapsed 在左,total 在右)
    *   Row 2 (bot):Play/Pause(左) | 右 action group: Vol/Res/Speed/Autoplay/FS
-   *   原 1-row 单条 (round-81) 视觉拥挤 + 进度条太短不便 seek。 */
+   *   原 1-row 单条 (round-81) 视觉拥挤 + 进度条太短不便 seek。
+   *
+   * §2026-05-28 Leon round-93 — 加 center Play / Replay overlay (套 SparkMode):
+   *   暂停:中心显 .glass-hero 80×80 Play btn (filled icon size 32)
+   *   播完:中心显 VideoReplayButton (现成 composite,ArrowCounterClockwise) */
   return (
+    <>
+      {/* Center Play / Replay overlay — 暂停/播完时 80×80 .glass-hero。
+        * pointer-events-none on container 让 video click toggle 不被拦截;
+        * button 上 pointer-events-auto 接 click。 */}
+      {!isPlaying && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-[2]">
+          {isEnded ? (
+            <VideoReplayButton onClick={handleReplay} className="pointer-events-auto" />
+          ) : (
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label="Play"
+              className="glass-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto"
+            >
+              <Play size={32} weight="fill" className="text-white ml-1" />
+            </button>
+          )}
+        </div>
+      )}
+
     <div
-      className={`absolute left-0 right-0 bottom-0 px-3 pt-2 pb-2 bg-gradient-to-t from-black/70 via-black/40 to-transparent ${className}`}
+      className={`absolute left-0 right-0 bottom-0 px-3 pt-2 pb-2 bg-gradient-to-t from-black/70 via-black/40 to-transparent z-[3] ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       {/* ════════════════════════ Row 1: Progress + Time ════════════════════════ */}
@@ -643,6 +706,7 @@ export function PlayerActionBar({
         document.body
       )}
     </div>
+    </>
   );
 }
 
