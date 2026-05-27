@@ -7458,14 +7458,19 @@ export default function AdminDashboard() {
           </h1>
         </div>
         
-        <nav className="flex-1 px-4 space-y-1">
+        {/* 2026-05-27 round-80 (Leon):侧边栏 menu items 超过 viewport 高度时
+          * 直接 clip — 费加 Help/DevLog/Chat/System 等多 tab 后 viewport <
+          * sidebar 内容总高就看不到底部 item。修复:nav 加 overflow-y-auto +
+          * min-h-0(flex child 缺 min-h-0 不会 shrink 出 overflow space)。
+          * 滚动条用 scrollbar-thin token (深色主题适配)。 */}
+        <nav className="flex-1 min-h-0 overflow-y-auto px-4 space-y-1 [scrollbar-width:thin] [scrollbar-color:rgb(63_63_70)_transparent]">
           {menuItems.map(item => (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
-                activeTab === item.id 
-                  ? 'bg-blue-600/10 text-blue-400' 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === item.id
+                  ? 'bg-blue-600/10 text-blue-400'
                   : 'text-zinc-400 hover:bg-zinc-900 hover:text-white'
               }`}
             >
