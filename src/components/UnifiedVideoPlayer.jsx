@@ -281,24 +281,33 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
 
   /* §2026-05-27 fei — when to actually use hls.js.
    *
-   *   Normally we let Safari use its native HLS decoder (cheaper, no
-   *   ~500KB hls.js bundle). BUT native HLS does NOT expose level lists
-   *   or programmatic level switching — Safari handles bitrate switching
-   *   entirely internally, no JS hook.
+   *   Safari (iOS + macOS) has native HLS in <video src={m3u8}>. That path
+   *   is dramatically faster than hls.js:
+   *     · Native: browser decodes directly, no JS in the playback path,
+   *       ~50ms first-frame.
+   *     · hls.js: lazy-load ~500KB JS → parse manifest → fetch first .ts
+   *       via fetch() → MSE → decoder. ~500-1000ms first-frame, plus
+   *       initial bundle download on first request.
    *
-   *   So when the caller explicitly opts into the quality selector
-   *   (`showQualitySelector={true}`), we override that default and force
-   *   hls.js on Safari too. The caller is saying "I want the picker UI,
-   *   even at the bundle cost". Hero / MasonryGrid / SparkMode don't opt
-   *   in → Safari users on those surfaces stay on the cheap native path.
+   *   fei round 5 (2026-05-27) — REVERTED force-hls-on-Safari. An earlier
+   *   change (rounds 1-4) forced hls.js when wantsQualitySelector or
+   *   onLevelsChange was set, so Safari users could see a clickable
+   *   multi-level picker. But CF Stream playback got noticeably slow on
+   *   Safari (all Discover content is on Stream — verified prod, 20/20
+   *   recent items are videodelivery.net), and fei reported "视频加载很慢".
    *
-   *   Library / SeriesDetail / Lightbox = opt-in surfaces, ~500KB once
-   *   lazy-loaded the first time Safari user opens one. */
-  const useHlsJs = isStream && hlsUrl && (
-    !canPlayHlsNatively()
-    || wantsQualitySelector
-    || typeof onLevelsChange === 'function'  // caller wants levels → must run hls.js
-  );
+   *   New behavior:
+   *     · Safari → native HLS (fast). Quality pill shows current playback
+   *       resolution as a read-only badge (videoIntrinsicHeight fallback).
+   *       User can't manually pick — Safari's adaptive HLS handles bitrate
+   *       internally and there's no JS API to hook into it.
+   *     · Chrome / Firefox / Edge → hls.js (no native HLS available). Full
+   *       picker works as designed.
+   *
+   *   For surfaces with caller-driven pickers (Library / Spark bar):
+   *   Safari users will see no Quality button (videoLevels stays empty).
+   *   They still get ABR auto. Trade accepted in favor of playback speed. */
+  const useHlsJs = isStream && hlsUrl && !canPlayHlsNatively();
 
   // Final video src:
   //   · Direct URL (mp4/webm/etc) — use as-is
