@@ -385,15 +385,22 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         backBufferLength: 10,
       });
       hlsInstanceRef.current = hls;
-      hls.loadSource(hlsUrl);
-      hls.attachMedia(video);
 
-      /* §2026-05-27 fei — wire quality-selector state to hls.js events.
-       *   MANIFEST_PARSED fires once after the master manifest + all level
-       *     manifests are loaded → `hls.levels` is fully populated.
-       *   LEVEL_SWITCHED fires every time the active level changes (ABR
-       *     auto-switching or user manual pick) → mirror into React state
-       *     so the popover always reflects what's actually playing. */
+      /* §2026-05-28 Leon round-90 — CRITICAL fix:listener 必须在 loadSource()
+       * 之前注册。Manifest 命中 disk cache (admin Works reload 场景) 时解析
+       * 极快,MANIFEST_PARSED event 可能在 listener 注册前 fire → listener
+       * miss event → levels 永远不被 setState → dropdown 只显 Auto。
+       *
+       * 之前 fei 的 order:loadSource → attachMedia → hls.on(...) 在 cold
+       * fetch 时 OK (manifest XHR 比 .on() 慢),但 cache hit 时 race 失败。
+       *
+       * 新 order:hls.on(...) → loadSource → attachMedia (hls.js 推荐 pattern)。
+       *
+       * MANIFEST_PARSED fires once after the master manifest + all level
+       *   manifests are loaded → `hls.levels` is fully populated.
+       * LEVEL_SWITCHED fires every time the active level changes (ABR
+       *   auto-switching or user manual pick) → mirror into React state
+       *   so the picker always reflects what's actually playing. */
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         if (cancelled) return;
         const ls = (hls.levels || []).map((l, i) => ({
@@ -425,6 +432,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         setCurrentLevel(lv);
         if (typeof onLevelChange === 'function') onLevelChange(lv);
       });
+
+      // listener 注册完才 loadSource + attachMedia,确保 cache-hit fast-parse
+      // 路径也能 fire 到 listener。
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
     });
 
     return () => {
