@@ -8,7 +8,7 @@ import {
 } from '@phosphor-icons/react';
 /* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
  *   ALL playback now, both for visible slots and for branch-prefetch. */
-import UnifiedVideoPlayer from './UnifiedVideoPlayer';
+import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
 import { RECAST_ENABLED } from '../data/features';
@@ -201,11 +201,21 @@ export default function SparkMode({
   const [autoPlayEnabled, setAutoPlayEnabled] = useState(true); // placeholder, no behavior wired
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
   const speedWrapperRef = useRef(null);
-  // 2026-05-03 Leon — Quality popup 取消暴露：audit 显示 prod 全 35 条视频
-  // 都是 single-MP4（asset.uvera.ai），无 CF Stream / HLS 支持，
-  // multi-quality 切换无底层数据。CF Stream 迁移完成后再 cherry-pick 回
-  // commit 08d6929 即可。决策见 docs/decisions/2026-05-03-cf-stream-
-  // multi-quality-pending.md。
+  /* §2026-05-27 fei round 4 — Quality picker integrated into desktop
+   *   controls bar (next to Speed). Replaces the prior internal pill
+   *   from UnifiedVideoPlayer (`showQualitySelector` prop) which floated
+   *   at bottom-right of the FULL pane (absolute inset-0) — visually
+   *   outside the video frame, in the letterbox black area, far from
+   *   the rest of the controls. Bar-integration mirrors the LibraryPage
+   *   pattern and keeps all video controls in one place.
+   *
+   *   Re Leon's 2026-05-03 note about no HLS source: CF Stream migration
+   *   is now in progress, and even single-level content gets a read-only
+   *   pill via videoIntrinsicHeight fallback in UnifiedVideoPlayer. */
+  const [videoLevels, setVideoLevels] = useState([]);
+  const [videoLevel, setVideoLevel] = useState(-1);
+  const [qualityPopupOpen, setQualityPopupOpen] = useState(false);
+  const qualityWrapperRef = useRef(null);
 
   // 2026-05-06 Leon — Right pane comment input state（Phase 1 UI shell;
   // 真实 comments 表 / API / RLS Phase 2 高危需费对齐）。
@@ -275,6 +285,18 @@ export default function SparkMode({
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [speedPopupOpen]);
+
+  /* §2026-05-27 fei — Quality popup outside-click (mirrors Speed). */
+  useEffect(() => {
+    if (!qualityPopupOpen) return;
+    const handler = (e) => {
+      if (qualityWrapperRef.current && !qualityWrapperRef.current.contains(e.target)) {
+        setQualityPopupOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [qualityPopupOpen]);
 
   /* 控件自动隐藏延时 — 单一 source of truth，所有绑 showControls 的元素
    * （控件 bar / prev-next / close 按钮）共享此值。Leon 2026-04-29 改 3000→2000。 */
@@ -1994,9 +2016,14 @@ export default function SparkMode({
                     autoPlay={isPlaying}
                     muted={isMuted}
                     preload="auto"
-                    /* §2026-05-27 fei — quality picker for desktop Spark
-                       main video. No custom controls bar competes here. */
-                    showQualitySelector
+                    /* §2026-05-27 fei round 4 — picker integrated into
+                       Spark's own controls bar (bar-integration pattern,
+                       mirrors LibraryPage). Pass level data via callbacks
+                       and control selection via qualityLevel. Subscribing
+                       also forces hls.js on Safari so levels are exposed. */
+                    onLevelsChange={setVideoLevels}
+                    onLevelChange={setVideoLevel}
+                    qualityLevel={videoLevel}
                     className="absolute inset-0 w-full h-full object-contain"
                     onEnded={handleEnded}
                     onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
@@ -2349,6 +2376,68 @@ export default function SparkMode({
                   </div>
                 )}
               </div>
+
+              {/* §2026-05-27 fei round 4 — Quality picker (mirrors Speed
+                  styling). Only renders when hls.js exposed ≥ 2 levels;
+                  direct mp4 / single-level CF Stream get no button (no
+                  point picking from one option — Auto handles it). Popup
+                  reuses the same glass-frosted-edge chrome as Speed. */}
+              {videoLevels.length > 1 && (
+                <div ref={qualityWrapperRef} className="relative">
+                  <button
+                    onClick={() => setQualityPopupOpen(v => !v)}
+                    className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors tabular-nums"
+                    aria-label={`Video quality ${videoLevel === -1 ? 'Auto' : labelForLevel(videoLevels[videoLevel])}`}
+                    aria-expanded={qualityPopupOpen}
+                  >
+                    {videoLevel === -1 ? 'Auto' : (labelForLevel(videoLevels[videoLevel]) || 'Auto')}
+                  </button>
+                  {qualityPopupOpen && (
+                    <div
+                      className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
+                      style={{
+                        bottom: 'calc(100% + 56px)',
+                        borderRadius: 20,
+                        padding: '8px',
+                        minWidth: 96,
+                      }}
+                    >
+                      {/* Auto first (recommended default) */}
+                      {(() => {
+                        const active = videoLevel === -1;
+                        return (
+                          <button
+                            key="auto"
+                            onClick={() => { setVideoLevel(-1); setQualityPopupOpen(false); }}
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
+                            style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                            onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                            onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                          >
+                            Auto
+                          </button>
+                        );
+                      })()}
+                      {/* High → low (1080p first) */}
+                      {[...videoLevels].sort((a, b) => (b.height || 0) - (a.height || 0)).map((lvl) => {
+                        const active = videoLevel === lvl.index;
+                        return (
+                          <button
+                            key={lvl.index}
+                            onClick={() => { setVideoLevel(lvl.index); setQualityPopupOpen(false); }}
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
+                            style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
+                            onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
+                            onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
+                          >
+                            {labelForLevel(lvl)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* §2026-05-25 fei — Download button removed from public
                   player chrome. Was showing on EVERY video (not just user's
