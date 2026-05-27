@@ -2962,17 +2962,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const blob = new Blob([outputData.buffer], { type: 'video/mp4' });
       const file = new File([blob], `merged_${Date.now()}.mp4`, { type: 'video/mp4' });
       
-      // Upload merged file
-      const mergedUrl = await uploadToSecureOSS(file);
-      
-      // Set as the final video
-      setPreviewVideoUrl(mergedUrl);
-      setFinalVideoUrl(mergedUrl);
+      /* §2026-05-26 fei — Two-stage upload (architectural alignment with
+       *   Quick Mode + single-segment Free Mode).
+       *
+       *   Before: merged mp4 stayed on R2 only (uploadToSecureOSS misleading
+       *   name — it's R2 not Aliyun OSS). Asymmetry vs single-segment which
+       *   lives on CF Stream: merged video lost HLS adaptive bitrate, free-
+       *   tier watermark, and the unified /api/stream/download-proxy path.
+       *
+       *   After: R2 upload first (so user has an instantly playable URL
+       *   right when ffmpeg finishes), then fire-and-forget Stream upload
+       *   in the background (worker pulls from the R2 URL — handles
+       *   transcode + watermark serverside). DB row INSERTs with R2 URL
+       *   initially, then PATCHes to Stream URL once the worker pull
+       *   completes. Pattern mirrors line 3382-3402's Quick Mode flow. */
+      const mergedR2Url = await uploadToSecureOSS(file);
+
+      // User-visible state goes live with R2 URL immediately. Plays via
+      // UnifiedVideoPlayer's direct-mp4 branch. Stream URL kicks in on
+      // page reload after the background pull finishes.
+      setPreviewVideoUrl(mergedR2Url);
+      setFinalVideoUrl(mergedR2Url);
       setStep(4);
       setRenderProgress(4);
-      
-      // Auto-save to works
+
+      // Auto-save to works (synchronous so user sees the row appear in Library
+      // immediately + has a retry handle if it fails). Bg Stream upload below.
       const { data: authData } = await supabase.auth.getSession();
+      let savedRowId = null;
       if (authData?.session) {
         /* §2026-05-25 fei (Leon ask): also tag the combined-segments row
          *   with the videoType so it categorizes correctly on Discover.
@@ -2986,7 +3003,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const mergePayload = {
           artist: authData.session.user.id,
           title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
-          video: mergedUrl,
+          video: mergedR2Url,
           media_kind: 'Video',
           published: false,
           tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
@@ -3004,7 +3021,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               help: '合并后的视频可以在预览处继续播放(URL 仍有效)。点「重试保存」可以直接写入 Library,不需要重新合并。',
               retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
             });
-            return;
+            return null;
           }
           if (!insertedData || insertedData.length === 0) {
             console.warn('[merge] insert returned empty rows — likely RLS denial');
@@ -3014,14 +3031,45 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               help: '请刷新页面或重新登录后,点「重试保存」。',
               retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
             });
-            return;
+            return null;
           }
           setInsertedWorkId(insertedData[0].id);
           setLibrarySaveError(null);
+          return insertedData[0].id;
         };
-        await attemptMergeInsert();
+        savedRowId = await attemptMergeInsert();
       }
-      
+
+      // ── Background CF Stream upload (fire-and-forget) ─────────────────
+      // Workers /api/stream/upload-from-url pulls the R2 URL into CF Stream.
+      // Once Stream returns its iframe URL, PATCH the DB row to use it so
+      // future loads benefit from HLS adaptive + watermark. R2 URL stays
+      // valid (we don't delete) so any in-flight viewer keeps playing
+      // through the cutover.
+      if (savedRowId) {
+        (async () => {
+          try {
+            const streamUrl = await uploadUrlToCloudflareStream(mergedR2Url, {
+              taskId: `merge_${Date.now()}`,
+            });
+            console.log('[merge] ✅ Stream mirror done:', streamUrl);
+            const { error: patchErr } = await supabase
+              .from('recommended_content')
+              .update({ video: streamUrl })
+              .eq('id', savedRowId);
+            if (patchErr) {
+              console.error('[merge] Stream URL PATCH failed (R2 URL stays):', patchErr);
+            } else {
+              console.log('[merge] ✅ DB row patched to Stream URL');
+            }
+          } catch (streamErr) {
+            // R2 URL is already in DB + still works — Stream is best-effort.
+            // Logging only; no UI surface (user already sees Generation complete).
+            console.warn('[merge] Stream mirror failed (non-fatal, R2 URL persists):', streamErr.message);
+          }
+        })();
+      }
+
       // Cleanup FFmpeg FS
       for (const f of inputFiles) { try { await ffmpeg.deleteFile(f); } catch {} }
       try { await ffmpeg.deleteFile('concat.txt'); } catch {}
