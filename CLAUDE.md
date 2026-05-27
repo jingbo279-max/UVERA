@@ -110,6 +110,60 @@ migrations/           ← 历史 migrations (老路径,新的放 supabase/migrat
 
 ---
 
+## ☁️ Cloudflare zone 配置 — 踩坑警告
+
+zone:`uvera.ai`(ID `081bbc40356aa028d8344e3c22b2c734`,Free plan)
+覆盖子域:`uvera.ai`(Worker)+ `asset.uvera.ai`(R2 bucket public domain)
+
+### ⛔ "I'm Under Attack" 模式 — **绝对不能随便开**
+
+5/26 fei 实例:为找 Bot Fight Mode toggle,误开了 "I'm Under Attack"。后果:
+- 整个 zone(包括 `asset.uvera.ai` 静态图)被强制 JS challenge
+- **BytePlus 下不到角色设定图 / 分镜图** → 视频生成全失败(`resource download failed` 错误)
+- **Stripe webhook / 任何 API client 全挂**(它们都没浏览器跑不了 JS)
+- **中国 IP 用户进 uvera.ai 困难**(challenge 通过率低)
+- 浏览器用户能用(JS challenge 自动通过 + 30 分钟 cookie),所以 fei 自己以为没事
+
+**症状识别:**
+```bash
+curl -sI https://uvera.ai/ | grep -iE "cf-mitigated|HTTP"
+# 看到: HTTP/2 403 + cf-mitigated: challenge → Under Attack 开着
+# 看到: HTTP/2 200 → 正常
+```
+
+**修复方式:**
+
+UI 路径:dash.cloudflare.com → uvera.ai zone → **Security → Settings → Security Level → Medium**(不是 High,不是 Under Attack)
+
+API 路径(需要 `Zone Settings:Edit` 权限的 token):
+```bash
+curl -X PATCH "https://api.cloudflare.com/client/v4/zones/081bbc40356aa028d8344e3c22b2c734/settings/security_level" \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"value":"medium"}'
+```
+
+### 真要防 bot 攻击:用 WAF Custom Rules 针对路径
+
+不要全 zone 拉 Security Level。正确做法:
+- **Security → WAF → Custom Rules**
+- 针对具体高危路径(`/api/wallet`、`/api/stripe/*`)加 rate limit
+- 或针对 ASN / 国家加 challenge,不影响其他流量
+
+### 排查工具
+
+```bash
+# 看当前 security level
+curl -sH "Authorization: Bearer <token>" \
+  https://api.cloudflare.com/client/v4/zones/081bbc40356aa028d8344e3c22b2c734/settings/security_level
+
+# 最近 firewall events(找谁拦了谁)
+curl -sH "Authorization: Bearer <token>" \
+  "https://api.cloudflare.com/client/v4/zones/081bbc40356aa028d8344e3c22b2c734/security/events?limit=20"
+```
+
+---
+
 ## 📦 常见操作 cheat sheet
 
 ```bash

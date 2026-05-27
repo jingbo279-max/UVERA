@@ -3006,17 +3006,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const blob = new Blob([outputData.buffer], { type: 'video/mp4' });
       const file = new File([blob], `merged_${Date.now()}.mp4`, { type: 'video/mp4' });
       
-      // Upload merged file
-      const mergedUrl = await uploadToSecureOSS(file);
-      
-      // Set as the final video
-      setPreviewVideoUrl(mergedUrl);
-      setFinalVideoUrl(mergedUrl);
+      /* §2026-05-26 fei — Two-stage upload (architectural alignment with
+       *   Quick Mode + single-segment Free Mode).
+       *
+       *   Before: merged mp4 stayed on R2 only (uploadToSecureOSS misleading
+       *   name — it's R2 not Aliyun OSS). Asymmetry vs single-segment which
+       *   lives on CF Stream: merged video lost HLS adaptive bitrate, free-
+       *   tier watermark, and the unified /api/stream/download-proxy path.
+       *
+       *   After: R2 upload first (so user has an instantly playable URL
+       *   right when ffmpeg finishes), then fire-and-forget Stream upload
+       *   in the background (worker pulls from the R2 URL — handles
+       *   transcode + watermark serverside). DB row INSERTs with R2 URL
+       *   initially, then PATCHes to Stream URL once the worker pull
+       *   completes. Pattern mirrors line 3382-3402's Quick Mode flow. */
+      const mergedR2Url = await uploadToSecureOSS(file);
+
+      // User-visible state goes live with R2 URL immediately. Plays via
+      // UnifiedVideoPlayer's direct-mp4 branch. Stream URL kicks in on
+      // page reload after the background pull finishes.
+      setPreviewVideoUrl(mergedR2Url);
+      setFinalVideoUrl(mergedR2Url);
       setStep(4);
       setRenderProgress(4);
-      
-      // Auto-save to works
+
+      // Auto-save to works (synchronous so user sees the row appear in Library
+      // immediately + has a retry handle if it fails). Bg Stream upload below.
       const { data: authData } = await supabase.auth.getSession();
+      let savedRowId = null;
       if (authData?.session) {
         /* §2026-05-25 fei (Leon ask): also tag the combined-segments row
          *   with the videoType so it categorizes correctly on Discover.
@@ -3030,7 +3047,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const mergePayload = {
           artist: authData.session.user.id,
           title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
-          video: mergedUrl,
+          video: mergedR2Url,
           media_kind: 'Video',
           published: false,
           tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
@@ -3048,7 +3065,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               help: '合并后的视频可以在预览处继续播放(URL 仍有效)。点「重试保存」可以直接写入 Library,不需要重新合并。',
               retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
             });
-            return;
+            return null;
           }
           if (!insertedData || insertedData.length === 0) {
             console.warn('[merge] insert returned empty rows — likely RLS denial');
@@ -3058,14 +3075,45 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               help: '请刷新页面或重新登录后,点「重试保存」。',
               retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
             });
-            return;
+            return null;
           }
           setInsertedWorkId(insertedData[0].id);
           setLibrarySaveError(null);
+          return insertedData[0].id;
         };
-        await attemptMergeInsert();
+        savedRowId = await attemptMergeInsert();
       }
-      
+
+      // ── Background CF Stream upload (fire-and-forget) ─────────────────
+      // Workers /api/stream/upload-from-url pulls the R2 URL into CF Stream.
+      // Once Stream returns its iframe URL, PATCH the DB row to use it so
+      // future loads benefit from HLS adaptive + watermark. R2 URL stays
+      // valid (we don't delete) so any in-flight viewer keeps playing
+      // through the cutover.
+      if (savedRowId) {
+        (async () => {
+          try {
+            const streamUrl = await uploadUrlToCloudflareStream(mergedR2Url, {
+              taskId: `merge_${Date.now()}`,
+            });
+            console.log('[merge] ✅ Stream mirror done:', streamUrl);
+            const { error: patchErr } = await supabase
+              .from('recommended_content')
+              .update({ video: streamUrl })
+              .eq('id', savedRowId);
+            if (patchErr) {
+              console.error('[merge] Stream URL PATCH failed (R2 URL stays):', patchErr);
+            } else {
+              console.log('[merge] ✅ DB row patched to Stream URL');
+            }
+          } catch (streamErr) {
+            // R2 URL is already in DB + still works — Stream is best-effort.
+            // Logging only; no UI surface (user already sees Generation complete).
+            console.warn('[merge] Stream mirror failed (non-fatal, R2 URL persists):', streamErr.message);
+          }
+        })();
+      }
+
       // Cleanup FFmpeg FS
       for (const f of inputFiles) { try { await ffmpeg.deleteFile(f); } catch {} }
       try { await ffmpeg.deleteFile('concat.txt'); } catch {}
@@ -3503,6 +3551,86 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         let insertedRowId = null;
         try {
           const { data: authData } = await supabase.auth.getSession();
+          /* §2026-05-27 fei — Session-missing branch was previously silent.
+           *   When supabase.auth.getSession() returns null (token expired
+           *   between login + render completion, OAuth refresh failed, third-
+           *   party cookie blocked, etc.), the old code's `if (authData?.session)`
+           *   skipped the entire INSERT WITHOUT ANY UI. User saw "Generation
+           *   complete" + playable video but Library stayed empty — exactly
+           *   the symptom fei reported 2026-05-27 ("新流程的视频依然没有出
+           *   现在 Library 中"). Two video tasks succeeded (Seedance task IDs
+           *   in generation_logs) but recommended_content gained 0 rows.
+           *
+           *   Now: if no session, surface a banner + retry that re-fetches
+           *   the session at retry time. After user re-logs (or session
+           *   refresh completes async), they click retry and the insert
+           *   reuses the same video URL — no re-render, no credit burn. */
+          if (!authData?.session) {
+            console.warn('[background] No active session — INSERT skipped, surfacing banner so user can recover');
+            const tryInsertAfterAuth = async () => {
+              const { data: freshAuth } = await supabase.auth.getSession();
+              if (!freshAuth?.session) {
+                setLibrarySaveError({
+                  title: '仍未检测到登录',
+                  message: '请刷新页面或重新登录后再点「重试保存」。',
+                  help: '视频已渲染成功(预览处仍可播)。登录恢复后点重试即写入 Library,无需重新生成。',
+                  retry: tryInsertAfterAuth,
+                });
+                return;
+              }
+              // Have session now → re-enter the main insert path. Easiest =
+              // recursive call into this whole resumeVideoPolling closure is
+              // overkill; just build the payload inline + insert.
+              const probedAR = await probeAspectRatio(outVideoUrl);
+              const draftStr = localStorage.getItem('uvera_story_draft');
+              const draftData = draftStr ? JSON.parse(draftStr) : {};
+              const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
+              if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
+              if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
+              if (draftData.isRecast) baseTags.push('#Recast');
+              const payload = {
+                artist: freshAuth.session.user.id,
+                title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
+                video: outVideoUrl,
+                cover: currentConceptUrl,
+                media_kind: 'Video',
+                aspect_ratio: probedAR,
+                published: false,
+                tags: baseTags,
+              };
+              const { data: ins, error: insE } = await supabase
+                .from('recommended_content').insert([payload]).select();
+              if (insE) {
+                setLibrarySaveError({
+                  title: '重试保存失败',
+                  message: insE.message || JSON.stringify(insE),
+                  help: '可以再点一次重试。',
+                  retry: tryInsertAfterAuth,
+                });
+                return;
+              }
+              if (!ins || ins.length === 0) {
+                setLibrarySaveError({
+                  title: 'RLS 拒绝',
+                  message: '权限被拒(空 rows)。请确认登录账户与渲染时一致。',
+                  retry: tryInsertAfterAuth,
+                });
+                return;
+              }
+              insertedRowId = ins[0].id;
+              setInsertedWorkId(insertedRowId);
+              setLibrarySaveError(null);
+              console.log(`[background] ✅ recovered, inserted recommended_content.id=${insertedRowId}`);
+            };
+            setLibrarySaveError({
+              title: '保存到 Library 暂停 — 登录已失效',
+              message: '渲染时拿不到登录 session,Library 写入被跳过。视频本身已渲染成功(预览处可播)。',
+              help: '请刷新页面或重新登录后,点「重试保存」即可写入 Library — 无需重新生成视频。',
+              retry: tryInsertAfterAuth,
+            });
+            return;  // exit the inner background promise; insert path resumes via banner retry
+          }
+
           if (authData?.session) {
             const probedAR = await probeAspectRatio(outVideoUrl);
             const draftStr = localStorage.getItem('uvera_story_draft');
