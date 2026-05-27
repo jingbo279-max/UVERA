@@ -402,6 +402,10 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
           width: l.width,
           bitrate: l.bitrate,
         }));
+        // §2026-05-28 Leon round-89 — diagnostic log:让 Leon 看 hls.js 实际
+        // 给的 levels。CF Stream 单 ladder 视频会只给 1 个 level,Resolution
+        // dropdown tier 切不了不是 frontend bug 是 CF Stream 转码没生成多档。
+        console.info('[UnifiedVideoPlayer] HLS manifest parsed —', ls.length, 'levels:', ls.map(l => `${l.height}p@${Math.round(l.bitrate/1000)}kbps`).join(', ') || '(empty)');
         setLevels(ls);
         // currentLevel may already have switched by the time manifest fires;
         // sync once now in addition to the LEVEL_SWITCHED listener below.
