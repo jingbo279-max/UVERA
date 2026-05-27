@@ -3507,6 +3507,86 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         let insertedRowId = null;
         try {
           const { data: authData } = await supabase.auth.getSession();
+          /* §2026-05-27 fei — Session-missing branch was previously silent.
+           *   When supabase.auth.getSession() returns null (token expired
+           *   between login + render completion, OAuth refresh failed, third-
+           *   party cookie blocked, etc.), the old code's `if (authData?.session)`
+           *   skipped the entire INSERT WITHOUT ANY UI. User saw "Generation
+           *   complete" + playable video but Library stayed empty — exactly
+           *   the symptom fei reported 2026-05-27 ("新流程的视频依然没有出
+           *   现在 Library 中"). Two video tasks succeeded (Seedance task IDs
+           *   in generation_logs) but recommended_content gained 0 rows.
+           *
+           *   Now: if no session, surface a banner + retry that re-fetches
+           *   the session at retry time. After user re-logs (or session
+           *   refresh completes async), they click retry and the insert
+           *   reuses the same video URL — no re-render, no credit burn. */
+          if (!authData?.session) {
+            console.warn('[background] No active session — INSERT skipped, surfacing banner so user can recover');
+            const tryInsertAfterAuth = async () => {
+              const { data: freshAuth } = await supabase.auth.getSession();
+              if (!freshAuth?.session) {
+                setLibrarySaveError({
+                  title: '仍未检测到登录',
+                  message: '请刷新页面或重新登录后再点「重试保存」。',
+                  help: '视频已渲染成功(预览处仍可播)。登录恢复后点重试即写入 Library,无需重新生成。',
+                  retry: tryInsertAfterAuth,
+                });
+                return;
+              }
+              // Have session now → re-enter the main insert path. Easiest =
+              // recursive call into this whole resumeVideoPolling closure is
+              // overkill; just build the payload inline + insert.
+              const probedAR = await probeAspectRatio(outVideoUrl);
+              const draftStr = localStorage.getItem('uvera_story_draft');
+              const draftData = draftStr ? JSON.parse(draftStr) : {};
+              const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
+              if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
+              if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
+              if (draftData.isRecast) baseTags.push('#Recast');
+              const payload = {
+                artist: freshAuth.session.user.id,
+                title: currentScript?.title || currentScript?.summary?.substring(0, 30) + '...',
+                video: outVideoUrl,
+                cover: currentConceptUrl,
+                media_kind: 'Video',
+                aspect_ratio: probedAR,
+                published: false,
+                tags: baseTags,
+              };
+              const { data: ins, error: insE } = await supabase
+                .from('recommended_content').insert([payload]).select();
+              if (insE) {
+                setLibrarySaveError({
+                  title: '重试保存失败',
+                  message: insE.message || JSON.stringify(insE),
+                  help: '可以再点一次重试。',
+                  retry: tryInsertAfterAuth,
+                });
+                return;
+              }
+              if (!ins || ins.length === 0) {
+                setLibrarySaveError({
+                  title: 'RLS 拒绝',
+                  message: '权限被拒(空 rows)。请确认登录账户与渲染时一致。',
+                  retry: tryInsertAfterAuth,
+                });
+                return;
+              }
+              insertedRowId = ins[0].id;
+              setInsertedWorkId(insertedRowId);
+              setLibrarySaveError(null);
+              console.log(`[background] ✅ recovered, inserted recommended_content.id=${insertedRowId}`);
+            };
+            setLibrarySaveError({
+              title: '保存到 Library 暂停 — 登录已失效',
+              message: '渲染时拿不到登录 session,Library 写入被跳过。视频本身已渲染成功(预览处可播)。',
+              help: '请刷新页面或重新登录后,点「重试保存」即可写入 Library — 无需重新生成视频。',
+              retry: tryInsertAfterAuth,
+            });
+            return;  // exit the inner background promise; insert path resumes via banner retry
+          }
+
           if (authData?.session) {
             const probedAR = await probeAspectRatio(outVideoUrl);
             const draftStr = localStorage.getItem('uvera_story_draft');
