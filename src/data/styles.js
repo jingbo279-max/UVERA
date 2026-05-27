@@ -47,7 +47,10 @@ export const STYLES = [
   // ═══════════════════════════════════════════════════════════════════
   {
     id: 'hollywood-blockbuster',
-    image: null,
+    // §2026-05-27 fei — GPT-image-2 generated preview (same reference scene:
+    // young woman by window, late-afternoon light). Batch ran 2026-05-27,
+    // 9 styles × 1024×1024 medium, ~$0.38 total. R2: style-previews/<id>.png
+    image: 'https://asset.uvera.ai/style-previews/hollywood-blockbuster.png',
     name: '好莱坞大片 · Hollywood Blockbuster',
     icon: '🎬',
     category: '真人',
@@ -60,7 +63,7 @@ export const STYLES = [
   },
   {
     id: 'tv-series',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/tv-series.png',
     name: '电视剧镜头 · Prestige TV',
     icon: '📺',
     category: '真人',
@@ -73,7 +76,7 @@ export const STYLES = [
   },
   {
     id: 'documentary-handheld',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/documentary-handheld.png',
     name: '纪录片 / 手机拍摄 · Documentary Handheld',
     icon: '📱',
     category: '真人',
@@ -90,7 +93,7 @@ export const STYLES = [
   // ═══════════════════════════════════════════════════════════════════
   {
     id: 'japan-anime-film',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/japan-anime-film.png',
     name: '日本动漫电影 · Japanese Anime Film',
     icon: '🌸',
     category: '动漫',
@@ -103,7 +106,7 @@ export const STYLES = [
   },
   {
     id: 'american-cartoon',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/american-cartoon.png',
     name: '美式动漫 · American Animation',
     icon: '💥',
     category: '动漫',
@@ -116,7 +119,7 @@ export const STYLES = [
   },
   {
     id: 'chinese-animation',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/chinese-animation.png',
     name: '中国动漫 · Chinese Animation',
     icon: '🐉',
     category: '动漫',
@@ -133,7 +136,7 @@ export const STYLES = [
   // ═══════════════════════════════════════════════════════════════════
   {
     id: 'pixar-3d',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/pixar-3d.png',
     name: '皮克斯 3D · Pixar',
     icon: '🧸',
     category: '3D',
@@ -146,7 +149,7 @@ export const STYLES = [
   },
   {
     id: 'final-fantasy-3d',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/final-fantasy-3d.png',
     name: '美型游戏 · Final Fantasy / Genshin',
     icon: '⚔️',
     category: '3D',
@@ -159,7 +162,7 @@ export const STYLES = [
   },
   {
     id: 'cartoon-3d',
-    image: null,
+    image: 'https://asset.uvera.ai/style-previews/cartoon-3d.png',
     name: '3D 卡通 · 3D Cartoon',
     icon: '🎈',
     category: '3D',
