@@ -423,20 +423,15 @@ export default function LightboxPlayer({
               aria-label="Replay"
               className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
             >
-              <ArrowLeft size={28} weight="bold" className="text-white transform rotate-[180deg]" /> 
+              <ArrowLeft size={28} weight="bold" className="text-white transform rotate-[180deg]" />
             </button>
-            <button
-              onClick={handleBranch}
-              className="px-6 h-10 rounded-full text-white text-[15px] font-semibold cursor-pointer shadow-lg relative z-10 flex items-center gap-2"
-              style={{
-                background: 'rgba(255,255,255,0.2)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255,255,255,0.3)',
-              }}
-            >
-              <TreeStructure size={16} weight="bold" />
-              Branch
-            </button>
+            {/* §2026-05-27 fei — 'Branch' (Sequel) button hidden as part of
+                product decision to retire the Sequel/Branch feature. The
+                handleBranch handler + related state are kept temporarily
+                until the full deletion ticket so any in-flight drafts
+                holding isSequel:true don't crash on resume. Once user
+                confirms no stragglers, the dead code can be deleted in
+                a follow-up commit. */}
           </div>
         )}
 
