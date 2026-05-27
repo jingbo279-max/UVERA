@@ -1,5 +1,34 @@
-import React, { forwardRef, useRef, useEffect } from 'react';
+import React, { forwardRef, useRef, useEffect, useState } from 'react';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
+
+/* §2026-05-27 fei — video quality selector helpers.
+ *
+ *   Maps an HLS level's `height` to a user-facing Chinese label.
+ *   We pick a 3-tier scheme (标清/高清/超清) instead of raw resolution
+ *   numbers because CF Stream's auto-generated ladder usually emits
+ *   3-4 levels (480p/720p/1080p, sometimes 360p) and a 3-tier mental
+ *   model matches what users expect from major Chinese video apps
+ *   (iQiyi, Tencent Video, Bilibili). Auto stays the default — hls.js
+ *   ABR picks the best level for the user's bandwidth in real time.
+ *
+ *   Edge cases:
+ *     · Height ≥ 1080 → 超清 (Ultra HD / 1080p+)
+ *     · Height 720-1079 → 高清 (HD / 720p)
+ *     · Height 480-719 → 标清 (SD / 480p)
+ *     · Height < 480 → 流畅 (Smooth)
+ *     · No height (audio-only level) → fallback to bitrate text
+ */
+function labelForLevel(level) {
+  const h = level?.height;
+  if (!h) {
+    const kbps = Math.round((level?.bitrate || 0) / 1000);
+    return kbps ? `${kbps} kbps` : '未知';
+  }
+  if (h >= 1080) return `超清 ${h}p`;
+  if (h >= 720)  return `高清 ${h}p`;
+  if (h >= 480)  return `标清 ${h}p`;
+  return `流畅 ${h}p`;
+}
 
 // §2026-05-23 fei: lazy-load hls.js (~500KB).
 //   Before: static `import Hls from 'hls.js'` pulled it into whatever bundle
@@ -91,6 +120,25 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //   .currentTime), AND keep an internal handle for hls.js teardown.
   const internalRef = useRef(null);
   const hlsInstanceRef = useRef(null);
+
+  /* §2026-05-27 fei — quality selector state.
+   *
+   *   levels[]: hls.js exposes per-level metadata (height, width, bitrate).
+   *     Populated on MANIFEST_PARSED; reset on unmount / src change.
+   *   currentLevel: -1 = auto (ABR drives), 0..N = manual pick.
+   *     Two-way bound: writing to hls.currentLevel actually changes the
+   *     active level; LEVEL_SWITCHED event mirrors back so the popover
+   *     reflects what's actually playing (useful when caller flipped Auto
+   *     and ABR decided to switch).
+   *   showMenu: popover toggle. Click-outside dismisses (handled inline). */
+  const [levels, setLevels] = useState([]);
+  const [currentLevel, setCurrentLevel] = useState(-1);
+  const [showMenu, setShowMenu] = useState(false);
+  // Show selector only when caller wants visible controls + we actually
+  // have multiple levels to pick from. Hides on direct mp4, Safari native
+  // HLS (we can't programmatically switch native HLS levels), and on
+  // single-level Stream manifests (some short videos transcode to 1 ladder).
+  const showQualitySelector = controls && levels.length > 1;
 
   // Resolve which URL to feed the <video> element + whether we need hls.js
   const isStream = src && isStreamUrl(src);
@@ -209,6 +257,34 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       hlsInstanceRef.current = hls;
       hls.loadSource(hlsUrl);
       hls.attachMedia(video);
+
+      /* §2026-05-27 fei — wire quality-selector state to hls.js events.
+       *   MANIFEST_PARSED fires once after the master manifest + all level
+       *     manifests are loaded → `hls.levels` is fully populated.
+       *   LEVEL_SWITCHED fires every time the active level changes (ABR
+       *     auto-switching or user manual pick) → mirror into React state
+       *     so the popover always reflects what's actually playing. */
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (cancelled) return;
+        const ls = (hls.levels || []).map((l, i) => ({
+          index: i,
+          height: l.height,
+          width: l.width,
+          bitrate: l.bitrate,
+        }));
+        setLevels(ls);
+        // currentLevel may already have switched by the time manifest fires;
+        // sync once now in addition to the LEVEL_SWITCHED listener below.
+        setCurrentLevel(hls.currentLevel ?? -1);
+      });
+      hls.on(Hls.Events.LEVEL_SWITCHED, (_evt, data) => {
+        if (cancelled) return;
+        // hls.currentLevel returns -1 only when user explicitly set it to
+        // -1 (auto). Once ABR resolves, hls.currentLevel returns the
+        // actual numeric level, even though `hls.autoLevelEnabled` is true.
+        // Use autoLevelEnabled to know whether user picked Auto vs manual.
+        setCurrentLevel(hls.autoLevelEnabled ? -1 : data.level);
+      });
     });
 
     return () => {
@@ -217,8 +293,30 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         hlsInstanceRef.current.destroy();
         hlsInstanceRef.current = null;
       }
+      // Reset selector state so next src change starts clean (no stale
+      // levels from previous video flashing in the popover before new
+      // manifest parses).
+      setLevels([]);
+      setCurrentLevel(-1);
+      setShowMenu(false);
     };
   }, [hlsUrl, isStream]);
+
+  /* §2026-05-27 fei — apply level switch to hls.js when user picks.
+   *
+   *   -1 → hls.currentLevel = -1 AND hls.nextLevel = -1, plus we'd want
+   *     hls.loadLevel = -1, but the canonical "enable auto" toggle is
+   *     `hls.currentLevel = -1` which hls.js then translates internally.
+   *   N  → hls.currentLevel = N. Takes effect at the next segment boundary
+   *     (usually within 2-6s, depending on segment duration). The video
+   *     keeps playing during the switch — no rebuffer. */
+  const applyLevelChoice = (idx) => {
+    const hls = hlsInstanceRef.current;
+    if (!hls) return;
+    hls.currentLevel = idx;  // -1 for auto, N for manual
+    setCurrentLevel(idx);
+    setShowMenu(false);
+  };
 
   // §2026-05-23 fei: the play/pause-state-after-mount fix.
   //   Browsers IGNORE `autoPlay` attribute changes after mount — once a
@@ -305,7 +403,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     ...style,
   } : style;
 
-  return (
+  const videoElement = (
     <video
       ref={setRefs}
       src={videoSrc}
@@ -316,8 +414,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       loop={loop}
       playsInline={playsInline}
       preload={preload}
-      className={className}
-      style={styleWithPosterBg}
+      // When wrapped (quality selector mounted), className lives on the
+      // wrapper div and the video fills it. Otherwise className stays on
+      // the video so single-element callers are unaffected.
+      className={showQualitySelector ? 'w-full h-full' : className}
+      style={showQualitySelector ? undefined : styleWithPosterBg}
       onEnded={onEnded}
       onLoadedMetadata={onLoadedMetadata}
       onTimeUpdate={onTimeUpdate ? (e) => onTimeUpdate(e.currentTarget.currentTime) : undefined}
@@ -330,6 +431,96 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       disablePictureInPicture={!allowDownload}
       onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
     />
+  );
+
+  /* §2026-05-27 fei — no quality selector path. Keep the bare <video> as
+   *   the root element so existing callers (Hero/SparkMode/MasonryGrid
+   *   thumbnails with custom layout assumptions) see zero behavioral
+   *   change. Quality picker only mounts when:
+   *     - controls={true} (caller wants a UI)
+   *     - levels.length > 1 (HLS manifest has multiple bitrates)
+   *   Direct mp4 + Safari native HLS + single-level Stream all stay bare. */
+  if (!showQualitySelector) return videoElement;
+
+  /* §2026-05-27 fei — wrapped path: video + bottom-right quality popover.
+   *
+   *   Layout: wrapper takes caller's className/style (preserves aspect-
+   *   ratio + bg + rounded corners from parent grids). Video fills wrapper.
+   *   Button positioned absolute bottom-right with safe-area inset for the
+   *   browser-native controls bar that sits across the bottom.
+   *
+   *   Why bottom-right not top-right: aligns with YouTube/Bilibili/Twitch
+   *   convention. Above the native controls' fullscreen button so the
+   *   user mental model is "settings near controls".
+   *
+   *   z-index reasoning: native controls render in a higher pseudo-element
+   *   layer than DOM children, so on most browsers our button SHOULD be
+   *   above them. But the popover menu must not get clipped by the video
+   *   element's overflow:hidden — wrapper is overflow:visible by default. */
+  return (
+    <div
+      className={className}
+      style={{ position: 'relative', ...styleWithPosterBg }}
+    >
+      {videoElement}
+
+      {/* Quality button — small pill at bottom-right. Click toggles popover. */}
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setShowMenu(s => !s); }}
+        className="absolute bottom-12 right-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm text-white text-[11px] font-medium hover:bg-black/85 transition-colors flex items-center gap-1"
+        style={{ zIndex: 5 }}
+        aria-label="Video quality"
+        aria-expanded={showMenu}
+      >
+        {currentLevel === -1
+          ? '自动'
+          : (labelForLevel(levels[currentLevel]) || '自动').split(' ')[0]}
+        <span className="opacity-70">▾</span>
+      </button>
+
+      {/* Popover menu — absolutely positioned just above the button.
+          Click an option to switch + close. Click anywhere else closes
+          via the backdrop overlay (invisible full-bleed div). */}
+      {showMenu && (
+        <>
+          <div
+            onClick={() => setShowMenu(false)}
+            className="absolute inset-0"
+            style={{ zIndex: 4 }}
+          />
+          <div
+            className="absolute bottom-20 right-2 min-w-[112px] rounded-lg bg-black/85 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1"
+            style={{ zIndex: 6 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => applyLevelChoice(-1)}
+              className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 ${currentLevel === -1 ? 'text-accent font-medium' : ''}`}
+            >
+              {currentLevel === -1 ? '✓ ' : ''}自动 <span className="text-[10px] opacity-60">(推荐)</span>
+            </button>
+            {/* Levels sorted high → low (4K/1080p first). hls.js returns them
+                low → high by default — reverse so the menu reads like every
+                other video app (best quality at top). */}
+            {[...levels].sort((a, b) => (b.height || 0) - (a.height || 0)).map((lvl) => {
+              const isActive = currentLevel === lvl.index;
+              return (
+                <button
+                  key={lvl.index}
+                  type="button"
+                  onClick={() => applyLevelChoice(lvl.index)}
+                  className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/10 ${isActive ? 'text-accent font-medium' : ''}`}
+                >
+                  {isActive ? '✓ ' : ''}{labelForLevel(lvl)}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
   );
 });
 

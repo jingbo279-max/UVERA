@@ -289,6 +289,33 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     if (selectedWork) { setPlaybackRate(1); setSpeedPopupOpen(false); setCurrentTime(0); setDuration(0); }
   }, [selectedWork?.id]);
 
+  /* §2026-05-27 fei — multi-segment view selector state.
+   *
+   *   Library detail page now supports works that have segment_videos[]
+   *   (Quick Mode / Free Mode multi-segment renders saved as a single
+   *   row per request). Default view = merged version (selectedSegmentIdx
+   *   === null, plays selectedWork.video). Dropdown lets user switch to
+   *   individual segments (idx 0..N-1, plays segment_videos[idx].video).
+   *
+   *   Reset to merged whenever selectedWork changes so a new work doesn't
+   *   carry over the previous segment selection. */
+  const [selectedSegmentIdx, setSelectedSegmentIdx] = useState(null);
+  const [segmentMenuOpen, setSegmentMenuOpen] = useState(false);
+  useEffect(() => {
+    setSelectedSegmentIdx(null);
+    setSegmentMenuOpen(false);
+  }, [selectedWork?.id]);
+
+  // Resolve the actual video URL to render — merged or specific segment.
+  // segment_videos may be either an array (server JSON) or null/undefined.
+  const segments = Array.isArray(selectedWork?.segment_videos)
+    ? selectedWork.segment_videos
+    : null;
+  const hasSegmentChooser = segments && segments.length > 0;
+  const currentVideoSrc = (selectedSegmentIdx !== null && segments?.[selectedSegmentIdx])
+    ? segments[selectedSegmentIdx].video
+    : selectedWork?.video;
+
   // Wire video events for time / play state / mute (run after modal mounts)
   useEffect(() => {
     const v = workVideoRef.current;
@@ -1712,7 +1739,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <div onClick={togglePlayPause} className="cursor-pointer">
                 <UnifiedVideoPlayer
                   ref={workVideoRef}
-                  src={selectedWork.video}
+                  /* §2026-05-27 fei — bind to currentVideoSrc (resolves
+                     to selectedWork.video for the merged view, or
+                     segment_videos[idx].video when user picks a segment
+                     from the dropdown below). Key forces React to fully
+                     re-mount <video> on src change instead of trying to
+                     swap mid-playback (which iOS Safari handles badly,
+                     same lesson as the iOS-Safari-swap fix in commit
+                     8f00861-era). */
+                  key={currentVideoSrc}
+                  src={currentVideoSrc}
                   controls={false}
                   autoPlay
                   playsInline
@@ -1721,6 +1757,65 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   onPlay={() => setIsVideoEnded(false)}
                 />
               </div>
+
+              {/* §2026-05-27 fei — multi-segment view selector.
+                  Renders only for works with segment_videos[] populated.
+                  Dropdown sits top-center under the back button, faded
+                  with chrome so it doesn't block while playing. Click
+                  outside the menu (backdrop) closes it. */}
+              {hasSegmentChooser && (
+                <div
+                  className="absolute top-4 left-1/2 -translate-x-1/2 z-20"
+                  style={{
+                    opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
+                    transition: 'opacity 0.2s ease',
+                    pointerEvents: (!isPlaying || isHoveringVideo || isVideoEnded) ? 'auto' : 'none',
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setSegmentMenuOpen(s => !s); }}
+                    className="px-3 py-1.5 rounded-full bg-black/70 backdrop-blur-md text-white text-xs font-medium hover:bg-black/85 flex items-center gap-1.5 border border-white/10"
+                    aria-expanded={segmentMenuOpen}
+                  >
+                    {selectedSegmentIdx === null
+                      ? '合并版'
+                      : `分段 ${selectedSegmentIdx + 1} / ${segments.length}`}
+                    <span className="text-[10px] opacity-70">▾</span>
+                  </button>
+                  {segmentMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0"
+                        style={{ zIndex: -1 }}
+                        onClick={() => setSegmentMenuOpen(false)}
+                      />
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 min-w-[160px] rounded-xl bg-black/90 backdrop-blur-md text-white shadow-2xl border border-white/10 py-1 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedSegmentIdx(null); setSegmentMenuOpen(false); }}
+                          className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 ${selectedSegmentIdx === null ? 'text-accent font-medium' : ''}`}
+                        >
+                          {selectedSegmentIdx === null ? '✓ ' : '  '}合并版
+                          <span className="ml-1 text-[10px] opacity-60">(完整)</span>
+                        </button>
+                        {segments.map((seg, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => { setSelectedSegmentIdx(i); setSegmentMenuOpen(false); }}
+                            className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 ${selectedSegmentIdx === i ? 'text-accent font-medium' : ''}`}
+                          >
+                            {selectedSegmentIdx === i ? '✓ ' : '  '}分段 {i + 1}
+                            {seg.duration_sec && <span className="ml-1 text-[10px] opacity-60">({seg.duration_sec}s)</span>}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* Back button — 2026-05-17 Leon: 改 <OverlayCtrlBtn> (Spark immerse 的
                   back 同款 composite,glass-frosted-edge T-1a tier)。绑 isHoveringVideo

@@ -2500,6 +2500,137 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setFinalVideoUrl(combinedUrl);
       setRenderProgress(4);  // unblock the publish flow
 
+      /* §2026-05-27 fei (CRITICAL data-loss fix) — INSERT recommended_content.
+       *
+       *   Symptom: fei reported merged Quick Mode multi-segment video '没有
+       *   出现在 Library 中,我希望看到的是合并的视频'. Investigation: this
+       *   function uploaded to R2 + set local state but NEVER INSERTed a row.
+       *   The 3 individual TOS-URL renders had BytePlus task IDs so we could
+       *   backfill from logs; the merged R2 URL had NO task ID and was lost
+       *   the moment the user navigated away.
+       *
+       *   Free Mode's parallel handleMergeSegments has had the INSERT since
+       *   commit dbecbf1; Quick Mode's handleCombineSegments was the asymmetric
+       *   gap.
+       *
+       *   Mirrors the Free Mode + Quick Mode single-segment patterns:
+       *   immediate R2 URL INSERT for instant Library presence + background
+       *   Stream mirror to upgrade to HLS later.  banner+retry on session/
+       *   RLS failure so user never silently loses work again. */
+      const { data: authData } = await supabase.auth.getSession();
+      let combinedRowId = null;
+      if (authData?.session) {
+        const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'];
+        const draftStr = localStorage.getItem('uvera_story_draft');
+        const draftData = draftStr ? JSON.parse(draftStr) : {};
+        if (draftData.seriesId) baseTags.push(`#Series:${draftData.seriesId}`);
+        if (draftData.parentId) baseTags.push(`#Parent:${draftData.parentId}`);
+
+        /* §2026-05-27 fei — pack all segments into segment_videos jsonb.
+         *
+         *   Single Library row per multi-segment story (vs the old N+1 row
+         *   sprawl from before commit 9346151). Library detail view shows
+         *   a dropdown to switch between merged version (default) and any
+         *   individual segment. ready[] entries from renderSegmentVideo
+         *   carry { idx, videoUrl, durationSec, taskId } — map to the
+         *   stable schema {index, video, duration_sec}. */
+        const segmentVideos = ready.map((r, i) => ({
+          index: i,
+          video: r.videoUrl,
+          duration_sec: r.durationSec || null,
+        }));
+
+        const insertPayload = {
+          artist: authData.session.user.id,
+          title: generatedScript?.title || generatedScript?.summary?.substring(0, 30) + '...' || 'Multi-segment story',
+          video: combinedUrl,
+          cover: ready[0]?.coverUrl || finalConceptUrl || 'https://uvera.ai/icon-uvera.png',
+          media_kind: 'Video',
+          published: false,
+          tags: baseTags,
+          segment_videos: segmentVideos,
+        };
+
+        const attemptCombinedInsert = async () => {
+          const { data: ins, error: insE } = await supabase
+            .from('recommended_content').insert([insertPayload]).select();
+          if (insE) {
+            setLibrarySaveError({
+              title: '合并视频保存到 Library 失败',
+              message: insE.message || JSON.stringify(insE),
+              help: '合并视频 URL 还有效(在预览处仍可播)。点「重试保存」可以直接写入 Library,不重新合并。',
+              retry: async () => { setLibrarySaveError(null); await attemptCombinedInsert(); },
+            });
+            return null;
+          }
+          if (!ins || ins.length === 0) {
+            setLibrarySaveError({
+              title: '合并视频保存被拒绝',
+              message: 'RLS 拒绝(空 rows,通常 session 失效)。',
+              help: '请刷新登录后点「重试保存」。',
+              retry: async () => { setLibrarySaveError(null); await attemptCombinedInsert(); },
+            });
+            return null;
+          }
+          combinedRowId = ins[0].id;
+          setInsertedWorkId(combinedRowId);
+          setLibrarySaveError(null);
+          console.log(`[combine] ✅ INSERT recommended_content.id=${combinedRowId}`);
+          return combinedRowId;
+        };
+        await attemptCombinedInsert();
+      } else {
+        // No session → still surface a banner so user can recover
+        console.warn('[combine] No session — INSERT skipped, banner shown');
+        setLibrarySaveError({
+          title: '合并视频保存暂停 — 登录已失效',
+          message: '合并已成功(预览处可播),但写入 Library 跳过(session 失效)。',
+          help: '刷新页面或重新登录后,点「重试保存」即可写入 Library 而不重做合并。',
+          retry: async () => {
+            const { data: freshAuth } = await supabase.auth.getSession();
+            if (!freshAuth?.session) {
+              alert('仍未检测到登录,请先重新登录。');
+              return;
+            }
+            // Inline retry — single-shot, payload identical
+            const { data: ins } = await supabase.from('recommended_content').insert([{
+              artist: freshAuth.session.user.id,
+              title: generatedScript?.title || 'Multi-segment story',
+              video: combinedUrl,
+              cover: ready[0]?.coverUrl || finalConceptUrl || 'https://uvera.ai/icon-uvera.png',
+              media_kind: 'Video',
+              published: false,
+              tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
+            }]).select();
+            if (ins && ins[0]) {
+              setInsertedWorkId(ins[0].id);
+              setLibrarySaveError(null);
+              alert('✅ 已保存到 Library。');
+            }
+          },
+        });
+      }
+
+      /* Background CF Stream mirror (parity with handleMergeSegments).
+         R2 URL is the immediate playback source; Stream URL backfills via
+         PATCH so future loads get HLS adaptive. Best-effort, non-blocking. */
+      if (combinedRowId) {
+        (async () => {
+          try {
+            const streamUrl = await uploadUrlToCloudflareStream(combinedUrl, {
+              taskId: `combine_${Date.now()}`,
+            });
+            const { error: patchErr } = await supabase
+              .from('recommended_content')
+              .update({ video: streamUrl })
+              .eq('id', combinedRowId);
+            if (!patchErr) console.log(`[combine] ✅ Stream mirror done: ${streamUrl}`);
+          } catch (streamErr) {
+            console.warn('[combine] Stream mirror failed (non-fatal):', streamErr.message);
+          }
+        })();
+      }
+
       // Cleanup ffmpeg FS so subsequent merges have clean state
       for (const f of inputFiles) { try { await ffmpeg.deleteFile(f); } catch {} }
       try { await ffmpeg.deleteFile('concat.txt'); } catch {}
@@ -3044,6 +3175,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
          *   retry instead of silently swallowing. mergedUrl is already in
          *   memory + valid for the session, so retry doesn't need any
          *   re-rendering or re-merging. */
+        /* §2026-05-27 fei — same single-row model as handleCombineSegments.
+         *   readySegments[] from freeSegments has shape { id, url, status,
+         *   prompt, duration }. Map to canonical { index, video, duration_sec }
+         *   so LibraryPage detail view's dropdown can offer the user a
+         *   "合并版 / 分段 N" switcher off this jsonb column. */
+        const freeSegmentVideos = readySegments.map((seg, i) => ({
+          index: i,
+          video: seg.url,
+          duration_sec: seg.duration || null,
+        }));
+
         const mergePayload = {
           artist: authData.session.user.id,
           title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
@@ -3051,6 +3193,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           media_kind: 'Video',
           published: false,
           tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
+          segment_videos: freeSegmentVideos,
         };
         const attemptMergeInsert = async () => {
           const { data: insertedData, error } = await supabase
