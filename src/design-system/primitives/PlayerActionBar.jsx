@@ -99,6 +99,13 @@ export function PlayerActionBar({
    * Firefox 跟移动端均不支持,buton 自动 hide 通过 pipSupported check。 */
   const [isPiP, setIsPiP] = useState(false);
   const pipSupported = typeof document !== 'undefined' && document.pictureInPictureEnabled;
+  /* §2026-05-28 Leon round-94 — Safari UA 检测(给 fullscreen Live Text
+   * overlay 让位)。Safari 18+ 在 video fullscreen + 暂停时自动加 system
+   * Live Text 浮层在右下角,会覆盖我们的 CornersIn。无 JS/CSS API 可禁。
+   * Workaround:Safari + fullscreen 时给 right action group 加 pr-10 右内
+   * 边距,留 40px 让 Safari 浮层占用,不互相覆盖。 */
+  const isSafari = typeof navigator !== 'undefined'
+    && /^((?!chrome|android).)*safari/i.test(navigator.userAgent || '');
   /* §2026-05-28 Leon round-93 — ended state for center Replay overlay。
    * 'ended' 事件 fire 后,中心显 VideoReplayButton (80×80 .glass-hero) 替代
    * Play overlay。再 play 重置 currentTime=0 + clear isEnded。 */
@@ -470,8 +477,10 @@ export function PlayerActionBar({
 
         {/* Right action group:
           *   [Volume(L)] [Resolution] [Speed] [Autoplay] [Fullscreen]
-          * Volume 是 right-group 最左 item,hover 向左展开 slider (Leon round-81 spec)。 */}
-        <div className="flex items-center gap-1">
+          * Volume 是 right-group 最左 item,hover 向左展开 slider (Leon round-81 spec)。
+          * §2026-05-28 Leon round-94 — Safari fullscreen 时加 pr-10 让 Live
+          * Text 系统浮层有空间不覆盖 CornersIn。 */}
+        <div className={`flex items-center gap-1 ${isSafari && isFullscreen ? 'pr-10' : ''}`}>
 
         {/* ── Volume (hover-expand 向左) ──
           * Default:仅 speaker icon (28×28)
