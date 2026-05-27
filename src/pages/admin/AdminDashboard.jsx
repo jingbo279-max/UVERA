@@ -4099,7 +4099,7 @@ const WorksView = ({ works, onDelete }) => {
               showQualitySelector
               /* §2026-05-27 Leon round-81 — desktop (pointer:fine) 自动用 PlayerActionBar
                  (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。
-                 §2026-05-28 Leon round-83 Q3 — admin Works 单视频预览不需 autoplay loop,隐藏。 */}
+                 §2026-05-28 Leon round-83 Q3 — admin Works 单视频预览不需 autoplay loop,隐藏。 */
               customControls
               showAutoplay={false}
               autoPlay
