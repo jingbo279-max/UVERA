@@ -534,6 +534,49 @@ contract / 上传流程）
 
 ---
 
+## D-018 — 视频进度条 buffered 中间灰平滑过渡
+
+**记录日期**:2026-05-29
+**当前状态**:[src/design-system/primitives/PlayerActionBar.jsx:472](../src/design-system/primitives/PlayerActionBar.jsx:472) 用 inline 3-stop gradient(`played 0.85 / buffered 0.42 / empty 0.20`)反映 buffer 增长。buffer 本质离散(HLS segment ~4s 一段、mp4 byte-range chunk ~1-2s 一跳),UI 上每次 `progress` event 直接跳到新 stop 位置。
+
+**触发条件**(任一满足):
+- [ ] 甲方反馈进度条 buffered 中间档"一跳一跳不舒服"
+- [ ] 用户测试中 ≥ 2 次提到 buffered indicator 跳变
+- [ ] 大屏视频(≥ 1080p)上离散感更明显,产品决定 polish
+
+**为什么不做(当前判断)**:
+- CSS `background` gradient **不能 transition**(浏览器无法插值 gradient color stops)
+- 要平滑只能重构成 absolute overlay 3 层叠放(static empty track + width-transition buffered overlay + static played fill + transparent input on top)
+- ~15 行 JSX + 几行 CSS,但 layout 复杂度上升
+- 多数视频上离散跳并不明显(HLS 4s segment + 60Hz UI,跳一次后 4s 才再跳)
+
+**触发后的动作**:
+1. [PlayerActionBar.jsx](../src/design-system/primitives/PlayerActionBar.jsx) Seek slider 行(line 519+)重构:
+   ```jsx
+   <div className="relative flex-1 h-1">
+     <div className="absolute inset-0 rounded-full bg-white/20" />
+     <div className="absolute inset-y-0 left-0 rounded-full bg-white/42 transition-[width] duration-300 ease-out"
+          style={{ width: `${bufferedPct}%` }} />
+     <div className="absolute inset-y-0 left-0 rounded-full bg-white/85"
+          style={{ width: `${seekPct}%` }} />
+     <input type="range" className="absolute inset-0 opacity-0 cursor-pointer" ... />
+   </div>
+   ```
+2. 把 thumb 单独显示需要 CSS 调整(input 透明后默认 thumb 看不见)— 用 absolute thumb dot 跟 seekPct width 同步,或保留 input visibility 只改 background
+3. Volume slider 不动(无 buffered 概念,继续走 2-stop trackBg)
+
+**估算成本**:30-45min(JSX 重构 + thumb 显示 + 跨浏览器验证 input opacity:0 仍能 click/drag)
+
+**相关讨论**:2026-05-29 round-99(buffered 指示器加上后)→ Leon 反馈"分段离散是否能平滑变化",Leon 拍板"先不做,如果甲方和用户有强反馈再做"
+
+**诊断脚本**(浏览器 console 跑,看 buffer 实际增长频率):
+```js
+const v = document.querySelector('video');
+setInterval(() => console.log('buffered:', Array.from({length: v.buffered.length}, (_, i) => `${v.buffered.start(i).toFixed(1)}→${v.buffered.end(i).toFixed(1)}`), 'net:', v.networkState), 1000);
+```
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->

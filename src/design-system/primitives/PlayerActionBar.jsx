@@ -6,9 +6,11 @@ import {
   CornersOut, CornersIn,
   Infinity as InfinityIcon,
   PictureInPicture,
+  DownloadSimple,
 } from '@phosphor-icons/react';
 import { Tooltip } from './Tooltip';
 import { VideoReplayButton } from '../composites/VideoOverlayButtons';
+import { levelShortEdge } from '../../components/UnifiedVideoPlayer';
 
 /**
  * PlayerActionBar — unified custom video controls overlay (visionOS spec)
@@ -54,6 +56,14 @@ export function PlayerActionBar({
    * 隐藏比 disable 更干净 (Leon Q3 决策:hide)。 */
   showAutoplay = true,
   showPiP = true,
+  /* §2026-05-29 Leon round-103 — Download button。
+   * showDownload: visibility (caller 算 isOwner || work.allow_download)。
+   * onDownload: 可选 callback,caller 提供完整下载逻辑 (LibraryPage 已有
+   * downloadVideo.js blob+sanitize 流程,直接接);未传时 fallback 到浏览器
+   * 原生 <a download href={src}> (CORS allow 时 browser save dialog)。
+   * src: 兜底 fallback 用 (取 video.currentSrc / video.src)。 */
+  showDownload = false,
+  onDownload,
   className = '',
 }) {
   // ─────────────────────────────────────────────────────────────────────
@@ -79,6 +89,12 @@ export function PlayerActionBar({
   // ─────────────────────────────────────────────────────────────────────
   const [isPlaying, setIsPlaying]   = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  /* §2026-05-29 Leon round-99 → round-100 — buffered ranges 数组 (单位:秒)。
+   * HTMLMediaElement.buffered 是 TimeRanges,seek 后会有多段非连续 range,e.g.
+   * [{start:0,end:30}, {start:60,end:80}]。Round-99 只取"包含 currentTime 的段"
+   * 显示一段,seek 留下的 buffer 孤岛 (Leon round-100 截图末尾那节) 看不见。
+   * 改成存全部 ranges,trackBg multi-stop gradient 渲染所有 buffered 区间。 */
+  const [bufferedRanges, setBufferedRanges] = useState([]);
   const [duration, setDuration]     = useState(0);
   const [volume, setVolume]         = useState(1);
   const [muted, setMuted]           = useState(false);
@@ -129,17 +145,24 @@ export function PlayerActionBar({
     const onTime  = () => setCurrentTime(v.currentTime || 0);
     const onMeta  = () => {
       setDuration(v.duration || 0);
-      // 同步 intrinsic height (一些 caller 早期 setSrc 立刻有 metadata)
+      // §2026-05-28 Leon round-97 — intrinsic 存 short edge (portrait video 兼容)。
+      // 横屏 1280x720 → short = 720 → "720p"
+      // 竖屏 720x1280 → short = 720 → "720p" (而非 frame height 1280)
+      const w = v.videoWidth || 0;
       const h = v.videoHeight || 0;
-      if (h > 0) setIntrinsicHeight(h);
+      const shortEdge = w > 0 && h > 0 ? Math.min(w, h) : h;
+      if (shortEdge > 0) setIntrinsicHeight(shortEdge);
     };
     const onVol   = () => { setVolume(v.volume); setMuted(v.muted); };
     const onRate  = () => setSpeed(v.playbackRate || 1);
     const onResize = () => {
       // ABR ladder switch (Safari native HLS) → videoHeight 变化,Resolution
       // label 反映实际 playing level (Leon round-82)
+      // §2026-05-28 Leon round-97 — short edge (portrait video 兼容)
+      const w = v.videoWidth || 0;
       const h = v.videoHeight || 0;
-      if (h > 0) setIntrinsicHeight(h);
+      const shortEdge = w > 0 && h > 0 ? Math.min(w, h) : h;
+      if (shortEdge > 0) setIntrinsicHeight(shortEdge);
     };
     // initial sync
     setIsPlaying(!v.paused);
@@ -149,7 +172,12 @@ export function PlayerActionBar({
     setMuted(v.muted);
     setSpeed(v.playbackRate || 1);
     setLoop(v.loop);
-    setIntrinsicHeight(v.videoHeight || 0);
+    // §2026-05-28 Leon round-97 — short edge (portrait video 兼容)
+    {
+      const w = v.videoWidth || 0;
+      const h = v.videoHeight || 0;
+      setIntrinsicHeight(w > 0 && h > 0 ? Math.min(w, h) : h);
+    }
 
     v.addEventListener('play', onPlay);
     v.addEventListener('pause', onPause);
@@ -170,6 +198,65 @@ export function PlayerActionBar({
       v.removeEventListener('volumechange', onVol);
       v.removeEventListener('ratechange', onRate);
       v.removeEventListener('resize', onResize);
+    };
+  }, [videoRef]);
+
+  /* §2026-05-28 Leon round-96 — rAF loop 60Hz 更新 currentTime。
+   * HTMLMediaElement timeupdate 事件浏览器实测 ~4Hz (250ms 间隔),进度条
+   * fill 每 250ms 跳一次 → 视觉上明显步阶感。requestAnimationFrame 在播放
+   * 期间持续读 video.currentTime,达到 60Hz 平滑 fill (跟 monitor refresh
+   * 同步)。Paused 时 stop rAF,timeupdate 仍兜底 seek/scrub 的精确同步。
+   * Tab 切后台 rAF 自动暂停,零耗电开销。 */
+  useEffect(() => {
+    const v = videoRef?.current;
+    if (!v) return undefined;
+
+    /* §2026-05-29 Leon round-100 — 从 video.buffered (TimeRanges) 读全部
+     * range 段,数组形式给 trackBg multi-stop gradient 用。seek 后留下的
+     * 孤岛 buffer 段都正确显示。 */
+    const readAllBufferedRanges = () => {
+      const b = v.buffered;
+      if (!b || !b.length) return [];
+      const out = [];
+      for (let i = 0; i < b.length; i++) {
+        out.push({ start: b.start(i), end: b.end(i) });
+      }
+      return out;
+    };
+
+    let rafId = null;
+    const tick = () => {
+      setCurrentTime(v.currentTime || 0);
+      setBufferedRanges(readAllBufferedRanges());
+      rafId = requestAnimationFrame(tick);
+    };
+    const startRaf = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(tick);
+    };
+    const stopRaf = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+    /* §2026-05-29 Leon round-99 — progress event 兜底:paused 时 rAF 停,但
+     * 后台仍可能继续 buffer (mp4 preload / HLS pre-fetch) — progress event
+     * fire on buffer 增加,确保 paused 状态下 buffered 指示也实时更新。 */
+    const onProgress = () => setBufferedRanges(readAllBufferedRanges());
+
+    if (!v.paused) startRaf();
+    setBufferedRanges(readAllBufferedRanges()); // initial sync
+    v.addEventListener('play', startRaf);
+    v.addEventListener('pause', stopRaf);
+    v.addEventListener('ended', stopRaf);
+    v.addEventListener('progress', onProgress);
+    return () => {
+      stopRaf();
+      v.removeEventListener('play', startRaf);
+      v.removeEventListener('pause', stopRaf);
+      v.removeEventListener('ended', stopRaf);
+      v.removeEventListener('progress', onProgress);
     };
   }, [videoRef]);
 
@@ -245,6 +332,16 @@ export function PlayerActionBar({
   const togglePlay = () => {
     const v = videoRef?.current;
     if (!v) return;
+    /* §2026-05-29 Leon round-98 — ended 时 reset currentTime 再 play,跟 click-on-video
+     * handler (round-93) 同 isEnded 分支一致。原 togglePlay 只看 v.paused,
+     * ended 时 v.paused=true 但 v.play() 不 reset → 立即又 ended → 看起来"按了
+     * 不播"。Leon round-98 报。 */
+    if (isEnded) {
+      v.currentTime = 0;
+      setIsEnded(false);
+      v.play()?.catch(() => {});
+      return;
+    }
     if (v.paused) v.play()?.catch(() => {});
     else v.pause();
   };
@@ -295,16 +392,39 @@ export function PlayerActionBar({
    * gate by levels.length > 0)。 */
   const applyTier = (targetHeight) => {
     if (!levels.length) return;
+    // §2026-05-28 Leon round-97 — match by short edge (portrait video 兼容)
     // 1. exact match
-    let match = levels.find(l => l.height === targetHeight);
-    // 2. closest match (height-distance sort)
+    let match = levels.find(l => levelShortEdge(l) === targetHeight);
+    // 2. closest match (short-edge distance sort)
     if (!match) {
       match = [...levels].sort((a, b) =>
-        Math.abs((a.height || 0) - targetHeight) - Math.abs((b.height || 0) - targetHeight)
+        Math.abs(levelShortEdge(a) - targetHeight) - Math.abs(levelShortEdge(b) - targetHeight)
       )[0];
     }
     applyResolution(match?.index ?? -1);
   };
+
+  /* §2026-05-29 Leon round-103 — handleDownload。
+   * caller 提供 onDownload (LibraryPage 既有 downloadVideo.js blob 流程) → 直接调。
+   * 否则 fallback browser 原生 download:从 video 元素取 currentSrc,生成 <a download>
+   * dispatch click。CORS 跨域时浏览器会忽略 download 属性当作 navigate,但 R2/Stream
+   * 资产通常同源或开了 ACAO,实际 work。HLS .m3u8 src 直接 download 会拿到 manifest
+   * 文本不是视频,所以 m3u8 caller 必须传 onDownload (走 downloadVideo.js blob 合并)。 */
+  const handleDownload = useCallback(() => {
+    if (typeof onDownload === 'function') {
+      onDownload();
+      return;
+    }
+    const v = videoRef?.current;
+    const src = v?.currentSrc || v?.src;
+    if (!src) return;
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }, [onDownload, videoRef]);
 
   const toggleLoop = () => {
     const v = videoRef?.current;
@@ -368,7 +488,8 @@ export function PlayerActionBar({
   const resLabel = (() => {
     if (currentLevel !== -1) {
       const lvl = levels.find(l => l.index === currentLevel);
-      if (lvl?.height) return `${lvl.height}p`;
+      const tier = levelShortEdge(lvl);
+      if (tier) return `${tier}p`;
     }
     if (intrinsicHeight > 0) return `${intrinsicHeight}p`;
     return '—';
@@ -387,17 +508,19 @@ export function PlayerActionBar({
    * ladder 的 max,无 levels 时退而求 intrinsic(可能不是真本体最高,但
    * Safari 场景反正切不了,只用于 visual capping 不影响功能)。 */
   const STANDARD_TIERS = [1080, 720, 480, 360, 240];
+  // §2026-05-28 Leon round-97 — sourceMaxHeight 用 short edge (portrait video 兼容)
   const sourceMaxHeight = Math.max(
-    ...levels.map(l => l.height || 0),
+    ...levels.map(l => levelShortEdge(l)),
     intrinsicHeight,
     0
   );
   const visibleTiers = STANDARD_TIERS.filter(h => h <= sourceMaxHeight);
-  // Selected tier = 当前 playing label 的 height (Auto 模式下 intrinsic,Manual 下 level)
+  // Selected tier = 当前 playing label 的 short edge (Auto 模式下 intrinsic,Manual 下 level)
   const currentPlayingHeight = (() => {
     if (currentLevel !== -1) {
       const lvl = levels.find(l => l.index === currentLevel);
-      if (lvl?.height) return lvl.height;
+      const tier = levelShortEdge(lvl);
+      if (tier) return tier;
     }
     return intrinsicHeight;
   })();
@@ -406,9 +529,61 @@ export function PlayerActionBar({
   if (!isPointerFine) return null;
 
   // Slider gradient (filled portion accent, rest semi-transparent track)
-  const trackBg = (pct) => `linear-gradient(to right, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.85) ${pct}%, rgba(255,255,255,0.20) ${pct}%, rgba(255,255,255,0.20) 100%)`;
+  /* §2026-05-29 Leon round-100 — trackBg multi-stop gradient with all
+   * buffered ranges:
+   *   - 0 → playedPct: 已播 (0.85,最不透明)
+   *   - playedPct 之后,每个 buffered range 内: 已缓冲 (0.42)
+   *   - 其余: 未缓冲 (0.20)
+   * 多段 ranges (seek 后形成的孤岛 buffer) 全部正确显示。
+   *
+   * 兼容:caller 不传 ranges → 退化纯 2-stop (volume slider 无 buffer 概念)。
+   *
+   * 参数:
+   *   playedPct - 0..100,已播部分百分比
+   *   bufRangesPct - [{start, end}] 百分比单位 (caller 提前算好,避免每次
+   *     trackBg 调用都 re-map)
+   */
+  const trackBg = (playedPct, bufRangesPct) => {
+    const stops = [`rgba(255,255,255,0.85) 0%`, `rgba(255,255,255,0.85) ${playedPct}%`];
+    let pos = playedPct;
+    const ranges = (bufRangesPct || [])
+      .map(r => ({ start: Math.max(r.start, 0), end: Math.min(r.end, 100) }))
+      .filter(r => r.end > playedPct)
+      .sort((a, b) => a.start - b.start);
+    for (const r of ranges) {
+      const start = Math.max(r.start, pos);
+      const end = Math.max(r.end, pos);
+      if (end <= pos) continue;
+      if (start > pos) {
+        stops.push(`rgba(255,255,255,0.20) ${pos}%`);
+        stops.push(`rgba(255,255,255,0.20) ${start}%`);
+      }
+      stops.push(`rgba(255,255,255,0.42) ${start}%`);
+      stops.push(`rgba(255,255,255,0.42) ${end}%`);
+      pos = end;
+    }
+    if (pos < 100) {
+      stops.push(`rgba(255,255,255,0.20) ${pos}%`);
+      stops.push(`rgba(255,255,255,0.20) 100%`);
+    }
+    return `linear-gradient(to right, ${stops.join(', ')})`;
+  };
   const volPct = (muted ? 0 : volume) * 100;
   const seekPct = duration ? (currentTime / duration) * 100 : 0;
+  /* §2026-05-29 Leon round-101 — buffered end snap 到 100%。
+   * HLS 最后一个 segment 通常略短于 manifest 报的 duration (~0.5-2s),
+   * mp4 浮点精度也可能让 end < duration 一点点 → endPct = 98-99.5% 末尾
+   * 留 sliver 暗灰 (Leon 截图)。tolerance 1% 内视为到底,snap 到 100。
+   * Start 端不做 snap (用户 seek 起点可能正好接近 0,误 snap 会错误显示
+   * "buffer 从 0 开始")。 */
+  const bufRangesPct = duration
+    ? bufferedRanges.map(r => {
+        const startPct = (r.start / duration) * 100;
+        let endPct = (r.end / duration) * 100;
+        if (endPct >= 99) endPct = 100;
+        return { start: startPct, end: endPct };
+      })
+    : [];
 
   // Common chip btn class — glass pill 28×28
   const chipBtn = 'w-7 h-7 flex items-center justify-center rounded-full text-white/95 hover:bg-white/15 cursor-pointer transition-colors';
@@ -457,8 +632,8 @@ export function PlayerActionBar({
           step={0.01}
           value={currentTime}
           onChange={handleSeek}
-          className="flex-1 h-1 rounded-full appearance-none cursor-pointer accent-white"
-          style={{ background: trackBg(seekPct) }}
+          className="uvera-player-slider flex-1 h-1 rounded-full appearance-none cursor-pointer"
+          style={{ background: trackBg(seekPct, bufRangesPct) }}
           aria-label="Seek"
         />
         <span className="text-[11px] text-white/80 tabular-nums shrink-0">{fmtTime(duration)}</span>
@@ -496,7 +671,7 @@ export function PlayerActionBar({
             value={muted ? 0 : volume}
             onChange={handleVolumeChange}
             aria-label="Volume"
-            className="h-1 rounded-full appearance-none cursor-pointer accent-white origin-right transition-all duration-200 w-0 opacity-0 group-hover:w-16 group-hover:opacity-100 group-hover:mr-2"
+            className="uvera-player-slider h-1 rounded-full appearance-none cursor-pointer origin-right transition-all duration-200 w-0 opacity-0 group-hover:w-16 group-hover:opacity-100 group-hover:mr-2"
             style={{ background: trackBg(volPct) }}
           />
           <Tooltip content={muted ? 'Unmute' : 'Mute'}>
@@ -579,6 +754,21 @@ export function PlayerActionBar({
               aria-pressed={isPiP}
             >
               <PictureInPicture size={16} weight="bold" />
+            </button>
+          </Tooltip>
+        )}
+
+        {/* ── Download ── §2026-05-29 Leon round-103
+          * caller 算 showDownload (isOwner || work.allow_download)。
+          * onDownload 未传时用 browser 原生 <a download> fallback。 */}
+        {showDownload && (
+          <Tooltip content="Download">
+            <button
+              onClick={handleDownload}
+              className={chipBtn}
+              aria-label="Download"
+            >
+              <DownloadSimple size={16} weight="bold" />
             </button>
           </Tooltip>
         )}

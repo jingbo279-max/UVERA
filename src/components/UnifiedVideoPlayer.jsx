@@ -1,6 +1,7 @@
 import React, { forwardRef, useRef, useEffect, useState } from 'react';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
 import { PlayerActionBar } from '../design-system/primitives/PlayerActionBar';
+import ActivityIndicator from '../design-system/primitives/ActivityIndicator';
 
 /* §2026-05-27 fei — video quality selector helpers.
  *
@@ -15,17 +16,32 @@ import { PlayerActionBar } from '../design-system/primitives/PlayerActionBar';
  *   Auto stays the default — hls.js ABR picks the best level for the
  *   user's bandwidth in real time.
  *
+ *   §2026-05-28 Leon round-97 — portrait video (uvera SparkMode 竖屏短剧
+ *   大量内容) 的 ABR ladder report `level.height` = frame height 长边:
+ *     · 横屏 240p tier = 426×240 → height 240 → "240p" ✓
+ *     · 竖屏 240p tier = 240×426 → height 426 → "426p" ✗ (Leon 报)
+ *   Fix:tier = short edge (Math.min(width, height)) — 跟 YouTube / Vimeo
+ *   行业惯例一致,无论方向同 source quality 显示同 logical tier。
+ *
  *   Edge cases:
- *     · Height present → `${h}p` (e.g. "1080p", "720p", "480p", "360p")
- *     · No height (audio-only level) → fallback to bitrate kbps string
+ *     · Width + Height present → `${min(w,h)}p` (e.g. "1080p" / "720p" / "480p" / "240p")
+ *     · Height only → `${h}p` (fallback,理论上 hls.js manifest 总有 width)
+ *     · 都没 (audio-only level) → fallback to bitrate kbps string
  */
+export function levelShortEdge(level) {
+  const h = level?.height || 0;
+  const w = level?.width || 0;
+  if (w > 0 && h > 0) return Math.min(w, h);
+  return h || w || 0;
+}
+
 export function labelForLevel(level) {
-  const h = level?.height;
-  if (!h) {
+  const tier = levelShortEdge(level);
+  if (!tier) {
     const kbps = Math.round((level?.bitrate || 0) / 1000);
     return kbps ? `${kbps}kbps` : 'Unknown';
   }
-  return `${h}p`;
+  return `${tier}p`;
 }
 
 // §2026-05-23 fei: lazy-load hls.js (~500KB).
@@ -170,6 +186,24 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
      * showPiP 默认 true,caller 偶尔 fullscreen-locked 场景可关。 */
     showAutoplay = true,
     showPiP = true,
+    /* §2026-05-29 Leon round-103 — Download button passthrough.
+     * showDownload (caller 算 isOwner || work.allow_download) 控制 visibility,
+     * onDownload (optional) caller 自定 download 流程 (LibraryPage 已有
+     * downloadVideo.js blob 流程);未传则 PlayerActionBar 用 <a download> fallback。 */
+    showDownload = false,
+    onDownload,
+    /* §2026-05-28 Leon round-95 — loading overlay (visionOS Activity Indicator)。
+     * 视频未到可播之前 (loadstart / waiting / stalled / readyState < HAVE_FUTURE_DATA)
+     * 中心叠 Medium 28×28 spinner + 海报 blur(8px),给用户心理预期"已经在加载"。
+     *
+     * Default **false** — 开启会包一层 wrapper div (overlay mount point),fei
+     * round-81 注释明确 Hero/MasonryGrid 等 caller 假设 root = <video>,wrap
+     * 会破坏 layout (object-cover 等 className 跑去 wrapper)。主播放 caller
+     * (LightboxPlayer / LibraryPage / SparkMode / SeriesDetailPage) 显式
+     * opt-in `showLoadingOverlay={true}`。
+     *
+     * Loading state delayed 200ms 才 fade-in,< 200ms 完成的加载不会闪屏。 */
+    showLoadingOverlay: showLoadingOverlayProp = false,
   } = props;
 
   // Internal ref for hls.js attachment. We expose the same element via
@@ -181,6 +215,13 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    * PlayerActionBar fullscreen target = wrapper(包 video + bar 一起 enter fs)。
    * 单 video.requestFullscreen() 会丢失 bar overlay。 */
   const containerRef = useRef(null);
+
+  /* §2026-05-28 Leon round-95 — loading overlay state + delayed trigger。
+   * `isLoading` 立即响应 video element 的 loadstart/waiting/stalled,但 overlay
+   * 实际 fade-in 要 delay 200ms — 短卡顿 (< 200ms) 不闪屏。延迟由 ref 计时器
+   * 管理,canplay/playing/loadeddata/seeked 一到立即 clear timer + hide。 */
+  const [isLoading, setIsLoading] = useState(false);
+  const loadingDelayTimerRef = useRef(null);
 
   /* §2026-05-27 Leon round-81 — pointer:fine 分路。
    * customControls 仅在 desktop (mouse/trackpad) 生效;mobile (touch) 保留
@@ -540,6 +581,79 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     }
   }, [autoPlay]);
 
+  /* §2026-05-28 Leon round-95 — wire loading overlay events.
+   *
+   * HTMLMediaElement events:
+   *   loadstart / waiting / stalled → schedule show (200ms delay)
+   *   canplay / playing / loadeddata / seeked / error → cancel + hide
+   *
+   * readyState check on mount handles fast cache hits (video already
+   * buffered when effect runs, no loadstart event ever fires).
+   *
+   * Re-attach when videoSrc changes (new episode swap = new loading cycle).
+   */
+  useEffect(() => {
+    if (!showLoadingOverlayProp) return undefined;
+    const video = internalRef.current;
+    if (!video) return undefined;
+
+    const scheduleShow = () => {
+      if (loadingDelayTimerRef.current) return;
+      loadingDelayTimerRef.current = setTimeout(() => {
+        loadingDelayTimerRef.current = null;
+        /* §2026-05-29 Leon round-98 — 二次 check:200ms 内 readyState 可能已到 3
+         * 但 canplay/playing event miss (mp4 直 stream / autoPlay race 等)。
+         * 真到 timer fire 时仍 < 3 才显示 overlay,否则放弃。 */
+        if (video.readyState < 3) setIsLoading(true);
+      }, 200);
+    };
+    const cancelAndHide = () => {
+      if (loadingDelayTimerRef.current) {
+        clearTimeout(loadingDelayTimerRef.current);
+        loadingDelayTimerRef.current = null;
+      }
+      setIsLoading(false);
+    };
+
+    // HAVE_FUTURE_DATA = 3 — enough data to play forward. < 3 means still loading.
+    if (video.readyState < 3) scheduleShow();
+    else cancelAndHide();
+
+    /* §2026-05-29 Leon round-98 — timeupdate 兜底:视频实际在播放 (currentTime
+     * 推进) 强制 cancel spinner。Round-95 实测 mp4 admin Works callsite 偶发
+     * playing event 不到位 (autoPlay race / native controls disable 时序),
+     * 导致 spinner 卡死播放期间。timeupdate ~4Hz 足以及时清掉错误显示。 */
+    const onTimeUpdateHide = () => {
+      if (!video.paused && video.readyState >= 3) cancelAndHide();
+    };
+
+    video.addEventListener('loadstart', scheduleShow);
+    video.addEventListener('waiting', scheduleShow);
+    video.addEventListener('stalled', scheduleShow);
+    video.addEventListener('canplay', cancelAndHide);
+    video.addEventListener('playing', cancelAndHide);
+    video.addEventListener('loadeddata', cancelAndHide);
+    video.addEventListener('seeked', cancelAndHide);
+    video.addEventListener('error', cancelAndHide);
+    video.addEventListener('timeupdate', onTimeUpdateHide);
+
+    return () => {
+      if (loadingDelayTimerRef.current) {
+        clearTimeout(loadingDelayTimerRef.current);
+        loadingDelayTimerRef.current = null;
+      }
+      video.removeEventListener('loadstart', scheduleShow);
+      video.removeEventListener('waiting', scheduleShow);
+      video.removeEventListener('stalled', scheduleShow);
+      video.removeEventListener('canplay', cancelAndHide);
+      video.removeEventListener('playing', cancelAndHide);
+      video.removeEventListener('loadeddata', cancelAndHide);
+      video.removeEventListener('seeked', cancelAndHide);
+      video.removeEventListener('error', cancelAndHide);
+      video.removeEventListener('timeupdate', onTimeUpdateHide);
+    };
+  }, [videoSrc, showLoadingOverlayProp]);
+
   // Forward ref to internal video element
   const setRefs = (el) => {
     internalRef.current = el;
@@ -572,6 +686,15 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //   原默认)。SparkMode 是 contain consumer,之前 bg 错位在 video 上下黑
   //   边显示封面图被拉伸 (Leon 报"视频下出现静态封面图做背景")。
   const isObjectContain = typeof className === 'string' && /\bobject-contain\b/.test(className);
+  /* §2026-05-28 Leon round-95 — forward object-fit class to inner <video>
+   * in wrap path. fei round-81 hard-coded video.className = 'w-full h-full'
+   * which dropped caller's object-* modifier (object-cover / object-contain
+   * etc.) — wrapper div has no effect on video letterboxing. Detect any
+   * object-fit class on caller and re-apply to the inner video element. */
+  const objectFitMatch = typeof className === 'string'
+    ? className.match(/\bobject-(contain|cover|fill|none|scale-down)\b/)
+    : null;
+  const objectFitClass = objectFitMatch ? objectFitMatch[0] : '';
   const styleWithPosterBg = poster ? {
     backgroundImage: `url("${poster.replace(/"/g, '\\"')}")`,
     backgroundSize: isObjectContain ? 'contain' : 'cover',
@@ -585,7 +708,12 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    * fei popover UI 已废弃 (Leon: "取其值,样式位置按照我的来"),resolution
    * dropdown 唯一视觉 = PlayerActionBar 内 Speed 左侧。showQualitySelector
    * prop 保留只用于 force hls.js on Safari (拿 levels 数据),不再渲染 UI。 */
-  const isWrapped = useCustomControls;
+  /* §2026-05-28 Leon round-95 — wrap 条件追加 loading overlay。
+   * customControls 之外,启用 loading overlay 也需要 wrapper 来 mount overlay
+   * 层。Hero/MasonryGrid 等 autoplay muted loop 缩略图 readyState 通常瞬间到
+   * 3,200ms delay 内 hide,wrap 视觉无差异;不放心的 caller 显式传
+   * showLoadingOverlay={false} 退回 bare path。 */
+  const isWrapped = useCustomControls || showLoadingOverlayProp;
 
   const videoElement = (
     <video
@@ -603,7 +731,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       // When wrapped (quality selector mounted), className lives on the
       // wrapper div and the video fills it. Otherwise className stays on
       // the video so single-element callers are unaffected.
-      className={isWrapped ? 'w-full h-full' : className}
+      className={isWrapped ? `w-full h-full ${objectFitClass}`.trim() : className}
       style={isWrapped ? undefined : styleWithPosterBg}
       onEnded={onEnded}
       onLoadedMetadata={onLoadedMetadata}
@@ -651,15 +779,43 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       style={{ position: 'relative', ...styleWithPosterBg }}
     >
       {videoElement}
-      <PlayerActionBar
-        videoRef={internalRef}
-        containerRef={containerRef}
-        levels={levels}
-        currentLevel={currentLevel}
-        onResolutionChange={applyLevelChoice}
-        showAutoplay={showAutoplay}
-        showPiP={showPiP}
-      />
+      {/* §2026-05-28 Leon round-95 — loading overlay (visionOS Activity Indicator).
+       * 有 poster → backdrop-filter blur(8) + 18% 黑遮 让海报作为"已就绪内容预览"
+       *   出现,spinner 浮在 blur 层上方;
+       * 无 poster → overlay 完全透明,只显示居中 spinner,parent container 背景
+       *   (页面应有的背景) 透出。 */}
+      {showLoadingOverlayProp && isLoading && (
+        <div
+          className="animate-fade-in"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            zIndex: 2,
+            backdropFilter: poster ? 'blur(8px)' : undefined,
+            WebkitBackdropFilter: poster ? 'blur(8px)' : undefined,
+            backgroundColor: poster ? 'rgba(0, 0, 0, 0.18)' : undefined,
+          }}
+        >
+          <ActivityIndicator size="Medium" />
+        </div>
+      )}
+      {useCustomControls && (
+        <PlayerActionBar
+          videoRef={internalRef}
+          containerRef={containerRef}
+          levels={levels}
+          currentLevel={currentLevel}
+          onResolutionChange={applyLevelChoice}
+          showAutoplay={showAutoplay}
+          showPiP={showPiP}
+          showDownload={showDownload}
+          onDownload={onDownload}
+        />
+      )}
     </div>
   );
 });

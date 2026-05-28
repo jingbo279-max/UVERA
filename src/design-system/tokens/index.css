@@ -414,6 +414,38 @@ input[type="range"]::-moz-range-track {
   border-radius: 9999px;
 }
 
+/* ── Video Player Sliders (scoped neutral knob) ──────────────────────────
+ * §2026-05-28 Leon round-96 — 视频播放器 progress/volume slider knob 不使用
+ * 品牌色 (purple) — 避免品牌色暴露过度,抢视频主体焦点 (Apple HIG / iOS /
+ * macOS / YouTube / B 站 视频控件均用中性白半透明 knob)。
+ *
+ * 仅 PlayerActionBar 两个 slider 加 `.uvera-player-slider` scope class,
+ * 不动全局 input[type="range"] thumb 规则 (Free Mode duration 等品牌紫
+ * 强调的非视频 slider 保留品牌色)。
+ *
+ * Spec:12×12 圆,纯白 (95% alpha),subtle drop shadow,无 border。 */
+input[type="range"].uvera-player-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+input[type="range"].uvera-player-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.25);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+input[type="range"].uvera-player-slider::-webkit-slider-thumb:active {
+  transform: scale(1.1);
+}
+input[type="range"].uvera-player-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
 /* ── Module Imports ──────────────────────────────────────────────────── */
 @import "./glass.css";
 

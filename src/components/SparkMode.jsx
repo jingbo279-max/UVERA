@@ -1436,6 +1436,7 @@ export default function SparkMode({
                         ref={isActive ? mobileVideoRef : undefined}
                         src={slotItem.video}
                         poster={slotItem.cover}
+                        showLoadingOverlay={isActive}
                         playsInline
                         autoPlay={isActive && isPlaying}
                         muted={isActive ? isMuted : true}
@@ -2012,6 +2013,7 @@ export default function SparkMode({
                     ref={videoRef}
                     src={item.video}
                     poster={item.cover}
+                    showLoadingOverlay
                     playsInline
                     autoPlay={isPlaying}
                     muted={isMuted}
