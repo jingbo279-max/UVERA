@@ -1883,19 +1883,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <CaretLeft size={20} weight="bold" className="text-white" />
               </OverlayCtrlBtn>
 
-              <span
-                className={`absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
-                  selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
-                }`}
-                style={{
-                  opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
-                  transition: 'opacity 0.2s ease',
-                }}
-              >
-                {selectedWork.published
-                  ? <><Globe size={12} weight="bold" /> Public</>
-                  : <><LockKey size={12} weight="bold" /> Private</>}
-              </span>
 
               {/* 自建完整 control bar (替代 native controls) — 2026-05-15 Leon。
                   布局: scrubber 上行, 按钮下行
@@ -1921,6 +1908,22 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   pointerEvents: (!isPlaying || isHoveringVideo || isVideoEnded) ? 'auto' : 'none',
                 }}
               >
+                {/* 2026-05-13 Leon — Public/Private badge 从 player 右上角移到这里
+                    (scrubber row 之上，右对齐对应 duration 位置)，让出右上角给 X close。
+                    与 control bar 联动 opacity (一起 fade in/out)。
+                    mb-1 额外给与下方 scrubber 留呼吸感（gap-2 + mb-1 ≈ 12px 间距）。 */}
+                <div className="flex justify-end mb-1">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 backdrop-blur-md rounded text-[10px] font-bold uppercase tracking-wider text-white ${
+                      selectedWork.published ? 'bg-emerald-500/80' : 'bg-black/60 border border-white/15'
+                    }`}
+                  >
+                    {selectedWork.published
+                      ? <><Globe size={12} weight="bold" /> Public</>
+                      : <><LockKey size={12} weight="bold" /> Private</>}
+                  </span>
+                </div>
+
                 {/* Scrubber row */}
                 <div className="flex items-center gap-3">
                   <span className="text-[11px] font-medium text-white/85 tabular-nums w-10">{formatTime(currentTime)}</span>
