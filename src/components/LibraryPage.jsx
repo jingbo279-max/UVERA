@@ -1753,12 +1753,16 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     后退/重播/换 speed 再看一遍) */}
             {(() => null)()}
 
-            {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ── */}
+            {/* ── Top: Video player (720 wide) + 角标 + 返回按钮 ──
+                §2026-05-13 Leon — wrapper 加 aspect-video 锁 16:9，reserve 720×405
+                空间，避免 video metadata 加载前 height=0 → 50px controls → expand
+                的 layout shift。loaded 后 object-contain 填进去；vertical/square
+                upload 用 letterbox 接受（少数情况）。 */}
             <div
               ref={workVideoContainerRef}
               onMouseEnter={() => setIsHoveringVideo(true)}
               onMouseLeave={() => setIsHoveringVideo(false)}
-              className="w-full bg-black rounded-2xl shadow-2xl overflow-hidden relative group"
+              className="w-full aspect-video bg-black rounded-2xl shadow-2xl overflow-hidden relative group"
             >
               {/* §2026-05-25 fei: was <video src={selectedWork.video}> —
                   black player for Cloudflare Stream URLs (HLS) on non-Safari
@@ -1767,7 +1771,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   workVideoRef still works for play/pause/currentTime/muted.
                   onClick moved to wrapper div (UnifiedVideoPlayer doesn't
                   pass onClick through; div catches the bubbled click). */}
-              <div onClick={togglePlayPause} className="cursor-pointer">
+              <div onClick={togglePlayPause} className="absolute inset-0 cursor-pointer">
                 <UnifiedVideoPlayer
                   ref={workVideoRef}
                   /* §2026-05-27 fei — bind to currentVideoSrc (resolves
@@ -1780,6 +1784,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                      8f00861-era). */
                   key={currentVideoSrc}
                   src={currentVideoSrc}
+                  showLoadingOverlay
                   controls={false}
                   /* §2026-05-27 fei — quality picker wired into the
                      custom control bar below (next to the Speed button)
@@ -1793,7 +1798,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   qualityLevel={videoLevel}
                   autoPlay
                   playsInline
-                  className="w-full h-auto max-h-[70vh] object-contain"
+                  /* §2026-05-13 Leon — h-full 填满外层 aspect-video container
+                     (720×405)，配 object-contain 保比例。原 h-auto max-h-[70vh]
+                     让 video 按 metadata 撑开，metadata 加载前 height=0 导致
+                     wrapper 塌陷成 controls 高度 → layout shift. */
+                  className="w-full h-full object-contain"
                   onEnded={() => setIsVideoEnded(true)}
                   onPlay={() => setIsVideoEnded(false)}
                 />
