@@ -3956,19 +3956,13 @@ const CloudflareStreamUploader = () => {
             </div>
           </div>
           <div className="mt-4 rounded-xl overflow-hidden aspect-video bg-black max-w-lg mx-auto border border-zinc-800">
-            {/* §2026-05-23 fei: was <Stream> iframe; now native via UnifiedVideoPlayer */}
-            {/* §2026-05-25 fei: admin preview — keep native download */}
-            {/* §2026-05-27 Leon round-81: customControls = visionOS unified bar */}
-            <UnifiedVideoPlayer
+            {/* §2026-05-29 Leon round-102 — 迁移到 VideoPlayer composite。
+             * kind="admin-preview" 自带 customControls + loadingOverlay +
+             * showQualitySelector + autoPlay + allowDownload + showAutoplay=false
+             * (loop 按钮隐藏,upload preview 单视频不需 loop)。 */}
+            <VideoPlayer
+              kind="admin-preview"
               src={`https://videodelivery.net/${uploadResult}/manifest/video.m3u8`}
-              controls
-              /* §2026-05-27 fei — quality picker on every full-size player (mobile fallback). */
-              showQualitySelector
-              /* §2026-05-27 Leon round-81 — desktop (pointer:fine) 自动用 PlayerActionBar
-                 (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。 */
-              customControls
-              playsInline
-              allowDownload
               className="w-full h-full"
             />
           </div>
@@ -4075,37 +4069,27 @@ const WorksView = ({ works, onDelete }) => {
 
       {playingVideo && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative">
-            {/* §2026-05-28 Leon round-83 Q1 — X 关闭按钮移到视频区域右上角
-              * (通用 close 位置)。之前在 fixed inset-0 backdrop 的 top-6 right-6
-              * 是屏幕角,不是 video card 角。现在 absolute 相对 video container
-              * 定位 top-3 right-3 (rounded-2xl overflow-hidden 框内右上角)。
-              * z-10 确保盖在 PlayerActionBar overlay 之上 (但 PlayerActionBar
-              * 在 bottom,不冲突)。 */}
-            <button
-              className="absolute top-3 right-3 z-10 p-2 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white rounded-full transition-colors cursor-pointer"
-              onClick={() => setPlayingVideo(null)}
-              aria-label="Close video"
-            >
-              <X size={20} weight="bold" />
-            </button>
-            {/* §2026-05-23 fei: collapsed Stream/<video> branch to UnifiedVideoPlayer */}
-            {/* §2026-05-25 fei: admin preview — keep native download for inspection */}
-            {/* §2026-05-27 Leon round-81: customControls = visionOS unified bar */}
-            <UnifiedVideoPlayer
+          <div className="w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl">
+            {/* §2026-05-29 Leon round-102 — close button 走 VideoPlayer 的
+             * closeButton slot,内部定位 top-3 right-3 + z-10。caller 只给样式 +
+             * onClick,不需要自管 absolute 位置。 */}
+            <VideoPlayer
+              kind="admin-preview"
               src={playingVideo}
-              controls
-              /* §2026-05-27 fei — quality picker on every full-size player (mobile fallback). */
-              showQualitySelector
-              /* §2026-05-27 Leon round-81 — desktop (pointer:fine) 自动用 PlayerActionBar
-                 (含 resolution dropdown,fei popover 自动让位);mobile 保 native + fei popover。
-                 §2026-05-28 Leon round-83 Q3 — admin Works 单视频预览不需 autoplay loop,隐藏。 */
-              customControls
-              showAutoplay={false}
+              /* §2026-05-29 Leon round-102 — works 列表点开是用户主动点 play,
+               * autoPlay=true 保留旧 callsite (round-101 之前) 行为。upload preview
+               * callsite (3962) 不传 autoPlay → 用 admin-preview default false。 */
               autoPlay
-              playsInline
-              allowDownload
               className="w-full h-full object-contain"
+              closeButton={
+                <button
+                  className="p-2 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white rounded-full transition-colors cursor-pointer"
+                  onClick={() => setPlayingVideo(null)}
+                  aria-label="Close video"
+                >
+                  <X size={20} weight="bold" />
+                </button>
+              }
             />
           </div>
         </div>

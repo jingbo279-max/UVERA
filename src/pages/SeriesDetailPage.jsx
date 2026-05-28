@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { CaretLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag, Lock, Coin, CheckCircle } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 import ReportContentModal from '../components/ReportContentModal';
-import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
+import VideoPlayer from '../design-system/composites/VideoPlayer';
 import PaywallModal from '../components/PaywallModal';
 import { listSeriesEpisodes, fetchEpisodeAccess } from '../api/dramaPayService';
 
@@ -525,22 +525,17 @@ export default function SeriesDetailPage() {
         {activeEp ? (
           <div className="mb-6">
             <div className="aspect-video bg-black rounded-2xl overflow-hidden shadow-lg">
-              <UnifiedVideoPlayer
+              {/* §2026-05-29 Leon round-102 — 迁移到 VideoPlayer composite。
+               * kind="primary" 自带 customControls + showLoadingOverlay +
+               * showQualitySelector + autoPlay + 完整 PlayerActionBar(含 round-93
+               * 中心 Play/Replay overlay、round-96 rAF 平滑、round-99 buffered
+               * 3 层指示、round-101 末尾 snap 等)。 */}
+              <VideoPlayer
+                kind="primary"
                 key={activeEp.stream_uid || activeEp.video_url}
                 src={activeEp.stream_uid
                   ? `https://videodelivery.net/${activeEp.stream_uid}/manifest/video.m3u8`
                   : activeEp.video_url}
-                controls
-                /* §2026-05-27 fei — quality picker pill above native bar.
-                   Drama users watching multi-episode content care about
-                   data usage; let them pin to 480p / 720p instead of
-                   leaving ABR to drift up to 1080p. */
-                showQualitySelector
-                /* §2026-05-27 Leon round-81 — desktop 用 PlayerActionBar unified bar
-                   (含 resolution dropdown);mobile 走 native (D-017 待补 mobile mini). */
-                customControls
-                autoPlay
-                playsInline
                 className="w-full h-full object-contain"
                 /* §2026-05-25 fei — auto-advance on episode end, with
                    paywall check on the next episode. See handleEpisodeEnded. */
