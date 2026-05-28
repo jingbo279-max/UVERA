@@ -1,8 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+/* §2026-05-29 Leon round-104 — admin tab URL persistence (whitelist 校验,
+ * 防 URL 注入无效 tab 渲染空白)。 */
+const VALID_ADMIN_TABS = new Set([
+  'users', 'admins', 'orders', 'credits', 'beta', 'videos', 'reports',
+  'logs', 'help', 'devlog', 'chat', 'config', 'works', 'system',
+  'drama-revenue', 'drama-series', 'drama-settlements', 'drama-ledger', 'drama-acquisition',
+]);
 import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
-import UnifiedVideoPlayer from '../../components/UnifiedVideoPlayer';
+import VideoPlayer from '../../design-system/composites/VideoPlayer';
 import {
   checkAdminAuth, checkSuperAdmin, logoutAdmin,
   fetchRegisteredUsers, fetchPaymentOrders,
@@ -7359,7 +7367,18 @@ const SystemSettingsView = () => {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('users');
+  /* §2026-05-29 Leon round-104 — activeTab 从 URL ?tab=X 同步,刷新不丢 state。
+   * 'users' 是默认 tab,URL 不写参数即 'users' (干净的 /admin/dashboard URL)。
+   * setActiveTab 保持原 signature ((next) => void),所有现有调用点不动。 */
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabFromUrl = searchParams.get('tab');
+  const activeTab = VALID_ADMIN_TABS.has(tabFromUrl) ? tabFromUrl : 'users';
+  const setActiveTab = useCallback((next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'users') params.delete('tab');
+    else params.set('tab', next);
+    setSearchParams(params);
+  }, [searchParams, setSearchParams]);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   // Data states
