@@ -600,11 +600,16 @@ mv-album(循环专辑 + 专辑内 ⏮⏭ 切换)在 [playback-transport-model](d
 
 ---
 
-## OPS-001 · 清理 `longvv → Developer/uvera` 兼容软链接
+## OPS-001 · 清理 Google Drive 迁移遗留(兼容软链接 + 旧 Claude 目录)
 
 **记录日期**:2026-05-30
-**当前状态**:项目 2026-05-30 从 Google Drive 迁出到 `/Users/sunjingbo/Developer/uvera`。为兼容旧路径引用,保留软链接 `/Users/sunjingbo/longvv` → `/Users/sunjingbo/Developer/uvera`。
-launchd agent `com.longvv.devserver` 的 `WorkingDirectory` 已于同日改为真实路径(不再依赖软链接);软链接仅留给可能残存的旧脚本 / 历史命令兜底。
+**当前状态**:项目 2026-05-30 从 Google Drive 迁出到 `/Users/sunjingbo/Developer/uvera`。迁移已完成的部分:
+- launchd agent 已从 `com.longvv.devserver` **改名为 `com.uvera.devserver`**,`WorkingDirectory` 指向真实路径(不再依赖软链接),日志改 `/tmp/uvera-dev.*`。
+- Claude memory(`~/.claude/projects/-...-uvera/memory/`)已从旧 GD 路径的 project 目录全量迁移并更新。
+
+**保留观察、待清理的遗留**:
+1. 兼容软链接 `/Users/sunjingbo/longvv` → `/Users/sunjingbo/Developer/uvera`(给可能残存的旧脚本 / 历史命令兜底)。
+2. 旧 Claude project 目录 `~/.claude/projects/-Users-sunjingbo-Library-CloudStorage-GoogleDrive-leonsuen-gmail-com-My-Drive-longvv/`(含已迁移的 memory 副本 + 历史会话 transcript `.jsonl`)——作为迁移前备份暂留。
 
 **触发条件**(同时满足):
 - [ ] 到达 **2026-06-09**(保留 10 天观察期)
@@ -612,10 +617,11 @@ launchd agent `com.longvv.devserver` 的 `WorkingDirectory` 已于同日改为�
 
 **触发后的动作**:
 1. `rm /Users/sunjingbo/longvv`(删软链接)
-2. grep 全仓 + `~/Library/LaunchAgents/` 确认无残留 `/Users/sunjingbo/longvv` 硬编码引用
-3. 删除本条 OPS-001
+2. `rm -rf ~/.claude/projects/-Users-sunjingbo-Library-CloudStorage-GoogleDrive-leonsuen-gmail-com-My-Drive-longvv/`(删旧 Claude 备份目录)
+3. grep 全仓 + `~/Library/LaunchAgents/` 确认无残留 `/Users/sunjingbo/longvv` / `com.longvv.devserver` 硬编码引用
+4. 删除本条 OPS-001
 
-**相关**:旧 MEMORY.md「项目路径」section(Google Drive 迁出记录)
+**相关**:新 MEMORY.md「项目路径」section(迁出 + memory 迁移 + agent 改名记录)
 
 ---
 
