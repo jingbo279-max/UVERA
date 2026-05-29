@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useState } from 'react';
 import UnifiedVideoPlayer from '../../components/UnifiedVideoPlayer';
 
 /**
@@ -114,13 +114,39 @@ const KIND_DEFAULTS = {
   },
 };
 
+/* §2026-05-29 Leon round-106 — contentType 播放逻辑默认 (跟 kind chrome preset 正交)。
+ * 见 docs/decisions/2026-05-29-playback-transport-model.md 矩阵:
+ *   autoplay  — ∞ 播完自动前进默认值 (series ON,其余 OFF)
+ *   loopSelf  — 短视频/mv-single 默认循环自身 (= video.loop / 🔁 Repeat ONE)
+ * mv-album 暂 fall back mv-single (无 playlist 数据结构,见 D-019)。 */
+const CONTENT_DEFAULTS = {
+  'short-feed': { autoplay: false, loopSelf: true },
+  'mv-single':  { autoplay: false, loopSelf: true },
+  'mv-album':   { autoplay: false, loopSelf: true },  // D-019 启用后改 repeat 'all'
+  'series':     { autoplay: true,  loopSelf: false },
+};
+
 const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
   const {
     kind = 'primary',
+    /* §2026-05-29 Leon round-106 — contentType 管播放逻辑 (跟 kind chrome 正交)。
+     * 'short-feed' | 'mv-single' | 'mv-album' | 'series'。决定 🔁∞ 默认 + 播完行为。 */
+    contentType = 'short-feed',
     src,
     poster,
     className = '',
     style,
+
+    // ─── Transport (round-106) ───
+    /* onPrev/onNext — 上/下一项 (剧集换集 / feed 换条);传则显 ⏮⏭。
+     * autoplay (controlled optional) — ∞ 状态;不传则 VideoPlayer 按 contentType
+     *   默认管理。onAutoplayChange — ∞ 点击回调 (caller 可镜像)。
+     * onRepeatChange — 🔁 状态上报 (caller 处理 'all' 循环播放列表)。 */
+    onPrev,
+    onNext,
+    autoplay: autoplayProp,
+    onAutoplayChange,
+    onRepeatChange,
 
     // ─── Slots ───
     closeButton,
@@ -168,6 +194,16 @@ const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
   } = props;
 
   const defaults = KIND_DEFAULTS[kind] || KIND_DEFAULTS.primary;
+  const cDefaults = CONTENT_DEFAULTS[contentType] || CONTENT_DEFAULTS['short-feed'];
+
+  /* §2026-05-29 Leon round-106 — autoplay (∞) 状态:controlled prop 优先,
+   * 否则 VideoPlayer 内部按 contentType 默认管理。 */
+  const [autoplayState, setAutoplayState] = useState(cDefaults.autoplay);
+  const autoplayResolved = autoplayProp ?? autoplayState;
+  const handleAutoplayChange = (next) => {
+    if (autoplayProp === undefined) setAutoplayState(next);
+    onAutoplayChange?.(next);
+  };
 
   // kind defaults 跟 explicit prop 合并,explicit 优先(undefined 才用 default)
   const merged = {
@@ -178,7 +214,9 @@ const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
     showPiP:             showPiP             ?? defaults.showPiP,
     autoPlay:            autoPlay            ?? defaults.autoPlay,
     muted:               muted               ?? defaults.muted,
-    loop:                loop                ?? defaults.loop,
+    /* loop:explicit > contentType loopSelf > kind default。短视频/mv-single
+     * loopSelf=true → video.loop=true → PlayerActionBar 读作 Repeat ONE 默认。 */
+    loop:                loop                ?? (cDefaults.loopSelf || defaults.loop),
     controls:            controls            ?? defaults.controls,
     preload:             preload             ?? defaults.preload,
     allowDownload:       allowDownload       ?? defaults.showDownload,
@@ -213,6 +251,11 @@ const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
       allowDownload={showDownloadFinal}
       showDownload={showDownloadFinal}
       onDownload={onDownload}
+      onPrev={onPrev}
+      onNext={onNext}
+      autoplay={autoplayResolved}
+      onAutoplayChange={handleAutoplayChange}
+      onRepeatChange={onRepeatChange}
       onEnded={onEnded}
       onTimeUpdate={onTimeUpdate}
       onLoadedMetadata={onLoadedMetadata}

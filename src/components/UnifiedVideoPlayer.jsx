@@ -192,6 +192,13 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
      * downloadVideo.js blob 流程);未传则 PlayerActionBar 用 <a download> fallback。 */
     showDownload = false,
     onDownload,
+    /* §2026-05-29 Leon round-106 — transport passthrough → PlayerActionBar。
+     * onPrev/onNext (上下项)、autoplay/onAutoplayChange (∞)、onRepeatChange (🔁)。 */
+    onPrev,
+    onNext,
+    autoplay = false,
+    onAutoplayChange,
+    onRepeatChange,
     /* §2026-05-28 Leon round-95 — loading overlay (visionOS Activity Indicator)。
      * 视频未到可播之前 (loadstart / waiting / stalled / readyState < HAVE_FUTURE_DATA)
      * 中心叠 Medium 28×28 spinner + 海报 blur(8px),给用户心理预期"已经在加载"。
@@ -814,6 +821,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
           showPiP={showPiP}
           showDownload={showDownload}
           onDownload={onDownload}
+          onPrev={onPrev}
+          onNext={onNext}
+          autoplay={autoplay}
+          onAutoplayChange={onAutoplayChange}
+          onRepeatChange={onRepeatChange}
         />
       )}
     </div>

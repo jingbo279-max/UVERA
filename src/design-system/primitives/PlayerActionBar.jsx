@@ -7,6 +7,7 @@ import {
   Infinity as InfinityIcon,
   PictureInPicture,
   DownloadSimple,
+  Repeat, RepeatOnce, SkipBack, SkipForward,
 } from '@phosphor-icons/react';
 import { Tooltip } from './Tooltip';
 import { VideoReplayButton } from '../composites/VideoOverlayButtons';
@@ -51,9 +52,22 @@ export function PlayerActionBar({
   currentLevel = -1,
   onResolutionChange,
   onAutoplayChange,
-  /* §2026-05-28 Leon round-83 — control visibility props (caller 决定哪些
-   * 不显)。Admin Works 单视频预览不需要 autoplay loop → showAutoplay=false。
-   * 隐藏比 disable 更干净 (Leon Q3 决策:hide)。 */
+  /* §2026-05-29 Leon round-106 — transport 簇 (Apple Music 模式,见 doc
+   * 2026-05-29-playback-transport-model)。布局:[🔁][⏮ ▶/⏸(大) ⏭][∞]
+   *
+   *   onPrev / onNext — caller 提供上/下一项 (剧集换集 / feed 换条)。传则显 ⏮⏭。
+   *   autoplay / onAutoplayChange — ∞ 自动前进 toggle。当 autoplay && onNext,
+   *     video 'ended' 时自动 onNext()。∞ 仅在 onNext 存在时显示 (无下一项无意义)。
+   *   onRepeatChange(mode) — 🔁 Repeat 状态 'off'|'all'|'one' 上报 caller
+   *     (caller 处理 'all' = 循环播放列表;'one' = video.loop 内部已处理)。
+   *
+   * §2026-05-28 Leon round-83 — showAutoplay 旧语义 (∞=loop) 已被 round-106
+   * 🔁 Repeat 接管。showAutoplay 现控制 ∞ autoplay-advance 是否可显 (仍需
+   * onNext 才真正 render)。 */
+  onPrev,
+  onNext,
+  onRepeatChange,
+  autoplay = false,
   showAutoplay = true,
   showPiP = true,
   /* §2026-05-29 Leon round-103 — Download button。
@@ -99,7 +113,10 @@ export function PlayerActionBar({
   const [volume, setVolume]         = useState(1);
   const [muted, setMuted]           = useState(false);
   const [speed, setSpeed]           = useState(1);
-  const [loop, setLoop]             = useState(false);
+  /* §2026-05-29 Leon round-106 — Repeat mode 'off'|'all'|'one' (替代旧 loop bool)。
+   * 'one' → video.loop=true (单视频循环);'all' → 上报 caller 循环播放列表;
+   * 'off' → 播完不循环 (autoplay/stop 由 ∞ + onNext 决定)。 */
+  const [repeatMode, setRepeatMode] = useState('off');
   const [isFullscreen, setIsFullscreen] = useState(false);
   /* §2026-05-28 Leon round-82 — actual decoded resolution (videoHeight from
    * <video> element)。Resolution button label 显示当前实际播放的 height,
@@ -141,7 +158,17 @@ export function PlayerActionBar({
     if (!v) return;
     const onPlay  = () => { setIsPlaying(true); setIsEnded(false); };
     const onPause = () => setIsPlaying(false);
-    const onEnded = () => { setIsPlaying(false); setIsEnded(true); };
+    /* §2026-05-29 Leon round-106 — autoplay-advance:video.loop (repeat 'one')
+     * 时 'ended' 不 fire,无需处理。非 loop + autoplay + 有 onNext → 自动前进。
+     * 否则正常进 ended 态 (显 Replay overlay)。 */
+    const onEnded = () => {
+      setIsPlaying(false);
+      if (autoplay && typeof onNext === 'function') {
+        onNext();
+        return;
+      }
+      setIsEnded(true);
+    };
     const onTime  = () => setCurrentTime(v.currentTime || 0);
     const onMeta  = () => {
       setDuration(v.duration || 0);
@@ -171,7 +198,7 @@ export function PlayerActionBar({
     setVolume(v.volume);
     setMuted(v.muted);
     setSpeed(v.playbackRate || 1);
-    setLoop(v.loop);
+    setRepeatMode(v.loop ? 'one' : 'off');  // §round-106 — video.loop → repeat 'one'
     // §2026-05-28 Leon round-97 — short edge (portrait video 兼容)
     {
       const w = v.videoWidth || 0;
@@ -199,7 +226,7 @@ export function PlayerActionBar({
       v.removeEventListener('ratechange', onRate);
       v.removeEventListener('resize', onResize);
     };
-  }, [videoRef]);
+  }, [videoRef, autoplay, onNext]);
 
   /* §2026-05-28 Leon round-96 — rAF loop 60Hz 更新 currentTime。
    * HTMLMediaElement timeupdate 事件浏览器实测 ~4Hz (250ms 间隔),进度条
@@ -426,13 +453,17 @@ export function PlayerActionBar({
     document.body.removeChild(a);
   }, [onDownload, videoRef]);
 
-  const toggleLoop = () => {
+  /* §2026-05-29 Leon round-106 — 🔁 Repeat cycle off → all → one → off。
+   *   'one' → video.loop=true (单视频循环,'ended' 不 fire)
+   *   'all' → video.loop=false,上报 caller 循环播放列表 (onNext at end)
+   *   'off' → video.loop=false,播完按 autoplay/stop
+   * onRepeatChange(mode) 让 caller 拿到状态 (处理 'all')。 */
+  const cycleRepeat = () => {
     const v = videoRef?.current;
-    if (!v) return;
-    const next = !v.loop;
-    v.loop = next;
-    setLoop(next);
-    onAutoplayChange?.(next);
+    const next = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
+    setRepeatMode(next);
+    if (v) v.loop = (next === 'one');
+    onRepeatChange?.(next);
   };
 
   const togglePiP = useCallback(async () => {
@@ -587,6 +618,15 @@ export function PlayerActionBar({
 
   // Common chip btn class — glass pill 28×28
   const chipBtn = 'w-7 h-7 flex items-center justify-center rounded-full text-white/95 hover:bg-white/15 cursor-pointer transition-colors';
+  /* §2026-05-29 Leon round-106 — transport mode toggle (🔁 / ∞) 专用 className builder。
+   * 关键:layout-only base,不含 chipBtn 的 text-white/95 —— 否则 off 状态的
+   * text-white/40 跟 chipBtn 的 text-white/95 是两个竞争 text utility,Tailwind
+   * 生成顺序不保证 /40 赢 → off 渲染成亮白看似 active (Leon round-106 报 "off 无法识别")。
+   * 纯 base 后,off=text-white/40 唯一 text color,可靠渲染 dim;active=accent。 */
+  const toggleBtn = (active) =>
+    `w-7 h-7 flex items-center justify-center rounded-full cursor-pointer transition-colors ${
+      active ? 'bg-accent/20 text-accent' : 'text-white/40 hover:bg-white/15 hover:text-white/70'
+    }`;
 
   /* §2026-05-28 Leon round-82 — 2-row layout (参考 SparkMode / 主流 player):
    *   Row 1 (top):full-width progress bar + 时间 (elapsed 在左,total 在右)
@@ -641,14 +681,71 @@ export function PlayerActionBar({
 
       {/* ════════════════════════ Row 2: Controls ════════════════════════ */}
       <div className="flex items-center justify-between">
-        {/* Left: Play/Pause */}
-        <Tooltip content={isPlaying ? 'Pause' : 'Play'}>
-          <button onClick={togglePlay} className={chipBtn} aria-label={isPlaying ? 'Pause' : 'Play'}>
-            {isPlaying
-              ? <Pause size={16} weight="fill" />
-              : <Play size={16} weight="fill" className="ml-0.5" />}
-          </button>
-        </Tooltip>
+        {/* ════ Left: Transport 簇 [🔁][⏮ ▶/⏸(大) ⏭][∞] (round-106 Apple Music) ════
+          * 🔁 Repeat / ∞ Autoplay = mode toggle,off 时 dim (text-white/40),
+          *   on 时 accent (bg-accent/15 text-accent,memory rule 11)。
+          * ⏮ ▶ ⏭ = 播放控制,常亮。Play 放大 (36px) 建立主次。
+          * ⏮⏭∞ caller-gated:onPrev/onNext 传才显 (单视频 caller 无下一项 → 不显)。 */}
+        <div className="flex items-center gap-1">
+          {/* 🔁 Repeat — off → all → one cycle */}
+          <Tooltip content={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat'}>
+            <button
+              onClick={cycleRepeat}
+              className={toggleBtn(repeatMode !== 'off')}
+              aria-label="Repeat"
+              aria-pressed={repeatMode !== 'off'}
+            >
+              {repeatMode === 'one'
+                ? <RepeatOnce size={16} weight="bold" />
+                : <Repeat size={16} weight={repeatMode === 'all' ? 'bold' : 'regular'} />}
+            </button>
+          </Tooltip>
+
+          {/* ⏮ Prev (caller-gated) */}
+          {onPrev && (
+            <Tooltip content="Previous">
+              <button onClick={onPrev} className={chipBtn} aria-label="Previous">
+                <SkipBack size={16} weight="fill" />
+              </button>
+            </Tooltip>
+          )}
+
+          {/* ▶/⏸ Play — 放大 36px (Apple Music hierarchy) */}
+          <Tooltip content={isPlaying ? 'Pause' : 'Play'}>
+            <button
+              onClick={togglePlay}
+              className="w-9 h-9 flex items-center justify-center rounded-full text-white hover:bg-white/15 cursor-pointer transition-colors"
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying
+                ? <Pause size={22} weight="fill" />
+                : <Play size={22} weight="fill" className="ml-0.5" />}
+            </button>
+          </Tooltip>
+
+          {/* ⏭ Next (caller-gated) */}
+          {onNext && (
+            <Tooltip content="Next">
+              <button onClick={onNext} className={chipBtn} aria-label="Next">
+                <SkipForward size={16} weight="fill" />
+              </button>
+            </Tooltip>
+          )}
+
+          {/* ∞ Autoplay (caller-gated:需 onNext 才有意义) */}
+          {showAutoplay && onNext && (
+            <Tooltip content={autoplay ? 'Autoplay on' : 'Autoplay off'}>
+              <button
+                onClick={() => onAutoplayChange?.(!autoplay)}
+                className={toggleBtn(autoplay)}
+                aria-label="Autoplay"
+                aria-pressed={autoplay}
+              >
+                <InfinityIcon size={16} weight={autoplay ? 'bold' : 'regular'} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
 
         {/* Right action group:
           *   [Volume(L)] [Resolution] [Speed] [Autoplay] [Fullscreen]
@@ -720,21 +817,21 @@ export function PlayerActionBar({
           </button>
         </Tooltip>
 
-        {/* ── Autoplay (Infinity loop) ──
-          * §2026-05-28 Leon round-83 — caller 可传 showAutoplay={false} 隐藏
-          * (admin Works 单视频预览不需要 loop)。比 disable 更干净。
-          * Off 状态 = "disabled 灰态" (Leon round-82 #4):text-white/40 暗淡,
-          *   regular weight,无 bg —— 用户看出来"未启用"。
-          * On 状态 = bg-accent/30 + bold weight + 完整 text-white。 */}
-        {showAutoplay && (
-          <Tooltip content={loop ? 'Autoplay on' : 'Autoplay off (click to enable)'}>
+        {/* §2026-05-29 Leon round-106 — 旧 ∞ Autoplay(=loop)已移到左 transport 簇:
+          * loop 功能归 🔁 Repeat,∞ 归 autoplay-advance。此处右簇不再放 ∞。 */}
+
+        {/* ── Download ── §2026-05-29 Leon round-103 (round-106 移到 PiP 前,
+          * 顺序对齐 doc 矩阵:Volume / Resolution / Speed / Download / PiP / Fullscreen)。
+          * caller 算 showDownload (isOwner || work.allow_download)。
+          * onDownload 未传时用 browser 原生 <a download> fallback。 */}
+        {showDownload && (
+          <Tooltip content="Download">
             <button
-              onClick={toggleLoop}
-              className={`${chipBtn} ${loop ? 'bg-accent/30 text-white' : 'text-white/40'}`}
-              aria-label="Autoplay"
-              aria-pressed={loop}
+              onClick={handleDownload}
+              className={chipBtn}
+              aria-label="Download"
             >
-              <InfinityIcon size={16} weight={loop ? 'bold' : 'regular'} />
+              <DownloadSimple size={16} weight="bold" />
             </button>
           </Tooltip>
         )}
@@ -754,21 +851,6 @@ export function PlayerActionBar({
               aria-pressed={isPiP}
             >
               <PictureInPicture size={16} weight="bold" />
-            </button>
-          </Tooltip>
-        )}
-
-        {/* ── Download ── §2026-05-29 Leon round-103
-          * caller 算 showDownload (isOwner || work.allow_download)。
-          * onDownload 未传时用 browser 原生 <a download> fallback。 */}
-        {showDownload && (
-          <Tooltip content="Download">
-            <button
-              onClick={handleDownload}
-              className={chipBtn}
-              aria-label="Download"
-            >
-              <DownloadSimple size={16} weight="bold" />
             </button>
           </Tooltip>
         )}

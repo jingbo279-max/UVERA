@@ -525,21 +525,28 @@ export default function SeriesDetailPage() {
         {activeEp ? (
           <div className="mb-6">
             <div className="aspect-video bg-black rounded-2xl overflow-hidden shadow-lg">
-              {/* §2026-05-29 Leon round-102 — 迁移到 VideoPlayer composite。
-               * kind="primary" 自带 customControls + showLoadingOverlay +
-               * showQualitySelector + autoPlay + 完整 PlayerActionBar(含 round-93
-               * 中心 Play/Replay overlay、round-96 rAF 平滑、round-99 buffered
-               * 3 层指示、round-101 末尾 snap 等)。 */}
+              {/* §2026-05-29 Leon round-102 → round-106 — VideoPlayer composite
+               * + transport。kind="primary"(chrome) + contentType="series"(播放
+               * 逻辑:autoplay 默认 ON 自动下一集 / 🔁 默认 off)。
+               *   onNext = handleEpisodeEnded(下一集 + paywall check),末集时不传
+               *     → ⏭ 隐藏 + 播完显 Replay(不前进)。
+               *   onPrev = 切上一集(已解锁),首集时不传 → ⏮ 隐藏。
+               *   onEnded 已移除:auto-advance 改由 PlayerActionBar autoplay+onNext
+               *     驱动(避免 onEnded 跟 onNext 双触发跳两集)。 */}
               <VideoPlayer
                 kind="primary"
+                contentType="series"
                 key={activeEp.stream_uid || activeEp.video_url}
                 src={activeEp.stream_uid
                   ? `https://videodelivery.net/${activeEp.stream_uid}/manifest/video.m3u8`
                   : activeEp.video_url}
                 className="w-full h-full object-contain"
-                /* §2026-05-25 fei — auto-advance on episode end, with
-                   paywall check on the next episode. See handleEpisodeEnded. */
-                onEnded={handleEpisodeEnded}
+                onPrev={activeIdx > 0
+                  ? () => handleEpisodeClick(playableEpisodes[activeIdx - 1], activeIdx - 1)
+                  : undefined}
+                onNext={activeIdx < playableEpisodes.length - 1
+                  ? handleEpisodeEnded
+                  : undefined}
               />
             </div>
             <div className="mt-3 flex items-center gap-2 flex-wrap">

@@ -577,6 +577,48 @@ setInterval(() => console.log('buffered:', Array.from({length: v.buffered.length
 
 ---
 
+## D-019 — MV 专辑 / 播放列表 (mv-album contentType)
+
+**记录日期**:2026-05-29
+**当前状态**:VideoPlayer 播放逻辑只支持 short-feed / mv-single / series 三种 contentType。
+mv-album(循环专辑 + 专辑内 ⏮⏭ 切换)在 [playback-transport-model](decisions/2026-05-29-playback-transport-model.md) 矩阵里定义了,但**暂时 fall back 到 mv-single**。
+
+**为什么不做**:DB 目前**没有"MV 专辑 / 播放列表"数据结构**。现有 `#Series:<id>` tag 只用于剧集分组,MV 无对应容器。`media_kind` 是 Video/Image/Live,MV = Video + `#MV` tag,也无专辑概念。
+
+**触发条件**(任一):
+- [ ] 产品确认要做"我喜欢的 MV"Playlist(saved + `#MV` 过滤的持久列表)
+- [ ] 运营要策划"多段连播 session"(如"45min 晨间瑜伽 = 5 段有序")
+- [ ] 用户反馈想把氛围 MV 串成连续播放列表
+
+**触发后的动作**:
+1. **DB**(⚠️ schema,fei):新增 playlist 容器表 or 复用 tag 模式(`#Playlist:<id>` + 顺序字段);"我喜欢的 MV" = saved items 视图
+2. **contentType 推导**:`deriveContentType` 加 `item.inPlaylist` 判定 → 'mv-album'
+3. **VideoPlayer**:mv-album 默认 Repeat ALL + 启用专辑内 ⏮⏭ + ∞ slot 换成 Queue 按钮(icon = Phosphor `Queue`,非 list-heart — 见 transport-model doc)
+4. **Library**:"我喜欢的 MV" 过滤视图(saved + `#MV`)
+
+**相关**:`docs/decisions/2026-05-29-playback-transport-model.md`("我喜欢的 MV / Queue 按钮"section)
+
+---
+
+## OPS-001 · 清理 `longvv → Developer/uvera` 兼容软链接
+
+**记录日期**:2026-05-30
+**当前状态**:项目 2026-05-30 从 Google Drive 迁出到 `/Users/sunjingbo/Developer/uvera`。为兼容旧路径引用,保留软链接 `/Users/sunjingbo/longvv` → `/Users/sunjingbo/Developer/uvera`。
+launchd agent `com.longvv.devserver` 的 `WorkingDirectory` 已于同日改为真实路径(不再依赖软链接);软链接仅留给可能残存的旧脚本 / 历史命令兜底。
+
+**触发条件**(同时满足):
+- [ ] 到达 **2026-06-09**(保留 10 天观察期)
+- [ ] 期间没有任何因路径迁移导致的问题(dev server / build / 脚本引用 `/longvv` 失败等)
+
+**触发后的动作**:
+1. `rm /Users/sunjingbo/longvv`(删软链接)
+2. grep 全仓 + `~/Library/LaunchAgents/` 确认无残留 `/Users/sunjingbo/longvv` 硬编码引用
+3. 删除本条 OPS-001
+
+**相关**:旧 MEMORY.md「项目路径」section(Google Drive 迁出记录)
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
