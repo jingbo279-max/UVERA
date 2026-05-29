@@ -5,7 +5,6 @@ import MasonryGrid from '../components/MasonryGrid';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
-import { RECAST_ENABLED } from '../data/features';
 
 /* ─────────────────────────────────────────────────────────── */
 /*  UserProfilePage — 看别人的主页（route: /u/:userId）         */
@@ -40,10 +39,9 @@ export default function UserProfilePage({
   toggleFollow,     // (userId: string) => Promise<void>
 }) {
   const [profile, setProfile] = useState(null);
-  const [profileTab, setProfileTab] = useState('works'); // 'works' | 'recasts'
+  const [profileTab, setProfileTab] = useState('works'); // 'works' (round-105: recasts tab 删除)
   const [stats, setStats] = useState({ works: 0, followers: 0, following: 0, likes: 0 });
   const [userWorks, setUserWorks] = useState([]);
-  const [userRecasts, setUserRecasts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -85,13 +83,12 @@ export default function UserProfilePage({
           artist_username: w.artist_username || profileUsername,
         }));
         const normalized = normalizeRecommendedList(decoratedRows);
-        const fetchedWorks   = normalized.filter(item => !(item.tags || []).includes('#Recast'));
-        const fetchedRecasts = normalized.filter(item =>  (item.tags || []).includes('#Recast'));
+        /* §2026-05-29 Leon round-105 — Recast 取消,filter 老 #Recast 数据 (backend Phase B 清理后可删此 filter) */
+        const fetchedWorks = normalized.filter(item => !(item.tags || []).includes('#Recast'));
         const totalLikes = (worksRes.data || []).reduce((sum, w) => sum + (w.likes_count || 0), 0);
 
         setProfile(profileRes.data);
         setUserWorks(fetchedWorks);
-        setUserRecasts(fetchedRecasts);
         setStats({
           works: fetchedWorks.length,
           followers: followersRes.count || 0,
@@ -126,7 +123,7 @@ export default function UserProfilePage({
     }
   };
 
-  const activeItems = profileTab === 'works' ? userWorks : userRecasts;
+  const activeItems = userWorks;
 
   /* ── Loading ───────────────────────────────────────────── */
   if (loading) {
@@ -287,14 +284,10 @@ export default function UserProfilePage({
         className="my-3"
       >
         <div className="w-full flex justify-center">
-          {/* §2026-05-22 fei: Recasts tab hidden when RECAST_ENABLED=false.
-              When only one segment remains (Works), SegmentedControl still
-              renders for visual consistency, but it's effectively a label. */}
+          {/* §2026-05-29 Leon round-105 — Recast tab 删除,只剩 Works 单 segment。
+            * SegmentedControl 仍渲染保持视觉一致性 (label 化)。 */}
           <SegmentedControl
-            segments={[
-              { value: 'works',   label: 'Works' },
-              ...(RECAST_ENABLED ? [{ value: 'recasts', label: 'Recasts' }] : []),
-            ]}
+            segments={[{ value: 'works', label: 'Works' }]}
             value={profileTab}
             onChange={setProfileTab}
             className="pointer-events-auto w-[300px] mx-4"
@@ -308,12 +301,8 @@ export default function UserProfilePage({
       <div className="flex-1 pt-4">
         {activeItems.length === 0 ? (
           <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
-            <p className="text-label text-base font-medium mb-1">
-              {profileTab === 'works' ? 'No works yet' : 'No recasts'}
-            </p>
-            <p className="text-label-secondary text-sm">
-              {profileTab === 'works' ? 'This creator hasn’t shared anything yet.' : 'No appearances in other stories.'}
-            </p>
+            <p className="text-label text-base font-medium mb-1">No works yet</p>
+            <p className="text-label-secondary text-sm">This creator hasn’t shared anything yet.</p>
           </div>
         ) : (
           <MasonryGrid

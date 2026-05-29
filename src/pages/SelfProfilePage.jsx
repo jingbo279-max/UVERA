@@ -46,10 +46,9 @@ export default function SelfProfilePage({
   const [username, setUsername] = useState('Creator');
   const [email, setEmail]       = useState('');
   const [selfId, setSelfId]     = useState(null);
-  const [profileTab, setProfileTab] = useState('works'); // 'works' | 'recasts' | 'liked' | 'saved'
+  const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked' | 'saved' (round-105: recasts 删除)
   const [stats, setStats] = useState({ works: 0, followers: 0, following: 0 });
   const [userWorks, setUserWorks] = useState([]);
-  const [userRecasts, setUserRecasts] = useState([]);
   const [profilePictureUrl, setProfilePictureUrl] = useState('');
   const [uploadingPicture, setUploadingPicture] = useState(false);
   const [followListMode, setFollowListMode] = useState(null); // null | 'following' | 'followers'
@@ -95,7 +94,6 @@ export default function SelfProfilePage({
       setProfilePictureUrl(u.user_metadata?.[PROFILE_PICTURE_KEY] || u.user_metadata?.avatar_url || '');
 
       let fetchedWorks = [];
-      let fetchedRecasts = [];
       let followersCount = 0;
       try {
         const [worksRes, followersRes] = await Promise.all([
@@ -115,8 +113,8 @@ export default function SelfProfilePage({
              这里我们已经知道是自己的作品,直接用准确的 myUsername。 */
           const decorated = worksRes.data.map(w => ({ ...w, artist_username: myUsername }));
           const normalized = normalizeRecommendedList(decorated);
-          fetchedWorks   = normalized.filter(item => !(item.tags || []).includes('#Recast'));
-          fetchedRecasts = normalized.filter(item =>  (item.tags || []).includes('#Recast'));
+          /* §2026-05-29 Leon round-105 — Recast 取消,filter 老 #Recast 数据 */
+          fetchedWorks = normalized.filter(item => !(item.tags || []).includes('#Recast'));
         }
         followersCount = followersRes.count || 0;
       } catch (err) {
@@ -126,7 +124,6 @@ export default function SelfProfilePage({
 
       if (cancelled) return;
       setUserWorks(fetchedWorks);
-      setUserRecasts(fetchedRecasts);
       setStats({
         works: fetchedWorks.length,
         followers: followersCount,
@@ -149,7 +146,6 @@ export default function SelfProfilePage({
         setEmail('');
         setProfilePictureUrl('');
         setUserWorks([]);
-        setUserRecasts([]);
         setStats({ works: 0, followers: 0, following: 0 });
       }
     });
@@ -179,11 +175,9 @@ export default function SelfProfilePage({
   }, [allItems, savedItems]);
 
   const activeItems =
-    profileTab === 'works'   ? userWorks :
-    profileTab === 'recasts' ? userRecasts :
-    profileTab === 'liked'   ? likedMediaItems :
-    profileTab === 'saved'   ? savedMediaItems :
-                                userWorks;
+    profileTab === 'liked' ? likedMediaItems :
+    profileTab === 'saved' ? savedMediaItems :
+    userWorks;  // 'works' (round-105: recasts 删除)
 
   const handleLogout = async () => {
     try {
@@ -324,10 +318,9 @@ export default function SelfProfilePage({
       <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
         <SegmentedControl
           segments={[
-            { value: 'works',   label: 'Works' },
-            { value: 'recasts', label: 'Recasts' },
-            { value: 'liked',   label: 'Liked' },
-            { value: 'saved',   label: 'Saved' },
+            { value: 'works', label: 'Works' },
+            { value: 'liked', label: 'Liked' },
+            { value: 'saved', label: 'Saved' },
           ]}
           value={profileTab}
           onChange={setProfileTab}
@@ -360,17 +353,15 @@ export default function SelfProfilePage({
         {activeItems.length === 0 ? (
           <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
             <p className="text-label text-base font-medium mb-1">
-              {profileTab === 'works'   ? 'No works yet'
-                : profileTab === 'recasts' ? 'No recasts'
-                : profileTab === 'liked'   ? 'No liked works'
-                : profileTab === 'saved'   ? 'No saved works'
+              {profileTab === 'works' ? 'No works yet'
+                : profileTab === 'liked' ? 'No liked works'
+                : profileTab === 'saved' ? 'No saved works'
                 : 'Nothing here'}
             </p>
             <p className="text-label-secondary text-sm">
-              {profileTab === 'works'   ? 'Capture some magic to see it here.'
-                : profileTab === 'recasts' ? 'Be the star of the story.'
-                : profileTab === 'liked'   ? 'Tap the heart on works to save them here.'
-                : profileTab === 'saved'   ? 'Bookmark works to revisit them later.'
+              {profileTab === 'works' ? 'Capture some magic to see it here.'
+                : profileTab === 'liked' ? 'Tap the heart on works to save them here.'
+                : profileTab === 'saved' ? 'Bookmark works to revisit them later.'
                 : ''}
             </p>
           </div>
@@ -399,7 +390,7 @@ export default function SelfProfilePage({
             visibleCards={visibleCards}
             allItems={allItems}
             hideSearch={true}
-            ownerUserId={profileTab === 'works' || profileTab === 'recasts' ? selfId : null}
+            ownerUserId={profileTab === 'works' ? selfId : null}
             onTogglePublished={async (item, makePublished) => {
               // Optimistic update: flip the flag locally first so the
               // Globe/Lock icon swaps instantly. Revert on error.
@@ -407,7 +398,6 @@ export default function SelfProfilePage({
                 w.id === item.id ? { ...w, published: makePublished } : w
               );
               setUserWorks(updater);
-              setUserRecasts(updater);
               try {
                 await togglePublishedStatus(item.id, makePublished);
               } catch (e) {
@@ -416,7 +406,6 @@ export default function SelfProfilePage({
                   w.id === item.id ? { ...w, published: !makePublished } : w
                 );
                 setUserWorks(revert);
-                setUserRecasts(revert);
                 alert(`Failed to update visibility: ${e.message}`);
               }
             }}

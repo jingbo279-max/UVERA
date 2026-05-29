@@ -36,9 +36,10 @@ import UnifiedVideoPlayer from '../../components/UnifiedVideoPlayer';
  *   episodeBadge     — 左上角剧集名 + 编号 (SeriesDetail)
  *   publicTag        — 左上角公开/私密标识 (Library)
  *                      ⚠️ 跟 episodeBadge 互斥 (同位置),caller 自管不重叠
- *   branchCTA        — 底部上方 (action row 之上) 分支 CTA (SparkMode)
  *   nextEpisodeHint  — 底部右侧 / footer 下一集 hint
  *   footer           — PlayerActionBar 之下的扩展内容 (下集预览缩略图等)
+ *
+ * §2026-05-29 Leon round-105 — branchCTA slot 删除 (拍摄分支产品暂停)
  *
  * ─── Action row 按钮 visibility ──────────────────────────────────────────
  * kind 给一组默认值,显式 prop 覆盖:
@@ -125,7 +126,6 @@ const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
     closeButton,
     episodeBadge,
     publicTag,
-    branchCTA,
     nextEpisodeHint,
     footer,
 
@@ -189,7 +189,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
   // overlay + PlayerActionBar 已内置 wrapper)。仅 thumbnail/decorative 无 slot 时
   // 可走 UnifiedVideoPlayer bare path。
   const hasAnySlot = Boolean(
-    closeButton || episodeBadge || publicTag || branchCTA || nextEpisodeHint || footer
+    closeButton || episodeBadge || publicTag || nextEpisodeHint || footer
   );
 
   const videoEl = (
@@ -245,14 +245,6 @@ const VideoPlayer = forwardRef(function VideoPlayer(props, ref) {
       {closeButton && (
         <div className="absolute top-3 right-3 z-10 pointer-events-none [&>*]:pointer-events-auto">
           {closeButton}
-        </div>
-      )}
-
-      {/* 底部上方 — branchCTA (在 PlayerActionBar 之上,z-[3] 跟 action row 同层
-        * 但视觉位置更高);PlayerActionBar bottom-0,branchCTA bottom 留出空间。 */}
-      {branchCTA && (
-        <div className="absolute left-0 right-0 bottom-16 flex justify-center z-[4] pointer-events-none [&>*]:pointer-events-auto">
-          {branchCTA}
         </div>
       )}
 

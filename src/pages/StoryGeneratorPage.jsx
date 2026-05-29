@@ -28,9 +28,8 @@ import {
   TIER_DISPLAY,
   STORYBOARD_TOKEN_COST,
 } from '../data/plans';
-import { RECAST_ENABLED } from '../data/features';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, ArrowsOut, ArrowsIn, TreeStructure, UserSwitch, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, ArrowsOut, ArrowsIn, TreeStructure, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -571,14 +570,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [creativeCanvasRequested, setCreativeCanvasRequested] = useState(false);
   const [previewVideoUrl, setPreviewVideoUrl] = useState('');
 
-  // Publish-time authorization opt-in (persisted to recommended_content.allow_branch /
-  // .allow_recast — schema landed 2026-04-25, see docs/COMPLIANCE.md §2 / §3).
+  // Publish-time authorization opt-in (persisted to recommended_content.allow_branch).
+  // §2026-05-29 Leon round-105 — allow_recast state 删除 (Recast 产品取消)。
   const [allowBranch, setAllowBranch] = useState(false);
-  const [allowRecast, setAllowRecast] = useState(false);
-  // TODO: once we track Avatar provenance per work, compute this from the work's
-  // used Avatars; if any are others' private Avatars, disable `Allow Recast`.
-  const recastDisabled = false;
-  
+
   // Sequel State (旧名 Continuation,2026-05-13 rename)
   const [isSequel, setIsSequel] = useState(false);
   const [isRecast, setIsRecast] = useState(false);
@@ -3978,7 +3973,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           published: true,
           published_at: new Date().toISOString(),
           allow_branch: allowBranch,
-          allow_recast: allowRecast,
         })
         .eq('id', insertedWorkId);
 
@@ -7636,35 +7630,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          </span>
                        </label>
 
-                       {/* §2026-05-22 fei: "Allow Recast" checkbox hidden when
-                           RECAST_ENABLED=false. Divider above only shows when
-                           the checkbox is rendered (避免 dangling divider). */}
-                       {RECAST_ENABLED && (
-                         <>
-                           <div className="border-t border-background-tertiary my-4" />
-                           <label className={`flex items-start gap-3 group ${recastDisabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
-                             <input
-                               type="checkbox"
-                               checked={allowRecast}
-                               onChange={(e) => setAllowRecast(e.target.checked)}
-                               disabled={recastDisabled}
-                               className="mt-1 w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                               style={{ accentColor: 'var(--color-accent)' }}
-                             />
-                             <span className="flex-1">
-                               <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
-                                 <UserSwitch size={16} weight="bold" />
-                                 Allow Recast
-                               </span>
-                               <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
-                                 {recastDisabled
-                                   ? "Not available — this work contains others' protected Avatars."
-                                   : 'Let others use their own Avatar in place of characters.'}
-                               </span>
-                             </span>
-                           </label>
-                         </>
-                       )}
+                       {/* §2026-05-29 Leon round-105 — "Allow Recast" checkbox 完全删除 (Recast 产品取消) */}
 
                        <p className="mt-4 text-[11px] text-label-quaternary">
                          By publishing, you agree to the{' '}

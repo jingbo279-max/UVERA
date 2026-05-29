@@ -13,33 +13,26 @@ import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import { downloadVideo } from '../utils/downloadVideo';
 import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
 import InlineCharacterCreator from './InlineCharacterCreator';
-import { RECAST_ENABLED } from '../data/features';
 
 /*
  * LibraryPage — IA-v2 §3.2
  *
- * Four inner tabs per spec (left → right):
- *   数字人 (Avatars)  — user's Digital Avatars (initial quota = 3)
- *   作品    (Works)   — works the user authored / produced
- *   出镜    (Recasts) — works where the user replaces a character in others' videos with their own Avatar
- *   草稿    (Drafts)  — in-progress Create sessions
+ * Inner tabs:
+ *   Avatars  — user's Digital Avatars (initial quota = 3)
+ *   Works    — works the user authored / produced
+ *   Series   — short drama series
+ *   Uploads  — raw uploads
+ *   Drafts   — in-progress Create sessions
  *
- * First-pass skeleton: each tab renders an "即将推出" placeholder.
- * Data wiring happens after backend/data schema stabilises.
+ * §2026-05-29 Leon round-105 — Recasts tab 完全删除 (Recast 产品功能取消)。
  */
-/* §2026-05-22 fei: Recasts tab hidden when RECAST_ENABLED=false. Tab
-   array filtered at module load. Other tabs (Avatars/Works/Series/Uploads/
-   Drafts) untouched. The 'recasts' value is preserved in case feature
-   re-enables — just filter it out of the visible TABS list. */
-const ALL_TABS = [
+const TABS = [
   { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
   { value: 'works',       label: 'Works',       icon: FilmSlate    },
-  { value: 'recasts',     label: 'Recasts',     icon: VideoCamera  },
   { value: 'series',      label: 'Series',      icon: FilmStrip    },
   { value: 'uploads',     label: 'Uploads',     icon: CloudArrowUp },
   { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
 ];
-const TABS = ALL_TABS.filter(t => t.value !== 'recasts' || RECAST_ENABLED);
 
 const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
   const children = node.children.map(cid => allNodes.find(n => n.id === cid)).filter(Boolean);
@@ -244,7 +237,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   // Works State
   const [works, setWorks] = useState([]);
-  const [recastsList, setRecastsList] = useState([]);
   const [isLoadingWorks, setIsLoadingWorks] = useState(false);
   const [selectedWork, setSelectedWork] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState(null);
@@ -739,28 +731,28 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   // Sequel feature is retired per product decision.
 
   useEffect(() => {
-    if (tab !== 'works' && tab !== 'recasts') return;
-    
+    if (tab !== 'works') return;
+
     async function fetchWorks() {
       setIsLoadingWorks(true);
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) { setWorks([]); return; }
-        
+
         // Use recommended_content where the artist equals the user's ID
         const { data, error } = await supabase
           .from('recommended_content')
           .select('*')
           .eq('artist', session.user.id)
           .order('createdAt', { ascending: false });
-          
-        if (error) throw error;
+
         if (error) throw error;
 
-        const worksData = data || [];
-        // Split works and recasts
-        const realWorks = worksData.filter(w => !(w.tags || []).includes('#Recast'));
-        const realRecasts = worksData.filter(w => (w.tags || []).includes('#Recast'));
+        /* §2026-05-29 Leon round-105 — Recast 取消,仍 filter 出 DB 老 #Recast
+         * tag 数据避免显示在 main Works list (backend Phase B 清理 column +
+         * 数据后再删此 filter)。 */
+        const worksData = (data || []).filter(w => !(w.tags || []).includes('#Recast'));
+        const realWorks = worksData;
 
         const allWorksMap = new Map(realWorks.map(w => [w.id, w]));
         
@@ -813,7 +805,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         });
 
         setWorks(finalWorksList);
-        setRecastsList(realRecasts);
       } catch (err) {
         console.error('Error fetching works:', err);
       } finally {
@@ -855,7 +846,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         <div className="mb-6">
           <h1 className="text-3xl font-semibold text-label">Library</h1>
           <p className="text-sm text-label-secondary mt-1">
-            Manage your Avatars, Works, Recasts, and Drafts.
+            Manage your Avatars, Works, and Drafts.
           </p>
         </div>
 
@@ -1597,51 +1588,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     </div>
                   );
                 })}
-              </div>
-            )}
-          </div>
-        ) : tab === 'recasts' ? (
-          <div className="animate-fade-in">
-            {recastsList.length === 0 ? (
-              <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
-                  <ArrowsLeftRight size={36} weight="regular" />
-                </div>
-                <p className="text-xl font-medium text-label mb-2">No Recasts yet</p>
-                <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  You haven't recast yourself into any videos. Find stories on Discover and become the protagonist.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {recastsList.map((work) => (
-                  <div key={work.id} onClick={() => setSelectedWork(work)} className="group relative aspect-video rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer">
-                    {/* Preview video or cover */}
-                    <img src={work.cover || `https://image.mux.com/${work.video}/thumbnail.jpg`} alt="Work thumbnail" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100" />
-                    
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-between p-4">
-                      <div className="flex justify-end">
-                        {work.published ? (
-                          <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            Public
-                          </span>
-                        ) : (
-                          <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                            Private
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div>
-                        <span className="px-2 py-1 bg-accent/80 text-white rounded text-[10px] font-bold uppercase tracking-wider mb-2 inline-block">
-                          #Recast
-                        </span>
-                        <p className="text-white text-base font-bold line-clamp-1">{work.title}</p>
-                        <p className="text-white/80 text-xs font-medium mt-0.5">#{work.id.substring(0, 5)}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
               </div>
             )}
           </div>

@@ -3,7 +3,7 @@ import {
   CaretUp, CaretDown, Heart, BookmarkSimple, ShareNetwork,
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
-  UserSwitch, TreeStructure, DeviceRotate, CircleNotch,
+  DeviceRotate, CircleNotch,
   PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft, DownloadSimple,
 } from '@phosphor-icons/react';
 /* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
@@ -11,7 +11,6 @@ import {
 import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
-import { RECAST_ENABLED } from '../data/features';
 import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
@@ -841,19 +840,7 @@ export default function SparkMode({
     }
   }, [item, onBranchClick, handleQuickBranch]);
 
-  const handleRecast = useCallback(() => {
-    if (!item) return;
-    localStorage.setItem('uvera_story_draft', JSON.stringify({
-      transcript: `[重铸出镜] 原作：${item.title}。请维持原剧本的故事情节、镜头和节奏，仅仅将出场的主角替换为新的角色设定。`,
-      referenceVideoUrl: item.video,
-      isRecast: true,
-      step: 0,
-      videoType: 'vlog'
-    }));
-    window.location.href = '/create';
-  }, [item]);
-
-  /* 2026-05-06 Leon — Share 真实化。canonical URL 用 immerse permalink
+/* 2026-05-06 Leon — Share 真实化。canonical URL 用 immerse permalink
    * (/discover/s/:id) 这样接收方点击会打开同一条视频的 immerse 态。
    * Web Share API 优先（mobile + supported desktop）→ 系统原生 share 表
    * fallback clipboard + alert（IE/旧 Safari/桌面无 share）— mirror
@@ -1584,40 +1571,21 @@ export default function SparkMode({
           </div>
         )}
 
-        {/* End-of-playback CTAs: Replay (primary) + Branch this story (secondary) + social proof */}
-        {endedIds.has(item?.id) && (() => {
-          const branchCount = item?.branchCount ?? 0;
-          const proof = branchCount > 0
-            ? `${branchCount} branch${branchCount === 1 ? '' : 'es'} so far`
-            : 'Be the first to branch';
-          return (
-            <div
-              data-spark-passthrough
-              style={{
-                position: 'absolute', inset: 0, zIndex: 3,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                gap: 14,
-                userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
-                /* 2026-04-28 修：wrapper 不吃点击，让下层 close/prev-next/控件 bar
-                 * 仍可交互。inner buttons 显式 pointerEvents:auto 自己接收点击。 */
-                pointerEvents: 'none',
-              }}
-            >
-              {/* §2026-05-25 fei — Branch CTA removed per product decision
-                  (feature being retired). Replay button kept. */}
-              <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
-              <span
-                style={{
-                  color: 'rgba(255,255,255,0.72)',
-                  fontSize: 12, fontWeight: 500,
-                  textShadow: '0 1px 3px rgba(0,0,0,0.55)',
-                }}
-              >
-                {proof}
-              </span>
-            </div>
-          );
-        })()}
+        {/* §2026-05-29 Leon round-105 — End-of-playback Branch CTA + social proof 删除
+          * (拍摄分支暂停)。只保留 Replay button。 */}
+        {endedIds.has(item?.id) && (
+          <div
+            data-spark-passthrough
+            style={{
+              position: 'absolute', inset: 0, zIndex: 3,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
+              pointerEvents: 'none',
+            }}
+          >
+            <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
+          </div>
+        )}
 
         {/* ── Overlay UI ────────────────────────────────────────────────
          *   状态机（mobile fullscreen 行为 — 2026-04-25 设计）:
@@ -1770,16 +1738,7 @@ export default function SparkMode({
                 icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Share"
               />
-              {/* Recast 仅当原作者在发布时勾选 allow_recast 才显示。
-                 (normalizeRecommendedList 把 DB allow_recast → item.allowRecast)。
-                 2026-05-13: 修甲方反馈 — 未授权时仍可点的 bug。 */}
-              {RECAST_ENABLED && item?.allowRecast && (
-                <MobileActionBtn
-                  onClick={handleRecast}
-                  icon={<UserSwitch size={26} weight="regular" style={{ color: 'white' }} />}
-                  label="Recast"
-                />
-              )}
+              {/* §2026-05-29 Leon round-105 — Mobile Recast button 删除 (Recast 取消) */}
             </div>
             {/* Media chrome cluster (Sound + Full) — fullscreen + playing 时隐藏（同
              * 沉浸态规则）；fullscreen + paused / 非 fullscreen 时可见。 */}
@@ -2100,49 +2059,16 @@ export default function SparkMode({
             </button>
           )}
 
-          {/* End-of-playback CTAs: Replay (primary) + Branch this story (secondary) + social proof */}
-          {endedIds.has(item?.id) && (() => {
-            const branchCount = item?.branchCount ?? 0;
-            const proof = branchCount > 0
-              ? `${branchCount} branch${branchCount === 1 ? '' : 'es'} so far`
-              : 'Be the first to branch';
-            return (
-            /* 2026-04-28 修：wrapper pointer-events:none 让下层 close/prev-next/
-             * 控件 bar 仍可交互。inner buttons 显式 pointer-events:auto。
-             * 2026-05-06 Leon — End-of-play 布局重组：
-             * (a) Replay (T0 hero) 单独 group，与下方拉开间距 (gap-7 = 28px)
-             * (b) Branch CTA + proof text 成组（紧凑 gap-2 = 8px）
-             * (c) Branch CTA spec 收紧（更"次级"）— h 40→32, font 14→13, icon
-             *     16→14, padding 5→4, bg @14→@10, border @28→@20, blur 12→10
-             * 2026-05-17 Leon — Replay/Branch 迁移到 shared `<VideoReplayButton>`
-             *     `<VideoEndCTAButton>` composites (同 mobile 变体 + LibraryPage)。
-             *     这段 spec 即 composites canonical。 */
+          {/* §2026-05-29 Leon round-105 — End-of-playback Branch CTA + proof 删除
+            * (拍摄分支暂停)。只保留 Replay button。 */}
+          {endedIds.has(item?.id) && (
             <div
-              className="absolute inset-0 flex flex-col items-center justify-center gap-7 z-10"
+              className="absolute inset-0 flex items-center justify-center z-10"
               style={{ pointerEvents: 'none' }}
             >
-              {/* §2026-05-25 fei — Branch CTA removed (feature retired).
-                  Proof text stays as secondary metadata block. */}
               <VideoReplayButton onClick={togglePlay} style={{ pointerEvents: 'auto' }} />
-
-              {/* Group 2: proof text (secondary metadata, no Branch button) */}
-              <div className="flex flex-col items-center gap-2">
-                {/* 2026-05-06 Leon — proof text 加 subtle chip bg + visionOS
-                 * Tertiary 文字（@25）— 比 loading text (@55) 再低一档，
-                 * 反映其纯 metadata 角色（非状态信息）。 */}
-                <span
-                  className="text-xs font-medium px-2.5 py-1 rounded-full text-vision-tertiary"
-                  style={{
-                    background: 'rgba(255,255,255,0.05)',
-                    textShadow: '0 1px 3px rgba(0,0,0,0.55)',
-                  }}
-                >
-                  {proof}
-                </span>
-              </div>
             </div>
-            );
-          })()}
+          )}
 
           {/* Prev/Next 切换 — 上下两个按钮叠在视频右侧（2026-04-29 Leon 调整）。
            * 因 SparkMode feed 是垂直 navigation（上=prev、下=next 心智匹配），
@@ -2256,9 +2182,8 @@ export default function SparkMode({
             {/* Row 2: control buttons —
                 2026-05-17 Leon 重排,与 LibraryPage work-detail 对齐布局:
                   左:  Play · Mute
-                  右:  Recast (条件) · AutoPlay · Speed · Download · PiP · Fullscreen
-                Recast 不在 Leon 的列表里,但属于"创作动作"(indigo accent),
-                保留在右侧最前位以视觉区分(其他都是播放控制)。 */}
+                  右:  AutoPlay · Speed · Download · PiP · Fullscreen
+                §2026-05-29 Leon round-105 — Recast 删除 (产品取消) */}
             <div className="flex items-center gap-2">
               {/* ── Left: Play, Mute ─────────────────────────────────────── */}
               {/* Play/Pause — 2026-04-30 Leon：视频中心已有 80x80 主 Play overlay
@@ -2297,20 +2222,8 @@ export default function SparkMode({
                 )}
               </div>
 
-              {/* ── Right: Recast (conditional) · AutoPlay · Speed · Download · PiP · Fullscreen ── */}
-
-              {/* Recast — 2026-05-06 Leon: 唯一 accent 着色按钮（indigo），signal 主创作动作。
-               * 2026-05-13: 修甲方反馈 — gate on item.allowRecast,未授权时隐藏。 */}
-              {RECAST_ENABLED && item?.allowRecast && (
-                <button
-                  onClick={handleRecast}
-                  className="px-3 h-9 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
-                  aria-label="Recast"
-                >
-                  <UserSwitch size={14} weight="bold" />
-                  Recast
-                </button>
-              )}
+              {/* ── Right: AutoPlay · Speed · Download · PiP · Fullscreen ── */}
+              {/* §2026-05-29 Leon round-105 — Recast button 删除 (产品取消) */}
 
               {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded)
                * 2026-05-06: on → vision-primary, off → vision-tertiary */}
