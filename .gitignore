@@ -31,8 +31,6 @@ longvv.code-workspace
 #   source-of-truth for deploy protocol + project conventions (lives at
 #   project root, auto-picked-up by every Claude Code session). Update it
 #   when conventions change.
-03-Product/
-04-Development/
 
 # wrangler files
 .wrangler

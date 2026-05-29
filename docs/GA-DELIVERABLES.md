@@ -453,7 +453,6 @@ USING (auth.uid() = user_id OR public.is_admin())
 | `docs/HERO-LAYOUT.md` | 首页 Hero 布局规范 |
 | `docs/MEDIA_FILE_NAMING.md` | 媒体文件命名约定 |
 | `docs/MEDIA_SETUP.md` | 媒体文件 setup |
-| `docs/NOTION-SYNC.md` | Notion 同步 |
 | `docs/VIDEO_COMPRESSION.md` | 视频压缩规范 |
 | `docs/seedance2-vol.md` | Seedance API 文档 |
 

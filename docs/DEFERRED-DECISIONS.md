@@ -287,7 +287,6 @@ contract / 上传流程）
 - `public/_worker.js` `dev.neodomain.cn` / `ga.neodomain.cn` / `story.neodomain.cn`
 - `src/api/neoaiService.js` 注释 + log + error msg
 - `src/api/adminService.js:290` admin 历史 seed filter
-- `scripts/sync-notion.js` Notion sync 工具
 
 **估算成本**：单次 grep + sed 批量替换 + 1 次 build verify + 1 次 commit + 1 次 push，~10 分钟
 

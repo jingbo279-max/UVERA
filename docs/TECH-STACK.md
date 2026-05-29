@@ -143,9 +143,6 @@ npm run build && npm run preview   # → http://localhost:4173
 
 | 文档 | 路径 |
 |------|------|
-| 系统需求规格说明书（SRS） | `03-Product/Requirements/SRS.md` |
-| WBS 与工期预估 | `03-Product/Requirements/WBS.md` |
-| 里程碑 | `03-Product/Requirements/Milestones.md` |
-| 功能清单 | `03-Product/Requirements/Feature-Backlog.md` |
-| 系统架构 TODO | `04-Development/System-Arch-TODO.md` |
-| Notion 同步说明 | `04-Development/docs/NOTION-SYNC.md` |
+| 系统架构 TODO | `System-Arch-TODO.md` |
+
+> 注：原 SRS / WBS / Milestones / Feature-Backlog（旧 `03-Product/Requirements/`）及 Notion 同步说明随 2026-05-30 Google Drive 迁出 / Notion 同步退役而移除。

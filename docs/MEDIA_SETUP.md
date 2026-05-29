@@ -34,7 +34,7 @@
 ## 目录结构
 
 ```
-04-Development/
+uvera/
 ├── public/
 │   └── assets/
 │       ├── covers/              # 封面图片目录

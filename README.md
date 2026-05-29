@@ -162,7 +162,7 @@ Rose:    #FFE4E6
 ## 项目结构
 
 ```
-04-Development/
+uvera/
 ├── public/
 │   └── assets/
 │       ├── covers/        # 封面图片
@@ -188,8 +188,7 @@ Rose:    #FFE4E6
 │   └── utils/
 │       └── mediaParser.js # 文件名解析工具
 ├── scripts/
-│   ├── generateMediaConfig.js
-│   └── sync-notion.js     # Notion 同步
+│   └── generateMediaConfig.js
 ├── wrangler.jsonc         # Cloudflare Workers 部署配置（2026-04-21 起主 prod）
 ├── docs/
 │   ├── MEDIA_SETUP.md
