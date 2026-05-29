@@ -398,7 +398,13 @@ export const generateConceptDesign = async (payload) => {
     }),
   });
   const data = await res.json();
-  if (!data.success) throw new Error(data.errMessage || 'Storyboard image generation failed');
+  if (!data.success) {
+    // §2026-05-29 — 服务端余额不足(402)时把 required/current 透传给调用方,
+    //   以便 StoryGeneratorPage 弹精确的 paywall(tokenAlert)。
+    const e = new Error(data.errMessage || 'Storyboard image generation failed');
+    if (res.status === 402 || data.insufficient) { e.insufficient = true; e.required = data.required; e.current = data.current; e.status = 402; }
+    throw e;
+  }
   console.log(`✅ [generateConceptDesign] Image ready (model=${data.model}, quality=${data.quality}, size=${data.size}) → ${data.imageUrl}`);
 
   // §2026-05-22 surface safety-fallback so UI can render a gentle notice
@@ -629,7 +635,14 @@ export const generateVolcengineVideo = async (payload) => {
   });
 
   const data = await res.json();
-  if (!data.success) throw new Error('Volcengine video submission failed: ' + (data.errMessage || 'unknown'));
+  if (!data.success) {
+    const e = new Error(data.errMessage || 'Volcengine video submission failed');
+    if (res.status === 402 || data.insufficient) {
+      e.insufficient = true; e.required = data.required; e.current = data.current; e.status = 402;
+    }
+    if (res.status === 401) e.status = 401;
+    throw e;
+  }
 
   console.log('[generateVolcengineVideo] Task submitted, ID:', data.taskId);
   return data.taskId;

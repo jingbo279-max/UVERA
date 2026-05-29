@@ -46,40 +46,51 @@ export const getUserProfile = async () => {
   const user = session?.user;
   if (!user) return { credits: 0, tier: 'free' };
 
-  let { credits, tier, lastShareDate, dailyShareCount } = user.user_metadata || {};
-  let needsUpdate = false;
-
+  // tier 仍存 user_metadata(本轮不动 tier)。credits 不再从 meta 读 —— 它是
+  // 用户可写的,旧实现让任何人都能伪造余额免费烧 GPU。权威余额改读 user_credits。
+  let tier = user.user_metadata?.tier;
   if (tier === undefined) {
     tier = 'free';
-    needsUpdate = true;
-  }
-  if (credits === undefined) {
-    credits = 20; // Welcome gift
-    needsUpdate = true;
+    try { await supabase.auth.updateUser({ data: { tier } }); } catch (e) { /* non-fatal */ }
   }
 
-  if (needsUpdate) {
-    await supabase.auth.updateUser({ data: { tier, credits } });
+  // §2026-05-29 — 权威余额:user_credits(RLS 只读自己)。无行 → 首登,
+  //   ensure_user_credits 发欢迎金(SECURITY DEFINER,幂等,无法刷)。
+  let balance = 0;
+  const { data: rows } = await supabase.from('user_credits').select('balance').eq('user_id', user.id).limit(1);
+  if (rows && rows.length > 0) {
+    balance = rows[0].balance;
+  } else {
+    try {
+      const { data: ens } = await supabase.rpc('ensure_user_credits', { p_welcome: 20 });
+      balance = ens?.balance ?? 20;
+    } catch (e) { balance = 0; }
   }
 
-  return { credits, tier, lastShareDate, dailyShareCount };
+  return {
+    credits: balance, tokens: balance, tier,
+    lastShareDate: user.user_metadata?.lastShareDate,
+    dailyShareCount: user.user_metadata?.dailyShareCount,
+  };
 };
 
 /**
- * Updates user metadata credits safely.
+ * @deprecated §2026-05-29 — 余额改由服务端 RPC(spend_credits/grant_credits)
+ * 权威管理,客户端不再写 user_metadata.credits(那是漏洞来源)。保留为只读
+ * 返回当前余额以兼容残留调用方;调用方清理后删除。
  */
-export const updateCredits = async (amountDelta) => {
-  const { credits: currentCredits } = await getUserProfile();
-  const newCredits = Math.max(0, currentCredits + amountDelta);
-  await supabase.auth.updateUser({ data: { credits: newCredits } });
-  return newCredits;
+export const updateCredits = async () => {
+  const { credits } = await getUserProfile();
+  return credits;
 };
 
-export const updateTierAndCredits = async (tier, creditsDelta) => {
-  const { credits: currentCredits } = await getUserProfile();
-  const newCredits = Math.max(0, currentCredits + creditsDelta);
-  await supabase.auth.updateUser({ data: { tier, credits: newCredits } });
-  return { tier, credits: newCredits };
+/**
+ * §2026-05-29 — tier 仍可客户端写(本轮不动 tier);credits 写入已移除。
+ */
+export const updateTierAndCredits = async (tier) => {
+  await supabase.auth.updateUser({ data: { tier } });
+  const { credits } = await getUserProfile();
+  return { tier, credits };
 };
 
 /**
@@ -123,28 +134,32 @@ export const claimDailyCredits = async () => {
 };
 
 /**
- * Handle share to get credits (+10, max 30 per day)
+ * Handle share to get credits (+10, max 3 per day).
+ *
+ * §2026-05-29 — was a client-side supabase.auth.updateUser({data:{credits}})
+ * write, which is user-writable → anyone could forge balance. Now POSTs to
+ * the server-authoritative /api/credits/claim-share (grant_credits + per-day
+ * rate limit on credit_tx). Server returns {success, newCredits, newCount} or
+ * {success:false, reason:'daily_limit_reached'}.
+ *
+ * Refresh local session on success so the worker-mirrored user_metadata
+ * (cold-path rollback copy) is visible to subsequent getSession() reads.
  */
 export const handleShareCredits = async () => {
-  const { credits, lastShareDate, dailyShareCount } = await getUserProfile();
-  const today = new Date().toISOString().split('T')[0];
-  
-  let currentShareCount = dailyShareCount || 0;
-  if (lastShareDate !== today) {
-    currentShareCount = 0; // Reset for new day
-  }
-
-  if (currentShareCount < 3) {
-    const newCredits = credits + 10;
-    const newCount = currentShareCount + 1;
-    await supabase.auth.updateUser({ 
-      data: { 
-        credits: newCredits,
-        lastShareDate: today,
-        dailyShareCount: newCount
-      } 
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { success: false, errMessage: 'Not signed in' };
+  try {
+    const res = await fetch('/api/credits/claim-share', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${session.access_token}` },
     });
-    return { success: true, newCredits, newCount };
+    const body = await res.json();
+    if (body?.success) {
+      try { await supabase.auth.refreshSession(); }
+      catch (e) { console.warn('[handleShareCredits] refreshSession failed:', e?.message); }
+    }
+    return body;
+  } catch (err) {
+    return { success: false, errMessage: err.message };
   }
-  return { success: false, reason: 'daily_limit_reached', newCredits: credits, newCount: currentShareCount };
 };

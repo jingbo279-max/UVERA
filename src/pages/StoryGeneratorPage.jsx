@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { supabase, getUserProfile, updateCredits, handleShareCredits } from '../api/supabaseClient';
+import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
 import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
@@ -1931,33 +1931,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       return;
     }
     setPendingRenderConfirm(null);
-    let charged = false;
     try {
-      // Deduct BEFORE running pipeline — UX promise: "you saw the cost,
-      // confirmed, balance is gone now."
-      const newCredits = await updateCredits(-cost);
-      if (typeof newCredits === 'number') setCredits(newCredits);
-      else setCredits(c => Math.max(0, c - cost));
-      charged = true;
-      // Both 'entry' and 'regenerate' call handleNextToRender — the function
-      //   runs the storyboard pipeline (with optional video step), idempotent
-      //   for the user's POV. Internal handleGenerateVideo never re-charges.
+      // §2026-05-29 — no client-side deduct. The pipeline's generation
+      //   endpoints (generate-storyboard, volcengine/video/submit) charge
+      //   server-side atomically and refund themselves on failure. We only
+      //   prechecked above; the server is authoritative.
       await handleNextToRender();
+      // Refresh balance from the authoritative source (user_credits table).
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
     } catch (err) {
       console.error(`Render ${confirmInfo.kind} failed:`, err);
-      // Refund: storyboard failure means user got nothing for the charge.
-      //   For 'entry' kind, this refunds the full (storyboard + video).
-      //   For 'regenerate' kind, refunds just the storyboard.
-      //   Seedance failure (inside handleGenerateVideo, separate click) is
-      //   NOT caught here — that's a separate concern.
-      if (charged) {
-        try {
-          await updateCredits(cost);
-          setCredits(c => c + cost);
-          console.log(`[render-${confirmInfo.kind}] refunded ${cost} tokens after pipeline failure`);
-        } catch (refundErr) {
-          console.error(`[render-${confirmInfo.kind}] refund failed (contact support):`, refundErr);
-        }
+      // Reconcile balance — server already refunded its own charge on
+      //   failure; just re-read the truth.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+      if (err?.status === 402 || err?.insufficient) {
+        setTokenAlert({
+          required: err.required ?? cost,
+          current: err.current ?? credits,
+          context: confirmInfo.kind === 'entry'
+            ? `storyboard + ${(generatedScript?.totalDuration) || 5}s ${videoResolution} video`
+            : 'storyboard regeneration',
+        });
+        return;
       }
       alert(formatError(err, confirmInfo.kind === 'entry' ? 'Failed to enter render station.' : 'Storyboard regeneration failed.'));
     }
@@ -2101,12 +2096,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   const handleGenerateVideo = async () => {
-    // §2026-05-22 fei: Quick mode is now charged UPFRONT at the entry
-    //   button (handleRequestRenderEntry → runConfirmedRenderEntry).
-    //   handleGenerateVideo runs INSIDE render station after storyboard
-    //   preview, so it never charges anymore — user already paid the
-    //   resolution × duration cost to enter. The old flat-15 charge here
-    //   was a UX trap: silent deduction with no upfront preview.
+    // §2026-05-29 — charging is now SERVER-SIDE. generateVolcengineVideo
+    //   POSTs /api/volcengine/video/submit, which atomically spends the
+    //   video cost (and self-refunds on task failure via video/status).
+    //   No client-side deduct here; we refresh balance from user_credits
+    //   after submit and surface 402 as the paywall.
     try {
       // 2. Review Phase
       setRenderProgress(2);
@@ -2172,6 +2166,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         watermark: tier === 'free'
       });
 
+      // Refresh balance from the authoritative source after the server charge.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+
       // Write task backup to localStorage guard
       localStorage.setItem('uvera_pending_video_task', JSON.stringify({
         taskId,
@@ -2182,9 +2179,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       // Non-blocking handoff to the resilient polling function
       resumeVideoPolling(taskId, generatedScript, finalConceptUrl);
-      
+
     } catch (err) {
       console.error('Render pipeline error:', err);
+      // Server already refunded its own charge on failure; re-read truth.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+      if (err?.status === 402 || err?.insufficient) {
+        setTokenAlert({
+          required: err.required ?? quickModeVideoCost,
+          current: err.current ?? credits,
+          context: `${generatedScript?.totalDuration || 5}s ${videoResolution} video`,
+        });
+        setRenderProgress(1.5);
+        clearPendingTask();
+        return;
+      }
       // §2026-05-25 fei — inline banner instead of alert.
       setRenderError({
         title: 'Seedance 视频生成失败',
@@ -2343,13 +2352,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     });
     setCurrentSegmentIdx(segIdx);
 
-    let charged = false;
     try {
-      // Deduct credits first
-      const newCredits = await updateCredits(-cost);
-      if (typeof newCredits === 'number') setCredits(newCredits);
-      else setCredits(c => Math.max(0, c - cost));
-      charged = true;
+      // §2026-05-29 — no client-side deduct. volcengine/video/submit charges
+      //   server-side atomically (and refunds itself if the task fails).
 
       /* §2026-05-26 fei — assemble reference image array (character board
        *   first, storyboard second). Both are global across segments —
@@ -2439,6 +2444,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         return next;
       });
 
+      // Refresh balance from the authoritative source after the server charge.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+
       // Auto-advance to next pending segment for the UI cursor (user still
       // has to click to actually render it — no auto-charge).
       if (segIdx + 1 < segments.length) {
@@ -2446,20 +2454,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
     } catch (err) {
       console.error(`[renderSegment ${segIdx}] failed:`, err);
-      // Refund credits if we charged
-      if (charged) {
-        try {
-          await updateCredits(cost);
-          setCredits(c => c + cost);
-        } catch (refundErr) {
-          console.error(`[renderSegment ${segIdx}] refund failed (contact support):`, refundErr);
-        }
-      }
+      // Server already refunded its own charge on failure; re-read truth.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
       setRenderedSegments(prev => {
         const next = [...prev];
         next[segIdx] = { ...(next[segIdx] || {}), status: 'failed', error: err.message };
         return next;
       });
+      if (err?.status === 402 || err?.insufficient) {
+        setTokenAlert({
+          required: err.required ?? cost,
+          current: err.current ?? credits,
+          context: `Segment ${segIdx + 1} · ${seg.targetDurationSec || 12}s ${videoResolution} video`,
+        });
+        return;
+      }
       // §2026-05-25 fei — inline banner instead of alert. The segment
       //   card itself already shows the red "failed" badge; the banner
       //   provides one-click retry + dismisses to leave the timeline
@@ -2666,17 +2675,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
-  // Deduct the dynamically computed credits for free mode
-  //   §2026-05-25 fei: now factors videoModel multiplier so Free Mode users
-  //   are actually charged the higher rate when they pick Standard model.
+  // Precheck the dynamically computed credits for free mode.
+  //   §2026-05-29 — no longer deducts. volcengine/video/submit charges
+  //   server-side atomically; this is just a fast client-side gate so we
+  //   don't kick off the pipeline for a user who obviously can't afford it.
+  //   §2026-05-25 fei: factors videoModel multiplier so Free Mode users
+  //   are gated at the higher rate when they pick Standard model.
   const handleDeductCredits = async () => {
     const cost = computeFreeModeCredits(freeDuration, videoResolution, videoModel);
     const { credits: currentCredits } = await getUserProfile();
     if (currentCredits < cost) {
-      return { success: false, reason: 'insufficient_credits' };
+      return { success: false, reason: 'insufficient_credits', required: cost, current: currentCredits };
     }
-    const newCredits = await updateCredits(-cost);
-    return { success: true, newCredits };
+    return { success: true };
   };
 
   // Load saved segments from DB (paginated)
@@ -2961,11 +2972,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
+      setTokenAlert({ required: res.required ?? cost, current: res.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
       setFreeSegmentGenerating(false);
       return;
     }
-    setCredits(res.newCredits);
     const segId = Date.now();
     const newSeg = { id: segId, prompt: freePrompt, duration: freeDuration, status: 'generating', url: null, assets: [...freeAssets] };
     setFreeSegments(prev => [...prev, newSeg]);
@@ -3060,8 +3070,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       setFreePrompt('');
       setFreeAssets([]);
+      // Refresh balance from the authoritative source after the server charge.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
     } catch (err) {
       console.error('Segment generation error:', err);
+      // Server already refunded its own charge on failure; re-read truth.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+      if (err?.status === 402 || err?.insufficient) {
+        setTokenAlert({ required: err.required ?? cost, current: err.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
+        setFreeSegments(prev => prev.filter(s => s.id !== segId));
+        setFreeSegmentGenerating(false);
+        return;
+      }
       const msg = err.message || '';
       const hasAnyAssets = freeAssets.length > 0;
       /* §2026-05-25 fei — surface as InlineErrorBanner inside the Free
@@ -3543,24 +3563,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
+      setTokenAlert({ required: res.required ?? cost, current: res.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
       return;
     }
-    setCredits(res.newCredits);
 
     setStep(4);
     setRenderProgress(1);
     setIsGeneratingScript(true);
-    
+
     try {
       setRenderProgress(2);
       await new Promise(r => setTimeout(r, 1000));
       setRenderProgress(3);
       setIsGeneratingScript(false);
-      
+
       const imageUrls = freeAssets.filter(a => !a.isVideo).map(a => a.url);
       const videoUrls = freeAssets.filter(a => a.isVideo).map(a => a.url);
-      
+
       const taskId = await generateVolcengineVideo({
         prompt: freePrompt || 'Video generation',
         imageUrl: imageUrls.length > 0 ? imageUrls[0] : null,
@@ -3574,12 +3593,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         generateAudio: true
       });
 
+      // Refresh balance from the authoritative source after the server charge.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+
       // Pass a dummy script
       const dummyScript = { title: freePrompt.substring(0, 20) || 'Free Mode Video' };
       resumeVideoPolling(taskId, dummyScript, imageUrls.length > 0 ? imageUrls[0] : null);
-      
+
     } catch (err) {
       console.error('Free mode error:', err);
+      // Server already refunded its own charge on failure; re-read truth.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+      if (err?.status === 402 || err?.insufficient) {
+        setTokenAlert({ required: err.required ?? cost, current: err.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
+        setStep(0);
+        setRenderProgress(0);
+        return;
+      }
       // §2026-05-25 fei — inline error for the legacy Free-Mode quick-gen
       //   path. Same safety-filter detection, mapped to the freeSegmentError
       //   bucket so it shares the Free Mode card's banner area.
@@ -3924,6 +3954,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       })();  // fire-and-forget — no await
     } catch (err) {
       console.error('Render pipeline error:', err);
+      // Server refunds async video failures (video/status path); re-read truth.
+      try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
       // §2026-05-25 fei — inline render error banner (post-Seedance pipeline)
       setRenderError({
         title: 'Seedance 渲染管线失败',
