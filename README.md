@@ -163,37 +163,31 @@ Rose:    #FFE4E6
 
 ```
 uvera/
-├── public/
-│   └── assets/
-│       ├── covers/        # 封面图片
-│       └── media/         # 媒体文件
+├── public/                  # Cloudflare Workers static assets
+│   ├── _worker.js           # CF Worker 主文件（所有后端逻辑）
+│   ├── sw.js                # Service Worker（PWA + cache，每次部署 bump 版本）
+│   ├── _headers             # CF assets cache 头
+│   ├── brand/ · fonts/      # 品牌资源、字体
+│   └── ffmpeg/              # ffmpeg.wasm（构建时拷入，gitignored）
 ├── src/
-│   ├── components/        # UI 组件
-│   │   ├── Header.jsx
-│   │   ├── Sidebar.jsx
-│   │   ├── MasonryGrid.jsx
-│   │   ├── Hero.jsx
-│   │   ├── GridPlayer.jsx
-│   │   ├── LightboxPlayer.jsx
-│   │   ├── GlassSurface.jsx
-│   │   ├── StudioPage.jsx
-│   │   ├── CreateMusicPage.jsx
-│   │   └── ...
-│   ├── data/
-│   │   ├── mediaItems.js  # 媒体配置
-│   │   └── channels.js    # 频道定义
-│   ├── hooks/
-│   │   ├── useSidebarState.js
-│   │   └── useMediaQuery.js
-│   └── utils/
-│       └── mediaParser.js # 文件名解析工具
-├── scripts/
-│   └── generateMediaConfig.js
-├── wrangler.jsonc         # Cloudflare Workers 部署配置（2026-04-21 起主 prod）
-├── docs/
-│   ├── MEDIA_SETUP.md
-│   └── MEDIA_FILE_NAMING.md
-└── index.jsx              # 主入口
+│   ├── pages/               # 路由级页面（SeriesDetailPage / LibraryPage / admin/… 共 18）
+│   ├── components/          # 共用组件（Header / MasonryGrid / Hero / PaywallModal… 共 27）
+│   ├── design-system/       # 设计系统：primitives / composites / tokens
+│   ├── api/                 # Supabase / Worker 客户端封装（共 8）
+│   ├── hooks/               # useMediaQuery / useSidebarState / usePWAInstall / useAutoColorExtraction
+│   ├── data/                # mediaItems / plans / styles / videoTags
+│   ├── utils/               # mediaParser / downloadVideo / colorExtractor / streamUrl…
+│   └── main.jsx             # Router 注册（BrowserRouter + Routes）
+├── scripts/                 # 构建/运维脚本（copy-ffmpeg / generate-version / sync-legal-docs / release…）
+├── supabase/migrations/     # Supabase CLI migrations（db push --linked）
+├── migrations/              # 历史 migrations（归档）
+├── docs/                    # 项目文档（决策记录 / 设计系统 / 合规…，共 99 篇）
+├── tokens/                  # Figma 设计 token 导出
+├── upload-worker/           # 独立上传 Worker
+├── index.jsx                # App 根（Auth gate + IndexPage）
+├── wrangler.jsonc           # Cloudflare Workers 部署配置（2026-04-21 起主 prod）
+├── vite.config.js
+└── package.json
 ```
 
 ---
