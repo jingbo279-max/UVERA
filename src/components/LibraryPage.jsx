@@ -261,25 +261,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
    * Speed + Download + Fullscreen。一行,深玻璃底,hover-only button bg。 */
   const workVideoRef = useRef(null);
   const workVideoContainerRef = useRef(null);
-  const speedWrapperRef = useRef(null);
-  const qualityWrapperRef = useRef(null);
+  /* §2026-05-30 round-106 path A — speed/quality/fullscreen state 删:
+     对应控件随自定义 bar 删,PlayerActionBar 内部自管。playbackRate 保留
+     (effect 应用到 video;PlayerActionBar speed 控件会覆盖)。 */
   const [playbackRate, setPlaybackRate] = useState(1);
-  const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
-  /* §2026-05-27 fei — quality picker state. Mirrors Speed picker structure.
-   *   videoLevels: list pushed from UnifiedVideoPlayer via onLevelsChange
-   *     when the HLS manifest parses. Empty until hls.js is ready, also
-   *     reset to [] whenever src changes (e.g. user picks a segment).
-   *   videoLevel: -1 = Auto (ABR), N = manual level. Pushed via onLevelChange
-   *     when LEVEL_SWITCHED fires; also set when user clicks an option in
-   *     the popup (we then pass back via `qualityLevel` prop → hls applies). */
-  const [videoLevels, setVideoLevels] = useState([]);
-  const [videoLevel, setVideoLevel] = useState(-1);
-  const [qualityPopupOpen, setQualityPopupOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [isHoveringVideo, setIsHoveringVideo] = useState(false);
 
   // Apply playbackRate to video
@@ -290,7 +279,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   }, [playbackRate, selectedWork?.id]);
   // Reset rate + close popup when modal opens for a different work
   useEffect(() => {
-    if (selectedWork) { setPlaybackRate(1); setSpeedPopupOpen(false); setCurrentTime(0); setDuration(0); }
+    if (selectedWork) { setPlaybackRate(1); setCurrentTime(0); setDuration(0); }
   }, [selectedWork?.id]);
 
   /* §2026-05-27 fei — multi-segment view selector state.
@@ -344,78 +333,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     };
   }, [selectedWork?.id]);
 
-  // Track fullscreen state (browser event)
-  useEffect(() => {
-    const onFs = () => setIsFullscreen(document.fullscreenElement === workVideoContainerRef.current);
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
+  /* §2026-05-30 round-106 path A — 删 fullscreen/speed-popup/quality-popup/
+     quality-reset 4 个 effect:对应控件已随自定义 bar 删,PlayerActionBar 内部
+     自管 fullscreen/speed/resolution。 */
 
-  // Speed popup: outside-click to close (mirror SparkMode pattern)
-  useEffect(() => {
-    if (!speedPopupOpen) return;
-    const handler = (e) => {
-      if (speedWrapperRef.current && !speedWrapperRef.current.contains(e.target)) {
-        setSpeedPopupOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [speedPopupOpen]);
-
-  // Quality popup: same outside-click pattern as Speed.
-  useEffect(() => {
-    if (!qualityPopupOpen) return;
-    const handler = (e) => {
-      if (qualityWrapperRef.current && !qualityWrapperRef.current.contains(e.target)) {
-        setQualityPopupOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [qualityPopupOpen]);
-
-  // Reset quality state when modal switches to a different work — avoids
-  // a stale level index pointing into the previous video's manifest.
-  useEffect(() => {
-    setVideoLevels([]);
-    setVideoLevel(-1);
-    setQualityPopupOpen(false);
-  }, [selectedWork?.id]);
-
-  const PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2];
-  const togglePlayPause = () => {
-    const v = workVideoRef.current; if (!v) return;
-    v.paused ? v.play().catch(() => {}) : v.pause();
-  };
-  const toggleMute = () => {
-    const v = workVideoRef.current; if (!v) return;
-    v.muted = !v.muted;
-  };
-  const seekToFraction = (e) => {
-    const v = workVideoRef.current; if (!v || !duration) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    v.currentTime = ((e.clientX - r.left) / r.width) * duration;
-  };
-  const toggleFullscreen = async () => {
-    const el = workVideoContainerRef.current; if (!el) return;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await el.requestFullscreen();
-    } catch { /* swallow */ }
-  };
-  const formatTime = (s) => {
-    if (!Number.isFinite(s) || s < 0) return '0:00';
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60);
-    return `${m}:${sec.toString().padStart(2, '0')}`;
-  };
-  const toggleWorkPiP = async () => {
-    try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture();
-      else if (workVideoRef.current?.requestPictureInPicture) await workVideoRef.current.requestPictureInPicture();
-    } catch (e) { console.warn('PiP failed:', e?.message); }
-  };
+  /* §2026-05-30 round-106 path A — PLAYBACK_RATES / toggleMute / seekToFraction /
+     formatTime 删:都是自定义 bar 的辅助,bar 删后无引用(PlayerActionBar 自带)。 */
+  /* §2026-05-30 round-106 path A — toggleWorkPiP 删(PiP 按钮随 bar 删,
+     PlayerActionBar 自带 PiP)。 */
   /* §2026-05-25 fei: replaced inline fetch→blob with the new shared
      downloadVideo() helper. The old code did `fetch(work.video).blob()`
      which works for R2 URLs but for Cloudflare Stream URLs returned a
