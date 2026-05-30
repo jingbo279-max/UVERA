@@ -676,7 +676,12 @@ function IndexPage() {
    * openImmerse: 瀑布流卡片点击 / URL 直链 /discover/s/:id 的统一入口
    * exitImmerse: 左上角 CaretLeft / BottomTabBar Discover tap / 系统返回的退出路径 */
   const openImmerse = useCallback((itemId) => {
-    setActiveSection('discover');
+    /* §2026-05-30 round-106 — 不在这里 setActiveSection('discover')。
+     * 从别的 section(如 search)进 immerse 时,section 变更 + navigate 同帧竞态
+     * 会让 URL↔section sync effect(见上方 322 注释)把路由弹回 /discover(首页)
+     * 再弹回 → 甲方报"闪回首页2次再切回"。改由 navigate → effect1(route→state)
+     * 单向推导 section='discover',无竞态。discoverView/sparkItemId 即时设(effect1
+     * 会再确认一遍,幂等)。 */
     setDiscoverView('immerse');
     setSparkItemId(itemId);
     if (itemId) navigate(`/discover/s/${itemId}`);
@@ -1330,6 +1335,7 @@ function IndexPage() {
                * (return null)→ 无任何播放器。改用 discover 主 feed 同款:series →
                * /series/:realId(paywall 页),否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
               onPlay={(item) => {
+                setSearchQuery(null); // 清搜索态,避免过渡期 search 视图残留
                 const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
                 if (isSeriesRoot) {
                   const idTag = item.tags.find(t => typeof t === 'string' && t.startsWith('series:'));
