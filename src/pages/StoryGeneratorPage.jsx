@@ -4931,8 +4931,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div onClick={e => e.stopPropagation()} className="max-w-full max-h-[85vh]">
                   <UnifiedVideoPlayer
                     src={lightboxUrl}
-                    controls
-                    /* §2026-05-27 fei — quality picker on every full-size player. */
+                    /* §2026-05-30 round-106 path A — 统一用 PlayerActionBar(customControls,
+                       desktop;mobile 自动降级 native)。替代原 native controls。 */
+                    customControls
                     showQualitySelector
                     autoPlay
                     /* §2026-05-30 round-106 增量C — 生成预览短视频 loop self(跟 Spark 一致)。*/
@@ -5830,8 +5831,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         <UnifiedVideoPlayer
                           src={seg.url}
                           className="w-full aspect-video object-cover bg-black"
-                          controls
-                          /* §2026-05-27 fei — quality picker on every full-size player. */
+                          /* §2026-05-30 round-106 path A — PlayerActionBar(customControls)。*/
+                          customControls
                           showQualitySelector
                           /* §2026-05-30 round-106 增量C — 段落预览 loop self(跟 Spark 一致)。*/
                           loop
