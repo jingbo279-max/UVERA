@@ -5,6 +5,7 @@ import {
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   DeviceRotate, CircleNotch,
   PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft, DownloadSimple,
+  Repeat, RepeatOnce, SkipBack, SkipForward, Infinity as InfinityIcon,
 } from '@phosphor-icons/react';
 /* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
  *   ALL playback now, both for visible slots and for branch-prefetch. */
@@ -198,7 +199,14 @@ export default function SparkMode({
    * - 鼠标在视频区移动 → 重置 timer
    * AutoPlay state 是 placeholder，Phase 2 与费对齐后再接 handleEnded 行为。 */
   const [showControls, setShowControls] = useState(true);
-  const [autoPlayEnabled, setAutoPlayEnabled] = useState(true); // placeholder, no behavior wired
+  const [autoPlayEnabled, setAutoPlayEnabled] = useState(true); // ∞ autoplay advance toggle
+  /* §2026-05-30 round-106 增量C — 🔁 Repeat 'off'|'all'|'one'(见 transport-model doc)。
+   * short-feed 默认 'one'(loop self)。'one' → active video.loop=true。
+   * 'all' 循环 feed(播完 goNext 回头,简化版),'off' 播完按 ∞ autoplay。 */
+  const [repeatMode, setRepeatMode] = useState('one');
+  const cycleRepeat = useCallback(() => {
+    setRepeatMode((m) => (m === 'off' ? 'all' : m === 'all' ? 'one' : 'off'));
+  }, []);
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
   const speedWrapperRef = useRef(null);
   /* §2026-05-27 fei round 4 — Quality picker integrated into desktop
@@ -1427,9 +1435,9 @@ export default function SparkMode({
                         playsInline
                         autoPlay={isActive && isPlaying}
                         muted={isActive ? isMuted : true}
-                        /* §2026-05-30 round-106 增量C — short-feed/mv loop self。
-                           原生 loop:active 短视频播完无缝循环(替代旧 branch-or-stop)。 */
-                        loop={isActive && deriveContentType(slotItem) !== 'series'}
+                        /* §2026-05-30 round-106 增量C — loop 由 🔁 Repeat 控制
+                           (repeatMode 'one' = loop self);series 不循环。 */
+                        loop={isActive && repeatMode === 'one' && deriveContentType(slotItem) !== 'series'}
                         /* §2026-05-27 fei — quality picker only on the
                            active slot. prev/next slots are pre-buffered
                            previews; showing a pill there would visually
@@ -1979,8 +1987,8 @@ export default function SparkMode({
                     playsInline
                     autoPlay={isPlaying}
                     muted={isMuted}
-                    /* §2026-05-30 round-106 增量C — short-feed/mv loop self(desktop)。 */
-                    loop={deriveContentType(item) !== 'series'}
+                    /* §2026-05-30 round-106 增量C — loop 由 🔁 Repeat 控制(desktop)。 */
+                    loop={repeatMode === 'one' && deriveContentType(item) !== 'series'}
                     preload="auto"
                     /* §2026-05-27 fei round 4 — picker integrated into
                        Spark's own controls bar (bar-integration pattern,
@@ -2190,29 +2198,52 @@ export default function SparkMode({
                   右:  AutoPlay · Speed · Download · PiP · Fullscreen
                 §2026-05-29 Leon round-105 — Recast 删除 (产品取消) */}
             <div className="flex items-center gap-2">
-              {/* ── Left: Play, Mute ─────────────────────────────────────── */}
-              {/* Play/Pause — 2026-04-30 Leon：视频中心已有 80x80 主 Play overlay
-               * 承担 primary 交互，control bar 里这个去掉永久 white/15 底色，
-               * 与同 row 的 Mute / PiP / Fullscreen 统一为 hover-only 底色。 */}
+              {/* ── Left: Transport 簇 [🔁][⏮ ▶/⏸(大) ⏭][∞] ───────────────────
+               * §2026-05-30 round-106 增量C — 按 transport-model doc 重排。
+               * 🔁 Repeat / ∞ Autoplay = mode toggle(off 时 dim);⏮▶⏭ 常亮,
+               * Play 放大(48px 框/28px icon)建立主次。⏮⏭ 接已有 feed 换条。 */}
+              <button
+                onClick={cycleRepeat}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={`Repeat ${repeatMode}`}
+                title={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat'}
+              >
+                {repeatMode === 'one'
+                  ? <RepeatOnce size={20} weight="bold" className="text-white" />
+                  : <Repeat size={20} weight="bold" className={repeatMode === 'all' ? 'text-white' : 'text-white/40'} />}
+              </button>
+              <button
+                onClick={goPrev}
+                disabled={!canPrev}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Previous"
+              >
+                <SkipBack size={20} weight="fill" className="text-white" />
+              </button>
               <button
                 onClick={togglePlay}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                className="w-12 h-12 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isPlaying
-                  ? <Pause size={18} weight="fill" className="text-white" />
-                  : <Play  size={18} weight="fill" className="text-white ml-0.5" />}
+                  ? <Pause size={28} weight="fill" className="text-white" />
+                  : <Play  size={28} weight="fill" className="text-white ml-0.5" />}
               </button>
-
-              {/* Mute */}
               <button
-                onClick={() => setIsMuted?.(!isMuted)}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
+                onClick={goNext}
+                disabled={!canNext}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Next"
               >
-                {isMuted
-                  ? <SpeakerSlash size={18} weight="regular" className="text-white" />
-                  : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
+                <SkipForward size={20} weight="fill" className="text-white" />
+              </button>
+              <button
+                onClick={() => setAutoPlayEnabled(v => !v)}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={`Autoplay ${autoPlayEnabled ? 'on' : 'off'}`}
+                title={`Autoplay ${autoPlayEnabled ? 'on' : 'off'}`}
+              >
+                <InfinityIcon size={20} weight="bold" className={autoPlayEnabled ? 'text-white' : 'text-white/40'} />
               </button>
 
               {/* ── Spacer + inline loading indicator ─────────────────────── */}
@@ -2227,18 +2258,17 @@ export default function SparkMode({
                 )}
               </div>
 
-              {/* ── Right: AutoPlay · Speed · Download · PiP · Fullscreen ── */}
-              {/* §2026-05-29 Leon round-105 — Recast button 删除 (产品取消) */}
-
-              {/* AutoPlay toggle (placeholder — Phase 2 接 handleEnded)
-               * 2026-05-06: on → vision-primary, off → vision-tertiary */}
+              {/* ── Right media 簇: Mute · Speed · Download · PiP · Fullscreen ──
+               * §2026-05-30 round-106 增量C — AutoPlay(原 Shuffle 占位)删除,
+               * ∞ Autoplay 已移入左 transport 簇。Mute 从左移来右 media 簇。 */}
               <button
-                onClick={() => setAutoPlayEnabled(v => !v)}
-                className={`px-3 h-9 rounded-full hover:bg-white/15 text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 ${autoPlayEnabled ? 'text-vision-primary' : 'text-vision-tertiary'}`}
-                title={`AutoPlay ${autoPlayEnabled ? 'on' : 'off'} (Phase 2 wires actual behavior)`}
+                onClick={() => setIsMuted?.(!isMuted)}
+                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
               >
-                <Shuffle size={14} weight="bold" />
-                AutoPlay
+                {isMuted
+                  ? <SpeakerSlash size={18} weight="regular" className="text-white" />
+                  : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
               </button>
 
               {/* Speed — 点击向上弹出胶囊形状选择器 */}
