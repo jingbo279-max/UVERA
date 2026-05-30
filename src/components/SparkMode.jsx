@@ -203,10 +203,7 @@ export default function SparkMode({
   /* §2026-05-30 round-106 增量C — 🔁 Repeat 'off'|'all'|'one'(见 transport-model doc)。
    * short-feed 默认 'one'(loop self)。'one' → active video.loop=true。
    * 'all' 循环 feed(播完 goNext 回头,简化版),'off' 播完按 ∞ autoplay。 */
-  const [repeatMode, setRepeatMode] = useState('one');
-  const cycleRepeat = useCallback(() => {
-    setRepeatMode((m) => (m === 'off' ? 'all' : m === 'all' ? 'one' : 'off'));
-  }, []);
+  const [repeatMode, setRepeatMode] = useState('one'); // mobile loop prop 用;desktop 由 PlayerActionBar 管
   const [speedPopupOpen, setSpeedPopupOpen] = useState(false);
   const speedWrapperRef = useRef(null);
   /* §2026-05-27 fei round 4 — Quality picker integrated into desktop
@@ -1987,17 +1984,18 @@ export default function SparkMode({
                     playsInline
                     autoPlay={isPlaying}
                     muted={isMuted}
-                    /* §2026-05-30 round-106 增量C — loop 由 🔁 Repeat 控制(desktop)。 */
-                    loop={repeatMode === 'one' && deriveContentType(item) !== 'series'}
+                    /* §2026-05-30 round-106 path A — desktop 改用 PlayerActionBar
+                       (customControls 内部渲染,跟 Admin/SeriesDetail 一致)。
+                       自带 progress/volume/resolution(videoHeight)/speed/download/
+                       PiP/fullscreen + transport 簇。删 SparkMode 自定义 bar。
+                       loop 初值给 short-feed;PlayerActionBar 内 🔁 接管 video.loop。 */
+                    loop={deriveContentType(item) !== 'series'}
                     preload="auto"
-                    /* §2026-05-27 fei round 4 — picker integrated into
-                       Spark's own controls bar (bar-integration pattern,
-                       mirrors LibraryPage). Pass level data via callbacks
-                       and control selection via qualityLevel. Subscribing
-                       also forces hls.js on Safari so levels are exposed. */
-                    onLevelsChange={setVideoLevels}
-                    onLevelChange={setVideoLevel}
-                    qualityLevel={videoLevel}
+                    customControls
+                    onPrev={canPrev ? goPrev : undefined}
+                    onNext={canNext ? goNext : undefined}
+                    autoplay={autoPlayEnabled}
+                    onAutoplayChange={setAutoPlayEnabled}
                     className="absolute inset-0 w-full h-full object-contain"
                     onEnded={handleEnded}
                     onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
@@ -2093,36 +2091,9 @@ export default function SparkMode({
            * (.glass-frosted-edge) — frosted with edge 在 floating ctrl 角色
            * 上读起来更像"按钮"，T-1b 无边版暂无 SparkMode 应用（class 留作
            * 未来 panel-tier 复用）。形状保持 horizontal capsule (64×40)。 */}
-          {(() => {
-            const capsuleSize = { width: 64, height: 40, borderRadius: 9999 };
-            return (
-              <div
-                className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3"
-                style={{
-                  opacity: showControls ? 1 : 0,
-                  pointerEvents: showControls ? 'auto' : 'none',
-                  transition: 'opacity 0.2s ease',
-                }}
-              >
-                <OverlayCtrlBtn
-                  onClick={() => setIndex((i) => i - 1)}
-                  disabled={!canPrev}
-                  ariaLabel="Previous"
-                  style={capsuleSize}
-                >
-                  <CaretUp size={20} weight="bold" className="text-white" />
-                </OverlayCtrlBtn>
-                <OverlayCtrlBtn
-                  onClick={() => setIndex((i) => i + 1)}
-                  disabled={!canNext}
-                  ariaLabel="Next"
-                  style={capsuleSize}
-                >
-                  <CaretDown size={20} weight="bold" className="text-white" />
-                </OverlayCtrlBtn>
-              </div>
-            );
-          })()}
+          {/* §2026-05-30 round-106 path A — 竖排 prev/next 侧胶囊按钮删除:
+              desktop 已改用 PlayerActionBar,其 ⏮⏭ transport 接管 feed 换条,
+              侧按钮冗余。(mobile swipe 手势换条不受影响) */}
 
           {/* ── Control overlay (2026-04-28 Phase 1) ─────────────────────────
            * AppleTV 风 layout：current LEFT / progress 中间 / total RIGHT
@@ -2130,315 +2101,6 @@ export default function SparkMode({
            * Fill #fff 10% + Background Blur Uniform 92). 锚视频底部，
            * 仍无 border / inset / 外阴影 — 简洁不抢戏。
            * 显隐：paused 持续显；playing 3s 无操作 fade；鼠标移动重置 timer。 */}
-          <div
-            data-spark-passthrough
-            className="glass-frosted-no-edge-light absolute left-4 right-4 bottom-4 rounded-2xl px-4 py-3"
-            style={{
-              opacity: showControls ? 1 : 0,
-              pointerEvents: showControls ? 'auto' : 'none',
-              transition: 'opacity 0.2s ease',
-            }}
-          >
-            {/* Row 1: time-left + progress + time-right (AppleTV style) */}
-            <div className="flex items-center gap-3 mb-3">
-              <span className="text-xs font-medium text-white/85 tabular-nums w-12 text-right">
-                {formatVideoTime(currentTime)}
-              </span>
-              <div
-                ref={progressBarRef}
-                onPointerDown={handleScrubStart}
-                onPointerMove={handleScrubMove}
-                onPointerUp={handleScrubEnd}
-                onPointerCancel={handleScrubEnd}
-                style={{
-                  position: 'relative',
-                  flex: 1,
-                  height: 16,
-                  cursor: 'pointer',
-                  touchAction: 'none',
-                }}
-              >
-                <div style={{
-                  position: 'absolute', top: '50%', left: 0, right: 0,
-                  height: isScrubbing ? 5 : 3,
-                  transform: 'translateY(-50%)',
-                  background: 'rgba(255,255,255,0.25)',
-                  borderRadius: 3,
-                  transition: 'height 0.12s ease-out',
-                }}>
-                  <div style={{
-                    height: '100%',
-                    width: duration > 0 ? `${Math.min(100, (currentTime / duration) * 100)}%` : '0%',
-                    background: 'rgba(255,255,255,0.95)',
-                    borderRadius: 3,
-                    transition: isScrubbing ? 'none' : 'width 0.2s linear',
-                  }} />
-                </div>
-                {duration > 0 && (
-                  <div style={{
-                    position: 'absolute', top: '50%',
-                    left: `${Math.min(100, (currentTime / duration) * 100)}%`,
-                    transform: `translate(-50%, -50%) scale(${isScrubbing ? 1 : 0})`,
-                    width: 14, height: 14, borderRadius: '50%',
-                    background: 'white',
-                    pointerEvents: 'none',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
-                    transition: 'transform 0.12s ease-out',
-                  }} />
-                )}
-              </div>
-              <span className="text-xs font-medium text-white/85 tabular-nums w-12">
-                {formatVideoTime(duration)}
-              </span>
-            </div>
-
-            {/* Row 2: control buttons —
-                2026-05-17 Leon 重排,与 LibraryPage work-detail 对齐布局:
-                  左:  Play · Mute
-                  右:  AutoPlay · Speed · Download · PiP · Fullscreen
-                §2026-05-29 Leon round-105 — Recast 删除 (产品取消) */}
-            <div className="flex items-center gap-2">
-              {/* ── Left: Transport 簇 [🔁][⏮ ▶/⏸(大) ⏭][∞] ───────────────────
-               * §2026-05-30 round-106 增量C — 按 transport-model doc 重排。
-               * 🔁 Repeat / ∞ Autoplay = mode toggle(off 时 dim);⏮▶⏭ 常亮,
-               * Play 放大(48px 框/28px icon)建立主次。⏮⏭ 接已有 feed 换条。 */}
-              <button
-                onClick={cycleRepeat}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={`Repeat ${repeatMode}`}
-                title={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat'}
-              >
-                {repeatMode === 'one'
-                  ? <RepeatOnce size={20} weight="bold" className="text-white" />
-                  : <Repeat size={20} weight="bold" className={repeatMode === 'all' ? 'text-white' : 'text-white/40'} />}
-              </button>
-              <button
-                onClick={goPrev}
-                disabled={!canPrev}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                aria-label="Previous"
-              >
-                <SkipBack size={20} weight="fill" className="text-white" />
-              </button>
-              <button
-                onClick={togglePlay}
-                className="w-12 h-12 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-              >
-                {isPlaying
-                  ? <Pause size={28} weight="fill" className="text-white" />
-                  : <Play  size={28} weight="fill" className="text-white ml-0.5" />}
-              </button>
-              <button
-                onClick={goNext}
-                disabled={!canNext}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                aria-label="Next"
-              >
-                <SkipForward size={20} weight="fill" className="text-white" />
-              </button>
-              <button
-                onClick={() => setAutoPlayEnabled(v => !v)}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={`Autoplay ${autoPlayEnabled ? 'on' : 'off'}`}
-                title={`Autoplay ${autoPlayEnabled ? 'on' : 'off'}`}
-              >
-                <InfinityIcon size={20} weight="bold" className={autoPlayEnabled ? 'text-white' : 'text-white/40'} />
-              </button>
-
-              {/* ── Spacer + inline loading indicator ─────────────────────── */}
-              {/* 2026-05-06 Leon — 加载状态 inline 在 spacer 居中显示，
-               * 替代原右下浮动 indicator (mobile 仍用 floating)。 */}
-              <div className="flex-1 flex items-center justify-center min-w-0">
-                {isLoadingBranch && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium truncate text-vision-secondary">
-                    <CircleNotch size={12} className="animate-spin flex-shrink-0" />
-                    下段视频加载中...
-                  </span>
-                )}
-              </div>
-
-              {/* ── Right media 簇: Mute · Speed · Download · PiP · Fullscreen ──
-               * §2026-05-30 round-106 增量C — AutoPlay(原 Shuffle 占位)删除,
-               * ∞ Autoplay 已移入左 transport 簇。Mute 从左移来右 media 簇。 */}
-              <button
-                onClick={() => setIsMuted?.(!isMuted)}
-                className="w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer transition-colors"
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
-              >
-                {isMuted
-                  ? <SpeakerSlash size={18} weight="regular" className="text-white" />
-                  : <SpeakerHigh  size={18} weight="regular" className="text-white" />}
-              </button>
-
-              {/* Speed — 点击向上弹出胶囊形状选择器 */}
-              <div ref={speedWrapperRef} className="relative">
-                <button
-                  onClick={() => setSpeedPopupOpen(v => !v)}
-                  className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors tabular-nums"
-                  aria-label={`Playback speed ${playbackRate}x`}
-                  aria-expanded={speedPopupOpen}
-                >
-                  {playbackRate}x
-                </button>
-                {speedPopupOpen && (
-                  <div
-                    className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
-                    style={{
-                      // 2026-05-03 Leon — Tier Q3=A: Speed popup 用 T-1a
-                      // (.glass-frosted-edge)，归 supporting tier，不再 LG 级。
-                      // 位置（+56）/形状（rounded 20）/padding/minWidth 保留。
-                      bottom: 'calc(100% + 56px)',
-                      borderRadius: 20,
-                      padding: '8px',
-                      minWidth: 72,
-                    }}
-                  >
-                    {/* 高 → 低排列（用户视觉自上而下扫描）*/}
-                    {[...PLAYBACK_RATES].sort((a, b) => b - a).map((rate) => {
-                      const active = rate === playbackRate;
-                      return (
-                        <button
-                          key={rate}
-                          onClick={() => {
-                            setPlaybackRate(rate);
-                            setSpeedPopupOpen(false);
-                          }}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
-                          style={{
-                            // 2026-04-30 Leon — 容器回 dark frost 后，dark well
-                            // active 视觉对比丢失（dark-on-dark），改回 light pill
-                            // on dark frost 经典模式。
-                            // 2026-05-06: 文字 color 转 vision-* tokens。
-                            background: active ? 'rgba(255,255,255,0.20)' : 'transparent',
-                          }}
-                          onMouseEnter={(e) => {
-                            if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)';
-                          }}
-                          onMouseLeave={(e) => {
-                            if (!active) e.currentTarget.style.background = 'transparent';
-                          }}
-                        >
-                          {rate}x
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* §2026-05-27 fei round 4 — Quality picker (mirrors Speed
-                  styling). Only renders when hls.js exposed ≥ 2 levels;
-                  direct mp4 / single-level CF Stream get no button (no
-                  point picking from one option — Auto handles it). Popup
-                  reuses the same glass-frosted-edge chrome as Speed. */}
-              {videoLevels.length > 1 && (
-                <div ref={qualityWrapperRef} className="relative">
-                  <button
-                    onClick={() => setQualityPopupOpen(v => !v)}
-                    className="px-3 h-9 rounded-full hover:bg-white/15 text-white text-xs font-semibold cursor-pointer transition-colors tabular-nums"
-                    aria-label={`Video quality ${videoLevel === -1 ? 'Auto' : labelForLevel(videoLevels[videoLevel])}`}
-                    aria-expanded={qualityPopupOpen}
-                  >
-                    {videoLevel === -1 ? 'Auto' : (labelForLevel(videoLevels[videoLevel]) || 'Auto')}
-                  </button>
-                  {qualityPopupOpen && (
-                    <div
-                      className="glass-frosted-edge absolute left-1/2 -translate-x-1/2 flex flex-col"
-                      style={{
-                        bottom: 'calc(100% + 56px)',
-                        borderRadius: 20,
-                        padding: '8px',
-                        minWidth: 96,
-                      }}
-                    >
-                      {/* Auto first (recommended default) */}
-                      {(() => {
-                        const active = videoLevel === -1;
-                        return (
-                          <button
-                            key="auto"
-                            onClick={() => { setVideoLevel(-1); setQualityPopupOpen(false); }}
-                            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
-                            style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
-                            onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
-                            onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
-                          >
-                            Auto
-                          </button>
-                        );
-                      })()}
-                      {/* High → low (1080p first) */}
-                      {[...videoLevels].sort((a, b) => (b.height || 0) - (a.height || 0)).map((lvl) => {
-                        const active = videoLevel === lvl.index;
-                        return (
-                          <button
-                            key={lvl.index}
-                            onClick={() => { setVideoLevel(lvl.index); setQualityPopupOpen(false); }}
-                            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer tabular-nums transition-colors ${active ? 'text-vision-primary' : 'text-vision-secondary'}`}
-                            style={{ background: active ? 'rgba(255,255,255,0.20)' : 'transparent' }}
-                            onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
-                            onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
-                          >
-                            {labelForLevel(lvl)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* §2026-05-25 fei — Download button removed from public
-                  player chrome. Was showing on EVERY video (not just user's
-                  own), which is a content-protection / copyright issue:
-                  creators don't want their work casually downloaded.
-                  Library still has a per-work download button for the user's
-                  OWN content (LibraryPage work-detail modal). The downloader
-                  helper (handleDownloadSparkVideo) is kept in case admin
-                  surfaces re-add the button later, but no UI invokes it. */}
-
-              {/* PiP (P2-2: Picture-in-Picture API) */}
-              <button
-                onClick={pipSupported ? togglePiP : undefined}
-                disabled={!pipSupported}
-                className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                  pipSupported
-                    ? 'hover:bg-white/15 cursor-pointer text-white'
-                    : 'cursor-not-allowed text-white/40'
-                }`}
-                title={
-                  !pipSupported
-                    ? (isCurrentVideoCF
-                        ? 'PiP not supported for CF Stream videos'
-                        : 'PiP not supported by this browser')
-                    : (isPipActive ? 'Exit Picture-in-Picture' : 'Picture-in-Picture')
-                }
-                aria-label={isPipActive ? 'Exit PiP' : 'Picture-in-Picture'}
-              >
-                <PictureInPicture size={18} weight={isPipActive ? 'fill' : 'regular'} />
-              </button>
-
-              {/* Fullscreen (P2-1: requestFullscreen API) */}
-              <button
-                onClick={fullscreenSupported ? toggleBrowserFullscreen : undefined}
-                disabled={!fullscreenSupported}
-                className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                  fullscreenSupported
-                    ? 'hover:bg-white/15 cursor-pointer text-white'
-                    : 'cursor-not-allowed text-white/40'
-                }`}
-                title={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-                aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              >
-                {/* §2026-05-30 round-106 增量C — 全屏 icon 统一为 CornersOut/In
-                   (对齐 Admin 的 PlayerActionBar);原 ArrowsOut/In 跟 Admin 不一致。 */}
-                {isBrowserFullscreen
-                  ? <CornersIn  size={18} weight="bold" />
-                  : <CornersOut size={18} weight="bold" />}
-              </button>
-            </div>
-          </div>
         </div>
 
         {/* ── Right: Info / Actions pane (440 wide, Figma node 139:23912) ──
