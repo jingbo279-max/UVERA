@@ -744,6 +744,17 @@ export default function SparkMode({
     }
   }, []);
 
+  /* §2026-05-30 round-106 增量C — contentType 推导(见
+   * docs/decisions/2026-05-29-playback-transport-model.md 矩阵)。
+   * short-feed / mv-single 默认 loop self(短视频播完无缝循环,TikTok/Reels 范式);
+   * series 不循环。mv-album 需 playlist 上下文(此处无)→ fall back mv-single。 */
+  const deriveContentType = (it) => {
+    const tags = (it && it.tags) || [];
+    if (tags.includes('#Short Drama') || tags.some(t => typeof t === 'string' && t.startsWith('#Series:'))) return 'series';
+    if (tags.includes('#MV')) return 'mv-single';
+    return 'short-feed';
+  };
+
   const handleEnded = useCallback(async () => {
     if (!item) return;
 
@@ -802,11 +813,10 @@ export default function SparkMode({
     const d = sourceRef.current?.duration;
     if (d && isFinite(d)) {
       setDuration((prev) => prev === d ? prev : d);
-      if (d - t <= 1.5 && !prefetchSet.current.has(item.id)) {
-        handlePrefetchBranch(item.id);
-      }
     }
-  }, [item, index, handlePrefetchBranch]);
+    /* §2026-05-30 round-106 增量C — 删 dead Branch prefetch 触发(原 d-t<=1.5
+       时 query #Parent;Branch round-105 已停,短视频改原生 loop self,无需 prefetch)。 */
+  }, [item, index]);
 
   const handleQuickBranch = useCallback(() => {
     if (!item) return;
@@ -1427,6 +1437,9 @@ export default function SparkMode({
                         playsInline
                         autoPlay={isActive && isPlaying}
                         muted={isActive ? isMuted : true}
+                        /* §2026-05-30 round-106 增量C — short-feed/mv loop self。
+                           原生 loop:active 短视频播完无缝循环(替代旧 branch-or-stop)。 */
+                        loop={isActive && deriveContentType(slotItem) !== 'series'}
                         /* §2026-05-27 fei — quality picker only on the
                            active slot. prev/next slots are pre-buffered
                            previews; showing a pill there would visually
@@ -1976,6 +1989,8 @@ export default function SparkMode({
                     playsInline
                     autoPlay={isPlaying}
                     muted={isMuted}
+                    /* §2026-05-30 round-106 增量C — short-feed/mv loop self(desktop)。 */
+                    loop={deriveContentType(item) !== 'series'}
                     preload="auto"
                     /* §2026-05-27 fei round 4 — picker integrated into
                        Spark's own controls bar (bar-integration pattern,
