@@ -1711,14 +1711,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               onMouseLeave={() => setIsHoveringVideo(false)}
               className="w-full aspect-video bg-black rounded-2xl shadow-2xl overflow-hidden relative group"
             >
-              {/* §2026-05-25 fei: was <video src={selectedWork.video}> —
-                  black player for Cloudflare Stream URLs (HLS) on non-Safari
-                  browsers (Chrome/Firefox/Android Chrome). UnifiedVideoPlayer
-                  branches Safari→native HLS / others→hls.js. forwardRef so
-                  workVideoRef still works for play/pause/currentTime/muted.
-                  onClick moved to wrapper div (UnifiedVideoPlayer doesn't
-                  pass onClick through; div catches the bubbled click). */}
-              <div onClick={togglePlayPause} className="absolute inset-0 cursor-pointer">
+              {/* UnifiedVideoPlayer branches Safari→native HLS / others→hls.js.
+                  forwardRef so workVideoRef still works.
+                  §2026-05-30 round-106 path A — 去掉 wrapper onClick={togglePlayPause}:
+                  customControls 下 PlayerActionBar(round-93)已自带 video click→
+                  togglePlay,再叠 wrapper onClick 会双触发(切两次=净不变)→ "点击不能暂停"。 */}
+              <div className="absolute inset-0">
                 <UnifiedVideoPlayer
                   ref={workVideoRef}
                   /* §2026-05-27 fei — bind to currentVideoSrc (resolves
@@ -1856,23 +1854,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   **延期决策 D-010**(`docs/DEFERRED-DECISIONS.md`): 是否加极轻
                   dim(`bg-black/6` 量级)作为 mode-shift 信号 — 当前选择不加,
                   等甲方/用户实测反馈再启。不要预防性加 dim。 */}
-              {/* 容器 pointer-events: none → 子 Replay/Continue 各自 auto,
-                  余下 transparent 区域让点击击穿到下方 chrome (z-10) / video。 */}
-              {isVideoEnded && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 z-20 pointer-events-none">
-
-                  {/* §2026-05-26 fei — "Continue this story" Sequel CTA removed
-                      alongside the Sequel button in the actions row (Sequel
-                      feature retired per product decision). Replay remains. */}
-                  <VideoReplayButton
-                    onClick={() => {
-                      setIsVideoEnded(false);
-                      if (workVideoRef.current) { workVideoRef.current.currentTime = 0; workVideoRef.current.play(); }
-                    }}
-                    className="relative z-10 pointer-events-auto"
-                  />
-                </div>
-              )}
+              {/* §2026-05-30 round-106 path A — Library 自有 end-overlay Replay 删除:
+                  customControls 下 PlayerActionBar(round-93)已在 'ended' 时居中显
+                  VideoReplayButton,再叠一个会重复。中心 Replay 统一由 PlayerActionBar 管。 */}
             </div>
 
             {/* ── Bottom: Info + actions panel ──

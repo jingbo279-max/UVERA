@@ -1975,7 +1975,10 @@ export default function SparkMode({
              *   onClick wraps the video itself for togglePlay binding. */
             return (
               <>
-                <div onClick={togglePlay} className="absolute inset-0 z-0">
+                {/* §2026-05-30 round-106 path A — 去 wrapper onClick={togglePlay}:
+                    customControls 下 PlayerActionBar(round-93)已自带 video click→
+                    togglePlay,重复绑会双触发 → 点击不能暂停。中心 Play hero 仍管暂停态。 */}
+                <div className="absolute inset-0 z-0">
                   <UnifiedVideoPlayer
                     ref={videoRef}
                     src={item.video}
