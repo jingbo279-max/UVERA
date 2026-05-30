@@ -2431,9 +2431,11 @@ export default function SparkMode({
                 title={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                 aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
               >
+                {/* §2026-05-30 round-106 增量C — 全屏 icon 统一为 CornersOut/In
+                   (对齐 Admin 的 PlayerActionBar);原 ArrowsOut/In 跟 Admin 不一致。 */}
                 {isBrowserFullscreen
-                  ? <ArrowsIn  size={18} weight="bold" />
-                  : <ArrowsOut size={18} weight="bold" />}
+                  ? <CornersIn  size={18} weight="bold" />
+                  : <CornersOut size={18} weight="bold" />}
               </button>
             </div>
           </div>
