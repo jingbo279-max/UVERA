@@ -7358,11 +7358,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                  </div>
                                </div>
 
-                               {/* Per-segment video player when ready */}
+                               {/* Per-segment video player when ready
+                                   §2026-05-30 round-106 path A — 原生 <video> → UnifiedVideoPlayer
+                                   (HLS/CF Stream 兼容 + PlayerActionBar,desktop;mobile 降级 native)。 */}
                                {status === 'ready' && rendered.videoUrl && (
-                                 <video
+                                 <UnifiedVideoPlayer
                                    src={rendered.videoUrl}
-                                   controls
+                                   customControls
                                    className="w-full rounded-lg bg-black mt-3"
                                    playsInline
                                  />
@@ -7417,9 +7419,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                or publish each segment separately.
                              </p>
                              {combinedVideoUrl ? (
-                               <video
+                               <UnifiedVideoPlayer
                                  src={combinedVideoUrl}
-                                 controls
+                                 customControls
                                  className="w-full rounded-lg bg-black"
                                  playsInline
                                />
