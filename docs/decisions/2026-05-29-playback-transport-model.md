@@ -115,6 +115,30 @@ VideoPlayer 需要新 prop 管播放逻辑,跟现有概念区分:
 
 ---
 
+## 实施进度(2026-05-30 round-106 续 — 各 callsite 应用规则)
+
+> session Main 把工作切成增量 A/B/C/D;A/B/D 已落地,本次补 C + 扩展到其他 callsite。
+> Leon 定:**Library / StoryGenerator 按 Spark 短视频一致**(short-feed loop-self)。
+
+| 增量 | 内容 | 状态 |
+|---|---|---|
+| A | PlayerActionBar transport 簇(🔁⏮▶⏭∞ + Play 放大)| ✅ Main 完成 |
+| B | VideoPlayer composite 加 contentType + 默认值表 | ✅ 本 session(`80d5185`)|
+| D | SeriesDetailPage 传 contentType="series" + onNext/onPrev | ✅ 本 session(`80d5185`)|
+| **C** | **SparkMode handleEnded loop-self + 删 dead Branch 触发** | ✅ `3169ab6` |
+
+**各 callsite 应用规则(2026-05-30 锁定):**
+- **`deriveContentType` 抽到 `src/utils/contentType.js`**(单一源,三处共用)+ `isLoopSelf()`。
+- **SparkMode(Create 沉浸)**:mobile swipe feed + desktop 两个 active callsite 加原生 `loop={active && contentType!=='series'}`;删 handleUnifiedTimeUpdate 的 dead `#Parent` prefetch 触发。短视频播完无缝循环。
+- **LibraryPage**:作品播放器加 `loop={isLoopSelf(selectedWork)}`(series 作品不循环)。
+- **StoryGenerator**:lightbox 预览 + 段落预览(实际播放的)加 `loop`(单条生成短视频,无 tags → loop);w-28 缩略图(只显首帧)**skip**(对齐 round-102 thumbnail bare 原则)。
+
+**仍待续(本次未做,风险/范围考量):**
+- **dead Branch 代码彻底清理**:loop=true 后 `handleEnded`/`handleQuickBranch`/`handleViewBranchTree`/`prefetchedBranch` state/2 个 hidden prefetch player/`isLoadingBranch` UI 均已**不可达但仍在**;清理需连带 `index.jsx`(1207/1588)的 `onBranchClick`/`setActiveSeriesTree` → 单独一轮做。
+- **完整 transport bar 上这些 callsite**:它们目前**未用 customControls**,所以 ⏮⏭🔁∞ bar 不显示;要显示需迁到 VideoPlayer composite(kind + contentType)。本次先交付 loop-self 行为。
+
+---
+
 ## Deferred / 待后续
 
 - **mv-album playlist 容器** — DB 是否有"专辑/播放列表"结构?当前 `#Series:` tag 是剧集分组,MV 无对应。mv-album contentType 暂时 fall back 到 mv-single,等 playlist 数据结构定了再启用

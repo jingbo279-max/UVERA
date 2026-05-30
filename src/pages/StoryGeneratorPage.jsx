@@ -4935,6 +4935,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     /* §2026-05-27 fei — quality picker on every full-size player. */
                     showQualitySelector
                     autoPlay
+                    /* §2026-05-30 round-106 增量C — 生成预览短视频 loop self(跟 Spark 一致)。*/
+                    loop
                     playsInline
                     className="max-w-full max-h-[85vh] rounded-xl shadow-2xl"
                   />
@@ -5831,6 +5833,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           controls
                           /* §2026-05-27 fei — quality picker on every full-size player. */
                           showQualitySelector
+                          /* §2026-05-30 round-106 增量C — 段落预览 loop self(跟 Spark 一致)。*/
+                          loop
                           playsInline
                         />
                       </div>

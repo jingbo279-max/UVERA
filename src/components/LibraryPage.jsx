@@ -12,6 +12,7 @@ import { listDrafts, deleteDraft as deleteServerDraft } from '../api/draftServic
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import { downloadVideo } from '../utils/downloadVideo';
 import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
+import { isLoopSelf } from '../utils/contentType';
 import InlineCharacterCreator from './InlineCharacterCreator';
 
 /*
@@ -1743,6 +1744,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   onLevelChange={setVideoLevel}
                   qualityLevel={videoLevel}
                   autoPlay
+                  /* §2026-05-30 round-106 增量C — short-feed/mv loop self(跟 Spark 一致);
+                     series 作品不循环。*/
+                  loop={isLoopSelf(selectedWork)}
                   playsInline
                   /* §2026-05-13 Leon — h-full 填满外层 aspect-video container
                      (720×405)，配 object-contain 保比例。原 h-auto max-h-[70vh]

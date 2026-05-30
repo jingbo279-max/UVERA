@@ -9,6 +9,7 @@ import {
 /* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
  *   ALL playback now, both for visible slots and for branch-prefetch. */
 import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
+import { deriveContentType } from '../utils/contentType';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
 import TagChip from '../design-system/composites/TagChip';
@@ -743,17 +744,6 @@ export default function SparkMode({
       setIsLoadingBranch(false);
     }
   }, []);
-
-  /* §2026-05-30 round-106 增量C — contentType 推导(见
-   * docs/decisions/2026-05-29-playback-transport-model.md 矩阵)。
-   * short-feed / mv-single 默认 loop self(短视频播完无缝循环,TikTok/Reels 范式);
-   * series 不循环。mv-album 需 playlist 上下文(此处无)→ fall back mv-single。 */
-  const deriveContentType = (it) => {
-    const tags = (it && it.tags) || [];
-    if (tags.includes('#Short Drama') || tags.some(t => typeof t === 'string' && t.startsWith('#Series:'))) return 'series';
-    if (tags.includes('#MV')) return 'mv-single';
-    return 'short-feed';
-  };
 
   const handleEnded = useCallback(async () => {
     if (!item) return;
