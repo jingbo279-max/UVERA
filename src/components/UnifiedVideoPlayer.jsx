@@ -229,6 +229,10 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    * 管理,canplay/playing/loadeddata/seeked 一到立即 clear timer + hide。 */
   const [isLoading, setIsLoading] = useState(false);
   const loadingDelayTimerRef = useRef(null);
+  /* §2026-05-30 round-106 — poster blur:甲方反馈"loading 显清晰封面、播放又模糊"
+   * 很跳。改成 loading 一开始封面就模糊(从 t=0 即 true,不走 200ms delay),
+   * canplay/playing 后淡出 → 模糊封面 → 视频,过渡平滑。 */
+  const [posterBlur, setPosterBlur] = useState(true);
 
   /* §2026-05-27 Leon round-81 — pointer:fine 分路。
    * customControls 仅在 desktop (mouse/trackpad) 生效;mobile (touch) 保留
@@ -620,8 +624,11 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         loadingDelayTimerRef.current = null;
       }
       setIsLoading(false);
+      setPosterBlur(false); // §round-106 — 可播即淡出模糊封面
     };
 
+    // §round-106 — 新 src loading 重置:未可播即模糊封面(从 t=0)
+    setPosterBlur(video.readyState < 3);
     // HAVE_FUTURE_DATA = 3 — enough data to play forward. < 3 means still loading.
     if (video.readyState < 3) scheduleShow();
     else cancelAndHide();
@@ -786,11 +793,31 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       style={{ position: 'relative', ...styleWithPosterBg }}
     >
       {videoElement}
-      {/* §2026-05-28 Leon round-95 — loading overlay (visionOS Activity Indicator).
-       * 有 poster → backdrop-filter blur(8) + 18% 黑遮 让海报作为"已就绪内容预览"
-       *   出现,spinner 浮在 blur 层上方;
-       * 无 poster → overlay 完全透明,只显示居中 spinner,parent container 背景
-       *   (页面应有的背景) 透出。 */}
+      {/* §2026-05-30 round-106 — 模糊封面层(甲方反馈:loading 清晰封面→播放模糊太跳)。
+       * 从 t=0(posterBlur 初值 true)就显**模糊**的 poster,盖在 video 上;canplay
+       * 后 opacity 0 淡出 → 露出视频。模糊封面 → 视频,过渡平滑。 */}
+      {poster && showLoadingOverlayProp && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 1,
+            pointerEvents: 'none',
+            backgroundImage: `url("${poster.replace(/"/g, '\\"')}")`,
+            backgroundSize: isObjectContain ? 'contain' : 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat',
+            backgroundColor: 'black',
+            filter: 'blur(12px)',
+            transform: 'scale(1.08)', // 遮住 blur 边缘羽化露黑边
+            opacity: posterBlur ? 1 : 0,
+            transition: 'opacity 0.35s ease',
+          }}
+        />
+      )}
+      {/* §2026-05-28 Leon round-95 — loading overlay (visionOS Activity Indicator)。
+       * poster blur 已由上方模糊封面层负责;此层只居中 spinner(+ 无 poster 时透明)。 */}
       {showLoadingOverlayProp && isLoading && (
         <div
           className="animate-fade-in"
@@ -802,9 +829,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
             justifyContent: 'center',
             pointerEvents: 'none',
             zIndex: 2,
-            backdropFilter: poster ? 'blur(8px)' : undefined,
-            WebkitBackdropFilter: poster ? 'blur(8px)' : undefined,
-            backgroundColor: poster ? 'rgba(0, 0, 0, 0.18)' : undefined,
           }}
         >
           <ActivityIndicator size="Medium" />

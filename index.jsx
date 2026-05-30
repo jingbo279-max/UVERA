@@ -1325,7 +1325,19 @@ function IndexPage() {
               toggleLike={toggleLike}
               savedItems={savedItems}
               toggleSave={toggleSave}
-              onPlay={(item) => setLightboxItem(item)}
+              /* §2026-05-30 round-106 — 修甲方反馈"搜索结果点击不进播放页":
+               * 原 setLightboxItem 渲染的是 round-102 已掏空的 LightboxPlayer stub
+               * (return null)→ 无任何播放器。改用 discover 主 feed 同款:series →
+               * /series/:realId(paywall 页),否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
+              onPlay={(item) => {
+                const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
+                if (isSeriesRoot) {
+                  const idTag = item.tags.find(t => typeof t === 'string' && t.startsWith('series:'));
+                  const realSeriesId = idTag ? idTag.split(':')[1] : null;
+                  if (realSeriesId) { navigate(`/series/${realSeriesId}`); return; }
+                }
+                openImmerse(item.id);
+              }}
               onBack={() => { setSearchQuery(null); setActiveSection('discover'); }}
               isMuted={isMuted}
               cardRefs={cardRefs}
