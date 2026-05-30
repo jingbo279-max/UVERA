@@ -4,8 +4,7 @@ import {
   FilmStrip, SpeakerHigh, SpeakerSlash,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   DeviceRotate, CircleNotch,
-  PictureInPicture, Shuffle, ArrowsOut, ArrowsIn, CaretLeft, DownloadSimple,
-  Repeat, RepeatOnce, SkipBack, SkipForward, Infinity as InfinityIcon,
+  PictureInPicture, CaretLeft, DownloadSimple,
 } from '@phosphor-icons/react';
 /* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
  *   ALL playback now, both for visible slots and for branch-prefetch. */
@@ -16,7 +15,7 @@ import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } 
 import TagChip from '../design-system/composites/TagChip';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
-import { VideoReplayButton, VideoEndCTAButton } from '../design-system/composites/VideoOverlayButtons';
+import { VideoReplayButton } from '../design-system/composites/VideoOverlayButtons';
 import { GlassPane } from '../design-system/composites/GlassPane';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
 import { supabase } from '../api/supabaseClient';

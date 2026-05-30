@@ -11,7 +11,7 @@ import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../dat
 import { listDrafts, deleteDraft as deleteServerDraft } from '../api/draftService';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
 import { downloadVideo } from '../utils/downloadVideo';
-import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
+import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { isLoopSelf } from '../utils/contentType';
 import InlineCharacterCreator from './InlineCharacterCreator';
 
