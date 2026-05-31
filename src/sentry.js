@@ -26,7 +26,10 @@ if (dsn) {
   Sentry.init({
     dsn,
     environment: import.meta.env.MODE, // 'production' | 'development'
-    release: import.meta.env.VITE_APP_VERSION || 'unknown',
+    // §2026-05-31 — 用 vite.config.js 注入的全局 __APP_VERSION__(= package.json
+    //   version)。之前读 import.meta.env.VITE_APP_VERSION(从没人设)→ 永远
+    //   'unknown',导致 Sentry 无法按 release 归组 + source map 对不上。
+    release: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'unknown',
 
     // Performance monitoring — keep low until we know traffic shape.
     tracesSampleRate: 0.1,

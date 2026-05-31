@@ -58,3 +58,6 @@ docs/.vitepress/dist
 
 # Sentry 只读 API token(本地,勿提交)
 .sentry-token
+
+# Sentry build-plugin auth token(source map 上传用,本地,勿提交)
+.env.sentry-build-plugin

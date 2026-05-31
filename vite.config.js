@@ -3,9 +3,18 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { readFileSync } from 'fs';
+import dotenv from 'dotenv';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)));
+
+// §2026-05-31 — Sentry source map 上传。token 放本地 .env.sentry-build-plugin
+//   (gitignored)。只有有 token 时才上传 + 出 sourcemap;没 token(fei 的
+//   `npm run deploy` / CI / 普通 dev)→ 插件不挂载,行为完全不变。
+//   上传后 .map 会从 dist 删掉,不随静态资源公开发布(不暴露源码)。
+dotenv.config({ path: '.env.sentry-build-plugin' });
+const SENTRY_AUTH_TOKEN = process.env.SENTRY_AUTH_TOKEN;
 
 // ⚠️  端口永久固定，禁止修改：
 //   Dev     → 5176  (npm run dev)
@@ -13,6 +22,10 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)))
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+  },
+  // 仅当要上传 Sentry source map 时才生成(否则不出 .map,避免公开发布暴露源码)。
+  build: {
+    sourcemap: SENTRY_AUTH_TOKEN ? true : false,
   },
   // Cloudflare Worker 模拟器默认关闭 —— 当前部署在阿里云 nginx，CF 迁移前用不到。
   // Dev 下开启会让每个请求同时走 Worker 模拟器（environment: "uvera"），
@@ -22,6 +35,18 @@ export default defineConfig({
     react(),
     tailwindcss(),
     ...(process.env.CF === '1' ? [cloudflare()] : []),
+    // Sentry source map 上传 + 建 release(必须放插件数组最后)。无 token → 不挂载。
+    //   release 名 = package.json version,跟 src/sentry.js 的 Sentry.init release
+    //   一致;实际匹配靠注入的 debug id,所以即便同版本多次部署也对得上堆栈。
+    ...(SENTRY_AUTH_TOKEN ? [sentryVitePlugin({
+      org: 'ughf-technology-inc',
+      project: 'javascript-react',
+      authToken: SENTRY_AUTH_TOKEN,
+      release: { name: pkg.version },
+      // 上传后删掉 dist 里的 .map,绝不随静态资源公开发布。
+      sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+      telemetry: false,
+    })] : []),
   ],
   server: {
     host: '0.0.0.0',   // 监听所有网卡，局域网设备可通过 Mac IP 访问
