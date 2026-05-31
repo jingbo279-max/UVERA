@@ -44,18 +44,47 @@ if (dsn) {
     sendDefaultPii: false,
 
     // Filter out known noise to keep error budget meaningful.
+    // §2026-05-31 — extended after first Sentry triage (P3 bug pipeline):
+    // the three families below were drowning real bugs (~570 of ~600 events).
     ignoreErrors: [
-      // Service worker / PWA chunk errors handled by main.jsx auto-reload
+      // ── Stale-deploy / chunk loading ─────────────────────────────────
+      // A user on an old index.html requests a JS chunk whose hash no longer
+      // exists post-deploy; the server returns the 404 HTML page, so the
+      // browser refuses to run it as a module. We already auto-reload these
+      // via the 'vite:preloadError' handler in main.jsx — but the error is
+      // still thrown (and captured) before the reload, so silence it here.
       /Failed to fetch dynamically imported module/,
-      // Browser extension noise
+      /Importing a module script failed/,
+      /error loading dynamically imported module/,
+      /is not a valid JavaScript MIME type/,
+      // ── React DOM reconciliation vs. external DOM mutation ────────────
+      // Browser auto-translate (Google / QQ / in-app webviews) and some
+      // extensions rewrite text nodes, then React can't find the node it
+      // expected to remove/insert. Thrown from minified React internals,
+      // userCount ~0, unactionable from our code. NOTE: if a page is VISIBLY
+      // breaking (not just noisy in Sentry), re-enable to investigate a real
+      // reconciliation regression — see docs/engineering/known-issues.md.
+      /Failed to execute 'removeChild' on 'Node'/,
+      /Failed to execute 'insertBefore' on 'Node'/,
+      /The node to be removed is not a child of this node/,
+      /The node before which the new node is to be inserted is not a child of this node/,
+      /NotFoundError: The object can not be found here/,
+      // ── Browser extension noise ──────────────────────────────────────
       /chrome-extension:\/\//,
       /moz-extension:\/\//,
-      // Supabase auth uses Web Locks API to coordinate token refresh across
-      // tabs. When two tabs race, the loser sees an AbortError as the winner
-      // steals the lock. Harmless — auth still succeeds in the winner. See
-      // https://github.com/supabase/auth-js/issues/762 for upstream tracking.
+      // Third-party embed SDK (vendor iframe/oEmbed sdk.latest) postMessage
+      // structured-clone failure inside their code, not ours.
+      /DataCloneError: The object can not be cloned/,
+      // ── Supabase Web Locks (auth token coordination) ─────────────────
+      // Supabase uses the Web Locks API to coordinate token refresh across
+      // tabs. Three benign variants, all auth-succeeds-anyway:
+      //   • loser of a race sees the winner 'steal' the lock
+      //   • the lock is released when the page is backgrounded/hidden (mobile
+      //     tab switches, bfcache) and re-acquired on resume
+      // See https://github.com/supabase/auth-js/issues/762 upstream.
       /Lock broken by another request with the 'steal' option/,
       /Lock acquired with the 'steal' option/,
+      /Lock "lock:sb-.*?-auth-token" was released/,
       // Cross-tab navigation cancellations — Network errors on aborted fetches
       // when a user navigates away mid-request. Not actionable.
       /AbortError: signal is aborted without reason/,

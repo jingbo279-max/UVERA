@@ -4,8 +4,8 @@ type: doc
 status: active
 owner: Claude
 created: 2026-05-30
-updated: 2026-05-30
-tags: [bug, ops, openai]
+updated: 2026-05-31
+tags: [bug, ops, openai, sentry, frontend]
 ---
 
 # 已知问题 / Bug 临时记录
@@ -24,3 +24,46 @@ tags: [bug, ops, openai]
 - **数据源**:`public.generation_logs` WHERE `status='failed' AND vendor='openai' AND generation_type='storyboard_image'`
 - **修法方向**(待 Claude 深挖确认):给 OpenAI 调用固定走允许区域 —— CF Workers `cf: { resolveOverride }` / 区域绑定 / 中转代理;或失败后换备用 vendor(gemini storyboard)。涉及 `public/_worker.js` 边缘代理逻辑 → **改前与费对齐**(高危区)。
 - **录入**:2026-05-30 由 Claude 从 generation_logs 发现并记录,已提醒 Leon。
+
+---
+
+## Sentry 前端 triage · 2026-05-31(首轮)
+
+接入 Sentry 只读 API(org `ughf-technology-inc` / project `javascript-react`)后,拉近 14 天未解决 issue 25 条逐个核对当前 main 源码。**总量约 600 个事件,其中 ~95% 是噪音/陈旧构建,只有 2 条是真·当前 bug。**
+
+### 分类
+
+| 家族 | 事件量 | 性质 | 处理 |
+|---|---|---|---|
+| **Supabase Web Locks**(`Lock "...auth-token" was released` / `'steal'`)| ~222 | 库级噪音:多 tab / 页面隐藏时 token 锁竞争,auth 仍成功 | ✅ 已加入 `ignoreErrors` 静音 |
+| **React removeChild/insertBefore NotFoundError** | ~194 | DOM reconciliation vs 外部篡改(浏览器翻译 / 插件 / QQ 浏览器内核),userCount=0 | ✅ 已静音(见下方 caveat)|
+| **陈旧构建**(`ReferenceError: X is not defined` + chunk `MIME`/`module script failed`)| ~110 | 用户缓存了旧 bundle:`profileTab`/`PROFILE_TABS`/`slideCls`/`RECAST_ENABLED`/`ratioMenuRef` 等符号当前 main **已全部不存在**;chunk hash 404 → 返回 HTML | ✅ chunk 类静音(main.jsx 已自动重载);ReferenceError 类**不按消息静音**(怕挡未来真错)→ 靠 source map + release 归组,见「需费配合」|
+| **真·当前 bug** | ~73 | 见 BUG-002 / BUG-003 | 🔴 待查 |
+
+### 已落地降噪(`src/sentry.js` `ignoreErrors`,纯前端)
+
+补齐了之前漏掉的变体:`Lock "...auth-token" was released`、`Importing a module script failed`、`is not a valid JavaScript MIME type`、removeChild/insertBefore 系列、`DataCloneError`。
+> ⚠️ **removeChild/insertBefore 的 caveat**:这批按经验是浏览器翻译噪音才静音。若哪天某页面**肉眼可见地崩**(不只是 Sentry 吵),把对应 regex 临时去掉重新观察,排查真的 reconciliation 回归。
+
+---
+
+## BUG-002 · RangeError: Maximum call stack size exceeded(/discover/browse)
+
+- **状态**:🟡 OPEN · 待查(缺 source map,堆栈不可读)
+- **影响**:近 14 天 **68 次**,Chrome Mobile iOS 等
+- **现象**:`/discover/browse` 页爆栈(疑似某处无限递归 / 渲染循环)
+- **阻塞**:Sentry 没传 source map → 堆栈全是 minified(`undefined L31`),定位不到具体代码。**先解决 source map 才能查**(见「需费配合」)。
+
+## BUG-003 · NotSupportedError: 媒体元素无可用源(/create/short)
+
+- **状态**:🟢 LOW · 待查
+- **影响**:近 14 天 **5 次**,Chrome desktop
+- **现象**:`/create/short` 某 `<video>` 的 `src` 为空 / 无效源 → `The element has no supported sources`
+- **修法方向**:给 video 渲染加空 src 守卫(前端,我的域内)。量小,排在后面。
+
+---
+
+## 🏛 需费配合(基建 / 高危区,非前端能独立完成)
+
+1. **上传 source map 到 Sentry + 修 `release` 版本号** — 当前所有堆栈 minified 不可读、`release: unknown`,导致 ① 真 bug(如 BUG-002)无法定位;② 陈旧构建的 ReferenceError 无法按 release 自动归组/忽略。方案:build 时用 `@sentry/vite-plugin` 上传 sourcemap(需一个 **org 级 Sentry auth token**,带 `project:releases` 写权限,跟当前只读 token 不同)+ 确保 `VITE_APP_VERSION` 注入。涉及 build 配置 + 密钥 → 与费对齐。
+2. **SW / Cloudflare 缓存策略** — 陈旧构建那 ~110 个事件根因是部署后旧 bundle 仍被缓存命中。`public/sw.js`(每次部署 bump `CACHE_NAME`)+ CF `_headers` 是费/部署域。可评估更激进的 cache-bust 或版本提示重载。

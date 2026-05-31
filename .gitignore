@@ -55,3 +55,6 @@ public/ffmpeg/
 # VitePress (docs 阅读站) 产物
 docs/.vitepress/cache
 docs/.vitepress/dist
+
+# Sentry 只读 API token(本地,勿提交)
+.sentry-token
