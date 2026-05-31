@@ -49,3 +49,9 @@ jobs:
 
       - name: Verify _worker.js is syntactically valid
         run: node --check public/_worker.js
+
+      # §2026-05-31 — docs 系统门禁(P1):校验每篇 .md 的 frontmatter schema
+      # (title/type/status/owner/created/updated)+ 所有相对链接零 broken。
+      # 标准见 docs/CONVENTIONS.md。维护纪律见 memory discipline-update-references-on-change。
+      - name: Docs lint (frontmatter + zero broken links)
+        run: npm run docs:lint
