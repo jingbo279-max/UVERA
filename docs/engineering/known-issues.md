@@ -56,10 +56,11 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-003 · NotSupportedError: 媒体元素无可用源(/create/short)
 
-- **状态**:🟢 LOW · 待查
+- **状态**:✅ 2026-05-31 已修(`src/pages/StoryGeneratorPage.jsx`)
 - **影响**:近 14 天 **5 次**,Chrome desktop
-- **现象**:`/create/short` 某 `<video>` 的 `src` 为空 / 无效源 → `The element has no supported sources`
-- **修法方向**:给 video 渲染加空 src 守卫(前端,我的域内)。量小,排在后面。
+- **现象**:`/create/short` preview `<video>` 播完后点 Replay → `The element has no supported sources`
+- **根因**:Replay 用 `document.querySelector('video')` 抓「页面第一个 video」,多 video 时抓错(无源)元素;`v.play()` promise 被拒后没 `.catch()` → 未捕获 rejection 上报 Sentry。
+- **修法**:① preview video 加专属 `previewVideoRef`,Replay 改用 ref;② 仅 `v.currentSrc` 有效时 replay 且 `play()` 加 `.catch()`;③ video 加 `onError` 兜底。纯前端。
 
 ---
 

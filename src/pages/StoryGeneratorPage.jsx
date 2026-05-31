@@ -933,6 +933,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
   
   const textareaRef = useRef(null);
+  // §2026-05-31 BUG-003 — preview <video> 专属 ref。Replay 之前用
+  //   document.querySelector('video') 抓"页面第一个 video",多 video 时会抓错
+  //   元素并对无源 video 调 .play() → 未捕获的 NotSupportedError 上报 Sentry。
+  const previewVideoRef = useRef(null);
   const [credits, setCredits] = useState(0);
   const [tier, setTier] = useState('free');
   const [dailyShareCount, setDailyShareCount] = useState(0);
@@ -7541,6 +7545,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            本身的速度问题, 不是代码 bug. 替换到 R2/Stream URL
                            才是根本解 (走 onEnded swap 实现). */}
                          <video
+                           ref={previewVideoRef}
                            src={previewVideoUrl}
                            poster={finalConceptUrl || undefined}
                            controls
@@ -7550,6 +7555,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            preload="auto"
                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                            className="w-full h-full block"
+                           onError={() => {
+                             // §2026-05-31 BUG-003 — 源加载失败(空/无效/不支持)时
+                             //   静默兜底,不让它冒成未捕获错误。退出 ended 态,
+                             //   用户可手动 replay 重试。
+                             console.warn('[player] preview video load error:', previewVideoUrl);
+                             setIsVideoEnded(false);
+                           }}
                            onEnded={() => {
                              setIsVideoEnded(true);
                              // §2026-05-22 fei: safe URL swap window.
@@ -7571,8 +7583,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                              <button
                                onClick={() => {
                                  setIsVideoEnded(false);
-                                 const v = document.querySelector('video');
-                                 if(v) { v.currentTime=0; v.play(); }
+                                 // §2026-05-31 BUG-003 — 用专属 ref(不抓页面第一个
+                                 //   video),且仅在有有效源时 replay;play() 是 promise,
+                                 //   被拒(如 NotSupportedError)要 catch 掉,否则成
+                                 //   未捕获 rejection 上报 Sentry。
+                                 const v = previewVideoRef.current;
+                                 if (v && v.currentSrc) {
+                                   v.currentTime = 0;
+                                   v.play().catch((err) => {
+                                     console.warn('[player] replay failed:', err?.message || err);
+                                   });
+                                 }
                                }}
                                aria-label="Replay"
                                className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
