@@ -29,7 +29,7 @@ import {
   STORYBOARD_TOKEN_COST,
 } from '../data/plans';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, ArrowsOut, ArrowsIn, TreeStructure, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, ArrowsOut, ArrowsIn, TreeStructure, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning, ArrowsOutSimple } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -884,6 +884,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // "呈现到上块"(便于看长 prompt)。state true 时上块 swap 显示大 textarea (可编辑,
   // 跟下块 textarea 共享 freePrompt state)。
   const [promptExpanded, setPromptExpanded] = useState(false);
+  /* §2026-05-30 round-106 — 全屏 prompt 编辑器(甲方反馈:Free mode 需要编辑超大
+   * prompt,720×360 in-panel 展开不够)。点全屏按钮 → 近全屏 modal 大 textarea,
+   * 共享 freePrompt state 实时 sync。 */
+  const [promptFullscreen, setPromptFullscreen] = useState(false);
 
   // 2026-05-27 round-79 — Ratio custom dropdown:chip 显 short value (`16:9`),
   // 点击展开 menu items 详细 (`16:9 · Landscape`)。native <select> 不能分开
@@ -4952,6 +4956,42 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
            * 内部 layout 暂时保持原 order,R77-a-2/3 才做上下两块 IA split。
            * 加 eyebrow "SUBMIT YOUR WORK" 跟 Upload mode 视觉一致。 */}
           <GlassPane className="w-full max-w-[720px] mx-auto animate-fade-in md:h-[360px]" radius={32} contentClassName="relative z-[3] p-4 h-full space-y-3 flex flex-col">
+            {/* §2026-05-30 round-106 — 全屏 prompt 编辑器 modal(甲方:Free mode 需编辑超大
+              * prompt)。createPortal 到 body 逃 GlassPane overflow clip;近全屏大 textarea
+              * 共享 freePrompt state。点遮罩 / Done 关闭。 */}
+            {promptFullscreen && createPortal(
+              <div
+                className="fixed inset-0 z-[300] flex items-center justify-center p-3 md:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
+                onMouseDown={(e) => { if (e.target === e.currentTarget) setPromptFullscreen(false); }}
+              >
+                <div className="w-full max-w-[1100px] h-[90vh] flex flex-col rounded-2xl bg-background shadow-2xl border border-black/8 dark:border-white/12 overflow-hidden">
+                  <div className="flex items-center justify-between px-5 py-3 border-b border-black/8 dark:border-white/10 shrink-0">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-sm font-semibold text-label">Edit prompt</span>
+                      <span className="text-xs text-label-tertiary tabular-nums">{freePrompt.length} chars</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPromptFullscreen(false)}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors bg-accent text-white hover:opacity-90 shadow-sm shadow-accent/20"
+                    >
+                      <Check size={14} weight="bold" /> Done
+                    </button>
+                  </div>
+                  <textarea
+                    autoFocus
+                    value={freePrompt}
+                    onChange={(e) => {
+                      setFreePrompt(e.target.value);
+                      if (isPromptOptimized && e.target.value !== freePrompt) setIsPromptOptimized(false);
+                    }}
+                    placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
+                    className="flex-1 w-full resize-none px-6 py-5 bg-transparent text-label text-[15px] leading-relaxed outline-none placeholder:text-label-tertiary"
+                  />
+                </div>
+              </div>,
+              document.body
+            )}
             {/* 2026-05-27 R77-b-2 (Leon round-79): Header default / Prompt expanded
               * swap。下块 Expand button 点 → promptExpanded=true → 上块 swap 显大
               * textarea (跟下块 textarea 共享 freePrompt state,实时 sync)。 */}
@@ -5429,6 +5469,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {/* Floating Expand + Optimize buttons (bg-opaque + backdrop-blur 让
                     * text scroll 透过仍 button 可读)。 */}
                   <div className="absolute bottom-2 right-2 flex items-center gap-1.5 pointer-events-none">
+                    {/* §round-106 — 全屏编辑器入口(大 prompt 用) */}
+                    <Tooltip content="Open full-screen editor">
+                      <button
+                        type="button"
+                        onClick={() => setPromptFullscreen(true)}
+                        className="pointer-events-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors bg-black/40 dark:bg-white/20 backdrop-blur-md text-white/95 hover:bg-black/55 dark:hover:bg-white/25"
+                      >
+                        <ArrowsOutSimple size={12} weight="bold" />
+                      </button>
+                    </Tooltip>
                     <Tooltip content="Expand prompt to top panel">
                       <button
                         type="button"
