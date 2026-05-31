@@ -1,3 +1,13 @@
+---
+title: 播放器 Transport + 播放逻辑统一模型
+type: decision
+status: active
+owner: Leon
+created: 2026-05-30
+updated: 2026-05-30
+tags: [decision, adr]
+---
+
 # 播放器 Transport + 播放逻辑统一模型
 
 > **决策日期**:2026-05-29

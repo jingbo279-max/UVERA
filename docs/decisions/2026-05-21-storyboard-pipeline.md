@@ -1,3 +1,13 @@
+---
+title: Storyboard Pipeline — GPT-image-2 取代 Gemini concept design
+type: decision
+status: active
+owner: Leon
+created: 2026-05-21
+updated: 2026-05-22
+tags: [decision, adr]
+---
+
 # Storyboard Pipeline — GPT-image-2 取代 Gemini concept design
 
 **日期**: 2026-05-21

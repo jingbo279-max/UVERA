@@ -1,3 +1,13 @@
+---
+title: Multi-quality 切换暴露：取消 + 触发条件（CF Stream 迁移）
+type: decision
+status: active
+owner: Leon
+created: 2026-05-03
+updated: 2026-05-03
+tags: [decision, adr]
+---
+
 # Multi-quality 切换暴露：取消 + 触发条件（CF Stream 迁移）
 
 > **决策日期**：2026-05-03

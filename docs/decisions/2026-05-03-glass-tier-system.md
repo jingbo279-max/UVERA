@@ -1,3 +1,13 @@
+---
+title: Glass Tier System — Liquid Glass / Frosted 三级体系
+type: decision
+status: active
+owner: Leon
+created: 2026-05-03
+updated: 2026-05-18
+tags: [decision, adr]
+---
+
 # Glass Tier System — Liquid Glass / Frosted 三级体系
 
 > **决策日期**：2026-05-03

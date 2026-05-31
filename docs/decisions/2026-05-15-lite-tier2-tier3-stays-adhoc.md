@@ -1,3 +1,13 @@
+---
+title: Lite 二档/三档保持 ad-hoc pricing，不建独立 Stripe Price 对象
+type: decision
+status: active
+owner: Leon
+created: 2026-05-15
+updated: 2026-05-15
+tags: [decision, adr]
+---
+
 # Lite 二档/三档保持 ad-hoc pricing，不建独立 Stripe Price 对象
 
 **日期**: 2026-05-15

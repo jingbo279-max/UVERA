@@ -1,3 +1,13 @@
+---
+title: 订阅切换走 Customer Portal（不走 Checkout）
+type: decision
+status: active
+owner: Leon
+created: 2026-05-14
+updated: 2026-05-14
+tags: [decision, adr]
+---
+
 # 订阅切换走 Customer Portal（不走 Checkout）
 
 **日期**: 2026-05-14

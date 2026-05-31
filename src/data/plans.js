@@ -1,7 +1,7 @@
 /**
  * Uvera Plans — Source of truth (frontend) for subscription tiers + token top-ups.
  *
- * Single source of truth doc: `docs/business/PLANS.md`. Any change here MUST be
+ * Single source of truth doc: `docs/product/PLANS.md`. Any change here MUST be
  * synced with that doc (otherwise the doc is wrong, which compounds confusion).
  *
  * Architecture (2026-05-12):
@@ -10,7 +10,7 @@
  *     changing tier or feature access
  *   - Tier source: `auth.users.user_metadata.tier` (Supabase managed schema)
  *   - Token balance source: `auth.users.user_metadata.credits` (TODO rename → tokens,
- *     see docs/asks/2026-05-12-credit-to-token-rename.md)
+ *     see docs/archive/asks/2026-05-12-credit-to-token-rename.md)
  *
  * Phase A (this file): frontend hardcode + client-side enforce. Server-side
  * enforcement (Phase B) is费's territory — RLS policy on characters INSERT etc.

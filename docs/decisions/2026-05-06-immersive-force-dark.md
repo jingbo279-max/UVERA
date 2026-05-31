@@ -1,3 +1,13 @@
+---
+title: Immersive Playback 强制 Dark — 不参与 theme switching
+type: decision
+status: active
+owner: Leon
+created: 2026-05-06
+updated: 2026-05-06
+tags: [decision, adr]
+---
+
 # Immersive Playback 强制 Dark — 不参与 theme switching
 
 > **决策日期**：2026-05-06

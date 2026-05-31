@@ -34,7 +34,7 @@ import { X } from '@phosphor-icons/react';
  *     icon: X (white 0.96), 14×14
  *
  * ═══════════════════════════════════════════════════════════════════════════
- * CSS 实现取舍 (Z-C 静态色路径,见 docs/design-system/material-depth-reference.md):
+ * CSS 实现取舍 (Z-C 静态色路径,见 docs/design/system/material-depth-reference.md):
  *   - fill color-burn + luminosity blend 在 GlassPane SC barrier 下 NO-OP →
  *     Z-C 静态 alpha 等效。bg-black/8 light / bg-black/40 dark (跟 .material-
  *     recessed 同源 + round-55 dark 视觉补偿)。

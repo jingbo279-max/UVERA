@@ -1,3 +1,13 @@
+---
+title: Lite Plan — 后端协作清单（费）
+type: decision
+status: active
+owner: Leon
+created: 2026-05-08
+updated: 2026-05-14
+tags: [decision, adr]
+---
+
 # Lite Plan — 后端协作清单（费）
 
 > **Status**: ✅ **SHIPPED 2026-05-09**, **UPDATED 2026-05-14**.

@@ -1,3 +1,13 @@
+---
+title: Subscription / Upgrade Plan 模块归入 Session 3 scope
+type: decision
+status: active
+owner: Leon
+created: 2026-04-29
+updated: 2026-04-29
+tags: [decision, adr]
+---
+
 # Subscription / Upgrade Plan 模块归入 Session 3 scope
 
 > **决策日期**：2026-04-29
@@ -8,7 +18,7 @@
 
 ## 背景
 
-之前 `docs/sessions/scope-3-profile.md` 仅列：
+之前 `docs/archive/sessions/scope-3-profile.md` 仅列：
 - `src/pages/MobileProfilePage.jsx`
 - `src/pages/SettingsPage.jsx`
 - `src/pages/profile/**`
@@ -35,7 +45,7 @@
 
 ## 实施
 
-1. ✅ 改 `docs/sessions/scope-3-profile.md`：
+1. ✅ 改 `docs/archive/sessions/scope-3-profile.md`：
    - 标题改为 "Profile + Subscription"
    - 角色 / 范围加入 SubscriptionPage 路径
    - 新增 "Subscription / Upgrade Plan 模块" 小节，列入口、上下文、约束
@@ -51,7 +61,7 @@
 ```
 Session 3 scope 扩展（2026-04-29 Leon 决策）：
 
-读 docs/sessions/scope-3-profile.md（已更新）+
+读 docs/archive/sessions/scope-3-profile.md（已更新）+
 docs/decisions/2026-04-29-subscription-into-session-3.md（决策记录）。
 
 新增你的 scope：
@@ -69,6 +79,6 @@ docs/decisions/2026-04-29-subscription-into-session-3.md（决策记录）。
 
 ## 关联
 
-- `docs/sessions/README.md` — 协议总纲（说明 scope 变更流程）
-- `docs/sessions/scope-3-profile.md` — Session 3 scope 文档（本次更新）
+- `docs/archive/sessions/README.md` — 协议总纲（说明 scope 变更流程）
+- `docs/archive/sessions/scope-3-profile.md` — Session 3 scope 文档（本次更新）
 - `~/.claude/memory/MEMORY.md` — 高危变更规则（subscription 支付 / DB 触发）

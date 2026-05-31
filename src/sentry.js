@@ -38,7 +38,7 @@ if (dsn) {
 
     // PII handling: DON'T auto-send IP addresses, emails, or other user
     // identifiers by default — that conflicts with our privacy posture
-    // (docs/PRIVACY.md doesn't list Sentry as a PII recipient). When we
+    // (docs/legal/PRIVACY.md doesn't list Sentry as a PII recipient). When we
     // need to debug a specific user's issue, attach context per-event
     // via Sentry.setUser({ id: ... }) explicitly.
     sendDefaultPii: false,

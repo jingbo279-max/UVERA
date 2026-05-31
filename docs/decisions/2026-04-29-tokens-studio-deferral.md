@@ -1,3 +1,13 @@
+---
+title: Tokens Studio 切换决策：暂缓 + 触发条件
+type: decision
+status: active
+owner: Leon
+created: 2026-04-29
+updated: 2026-04-29
+tags: [decision, adr]
+---
+
 # Tokens Studio 切换决策：暂缓 + 触发条件
 
 > **决策日期**：2026-04-29

@@ -4001,7 +4001,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsPublishing(true);
     try {
       // 2026-04-25 — DB schema ships allow_branch / allow_recast; persist user opt-in.
-      // See migrations/20260425_branch_recast_authorization.up.sql + docs/COMPLIANCE.md.
+      // See migrations/20260425_branch_recast_authorization.up.sql + docs/legal/COMPLIANCE.md.
       const { error } = await supabase
         .from('recommended_content')
         .update({
@@ -7649,7 +7649,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                    {/* Publishing Settings — authorization opt-ins persisted to
                      * recommended_content.allow_branch / .allow_recast. Backend RLS
-                     * + Branch/Recast creation校验 仍待费完成（docs/COMPLIANCE.md §2/§3）.
+                     * + Branch/Recast creation校验 仍待费完成（docs/legal/COMPLIANCE.md §2/§3）.
                      * Hidden once publishComplete=true (success card shown above instead). */}
                    {insertedWorkId && !publishComplete && (
                      <div className="mt-6 mb-6 max-w-lg mx-auto text-left glass-regular rounded-2xl p-5">

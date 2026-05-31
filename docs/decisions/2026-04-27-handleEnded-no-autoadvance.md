@@ -1,3 +1,13 @@
+---
+title: handleEnded 去除 auto-advance — 保留 random branch + end-of-video CTA fallback
+type: decision
+status: active
+owner: Leon
+created: 2026-04-27
+updated: 2026-04-27
+tags: [decision, adr]
+---
+
 # handleEnded 去除 auto-advance — 保留 random branch + end-of-video CTA fallback
 
 > **决策日期**：2026-04-27
@@ -70,5 +80,5 @@ End-of-video CTA UI 已在 [SparkMode.jsx:725-794](../../src/components/SparkMod
 ## 关联
 
 - 旧 memory：`~/.claude/memory/project_terminology_branch_continue.md`（2026-04-25 严格分 Branch / Continue，本决策修订为 Branch 双类型框架）
-- 合规：`docs/COMPLIANCE.md` §2 Branch 授权（仍适用，`allow_branch` 区分 Type 1/2）
+- 合规：`docs/legal/COMPLIANCE.md` §2 Branch 授权（仍适用，`allow_branch` 区分 Type 1/2）
 - DB schema：`migrations/20260425_branch_recast_authorization.up.sql`（`recommended_content.allow_branch` + `branch_of_id` 已落地）

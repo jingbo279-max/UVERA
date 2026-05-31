@@ -1,3 +1,13 @@
+---
+title: Free/Lite tier 视频 watermark — server-side 强制 + uvera.ai 文字水印
+type: decision
+status: active
+owner: Leon
+created: 2026-05-15
+updated: 2026-05-15
+tags: [decision, adr]
+---
+
 # Free/Lite tier 视频 watermark — server-side 强制 + uvera.ai 文字水印
 
 **日期**: 2026-05-15

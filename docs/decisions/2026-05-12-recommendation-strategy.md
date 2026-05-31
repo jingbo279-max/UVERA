@@ -1,3 +1,13 @@
+---
+title: Admin Recommendation / Targeted Push Strategy
+type: decision
+status: active
+owner: Leon
+created: 2026-05-12
+updated: 2026-05-12
+tags: [decision, adr]
+---
+
 # Admin Recommendation / Targeted Push Strategy
 
 > **Status**: Strategy doc only — NOT yet implemented. Leon flagged

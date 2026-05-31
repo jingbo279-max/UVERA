@@ -13,9 +13,9 @@ import fs from 'fs';
 import path from 'path';
 
 const FILES = [
-  ['docs/TERMS-OF-SERVICE.md',  'public/legal/terms.md'],
-  ['docs/PRIVACY.md',           'public/legal/privacy.md'],
-  ['docs/CONTENT-LICENSE.md',   'public/legal/content-license.md'],
+  ['docs/legal/TERMS-OF-SERVICE.md',  'public/legal/terms.md'],
+  ['docs/legal/PRIVACY.md',           'public/legal/privacy.md'],
+  ['docs/legal/CONTENT-LICENSE.md',   'public/legal/content-license.md'],
 ];
 
 const root = process.cwd();
@@ -27,6 +27,10 @@ for (const [src, dst] of FILES) {
     continue;
   }
   fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
-  fs.copyFileSync(srcAbs, dstAbs);
-  console.log(`[Build] Synced ${src} → ${dst}`);
+  // Strip leading YAML frontmatter — docs/ sources carry it (docs system
+  // convention) but the public artifact is rendered raw to end users.
+  let body = fs.readFileSync(srcAbs, 'utf-8');
+  body = body.replace(/^---\n[\s\S]*?\n---\n?/, '');
+  fs.writeFileSync(dstAbs, body);
+  console.log(`[Build] Synced ${src} → ${dst} (frontmatter stripped)`);
 }

@@ -1,3 +1,13 @@
+---
+title: 放弃 iOS 16 / iPhone X 兼容性 — 测试基线变更
+type: decision
+status: active
+owner: Leon
+created: 2026-04-27
+updated: 2026-04-27
+tags: [decision, adr]
+---
+
 # 放弃 iOS 16 / iPhone X 兼容性 — 测试基线变更
 
 > **决策日期**：2026-04-27
@@ -81,6 +91,6 @@ bug。详见本 decision file。
 ## 关联
 
 - 旧 fallback commits：`90d7ea5` / `7c04abd` / `017bf5b` / `691cd0f` / `5c0c013`
-- 旧 troubleshoot 链路：`docs/sessions/scope-1-spark-discover.md` 顶部 iPhone X
+- 旧 troubleshoot 链路：`docs/archive/sessions/scope-1-spark-discover.md` 顶部 iPhone X
   fallback 守护责任 → 本决策后该责任**移除**
 - Memory：`~/.claude/memory/feedback_*` / `~/.claude/memory/MEMORY.md`

@@ -1,3 +1,13 @@
+---
+title: Replay 时 buffer eviction — by-design,HTTP cache 兜底,不主动改
+type: decision
+status: active
+owner: Leon
+created: 2026-05-29
+updated: 2026-05-29
+tags: [decision, adr]
+---
+
 # Replay 时 buffer eviction — by-design,HTTP cache 兜底,不主动改
 
 > **决策日期**:2026-05-29

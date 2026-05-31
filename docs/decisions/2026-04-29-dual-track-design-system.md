@@ -1,3 +1,13 @@
+---
+title: 双轨 Design System：iOS 26 (Phone+iPad) + visionOS 26 (Web Desktop)
+type: decision
+status: active
+owner: Leon
+created: 2026-04-29
+updated: 2026-05-18
+tags: [decision, adr]
+---
+
 # 双轨 Design System：iOS 26 (Phone+iPad) + visionOS 26 (Web Desktop)
 
 > **决策日期**：2026-04-29
@@ -102,7 +112,7 @@ token。
 1. 列当前 60 token 在 Phone vs Desktop 实际差异（已有的 / 缺失的）
 2. 列 `glass-regular-*` 6 base + 4 ctrl 变体在 Desktop dark 下的具体问题
 3. 截图对比：Uvera Desktop dark vs Apple visionOS app dark vs iOS app dark
-4. 输出 gap 清单 → `docs/design-system/dual-track-spec.md` 填表
+4. 输出 gap 清单 → `docs/design/system/dual-track-spec.md` 填表
 
 ### Phase B — 双轨 token spec（约 1-2 天）
 
@@ -131,7 +141,7 @@ token。
 
 ## 关联
 
-- `docs/design-system/dual-track-spec.md` — 长期 living spec（token 数值
+- `docs/design/system/dual-track-spec.md` — 长期 living spec（token 数值
   表、断点规则、glass 分类细节）
 - `docs/decisions/2026-04-29-tokens-studio-deferral.md` — 同日决策，token
   工具链暂不切

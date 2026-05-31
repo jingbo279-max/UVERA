@@ -1,3 +1,13 @@
+---
+title: "Loud-fail pattern: 所有 service_role 写操作必须检查 r.ok"
+type: decision
+status: active
+owner: Leon
+created: 2026-05-15
+updated: 2026-05-15
+tags: [decision, adr]
+---
+
 # Loud-fail pattern: 所有 service_role 写操作必须检查 r.ok
 
 **日期**: 2026-05-15

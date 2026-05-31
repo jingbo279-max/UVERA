@@ -4556,7 +4556,7 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
 
 /**
  * DevLogView — daily team activity log. Project policy says every
- * non-trivial day gets an entry. See docs/DEV-LOG-POLICY.md.
+ * non-trivial day gets an entry. See docs/governance/DEV-LOG-POLICY.md.
  *
  * Cross-author visible — gives Leon (and any future contractors) a
  * single place to see what changed without git log + grep through
@@ -4696,7 +4696,7 @@ const DevLogView = () => {
           <h3 className="text-lg font-medium text-white mb-1">Dev log</h3>
           <p className="text-xs text-zinc-500 leading-relaxed max-w-xl">
             Daily team activity log. Project policy: an entry on every non-trivial day —
-            see <code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">docs/DEV-LOG-POLICY.md</code>.
+            see <code className="font-mono px-1 py-0.5 bg-zinc-800 rounded text-zinc-300">docs/governance/DEV-LOG-POLICY.md</code>.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -4973,7 +4973,7 @@ const DevLogEditor = ({ initial, submitting, onCancel, onSave }) => {
  *
  * Cost cap: 100 Claude invocations/user/day, enforced server-side.
  *
- * See docs/DECISION-OWNERSHIP.md for what Claude can decide vs escalate.
+ * See docs/governance/DECISION-OWNERSHIP.md for what Claude can decide vs escalate.
  */
 const TeamChatView = () => {
   const [messages, setMessages] = React.useState([]);

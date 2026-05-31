@@ -19,16 +19,16 @@
 - **创作者订阅** —— Free / $25 / $69 / $189 四档，依次解锁分辨率、生成额度、商用授权
 - **管理员后台** —— 双层权限，覆盖用户 / 订单 / 内容 / 对账 / 审核
 
-> 完整产品叙事见 [docs/PRODUCT-NARRATIVE.md](./docs/PRODUCT-NARRATIVE.md)，设计决策见 [docs/PRODUCT-DESIGN.md](./docs/PRODUCT-DESIGN.md)。
+> 完整产品叙事见 [docs/product/PRODUCT-NARRATIVE.md](./docs/product/PRODUCT-NARRATIVE.md)，设计决策见 [docs/product/PRODUCT-DESIGN.md](./docs/product/PRODUCT-DESIGN.md)。
 
 ---
 
 ## 团队约定（必读）
 
 - 📕 **[CLAUDE.md](./CLAUDE.md)** —— 协作 / 部署 / 项目结构的 source-of-truth，任何 session 第一件事读它
-- 🎯 **[决策授权制度](./docs/DECISION-OWNERSHIP.md)** —— 哪些 Claude / Leon 可直接拍板，哪些必须先 propose，哪些只能费决定
-- 📝 **[开发日志制度](./docs/DEV-LOG-POLICY.md)** —— 当天 ship 过代码 / 做过运维的人在 Admin → Dev Log 写一条
-- ⚖️ **[合规唯一来源](./docs/COMPLIANCE.md)** —— 任何法律 / 隐私内容上线前先来对一遍
+- 🎯 **[决策授权制度](./docs/governance/DECISION-OWNERSHIP.md)** —— 哪些 Claude / Leon 可直接拍板，哪些必须先 propose，哪些只能费决定
+- 📝 **[开发日志制度](./docs/governance/DEV-LOG-POLICY.md)** —— 当天 ship 过代码 / 做过运维的人在 Admin → Dev Log 写一条
+- ⚖️ **[合规唯一来源](./docs/legal/COMPLIANCE.md)** —— 任何法律 / 隐私内容上线前先来对一遍
 - 📁 **[决策档案](./docs/decisions/)** —— 非琐碎的产品 / 技术决策按日期归档
 
 ---
@@ -45,7 +45,7 @@
 | 支付 | **Stripe**（订阅 + U-Coin 充值） |
 | 视频分发 | **Cloudflare Stream**（HLS + watermark） |
 
-详见 [docs/TECH-STACK.md](./docs/TECH-STACK.md)。
+详见 [docs/engineering/TECH-STACK.md](./docs/engineering/TECH-STACK.md)。
 
 ---
 
@@ -137,7 +137,7 @@ FORCE_DEPLOY=1 npm run deploy   # 紧急：从非 main 分支强制部署
 - **字体**：Inter（Latin）+ Noto Sans SC/TC（中文）
 - **图标**：Phosphor，`weight="fill"` 表示 fill 态
 
-设计系统权威文档见 [docs/design-system/](./docs/design-system/)，Figma 同步见 `tokens/`。
+设计系统权威文档见 [docs/design/system/](./docs/design/system/)，Figma 同步见 `tokens/`。
 
 ---
 
@@ -146,13 +146,13 @@ FORCE_DEPLOY=1 npm run deploy   # 紧急：从非 main 分支强制部署
 | 主题 | 文档 |
 |------|------|
 | 协作 / 部署 / 结构 SoT | [CLAUDE.md](./CLAUDE.md) |
-| 产品叙事 | [docs/PRODUCT-NARRATIVE.md](./docs/PRODUCT-NARRATIVE.md) |
-| 产品设计 SoT | [docs/PRODUCT-DESIGN.md](./docs/PRODUCT-DESIGN.md) |
-| GA 交付清单 | [docs/GA-DELIVERABLES.md](./docs/GA-DELIVERABLES.md) |
-| 技术栈 | [docs/TECH-STACK.md](./docs/TECH-STACK.md) |
-| 后端契约 | [docs/BACKEND-STYLE-GUIDE.md](./docs/BACKEND-STYLE-GUIDE.md) |
-| 合规 | [docs/COMPLIANCE.md](./docs/COMPLIANCE.md) |
-| 延期决策 / TODO | [docs/DEFERRED-DECISIONS.md](./docs/DEFERRED-DECISIONS.md) |
+| 产品叙事 | [docs/product/PRODUCT-NARRATIVE.md](./docs/product/PRODUCT-NARRATIVE.md) |
+| 产品设计 SoT | [docs/product/PRODUCT-DESIGN.md](./docs/product/PRODUCT-DESIGN.md) |
+| GA 交付清单 | [docs/product/GA-DELIVERABLES.md](./docs/product/GA-DELIVERABLES.md) |
+| 技术栈 | [docs/engineering/TECH-STACK.md](./docs/engineering/TECH-STACK.md) |
+| 后端契约 | [docs/engineering/BACKEND-STYLE-GUIDE.md](./docs/engineering/BACKEND-STYLE-GUIDE.md) |
+| 合规 | [docs/legal/COMPLIANCE.md](./docs/legal/COMPLIANCE.md) |
+| 延期决策 / TODO | [docs/governance/DEFERRED-DECISIONS.md](./docs/governance/DEFERRED-DECISIONS.md) |
 | 决策档案 | [docs/decisions/](./docs/decisions/) |
 
 ---

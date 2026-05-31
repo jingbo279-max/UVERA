@@ -1,3 +1,13 @@
+---
+title: 跨 session 决策记录
+type: decision
+status: active
+owner: Claude
+created: 2026-04-26
+updated: 2026-04-26
+tags: [decisions, adr, index]
+---
+
 # 跨 session 决策记录
 
 > 每条费授权 / 重大产品决策落到一份 markdown，文件名 `YYYY-MM-DD-<topic>.md`。
@@ -14,7 +24,7 @@
 > **状态**：✅ 已落地 / ⏳ 进行中 / ⏸ 阻塞
 
 ## 触发 ask
-原始征询：`docs/asks/YYYY-MM-DD-<topic>.md`
+原始征询：`docs/collaboration/asks/YYYY-MM-DD-<topic>.md`（已解决的归 `docs/archive/asks/`）
 
 ## 授权范围
 费 / Leon 同意我们做什么、不做什么。明确 scope 边界。
@@ -31,7 +41,7 @@
 
 ## 相关 memory / 文档
 - ~/.claude/memory/xxx.md
-- docs/COMPLIANCE.md §x
+- docs/legal/COMPLIANCE.md §x
 ```
 
 ## 历史记录
@@ -43,7 +53,7 @@
 - Migration: `migrations/20260425_branch_recast_authorization.up.sql`
 - 通过 Supabase Management API 跑入 prod
 - Frontend wiring: commit `a2a4c77`
-- 详见 `docs/asks/2026-04-25-branch-recast-schema.md`（顶部 ✅）+ `docs/COMPLIANCE.md` §2 §3
+- 详见 `docs/archive/asks/2026-04-25-branch-recast-schema.md`（顶部 ✅）+ `docs/legal/COMPLIANCE.md` §2 §3
 
 > 此条决策日期早于本 directory 创建，未单独写 decision file，直接 link 到 ask 文档。
 > 后续决策都按上面的模板单独建 file。

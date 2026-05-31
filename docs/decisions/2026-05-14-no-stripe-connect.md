@@ -1,3 +1,13 @@
+---
+title: 不接入 Stripe Connect 决定
+type: decision
+status: active
+owner: Leon
+created: 2026-05-14
+updated: 2026-05-14
+tags: [decision, adr]
+---
+
 # 不接入 Stripe Connect 决定
 
 > **决策日期**：2026-05-14
@@ -72,6 +82,6 @@ Marketplace。
 
 - `docs/decisions/2026-05-12-recommendation-strategy.md` —— 推荐策略
   里没有提到任何分账机制，符合"现阶段不做创作者货币化"的产品边界
-- `docs/COMPLIANCE.md` —— 退款 / chargeback 流程现状（不依赖 Connect）
+- `docs/legal/COMPLIANCE.md` —— 退款 / chargeback 流程现状（不依赖 Connect）
 - `public/_worker.js` Stripe 集成 —— 所有 Stripe 调用都是标准
   Subscription / Payment / Refund API，无 Connect 调用

@@ -1,3 +1,13 @@
+---
+title: Refund Abuse Defenses
+type: decision
+status: active
+owner: Leon
+created: 2026-05-09
+updated: 2026-05-09
+tags: [decision, adr]
+---
+
 # Refund Abuse Defenses
 
 > **Status**: P0 shipped 2026-05-09 (in-modal usage signals + pro-rate
@@ -66,7 +76,7 @@ when responding to chargeback disputes. Without this language in ToS, a
 chargeback dispute comparing "user consumed 400/500 tokens" vs "user
 demanded full refund" could go either way. With it, we have grounds.
 
-**Action**: update `docs/TERMS-OF-SERVICE.md` next time we touch legal —
+**Action**: update `docs/legal/TERMS-OF-SERVICE.md` next time we touch legal —
 add a "Refunds & cancellations" section with the language above. Lawyer
 to review before publishing.
 

@@ -1,3 +1,13 @@
+---
+title: Spark Desktop Glass — Utility Class 系统化（Phase 1）
+type: decision
+status: active
+owner: Leon
+created: 2026-05-06
+updated: 2026-05-06
+tags: [decision, adr]
+---
+
 # Spark Desktop Glass — Utility Class 系统化（Phase 1）
 
 > **决策日期**：2026-05-06

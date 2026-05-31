@@ -1,3 +1,13 @@
+---
+title: Resend Transactional Email — Setup & Wiring
+type: decision
+status: active
+owner: Leon
+created: 2026-05-09
+updated: 2026-05-09
+tags: [decision, adr]
+---
+
 # Resend Transactional Email — Setup & Wiring
 
 > **Status**: ✅ Shipped 2026-05-09 — sendEmail() helper + 4 wired hooks +

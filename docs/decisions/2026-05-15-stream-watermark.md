@@ -1,3 +1,13 @@
+---
+title: Free / Lite tier 视频走 Cloudflare Stream + watermark UID burn-in
+type: decision
+status: active
+owner: Leon
+created: 2026-05-16
+updated: 2026-05-16
+tags: [decision, adr]
+---
+
 # Free / Lite tier 视频走 Cloudflare Stream + watermark UID burn-in
 
 **日期**: 2026-05-15

@@ -1,3 +1,13 @@
+---
+title: Liquid Glass 高保真打磨：暂缓 + 触发条件
+type: decision
+status: active
+owner: Leon
+created: 2026-05-03
+updated: 2026-05-03
+tags: [decision, adr]
+---
+
 # Liquid Glass 高保真打磨：暂缓 + 触发条件
 
 > **决策日期**：2026-05-03
