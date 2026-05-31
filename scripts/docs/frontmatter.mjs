@@ -17,6 +17,7 @@ export const REQUIRED = ['title', 'type', 'status', 'owner', 'created', 'updated
 export function listDocs(dir = DOCS_DIR) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue; // 跳 .vitepress 等
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...listDocs(full));
     else if (entry.name.endsWith('.md')) out.push(full);

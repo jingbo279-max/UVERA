@@ -29,7 +29,7 @@ const STATUS_BADGE = { active: '🟢', draft: '✏️', superseded: '⤵️', re
 const bySection = {};
 for (const file of listDocs()) {
   const doc = readDoc(file);
-  if (doc.rel === 'README.md' || doc.rel === 'CONVENTIONS.md') continue;
+  if (doc.rel === 'README.md' || doc.rel === 'CONVENTIONS.md' || doc.rel === 'index.md') continue;
   const top = doc.rel.split(path.sep)[0];
   (bySection[top] ||= []).push(doc);
 }

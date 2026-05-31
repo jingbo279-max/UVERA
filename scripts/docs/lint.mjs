@@ -20,7 +20,7 @@ const warnings = [];
 for (const file of listDocs()) {
   const doc = readDoc(file);
   const rel = doc.rel;
-  if (rel === 'README.md') continue; // 自动生成,免检
+  if (rel === 'README.md' || rel === 'index.md') continue; // README=自动生成索引;index=VitePress home
 
   if (!doc.data) { errors.push(`${rel}: 缺 frontmatter`); continue; }
 

@@ -51,3 +51,7 @@ test_*.js
 
 # FFmpeg core copied from node_modules at build time (32 MB wasm; do not commit)
 public/ffmpeg/
+
+# VitePress (docs 阅读站) 产物
+docs/.vitepress/cache
+docs/.vitepress/dist
