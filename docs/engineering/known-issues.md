@@ -49,10 +49,10 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-002 · RangeError: Maximum call stack size exceeded(/discover/browse)
 
-- **状态**:🟡 OPEN · 待查(缺 source map,堆栈不可读)
+- **状态**:🟡 OPEN · 待下次带 source map 的部署后复现即可定位
 - **影响**:近 14 天 **68 次**,Chrome Mobile iOS 等
 - **现象**:`/discover/browse` 页爆栈(疑似某处无限递归 / 渲染循环)
-- **阻塞**:Sentry 没传 source map → 堆栈全是 minified(`undefined L31`),定位不到具体代码。**先解决 source map 才能查**(见「需费配合」)。
+- **进展**:source map 上传管线 2026-06-01 已跑通(release 1.2.0)。**下一次 `npm run deploy`(带 token 构建)后,该错若再现,Sentry 堆栈即为可读源码行号** → 届时 Claude 可直接定位递归点。
 
 ## BUG-003 · NotSupportedError: 媒体元素无可用源(/create/short)
 
@@ -66,5 +66,5 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## 🏛 需费配合(基建 / 高危区,非前端能独立完成)
 
-1. **上传 source map 到 Sentry + 修 `release` 版本号** — 当前所有堆栈 minified 不可读、`release: unknown`,导致 ① 真 bug(如 BUG-002)无法定位;② 陈旧构建的 ReferenceError 无法按 release 自动归组/忽略。方案:build 时用 `@sentry/vite-plugin` 上传 sourcemap(需一个 **org 级 Sentry auth token**,带 `project:releases` 写权限,跟当前只读 token 不同)+ 确保 `VITE_APP_VERSION` 注入。涉及 build 配置 + 密钥 → 与费对齐。
+1. ✅ **~~上传 source map 到 Sentry + 修 `release` 版本号~~ — 2026-06-01 已完成**。`@sentry/vite-plugin` 接入 `vite.config.js`(仅当本地 `.env.sentry-build-plugin` 提供 `SENTRY_AUTH_TOKEN` 才启用,无 token 对 fei 部署零影响);release 改用 vite 注入的 `__APP_VERSION__`(= pkg version,不再 `unknown`);上传后 `.map` 从 dist 删除不公开,靠 debug-id 匹配。首次上传 52 文件 / release 1.2.0 验证通过。**注意:谁跑 `npm run deploy` 谁的机器就要有 `.env.sentry-build-plugin`,否则那一版新代码堆栈不可读**(给 fei 的放置步骤见下方协作说明)。
 2. **SW / Cloudflare 缓存策略** — 陈旧构建那 ~110 个事件根因是部署后旧 bundle 仍被缓存命中。`public/sw.js`(每次部署 bump `CACHE_NAME`)+ CF `_headers` 是费/部署域。可评估更激进的 cache-bust 或版本提示重载。
