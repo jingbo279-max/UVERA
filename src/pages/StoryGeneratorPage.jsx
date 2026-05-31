@@ -4999,15 +4999,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               <div className="relative">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Prompt — expanded view</span>
-                  <Tooltip content="Collapse back to compact view">
-                    <button
-                      type="button"
-                      onClick={() => setPromptExpanded(false)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label"
-                    >
-                      <ArrowsIn size={14} weight="bold" /> Collapse
-                    </button>
-                  </Tooltip>
+                  <div className="flex items-center gap-1.5">
+                    {/* §round-106 — 从 in-panel 展开直接进全屏编辑器 */}
+                    <Tooltip content="Open full-screen editor">
+                      <button
+                        type="button"
+                        onClick={() => setPromptFullscreen(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors bg-accent/12 text-accent hover:bg-accent/[0.18]"
+                      >
+                        <ArrowsOutSimple size={14} weight="bold" /> Full screen
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Collapse back to compact view">
+                      <button
+                        type="button"
+                        onClick={() => setPromptExpanded(false)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label"
+                      >
+                        <ArrowsIn size={14} weight="bold" /> Collapse
+                      </button>
+                    </Tooltip>
+                  </div>
                 </div>
                 {/* R79-fix: expanded textarea 也用 <TextField multiline> primitive
                   * 统一 (跟下块 prompt textarea 同 spec)。无 @ mention 复杂逻辑,
