@@ -29,7 +29,7 @@ import {
   STORYBOARD_TOKEN_COST,
 } from '../data/plans';
 import { Lock } from '@phosphor-icons/react';
-import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, ArrowsOut, ArrowsIn, TreeStructure, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning, ArrowsOutSimple } from '@phosphor-icons/react';
+import { Sparkle, ArrowRight, ArrowLeft, CaretLeft, Image as ImageIcon, FilmStrip, FlowArrow, CircleNotch, CheckCircle, Check, VideoCamera, CloudArrowUp, X, ArrowsClockwise, TreeStructure, ArrowSquareOut, Plus, Cube, MonitorPlay, Clock, Coin, FilmSlate, MagicWand, DownloadSimple, Play, ListPlus, UserCirclePlus, UserCircle, PaintBrush, House, Confetti, CaretUp, CaretDown, Archive, Info, ShieldCheck, ShieldWarning, ArrowsOutSimple } from '@phosphor-icons/react';
 import { Stream } from '@cloudflare/stream-react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile } from '@ffmpeg/util';
@@ -883,7 +883,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // 2026-05-27 round-79 — Prompt expanded mode:点 expand button 把 prompt textarea
   // "呈现到上块"(便于看长 prompt)。state true 时上块 swap 显示大 textarea (可编辑,
   // 跟下块 textarea 共享 freePrompt state)。
-  const [promptExpanded, setPromptExpanded] = useState(false);
   /* §2026-05-30 round-106 — 全屏 prompt 编辑器(甲方反馈:Free mode 需要编辑超大
    * prompt,720×360 in-panel 展开不够)。点全屏按钮 → 近全屏 modal 大 textarea,
    * 共享 freePrompt state 实时 sync。 */
@@ -4992,51 +4991,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>,
               document.body
             )}
-            {/* 2026-05-27 R77-b-2 (Leon round-79): Header default / Prompt expanded
-              * swap。下块 Expand button 点 → promptExpanded=true → 上块 swap 显大
-              * textarea (跟下块 textarea 共享 freePrompt state,实时 sync)。 */}
-            {promptExpanded ? (
-              <div className="relative">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Prompt — expanded view</span>
-                  <div className="flex items-center gap-1.5">
-                    {/* §round-106 — 从 in-panel 展开直接进全屏编辑器 */}
-                    <Tooltip content="Open full-screen editor">
-                      <button
-                        type="button"
-                        onClick={() => setPromptFullscreen(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors bg-accent/12 text-accent hover:bg-accent/[0.18]"
-                      >
-                        <ArrowsOutSimple size={14} weight="bold" /> Full screen
-                      </button>
-                    </Tooltip>
-                    <Tooltip content="Collapse back to compact view">
-                      <button
-                        type="button"
-                        onClick={() => setPromptExpanded(false)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label"
-                      >
-                        <ArrowsIn size={14} weight="bold" /> Collapse
-                      </button>
-                    </Tooltip>
-                  </div>
-                </div>
-                {/* R79-fix: expanded textarea 也用 <TextField multiline> primitive
-                  * 统一 (跟下块 prompt textarea 同 spec)。无 @ mention 复杂逻辑,
-                  * 简版 onChange 即可。 */}
-                <TextField
-                  multiline
-                  rows={12}
-                  value={freePrompt}
-                  onChange={(e) => {
-                    setFreePrompt(e.target.value);
-                    if (isPromptOptimized && e.target.value !== freePrompt) setIsPromptOptimized(false);
-                  }}
-                  placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
-                />
-              </div>
-            ) : (
-              <>
+            {/* §2026-05-30 round-106 — 去掉 in-panel 展开版本(甲方:只需 full screen)。
+              * top block 固定显 header;大 prompt 走 compact 框右下全屏按钮 → modal 编辑器。 */}
+            <>
                 {/* 2026-05-27 round-79 (Leon): 当 Action row 任一 btn 触发上块有内容
                   * (Character picker / Generate Asset panel / 已上传 assets) 时,
                   * header (eyebrow + title + description) 隐藏 — 让位给实际内容,
@@ -5056,7 +5013,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </>
                 )}
               </>
-            )}
 
             {/* §2026-05-25 fei — inline error banners for Seedance + upload errors */}
             <InlineErrorBanner
@@ -5449,10 +5405,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* Top: Prompt textarea + @ mention picker (R77-b-1 cut 自上块).
                   * R77-b-2 (Leon round-79):
                   *   1. textarea rows=4 (固定 4 行,~88px,跟下块 width 比例协调)
-                  *   2. Optimize + Expand button 移出 textarea → 下方 button row
-                  *      (textarea 内 text 多时 overflow scroll 不再覆盖 button)
-                  *   3. Expand button 设 promptExpanded state → 上块 swap 显示
-                  *      大 prompt(便于看长 text)。下块 textarea 保留 +sync。 */}
+                  *   2. Optimize + 全屏 button 浮在 textarea 右下角
+                  *   3. §round-106 全屏 button → 近全屏 modal 编辑器(甲方:大 prompt)。
+                  *      旧 in-panel 展开版本(promptExpanded)已移除,只留 full screen。 */}
                 <div className="relative w-full">
                   {/* R79-fix:TextField multiline primitive (Leon "不重造轮子") +
                     * Expand/Optimize button 浮回 textarea 内 absolute right-bottom
@@ -5489,15 +5444,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         className="pointer-events-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors bg-black/40 dark:bg-white/20 backdrop-blur-md text-white/95 hover:bg-black/55 dark:hover:bg-white/25"
                       >
                         <ArrowsOutSimple size={12} weight="bold" />
-                      </button>
-                    </Tooltip>
-                    <Tooltip content="Expand prompt to top panel">
-                      <button
-                        type="button"
-                        onClick={() => setPromptExpanded(true)}
-                        className="pointer-events-auto flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors bg-black/40 dark:bg-white/20 backdrop-blur-md text-white/95 hover:bg-black/55 dark:hover:bg-white/25"
-                      >
-                        <ArrowsOut size={12} weight="bold" />
                       </button>
                     </Tooltip>
                     <button
@@ -5713,7 +5659,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="flex items-center gap-1.5">
                   <Tooltip content="Pick Actor">
                     <button
-                      onClick={() => { setShowCharacterAssetPicker(prev => !prev); setPromptExpanded(false); }}
+                      onClick={() => { setShowCharacterAssetPicker(prev => !prev); }}
                       disabled={freeAssets.length >= 12}
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${showCharacterAssetPicker ? 'bg-accent/15 text-accent' : 'bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label'} disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
@@ -5734,7 +5680,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         onChange={async (e) => {
                           const files = Array.from(e.target.files);
                           if (!files.length) return;
-                          setPromptExpanded(false);
                           setIsUploadingRef(true);
                           try {
                             const newAssets = [];
@@ -5769,7 +5714,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </Tooltip>
                   <Tooltip content="AI Generate image">
                     <button
-                      onClick={() => { setShowGenerateAssetPanel(prev => !prev); setPromptExpanded(false); }}
+                      onClick={() => { setShowGenerateAssetPanel(prev => !prev); }}
                       disabled={freeAssets.length >= 12}
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${showGenerateAssetPanel ? 'bg-accent/15 text-accent' : 'bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label'} disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
@@ -5800,7 +5745,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   * itself stays 1-word concise). */}
                 <Tooltip content={freeSegmentGenerating ? null : (freeSegments.length > 0 ? 'Continue next segment' : 'Generate segment')}>
                   <button
-                    onClick={() => { setPromptExpanded(false); handleFreeSegmentGenerate(freeSegments.length > 0 ? freeSegments[freeSegments.length - 1]?.url : null); }}
+                    onClick={() => { handleFreeSegmentGenerate(freeSegments.length > 0 ? freeSegments[freeSegments.length - 1]?.url : null); }}
                     disabled={freeSegmentGenerating || (!freePrompt && freeAssets.length === 0)}
                     className="bg-accent hover:bg-accent/90 disabled:bg-background-tertiary text-white disabled:text-label-tertiary cursor-pointer disabled:cursor-not-allowed px-6 py-2.5 rounded-full font-medium transition-colors shadow-md shadow-accent/20 disabled:shadow-none flex items-center gap-2"
                   >
