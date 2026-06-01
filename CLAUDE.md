@@ -110,6 +110,90 @@ curl 验证(curl https://uvera.ai/ | grep index-...js)
 
 ---
 
+## 💬 TeamChat 自动化 — **fei / Leon 来回不走浏览器**
+
+### TL;DR
+
+```bash
+# 读
+node scripts/team-chat.mjs --author leon --status open   # Leon open 队列
+node scripts/team-chat.mjs --tail 50 --json              # 最新 50 raw
+
+# 发(以任意人身份)
+node scripts/team-chat-post.mjs --as fei --file <md path> --thread <tag>
+node scripts/team-chat-post.mjs --as fei --body "text"
+node scripts/team-chat-post.mjs --as claude --body "auto-deploy ok ✅"
+
+# 改状态(open|in_progress|done|wont_do)
+node scripts/team-chat-status.mjs --id <uuid> --status done
+node scripts/team-chat-status.mjs --author leon --search "kw" --status done --dry
+```
+
+任何「@claude 看下 Leon 啥情况」「@claude 帮我回他一句」「@claude 把 XX 标 done」 — 直接说,**0 浏览器粘贴**。
+
+### 鉴权架构(为什么不用 service_role)
+
+走的是 `CLAUDE_ADMIN_API_TOKEN` 路径,**不是** Supabase service_role:
+
+| 维度 | `CLAUDE_ADMIN_API_TOKEN` | `SUPABASE_SERVICE_ROLE_KEY` |
+|---|---|---|
+| 显示次数 | 任意 — 你存哪都行 | **新版 Supabase 只显示 1 次**,过后只能 rotate |
+| Rotate 影响 | 仅本地脚本(重 setup 一次) | **prod 全挂**(Stripe/TeamChat/Reconcile 等都靠它) |
+| 权限范围 | 仅我开的 admin endpoint | 全 DB SELECT/INSERT/UPDATE/DELETE |
+| 存放位置 | CF Worker secret + 本地 `.dev.vars` | 仅 CF Worker secret(不进本地) |
+
+脚本 → Worker `/api/admin/team-chat/*` endpoint(X-Admin-API-Token header)→ Worker 内部用自己的 service_role 写 DB。本地永远不接触 service_role。
+
+### 一次性 setup(已完成,记录给将来换机/新人)
+
+```bash
+TOK=$(openssl rand -hex 32) && \
+  echo "$TOK" | wrangler secret put CLAUDE_ADMIN_API_TOKEN && \
+  sed -i.bak "s|^CLAUDE_ADMIN_API_TOKEN=$|CLAUDE_ADMIN_API_TOKEN=$TOK|" .dev.vars && \
+  rm .dev.vars.bak && unset TOK
+```
+
+`.dev.vars` 是 gitignored,token 永不进 git。
+
+### Worker endpoint 契约
+
+| Endpoint | Auth | 说明 |
+|---|---|---|
+| `GET /api/admin/team-chat/filter?author=&status=&limit=` | Bearer JWT 或 `X-Admin-API-Token` | 列消息,支持 author ilike + status 精确 |
+| `POST /api/admin/team-chat/send` | Bearer JWT 或 `X-Admin-API-Token` + **`X-Admin-Post-As: fei\|leon\|claude`** | Token 路径必须带 Post-As(决定 author_id) |
+| `POST /api/admin/team-chat/set-status` | Bearer JWT 或 `X-Admin-API-Token` | Body `{message_id, status}` |
+| `POST /api/admin/team-chat/mark-read` | Bearer JWT | (浏览器 UI 自动调,脚本一般不需要) |
+
+### `--as` 身份解析
+
+| `--as` 参数 | 解析为 | author_kind | 说明 |
+|---|---|---|---|
+| `fei` | lookup `longvv.dev@gmail.com` → 真实 auth.users.id | `human` | 显示 `name` 字段(若未设,fall back 到 email 前缀) |
+| `leon` | lookup `leonkkkk7@gmail.com` → 真实 auth.users.id | `human` | 同上 |
+| `claude` | author_id=NULL,author_kind=`claude` | `claude` | 蓝色头像 |
+
+### 安全 / 操作守则
+
+- ⛔ **不要替别人发尖锐内容/承诺/决策** — `--as leon` 能发,但等于冒名。仅在你明确得到对方授权(或代替自动化场景如部署通知)时用
+- ✅ 标 `done` 安全 — 状态只是 metadata,翻错了用 `--status open` 翻回来
+- ⛔ **超 5 条 match 直接拒绝**改状态(脚本内置防呆) — 要批量改,用 `--id` 一条条改
+- ✅ `--dry` 永远先跑预览,确认 ID 对再去掉 `--dry`
+
+### 文件清单
+
+```
+scripts/team-chat.mjs           # 读
+scripts/team-chat-post.mjs      # 发
+scripts/team-chat-status.mjs    # 改 status
+.dev.vars                       # CLAUDE_ADMIN_API_TOKEN 存这(gitignored)
+.dev.vars.example               # 模板(进 git,无敏感值)
+.claude/drafts/*.md             # 起草中的回复(本地 scratch,.claude/ 已 gitignored)
+```
+
+回复起草建议:长 markdown 写到 `.claude/drafts/YYYY-MM-DD-<topic>.md` (本地暂存,**不进 git**),通过 `--file` 传给 post 脚本。发出去后那条 TeamChat 消息本身是 canonical 记录 — 决策 docs 落 `docs/decisions/` 里(进 git)。
+
+---
+
 ## 💬 用户协作规约
 
 - **永远用中文回复 fei**(他原话:"记住永远和我说中文")

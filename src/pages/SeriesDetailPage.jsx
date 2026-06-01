@@ -6,6 +6,8 @@ import ReportContentModal from '../components/ReportContentModal';
 import VideoPlayer from '../design-system/composites/VideoPlayer';
 import PaywallModal from '../components/PaywallModal';
 import { listSeriesEpisodes, fetchEpisodeAccess } from '../api/dramaPayService';
+// §2026-05-31 Leon round-103 Phase B — isOwner download path for drama.
+import { downloadVideo } from '../utils/downloadVideo';
 
 /**
  * Public-facing detail page for a Series. Reached by:
@@ -547,6 +549,18 @@ export default function SeriesDetailPage() {
                 onNext={activeIdx < playableEpisodes.length - 1
                   ? handleEpisodeEnded
                   : undefined}
+                /* §2026-05-31 Leon round-103 Phase B — drama download policy:
+                 *   isOwner ONLY (paywall-protected content; allow_download is
+                 *   intentionally NOT a column on series/episodes — see
+                 *   migrations/20260531_recommended_content_allow_download.up.sql
+                 *   for the rationale). Non-owners never see Download. */
+                showDownload={isOwner}
+                onDownload={isOwner ? () => downloadVideo(
+                  activeEp.stream_uid
+                    ? `https://videodelivery.net/${activeEp.stream_uid}/manifest/video.m3u8`
+                    : activeEp.video_url,
+                  activeEp.title || `Episode ${activeIdx + 1}`,
+                ) : undefined}
               />
             </div>
             <div className="mt-3 flex items-center gap-2 flex-wrap">

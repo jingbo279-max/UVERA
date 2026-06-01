@@ -8,7 +8,7 @@ const VALID_ADMIN_TABS = new Set([
   'logs', 'help', 'devlog', 'chat', 'config', 'works', 'system',
   'drama-revenue', 'drama-series', 'drama-settlements', 'drama-ledger', 'drama-acquisition',
 ]);
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch, Copy } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 import VideoPlayer from '../../design-system/composites/VideoPlayer';
 import {
@@ -981,6 +981,14 @@ const GenerationLogsView = () => {
       { key: 'has_video_reference',  label: 'Has Video Ref' },
       { key: 'credits_charged',      label: 'Credits' },
       { key: 'cost_usd',             label: 'Cost USD' },
+      // §2026-05-31 fei — cost_basis + BytePlus actuals so CSV can
+      //   distinguish estimated vs reconciled rows for invoice matching.
+      { key: 'cost_basis',                     label: 'Cost Basis' },
+      { key: 'actual_completion_tokens',       label: 'Actual Tokens' },
+      { key: 'actual_video_duration_seconds',  label: 'Actual Duration (s)' },
+      // §2026-05-30 fei Bug 4 — admin can sort/filter CSV by session_id
+      //   to compute total cost per render in Excel.
+      { key: 'render_session_id',    label: 'Render Session' },
       // §2026-05-26 fei — per-call token usage (NULL for non-LLM rows)
       { key: 'input_tokens',         label: 'Input Tokens' },
       { key: 'output_tokens',        label: 'Output Tokens' },
@@ -1263,12 +1271,55 @@ const GenerationLogsView = () => {
                       {/* §2026-05-26 fei — 4dp so sub-cent LLM token costs (e.g.
                           $0.0008 for a multi-segment script call) don't render
                           as $0.000. Tokens shown as superscript so power users
-                          can sanity-check pricing without expanding the row. */}
+                          can sanity-check pricing without expanding the row.
+                          §2026-05-30 fei — Bug 3 fix: "Subsidized" badge when
+                          cost_usd > 0 but credits_charged is NULL (e.g. character
+                          board is intentionally free). Without the badge admin
+                          couldn't tell "subsidized item" from "logging bug". */}
                       <td className="px-3 py-2 text-emerald-400 text-right tabular-nums">
                         <div>${Number(r.cost_usd || 0).toFixed(4)}</div>
+                        {/* §2026-05-31 fei — cost_basis badge:
+                            'actual' (green) = reconciled with BytePlus usage
+                            'estimate' (zinc) = pre-render rate-table estimate
+                            null = older row pre-reconciliation feature */}
+                        {r.cost_basis === 'actual' && (
+                          <div className="text-[9px] text-emerald-500/80 mt-0.5 uppercase tracking-wider font-semibold" title="cost_usd reconciled from BytePlus actual_completion_tokens × per-million rate">
+                            Actual
+                          </div>
+                        )}
+                        {r.cost_basis === 'estimate' && (
+                          <div className="text-[9px] text-zinc-500 mt-0.5 uppercase tracking-wider" title="cost_usd is estimated from rate table × requested duration × model multiplier. Not yet reconciled with BytePlus actual usage.">
+                            Estimate
+                          </div>
+                        )}
+                        {/* §2026-05-31 fei — actual usage numbers (BytePlus) */}
+                        {(r.actual_completion_tokens != null || r.actual_video_duration_seconds != null) && (
+                          <div className="text-[9px] text-cyan-400/80 mt-0.5" title="Actual BytePlus usage from task status response">
+                            {r.actual_completion_tokens != null && (
+                              <span>{Number(r.actual_completion_tokens).toLocaleString()}tk</span>
+                            )}
+                            {r.actual_completion_tokens != null && r.actual_video_duration_seconds != null && ' · '}
+                            {r.actual_video_duration_seconds != null && (
+                              <span>{Number(r.actual_video_duration_seconds).toFixed(1)}s</span>
+                            )}
+                          </div>
+                        )}
+                        {Number(r.cost_usd || 0) > 0 && (r.credits_charged == null || Number(r.credits_charged) === 0) && (
+                          <div className="text-[9px] text-amber-400 mt-0.5 uppercase tracking-wider font-semibold" title="Platform pays vendor; user not charged (intentional subsidy)">
+                            Subsidized
+                          </div>
+                        )}
                         {(r.input_tokens != null || r.output_tokens != null) && (
                           <div className="text-[9px] text-zinc-500 mt-0.5">
                             {Number(r.input_tokens || 0).toLocaleString()}↓ {Number(r.output_tokens || 0).toLocaleString()}↑
+                          </div>
+                        )}
+                        {r.render_session_id && (
+                          <div
+                            className="text-[9px] text-indigo-400/80 mt-0.5 font-mono cursor-help"
+                            title={`Render session: ${r.render_session_id}\n(All rows with this ID came from one Quick Mode render — char board + storyboard + video segments.)`}
+                          >
+                            ↔ {r.render_session_id.substring(0, 6)}
                           </div>
                         )}
                       </td>
@@ -1358,6 +1409,9 @@ const GenerationLogsView = () => {
                   <div className="text-zinc-300 mt-1 tabular-nums">
                     <span className="text-emerald-400">${Number(detail.cost_usd || 0).toFixed(6)}</span>
                     {detail.credits_charged != null && <span className="text-blue-400 ml-2">{detail.credits_charged}cr</span>}
+                    {/* §2026-05-31 fei — cost_basis badge */}
+                    {detail.cost_basis === 'actual' && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px] uppercase tracking-wider font-semibold" title="Reconciled from BytePlus actual_completion_tokens × token rate">actual</span>}
+                    {detail.cost_basis === 'estimate' && <span className="ml-2 px-1.5 py-0.5 rounded bg-zinc-500/15 text-zinc-400 text-[9px] uppercase tracking-wider" title="Pre-render rate-table estimate, not yet reconciled with BytePlus">estimate</span>}
                   </div>
                   {/* §2026-05-26 fei — explicit token breakdown for LLM rows */}
                   {(detail.input_tokens != null || detail.output_tokens != null) && (
@@ -1365,8 +1419,32 @@ const GenerationLogsView = () => {
                       in: {Number(detail.input_tokens || 0).toLocaleString()} · out: {Number(detail.output_tokens || 0).toLocaleString()} tok
                     </div>
                   )}
+                  {/* §2026-05-31 fei — BytePlus actual usage for video rows */}
+                  {(detail.actual_completion_tokens != null || detail.actual_video_duration_seconds != null) && (
+                    <div className="text-[10px] text-cyan-400/90 mt-1 tabular-nums">
+                      {detail.actual_completion_tokens != null && (
+                        <span title="BytePlus usage.completion_tokens">BytePlus tokens: {Number(detail.actual_completion_tokens).toLocaleString()}</span>
+                      )}
+                      {detail.actual_completion_tokens != null && detail.actual_video_duration_seconds != null && ' · '}
+                      {detail.actual_video_duration_seconds != null && (
+                        <span title="BytePlus content.duration (rendered video length)">actual {Number(detail.actual_video_duration_seconds).toFixed(2)}s</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {/* §2026-05-31 fei — raw BytePlus response for video debugging.
+                  Helpful when cost reconciliation looks off — gives admin the
+                  authoritative BytePlus side of the equation. */}
+              {detail.byteplus_response && (
+                <details className="bg-zinc-950 border border-zinc-800 rounded p-2">
+                  <summary className="cursor-pointer text-[10px] uppercase tracking-wider text-zinc-500">BytePlus raw response</summary>
+                  <pre className="mt-2 text-zinc-300 text-[10px] font-mono overflow-x-auto whitespace-pre-wrap break-all">
+                    {JSON.stringify(detail.byteplus_response, null, 2)}
+                  </pre>
+                </details>
+              )}
 
               <div className="space-y-1.5 text-[11px]">
                 <div><span className="text-zinc-600">Caller:</span> {detail.user_email || (detail.user_id ? <code className="font-mono">{detail.user_id}</code> : <span className="italic text-zinc-600">anonymous</span>)}</div>
@@ -5395,6 +5473,35 @@ const ChatMessageRow = ({ message, isMe, meId, onSetStatus }) => {
   const readByNames = Object.keys(readBy).length;
   const [statusBusy, setStatusBusy] = React.useState(false);
 
+  // §2026-05-31 fei — copy-to-clipboard for each message.
+  //   Copies the BODY (markdown source as authored) — not the rendered
+  //   HTML — so what you paste into Claude / docs preserves formatting.
+  //   Brief "Copied!" flash uses local state with a 1.5s timeout.
+  const [copyFlash, setCopyFlash] = React.useState(false);
+  const handleCopy = async () => {
+    const text = message.body || '';
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Fallback: hidden textarea + execCommand for older / non-HTTPS contexts
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopyFlash(true);
+      setTimeout(() => setCopyFlash(false), 1500);
+    } catch (e) {
+      console.error('[ChatMessageRow] copy failed', e);
+      alert('复制失败:' + (e?.message || e));
+    }
+  };
+
   const handleStatusChange = async (next) => {
     if (!onSetStatus || statusBusy) return;
     setStatusBusy(true);
@@ -5437,6 +5544,22 @@ const ChatMessageRow = ({ message, isMe, meId, onSetStatus }) => {
           {/* Status pill — click to cycle. Skip for own messages? No,
               you might want to mark your own message done after action. */}
           <StatusPill status={status} disabled={statusBusy} onChange={handleStatusChange} />
+          {/* §2026-05-31 fei — copy-to-clipboard button. Brief flash
+              ("Copied!") confirms success. Copies the markdown source so
+              pasting into Claude / Notion / docs preserves formatting. */}
+          <button
+            type="button"
+            onClick={handleCopy}
+            title={copyFlash ? '已复制!' : '复制消息内容到剪贴板'}
+            className={`text-[10px] font-medium px-1.5 py-0.5 rounded border transition-colors flex items-center gap-1 cursor-pointer ${
+              copyFlash
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : 'bg-zinc-800/60 text-zinc-400 border-zinc-700 hover:text-white hover:border-zinc-600'
+            }`}
+          >
+            {copyFlash ? <Check size={10} weight="bold" /> : <Copy size={10} />}
+            {copyFlash ? '已复制' : '复制'}
+          </button>
           {/* Unread marker (only for OTHER people's messages — you've
               clearly seen your own). */}
           {!isMe && isUnreadByMe && (

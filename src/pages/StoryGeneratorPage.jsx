@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset } from '../api/neoaiService';
+import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
 //   upload / merge errors. See src/components/InlineErrorBanner.jsx.
@@ -345,11 +345,40 @@ const clampSegmentDuration = (d) => {
   return Math.max(10, Math.min(15, Math.round(n)));
 };
 
+// §2026-05-30 fei: protagonist defaults — used as fallback when the script
+//   source (legacy aiscreenwriter, or any malformed response) didn't return
+//   a `protagonist` field. Keeps the contract uniform so downstream image
+//   gens (character board + storyboard) always see all 8 keys.
+const DEFAULT_PROTAGONIST = {
+  name: 'Protagonist',
+  age: 'young-adult',
+  gender: 'unspecified',
+  role: '',
+  personality: '',
+  outfit: '',
+  distinguishing_features: '',
+  emotional_arc: '',
+};
+
 const normalizeMultiSegmentScript = (raw, segmentCount) => {
   if (!raw) return raw;
   const summary = raw.summary || '';
   const mood    = raw.mood    || '';
   const N       = Math.max(1, Math.min(5, Number(segmentCount) || 1));
+
+  // §2026-05-30 fei: ensure protagonist is always present. Merge any
+  //   partial object the LLM returned over defaults so missing keys
+  //   silently get sensible values without erasing user-meaningful ones.
+  const rawProt = (raw.protagonist && typeof raw.protagonist === 'object') ? raw.protagonist : {};
+  const protagonist = { ...DEFAULT_PROTAGONIST, ...rawProt };
+
+  // §2026-05-31 fei round-4 — supporting_characters[] array passthrough.
+  //   When the Actor's demographics don't match the transcript's lead
+  //   character (e.g. user is a man + story is "old lady bakes pie"),
+  //   the screenwriter populates this with the story character so it
+  //   appears VISIBLY in the storyboard AND video alongside the Actor.
+  const rawSupporting = Array.isArray(raw.supporting_characters) ? raw.supporting_characters : [];
+  const supporting_characters = rawSupporting.filter(c => c && (c.name || c.appearance || c.role));
 
   // ── Build a single shotPool from every available source. ────────────
   //   Prefer raw.segments[].shots when present + non-empty; else fall
@@ -406,6 +435,8 @@ const normalizeMultiSegmentScript = (raw, segmentCount) => {
     ...raw,
     summary,
     mood,
+    protagonist,               // §2026-05-30 always present (LLM output or default)
+    supporting_characters,     // §2026-05-31 multi-character scenes (empty when not needed)
     shots: shotPool,           // flat list for the storyboard image gen
     segments,                  // exactly N segments for the per-segment renders
     totalDuration,
@@ -555,6 +586,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    * the storyboard / render flow keeps working. */
   const [characterBoardUrl, setCharacterBoardUrl] = useState(null);
   const [characterBoardGenerating, setCharacterBoardGenerating] = useState(false);
+  // §2026-05-30 fei Bug 4 — render_session_id groups generation_logs rows
+  //   from one Quick Mode render. Generated at handleNextToRender entry,
+  //   passed to all 3 downstream endpoints (character board, storyboard,
+  //   video). Cleared / regenerated on each new render.
+  const [currentRenderSessionId, setCurrentRenderSessionId] = useState(null);
   
   // States newly added for Draft history filtering and Feed Publishing
   // §2026-05-22 fei: showGeneratedChars state deleted — picker now always
@@ -573,6 +609,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   // Publish-time authorization opt-in (persisted to recommended_content.allow_branch).
   // §2026-05-29 Leon round-105 — allow_recast state 删除 (Recast 产品取消)。
   const [allowBranch, setAllowBranch] = useState(false);
+  // §2026-05-31 Leon round-103 Phase B — allow_download creator opt-in
+  //   (persisted to recommended_content.allow_download). Default OFF —
+  //   creators must explicitly opt in to let viewers download the video.
+  //   isOwner viewers can ALWAYS download regardless of this flag (handled
+  //   in the player caller, not here).
+  const [allowDownload, setAllowDownload] = useState(false);
 
   // Sequel State (旧名 Continuation,2026-05-13 rename)
   const [isSequel, setIsSequel] = useState(false);
@@ -1824,6 +1866,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       let usedNewEndpoint = false;
       if (segmentCount > 1) {
         try {
+          // §2026-05-30 fei round-2 — RESTORE actor identity to the screenwriter,
+          //   but with a different prompt contract than the original leaky version.
+          //
+          //   Design (corrected from round-1's wrong-direction decoupling):
+          //     - The Actor IS the protagonist of every scene. ALWAYS.
+          //     - The transcript describes the SCENE the protagonist appears in.
+          //     - If transcript implies a SPECIFIC character (age/gender/role
+          //       stated explicitly) and that character's demographics DON'T
+          //       match the actor → treat as an NPC. Actor stays protagonist.
+          //     - If they match → actor IS that character (plays the described role).
+          //     - If transcript only describes action without a specific person
+          //       → actor naturally performs the action.
+          //
+          //   Example: "old lady bakes a pie" + actor = 28-year-old man →
+          //     scene where an elderly woman (NPC) bakes a pie and serves it
+          //     to the protagonist (the actor). Story bends around the actor,
+          //     not the other way around.
+          //
+          //   The screenwriter's new system prompt (see _worker.js
+          //   /api/generate-multi-segment-script) enforces this. Output
+          //   protagonist field reflects the ACTOR's identity (from photo
+          //   description), not story inference.
           result = await generateMultiSegmentScript({
             transcript,                                              // raw user transcript
             videoType: videoType || 'trailer',
@@ -1833,7 +1897,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               name:        activeCharForScript.name || null,
               description: activeCharForScript.identity_features || null,
             } : null,
-            characterSeed: Object.values(characterSeed).some(v => (v || '').trim()) ? { ...characterSeed } : null,
+            // characterSeed kept null — user-typed character seed UI is being
+            //   phased out in favor of actor + protagonist field flowing from
+            //   screenwriter. If a user has a seed, the worker still accepts it
+            //   but it no longer overrides the actor identity contract.
+            characterSeed: null,
             language: detectedLanguage,
           });
           usedNewEndpoint = true;
@@ -1843,6 +1911,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         }
       }
       if (!result) {
+        // §2026-05-30 fei round-2 — legacy aiscreenwriter (memfire remote).
+        //   The remote Edge Function does Vision on photoData and treats the
+        //   photo person as the protagonist — which is now exactly what we
+        //   want (round-1 incorrectly disabled this). Re-enable hasPhoto +
+        //   photoData so the remote runs its standard "photo = protagonist"
+        //   behavior. Legacy path doesn't return a structured protagonist
+        //   field; the frontend normalizer synthesizes one from the photo's
+        //   Vision-extracted identity_features when the script lands.
         result = await generateNeoAIScript({
           style: targetStyle,
           styleName: styleName || 'Cinematic',
@@ -1850,7 +1926,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           transcript: augmentedTranscript,
           videoType: videoType || 'trailer',
           segmentCount,
-          hasPhoto: true,
+          hasPhoto: !!cleanPhotoUrl,
           photoData: cleanPhotoUrl,
         });
       }
@@ -1985,79 +2061,118 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         ? rawPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai')
         : null;
 
-      console.log(`[ConceptGen] Character: "${activeChar?.name || activeChar?.id}" | Reference photo: ${cleanPhotoUrl || '(none — no photo_url on this character)'}`);
+      // §2026-05-30 fei Bug 4 — sessionId groups all generation_logs rows from
+      //   this one Quick Mode render (character board + storyboard + N video
+      //   segments). Admin can aggregate by render_session_id to see one-render
+      //   total cost/credits at a glance instead of stitching rows by user/time.
+      //   crypto.randomUUID is supported in all modern browsers we target.
+      const renderSessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `rs_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      setCurrentRenderSessionId(renderSessionId);
 
+      console.log(`[ConceptGen] Character: "${activeChar?.name || activeChar?.id}" | Reference photo: ${cleanPhotoUrl || '(none — no photo_url on this character)'} | Protagonist: ${generatedScript?.protagonist?.name || '(none)'} (${generatedScript?.protagonist?.age || '?'} ${generatedScript?.protagonist?.gender || '?'}) | Session: ${renderSessionId}`);
+
+      /* §2026-05-30 fei round-2 — actor-as-protagonist pipeline.
+       *
+       *   Image pipeline is sequential: character board first, storyboard
+       *   second (storyboard uses character board as authoritative reference).
+       *   The Actor photo is the canonical face reference — no demographic
+       *   matching needed because the screenwriter has already set the
+       *   protagonist's identity to reflect the Actor.
+       *
+       *   Pipeline:
+       *     1. character board ← protagonist (Actor identity) + photo as face ref
+       *     2. storyboard ← protagonist + characterBoardUrl as reference
+       *     3. Seedance ← [characterBoardUrl, storyboardUrl] (unchanged)
+       *
+       *   Trade-off: doubles user wait time (~30s → ~60s) vs the old
+       *   parallel-but-disconnected approach. Worth it: step 2 now actually
+       *   uses step 1's output, so the protagonist looks consistent across
+       *   both images and the final video.
+       *
+       *   Sequel mode skips both: reference is the previous video's last
+       *   frame, character identity follows from it, no board needed. */
+
+      const protagonist = generatedScript?.protagonist || null;
+
+      // Step 1: generate the CHARACTER IDENTITY BOARD.
+      //   Soft-fail: if this errors, the storyboard step degrades gracefully
+      //   to using the raw Actor photo (or no reference) — degraded but the
+      //   user still gets a video. characterBoardUrl stays null in that case.
+      let resolvedCharacterBoardUrl = null;
+      if (!isSequel) {
+        setCharacterBoardGenerating(true);
+        try {
+          const boardRes = await generateCharacterBoard({
+            styleId: selectedStyle,
+            styleName,
+            customStylePrompt: selectedStyle === 'custom' ? customStylePrompt : null,
+            protagonist,                                            // canonical character identity
+            // §2026-05-31 round-3 — prefer the user's actual Actor name
+            //   over the LLM-invented protagonist.name (the screenwriter
+            //   was generating "Maya" / etc and the character board
+            //   hand-lettered it onto the user's own avatar). Also pass
+            //   Vision-extracted facial description so GPT-image-2 has
+            //   concrete photo-side anchors, not just abstract age/gender.
+            characterName: activeChar?.name || protagonist?.name || null,
+            characterDescription: activeChar?.identity_features || null,
+            sourceImageUrl: cleanPhotoUrl,                          // Actor photo — always used as face ref when available
+            renderSessionId,                                        // §2026-05-30 Bug 4 — admin cost aggregation
+          });
+          if (boardRes?.imageUrl) {
+            resolvedCharacterBoardUrl = boardRes.imageUrl;
+            setCharacterBoardUrl(boardRes.imageUrl);
+          }
+          if (boardRes?.safetyFallbackTriggered) {
+            console.warn('[character-board] safety fallback fired — reason=' + boardRes.safetyFallbackReason);
+          }
+        } catch (err) {
+          // Degrade-not-block: storyboard step will fall back to using the
+          //   raw Actor photo (or nothing) as reference.
+          console.warn('[character-board] generation failed (degrading to photo-ref):', err?.message || err);
+        } finally {
+          setCharacterBoardGenerating(false);
+        }
+      }
+
+      // Step 2: generate the STORYBOARD using the character board (or
+      //   raw Actor photo as fallback) as the reference image.
       const conceptRes = await generateConceptDesign({
         styleId: selectedStyle,
         styleName,
-        // §2026-05-25 fei — when selectedStyle === 'custom' the user
-        //   typed their own style description. Service prefers this over
-        //   STYLES[..].prompt lookup.
         customStylePrompt: selectedStyle === 'custom' ? customStylePrompt : null,
         mood: generatedScript.mood,
         summary: generatedScript.summary,
-        // §2026-05-21: storyboard pipeline needs all shots (with dialogue
-        // + narration) as emotional context. Legacy Gemini flow ignores
-        // these fields, so this is additive — safe to always pass.
         shots: generatedScript.shots || [],
-        // §2026-05-22 fei: videoType drives genre-aware camera language
-        // (composition + motion presets) in buildStoryboardPrompt. Without
-        // this, every output reads as the same "single decisive moment"
-        // key visual regardless of MV / art film / product genre.
         videoType,
         characterId: selectedCharacterId,
-        characterName: activeChar?.name || null,
-        characterDescription: activeChar?.identity_features || null,
-        sourceImageUrl: cleanPhotoUrl,  // null if character has no photo
-        // §2026-05-23 fei: 5-field character seed (optional). If any
-        //   field is empty backend falls back to character.name + description.
-        //   Skipped entirely when all fields are empty to keep payload clean.
-        characterSeed: Object.values(characterSeed).some(v => (v || '').trim())
-          ? { ...characterSeed }
-          : null,
+        characterName: protagonist?.name || activeChar?.name || null,
+        // §2026-05-30 fei — characterDescription / characterSeed are no
+        //   longer the canonical character source. Pass null so the worker
+        //   uses protagonist exclusively. (Legacy fields kept in the API
+        //   call signature for back-compat with older cached bundles.)
+        characterDescription: null,
+        characterSeed: null,
+        protagonist,                                                // §2026-05-30 canonical input
+        // §2026-05-31 round-4 — supporting characters that appear in the
+        //   story alongside the protagonist. Empty when Actor naturally
+        //   fits the lead role. Used by storyboard to draw NPCs visibly.
+        supportingCharacters: generatedScript?.supporting_characters || [],
+        // §2026-05-30 fei — character board (if generated) is now the
+        //   authoritative reference for the storyboard. Raw Actor photo
+        //   is the legacy fallback only when board gen failed.
+        characterBoardUrl: resolvedCharacterBoardUrl,
+        sourceImageUrl: cleanPhotoUrl,
         // Sequel mode: pass the previous video's last frame as the
         // character/style anchor for continuity.
         referenceImageUrl: (isSequel && referenceVideoUrl) ? referenceVideoUrl : null,
+        renderSessionId,                                            // §2026-05-30 Bug 4
       });
       const generatedConceptUrl = conceptRes?.image_urls?.[0];
       if (!generatedConceptUrl) throw new Error("API did not return a valid concept image URL");
 
       setFinalConceptUrl(generatedConceptUrl);
-
-      /* §2026-05-25 fei: fire the CHARACTER IDENTITY BOARD generation
-       *   in parallel with the storyboard preview pause. Non-blocking —
-       *   we don't await it. The board lands in state when ready and the
-       *   Step 3 review pane shows it as a second card. If it fails the
-       *   user still has the storyboard + can proceed to render; we just
-       *   skip showing the board card.
-       *
-       *   Skipped entirely for sequel mode (no Actor reference, character
-       *   identity comes from the previous video's last frame instead). */
-      if (!isSequel) {
-        setCharacterBoardGenerating(true);
-        generateCharacterBoard({
-          styleId: selectedStyle,
-          styleName,
-          // §2026-05-25 fei — same custom-style thread-through as storyboard
-          customStylePrompt: selectedStyle === 'custom' ? customStylePrompt : null,
-          characterName: activeChar?.name || null,
-          characterDescription: activeChar?.identity_features || null,
-          characterSeed: Object.values(characterSeed).some(v => (v || '').trim())
-            ? { ...characterSeed }
-            : null,
-          sourceImageUrl: cleanPhotoUrl,
-        }).then(boardRes => {
-          if (boardRes?.imageUrl) setCharacterBoardUrl(boardRes.imageUrl);
-          if (boardRes?.safetyFallbackTriggered) {
-            console.warn('[character-board] safety fallback fired — reason=' + boardRes.safetyFallbackReason);
-          }
-        }).catch(err => {
-          // Soft-fail: the storyboard + render flow doesn't depend on this
-          console.warn('[character-board] generation failed (non-blocking):', err?.message || err);
-        }).finally(() => {
-          setCharacterBoardGenerating(false);
-        });
-      }
 
       // §2026-05-22 — surface OpenAI safety-fallback as a non-blocking
       //   notice. Happens when the reference photo (sequel anchor or
@@ -2157,7 +2272,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           ? `You receive TWO references: Image 1 = CHARACTER IDENTITY BOARD (use for face/costume/proportions/art style — authoritative); Image 2 = storyboard (use for scene composition only). Match Image 1's aesthetic for every frame. `
           : '';
         const styleLine = legacyStyleHint ? `Art style direction: ${legacyStyleHint}. ` : '';
-        finalPrompt = refsHint + styleLine + finalPrompt;
+        // §2026-05-30 fei — protagonist reinforcement: when the screenwriter
+        //   produced a protagonist object, restate the key identity facts
+        //   here so Seedance has both visual (Image 1) AND textual anchors
+        //   for who shows up on screen.
+        const prot = generatedScript?.protagonist || null;
+        const protagonistLock = (legacyHasCharBoard && prot)
+          ? `The protagonist's age (${prot.age || 'unspecified'}), gender (${prot.gender || 'unspecified'})${prot.role ? `, social role (${prot.role})` : ''}${prot.outfit ? `, and outfit (${prot.outfit})` : ''} are FINALIZED in Image 1 — the protagonist must look like the person in Image 1. `
+          : '';
+        // §2026-05-31 round-4 — supporting characters block for single-segment
+        //   legacy path. Same as multi-segment buildSeedancePromptForSegment.
+        const legacySupports = Array.isArray(generatedScript?.supporting_characters)
+          ? generatedScript.supporting_characters
+          : [];
+        const supportLock = legacySupports.length > 0
+          ? 'ADDITIONAL CHARACTERS (visually distinct from the protagonist, must also appear on screen): ' +
+            legacySupports.map((c, i) => {
+              const bits = [];
+              if (c.name)       bits.push(c.name);
+              if (c.age)        bits.push(c.age);
+              if (c.gender && c.gender !== 'unspecified') bits.push(c.gender);
+              if (c.appearance) bits.push(c.appearance);
+              if (c.outfit)     bits.push(`wearing ${c.outfit}`);
+              return `(${i + 1}) ${bits.filter(Boolean).join(', ')}`;
+            }).join(' ') + '. '
+          : '';
+        finalPrompt = refsHint + protagonistLock + supportLock + styleLine + finalPrompt;
       }
 
       const taskId = await generateVolcengineVideo({
@@ -2170,7 +2310,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         resolution: videoResolution,
         model: videoModel,
         generateAudio: true,
-        watermark: tier === 'free'
+        watermark: tier === 'free',
+        renderSessionId: currentRenderSessionId,                    // §2026-05-30 Bug 4
       });
 
       // Refresh balance from the authoritative source after the server charge.
@@ -2269,7 +2410,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    *   knows the explicit aesthetic to enforce, in case it weights text
    *   stronger than image refs for style. */
   const buildSeedancePromptForSegment = (segments, segIdx, vt, opts = {}) => {
-    const { hasCharacterBoard = false, styleHint = null } = opts;
+    const { hasCharacterBoard = false, styleHint = null, protagonist = null } = opts;
     const totalSegs = segments.length;
     const seg = segments[segIdx];
     const motion = SEEDANCE_MOTION_PRESETS_MULTI[vt] || SEEDANCE_MOTION_PRESETS_MULTI['trailer'];
@@ -2305,6 +2446,34 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       ? `\nArt style direction (must enforce, overriding any photoreal default): ${styleHint}.`
       : '';
 
+    // §2026-05-30 fei — protagonist reinforcement (text anchor alongside
+    //   Image 1). Restates the identity facts the screenwriter assigned so
+    //   Seedance has both visual and textual locks against drift.
+    const protagonistLock = (hasCharacterBoard && protagonist)
+      ? `\nThe protagonist's age (${protagonist.age || 'unspecified'}), gender (${protagonist.gender || 'unspecified'})${protagonist.role ? `, social role (${protagonist.role})` : ''}${protagonist.outfit ? `, and outfit (${protagonist.outfit})` : ''} are FINALIZED in Image 1. The protagonist must look like the person in Image 1.`
+      : '';
+
+    // §2026-05-31 round-4 — supporting characters block. When the script
+    //   has supporting_characters[], tell Seedance to render them alongside
+    //   the protagonist (Image 1 is the protagonist only — supporting chars
+    //   come from text description). Without this, Seedance defaults to
+    //   single-character output even when shot.action mentions others.
+    const supports = Array.isArray(opts.supportingCharacters) ? opts.supportingCharacters : [];
+    const supportingLock = supports.length > 0
+      ? '\n\nADDITIONAL CHARACTERS (must also be rendered, distinct from the protagonist):\n' +
+        supports.map((c, i) => {
+          const bits = [];
+          if (c.name)       bits.push(c.name);
+          if (c.age)        bits.push(c.age);
+          if (c.gender && c.gender !== 'unspecified') bits.push(c.gender);
+          if (c.appearance) bits.push(c.appearance);
+          if (c.outfit)     bits.push(`wearing ${c.outfit}`);
+          if (c.role)       bits.push(`(${c.role})`);
+          return `  ${i + 1}. ${bits.filter(Boolean).join(', ')}`;
+        }).join('\n') +
+        '\nThese characters must be VISIBLY DIFFERENT from the protagonist (different face, age, costume — easy to tell apart). The protagonist (Image 1) is NOT these characters.'
+      : '';
+
     return (
       refsPreamble +
       `Animate segment ${segIdx + 1} of ${totalSegs}.\n` +
@@ -2312,9 +2481,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       `Scene: ${seg.summary || 'continuation of the story'}.\n` +
       `Shot-by-shot action:\n${shotLines}\n` +
       `Motion direction: ${motion}.` +
-      styleLine + `\n` +
+      styleLine +
+      protagonistLock +
+      supportingLock + `\n` +
       (hasCharacterBoard
-        ? `Maintain the character identity, costume, AND art style from Image 1 throughout the entire segment — every frame must look like Image 1's character in Image 1's aesthetic. `
+        ? `Maintain the character identity, costume, AND art style from Image 1 throughout the entire segment — every frame must show the same protagonist as Image 1, in Image 1's aesthetic. Supporting characters (if any, listed above) appear as visually distinct people interacting with the protagonist. `
         : `Maintain character identity and visual style consistent with the storyboard reference. `) +
       `Target duration: ${seg.targetDurationSec || 12} seconds. ` +
       `${segIdx === 0 ? 'Open with immediate visual hook.' : segIdx === totalSegs - 1 ? 'Land the climactic final image.' : 'Continuous escalation from the previous segment.'}`
@@ -2382,9 +2553,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         || null;
 
       // Build segment-specific Seedance prompt with the new multi-ref + style structure
+      // §2026-05-30 fei — also thread the protagonist through so the prompt
+      //   has explicit text anchors for age/gender/role/outfit (reinforces Image 1).
+      // §2026-05-31 round-4 — thread supporting_characters so Seedance renders
+      //   multi-character scenes (e.g. Actor + old lady interacting).
       const prompt = buildSeedancePromptForSegment(segments, segIdx, videoType, {
         hasCharacterBoard,
         styleHint,
+        protagonist: generatedScript?.protagonist || null,
+        supportingCharacters: generatedScript?.supporting_characters || [],
       });
 
       /* §2026-05-25 fei: try-with-audio → if BytePlus output-audio safety
@@ -2409,6 +2586,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           model: videoModel,
           generateAudio: audioOn,
           watermark: tier === 'free',
+          renderSessionId: currentRenderSessionId,    // §2026-05-30 Bug 4
         });
         setRenderedSegments(prev => {
           const next = [...prev];
@@ -4006,12 +4184,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       // 2026-04-25 — DB schema ships allow_branch / allow_recast; persist user opt-in.
       // See migrations/20260425_branch_recast_authorization.up.sql + docs/legal/COMPLIANCE.md.
+      // §2026-05-31 Leon round-103 Phase B — also persist allow_download.
+      //   Default OFF (DB-side default + frontend default) so this opt-in is
+      //   never silently set without the creator's deliberate check.
       const { error } = await supabase
         .from('recommended_content')
         .update({
           published: true,
           published_at: new Date().toISOString(),
           allow_branch: allowBranch,
+          allow_download: allowDownload,
         })
         .eq('id', insertedWorkId);
 
@@ -7698,6 +7880,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        </label>
 
                        {/* §2026-05-29 Leon round-105 — "Allow Recast" checkbox 完全删除 (Recast 产品取消) */}
+
+                       {/* §2026-05-31 Leon round-103 Phase B — Allow Download.
+                         * Creator opt-in for whether NON-OWNER viewers see the
+                         * download icon in the player. Owners always download
+                         * regardless. Default OFF so this never enables silently. */}
+                       <label className="flex items-start gap-3 cursor-pointer group mt-3">
+                         <input
+                           type="checkbox"
+                           checked={allowDownload}
+                           onChange={(e) => setAllowDownload(e.target.checked)}
+                           className="mt-1 w-4 h-4 cursor-pointer"
+                           style={{ accentColor: 'var(--color-accent)' }}
+                         />
+                         <span className="flex-1">
+                           <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
+                             <DownloadSimple size={16} weight="bold" />
+                             Allow viewers to download
+                           </span>
+                           <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
+                             Show a Download button in the player for everyone who watches. You can change this later in Library.
+                           </span>
+                         </span>
+                       </label>
 
                        <p className="mt-4 text-[11px] text-label-quaternary">
                          By publishing, you agree to the{' '}

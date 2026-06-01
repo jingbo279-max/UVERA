@@ -256,6 +256,43 @@ export const describeAsset = async (imageUrl) => {
 };
 
 /**
+ * §2026-05-30 fei — extract structured demographics (age band, gender,
+ *   confidence) from an Actor photo. Used by the character-board step to
+ *   decide whether the photo can serve as facial inspiration for the
+ *   story-inferred protagonist, OR whether demographics diverge enough
+ *   that the photo should be ignored entirely.
+ *
+ *   Always resolves (no throw). On error or low signal returns
+ *   { age: 'unclear', gender: 'unclear', confidence: 0 } so the caller
+ *   treats it as "no useful signal" and the character-board prompt
+ *   builder defaults to pure protagonist-driven design.
+ *
+ *   Shape: { age, gender, confidence } where
+ *     age ∈ infant | child | teen | young-adult | middle-aged | elderly | unclear
+ *     gender ∈ male | female | non-binary | unclear
+ *     confidence ∈ [0, 1]
+ */
+export const extractPhotoDemographics = async (imageUrl) => {
+  if (!imageUrl) return { age: 'unclear', gender: 'unclear', confidence: 0 };
+  try {
+    const res = await fetch('/api/extract-photo-demographics', {
+      method: 'POST',
+      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ imageUrl })
+    });
+    const data = await res.json();
+    return {
+      age: data.age || 'unclear',
+      gender: data.gender || 'unclear',
+      confidence: Number(data.confidence) || 0,
+    };
+  } catch (e) {
+    console.warn('[extractPhotoDemographics] failed, falling back to no-signal:', e?.message || e);
+    return { age: 'unclear', gender: 'unclear', confidence: 0 };
+  }
+};
+
+/**
  * Hit the Edge Function `userauth` to register the new character.
  */
 export const saveCharacterToDB = async (payload) => {
@@ -362,7 +399,18 @@ export const generateConceptDesign = async (payload) => {
         shots: payload.shots || [],
         // §2026-05-22 fei: genre signal for camera + motion presets
         videoType: payload.videoType || null,
+        // §2026-05-30 fei — pass protagonist via the script envelope so the
+        //   worker's effectiveProtagonist fallback chain (body.protagonist
+        //   ?? script.protagonist) finds it.
+        protagonist: payload.protagonist || null,
+        // §2026-05-31 round-4 — supporting_characters[] for multi-character
+        //   scenes (e.g. Actor + NPC when demographics differ from transcript).
+        supporting_characters: payload.supportingCharacters || [],
       },
+      // §2026-05-30 fei — also at top level (preferred path in worker).
+      //   Worker takes whichever is set first.
+      protagonist: payload.protagonist || null,
+      supportingCharacters: payload.supportingCharacters || [],
       style: {
         id: payload.styleId || null,
         name: payload.styleName || null,
@@ -377,24 +425,19 @@ export const generateConceptDesign = async (payload) => {
         description: payload.characterDescription || null,
         photoUrl: payload.sourceImageUrl || null,
       },
-      // §2026-05-23 fei: structured 5-field character seed (matches the
-      //   [CHARACTER SEED] block in buildStoryboardPrompt). Passed through
-      //   to backend if the caller provides it; backend falls back to
-      //   character.name + description when missing.
-      //
-      //   Expected shape (all fields optional):
-      //     {
-      //       name:          'Seralya Veil',
-      //       seed:          'Seralya Veil, mythic ribbon dancer and living choreography performer...',
-      //       ageBody:       'Appears mid-20s. Tall and slender...',
-      //       visualMedium:  'Stylized 3D animation character design...',
-      //       style:         'poetic mythic fantasy...',
-      //       otherDetails:  'Soft asymmetrical facial features...',
-      //     }
       characterSeed: payload.characterSeed || null,
-      // Sequel: prior video's last frame is the continuity anchor. Falls
-      // back to character photo if no explicit referenceImageUrl provided.
-      referenceImageUrl: payload.referenceImageUrl || payload.sourceImageUrl || null,
+      // §2026-05-30 fei — reference image priority:
+      //   1. payload.referenceImageUrl (sequel: prior video's last frame)
+      //   2. payload.characterBoardUrl (NEW canonical path — character board
+      //      generated in the previous step, locks character identity)
+      //   3. payload.sourceImageUrl (legacy: raw Actor photo — kept only as
+      //      fallback when character-board gen failed; matches old behavior)
+      referenceImageUrl: payload.referenceImageUrl
+        || payload.characterBoardUrl
+        || payload.sourceImageUrl
+        || null,
+      // §2026-05-30 fei Bug 4 — render_session_id for admin cost aggregation.
+      renderSessionId: payload.renderSessionId || null,
     }),
   });
   const data = await res.json();
@@ -452,12 +495,17 @@ export const generateCharacterBoard = async (payload) => {
     ? 'wardrobe consistent with the user-defined visual style above'
     : (styleObj ? styleObj.clothing : 'story-appropriate costume');
 
-  console.log('🎭 [generateCharacterBoard] → /api/generate-character-board. Has reference:', !!payload.sourceImageUrl, 'custom-style:', !!isCustom);
+  console.log('🎭 [generateCharacterBoard] → /api/generate-character-board. Has reference:', !!payload.sourceImageUrl, 'custom-style:', !!isCustom, 'has protagonist:', !!payload.protagonist);
 
   const res = await fetch('/api/generate-character-board', {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
+      // §2026-05-30 fei round-2 — protagonist is the canonical character input.
+      //   Reflects the Actor's identity (the screenwriter set it from the
+      //   uploaded photo's identity_features). The Actor photo is ALSO
+      //   attached as referenceImageUrl below for face inspiration.
+      protagonist: payload.protagonist || null,
       character: {
         name: payload.characterName || null,
         description: payload.characterDescription || null,
@@ -467,16 +515,16 @@ export const generateCharacterBoard = async (payload) => {
       style: {
         id: payload.styleId || null,
         name: payload.styleName || null,
-        // §2026-05-25 fei — styleDesc already encodes custom-prompt
-        //   override (above); styleObj?.prompt would shadow it. Use
-        //   styleDesc so user-typed custom prompt actually reaches worker.
         prompt: styleDesc,
         clothing: costumeDesc,
       },
       // Actor photo serves as facial-inspiration reference. Worker uses
-      //   "inspired by, not copied" prompt wording to stay clear of
-      //   OpenAI's real-person-likeness moderation.
+      //   "inspired by, not copied" prompt wording for OpenAI moderation
+      //   safety. The protagonist field above provides the structured
+      //   age/gender/outfit/etc that the photo's freeform appearance doesn't.
       referenceImageUrl: payload.sourceImageUrl || null,
+      // §2026-05-30 fei Bug 4 — render_session_id for admin cost aggregation.
+      renderSessionId: payload.renderSessionId || null,
     }),
   });
   const data = await res.json();
@@ -602,7 +650,7 @@ export const optimizePrompt = async (prompt) => {
  * Returns a task ID like "cgt-2025XXXX"
  */
 export const generateVolcengineVideo = async (payload) => {
-  const { prompt, imageUrl, imageUrls, videoUrl, videoUrls, duration, ratio, resolution, generateAudio, watermark } = payload;
+  const { prompt, imageUrl, imageUrls, videoUrl, videoUrls, duration, ratio, resolution, generateAudio, watermark, renderSessionId } = payload;
 
   console.log('[generateVolcengineVideo] Submitting task. Image:', imageUrl || '(none)', 'ImageUrls:', imageUrls || '(none)', 'VideoUrls:', videoUrls || '(none)');
 
@@ -630,7 +678,10 @@ export const generateVolcengineVideo = async (payload) => {
       resolution: resolution || '1080p',
       generateAudio: generateAudio ?? false,
       model: payload.model,
-      watermark: watermark ?? false
+      watermark: watermark ?? false,
+      // §2026-05-30 fei Bug 4 — render_session_id groups all logs from one
+      //   Quick Mode render so admin can aggregate cost/credits per render.
+      renderSessionId: renderSessionId || null,
     })
   });
 

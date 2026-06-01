@@ -523,7 +523,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     setIsToggling(true);
     try {
       const newPublishedState = !selectedWork.published;
-      
+
       let idsToUpdate = [];
       if (selectedSeries) {
         idsToUpdate = selectedSeries.nodes.map(n => n.id);
@@ -535,13 +535,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         .from('recommended_content')
         .update({ published: newPublishedState, published_at: newPublishedState ? new Date().toISOString() : null })
         .in('id', idsToUpdate);
-        
+
       if (error) throw error;
-      
+
       // Update local state
       const updatedWork = { ...selectedWork, published: newPublishedState };
       setSelectedWork(updatedWork);
-      
+
       if (selectedSeries) {
         const updatedNodes = selectedSeries.nodes.map(n => ({ ...n, published: newPublishedState }));
         const updatedSeries = { ...selectedSeries, published: newPublishedState, nodes: updatedNodes };
@@ -555,6 +555,52 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       alert('Action failed: ' + err.message);
     } finally {
       setIsToggling(false);
+    }
+  };
+
+  /* §2026-05-31 Leon round-103 Phase B — Allow Download toggle.
+   *   Mirrors handleTogglePublish — when the selected work is a series-folder,
+   *   flips the flag on ALL episodes so the whole series behaves consistently.
+   *   Single-work mode just flips that one row.
+   *   Optimistic local update + revert-on-error pattern matches the publish
+   *   toggle so user sees the change instantly.
+   */
+  const [isTogglingAllowDownload, setIsTogglingAllowDownload] = useState(false);
+  const handleToggleAllowDownload = async () => {
+    if (!selectedWork || isTogglingAllowDownload) return;
+    setIsTogglingAllowDownload(true);
+    const newState = !selectedWork.allow_download;
+    try {
+      let idsToUpdate = [];
+      if (selectedSeries) {
+        idsToUpdate = selectedSeries.nodes.map(n => n.id);
+      } else {
+        idsToUpdate = [selectedWork.id];
+      }
+
+      const { error } = await supabase
+        .from('recommended_content')
+        .update({ allow_download: newState })
+        .in('id', idsToUpdate);
+
+      if (error) throw error;
+
+      const updatedWork = { ...selectedWork, allow_download: newState };
+      setSelectedWork(updatedWork);
+
+      if (selectedSeries) {
+        const updatedNodes = selectedSeries.nodes.map(n => ({ ...n, allow_download: newState }));
+        const updatedSeries = { ...selectedSeries, allow_download: newState, nodes: updatedNodes };
+        setSelectedSeries(updatedSeries);
+        setWorks(works.map(w => w.id === updatedSeries.id ? updatedSeries : w));
+      } else {
+        setWorks(works.map(w => w.id === updatedWork.id ? updatedWork : w));
+      }
+    } catch (err) {
+      console.error('[allow_download] toggle error:', err);
+      alert('Update failed: ' + err.message);
+    } finally {
+      setIsTogglingAllowDownload(false);
     }
   };
 
@@ -1833,6 +1879,31 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       on={selectedWork.published}
                       onToggle={handleTogglePublish}
                       disabled={isToggling}
+                      size="regular"
+                    />
+                  )}
+                </div>
+
+                {/* §2026-05-31 Leon round-103 Phase B — Allow Download toggle.
+                  * Owner viewers always see the download icon (player caller
+                  * adds `isOwner || allow_download` to showDownload). This
+                  * toggle controls whether OTHER viewers see it too. */}
+                <div className="flex items-center gap-2 mr-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-label leading-tight">Allow download</p>
+                    <p className="text-[10px] text-label-tertiary leading-tight">
+                      {selectedWork.allow_download
+                        ? 'Viewers can download'
+                        : 'Owner only'}
+                    </p>
+                  </div>
+                  {isTogglingAllowDownload ? (
+                    <CircleNotch size={20} className="animate-spin text-label-tertiary flex-shrink-0" />
+                  ) : (
+                    <Toggle
+                      on={!!selectedWork.allow_download}
+                      onToggle={handleToggleAllowDownload}
+                      disabled={isTogglingAllowDownload}
                       size="regular"
                     />
                   )}
