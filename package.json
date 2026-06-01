@@ -50,5 +50,11 @@
     "vite": "^7.3.1",
     "vitepress": "^1.6.4",
     "wrangler": "^4.94.0"
+  },
+  "overrides": {
+    "@docsearch/react": {
+      "react": "^19.2.4",
+      "react-dom": "^19.2.4"
+    }
   }
 }
