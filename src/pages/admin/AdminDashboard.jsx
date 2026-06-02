@@ -3494,7 +3494,8 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
   const [error, setError] = React.useState(null);
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
-  const [dateFilter, setDateFilter] = React.useState('all');
+  const [dateFrom, setDateFrom] = React.useState('');   // 指定起始日期 yyyy-mm-dd
+  const [dateTo, setDateTo] = React.useState('');       // 指定结束日期 yyyy-mm-dd
   const [showVoided, setShowVoided] = React.useState(false);
   const [page, setPage] = React.useState(1);
   const [perPage] = React.useState(50);
@@ -3505,15 +3506,11 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
   const [showReconcile, setShowReconcile] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
 
-  const dateRangeFromFilter = (f) => {
-    if (f === 'all') return { from: null, to: null };
-    const now = new Date();
-    const from = new Date(now);
-    if (f === '7d')  from.setDate(from.getDate() - 7);
-    if (f === '30d') from.setDate(from.getDate() - 30);
-    if (f === '90d') from.setDate(from.getDate() - 90);
-    return { from: from.toISOString(), to: null };
-  };
+  // §2026-06-02 甲方需求 — 改成指定日期范围(本地时区:起 00:00:00 / 止 23:59:59.999,含两端)。
+  const dateRange = () => ({
+    from: dateFrom ? new Date(dateFrom + 'T00:00:00').toISOString() : null,
+    to:   dateTo   ? new Date(dateTo   + 'T23:59:59.999').toISOString() : null,
+  });
 
   const load = async () => {
     setLoading(true);
@@ -3522,7 +3519,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not signed in');
 
-      const { from, to } = dateRangeFromFilter(dateFilter);
+      const { from, to } = dateRange();
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
       if (statusFilter !== 'all') params.set('status', statusFilter);
@@ -3554,7 +3551,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not signed in');
-      const { from, to } = dateRangeFromFilter(dateFilter);
+      const { from, to } = dateRange();
       const EXPORT_PER_PAGE = 200;
       let pageN = 1, all = [], grandTotal = Infinity;
       while (all.length < grandTotal) {
@@ -3635,10 +3632,10 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     const t = setTimeout(load, search ? 350 : 0);
     return () => clearTimeout(t);
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, [search, statusFilter, dateFilter, showVoided, page]);
+  }, [search, statusFilter, dateFrom, dateTo, showVoided, page]);
 
   // Reset to page 1 when filters change (but not when page itself changes)
-  React.useEffect(() => { setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, statusFilter, dateFilter, showVoided]);
+  React.useEffect(() => { setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, statusFilter, dateFrom, dateTo, showVoided]);
 
   // Visible (non-voided) totals — computed from the current page's data
   const totals = React.useMemo(() => {
@@ -3708,12 +3705,6 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     { id: 'pending',  label: 'Pending' },
     { id: 'refunded', label: 'Refunded' },
   ];
-  const DATE_FILTERS = [
-    { id: 'all', label: 'All time' },
-    { id: '7d',  label: 'Last 7d' },
-    { id: '30d', label: 'Last 30d' },
-    { id: '90d', label: 'Last 90d' },
-  ];
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
 
@@ -3744,13 +3735,36 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
             </button>
           ))}
         </div>
-        <select
-          value={dateFilter}
-          onChange={(e) => setDateFilter(e.target.value)}
-          className="px-2.5 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md focus:outline-none focus:border-blue-600"
-        >
-          {DATE_FILTERS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
-        </select>
+        {/* 指定日期范围:yyyy-mm-dd 至 yyyy-mm-dd(按 createdAt,含两端)*/}
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="px-2 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md focus:outline-none focus:border-blue-600 [color-scheme:dark] cursor-pointer"
+            title="起始日期"
+          />
+          <span className="text-zinc-500 text-xs">至</span>
+          <input
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="px-2 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md focus:outline-none focus:border-blue-600 [color-scheme:dark] cursor-pointer"
+            title="结束日期"
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              onClick={() => { setDateFrom(''); setDateTo(''); }}
+              className="text-zinc-500 hover:text-white cursor-pointer p-0.5"
+              title="清除日期"
+              aria-label="清除日期"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
         <label className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-zinc-400 cursor-pointer">
           <input
             type="checkbox"
