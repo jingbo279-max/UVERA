@@ -72,7 +72,7 @@ tags: [bug, ops, openai, sentry, frontend]
 - **2026-06-01 全仓审计(同源 stub)** —— 排查所有 `setLightboxItem(<具体 item>)` 入口,又发现并修:
   - ✅ **SeriesTreeOverlay 节点点击**(`index.jsx` L1741):沉浸态点剧集树图标 → overlay → 点节点 → 原 `setLightboxItem` 死 stub。节点是 `recommended_content` 行,改 `setActiveSeriesTree(null) + openImmerse(node.id)`。**活的真 bug,已修。**
   - ✅ **主 MasonryGrid 非-discover 兜底**(`index.jsx` L1527):`else { setLightboxItem(item) }` 改 `openImmerse(item.id)`(防御性,防任何挂此 grid 的 section 点击不播)。
-  - ⏳ **GridPlayer「Lightbox View」按钮**(`GridPlayer.jsx` L358 → `switchToLightboxView` → `setLightboxItem`):lightbox 概念已废,此按钮指向死 stub。GridPlayer 仅「频道页」显示(channel 概念 2026-04-23 已大半下线,可能近废弃路径)。**待决:重接 openImmerse 还是直接删按钮(UX 决策)。**
+  - ⚪ **GridPlayer + Lightbox(整套旧播放器模型)= 死代码,非活 bug**。GridPlayer 唯一渲染点(`index.jsx` L1702)的条件把**当前全部 8 个 section**(create/create-music/discover/library/profile/search/subscription/user-profile)都排除了 → 条件恒假,GridPlayer 任何页面都不渲染 → 其「Lightbox View」按钮(`GridPlayer.jsx` L358 → `switchToLightboxView` → `setLightboxItem`)用户碰不到。背景:GridPlayer(迷你浮窗)+ Lightbox(全屏)是 SparkMode 沉浸态之前的旧模型,「频道页」概念 2026-04-23 已下线。**建议:作为独立 tech-debt 任务整体清理(`LightboxPlayer.jsx` stub / `GridPlayer.jsx` / `switchToLightboxView`/`switchToGridView` / `lightboxItem` 相关 state),非紧急,无用户影响。**
 
 ---
 
