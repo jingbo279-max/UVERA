@@ -4190,10 +4190,11 @@ const WorksView = ({ works, onDelete }) => {
             <button
               key={v.id}
               onClick={() => setViewMode(v.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${viewMode === v.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+              className={`flex items-center justify-center px-2.5 py-1.5 rounded-md transition-colors cursor-pointer ${viewMode === v.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
               title={v.label + '模式'}
+              aria-label={v.label + '模式'}
             >
-              <v.Icon size={16} weight={viewMode === v.id ? 'fill' : 'regular'} /> {v.label}
+              <v.Icon size={18} weight={viewMode === v.id ? 'fill' : 'regular'} />
             </button>
           ))}
         </div>
