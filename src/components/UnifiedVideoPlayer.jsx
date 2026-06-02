@@ -431,28 +431,33 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         maxBufferHole: 0.5,
         // Don't wait for an extra-large buffer to start playback —
         // half a segment is enough.
-        startLevel: -1,           // auto-pick initial bitrate by bandwidth
-        // §2026-06-01 fei — fix "short clips stuck at 240p".
-        //   Root cause (verified against a real 24s/7-segment CF Stream
-        //   ladder 240/360/480/720): hls.js default `testBandwidth:true` +
-        //   `startLevel:-1` force the FIRST segment to load at the LOWEST
-        //   rung (240p) purely as a bandwidth probe, THEN climb. For long
-        //   videos that's invisible. For our short AI clips (~20-30s, ~6
-        //   segments) the probe segment is a big fraction of the clip and
-        //   ABR ramps too slowly to reach 720p before it ends → users see
-        //   240p the whole time even on fast connections.
-        //   Empirically (3-way browser test on the real manifest):
-        //     · default            → seg0 240p, crawls to 360p
-        //     · +estimate 5M only  → seg0 STILL 240p (probe), then 720p
-        //     · +testBandwidth:false + estimate 5M → 720p from seg0, whole clip
-        //   So BOTH are required: testBandwidth:false skips the 240p probe,
-        //   and abrEwmaDefaultEstimate seeds the initial pick at the top rung
-        //   (720p needs ~3Mbps, so 5Mbps lands there). On a genuinely slow
-        //   connection hls.js down-switches aggressively after the first
-        //   segment, so slow networks self-correct (at the cost of a slightly
-        //   heavier first segment).
-        //   Note: only affects hls.js browsers (Chrome/Firefox/Edge). Safari
-        //   uses native HLS with Apple's own ABR — not tunable here.
+        // §2026-06-03 fei — fix "videos start at 240p, only climb to HD after
+        //   a few seconds" (reported on Chrome). This SUPERSEDES the 2026-06-01
+        //   attempt that set `startLevel: -1` + testBandwidth:false +
+        //   abrEwmaDefaultEstimate and CLAIMED to force a 720p first segment.
+        //   That attempt did NOT actually work — verified empirically with a
+        //   headless-Chrome harness running real hls.js 1.6.16 against our real
+        //   CF Stream manifests, capturing the height of the FIRST loaded
+        //   fragment, single instance, 5 runs each:
+        //     · startLevel:-1 (auto)  → 240p,1080p,240p,1080p,1080p  ← UNRELIABLE
+        //         (lands on 240p ~40% of the time; hls.js's initial auto-pick
+        //          ignores the EWMA seed for fragment 0 and frequently starts
+        //          at the lowest rung. THIS is what users saw as "240p".)
+        //     · startLevel:3          → 720p,720p,720p,720p,720p     ← RELIABLE
+        //   So the ONLY reliable lever is an EXPLICIT start level index.
+        //   CF Stream's ladder is always ascending [240,360,480,720,1080], so
+        //   index 3 == 720p whenever the source is ≥720p. For a lower-res
+        //   source (e.g. a 480p ladder [240,360,480]) index 3 is out of range
+        //   and hls.js clamps to the top rung — verified: a 3-rung video starts
+        //   at 480p. So index 3 means "start at 720p, or the ladder top if the
+        //   source is smaller" — exactly the 480p/720p floor we want, never 240p.
+        //   startLevel only sets the FIRST segment; ABR stays on auto afterward,
+        //   so 1080p sources still climb to 1080p and slow links down-switch
+        //   after segment 0. testBandwidth:false keeps hls.js from inserting a
+        //   240p probe segment; abrEwmaDefaultEstimate seeds post-seg0 ABR high.
+        //   Note: hls.js browsers only (Chrome/Firefox/Edge). Safari uses native
+        //   HLS with Apple's own ABR — not tunable here (separate item).
+        startLevel: 3,            // explicit: 720p (or ladder top) — NOT auto
         testBandwidth: false,
         abrEwmaDefaultEstimate: 5_000_000,
         // §2026-05-23: be aggressive about back-buffer eviction to free

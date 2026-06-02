@@ -632,7 +632,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isPublishing, setIsPublishing] = useState(false);
 
   // Video generation options
-  const [videoResolution, setVideoResolution] = useState('720p');
+  // §2026-06-02 fei — default to the GLOBAL max (1080p), not 720p. The
+  //   profile-load effect below caps this DOWN to each tier's ceiling
+  //   (free→480p, starter→720p), so paid tiers (creator/studio) now
+  //   default to the full 1080p they pay for instead of silently getting
+  //   720p unless they manually bumped the picker. CF Stream's ladder top
+  //   == the source res, so this is what makes paid discover content render
+  //   at 1080p instead of 720p. Cost note: 1080p = 12 tokens vs 720p = 6.
+  const [videoResolution, setVideoResolution] = useState('1080p');
   // §2026-05-15: model IDs are now admin-configurable via system_settings
   // (see /api/video-models endpoint). Frontend fetches on mount + when
   // tier changes, renders dropdown from the response. Hardcoded fallback
@@ -991,8 +998,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setTier(profile.tier);
       setDailyShareCount(profile.dailyShareCount || 0);
 
-      // Auto-enforce tier-resolution cap via plans.js (β config)
-      // FREE: 480p / STARTER: 720p / CREATOR: 1080p / STUDIO: 4K
+      // Auto-cap resolution to the tier ceiling via plans.js.
+      //   FREE: 480p / STARTER: 720p / CREATOR & STUDIO: 1080p (4K not built).
+      //   The default state above is the GLOBAL max (1080p); this pulls it
+      //   DOWN for free/starter, and leaves creator/studio at 1080p — so
+      //   paid tiers default to full resolution. Only caps when the current
+      //   value EXCEEDS the ceiling, so a restored draft's explicit (lower)
+      //   choice is preserved.
       const allowed = getResolutionOptions(profile.tier || 'free');
       if (!allowed.includes(videoResolution)) {
         setVideoResolution(allowed[allowed.length - 1]); // cap to highest allowed
