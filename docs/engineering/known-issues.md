@@ -74,6 +74,21 @@ tags: [bug, ops, openai, sentry, frontend]
   - ✅ **主 MasonryGrid 非-discover 兜底**(`index.jsx` L1527):`else { setLightboxItem(item) }` 改 `openImmerse(item.id)`(防御性,防任何挂此 grid 的 section 点击不播)。
   - ✅ **GridPlayer + Lightbox(整套旧播放器模型)死代码 = 2026-06-02 已清理**。背景:GridPlayer(迷你浮窗)+ Lightbox(全屏)是 SparkMode 沉浸态之前的旧模型,「频道页」概念 2026-04-23 已下线;GridPlayer 唯一渲染点的条件早已把当前全部 8 个 section 排除(条件恒假),`LightboxPlayer.jsx` 自 round-102 起也只是 `return null` stub。本次纯前端清理:删 `src/components/GridPlayer.jsx` + `src/components/LightboxPlayer.jsx` 两个文件;删 `index.jsx` 内 `lightboxItem`/`gridPlayerItem` state、`switchToGridView`/`switchToLightboxView`、两个播放器渲染块、`NO_PLAYER_SECTIONS` 兜底 effect、各处 prev/next 计算;并清理 MasonryGrid/SelfProfilePage/UserProfilePage 里随之失效的 `onCardHover` 插桩。`openImmerse → /discover/s/:id → SparkMode` 仍是全站唯一播放路径,未受影响。`npm run build` 绿,无用户影响。
 
+## BUG-005 · 瀑布流某 card 只有底色、无视频且点击不能播(CF Stream 424)
+
+- **状态**:🔴 OPEN · 待查
+- **来源**:甲方反馈(2026-06-02)
+- **现象**:Discover 瀑布流里某张 card 不显示视频/缩略图、只有底色,点击进沉浸态也无法播放。
+- **定位**:出问题的是 feed 条目 **"Ashes on My Shoes"**
+  - `recommended_content.id` = `22adb06c-67c3-46f7-bf8c-c8df0dc359af`
+  - `video` = `https://iframe.cloudflarestream.com/f5e924b140f31a288bb6e4e538e76d4f`(CF Stream UID `f5e924b140f31a288bb6e4e538e76d4f`)
+  - `published=true`,`createdAt` 2026-05-28
+- **根因**:该 Stream 视频在 Cloudflare 侧**整个不可用** —— 缩略图 `…/thumbnails/thumbnail.jpg` 与 HLS manifest `…/manifest/video.m3u8` **均返回 424 Failed Dependency**(Stream 视频未就绪/编码失败/已删的孤儿)。DB 行仍 `published=true` → 照常进 feed,但前端拿不到缩略图(只剩底色)也拿不到 manifest(点了播不了)。
+- **(噪音排除)**:同时打印的 `beforeinstallpromptevent.preventDefault()`(PWA 安装横幅)、`cdn-cgi/rum ERR_CONNECTION_CLOSED`(CF RUM 监控 beacon)与本 bug **无关**,可忽略。
+- **修法方向(两层)**:
+  1. **数据层(费/运营)**:确认该 Stream 视频是否卡在 processing / 编码失败 / 已删;若不可恢复,把这条 `recommended_content` 下架(`published=false`)或重传。可能不止这一条 —— 建议扫一遍 feed 里 Stream 424/未就绪的孤儿条目。
+  2. **前端兜底(可独立做)**:对缩略图加载失败 / manifest 不可用的 Stream 条目做优雅降级(显示"视频不可用"占位、或直接从 feed 过滤掉),而不是只剩底色 + 点击无反应。涉及 `MasonryGrid` 缩略图 `onError` + 播放器 manifest 错误处理。
+
 ---
 
 ## 🏛 需费配合(基建 / 高危区,非前端能独立完成)
