@@ -5845,7 +5845,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="flex items-center gap-1.5">
                   <Tooltip content="Pick Actor">
                     <button
-                      onClick={() => { setShowCharacterAssetPicker(prev => !prev); }}
+                      onClick={() => { setShowCharacterAssetPicker(prev => !prev); setShowGenerateAssetPanel(false); }}
                       disabled={freeAssets.length >= 12}
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${showCharacterAssetPicker ? 'bg-accent/15 text-accent' : 'bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label'} disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
@@ -5900,7 +5900,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </Tooltip>
                   <Tooltip content="AI Generate image">
                     <button
-                      onClick={() => { setShowGenerateAssetPanel(prev => !prev); }}
+                      onClick={() => { setShowGenerateAssetPanel(prev => !prev); setShowCharacterAssetPicker(false); }}
                       disabled={freeAssets.length >= 12}
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${showGenerateAssetPanel ? 'bg-accent/15 text-accent' : 'bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label'} disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
