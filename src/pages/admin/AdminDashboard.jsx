@@ -979,7 +979,7 @@ const GenerationLogsView = () => {
       { key: 'ratio',                label: 'Ratio' },
       { key: 'reference_image_count',label: 'Ref Images' },
       { key: 'has_video_reference',  label: 'Has Video Ref' },
-      { key: 'credits_charged',      label: 'Credits' },
+      { key: 'credits_charged',      label: 'Tokens Charged' },
       { key: 'cost_usd',             label: 'Cost USD' },
       // §2026-05-31 fei — cost_basis + BytePlus actuals so CSV can
       //   distinguish estimated vs reconciled rows for invoice matching.
@@ -1102,7 +1102,7 @@ const GenerationLogsView = () => {
           <div className="text-[11px] text-zinc-500 mt-1">estimated, hard rates</div>
         </div>
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Credits Charged</div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Tokens Charged</div>
           <div className="text-2xl font-bold text-blue-400 mt-1">{stats.totalCredits.toLocaleString()}</div>
           <div className="text-[11px] text-zinc-500 mt-1">{stats.totalSeconds}s total render</div>
         </div>
@@ -1323,7 +1323,17 @@ const GenerationLogsView = () => {
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-zinc-400 text-right">{renderSec}s</td>
+                      <td className="px-3 py-2 text-zinc-400 text-right tabular-nums">
+                        <div>{renderSec}s</div>
+                        {/* §2026-06-02 甲方需求 — 本次生成扣除的用户 Tokens(credits_charged)。
+                            标 "Tokens" 与上方 USD 列里的厂商算力 token(input/output "tok" /
+                            BytePlus "tk")区分,避免混淆。数据列仍是 credits_charged。 */}
+                        {r.credits_charged != null && Number(r.credits_charged) > 0 && (
+                          <div className="text-[9px] text-blue-400 mt-0.5 font-medium" title="本次生成扣除的用户 Tokens（credits_charged），区别于厂商算力 token（input/output/completion）">
+                            {Number(r.credits_charged).toLocaleString()} Tokens
+                          </div>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-zinc-400 max-w-[280px] truncate" title={summary}>
                         {summary}
                       </td>
@@ -1405,10 +1415,10 @@ const GenerationLogsView = () => {
                   </div>
                 </div>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Cost / Credits</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Cost / Tokens</div>
                   <div className="text-zinc-300 mt-1 tabular-nums">
                     <span className="text-emerald-400">${Number(detail.cost_usd || 0).toFixed(6)}</span>
-                    {detail.credits_charged != null && <span className="text-blue-400 ml-2">{detail.credits_charged}cr</span>}
+                    {detail.credits_charged != null && <span className="text-blue-400 ml-2" title="本次生成扣除的用户 Tokens（credits_charged）">{Number(detail.credits_charged).toLocaleString()} Tokens</span>}
                     {/* §2026-05-31 fei — cost_basis badge */}
                     {detail.cost_basis === 'actual' && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px] uppercase tracking-wider font-semibold" title="Reconciled from BytePlus actual_completion_tokens × token rate">actual</span>}
                     {detail.cost_basis === 'estimate' && <span className="ml-2 px-1.5 py-0.5 rounded bg-zinc-500/15 text-zinc-400 text-[9px] uppercase tracking-wider" title="Pre-render rate-table estimate, not yet reconciled with BytePlus">estimate</span>}
