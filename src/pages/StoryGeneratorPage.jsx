@@ -5503,7 +5503,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 return (
                 <div className="w-full animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><UserCirclePlus size={16} className="text-accent" /> Choose Avatar as reference</h4>
+                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><UserCirclePlus size={16} className="text-accent" /> Pick Actor</h4>
                     <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label cursor-pointer"><X size={16} /></button>
                   </div>
                   {avatarsOnly.length === 0 ? (
