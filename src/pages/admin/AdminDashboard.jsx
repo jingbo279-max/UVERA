@@ -8,7 +8,7 @@ const VALID_ADMIN_TABS = new Set([
   'logs', 'help', 'devlog', 'chat', 'config', 'works', 'system',
   'drama-revenue', 'drama-series', 'drama-settlements', 'drama-ledger', 'drama-acquisition',
 ]);
-import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch, Copy } from '@phosphor-icons/react';
+import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch, Copy, SquaresFour, Rows } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 import VideoPlayer from '../../design-system/composites/VideoPlayer';
 import {
@@ -4074,6 +4074,7 @@ const WorksView = ({ works, onDelete }) => {
   const [search, setSearch] = useState('');                    // 模糊搜索:标题 / 用户 / ID
   const [dateFrom, setDateFrom] = useState('');                // 创建时间范围起 yyyy-mm-dd
   const [dateTo, setDateTo] = useState('');                    // 创建时间范围止 yyyy-mm-dd
+  const [viewMode, setViewMode] = useState('grid');            // grid 缩略图模式 | list 文件列表模式
   const [playingVideo, setPlayingVideo] = useState(null);
 
   // §2026-06-02 甲方需求 — 媒体列表模糊搜索 + 过滤(类型 / 状态 / 创建时间范围)。
@@ -4183,10 +4184,29 @@ const WorksView = ({ works, onDelete }) => {
             </button>
           )}
         </div>
+        {/* 视图模式切换:缩略图 / 文件列表 */}
+        <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+          {[{ id: 'grid', label: '缩略图', Icon: SquaresFour }, { id: 'list', label: '文件列表', Icon: Rows }].map(v => (
+            <button
+              key={v.id}
+              onClick={() => setViewMode(v.id)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${viewMode === v.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+              title={v.label + '模式'}
+            >
+              <v.Icon size={16} weight={viewMode === v.id ? 'fill' : 'regular'} /> {v.label}
+            </button>
+          ))}
+        </div>
         {/* 结果计数 */}
         <span className="text-xs text-zinc-500 whitespace-nowrap tabular-nums">{filteredWorks.length} / {works.length}</span>
       </div>
       
+      {filteredWorks.length === 0 ? (
+        <div className="py-12 text-center text-zinc-500">
+          No works match the current search / filter.
+        </div>
+      ) : viewMode === 'grid' ? (
+      /* ─── 缩略图模式 ─── */
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
       {pagination.pageItems.map((item, idx) => (
         <div key={item.id || idx} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden group">
@@ -4235,12 +4255,45 @@ const WorksView = ({ works, onDelete }) => {
           </div>
         </div>
       ))}
-      {filteredWorks.length === 0 && (
-        <div className="col-span-full py-12 text-center text-zinc-500">
-          No works match the current search / filter.
-        </div>
-      )}
       </div>
+      ) : (
+      /* ─── 文件列表模式 ─── */
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl divide-y divide-zinc-800 overflow-hidden">
+        {pagination.pageItems.map((item, idx) => (
+          <div key={item.id || idx} className="flex items-center gap-3 px-4 py-2.5 hover:bg-zinc-950/50">
+            <div
+              className={`w-20 h-12 rounded-md bg-zinc-800 overflow-hidden flex-shrink-0 relative group ${item.category === 'Video' && item.videoUrl ? 'cursor-pointer' : ''}`}
+              onClick={() => { if (item.category === 'Video' && item.videoUrl) setPlayingVideo(item.videoUrl); }}
+            >
+              {item.cover && <img src={item.cover} alt={item.title} className="w-full h-full object-cover" />}
+              {item.category === 'Video' && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity text-white">
+                  <PlayCircle size={20} weight="fill" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-white text-sm font-medium truncate">{item.title || 'Untitled Work'}</div>
+              <div className="text-zinc-500 text-xs truncate">{item.artist || 'Unknown User'}</div>
+            </div>
+            <span className="hidden sm:inline text-[11px] text-zinc-400 uppercase tracking-wider w-14 text-center flex-shrink-0">{item.category || item.type}</span>
+            <span className={`text-[11px] px-2 py-0.5 rounded flex-shrink-0 ${item.status === 'published' ? 'bg-blue-500/10 text-blue-400' : 'bg-zinc-500/10 text-zinc-400'}`}>
+              {item.status === 'published' ? 'Published' : 'Draft'}
+            </span>
+            <span className="hidden md:inline text-xs text-zinc-600 tabular-nums w-24 text-right flex-shrink-0">{new Date(item.createdAt).toLocaleDateString()}</span>
+            {onDelete && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onDelete(item); }}
+                className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors flex-shrink-0 cursor-pointer"
+                title={`Delete ${item.category || 'Work'}`}
+              >
+                <Trash size={16} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      )}
 
       {filteredWorks.length > 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden mt-4">
