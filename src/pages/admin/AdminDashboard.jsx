@@ -4069,31 +4069,81 @@ const CloudflareStreamUploader = () => {
 };
 
 const WorksView = ({ works, onDelete }) => {
-  const [filter, setFilter] = useState('All');
+  const [filter, setFilter] = useState('All');                 // All | Image | Video
+  const [statusFilter, setStatusFilter] = useState('all');     // all | published | draft
+  const [search, setSearch] = useState('');                    // 模糊搜索:标题 / 用户 / ID
   const [playingVideo, setPlayingVideo] = useState(null);
 
+  // §2026-06-02 甲方需求 — 媒体列表模糊搜索 + 过滤(类型 / 状态)。
+  const q = search.trim().toLowerCase();
   const filteredWorks = works.filter(item => {
-    if (filter === 'All') return true;
-    return item.category === filter;
+    if (filter !== 'All' && item.category !== filter) return false;
+    if (statusFilter !== 'all') {
+      const isPub = item.status === 'published';
+      if (statusFilter === 'published' && !isPub) return false;
+      if (statusFilter === 'draft' && isPub) return false;
+    }
+    if (q) {
+      const hay = `${item.title || ''} ${item.artist || ''} ${item.id || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
   });
   const pagination = useAdminPagination(filteredWorks, 50);
+  // 搜索/过滤变更回第 1 页(分页 hook 只在越界时回,这里显式回更直觉)。
+  React.useEffect(() => { pagination.setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, filter, statusFilter]);
 
   return (
     <div>
       <CloudflareStreamUploader />
       
-      <div className="flex items-center gap-4 mb-6 mt-4">
+      <div className="flex flex-wrap items-center gap-3 mb-6 mt-4">
+        {/* 类型过滤 */}
         <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
           {['All', 'Image', 'Video'].map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${filter === f ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${filter === f ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
             >
               {f === 'All' ? 'All Works' : f + 's'}
             </button>
           ))}
         </div>
+        {/* 状态过滤 */}
+        <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+          {[{ id: 'all', label: 'All Status' }, { id: 'published', label: 'Published' }, { id: 'draft', label: 'Draft' }].map(s => (
+            <button
+              key={s.id}
+              onClick={() => setStatusFilter(s.id)}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${statusFilter === s.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        {/* 模糊搜索:标题 / 用户 / ID */}
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="搜索标题 / 用户 / ID…"
+            className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-8 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white cursor-pointer"
+              aria-label="清除搜索"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {/* 结果计数 */}
+        <span className="text-xs text-zinc-500 whitespace-nowrap tabular-nums">{filteredWorks.length} / {works.length}</span>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -4146,7 +4196,7 @@ const WorksView = ({ works, onDelete }) => {
       ))}
       {filteredWorks.length === 0 && (
         <div className="col-span-full py-12 text-center text-zinc-500">
-          No works found for this filter.
+          No works match the current search / filter.
         </div>
       )}
       </div>
