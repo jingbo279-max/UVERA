@@ -1521,11 +1521,9 @@ function IndexPage() {
                           return;
                         }
                       }
-                      if (activeSection === 'discover') {
-                        openImmerse(item.id);
-                      } else {
-                        setLightboxItem(item);
-                      }
+                      /* §2026-06-01 — 原非 discover 分支落 setLightboxItem(round-102 死
+                       * stub)→ 点击不播放。统一走 openImmerse,任何挂此 grid 的 section 都能播。 */
+                      openImmerse(item.id);
                     }}
                     onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
                     onCardHover={setGridPlayerItem}
@@ -1738,8 +1736,11 @@ function IndexPage() {
             rootId={activeSeriesTree.rootId}
             onClose={() => setActiveSeriesTree(null)}
             onPlay={(node) => {
-               setLightboxItem({ ...node, title: node.title, video: node.video });
-               setIsPlaying(true);
+               /* §2026-06-01 — 同 BUG-004:原 setLightboxItem 接 round-102 死 stub,
+                * 剧集树点节点不播放。节点本身是 recommended_content 行(SeriesTreeOverlay
+                * 从该表取),node.id 即可被 openImmerse 解析 → 关 overlay 进 SparkMode 沉浸态。 */
+               setActiveSeriesTree(null);
+               openImmerse(node.id);
             }}
             onCreateBranch={() => {
               const item = lightboxItem || shuffledMediaItems.find(i => i.id === activeSeriesTree.rootId) || {};

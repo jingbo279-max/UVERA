@@ -69,6 +69,10 @@ tags: [bug, ops, openai, sentry, frontend]
 - **现象**:用户个人主页(自己 / `/u/:userId`)瀑布流媒体点击后无任何反应,进不了播放页
 - **根因**:两处 `onPlay={(item) => setLightboxItem(item)}` 接的是 round-102 已掏空的 `LightboxPlayer` stub(`return null`)→ 点了没播放器。与 round-106 搜索结果 bug 同源(同一个废弃 stub)。
 - **修法**:两个主页 onPlay 统一改用 round-106 同款 —— series → `/series/:realId`(paywall 页),否则 `openImmerse(item.id)` 开 SparkMode 沉浸态。纯前端。
+- **2026-06-01 全仓审计(同源 stub)** —— 排查所有 `setLightboxItem(<具体 item>)` 入口,又发现并修:
+  - ✅ **SeriesTreeOverlay 节点点击**(`index.jsx` L1741):沉浸态点剧集树图标 → overlay → 点节点 → 原 `setLightboxItem` 死 stub。节点是 `recommended_content` 行,改 `setActiveSeriesTree(null) + openImmerse(node.id)`。**活的真 bug,已修。**
+  - ✅ **主 MasonryGrid 非-discover 兜底**(`index.jsx` L1527):`else { setLightboxItem(item) }` 改 `openImmerse(item.id)`(防御性,防任何挂此 grid 的 section 点击不播)。
+  - ⏳ **GridPlayer「Lightbox View」按钮**(`GridPlayer.jsx` L358 → `switchToLightboxView` → `setLightboxItem`):lightbox 概念已废,此按钮指向死 stub。GridPlayer 仅「频道页」显示(channel 概念 2026-04-23 已大半下线,可能近废弃路径)。**待决:重接 openImmerse 还是直接删按钮(UX 决策)。**
 
 ---
 
