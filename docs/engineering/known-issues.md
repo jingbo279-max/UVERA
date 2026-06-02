@@ -4,7 +4,7 @@ type: doc
 status: active
 owner: Claude
 created: 2026-05-30
-updated: 2026-05-31
+updated: 2026-06-02
 tags: [bug, ops, openai, sentry, frontend]
 ---
 
@@ -17,8 +17,9 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-001 · OpenAI 出口区域路由失败(storyboard_image)
 
-- **状态**:🔴 OPEN · 待修
-- **影响**:近 45 天 **29 次失败,5 个用户中招**(2026-05-22 ~ 2026-05-28,持续中)
+- **状态**:🟡 间歇性 · 近期未复发(2026-06-02 清查降级)
+- **影响**:5/22~5/28 共 29 次失败 / 5 用户。**清查(2026-06-02):5/28 之后连续 5 天(5/29~6/02)0 复发** → 不再"持续中"。属**间歇性**(CF 出口节点偶发命中 OpenAI 区域黑名单),可能再现。
+- **当前结论**:未在烧,降为观察。下方"修法方向"(区域固定 / 备用 vendor)仍是值得做的加固,但不紧急;若再次成片复发再优先。
 - **现象**:`storyboard_image` 走 OpenAI,报 `unsupported_country_region_territory` 403 / "OpenAI 在当前地区不可用",自动重试 3 次仍失败 → 用户分镜图生成失败
 - **根因**:Cloudflare Workers 出口节点跨地区调度,**有时命中 OpenAI 的区域黑名单**(命中不支持的出口 IP)
 - **数据源**:`public.generation_logs` WHERE `status='failed' AND vendor='openai' AND generation_type='storyboard_image'`
@@ -49,10 +50,10 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-002 · RangeError: Maximum call stack size exceeded(/discover/browse)
 
-- **状态**:🟡 OPEN · 待下次带 source map 的部署后复现即可定位
-- **影响**:近 14 天 **68 次**,Chrome Mobile iOS 等
+- **状态**:🟡 OPEN · 休眠中(2026-06-02 清查:lastSeen 5/31,近 2 天 0)
+- **影响**:总计 ~69 次,Chrome Mobile iOS 等;**lastSeen 2026-05-31**,近 2 天未再现。
 - **现象**:`/discover/browse` 页爆栈(疑似某处无限递归 / 渲染循环)
-- **进展**:source map 上传管线 2026-06-01 已跑通(release 1.2.0)。**下一次 `npm run deploy`(带 token 构建)后,该错若再现,Sentry 堆栈即为可读源码行号** → 届时 Claude 可直接定位递归点。
+- **进展**:source map 上传管线已就绪(release 1.2.0,debug-id 匹配)。该错自 5/31 起未再现 → 暂无可读堆栈样本;**下次再现时 Sentry 堆栈即为可读源码行号**,Claude 可直接定位。保持监控。
 
 ## BUG-003 · NotSupportedError: 媒体元素无可用源(/create/short)
 
@@ -90,6 +91,24 @@ tags: [bug, ops, openai, sentry, frontend]
 - **处理(两层,均已完成 2026-06-02)**:
   1. ✅ **数据层下架**:确认是编码失败(见"状态判定")。已 `UPDATE recommended_content SET published=false WHERE id='22adb06c…'`(**下架,可逆,未硬删数据**)→ 移出 feed。全 feed 已扫,仅此 1 条孤儿,无需批量清理。
   2. ✅ **前端兜底**(`MasonryGrid.jsx`):卡片封面/缩略图 `onError` → 记 `coverErrors[id]` → 占位层显示 **"视频不可用"**(FilmSlate 图标 + 文字),不再只剩神秘底色;video 元数据加载成功(`onLoadedMetadata`)时清掉该标记,避免"封面挂了但视频其实能播"的误判。今后再出现 Stream 424 孤儿,用户会看到明确不可用提示而非空白彩色块。
+
+---
+
+## 🔎 清查记录 · 2026-06-02
+
+用 Supabase `generation_logs` + Sentry 只读 API 逐条复核:
+
+| Bug | 复查结论 |
+|---|---|
+| **BUG-001** OpenAI 区域失败 | 🟡 5/28 后连续 5 天 0 复发 → 降级"间歇性·观察"(详见条目) |
+| **BUG-002** RangeError 爆栈 | 🟡 lastSeen 5/31,近 2 天 0 → 休眠;source map 已就绪,再现即可读 |
+| **BUG-003** video 无源 | ✅ 修复后已掉出活跃榜,确认止血 |
+| **BUG-004** 主页/剧集树/grid 播放 | ✅ 已修上线 |
+| **BUG-005** Stream 424 孤儿 | ✅ 下架 + 前端兜底,全 feed 仅此 1 条 |
+
+**清查新发现(已闭环)**:Sentry 出现 `ReferenceError: lightboxItem is not defined`(~20 次,lastSeen 6/02 03:21)—— 是 GridPlayer/Lightbox 死代码清理那次中间态坏 bundle(`fb449af`)的残留,已被 `9dfacf2` 修复(补掉 `onLogoClick` 漏删的 `setLightboxItem`)。属一次性事故,非活 bug。
+
+**噪音现状**:Supabase Web Locks / removeChild 翻译噪音 / 陈旧构建等家族的事件 lastSeen 多 ≤5/31,降噪过滤(`src/sentry.js` `ignoreErrors`)+ 各修复上线后**新事件基本停止**。这些老 issue 在 Sentry 里仍是 "unresolved" 状态(只读 token 不能改),**建议 fei/Leon 在 Sentry UI 里把这批噪音 issue 批量 Resolve**,面板更清爽;之后新冒出的才是真信号。
 
 ---
 
