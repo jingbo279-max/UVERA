@@ -4109,33 +4109,33 @@ const WorksView = ({ works, onDelete }) => {
     <div>
       <CloudflareStreamUploader />
       
-      <div className="flex flex-wrap items-center gap-3 mb-6 mt-4">
+      <div className="flex items-center gap-1.5 mb-6 mt-4">
         {/* 类型过滤 */}
-        <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+        <div className="flex shrink-0 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
           {['All', 'Image', 'Video'].map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${filter === f ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${filter === f ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
             >
               {f === 'All' ? 'All Works' : f + 's'}
             </button>
           ))}
         </div>
         {/* 状态过滤 */}
-        <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+        <div className="flex shrink-0 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
           {[{ id: 'all', label: 'All Status' }, { id: 'published', label: 'Published' }, { id: 'draft', label: 'Draft' }].map(s => (
             <button
               key={s.id}
               onClick={() => setStatusFilter(s.id)}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${statusFilter === s.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
+              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${statusFilter === s.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
             >
               {s.label}
             </button>
           ))}
         </div>
         {/* 模糊搜索:标题 / 用户 / ID */}
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="relative flex-1 min-w-[80px]">
           <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
           <input
             type="text"
@@ -4155,7 +4155,7 @@ const WorksView = ({ works, onDelete }) => {
           )}
         </div>
         {/* 创建时间范围过滤:yyyy-mm-dd 至 yyyy-mm-dd(按 createdAt,含两端)*/}
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <input
             type="date"
             value={dateFrom}
@@ -4185,7 +4185,7 @@ const WorksView = ({ works, onDelete }) => {
           )}
         </div>
         {/* 视图模式切换:缩略图 / 文件列表 */}
-        <div className="flex bg-zinc-900 border border-zinc-800 rounded-lg p-1">
+        <div className="flex shrink-0 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
           {[{ id: 'grid', label: '缩略图', Icon: SquaresFour }, { id: 'list', label: '文件列表', Icon: Rows }].map(v => (
             <button
               key={v.id}
@@ -4198,7 +4198,7 @@ const WorksView = ({ works, onDelete }) => {
           ))}
         </div>
         {/* 结果计数 */}
-        <span className="text-xs text-zinc-500 whitespace-nowrap tabular-nums">{filteredWorks.length} / {works.length}</span>
+        <span className="shrink-0 text-xs text-zinc-500 whitespace-nowrap tabular-nums">{filteredWorks.length} / {works.length}</span>
       </div>
       
       {filteredWorks.length === 0 ? (
