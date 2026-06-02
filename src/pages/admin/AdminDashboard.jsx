@@ -4072,10 +4072,15 @@ const WorksView = ({ works, onDelete }) => {
   const [filter, setFilter] = useState('All');                 // All | Image | Video
   const [statusFilter, setStatusFilter] = useState('all');     // all | published | draft
   const [search, setSearch] = useState('');                    // 模糊搜索:标题 / 用户 / ID
+  const [dateFrom, setDateFrom] = useState('');                // 创建时间范围起 yyyy-mm-dd
+  const [dateTo, setDateTo] = useState('');                    // 创建时间范围止 yyyy-mm-dd
   const [playingVideo, setPlayingVideo] = useState(null);
 
-  // §2026-06-02 甲方需求 — 媒体列表模糊搜索 + 过滤(类型 / 状态)。
+  // §2026-06-02 甲方需求 — 媒体列表模糊搜索 + 过滤(类型 / 状态 / 创建时间范围)。
   const q = search.trim().toLowerCase();
+  // 本地时区边界:起 = 当天 00:00:00,止 = 当天 23:59:59.999(含两端)。
+  const fromTs = dateFrom ? new Date(dateFrom + 'T00:00:00').getTime() : null;
+  const toTs   = dateTo   ? new Date(dateTo   + 'T23:59:59.999').getTime() : null;
   const filteredWorks = works.filter(item => {
     if (filter !== 'All' && item.category !== filter) return false;
     if (statusFilter !== 'all') {
@@ -4087,11 +4092,17 @@ const WorksView = ({ works, onDelete }) => {
       const hay = `${item.title || ''} ${item.artist || ''} ${item.id || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
+    if (fromTs != null || toTs != null) {
+      const t = item.createdAt ? new Date(item.createdAt).getTime() : NaN;
+      if (Number.isNaN(t)) return false;          // 无创建时间的,时间过滤生效时排除
+      if (fromTs != null && t < fromTs) return false;
+      if (toTs != null && t > toTs) return false;
+    }
     return true;
   });
   const pagination = useAdminPagination(filteredWorks, 50);
   // 搜索/过滤变更回第 1 页(分页 hook 只在越界时回,这里显式回更直觉)。
-  React.useEffect(() => { pagination.setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, filter, statusFilter]);
+  React.useEffect(() => { pagination.setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, filter, statusFilter, dateFrom, dateTo]);
 
   return (
     <div>
@@ -4137,6 +4148,36 @@ const WorksView = ({ works, onDelete }) => {
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white cursor-pointer"
               aria-label="清除搜索"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {/* 创建时间范围过滤:yyyy-mm-dd 至 yyyy-mm-dd(按 createdAt,含两端)*/}
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={e => setDateFrom(e.target.value)}
+            className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark] cursor-pointer"
+            title="创建时间起"
+          />
+          <span className="text-zinc-500 text-sm">至</span>
+          <input
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={e => setDateTo(e.target.value)}
+            className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark] cursor-pointer"
+            title="创建时间止"
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              onClick={() => { setDateFrom(''); setDateTo(''); }}
+              className="text-zinc-500 hover:text-white cursor-pointer p-1"
+              aria-label="清除时间范围"
+              title="清除时间范围"
             >
               <X size={14} />
             </button>
