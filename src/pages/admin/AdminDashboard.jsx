@@ -3503,6 +3503,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
   const [refundOrder, setRefundOrder] = React.useState(null);
   const [detailOrderNo, setDetailOrderNo] = React.useState(null);
   const [showReconcile, setShowReconcile] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
 
   const dateRangeFromFilter = (f) => {
     if (f === 'all') return { from: null, to: null };
@@ -3542,6 +3543,90 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       setError(e.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // §2026-06-02 甲方需求 — 导出 Excel(CSV + UTF-8 BOM,Excel 双击直开)。
+  //   按"当前筛选条件"(search / status / date / showVoided)循环翻页拉全部
+  //   匹配订单,而不只是当前页 50 条。纯调已有只读接口,不动后端。
+  const exportOrders = async () => {
+    setExporting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+      const { from, to } = dateRangeFromFilter(dateFilter);
+      const EXPORT_PER_PAGE = 200;
+      let pageN = 1, all = [], grandTotal = Infinity;
+      while (all.length < grandTotal) {
+        const params = new URLSearchParams();
+        if (search.trim()) params.set('search', search.trim());
+        if (statusFilter !== 'all') params.set('status', statusFilter);
+        if (from) params.set('from', from);
+        if (to) params.set('to', to);
+        if (showVoided) params.set('voided', 'include');
+        params.set('page', String(pageN));
+        params.set('perPage', String(EXPORT_PER_PAGE));
+        const r = await fetch(`/api/admin/orders/list?${params.toString()}`, {
+          headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        const data = await r.json();
+        if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
+        const batch = data.orders || [];
+        all.push(...batch);
+        grandTotal = data.total || all.length;
+        if (batch.length === 0 || pageN > 500) break;   // 安全阀:无更多 / 硬上限
+        pageN++;
+      }
+
+      const statusLabel = (o) =>
+        o.voided_at ? 'Voided'
+        : (o.refunded_at || o.refunded_amount) ? (Number(o.refunded_amount) < Number(o.amount) ? 'Refunded (partial)' : 'Refunded')
+        : Number(o.status) === 1 ? 'Paid'
+        : 'Pending';
+      const fmtDate = (v) => v ? new Date(v).toLocaleString() : '';
+      const columns = [
+        { key: 'orderNo',          label: 'Order No' },
+        { key: 'createdAt',        label: 'Date',           format: fmtDate },
+        { key: 'userName',         label: 'Payer Name' },
+        { key: 'userEmail',        label: 'Payer Email' },
+        { key: 'userId',           label: 'User ID' },
+        { key: 'subject',          label: 'Subject / Plan' },
+        { key: 'amount',           label: 'Amount (USD)',    format: (v) => Number(v || 0).toFixed(2) },
+        { key: '_status',          label: 'Status',          format: (_, o) => statusLabel(o) },
+        { key: 'source',           label: 'Source' },
+        { key: 'refunded_amount',  label: 'Refunded (USD)',  format: (v) => (v != null && v !== '') ? Number(v).toFixed(2) : '' },
+        { key: 'refunded_at',      label: 'Refunded At',     format: fmtDate },
+        { key: 'refunded_reason',  label: 'Refund Reason' },
+        { key: 'refundedByEmail',  label: 'Refunded By' },
+        { key: 'voided_at',        label: 'Voided At',       format: fmtDate },
+        { key: 'voided_reason',    label: 'Void Reason' },
+        { key: 'voidedByEmail',    label: 'Voided By' },
+        { key: 'credits_deducted', label: 'Tokens Deducted' },
+      ];
+      const escapeCell = (v) => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [
+        columns.map(c => escapeCell(c.label)).join(','),
+        ...all.map(row => columns.map(c => escapeCell(c.format ? c.format(row[c.key], row) : row[c.key])).join(',')),
+      ];
+      const csv = '﻿' + lines.join('\r\n');  // BOM → Excel UTF-8 正确识别中文
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ts = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+      a.download = `uvera_orders_${ts}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert('导出失败: ' + e.message);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -3683,8 +3768,18 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
           <ArrowsClockwise size={12} /> Reconcile w/ Stripe
         </button>
         <button
+          onClick={exportOrders}
+          disabled={exporting}
+          className="px-3 py-1 text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-600/40 rounded-md transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          title="按当前筛选条件导出全部订单为 Excel(CSV/UTF-8)"
+        >
+          {exporting
+            ? <><CircleNotch size={12} className="animate-spin" /> 导出中…</>
+            : <><DownloadSimple size={12} /> 导出 Excel</>}
+        </button>
+        <button
           onClick={load}
-          className="px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1"
+          className="px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1 cursor-pointer"
         >
           <ArrowsClockwise size={12} /> Refresh
         </button>
