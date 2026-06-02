@@ -76,7 +76,7 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-005 · 瀑布流某 card 只有底色、无视频且点击不能播(CF Stream 424)
 
-- **状态**:🔴 OPEN · 待查
+- **状态**:✅ 2026-06-02 已处理(坏视频已下架 + 前端兜底已加)
 - **来源**:甲方反馈(2026-06-02)
 - **现象**:Discover 瀑布流里某张 card 不显示视频/缩略图、只有底色,点击进沉浸态也无法播放。
 - **定位**:出问题的是 feed 条目 **"Ashes on My Shoes"**
@@ -87,9 +87,9 @@ tags: [bug, ops, openai, sentry, frontend]
 - **状态判定(2026-06-02 实测)**:**编码失败 / error 态**(最可能),**不是"已删"也不是"还在处理"**。依据:① 424 ≠ 404 → UID 在 CF Stream 仍存在(已删会 404);② 创建于 2026-05-28(~5 天前),而 CF Stream 编码仅需几分钟 → 不可能还卡在 processing(早该超时转 error)。100% 权威态需查 CF Stream Dashboard(搜该 UID 看 `status.state` + `errorReasonCode`)或 Stream API,但证据已足够指向 error。
 - **全 feed 扫描结果(2026-06-02)**:用浏览器 fetch 探活了**全部 437 个已发布 Stream 视频的 manifest**,**只有这 1 个 424,其余 436 个全部 200 正常 —— feed 里没有其它 Stream 孤儿。**(注:本机/沙箱 DNS 解析不了 `videodelivery.net`,curl 探活全 000;改用真实浏览器 fetch 才探通,CF Stream manifest 带 CORS 可读 status。)
 - **(噪音排除)**:同时打印的 `beforeinstallpromptevent.preventDefault()`(PWA 安装横幅)、`cdn-cgi/rum ERR_CONNECTION_CLOSED`(CF RUM 监控 beacon)与本 bug **无关**,可忽略。
-- **修法方向(两层)**:
-  1. **数据层(费/运营)**:✅ 已确认是**编码失败**(见上"状态判定")。处理:把这条 `recommended_content`(id `22adb06c…`)下架(`published=false`)或重传源视频。**全 feed 已扫,仅此 1 条孤儿,无需批量清理。**
-  2. **前端兜底(可独立做)**:对缩略图加载失败 / manifest 不可用的 Stream 条目做优雅降级(显示"视频不可用"占位、或直接从 feed 过滤掉),而不是只剩底色 + 点击无反应。涉及 `MasonryGrid` 缩略图 `onError` + 播放器 manifest 错误处理。
+- **处理(两层,均已完成 2026-06-02)**:
+  1. ✅ **数据层下架**:确认是编码失败(见"状态判定")。已 `UPDATE recommended_content SET published=false WHERE id='22adb06c…'`(**下架,可逆,未硬删数据**)→ 移出 feed。全 feed 已扫,仅此 1 条孤儿,无需批量清理。
+  2. ✅ **前端兜底**(`MasonryGrid.jsx`):卡片封面/缩略图 `onError` → 记 `coverErrors[id]` → 占位层显示 **"视频不可用"**(FilmSlate 图标 + 文字),不再只剩神秘底色;video 元数据加载成功(`onLoadedMetadata`)时清掉该标记,避免"封面挂了但视频其实能播"的误判。今后再出现 Stream 424 孤儿,用户会看到明确不可用提示而非空白彩色块。
 
 ---
 

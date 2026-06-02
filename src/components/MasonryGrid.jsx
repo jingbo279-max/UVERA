@@ -642,6 +642,10 @@ export default function MasonryGrid({
    * trade-off vs the "empty box" alternative. Long-term fix is a server-
    * side backfill of recommended_content.aspect_ratio. */
   const [detectedAspectRatios, setDetectedAspectRatios] = useState({});
+  // §2026-06-02 BUG-005 — 缩略图加载失败的卡(如 CF Stream 424 孤儿)→ 占位层
+  //   显示"视频不可用"兜底,而不是只剩一块底色 + 点击无反应。video 元数据
+  //   成功加载时会清掉该标记(避免"封面挂了但视频其实能播"的误判)。
+  const [coverErrors, setCoverErrors] = useState({});
 
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
@@ -805,6 +809,14 @@ export default function MasonryGrid({
                       background: 'radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.12) 0%, transparent 65%)',
                     }}
                   />
+                  {/* §2026-06-02 BUG-005 — 封面/缩略图加载失败(如 CF Stream 424
+                      孤儿)→ 明确提示"视频不可用",而不是只剩一块神秘底色。 */}
+                  {coverErrors[item.id] && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/35 text-white/85 pointer-events-none">
+                      <FilmSlate size={isSmallScreen ? 22 : 28} weight="duotone" />
+                      <span className="text-[10px] font-medium tracking-wide">视频不可用</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Cover image — alt="" prevents double-title on load error;
@@ -817,7 +829,7 @@ export default function MasonryGrid({
                   <img
                     src={item.cover}
                     alt=""
-                    onError={e => { e.currentTarget.style.display = 'none'; }}
+                    onError={e => { e.currentTarget.style.display = 'none'; setCoverErrors(prev => prev[item.id] ? prev : { ...prev, [item.id]: true }); }}
                     onLoad={e => {
                       const w = e.currentTarget.naturalWidth;
                       const h = e.currentTarget.naturalHeight;
@@ -871,6 +883,9 @@ export default function MasonryGrid({
                        metadata gives us videoWidth/videoHeight. Same drift
                        threshold + idempotent setState as the cover onLoad. */
                     onLoadedMetadata={e => {
+                      // §2026-06-02 BUG-005 — 视频元数据加载成功 = 能播,清掉
+                      //   "视频不可用"误判(封面挂了但视频其实正常的情况)。
+                      setCoverErrors(prev => { if (!prev[item.id]) return prev; const n = { ...prev }; delete n[item.id]; return n; });
                       const v = e.target;
                       const w = v?.videoWidth, h = v?.videoHeight;
                       if (!w || !h) return;
