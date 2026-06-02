@@ -33,7 +33,6 @@ export default function SelfProfilePage({
   toggleSave,
   onPlay,
   onChain,
-  onCardHover,
   cardRefs,
   videoRefs,
   audioRefs,
@@ -381,7 +380,6 @@ export default function SelfProfilePage({
             toggleSave={toggleSave}
             onPlay={onPlay}
             onChain={onChain}
-            onCardHover={onCardHover}
             cardRefs={cardRefs}
             videoRefs={videoRefs}
             audioRefs={audioRefs}

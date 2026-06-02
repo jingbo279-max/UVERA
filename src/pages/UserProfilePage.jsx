@@ -28,7 +28,6 @@ export default function UserProfilePage({
   toggleSave,
   onPlay,
   onChain,
-  onCardHover,
   cardRefs,
   videoRefs,
   audioRefs,
@@ -320,7 +319,6 @@ export default function UserProfilePage({
             toggleSave={toggleSave}
             onPlay={onPlay}
             onChain={onChain}
-            onCardHover={onCardHover}
             cardRefs={cardRefs}
             videoRefs={videoRefs}
             audioRefs={audioRefs}

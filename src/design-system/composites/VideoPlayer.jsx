@@ -15,7 +15,7 @@ import UnifiedVideoPlayer from '../../components/UnifiedVideoPlayer';
  * 决定一组 default 行为(customControls / autoPlay / loading overlay / 各
  * action row 按钮 visibility)。每个具体 prop 可单独 override。
  *
- *   primary       — 用户主播放 (LightboxPlayer / SeriesDetail / Library / SparkMode)
+ *   primary       — 用户主播放 (SparkMode / SeriesDetail / Library)
  *                   = customControls + showLoadingOverlay + showQualitySelector +
  *                     autoPlay + 完整 action row (vol/res/speed/autoplay/fullscreen)
  *

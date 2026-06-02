@@ -46,7 +46,7 @@ export function labelForLevel(level) {
 
 // §2026-05-23 fei: lazy-load hls.js (~500KB).
 //   Before: static `import Hls from 'hls.js'` pulled it into whatever bundle
-//     this component lived in. Once Hero/MasonryGrid/LightboxPlayer migrated
+//     this component lived in. Once Hero/MasonryGrid/SparkMode migrated
 //     to UnifiedVideoPlayer (all eager-loaded by Explore page), hls.js
 //     leaked into the main bundle and made it ~500KB heavier — for users
 //     who'd never even open SparkMode.
@@ -206,7 +206,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
      * Default **false** — 开启会包一层 wrapper div (overlay mount point),fei
      * round-81 注释明确 Hero/MasonryGrid 等 caller 假设 root = <video>,wrap
      * 会破坏 layout (object-cover 等 className 跑去 wrapper)。主播放 caller
-     * (LightboxPlayer / LibraryPage / SparkMode / SeriesDetailPage) 显式
+     * (LibraryPage / SparkMode / SeriesDetailPage) 显式
      * opt-in `showLoadingOverlay={true}`。
      *
      * Loading state delayed 200ms 才 fade-in,< 200ms 完成的加载不会闪屏。 */

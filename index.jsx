@@ -20,7 +20,6 @@ import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
 import MasonryGrid    from './src/components/MasonryGrid';
 import SeriesTreeOverlay from './src/components/SeriesTreeOverlay';
-import LightboxPlayer from './src/components/LightboxPlayer';
 import StudioPage        from './src/components/StudioPage';
 import SearchResults     from './src/components/SearchResults';
 import SubscriptionPage  from './src/pages/SubscriptionPage';
@@ -34,9 +33,6 @@ import UserProfilePage   from './src/pages/UserProfilePage';
 // every route gets the update toast, not just IndexPage-served paths.
 import InstallAppBanner  from './src/components/InstallAppBanner';
 import CreateSpotlightCanvas from './src/components/CreateSpotlightCanvas';
-
-/* GridPlayer is lazy-loaded: not needed on the home landing page */
-const GridPlayer = lazy(() => import('./src/components/GridPlayer'));
 
 /* CreateMusicPage is lazy-loaded */
 const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPage'));
@@ -499,15 +495,6 @@ function IndexPage() {
     } catch { /* JSON 损坏／localStorage 不可用都忽略 */ }
   }, [activeSection]);
 
-  /* ── Clear player when navigating to non-playback pages ── */
-  const NO_PLAYER_SECTIONS = new Set(['subscription', 'studio', 'library', 'create-story', 'create', 'profile', 'user-profile', 'wallet', 'settings', 'preferences', 'help', 'legal', 'logout']);
-  useEffect(() => {
-    if (NO_PLAYER_SECTIONS.has(activeSection) && lightboxItem) {
-      setLightboxItem(null);
-      setIsPlaying(false);
-    }
-  }, [activeSection]);
-
   /* ── SparkMode 模态：Esc 退出 + body scroll 锁 ──
    * Esc：键盘退出 immerse（桌面友好，跟 Lightbox / 系统模态一致体感）
    * Body lock：iOS Safari 防滚动穿透到下层 Discover 的兜底（modal position:fixed
@@ -583,18 +570,10 @@ function IndexPage() {
     return () => obs.disconnect();
   }, []);
 
-  /* null = grid/channel view, mediaItem = Lightbox view */
-  const [lightboxItem,   setLightboxItem]  = useState(null);
-
-  /* Item currently shown in GridPlayer (Mini Player).
-     Set on card hover and when switching from Lightbox → Grid view.
-     Cleared on section change. */
-  const [gridPlayerItem, setGridPlayerItem] = useState(null);
-
   /* ── Sidebar + breakpoints ── */
   const sidebar = useSidebarState();
 
-  /* Separate open/close state for forced-overlay pages (Lightbox, Create Music).
+  /* Separate open/close state for forced-overlay pages (Create Music).
      Cannot reuse sidebar.isOpen because useSidebarState has a useEffect that
      auto-resets isOpen=false on non-mobile viewports. */
   const [forcedOverlayOpen, setForcedOverlayOpen] = useState(false);
@@ -602,9 +581,8 @@ function IndexPage() {
   /* 2026-05-08 Leon — 'create' 从 forced overlay 列表移除：
    * Create 频道 (StoryGenerator 入口) 是 section page，非 modal/immerse，
    * sidebar + profile pill 应正常 render 方便调试时切其他频道。
-   * lightboxItem (沉浸态 video modal) + create-music (VideoEditor 全屏)
-   * 仍 forced overlay。 */
-  const isForced = !!(lightboxItem || activeSection === 'create-music');
+   * create-music (VideoEditor 全屏) 仍 forced overlay。 */
+  const isForced = activeSection === 'create-music';
 
   const effectiveSidebar = isForced
     ? {
@@ -617,11 +595,7 @@ function IndexPage() {
       }
     : sidebar;
 
-  /* Close forced overlay when leaving lightbox or create-music page */
-  useEffect(() => {
-    if (!lightboxItem) setForcedOverlayOpen(false);
-  }, [!!lightboxItem]);
-
+  /* Close forced overlay when leaving create-music page */
   useEffect(() => {
     if (activeSection !== 'create-music') setForcedOverlayOpen(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -798,12 +772,11 @@ function IndexPage() {
 
   const retryDiscoverFetch = () => setDiscoverFetchAttempt(n => n + 1);
 
-  /* ── Section change cleanup: reset filter, hover state, GridPlayer item,
+  /* ── Section change cleanup: reset filter, hover state,
      and pause any playing grid media ── */
   useEffect(() => {
     setActiveFilter(null);
     setHoveredCard(null);
-    setGridPlayerItem(null);
     setHeroSlide(0);
     /* discoverTab 统一默认 'discover'（Spark 已合入 Discover immerse 态，不再单独 segment）。
      * discoverView/sparkItemId 由 URL 驱动（见 pathname useEffect），此处不手动重置，
@@ -842,18 +815,6 @@ function IndexPage() {
     : filteredMediaItems;
 
   const chips = HOME_CHIPS;
-
-  /* ── Lightbox prev / next within the same media kind ── */
-  const sameTypeItems    = lightboxItem ? shuffledMediaItems.filter(i => i.mediaKind === lightboxItem.mediaKind) : [];
-  const currentTypeIndex = lightboxItem ? sameTypeItems.findIndex(i => i.id === lightboxItem.id) : -1;
-  const prevLightboxItem = currentTypeIndex > 0                        ? sameTypeItems[currentTypeIndex - 1] : null;
-  const nextLightboxItem = currentTypeIndex < sameTypeItems.length - 1 ? sameTypeItems[currentTypeIndex + 1] : null;
-
-  /* ── GridPlayer prev / next within the same media kind ── */
-  const gpSameTypeItems  = gridPlayerItem ? shuffledMediaItems.filter(i => i.mediaKind === gridPlayerItem.mediaKind) : [];
-  const gpTypeIndex      = gridPlayerItem ? gpSameTypeItems.findIndex(i => i.id === gridPlayerItem.id) : -1;
-  const prevGridItem     = gpTypeIndex > 0                        ? gpSameTypeItems[gpTypeIndex - 1] : null;
-  const nextGridItem     = gpTypeIndex < gpSameTypeItems.length - 1 ? gpSameTypeItems[gpTypeIndex + 1] : null;
 
   /* ── Helpers ── */
   /* toggleLike / toggleSave 重构（2026-04-21）
@@ -920,24 +881,6 @@ function IndexPage() {
     }
   };
 
-  /* ── View Toggle: Lightbox → Grid ──
-     Transfers the currently playing item to GridPlayer. Stays on current section
-     (2026-04-23 — 旧的"跳到对应频道"逻辑随 findChannelForItem 一起下线)。 */
-  const switchToGridView = () => {
-    if (!lightboxItem) return;
-    setGridPlayerItem(lightboxItem);
-    setLightboxItem(null);
-    // isPlaying stays true — GridPlayer picks it up and continues playing
-  };
-
-  /* ── View Toggle: Grid → Lightbox ──
-     Transfers the GridPlayer's current item to Lightbox view. */
-  const switchToLightboxView = () => {
-    if (!gridPlayerItem) return;
-    setLightboxItem(gridPlayerItem);
-    // isPlaying stays as-is — LightboxPlayer auto-plays on item change
-  };
-
   /* ── IntersectionObserver: lazy-load video/audio when card enters scroll container ──
      root: scrollContainer (not null/viewport) — avoids overflow:hidden ancestor clipping.
      Re-observes on activeSection change so channel pages get the same preload behaviour. */
@@ -962,7 +905,7 @@ function IndexPage() {
   }, [shuffledMediaItems, scrollContainer, activeSection]);
 
   /* ── Global mute: sync grid card media elements only.
-     LightboxPlayer and GridPlayer manage their own mute state internally.
+     SparkMode immerse player manages its own mute state internally.
      Depends on visibleCards so newly-mounted videos also get synced. ── */
   useEffect(() => {
     Object.values(videoRefs.current).forEach(v => { if (v) v.muted = isMuted; });
@@ -1189,30 +1132,6 @@ function IndexPage() {
               </Suspense>
             </div>
 
-          ) : lightboxItem ? (
-            /* ── Lightbox view ─────────────────────────────────────── */
-            <div className={`flex-1 min-h-0 ${getMainPaddingLeft(effectiveSidebar.mode)}`}>
-              <LightboxPlayer
-                item={lightboxItem}
-                onClose={() => { setLightboxItem(null); setIsPlaying(false); }}
-                onPrev={prevLightboxItem ? () => setLightboxItem(prevLightboxItem) : null}
-                onNext={nextLightboxItem ? () => setLightboxItem(nextLightboxItem) : null}
-                onAutoPlayBranch={(branchItem) => setLightboxItem(branchItem)}
-                isPlaying={isPlaying}
-                setIsPlaying={setIsPlaying}
-                isMuted={isMuted}
-                setIsMuted={setIsMuted}
-                isSmallScreen={isSmallScreen}
-                likedItems={likedItems}
-                toggleLike={toggleLike}
-                savedItems={savedItems}
-                toggleSave={toggleSave}
-                onSwitchToGrid={switchToGridView}
-                onMakeYours={() => { setLightboxItem(null); setIsPlaying(false); setActiveSection('create-music'); }}
-                onBranchClick={(seriesId, rootId) => setActiveSeriesTree({ seriesId, rootId })}
-              />
-            </div>
-
           ) : activeSection === 'studio' ? (
             /* ── Studio page ────────────────────────────────────────── */
             <div
@@ -1275,10 +1194,8 @@ function IndexPage() {
                 toggleLike={toggleLike}
                 savedItems={savedItems}
                 toggleSave={toggleSave}
-                /* §2026-06-01 — 修甲方反馈"个人主页媒体点击不能播放":原 setLightboxItem
-                 * 渲染的是 round-102 已掏空的 LightboxPlayer stub(return null)→ 点了没播放器。
-                 * 改用 round-106 搜索/discover 同款:series → /series/:realId(paywall 页),
-                 * 否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
+                /* §2026-06-01 — 个人主页媒体点击:series → /series/:realId(paywall 页),
+                 * 否则 openImmerse(item.id) 开 SparkMode 沉浸态(全站唯一播放路径)。 */
                 onPlay={(item) => {
                   const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
                   if (isSeriesRoot) {
@@ -1289,7 +1206,6 @@ function IndexPage() {
                   openImmerse(item.id);
                 }}
                 onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
-                onCardHover={setGridPlayerItem}
                 cardRefs={cardRefs}
                 videoRefs={videoRefs}
                 audioRefs={audioRefs}
@@ -1317,10 +1233,8 @@ function IndexPage() {
                 toggleLike={toggleLike}
                 savedItems={savedItems}
                 toggleSave={toggleSave}
-                /* §2026-06-01 — 修甲方反馈"个人主页媒体点击不能播放":原 setLightboxItem
-                 * 渲染的是 round-102 已掏空的 LightboxPlayer stub(return null)→ 点了没播放器。
-                 * 改用 round-106 搜索/discover 同款:series → /series/:realId(paywall 页),
-                 * 否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
+                /* §2026-06-01 — 用户主页媒体点击:series → /series/:realId(paywall 页),
+                 * 否则 openImmerse(item.id) 开 SparkMode 沉浸态(全站唯一播放路径)。 */
                 onPlay={(item) => {
                   const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
                   if (isSeriesRoot) {
@@ -1331,7 +1245,6 @@ function IndexPage() {
                   openImmerse(item.id);
                 }}
                 onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
-                onCardHover={setGridPlayerItem}
                 cardRefs={cardRefs}
                 videoRefs={videoRefs}
                 audioRefs={audioRefs}
@@ -1354,10 +1267,9 @@ function IndexPage() {
               toggleLike={toggleLike}
               savedItems={savedItems}
               toggleSave={toggleSave}
-              /* §2026-05-30 round-106 — 修甲方反馈"搜索结果点击不进播放页":
-               * 原 setLightboxItem 渲染的是 round-102 已掏空的 LightboxPlayer stub
-               * (return null)→ 无任何播放器。改用 discover 主 feed 同款:series →
-               * /series/:realId(paywall 页),否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
+              /* §2026-05-30 round-106 — 搜索结果点击:series → /series/:realId
+               * (paywall 页),否则 openImmerse(item.id) 开 SparkMode 沉浸态
+               * (全站唯一播放路径,与 discover 主 feed 同款)。 */
               onPlay={(item) => {
                 setSearchQuery(null); // 清搜索态,避免过渡期 search 视图残留
                 const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
@@ -1526,7 +1438,6 @@ function IndexPage() {
                       openImmerse(item.id);
                     }}
                     onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
-                    onCardHover={setGridPlayerItem}
                     cardRefs={cardRefs}
                     videoRefs={videoRefs}
                     audioRefs={audioRefs}
@@ -1698,32 +1609,11 @@ function IndexPage() {
           )}
         </main>
 
-        {/* ── GridPlayer (Mini Player): shown on channel pages only, not discover / studio / lightbox / profile ── */}
-        {!lightboxItem && activeSection !== 'studio' && activeSection !== 'discover' && activeSection !== 'library' && activeSection !== 'create-music' && activeSection !== 'create' && activeSection !== 'search' && activeSection !== 'subscription' && activeSection !== 'profile' && activeSection !== 'user-profile' && !['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) && (
-          <Suspense fallback={null}>
-            <GridPlayer
-              isSmallScreen={isSmallScreen}
-              sidebar={sidebar}
-              item={gridPlayerItem}
-              isPlaying={isPlaying}
-              setIsPlaying={setIsPlaying}
-              isMuted={isMuted}
-              setIsMuted={setIsMuted}
-              likedItems={likedItems}
-              toggleLike={toggleLike}
-              onSwitchToLightbox={switchToLightboxView}
-              onPrev={prevGridItem ? () => setGridPlayerItem(prevGridItem) : null}
-              onNext={nextGridItem ? () => setGridPlayerItem(nextGridItem) : null}
-            />
-          </Suspense>
-        )}
-
         {/* ── Bottom Tab Bar (mobile only — 方案B) ─────────────────────────
          * Renders as a floating glass pill above the screen bottom edge.
          * Hidden on tablet/desktop where the sidebar handles navigation.
-         * Hidden during Lightbox (full-screen immersive playback).
          * Hidden during SparkMode fullscreen+playing (immerseChromeVisible=false). */}
-        {isSmallScreen && !lightboxItem && immerseChromeVisible && (
+        {isSmallScreen && immerseChromeVisible && (
           <BottomTabBar
             activeTab={activeBottomTab}
             onTabChange={handleBottomTab}
@@ -1736,14 +1626,13 @@ function IndexPage() {
             rootId={activeSeriesTree.rootId}
             onClose={() => setActiveSeriesTree(null)}
             onPlay={(node) => {
-               /* §2026-06-01 — 同 BUG-004:原 setLightboxItem 接 round-102 死 stub,
-                * 剧集树点节点不播放。节点本身是 recommended_content 行(SeriesTreeOverlay
+               /* §2026-06-01 — 节点本身是 recommended_content 行(SeriesTreeOverlay
                 * 从该表取),node.id 即可被 openImmerse 解析 → 关 overlay 进 SparkMode 沉浸态。 */
                setActiveSeriesTree(null);
                openImmerse(node.id);
             }}
             onCreateBranch={() => {
-              const item = lightboxItem || shuffledMediaItems.find(i => i.id === activeSeriesTree.rootId) || {};
+              const item = shuffledMediaItems.find(i => i.id === activeSeriesTree.rootId) || {};
               const by = item.artist ? ` by ${item.artist}` : '';
               localStorage.setItem('uvera_story_draft', JSON.stringify({
                 transcript: `[Branch] Based on "${item.title}"${by}. Continue the story in a new direction while keeping the established style, setting, and characters.`,

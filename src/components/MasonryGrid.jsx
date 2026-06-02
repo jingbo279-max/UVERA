@@ -597,7 +597,6 @@ export default function MasonryGrid({
   savedItems,
   toggleSave,
   onPlay = () => {},
-  onCardHover,        /* optional (item) => void — called on card mouseEnter for GridPlayer */
   cardRefs,
   videoRefs,
   audioRefs,
@@ -751,7 +750,6 @@ export default function MasonryGrid({
               className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
               onMouseEnter={() => {
                 setHoveredCard(item.id);
-                onCardHover?.(item);
                 if (item.video && videoRefs.current[item.id]) {
                   try {
                     const video = videoRefs.current[item.id];

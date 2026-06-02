@@ -17,8 +17,8 @@ import { levelShortEdge } from '../../components/UnifiedVideoPlayer';
  * PlayerActionBar — unified custom video controls overlay (visionOS spec)
  *
  * 2026-05-27 round-81 (Leon):
- *   全站 video player action bar 统一。UnifiedVideoPlayer / GridPlayer /
- *   LightboxPlayer 都复用这个 primitive,native <video controls> 在 desktop
+ *   全站 video player action bar 统一。UnifiedVideoPlayer / SparkMode
+ *   都复用这个 primitive,native <video controls> 在 desktop
  *   path 弃用,自建底栏统一 UX:
  *     · Volume btn — hover-expand 向左滑出 slider + click toggle mute
  *     · Resolution dropdown — Speed 左侧,hls.js levels[] 映射 (auto + 各档)

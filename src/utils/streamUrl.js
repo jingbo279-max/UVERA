@@ -18,7 +18,7 @@
  * component takes the UID alone and handles both natively.
  *
  * These helpers normalise detection + UID extraction so all rendering
- * surfaces (Hero, MasonryGrid, LightboxPlayer, SeriesDetailPage) treat
+ * surfaces (Hero, MasonryGrid, SparkMode, SeriesDetailPage) treat
  * Stream URLs identically.
  */
 
