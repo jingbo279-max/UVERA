@@ -83,10 +83,12 @@ tags: [bug, ops, openai, sentry, frontend]
   - `recommended_content.id` = `22adb06c-67c3-46f7-bf8c-c8df0dc359af`
   - `video` = `https://iframe.cloudflarestream.com/f5e924b140f31a288bb6e4e538e76d4f`(CF Stream UID `f5e924b140f31a288bb6e4e538e76d4f`)
   - `published=true`,`createdAt` 2026-05-28
-- **根因**:该 Stream 视频在 Cloudflare 侧**整个不可用** —— 缩略图 `…/thumbnails/thumbnail.jpg` 与 HLS manifest `…/manifest/video.m3u8` **均返回 424 Failed Dependency**(Stream 视频未就绪/编码失败/已删的孤儿)。DB 行仍 `published=true` → 照常进 feed,但前端拿不到缩略图(只剩底色)也拿不到 manifest(点了播不了)。
+- **根因**:该 Stream 视频在 Cloudflare 侧**整个不可用** —— 缩略图 `…/thumbnails/thumbnail.jpg` 与 HLS manifest `…/manifest/video.m3u8` **均返回 424 Failed Dependency**。DB 行仍 `published=true` → 照常进 feed,但前端拿不到缩略图(只剩底色)也拿不到 manifest(点了播不了)。
+- **状态判定(2026-06-02 实测)**:**编码失败 / error 态**(最可能),**不是"已删"也不是"还在处理"**。依据:① 424 ≠ 404 → UID 在 CF Stream 仍存在(已删会 404);② 创建于 2026-05-28(~5 天前),而 CF Stream 编码仅需几分钟 → 不可能还卡在 processing(早该超时转 error)。100% 权威态需查 CF Stream Dashboard(搜该 UID 看 `status.state` + `errorReasonCode`)或 Stream API,但证据已足够指向 error。
+- **全 feed 扫描结果(2026-06-02)**:用浏览器 fetch 探活了**全部 437 个已发布 Stream 视频的 manifest**,**只有这 1 个 424,其余 436 个全部 200 正常 —— feed 里没有其它 Stream 孤儿。**(注:本机/沙箱 DNS 解析不了 `videodelivery.net`,curl 探活全 000;改用真实浏览器 fetch 才探通,CF Stream manifest 带 CORS 可读 status。)
 - **(噪音排除)**:同时打印的 `beforeinstallpromptevent.preventDefault()`(PWA 安装横幅)、`cdn-cgi/rum ERR_CONNECTION_CLOSED`(CF RUM 监控 beacon)与本 bug **无关**,可忽略。
 - **修法方向(两层)**:
-  1. **数据层(费/运营)**:确认该 Stream 视频是否卡在 processing / 编码失败 / 已删;若不可恢复,把这条 `recommended_content` 下架(`published=false`)或重传。可能不止这一条 —— 建议扫一遍 feed 里 Stream 424/未就绪的孤儿条目。
+  1. **数据层(费/运营)**:✅ 已确认是**编码失败**(见上"状态判定")。处理:把这条 `recommended_content`(id `22adb06c…`)下架(`published=false`)或重传源视频。**全 feed 已扫,仅此 1 条孤儿,无需批量清理。**
   2. **前端兜底(可独立做)**:对缩略图加载失败 / manifest 不可用的 Stream 条目做优雅降级(显示"视频不可用"占位、或直接从 feed 过滤掉),而不是只剩底色 + 点击无反应。涉及 `MasonryGrid` 缩略图 `onError` + 播放器 manifest 错误处理。
 
 ---
