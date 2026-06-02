@@ -1275,7 +1275,19 @@ function IndexPage() {
                 toggleLike={toggleLike}
                 savedItems={savedItems}
                 toggleSave={toggleSave}
-                onPlay={(item) => setLightboxItem(item)}
+                /* §2026-06-01 — 修甲方反馈"个人主页媒体点击不能播放":原 setLightboxItem
+                 * 渲染的是 round-102 已掏空的 LightboxPlayer stub(return null)→ 点了没播放器。
+                 * 改用 round-106 搜索/discover 同款:series → /series/:realId(paywall 页),
+                 * 否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
+                onPlay={(item) => {
+                  const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
+                  if (isSeriesRoot) {
+                    const idTag = item.tags.find(t => typeof t === 'string' && t.startsWith('series:'));
+                    const realSeriesId = idTag ? idTag.split(':')[1] : null;
+                    if (realSeriesId) { navigate(`/series/${realSeriesId}`); return; }
+                  }
+                  openImmerse(item.id);
+                }}
                 onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
                 onCardHover={setGridPlayerItem}
                 cardRefs={cardRefs}
@@ -1305,7 +1317,19 @@ function IndexPage() {
                 toggleLike={toggleLike}
                 savedItems={savedItems}
                 toggleSave={toggleSave}
-                onPlay={(item) => setLightboxItem(item)}
+                /* §2026-06-01 — 修甲方反馈"个人主页媒体点击不能播放":原 setLightboxItem
+                 * 渲染的是 round-102 已掏空的 LightboxPlayer stub(return null)→ 点了没播放器。
+                 * 改用 round-106 搜索/discover 同款:series → /series/:realId(paywall 页),
+                 * 否则 openImmerse(item.id) 开 SparkMode 沉浸态。 */
+                onPlay={(item) => {
+                  const isSeriesRoot = Array.isArray(item.tags) && item.tags.includes('series');
+                  if (isSeriesRoot) {
+                    const idTag = item.tags.find(t => typeof t === 'string' && t.startsWith('series:'));
+                    const realSeriesId = idTag ? idTag.split(':')[1] : null;
+                    if (realSeriesId) { navigate(`/series/${realSeriesId}`); return; }
+                  }
+                  openImmerse(item.id);
+                }}
                 onChain={(item) => { setChainSource(item); setActiveSection('create'); }}
                 onCardHover={setGridPlayerItem}
                 cardRefs={cardRefs}

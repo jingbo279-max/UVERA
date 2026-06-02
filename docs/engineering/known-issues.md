@@ -62,6 +62,14 @@ tags: [bug, ops, openai, sentry, frontend]
 - **根因**:Replay 用 `document.querySelector('video')` 抓「页面第一个 video」,多 video 时抓错(无源)元素;`v.play()` promise 被拒后没 `.catch()` → 未捕获 rejection 上报 Sentry。
 - **修法**:① preview video 加专属 `previewVideoRef`,Replay 改用 ref;② 仅 `v.currentSrc` 有效时 replay 且 `play()` 加 `.catch()`;③ video 加 `onError` 兜底。纯前端。
 
+## BUG-004 · 个人主页媒体点击不能播放(SelfProfilePage / UserProfilePage)
+
+- **状态**:✅ 2026-06-01 已修(`index.jsx`)
+- **来源**:甲方反馈
+- **现象**:用户个人主页(自己 / `/u/:userId`)瀑布流媒体点击后无任何反应,进不了播放页
+- **根因**:两处 `onPlay={(item) => setLightboxItem(item)}` 接的是 round-102 已掏空的 `LightboxPlayer` stub(`return null`)→ 点了没播放器。与 round-106 搜索结果 bug 同源(同一个废弃 stub)。
+- **修法**:两个主页 onPlay 统一改用 round-106 同款 —— series → `/series/:realId`(paywall 页),否则 `openImmerse(item.id)` 开 SparkMode 沉浸态。纯前端。
+
 ---
 
 ## 🏛 需费配合(基建 / 高危区,非前端能独立完成)
