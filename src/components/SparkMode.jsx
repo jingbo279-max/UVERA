@@ -181,6 +181,17 @@ export default function SparkMode({
       const existing = prev.get(itemId);
       const next = `${w}/${h}`;
       if (existing === next) return prev;
+      // §2026-06-04 — 防 Safari 原生 HLS 切码率/重报 videoWidth/Height 时维度微变
+      //   导致 box 反复重算抖动(Chrome 用 hls.js 维度稳定无此问题)。仅当**比例**
+      //   变化 > 2% 才更新:真·纠正错误 DB AR 是大变化会过;rendition 间的亚像素
+      //   维度差(比例几乎不变)被忽略 → box 尺寸稳定,不再抖。
+      if (existing) {
+        const [ew, eh] = existing.split('/').map(Number);
+        if (ew && eh) {
+          const ratioDelta = Math.abs(w / h - ew / eh) / (ew / eh);
+          if (ratioDelta < 0.02) return prev;
+        }
+      }
       const m = new Map(prev);
       m.set(itemId, next);
       return m;

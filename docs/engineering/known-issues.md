@@ -126,6 +126,15 @@ tags: [bug, ops, openai, sentry, frontend]
 - **✅ 2026-06-04 续修1(letterbox 被模糊海报填满)**:视频本身宽适配后,letterbox 带仍被 `UnifiedVideoPlayer` 海报背景层以 `backgroundSize:cover` 填满。根因:mobile SparkMode 调用只传 `style` 没传 `className`,UnifiedVideoPlayer 靠 className 的 `object-contain` 正则判定才用 `contain`。修:mobile call 加 `className="object-contain"` → 海报背景 + loading 封面层改 `contain`。**Leon 验证:填充已消失 ✅**。
 - **✅ 2026-06-04 续修2(视频"清晰→模糊→清晰"闪烁)**:UnifiedVideoPlayer 的 loading 封面层(round-106 加的模糊版)造成闪烁 —— t=0 露原生清晰 poster → 该层模糊海报加载盖上变模糊 → canplay 淡出又清晰。修:去掉该层 `filter: blur(12px)` + `transform: scale(1.08)`,改为**清晰**海报盖住缓冲中视频、canplay 淡出 → 清晰→清晰无模糊中间态。**注:此举反转了 round-106 的"模糊遮首帧"做法**(那做法本意遮 HLS 首帧低码率,但实测造成闪烁,得不偿失)。
 
+## BUG-008 · Safari(mobile 视口)横版视频尺寸抖动(Chrome 无)
+
+- **状态**:🟡 已试修(2026-06-04,待 Leon Safari 验证)
+- **来源**:费/Leon 反馈(2026-06-04)
+- **现象**:Safari 模拟 mobile 视口下,沉浸态**横版视频出现尺寸抖动**;Chrome 端无。
+- **根因(推断)**:移动沉浸 box 尺寸由 `measuredARs`(实测 `videoWidth/Height`)算出。**Safari 原生 HLS** 切码率/重报维度时 `videoWidth/Height` 数值会变(比例几乎不变,只是 rendition 间亚像素差),而 `recordMeasuredAR` 原逻辑"维度串一变就更新" → box 反复重算 → 抖动。**Chrome 走 hls.js,维度稳定**,故无此问题。
+- **🔧 已试修**:`recordMeasuredAR` 加**比例阈值** —— 仅当 AR 比例变化 > 2% 才更新 measuredAR(真·纠正错误 DB AR 的大变化会过;rendition 间微差忽略)→ box 尺寸稳定。
+- **验证**:Leon 本机 Safari(mobile 视口)看横版视频是否还抖。若仍抖,需进一步确认是"加载时一次性跳变(DB AR 错→实测纠正)"还是"持续抖"——前者可改为"测得 AR 前不渲染 box / 用 full-slot object-contain 让浏览器按 intrinsic AR letterbox(无 JS box 重算)"。
+
 ---
 
 ## 🔎 清查记录 · 2026-06-02
