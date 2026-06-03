@@ -1297,7 +1297,11 @@ export default function SparkMode({
            * 同时把 inset 改成 4 边显式声明（绕开 Tailwind v4 inset-0 calc 在
            * iOS 16.7 silent-drop，本组件用 inline style 不受影响但保持一致）。 */
           position: 'absolute',
-          top: 0, right: 0, bottom: 0, left: 0,
+          /* §2026-06-04 BUG-007 — 容器高度钳到精确 = SH(可见视口高),不再用
+           * bottom:0(= 父 modal 高,iOS Safari 含动态工具栏背后区域 ≈ dvh > 可见 svh)。
+           * 容器恰好一槽高 + overflow:hidden → 上/下相邻槽(分镜图)被裁掉,不再漏出。
+           * SH 由 visualViewport sync(见上方 useEffect)实时更新并 setTrackY 重渲染。 */
+          top: 0, right: 0, left: 0, height: SH,
           zIndex: 30,
           /* 2026-04-28 Phase C: bg 由外层 modal wrapper（index.jsx）提供 #0B0E15
            * 这里去掉重复，省一次 paint。slot div 自身 bg 兜底 letterbox。 */

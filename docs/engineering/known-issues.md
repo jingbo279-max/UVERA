@@ -116,7 +116,7 @@ tags: [bug, ops, openai, sentry, frontend]
 - **现象**:iPhone Safari 上,Discover 默认沉浸态(SparkMode)里,当前视频的**上方和下方各漏出一块相邻 feed item 的图片**(截图是某多段帖 prev/current/next 三槽同屏可见 —— 分镜图 + 视频 + 分镜图)。
 - **根因**:移动沉浸态是 TikTok 式 **3 槽竖向轨道** `[prev, current, next]`(`SparkMode.jsx` L1271+),槽高 = `SH = screenH.current`(JS 测的屏高,`visualViewport.height`/`innerHeight`),轨道 `translateY(-SH)` 让中间槽=当前。容器是 `absolute top/bottom/left/right:0`(= 父 modal `fixed inset-0`,**含 iOS 工具栏背后区域**)。iOS Safari 动态地址栏/工具栏导致**实际可见视口 ≠ SH** → 当前视频槽没精确填满可见区 → 相邻槽从上/下露出。
 - **已知**:`SparkMode.jsx` L592-594 注释明载"保持 screenH/trackY 与实际 viewport 同步…**Leon 2026-04-21 真机验证后反馈该 fix 未解决**" → **历史顽疾,改过一次没解**。
-- **修法方向(需 iOS 真机验证,不能盲改)**:① 沉浸容器/槽高改用**可见视口**度量(`100dvh`/`100svh` 或始终锁 `visualViewport.height`),而非 `inset-0`(含工具栏背后);② 或在 track 外再包一层**精确等于可见视口 + `overflow:hidden`** 的裁剪层,无论 SH 偏差都不漏邻槽;③ 配合 `visualViewport` resize/scroll 重算 SH+trackY。**因 iOS Safari 专属 + 历史改没成 + Claude 无 iOS 真机复现/验证,建议改动由费/Leon 真机 Web Inspector 配合验证。**
+- **🔧 已试修(2026-06-04,待验证)**:`SparkMode.jsx` 移动沉浸容器高度从 `bottom:0`(= 父 modal 高,含 iOS 工具栏背后区域)**钳到精确 `height: SH`**(= `visualViewport` 可见视口高,sync 实时更新 + setTrackY 重渲染)。容器恰好一槽高 + `overflow:hidden` → 上/下相邻槽被裁掉,理论上不再漏出。**Leon 本机 Safari(视口调 mobile)可复现该 bug → 由 Leon 本地验证此修是否生效**(Claude 端浏览器进不了 mobile 视口)。注:Leon 反馈该 bug 之前 desktop 端也出现过 → 若 mobile 修好后 desktop 仍有,再查 desktop immerse 分支(不同渲染路径)。
 
 ---
 
