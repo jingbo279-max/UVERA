@@ -109,6 +109,15 @@ tags: [bug, ops, openai, sentry, frontend]
   2. ✅ **前端止损已加(2026-06-04,`neoaiService.js`)**:`generateNeoAIScript` 加了 30s `AbortController` 超时 → 超时/连不上时**快速失败 + 抛中文友好错**("AI 编剧服务响应超时(30 秒),请重试" / "连接 AI 编剧服务失败…"),由 `handleGenerateScript` 的 `alert(formatError(...))` 展示给用户,并回退到 step 2 → 用户再点「Next: Summon AI」即重试。不再干等几分钟到 raw `Failed to fetch`。**根因(memfire 函数稳定性)仍待费查。**
 - **2026-06-04 后端**:Leon 已 call 费排查 memfire `aiscreenwriter` 函数。
 
+## BUG-007 · iPhone Safari 沉浸态:视频上下漏出相邻槽(分镜)图片
+
+- **状态**:🟡 OPEN · iOS Safari 专属(已知顽疾,需真机验证)
+- **来源**:费反馈(2026-06-04,默认沉浸页/mobile)
+- **现象**:iPhone Safari 上,Discover 默认沉浸态(SparkMode)里,当前视频的**上方和下方各漏出一块相邻 feed item 的图片**(截图是某多段帖 prev/current/next 三槽同屏可见 —— 分镜图 + 视频 + 分镜图)。
+- **根因**:移动沉浸态是 TikTok 式 **3 槽竖向轨道** `[prev, current, next]`(`SparkMode.jsx` L1271+),槽高 = `SH = screenH.current`(JS 测的屏高,`visualViewport.height`/`innerHeight`),轨道 `translateY(-SH)` 让中间槽=当前。容器是 `absolute top/bottom/left/right:0`(= 父 modal `fixed inset-0`,**含 iOS 工具栏背后区域**)。iOS Safari 动态地址栏/工具栏导致**实际可见视口 ≠ SH** → 当前视频槽没精确填满可见区 → 相邻槽从上/下露出。
+- **已知**:`SparkMode.jsx` L592-594 注释明载"保持 screenH/trackY 与实际 viewport 同步…**Leon 2026-04-21 真机验证后反馈该 fix 未解决**" → **历史顽疾,改过一次没解**。
+- **修法方向(需 iOS 真机验证,不能盲改)**:① 沉浸容器/槽高改用**可见视口**度量(`100dvh`/`100svh` 或始终锁 `visualViewport.height`),而非 `inset-0`(含工具栏背后);② 或在 track 外再包一层**精确等于可见视口 + `overflow:hidden`** 的裁剪层,无论 SH 偏差都不漏邻槽;③ 配合 `visualViewport` resize/scroll 重算 SH+trackY。**因 iOS Safari 专属 + 历史改没成 + Claude 无 iOS 真机复现/验证,建议改动由费/Leon 真机 Web Inspector 配合验证。**
+
 ---
 
 ## 🔎 清查记录 · 2026-06-02
