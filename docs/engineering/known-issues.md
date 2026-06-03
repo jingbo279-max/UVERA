@@ -110,7 +110,7 @@ tags: [bug, ops, openai, sentry, frontend]
 **清查新发现(已闭环)**:Sentry 出现 `ReferenceError: lightboxItem is not defined`(~20 次,lastSeen 6/02 03:21)—— 是 GridPlayer/Lightbox 死代码清理那次中间态坏 bundle(`fb449af`)的残留,已被 `9dfacf2` 修复(补掉 `onLogoClick` 漏删的 `setLightboxItem`)。属一次性事故,非活 bug。
 
 **噪音现状**:Supabase Web Locks / removeChild 翻译噪音 / 陈旧构建等家族的事件 lastSeen 多 ≤5/31,降噪过滤(`src/sentry.js` `ignoreErrors`)+ 各修复上线后**新事件基本停止**。这些老 issue 在 Sentry 里仍是 "unresolved" 状态(只读 token 不能改)。
-> **2026-06-03 复查**:这批噪音 issue **仍未被 Resolve**(批量操作似乎没生效或只完成一部分,Sentry 不支持 OR 搜索 → 需每个关键词单独搜、全选、Resolve)。待 fei/Leon 在 Sentry UI 逐词清理:`auth-token` / `removeChild` / `insertBefore` / `module script` / `valid JavaScript MIME` / `is not defined` / `DataCloneError`。
+> **2026-06-03 ✅ 已清空**:Leon 在 Sentry UI 用 `is:unresolved`(注意要拉到 30D 时间窗,默认 14D 漏掉更老的)全选 + Resolve,**未解决 issue 已归零**。之后面板新冒出的即真信号(已知噪音变体被 `src/sentry.js` `ignoreErrors` 持续过滤)。注:BUG-002(RangeError)仍在烧,被一起 resolve 后会自动重新打开 → 届时它就是面板上唯一的真信号。
 
 ---
 
