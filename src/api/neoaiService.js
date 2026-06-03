@@ -348,9 +348,9 @@ export const generateNeoAIScript = async (payload) => {
   } catch (err) {
     clearTimeout(timeoutId);
     if (err?.name === 'AbortError') {
-      throw new Error('AI 编剧服务响应超时(30 秒),可能是网络或服务繁忙,请重试。');
+      throw new Error('The AI screenwriter timed out (30s). The service may be busy or your connection unstable — please try again.');
     }
-    throw new Error('连接 AI 编剧服务失败,请检查网络后重试。');
+    throw new Error("Couldn't reach the AI screenwriter service. Check your connection and try again.");
   }
   clearTimeout(timeoutId);
   const data = await res.json();

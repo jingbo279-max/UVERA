@@ -1406,12 +1406,12 @@ function IndexPage() {
                       降级 + 重试(多为间歇性,重试常能成功),不再触发整页白屏。 */}
                   <ErrorBoundary fallback={({ reset }) => (
                     <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
-                      <p className="text-sm text-label-secondary">这一页内容加载出错了,重试一下。</p>
+                      <p className="text-sm text-label-secondary">Something went wrong loading this page.</p>
                       <button
                         onClick={reset}
                         className="px-4 py-2 rounded-full bg-accent text-white text-sm font-medium cursor-pointer hover:bg-accent/90"
                       >
-                        重试
+                        Retry
                       </button>
                     </div>
                   )}>

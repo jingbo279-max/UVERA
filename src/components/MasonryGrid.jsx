@@ -814,7 +814,7 @@ export default function MasonryGrid({
                   {coverErrors[item.id] && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/35 text-white/85 pointer-events-none">
                       <FilmSlate size={isSmallScreen ? 22 : 28} weight="duotone" />
-                      <span className="text-[10px] font-medium tracking-wide">视频不可用</span>
+                      <span className="text-[10px] font-medium tracking-wide">Video unavailable</span>
                     </div>
                   )}
                 </div>
