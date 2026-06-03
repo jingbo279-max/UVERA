@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
   CaretLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
-  Check, ArrowSquareOut, CaretRight, Gear, X,
+  Check, ArrowSquareOut, CaretRight, CaretDown, Gear, X,
   Coin, CircleNotch,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
@@ -543,7 +543,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
       {/* ── Plans grid ── */}
       <div className={`${px} mb-8`}>
-        <div className={`grid ${isSmallScreen ? 'grid-cols-2 gap-2' : 'grid-cols-5 gap-2'}`}>
+        <div className={isSmallScreen ? 'flex flex-col gap-2' : 'grid grid-cols-5 gap-2'}>
           {PLANS.map((plan) => {
             const isSelected = selectedPlan === plan.id;
             const isCurrent = currentTier === plan.id;
@@ -567,6 +567,14 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                   <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white whitespace-nowrap">
                     Popular
                   </span>
+                )}
+
+                {/* §2026-06-04 — mobile 折叠箭头(选中即展开,旋转 180°)。absolute 不扰流。 */}
+                {isSmallScreen && (
+                  <CaretDown
+                    size={16} weight="bold"
+                    className={`absolute top-4 right-4 transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`}
+                  />
                 )}
 
                 {/* Plan name */}
@@ -610,6 +618,13 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                   </>
                 )}
 
+                {/* §2026-06-04 — 折叠体(tokens/desc/features):desktop 用 contents
+                    透明化 → 始终显示、布局零变化;mobile grid-rows 0fr→1fr 平滑展开,
+                    仅选中(=展开)态显示。 */}
+                <div className={isSmallScreen
+                  ? `grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'}`
+                  : 'contents'}>
+                <div className={isSmallScreen ? 'overflow-hidden min-h-0 flex flex-col' : 'contents'}>
                 {/* Tokens */}
                 {plan.credits && (
                   <div className="text-[11px] font-medium text-accent mt-2 mb-0.5">{plan.credits}</div>
@@ -637,6 +652,8 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                     </li>
                   ))}
                 </ul>
+                </div>
+                </div>
               </button>
             );
           })}
