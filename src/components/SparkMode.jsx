@@ -1430,6 +1430,11 @@ export default function SparkMode({
                         ref={isActive ? mobileVideoRef : undefined}
                         src={slotItem.video}
                         poster={slotItem.cover}
+                        /* §2026-06-04 BUG-007 — 传 object-contain 让 UnifiedVideoPlayer
+                         * 的海报背景层(styleWithPosterBg / 模糊封面层)用
+                         * backgroundSize:'contain' 而非默认 'cover',横屏视频的
+                         * letterbox 带不再被模糊放大的海报填满,保持干净适配。 */
+                        className="object-contain"
                         showLoadingOverlay={isActive}
                         playsInline
                         autoPlay={isActive && isPlaying}
