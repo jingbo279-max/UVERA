@@ -50,10 +50,11 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-002 · RangeError: Maximum call stack size exceeded(/discover/browse)
 
-- **状态**:🟡 OPEN · 休眠中(2026-06-02 清查:lastSeen 5/31,近 2 天 0)
-- **影响**:总计 ~69 次,Chrome Mobile iOS 等;**lastSeen 2026-05-31**,近 2 天未再现。
-- **现象**:`/discover/browse` 页爆栈(疑似某处无限递归 / 渲染循环)
-- **进展**:source map 上传管线已就绪(release 1.2.0,debug-id 匹配)。该错自 5/31 起未再现 → 暂无可读堆栈样本;**下次再现时 Sentry 堆栈即为可读源码行号**,Claude 可直接定位。保持监控。
+- **状态**:🔴 OPEN · 活跃(2026-06-03 又复发,但堆栈天然不可符号化)
+- **影响**:~70 次,几乎全是 **iOS(Chrome Mobile iOS / WebKit,iOS 26.x)** 在 **/discover**;**lastSeen 2026-06-03**(清查当天又烧)。
+- **现象**:`/discover` 页 `Maximum call stack size exceeded`(栈溢出,疑似某处无限递归 / 同步重入)。
+- **2026-06-03 清查结论**:线上 bundle(`index-Bu-MaIHO.js`)**确认带 debug-id、source map 生效**;但**爆栈类错误堆栈天然退化**(Sentry 捕到的帧是 `undefined:38`,栈已溢出浏览器给不出有意义调用链)→ **source map 无对象可符号化,读不出代码行**。breadcrumbs 仅显示 /discover 正常 feed 加载(Supabase 查询 + 一批 videodelivery 缩略图/视频 fetch + version.json 轮询),无明显递归触发点。
+- **下一步(需主动查,非等遥测)**:① iOS Safari/WebKit 真机在 /discover 复现;② 审 `MasonryGrid` / discover feed 代码里可能的同步重入 / 无限递归(瀑布流布局、aspectRatio 检测 effect、深拷贝/循环结构等);③ 或在 /discover 加针对性守卫 + 更细 instrumentation 缩小范围。**WebKit 专属**嫌疑大(几乎全 iOS)。
 
 ## BUG-003 · NotSupportedError: 媒体元素无可用源(/create/short)
 
@@ -101,14 +102,15 @@ tags: [bug, ops, openai, sentry, frontend]
 | Bug | 复查结论 |
 |---|---|
 | **BUG-001** OpenAI 区域失败 | 🟡 5/28 后连续 5 天 0 复发 → 降级"间歇性·观察"(详见条目) |
-| **BUG-002** RangeError 爆栈 | 🟡 lastSeen 5/31,近 2 天 0 → 休眠;source map 已就绪,再现即可读 |
+| **BUG-002** RangeError 爆栈 | 🔴 6/03 复发(~70,几乎全 iOS/discover)。source map 生效但**爆栈类堆栈天然退化、无法符号化** → 需真机复现/代码审查,详见条目 |
 | **BUG-003** video 无源 | ✅ 修复后已掉出活跃榜,确认止血 |
 | **BUG-004** 主页/剧集树/grid 播放 | ✅ 已修上线 |
 | **BUG-005** Stream 424 孤儿 | ✅ 下架 + 前端兜底,全 feed 仅此 1 条 |
 
 **清查新发现(已闭环)**:Sentry 出现 `ReferenceError: lightboxItem is not defined`(~20 次,lastSeen 6/02 03:21)—— 是 GridPlayer/Lightbox 死代码清理那次中间态坏 bundle(`fb449af`)的残留,已被 `9dfacf2` 修复(补掉 `onLogoClick` 漏删的 `setLightboxItem`)。属一次性事故,非活 bug。
 
-**噪音现状**:Supabase Web Locks / removeChild 翻译噪音 / 陈旧构建等家族的事件 lastSeen 多 ≤5/31,降噪过滤(`src/sentry.js` `ignoreErrors`)+ 各修复上线后**新事件基本停止**。这些老 issue 在 Sentry 里仍是 "unresolved" 状态(只读 token 不能改),**建议 fei/Leon 在 Sentry UI 里把这批噪音 issue 批量 Resolve**,面板更清爽;之后新冒出的才是真信号。
+**噪音现状**:Supabase Web Locks / removeChild 翻译噪音 / 陈旧构建等家族的事件 lastSeen 多 ≤5/31,降噪过滤(`src/sentry.js` `ignoreErrors`)+ 各修复上线后**新事件基本停止**。这些老 issue 在 Sentry 里仍是 "unresolved" 状态(只读 token 不能改)。
+> **2026-06-03 复查**:这批噪音 issue **仍未被 Resolve**(批量操作似乎没生效或只完成一部分,Sentry 不支持 OR 搜索 → 需每个关键词单独搜、全选、Resolve)。待 fei/Leon 在 Sentry UI 逐词清理:`auth-token` / `removeChild` / `insertBefore` / `module script` / `valid JavaScript MIME` / `is not defined` / `DataCloneError`。
 
 ---
 
