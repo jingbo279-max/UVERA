@@ -96,6 +96,18 @@ tags: [bug, ops, openai, sentry, frontend]
   1. ✅ **数据层下架**:确认是编码失败(见"状态判定")。已 `UPDATE recommended_content SET published=false WHERE id='22adb06c…'`(**下架,可逆,未硬删数据**)→ 移出 feed。全 feed 已扫,仅此 1 条孤儿,无需批量清理。
   2. ✅ **前端兜底**(`MasonryGrid.jsx`):卡片封面/缩略图 `onError` → 记 `coverErrors[id]` → 占位层显示 **"视频不可用"**(FilmSlate 图标 + 文字),不再只剩神秘底色;video 元数据加载成功(`onLoadedMetadata`)时清掉该标记,避免"封面挂了但视频其实能播"的误判。今后再出现 Stream 424 孤儿,用户会看到明确不可用提示而非空白彩色块。
 
+## BUG-006 · Quick Mode「Next: Summon AI」→ AI 编剧请求超时(MemFireDB 边缘函数)
+
+- **状态**:🔴 OPEN · 后端/基建(费域)
+- **来源**:甲方反馈(2026-06-04)
+- **现象**:`/create/short` Quick Mode → Choose your visual style → 点 **「Next: Summon AI」** 报错:`POST https://functions5.memfiredb.com/d6vussgg91hj59690tv0/aiscreenwriter net::ERR_TIMED_OUT` / `TypeError: Failed to fetch`。
+- **定位**:`src/api/neoaiService.js` `generateNeoAIScript()`(L327)→ fetch **MemFireDB 边缘函数 `aiscreenwriter`**(legacy AI 编剧,单段视频走这条;多段走 worker)。`MEMFIRE_FN_BASE = functions5.memfiredb.com/d6vussgg91hj59690tv0`。
+- **根因**:该 **MemFireDB `aiscreenwriter` 边缘函数超时/不可达**(后端/基建)。memfiredb 是国内 BaaS,可能函数 down / 冷启动慢 / 跨区网络路径超时。**属费的后端域,前端改不了根因。**
+- **(前端缺陷)**:`generateNeoAIScript` 的 fetch **没有超时控制**(裸 `await fetch`,无 `AbortController`)→ 服务慢时会 hang 到浏览器默认网络超时(~分钟级)才抛 raw `Failed to fetch`,体验差。
+- **修法(两层)**:
+  1. **后端(费)**:查 memfiredb `aiscreenwriter` 函数健康 / 冷启动 / 网络路径;考虑迁到自家 worker 代理或加备用 vendor(跟 BUG-001 类似的"国内出口/第三方依赖不稳"问题)。
+  2. **前端止损(可独立做)**:给 `generateNeoAIScript` 加 `AbortController` 超时(如 30s)→ 快速失败 + 友好"AI 编剧服务超时,请重试"提示 + 一键重试,不再 hang 几分钟到 raw error。
+
 ---
 
 ## 🔎 清查记录 · 2026-06-02
