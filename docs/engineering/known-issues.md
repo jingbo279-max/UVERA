@@ -106,7 +106,8 @@ tags: [bug, ops, openai, sentry, frontend]
 - **(前端缺陷)**:`generateNeoAIScript` 的 fetch **没有超时控制**(裸 `await fetch`,无 `AbortController`)→ 服务慢时会 hang 到浏览器默认网络超时(~分钟级)才抛 raw `Failed to fetch`,体验差。
 - **修法(两层)**:
   1. **后端(费)**:查 memfiredb `aiscreenwriter` 函数健康 / 冷启动 / 网络路径;考虑迁到自家 worker 代理或加备用 vendor(跟 BUG-001 类似的"国内出口/第三方依赖不稳"问题)。
-  2. **前端止损(可独立做)**:给 `generateNeoAIScript` 加 `AbortController` 超时(如 30s)→ 快速失败 + 友好"AI 编剧服务超时,请重试"提示 + 一键重试,不再 hang 几分钟到 raw error。
+  2. ✅ **前端止损已加(2026-06-04,`neoaiService.js`)**:`generateNeoAIScript` 加了 30s `AbortController` 超时 → 超时/连不上时**快速失败 + 抛中文友好错**("AI 编剧服务响应超时(30 秒),请重试" / "连接 AI 编剧服务失败…"),由 `handleGenerateScript` 的 `alert(formatError(...))` 展示给用户,并回退到 step 2 → 用户再点「Next: Summon AI」即重试。不再干等几分钟到 raw `Failed to fetch`。**根因(memfire 函数稳定性)仍待费查。**
+- **2026-06-04 后端**:Leon 已 call 费排查 memfire `aiscreenwriter` 函数。
 
 ---
 

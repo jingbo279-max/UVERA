@@ -324,18 +324,35 @@ export const saveCharacterToDB = async (payload) => {
  */
 export const generateNeoAIScript = async (payload) => {
   const token = await getNeoAIAccessToken();
-  const res = await fetch(`${MEMFIRE_FN_BASE}/aiscreenwriter`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${supabaseAnonKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      ...payload,
-      apiBase: "https://dev.neodomain.cn",
-      accessToken: token
-    }),
-  });
+  // §2026-06-04 BUG-006 止损 — memfire aiscreenwriter 边缘函数偶发超时/不可达时,
+  //   裸 await fetch 会 hang 到浏览器默认网络超时(分钟级)才抛 raw "Failed to fetch"。
+  //   加 30s AbortController 快速失败 + 抛中文友好错(调用方直接展示;用户再点
+  //   一次「Next: Summon AI」即重试)。根因仍是后端函数稳定性(BUG-006,费域)。
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30_000);
+  let res;
+  try {
+    res = await fetch(`${MEMFIRE_FN_BASE}/aiscreenwriter`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${supabaseAnonKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        ...payload,
+        apiBase: "https://dev.neodomain.cn",
+        accessToken: token
+      }),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err?.name === 'AbortError') {
+      throw new Error('AI 编剧服务响应超时(30 秒),可能是网络或服务繁忙,请重试。');
+    }
+    throw new Error('连接 AI 编剧服务失败,请检查网络后重试。');
+  }
+  clearTimeout(timeoutId);
   const data = await res.json();
   // Edge function returns the JSON payload directly or an error object if it failed
   if (data?.errMessage || data?.error) {
