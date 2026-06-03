@@ -116,7 +116,13 @@ tags: [bug, ops, openai, sentry, frontend]
 - **现象**:iPhone Safari 上,Discover 默认沉浸态(SparkMode)里,当前视频的**上方和下方各漏出一块相邻 feed item 的图片**(截图是某多段帖 prev/current/next 三槽同屏可见 —— 分镜图 + 视频 + 分镜图)。
 - **根因**:移动沉浸态是 TikTok 式 **3 槽竖向轨道** `[prev, current, next]`(`SparkMode.jsx` L1271+),槽高 = `SH = screenH.current`(JS 测的屏高,`visualViewport.height`/`innerHeight`),轨道 `translateY(-SH)` 让中间槽=当前。容器是 `absolute top/bottom/left/right:0`(= 父 modal `fixed inset-0`,**含 iOS 工具栏背后区域**)。iOS Safari 动态地址栏/工具栏导致**实际可见视口 ≠ SH** → 当前视频槽没精确填满可见区 → 相邻槽从上/下露出。
 - **已知**:`SparkMode.jsx` L592-594 注释明载"保持 screenH/trackY 与实际 viewport 同步…**Leon 2026-04-21 真机验证后反馈该 fix 未解决**" → **历史顽疾,改过一次没解**。
-- **🔧 已试修(2026-06-04,待验证)**:`SparkMode.jsx` 移动沉浸容器高度从 `bottom:0`(= 父 modal 高,含 iOS 工具栏背后区域)**钳到精确 `height: SH`**(= `visualViewport` 可见视口高,sync 实时更新 + setTrackY 重渲染)。容器恰好一槽高 + `overflow:hidden` → 上/下相邻槽被裁掉,理论上不再漏出。**Leon 本机 Safari(视口调 mobile)可复现该 bug → 由 Leon 本地验证此修是否生效**(Claude 端浏览器进不了 mobile 视口)。注:Leon 反馈该 bug 之前 desktop 端也出现过 → 若 mobile 修好后 desktop 仍有,再查 desktop immerse 分支(不同渲染路径)。
+- **✏️ 根因修正(2026-06-04,Leon)**:不是相邻槽高度漏出,而是**封面/图片用了 `object-cover` 撑满视口高度**,没按适配标准(横屏图→适配视口宽、竖屏图→适配视口高)。
+- **🔧 已修(2026-06-04,待 Leon 本机 Safari mobile 验证)**:
+  - mobile 图片条目封面(`SparkMode.jsx` L1367)`objectFit: 'cover'` → **`'contain'`**(横屏 letterbox 适配宽 / 竖屏适配高,与同槽视频 boxStyle 的 contain 一致)。
+  - 上一版"钳容器高度 = SH"的改动**已回退**(诊断错方向,与本问题无关)。
+  - **desktop 沉浸分支已是 `object-contain`(封面 + 视频),无需改** → 这也解释了为何 desktop 之前若有类似现象应属其它路径;当前 desktop 适配正确。
+  - mobile 视频本身早已正确 aspect-fit(L1411 boxW/boxH:横屏 boxW=slotW / 竖屏 boxH=slotH)。
+- **验证**:Leon 本机 Safari(视口调 mobile)复现 → 看横屏图/视频是否按宽适配(上下 letterbox 留白)、不再被拉满高度。
 
 ---
 
