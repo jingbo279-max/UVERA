@@ -821,9 +821,10 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       style={{ position: 'relative', ...styleWithPosterBg }}
     >
       {videoElement}
-      {/* §2026-05-30 round-106 — 模糊封面层(甲方反馈:loading 清晰封面→播放模糊太跳)。
-       * 从 t=0(posterBlur 初值 true)就显**模糊**的 poster,盖在 video 上;canplay
-       * 后 opacity 0 淡出 → 露出视频。模糊封面 → 视频,过渡平滑。 */}
+      {/* §2026-06-04 — loading 封面层(原 round-106 是模糊版,甲方反馈造成
+       * "清晰→模糊→清晰"闪烁:t=0 露原生清晰 poster → 此层模糊海报加载盖上变模糊
+       * → canplay 淡出又清晰)。去掉 blur(12px)+scale(1.08),改为**清晰**海报盖住
+       * 缓冲中的视频、canplay 后淡出 → 清晰→清晰,无模糊中间态。 */}
       {poster && showLoadingOverlayProp && (
         <div
           aria-hidden
@@ -837,8 +838,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
             backgroundPosition: 'center',
             backgroundRepeat: 'no-repeat',
             backgroundColor: 'black',
-            filter: 'blur(12px)',
-            transform: 'scale(1.08)', // 遮住 blur 边缘羽化露黑边
             opacity: posterBlur ? 1 : 0,
             transition: 'opacity 0.35s ease',
           }}

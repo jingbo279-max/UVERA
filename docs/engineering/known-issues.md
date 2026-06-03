@@ -123,6 +123,8 @@ tags: [bug, ops, openai, sentry, frontend]
   - **desktop 沉浸分支已是 `object-contain`(封面 + 视频),无需改** → 这也解释了为何 desktop 之前若有类似现象应属其它路径;当前 desktop 适配正确。
   - mobile 视频本身早已正确 aspect-fit(L1411 boxW/boxH:横屏 boxW=slotW / 竖屏 boxH=slotH)。
 - **验证**:Leon 本机 Safari(视口调 mobile)复现 → 看横屏图/视频是否按宽适配(上下 letterbox 留白)、不再被拉满高度。
+- **✅ 2026-06-04 续修1(letterbox 被模糊海报填满)**:视频本身宽适配后,letterbox 带仍被 `UnifiedVideoPlayer` 海报背景层以 `backgroundSize:cover` 填满。根因:mobile SparkMode 调用只传 `style` 没传 `className`,UnifiedVideoPlayer 靠 className 的 `object-contain` 正则判定才用 `contain`。修:mobile call 加 `className="object-contain"` → 海报背景 + loading 封面层改 `contain`。**Leon 验证:填充已消失 ✅**。
+- **✅ 2026-06-04 续修2(视频"清晰→模糊→清晰"闪烁)**:UnifiedVideoPlayer 的 loading 封面层(round-106 加的模糊版)造成闪烁 —— t=0 露原生清晰 poster → 该层模糊海报加载盖上变模糊 → canplay 淡出又清晰。修:去掉该层 `filter: blur(12px)` + `transform: scale(1.08)`,改为**清晰**海报盖住缓冲中视频、canplay 淡出 → 清晰→清晰无模糊中间态。**注:此举反转了 round-106 的"模糊遮首帧"做法**(那做法本意遮 HLS 首帧低码率,但实测造成闪烁,得不偿失)。
 
 ---
 
