@@ -111,7 +111,7 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-007 · iPhone Safari 沉浸态:视频上下漏出相邻槽(分镜)图片
 
-- **状态**:🟡 OPEN · iOS Safari 专属(已知顽疾,需真机验证)
+- **状态**:✅ 2026-06-04 已修复并验证(Leon 本机 Safari mobile + desktop 两端确认;规则统一)
 - **来源**:费反馈(2026-06-04,默认沉浸页/mobile)
 - **现象**:iPhone Safari 上,Discover 默认沉浸态(SparkMode)里,当前视频的**上方和下方各漏出一块相邻 feed item 的图片**(截图是某多段帖 prev/current/next 三槽同屏可见 —— 分镜图 + 视频 + 分镜图)。
 - **根因**:移动沉浸态是 TikTok 式 **3 槽竖向轨道** `[prev, current, next]`(`SparkMode.jsx` L1271+),槽高 = `SH = screenH.current`(JS 测的屏高,`visualViewport.height`/`innerHeight`),轨道 `translateY(-SH)` 让中间槽=当前。容器是 `absolute top/bottom/left/right:0`(= 父 modal `fixed inset-0`,**含 iOS 工具栏背后区域**)。iOS Safari 动态地址栏/工具栏导致**实际可见视口 ≠ SH** → 当前视频槽没精确填满可见区 → 相邻槽从上/下露出。
