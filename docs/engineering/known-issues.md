@@ -50,11 +50,14 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-002 · RangeError: Maximum call stack size exceeded(/discover/browse)
 
-- **状态**:🔴 OPEN · 活跃(2026-06-03 又复发,但堆栈天然不可符号化)
+- **状态**:🟡 OPEN · 低频 + 已止损(2026-06-03;根治待 iOS 真机抓栈)
 - **影响**:~70 次,几乎全是 **iOS(Chrome Mobile iOS / WebKit,iOS 26.x)** 在 **/discover**;**lastSeen 2026-06-03**(清查当天又烧)。
 - **现象**:`/discover` 页 `Maximum call stack size exceeded`(栈溢出,疑似某处无限递归 / 同步重入)。
 - **2026-06-03 清查结论**:线上 bundle(`index-Bu-MaIHO.js`)**确认带 debug-id、source map 生效**;但**爆栈类错误堆栈天然退化**(Sentry 捕到的帧是 `undefined:38`,栈已溢出浏览器给不出有意义调用链)→ **source map 无对象可符号化,读不出代码行**。breadcrumbs 仅显示 /discover 正常 feed 加载(Supabase 查询 + 一批 videodelivery 缩略图/视频 fetch + version.json 轮询),无明显递归触发点。
-- **下一步(需主动查,非等遥测)**:① iOS Safari/WebKit 真机在 /discover 复现;② 审 `MasonryGrid` / discover feed 代码里可能的同步重入 / 无限递归(瀑布流布局、aspectRatio 检测 effect、深拷贝/循环结构等);③ 或在 /discover 加针对性守卫 + 更细 instrumentation 缩小范围。**WebKit 专属**嫌疑大(几乎全 iOS)。
+- **频率(2026-06-03 全量 70 事件按天)**:**低频涓流**,均值 ~2.5 次/天、峰值 7~8/天,**从不是大爆发**;最近更安静(6/01、6/02 各 0,6/03 仅 1)。`userCount:0`(量小)。→ **慢性低频 iOS 边缘 case,不紧急**。
+- **代码审查(2026-06-03)**:扫了 feed + 播放器路径,**未发现**经典 iOS 爆栈模式(大数组 `...` 展开仅在 admin/小数组;shuffle 迭代;无 `.apply(大数组)`;无明显自递归)。所有事件堆栈退化(`undefined:31/38`,无文件名)→ **遥测无法定位**。
+- **✅ 止损已加(2026-06-03)**:discover browse feed 单独包了一层 `ErrorBoundary`(`index.jsx`,fallback 局部"重试" UI)。iOS 偶发栈溢出在此子树崩时**只局部降级 + 重试**(间歇性,重试常能成功),不再触发整页白屏。`ErrorBoundary` 加了可选 `fallback`/`reset`(向后兼容)。
+- **根治待**:需 **iOS Safari + Mac Web Inspector 真机抓真实 WebKit 栈**(唯一能拿到带文件行号的栈的办法;桌面 Chrome 栈大复现不出)。拿到栈再修。当前频率低 + 已止损 → 不急。
 
 ## BUG-003 · NotSupportedError: 媒体元素无可用源(/create/short)
 

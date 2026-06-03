@@ -19,6 +19,7 @@ import { fetchUserFollowing, toggleFollowStatus } from './src/api/followService'
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
 import MasonryGrid    from './src/components/MasonryGrid';
+import ErrorBoundary  from './src/components/ErrorBoundary';
 import SeriesTreeOverlay from './src/components/SeriesTreeOverlay';
 import StudioPage        from './src/components/StudioPage';
 import SearchResults     from './src/components/SearchResults';
@@ -1400,6 +1401,20 @@ function IndexPage() {
                     </div>
                   )}
 
+                  {/* §2026-06-03 BUG-002 止损 — discover feed 单独包 ErrorBoundary。
+                      iOS WebKit 偶发栈溢出(Maximum call stack)在此子树崩时,只局部
+                      降级 + 重试(多为间歇性,重试常能成功),不再触发整页白屏。 */}
+                  <ErrorBoundary fallback={({ reset }) => (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+                      <p className="text-sm text-label-secondary">这一页内容加载出错了,重试一下。</p>
+                      <button
+                        onClick={reset}
+                        className="px-4 py-2 rounded-full bg-accent text-white text-sm font-medium cursor-pointer hover:bg-accent/90"
+                      >
+                        重试
+                      </button>
+                    </div>
+                  )}>
                   <MasonryGrid
                     isSmallScreen={isSmallScreen}
                     filteredMediaItems={activeSection === 'discover' ? discoverFilteredItems : filteredMediaItems}
@@ -1455,6 +1470,7 @@ function IndexPage() {
                     onLoadMore={() => setMobileGridLimit(n => n + MOBILE_PAGE_SIZE)}
                     onRefreshMobile={handleMobileRefresh}
                   />
+                  </ErrorBoundary>
                   </>
                 )}
               </div>

@@ -35,6 +35,15 @@ export default class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      // §2026-06-03 — 可选 scoped fallback:某个子树(如 discover feed)单独包一层
+      //   <ErrorBoundary fallback={({error,reset})=>...}> 时,只渲染局部降级 UI +
+      //   提供 reset() 重试,不触发下面的整页 fallback。根用法(无 fallback prop)行为不变。
+      if (this.props.fallback) {
+        const reset = () => this.setState({ hasError: false, error: null, errorInfo: null });
+        return typeof this.props.fallback === 'function'
+          ? this.props.fallback({ error: this.state.error, reset })
+          : this.props.fallback;
+      }
       return (
         <div style={{ padding: '20px', background: '#220000', color: '#ffaaaa', minHeight: '100vh', fontFamily: 'monospace' }}>
           <h2>Something went wrong in the component tree.</h2>
