@@ -128,12 +128,13 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-008 · Safari(mobile 视口)横版视频尺寸抖动(Chrome 无)
 
-- **状态**:🟡 已试修(2026-06-04,待 Leon Safari 验证)
+- **状态**:🟡 已根治(2026-06-04,待 Leon Safari 验证)
 - **来源**:费/Leon 反馈(2026-06-04)
-- **现象**:Safari 模拟 mobile 视口下,沉浸态**横版视频出现尺寸抖动**;Chrome 端无。
-- **根因(推断)**:移动沉浸 box 尺寸由 `measuredARs`(实测 `videoWidth/Height`)算出。**Safari 原生 HLS** 切码率/重报维度时 `videoWidth/Height` 数值会变(比例几乎不变,只是 rendition 间亚像素差),而 `recordMeasuredAR` 原逻辑"维度串一变就更新" → box 反复重算 → 抖动。**Chrome 走 hls.js,维度稳定**,故无此问题。
-- **🔧 已试修**:`recordMeasuredAR` 加**比例阈值** —— 仅当 AR 比例变化 > 2% 才更新 measuredAR(真·纠正错误 DB AR 的大变化会过;rendition 间微差忽略)→ box 尺寸稳定。
-- **验证**:Leon 本机 Safari(mobile 视口)看横版视频是否还抖。若仍抖,需进一步确认是"加载时一次性跳变(DB AR 错→实测纠正)"还是"持续抖"——前者可改为"测得 AR 前不渲染 box / 用 full-slot object-contain 让浏览器按 intrinsic AR letterbox(无 JS box 重算)"。
+- **现象**:Safari 模拟 mobile 视口下,沉浸态横版视频:① **切到新视频时"从小到大"放大**(视频播放前,封面/背景图);② **播放中尺寸抖动**。Chrome 端均无。
+- **根因**:移动沉浸 box 尺寸过去由 JS 按实测 `videoWidth/Height`(`measuredARs`)算 `boxW/boxH` 居中。**Safari 原生 HLS 播放前才报维度** → box 先按 fallback AR(小/错)画、metadata 到了再变 → 切视频"从小到大";码率切换重报维度(比例不变、数值微差)→ box 反复重算抖动。**Chrome 走 hls.js,维度早稳** → 无此问题。
+- **🔧 根治**:**废弃 JS 算的 measured-AR pixel box**,沉浸视频改为 `position:absolute; inset:0; width/height:100%; object-fit:contain` 铺满整槽 → **浏览器按视频 intrinsic AR letterbox,无任何 JS box 重算** → 切视频/加载/码率切换全程尺寸稳定。同步删除 `measuredARs` state + `recordMeasuredAR` + onLoadedMetadata 里的 AR 记录(全部废弃)。Chrome/Safari 统一。
+- **副带**:letterbox 留白由 UnifiedVideoPlayer 的 `backgroundColor:black` 兜底(干净黑边)。
+- **验证**:Leon 本机 Safari(mobile 视口)切横版视频 → 应无"从小到大"、无抖动。
 
 ---
 

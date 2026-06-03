@@ -167,36 +167,15 @@ export default function SparkMode({
    *   letterbox) — full video shown, properly letterboxed against the slot
    *   if needed.
    */
-  const [measuredARs, setMeasuredARs] = useState(() => new Map());
-
   /* §2026-05-23 fei: end-of-feed sentinel. Set true when user tries to
    *   swipe past the last item; reset when feed/index changes (refresh
    *   landed or user manually went back). Drives the "all caught up"
    *   overlay below. */
   const [triedEndSwipe, setTriedEndSwipe] = useState(false);
   useEffect(() => { setTriedEndSwipe(false); }, [index, feed.length]);
-  const recordMeasuredAR = useCallback((itemId, w, h) => {
-    if (!itemId || !w || !h) return;
-    setMeasuredARs(prev => {
-      const existing = prev.get(itemId);
-      const next = `${w}/${h}`;
-      if (existing === next) return prev;
-      // §2026-06-04 — 防 Safari 原生 HLS 切码率/重报 videoWidth/Height 时维度微变
-      //   导致 box 反复重算抖动(Chrome 用 hls.js 维度稳定无此问题)。仅当**比例**
-      //   变化 > 2% 才更新:真·纠正错误 DB AR 是大变化会过;rendition 间的亚像素
-      //   维度差(比例几乎不变)被忽略 → box 尺寸稳定,不再抖。
-      if (existing) {
-        const [ew, eh] = existing.split('/').map(Number);
-        if (ew && eh) {
-          const ratioDelta = Math.abs(w / h - ew / eh) / (ew / eh);
-          if (ratioDelta < 0.02) return prev;
-        }
-      }
-      const m = new Map(prev);
-      m.set(itemId, next);
-      return m;
-    });
-  }, []);
+  // §2026-06-04 — 移除 measuredARs/recordMeasuredAR:沉浸视频改为 object-contain
+  //   铺满整槽(浏览器按 intrinsic AR letterbox),不再用 JS 算的 measured-AR box,
+  //   故 AR 实测/记录逻辑全部废弃(根治切视频"从小到大"+ Safari 尺寸抖动 BUG-008)。
   // isFollowing now derived from `followingUsers` Set (passed from IndexPage,
   // sourced from public.follows table). Local state removed — kept persistent
   // across navigation + browser refresh.
@@ -1405,33 +1384,21 @@ export default function SparkMode({
                    *   两个 player 各有各的 lifecycle, iframe 在 iOS swipe-back
                    *   时巨慢. 现在 UnifiedVideoPlayer 把两条路都收敛到 native
                    *   <video> + (Safari native HLS / hls.js for others),
-                   *   iframe 永远不出现, swipe 一致流畅.
-                   *
-                   *   §2026-05-23 fei: AR 优先级 measuredARs (实际视频维度) >
-                   *     slotItem.aspectRatio (DB 元数据，可能错) > '9/16' 默认。
-                   *     很多老视频 DB 里 aspectRatio 没设置或设错（16:9 横屏
-                   *     视频被记成 9:16 默认），导致 box 算成竖屏 + objectFit
-                   *     cover 把视频裁掉只剩中间一小条。measured AR 来自
-                   *     <video>.videoWidth/Height，永远准确。 */
-                  const measuredAR = measuredARs.get(slotItem.id);
-                  const ar = measuredAR || slotItem.aspectRatio || '9/16';
-                  const [arW, arH] = ar.split('/').map(Number);
-                  const slotW = typeof window !== 'undefined' ? window.innerWidth : 390;
-                  const slotH = SH;
-                  const isLandscape = arW > arH;
-                  const boxW = isLandscape ? slotW : (slotH * arW) / arH;
-                  const boxH = isLandscape ? (slotW * arH) / arW : slotH;
+                   *   iframe 永远不出现, swipe 一致流畅. */
+                  /* §2026-06-04 BUG-008 — 不再用 JS 算的 measured-AR pixel box。
+                   * (旧做法曾按 measuredARs>DB aspectRatio>'9/16' 优先级算 box,因很多
+                   *  老视频 DB aspectRatio 缺失/错误 → 需用实测维度纠正。)
+                   * 旧做法:按实测 videoWidth/Height 算 boxW/boxH 居中。问题:Safari
+                   * 原生 HLS 播放前才报维度 → box 先按 fallback AR(小/错)画、metadata
+                   * 到了再变 → 切视频时"从小到大"放大 + 码率切换时尺寸抖动(Chrome 用
+                   * hls.js 维度早稳,无此问题)。
+                   * 新做法:视频铺满整槽 + object-contain → 浏览器按视频 intrinsic AR
+                   * letterbox,无 JS 重算 → 切视频/加载全程尺寸稳定,Chrome/Safari 统一。 */
                   const boxStyle = {
                     position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    width: `${boxW}px`,
-                    height: `${boxH}px`,
-                    transform: 'translate(-50%, -50%)',
-                    /* When box matches video AR (measured), cover === contain.
-                       When using stale DB AR (measurement not yet in), contain
-                       is safer: shows full video letterboxed instead of
-                       cropping to a slice. */
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
                     objectFit: 'contain',
                   };
 
@@ -1471,13 +1438,10 @@ export default function SparkMode({
                         style={boxStyle}
                         onEnded={isActive ? handleEnded : undefined}
                         onLoadedMetadata={(e) => {
-                          // Always record measured AR for any slot (prev/curr/next)
-                          // so the box resizes correctly even before user swipes
-                          // to it. Active also gets duration.
-                          const vid = e.currentTarget;
-                          recordMeasuredAR(slotItem.id, vid.videoWidth, vid.videoHeight);
+                          // §2026-06-04 — 不再 recordMeasuredAR(已废弃 JS box,改 object-contain
+                          // 让浏览器按 intrinsic AR letterbox)。仅 active slot 取 duration。
                           if (isActive) {
-                            const d = vid.duration;
+                            const d = e.currentTarget.duration;
                             if (d && isFinite(d)) setDuration(d);
                           }
                         }}
