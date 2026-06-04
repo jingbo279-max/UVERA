@@ -37,6 +37,23 @@ import * as tus from 'tus-js-client';
 
 import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
 
+/* §2026-06-05 #1 — 给 CF Stream 视频设默认 poster 帧 = 时长 10%(跳过纯黑首帧)。
+ *   create/short 各流程直接写 recommended_content,cover 来自 Stream thumbnail.jpg
+ *   (默认 time=0 常黑)。拿到 uid 后调 worker 端点设 thumbnailTimestampPct=0.1,
+ *   之后 thumbnail.jpg(URL 不变)自动返回非黑帧。fire-and-forget,不阻断发布。
+ *   accept uid 或任意含 32-hex uid 的 Stream URL。 */
+function ensureStreamPoster(uidOrUrl, accessToken) {
+  try {
+    const m = String(uidOrUrl || '').match(/([a-f0-9]{32})/i);
+    if (!m || !accessToken) return;
+    fetch('/api/stream/set-poster-frame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ uid: m[1] }),
+    }).catch(() => {});
+  } catch { /* never block publish */ }
+}
+
 /* §2026-05-22 fei: added 'art-film' (文艺片) + 'product' (产品宣传) to
    support more genre variety. Each videoType drives camera + motion
    presets in buildStoryboardPrompt (worker) and the Seedance motion
@@ -3092,6 +3109,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const streamMatch = String(permanentUrl).match(/(?:videodelivery\.net|cloudflarestream\.com)\/([a-f0-9]{32})/i);
       if (streamMatch) {
         coverUrl = `https://videodelivery.net/${streamMatch[1]}/thumbnails/thumbnail.jpg`;
+        // §2026-06-05 #1 — 设 Stream poster 帧 = 时长 10%(跳过纯黑首帧)。
+        //   worker 持 CF token,前端只传 uid。fire-and-forget,不阻断保存。
+        ensureStreamPoster(streamMatch[1], authData.session.access_token);
       }
 
       const insertRow = {
@@ -4210,6 +4230,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         .eq('id', insertedWorkId);
 
       if (error) throw error;
+      // §2026-06-05 #1 — 发布进 feed 时,确保该作品的 Stream 视频 poster 帧 = 时长
+      //   10%(跳过纯黑首帧)。create/short 各模式(Quick/Free/multi-segment/merge)
+      //   都经此唯一 publish chokepoint,统一在这兜。fire-and-forget,不阻断发布。
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data: pubRow } = await supabase
+          .from('recommended_content').select('video,cover').eq('id', insertedWorkId).single();
+        ensureStreamPoster(pubRow?.video || pubRow?.cover, session?.access_token);
+      } catch { /* never block publish */ }
       // Clear persisted wizard state so the user doesn't get a ghost "still
       // rendering" UI if they leave /create and come back later — the work is
       // published, there's nothing to resume.
