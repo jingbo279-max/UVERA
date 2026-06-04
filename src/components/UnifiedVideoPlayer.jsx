@@ -737,14 +737,21 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     ? className.match(/\bobject-(contain|cover|fill|none|scale-down)\b/)
     : null;
   const objectFitClass = objectFitMatch ? objectFitMatch[0] : '';
-  const styleWithPosterBg = poster ? {
+  /* §2026-06-04 — 统一术语:本组件显示的图一律称 **poster**(来源是 caller 传的
+   *   `poster` prop;沉浸/缩略图 call site 由 `item.cover` 提供)。不再混用
+   *   封面 / PosterBg / CSS 背景图 等叫法。poster 的呈现收敛为两条路径:
+   *     · bare(静态缩略图,无 loading overlay):poster 作 <video> 的 CSS 背景
+   *       兜底(防 src 切换瞬间 native poster 被浏览器清空的黑闪)。
+   *     · wrapped + showLoadingOverlay(沉浸主播放):**单独一层 poster overlay
+   *       盖在视频上面、canplay 淡出** —— 唯一一层,不再叠 native poster + wrapper
+   *       背景(见下方 wrapper / video / overlay)。 */
+  const posterImageCss = poster ? {
     backgroundImage: `url("${poster.replace(/"/g, '\\"')}")`,
     backgroundSize: isObjectContain ? 'contain' : 'cover',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
-    backgroundColor: 'black',
-    ...style,
-  } : style;
+  } : null;
+  const styleWithPosterBg = poster ? { ...posterImageCss, backgroundColor: 'black', ...style } : style;
 
   /* §2026-05-27 Leon round-81 — wrapped 路径条件:只 customControls 时 wrap。
    * fei popover UI 已废弃 (Leon: "取其值,样式位置按照我的来"),resolution
@@ -761,7 +768,9 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     <video
       ref={setRefs}
       src={videoSrc}
-      poster={poster}
+      /* §2026-06-04 — showLoadingOverlay 路径下 poster 由上面的 overlay 层独家负责,
+       * 这里不再设 native poster(避免重复一层)。其余路径(bare 缩略图等)保留。 */
+      poster={showLoadingOverlayProp ? undefined : poster}
       /* customControls 走 PlayerActionBar overlay,native controls 必须关
        * (否则双层控件叠加难用)。 */
       controls={controls && !useCustomControls}
@@ -818,13 +827,20 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     <div
       ref={containerRef}
       className={className}
-      style={{ position: 'relative', ...styleWithPosterBg }}
+      style={{
+        position: 'relative',
+        /* §2026-06-04 — showLoadingOverlay 路径:poster 由下面唯一的 poster overlay
+         *   层负责,wrapper 只留黑底(letterbox 留白)+ caller 布局 style,不再在
+         *   wrapper 上画 poster 背景(避免与 overlay 重复)。其余 wrapped caller
+         *   (如部分 customControls,无 overlay)仍保留 poster 背景兜底。 */
+        ...(showLoadingOverlayProp ? { backgroundColor: 'black', ...style } : styleWithPosterBg),
+      }}
     >
       {videoElement}
-      {/* §2026-06-04 — loading 封面层(原 round-106 是模糊版,甲方反馈造成
-       * "清晰→模糊→清晰"闪烁:t=0 露原生清晰 poster → 此层模糊海报加载盖上变模糊
-       * → canplay 淡出又清晰)。去掉 blur(12px)+scale(1.08),改为**清晰**海报盖住
-       * 缓冲中的视频、canplay 后淡出 → 清晰→清晰,无模糊中间态。 */}
+      {/* §2026-06-04 — **唯一的 poster overlay**(收敛后:沉浸态 poster 只此一层)。
+       * 盖在视频【上面】(zIndex 1),清晰显示 poster 直到 canplay 再淡出 → 视频。
+       * 取代了过去 native poster + wrapper 背景 + 模糊层 三层叠画;并去掉了原
+       * round-106 的 blur(造成"清晰→模糊→清晰"闪烁),改清晰海报。 */}
       {poster && showLoadingOverlayProp && (
         <div
           aria-hidden
@@ -843,8 +859,9 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
           }}
         />
       )}
-      {/* §2026-05-28 Leon round-95 — loading overlay (visionOS Activity Indicator)。
-       * poster blur 已由上方模糊封面层负责;此层只居中 spinner(+ 无 poster 时透明)。 */}
+      {/* §2026-05-28 Leon round-95 — loading spinner (visionOS Activity Indicator)。
+       * poster 显示由上方唯一的 poster overlay 负责;此层只居中 spinner
+       * (zIndex 2,在 poster overlay 之上;无 poster 时透明)。 */}
       {showLoadingOverlayProp && isLoading && (
         <div
           className="animate-fade-in"
