@@ -46,13 +46,22 @@ poster)。决策:给视频设 **`thumbnailTimestampPct=0.1`**(原生按时长比
     统一 chokepoint)+ Free mode 保存点
 - **token**:worker `CF_API_TOKEN` 有 Stream:Edit 权限(回填验证通过)。
 
-## 4. 自定 poster 优先级(#2,creator 自助)
+## 4. 自定 poster 优先级(#2,creator 自助)— 已实现(从视频选帧)
 
 - `recommended_content.cover` 是 **单列** → "唯一"天然成立。
-- 目标:`cover = 创作者自定 || 自动(非黑缩略图)`,创作者可在 create/short
-  发布流程自助设封面。**[实现中 — 见后续提交]**
+- create/short 发布卡新增「Cover frame」选帧器(`StoryGeneratorPage`):拖滑块
+  seek 一个独立 picker `<video>` 显示该帧,默认 10%(= 自动非黑首帧)。
+- 发布(`handlePublishToFeed`)时:
+  - 设该 Stream 视频 `thumbnailTimestampPct` = 所选比例(端点 `set-poster-frame`
+    扩展支持可选 `{pct}`)。
+  - 若创作者**主动拖过**滑块(`coverTouched`),把 `cover` 指向 Stream
+    `thumbnail.jpg`(确保 feed 封面 = 所选帧,即便原 cover 是概念图);未动则不覆盖。
+- **零存储、零上传** —— 纯复用 Stream `thumbnailTimestampPct`。
+- 起步版只支持「选帧」;「上传自定图」(R2)留待后续(见 #2 决策)。
 
 ## 待办 / 已知遗留
 
 - create/short 若有未经上述 chokepoint 的零散发布点,靠 backfill 脚本定期补跑兜底。
+- 选帧器 picker video 复用 `previewVideoUrl`(再 load 一次);create/short 短视频可接受。
+- 「上传自定封面图」未做(本期定为「从视频选帧」起步)。
 - ⚠️ 安全:`public/_worker.js` 的 CF API token 仍硬编码在源码(应挪 Worker secret)。
