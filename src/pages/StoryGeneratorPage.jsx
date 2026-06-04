@@ -42,14 +42,16 @@ import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
  *   (默认 time=0 常黑)。拿到 uid 后调 worker 端点设 thumbnailTimestampPct=0.1,
  *   之后 thumbnail.jpg(URL 不变)自动返回非黑帧。fire-and-forget,不阻断发布。
  *   accept uid 或任意含 32-hex uid 的 Stream URL。 */
-function ensureStreamPoster(uidOrUrl, accessToken) {
+function ensureStreamPoster(uidOrUrl, accessToken, pct) {
   try {
     const m = String(uidOrUrl || '').match(/([a-f0-9]{32})/i);
     if (!m || !accessToken) return;
+    const body = { uid: m[1] };
+    if (typeof pct === 'number' && pct > 0 && pct < 1) body.pct = pct;
     fetch('/api/stream/set-poster-frame', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ uid: m[1] }),
+      body: JSON.stringify(body),
     }).catch(() => {});
   } catch { /* never block publish */ }
 }
@@ -633,6 +635,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   //   in the player caller, not here).
   const [allowDownload, setAllowDownload] = useState(false);
 
+  // §2026-06-05 #2 — 创作者自助设封面(从视频选帧)。coverPct = 选中的时长比例
+  //   (0–1),默认 0.1(= 自动非黑首帧)。coverDuration 从预览视频 metadata 读,
+  //   用于把 pct 换算成 ?time={秒} 拉缩略图预览。发布时把 coverPct 传给
+  //   ensureStreamPoster → 设 thumbnailTimestampPct。
+  const [coverPct, setCoverPct] = useState(0.1);
+  const [coverDuration, setCoverDuration] = useState(0);
+  const [coverTouched, setCoverTouched] = useState(false); // 创作者是否主动拖过选帧滑块
+
   // Sequel State (旧名 Continuation,2026-05-13 rename)
   const [isSequel, setIsSequel] = useState(false);
   const [isRecast, setIsRecast] = useState(false);
@@ -1003,6 +1013,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   //   document.querySelector('video') 抓"页面第一个 video",多 video 时会抓错
   //   元素并对无源 video 调 .play() → 未捕获的 NotSupportedError 上报 Sentry。
   const previewVideoRef = useRef(null);
+  const coverVideoRef = useRef(null); // §2026-06-05 #2 — 封面选帧用的独立 picker video
   const [credits, setCredits] = useState(0);
   const [tier, setTier] = useState('free');
   const [dailyShareCount, setDailyShareCount] = useState(0);
@@ -4237,7 +4248,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const { data: { session } } = await supabase.auth.getSession();
         const { data: pubRow } = await supabase
           .from('recommended_content').select('video,cover').eq('id', insertedWorkId).single();
-        ensureStreamPoster(pubRow?.video || pubRow?.cover, session?.access_token);
+        const uidMatch = String(pubRow?.video || pubRow?.cover || '').match(/([a-f0-9]{32})/i);
+        if (uidMatch) {
+          // 设 Stream 视频 poster 帧 = 选中比例(默认 10%)。
+          ensureStreamPoster(uidMatch[1], session?.access_token, coverPct);
+          // 创作者主动选了帧 → 把 feed 封面指向 Stream thumbnail(那帧),即便原
+          //   cover 是概念图也覆盖,确保封面 = 所选帧。未动过则不覆盖原 cover。
+          if (coverTouched) {
+            const thumb = `https://videodelivery.net/${uidMatch[1]}/thumbnails/thumbnail.jpg`;
+            if (pubRow?.cover !== thumb) {
+              await supabase.from('recommended_content').update({ cover: thumb }).eq('id', insertedWorkId);
+            }
+          }
+        }
       } catch { /* never block publish */ }
       // Clear persisted wizard state so the user doesn't get a ghost "still
       // rendering" UI if they leave /create and come back later — the work is
@@ -7900,6 +7923,56 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        <h4 className="text-[11px] font-semibold text-label-secondary uppercase tracking-wider mb-4">
                          Publishing Settings
                        </h4>
+
+                       {/* §2026-06-05 #2 — 创作者自助设封面(从视频选帧)。拖滑块 seek
+                         * picker video 显示该帧;发布时把 coverPct 设为 Stream 视频的
+                         * thumbnailTimestampPct。默认 10%(= 自动非黑首帧)。 */}
+                       {previewVideoUrl && (
+                         <div className="mb-5 pb-5 border-b border-white/10">
+                           <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
+                             <ImageIcon size={16} weight="bold" />
+                             Cover frame
+                           </span>
+                           <span className="block text-[12px] text-label-tertiary leading-snug mt-1 mb-3">
+                             Drag to pick the frame shown as your cover. Defaults to 10% in, which skips a black intro.
+                           </span>
+                           <div className="relative aspect-video bg-black rounded-lg overflow-hidden border border-white/10">
+                             <video
+                               ref={coverVideoRef}
+                               src={previewVideoUrl}
+                               muted
+                               playsInline
+                               preload="metadata"
+                               className="w-full h-full object-contain"
+                               onLoadedMetadata={(e) => {
+                                 const d = e.currentTarget.duration || 0;
+                                 setCoverDuration(d);
+                                 if (d) e.currentTarget.currentTime = Math.min(d * coverPct, Math.max(d - 0.05, 0));
+                               }}
+                             />
+                           </div>
+                           <input
+                             type="range"
+                             min={0}
+                             max={coverDuration || 0}
+                             step={0.1}
+                             value={Math.min(coverPct * (coverDuration || 0), coverDuration || 0)}
+                             disabled={!coverDuration}
+                             onChange={(e) => {
+                               const sec = Number(e.target.value);
+                               if (coverVideoRef.current) coverVideoRef.current.currentTime = sec;
+                               setCoverPct(coverDuration ? Math.min(Math.max(sec / coverDuration, 0.001), 0.999) : 0.1);
+                               setCoverTouched(true);
+                             }}
+                             className="w-full mt-3 cursor-pointer disabled:cursor-not-allowed"
+                             style={{ accentColor: 'var(--color-accent)' }}
+                           />
+                           <div className="flex justify-between text-[11px] text-label-tertiary mt-1">
+                             <span>Drag to choose the cover frame</span>
+                             <span>{coverDuration ? `${(coverPct * coverDuration).toFixed(1)}s / ${coverDuration.toFixed(1)}s` : '…'}</span>
+                           </div>
+                         </div>
+                       )}
 
                        <label className="flex items-start gap-3 cursor-pointer group">
                          <input
