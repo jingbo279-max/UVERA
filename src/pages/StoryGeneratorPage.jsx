@@ -970,6 +970,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
   const [generateAssetStyle, setGenerateAssetStyle] = useState('');
   const [generateAssetRefUrl, setGenerateAssetRefUrl] = useState('');
+  // §2026-06-06 fei — Free Mode 出图:用户可选画质 + 分辨率,价格随选择 3→6(封顶 2×)
+  const [generateAssetQuality, setGenerateAssetQuality] = useState('medium'); // low 经济 / medium 标准 / high 高清
+  const [generateAssetSize, setGenerateAssetSize] = useState('1536x1024');     // 1536x1024 横 / 1024x1024 方 / 1024x1536 竖
+  // 与 worker /api/generate-image 服务端定价一致:credit = 3 + 画质(low0/med1/high2) + 尺寸(方0/横竖1)
+  const IMAGE_ASSET_QUALITY_COST = { low: 0, medium: 1, high: 2 };
+  const computeImageAssetCost = (q, s) => 3 + (IMAGE_ASSET_QUALITY_COST[q] ?? 1) + (s === '1024x1024' ? 0 : 1);
+  const generateAssetCost = computeImageAssetCost(generateAssetQuality, generateAssetSize);
   const [showGenerateAssetCharPicker, setShowGenerateAssetCharPicker] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState(null); // asset lightbox preview
   // 2026-05-27 round-79 — Prompt expanded mode:点 expand button 把 prompt textarea
@@ -2881,6 +2888,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         prompt: generateAssetPrompt,
         styleId: generateAssetStyle || null,
         referenceImageUrl: generateAssetRefUrl || null,
+        quality: generateAssetQuality,
+        size: generateAssetSize,
       });
       const imageUrl = result.image_urls?.[0];
       if (!imageUrl) throw new Error('Image generation failed');
@@ -5338,7 +5347,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       disabled={isGeneratingAsset || !generateAssetPrompt.trim()}
                       className="px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-sm font-medium shadow-md shadow-accent/20 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:shadow-none cursor-pointer disabled:cursor-not-allowed transition flex items-center gap-1.5 shrink-0"
                     >
-                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> Generating</> : <><MagicWand size={14} /> Generate</>}
+                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> Generating</> : <><MagicWand size={14} /> Generate · {generateAssetCost}</>}
                     </button>
                   </div>
 
@@ -5364,6 +5373,41 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       ))}
                     </div>
                   </div>
+
+                  {/* §2026-06-06 fei — 画质 + 分辨率(影响出图精度与价格 3→6 credit) */}
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+                    <div>
+                      <p className="text-[11px] text-label-tertiary mb-2">画质 Quality</p>
+                      <div className="flex gap-1.5">
+                        {[{ v: 'low', label: '经济' }, { v: 'medium', label: '标准' }, { v: 'high', label: '高清' }].map(o => (
+                          <button
+                            key={o.v}
+                            onClick={() => setGenerateAssetQuality(o.v)}
+                            disabled={isGeneratingAsset}
+                            className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${generateAssetQuality === o.v ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
+                          >
+                            {o.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-label-tertiary mb-2">比例 Resolution</p>
+                      <div className="flex gap-1.5">
+                        {[{ v: '1536x1024', label: '横版' }, { v: '1024x1024', label: '方形' }, { v: '1024x1536', label: '竖版' }].map(o => (
+                          <button
+                            key={o.v}
+                            onClick={() => setGenerateAssetSize(o.v)}
+                            disabled={isGeneratingAsset}
+                            className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${generateAssetSize === o.v ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
+                          >
+                            {o.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-label-tertiary mt-2">本次扣费 <span className="font-semibold text-label-secondary">{generateAssetCost}</span> credits(画质×分辨率,最高 6)</p>
 
                   {/* Reference Image */}
                   <div className="mt-3">

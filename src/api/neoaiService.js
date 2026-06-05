@@ -436,7 +436,8 @@ export const generateConceptDesign = async (payload) => {
  * 有参考图就走 OpenAI /v1/images/edits(图+文 → 新图)。不套任何故事板/分镜
  * scaffold —— 修复"Free Mode 出图被系统提示词覆盖成角色故事板"的 bug。
  *
- *   payload: { prompt, referenceImageUrl?, styleId?, customStylePrompt?, renderSessionId? }
+ *   payload: { prompt, referenceImageUrl?, styleId?, customStylePrompt?, quality?, size?, renderSessionId? }
+ *     quality: 'low' | 'medium' | 'high'(经济/标准/高清);size: '1024x1024' | '1536x1024' | '1024x1536'
  *   returns: { image_urls:[url], usedReferenceImage, safetyFallbackTriggered, safetyFallbackReason }
  */
 export const generateImageAsset = async (payload) => {
@@ -447,7 +448,7 @@ export const generateImageAsset = async (payload) => {
     ? payload.customStylePrompt.trim()
     : (styleObj ? (styleObj.prompt || styleObj.name || null) : null);
 
-  console.log('🎨 [generateImageAsset] → /api/generate-image (OpenAI GPT-image-2, multimodal). Has reference:', !!payload.referenceImageUrl, 'style:', stylePrompt ? 'yes' : 'none');
+  console.log('🎨 [generateImageAsset] → /api/generate-image (OpenAI GPT-image-2, multimodal). Has reference:', !!payload.referenceImageUrl, 'style:', stylePrompt ? 'yes' : 'none', 'quality:', payload.quality || 'medium', 'size:', payload.size || '1536x1024');
 
   const res = await fetch('/api/generate-image', {
     method: 'POST',
@@ -456,6 +457,9 @@ export const generateImageAsset = async (payload) => {
       prompt: payload.prompt,
       referenceImageUrl: payload.referenceImageUrl || null,
       stylePrompt: stylePrompt || null,
+      // §2026-06-06 fei — 画质 + 分辨率(服务端白名单校验并据此定价 3..6 credit)
+      quality: payload.quality || null,
+      size: payload.size || null,
       renderSessionId: payload.renderSessionId || null,
     }),
   });
