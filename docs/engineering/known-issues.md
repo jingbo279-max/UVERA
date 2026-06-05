@@ -108,6 +108,7 @@ tags: [bug, ops, openai, sentry, frontend]
   1. **后端(费)**:查 memfiredb `aiscreenwriter` 函数健康 / 冷启动 / 网络路径;考虑迁到自家 worker 代理或加备用 vendor(跟 BUG-001 类似的"国内出口/第三方依赖不稳"问题)。
   2. ✅ **前端止损已加(2026-06-04,`neoaiService.js`)**:`generateNeoAIScript` 加了 30s `AbortController` 超时 → 超时/连不上时**快速失败 + 抛中文友好错**("AI 编剧服务响应超时(30 秒),请重试" / "连接 AI 编剧服务失败…"),由 `handleGenerateScript` 的 `alert(formatError(...))` 展示给用户,并回退到 step 2 → 用户再点「Next: Summon AI」即重试。不再干等几分钟到 raw `Failed to fetch`。**根因(memfire 函数稳定性)仍待费查。**
 - **2026-06-04 后端**:Leon 已 call 费排查 memfire `aiscreenwriter` 函数。
+- **✅ 2026-06-05 前端死循环修复**:超时反复触发时,step 3 脚本步**卡空白 / 死循环**(三元末尾 `: null` —— 失败后 `!isGeneratingScript && !generatedScript` 渲染空白,无 Retry/返回;原 catch 用 blocking alert + 回弹 step2,每次重试又 30s 超时)。修:加 `scriptGenError` 状态,失败后**停在 step 3 渲染「Couldn't generate the script + 错误信息」卡**,提供 `[Edit prompt]` / `[Try again]` 受控操作,**不自动重跑**(避免后端持续超时时的死循环)。同源那张「空白卡」也一并修。**根因(memfire 超时)仍归费。**
 
 ## BUG-007 · iPhone Safari 沉浸态:视频上下漏出相邻槽(分镜)图片
 
