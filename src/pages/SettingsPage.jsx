@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Wallet, GearSix, Question, FileText, CaretLeft, ArrowSquareOut,
+  Wallet, GearSix, Question, FileText, ArrowSquareOut,
   UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle,
   Receipt, CreditCard, Prohibit,
   Coin, CircleNotch,
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
+import BackButton from '../design-system/composites/BackButton.jsx';
 
 import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClient';
 // §2026-05-25 fei — U-Coins (drama-pay) wallet section embedded inside the
@@ -25,7 +26,6 @@ export default function SettingsPage({
   isSmallScreen,
   activeTab = 'wallet',
   onTabChange,
-  onBack,
   darkMode,
   setDarkMode,
   isMuted,
@@ -100,15 +100,7 @@ export default function SettingsPage({
       {/* ── Mobile Page Header (Only visible on small screens to go back to explore) ── */}
       {isSmallScreen && (
         <div className={`pt-6 pb-2 ${px}`}>
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors mb-4 cursor-pointer"
-            >
-              <CaretLeft size={18} weight="bold" />
-              <span>Back</span>
-            </button>
-          )}
+          <BackButton className="mb-4" />
           <h2 className="text-3xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
             Settings
           </h2>

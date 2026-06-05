@@ -1096,7 +1096,6 @@ function IndexPage() {
             >
               <SubscriptionPage
                 isSmallScreen={isSmallScreen}
-                onBack={() => setActiveSection('discover')}
                 currentTier="free"
               />
             </div>
@@ -1111,7 +1110,6 @@ function IndexPage() {
                 isSmallScreen={isSmallScreen}
                 activeTab={activeSection}
                 onTabChange={setActiveSection}
-                onBack={() => setActiveSection('discover')}
                 darkMode={darkMode}
                 setDarkMode={setDarkMode}
                 isMuted={isMuted}

@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
-  CaretLeft, Crown, RocketLaunch, Lightning, Star, Sparkle,
+  Crown, RocketLaunch, Lightning, Star, Sparkle,
   Check, ArrowSquareOut, CaretRight, CaretDown, Gear, X,
   Coin, CircleNotch,
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
+import BackButton from '../design-system/composites/BackButton.jsx';
 /* §2026-05-25 fei — U-Coins tab (drama-pay topup) lives on this page now */
 import { fetchWalletBalance, fetchUcoinsPackages, createUcoinsCheckout } from '../api/dramaPayService';
 
@@ -153,7 +154,7 @@ const CTA_COPY = {
 };
 
 /* ─── Component ─── */
-export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: initialTier = 'free' }) {
+export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free' }) {
   const [billing, setBilling] = useState('monthly');
   const [selectedPlan, setSelectedPlan] = useState('creator');
   const [credits, setCredits] = useState(0);
@@ -421,15 +422,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
 
       {/* ── Page header ── */}
       <div className={`${px} pt-6 pb-8`}>
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors mb-4 cursor-pointer"
-          >
-            <CaretLeft size={18} weight="bold" />
-            <span>Back</span>
-          </button>
-        )}
+        <BackButton className="mb-4" />
         <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Account</p>
         <h2
           className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
