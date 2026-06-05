@@ -5,7 +5,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, CaretLeft, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, CaretLeft, X, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
@@ -238,10 +238,11 @@ export default function Header({
           <>
             <button
               onClick={() => { setMobileSearchOpen(false); setMobileSearchQuery(''); }}
+              aria-label="Close search"
               className="flex items-center justify-center flex-shrink-0 rounded-full"
               style={{ width: '36px', height: '36px', pointerEvents: 'auto', background: 'none', border: 'none', cursor: 'pointer' }}
             >
-              <ArrowLeft size={20} style={{ color: btnIcon }} />
+              <X size={20} weight="bold" style={{ color: btnIcon }} />
             </button>
 
             <div
