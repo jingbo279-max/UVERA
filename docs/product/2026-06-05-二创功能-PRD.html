@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uvera 二创引流功能 · 产品设计规格 (PRD)</title>
+<style>
+:root{
+  --bg:#0a0a12;
+  --bg2:#10101d;
+  --glass:rgba(255,255,255,.045);
+  --glass2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.10);
+  --txt:#f3f2fb;
+  --muted:#a3a0c4;
+  --muted2:#6f6c93;
+  --accent:#8a6bff;
+  --accent2:#b9a3ff;
+  --gold:#ffc24b;
+  --green:#48dca0;
+  --red:#ff6b81;
+  --blue:#5cc6ff;
+  --r:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:"Inter",-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(900px 600px at 88% -5%,rgba(138,107,255,.16),transparent 60%),
+    radial-gradient(700px 500px at -5% 100%,rgba(92,198,255,.08),transparent 55%),
+    var(--bg);
+  color:var(--txt);line-height:1.6;-webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+
+/* ---- sidebar ---- */
+.side{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);
+  background:rgba(16,16,29,.6);backdrop-filter:blur(24px);padding:24px 16px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;margin-bottom:6px;padding:0 8px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+.brand sup{font-size:8px;color:var(--accent2);font-weight:600}
+.side .sub{font-size:11px;color:var(--muted2);padding:0 8px;margin-bottom:22px}
+.nav a{display:block;font-size:13px;color:var(--muted);padding:9px 12px;border-radius:10px;margin-bottom:2px;transition:.15s;border:1px solid transparent}
+.nav a:hover{color:#fff;background:var(--glass)}
+.nav a.active{color:#fff;background:var(--glass2);border-color:var(--line)}
+.nav a .n{display:inline-block;width:20px;color:var(--accent2);font-weight:700;font-size:11px}
+.nav .grp{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);padding:14px 12px 6px;font-weight:700}
+
+/* ---- main ---- */
+main{padding:0 0 80px}
+.topbar{position:sticky;top:0;z-index:50;background:rgba(10,10,18,.7);backdrop-filter:blur(20px);border-bottom:1px solid var(--line);padding:14px 40px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.topbar .crumb{font-size:12px;color:var(--muted)}
+.topbar .badges{display:flex;gap:8px}
+.badge{font-size:11px;font-weight:700;padding:4px 11px;border-radius:30px;border:1px solid var(--line)}
+.b-status{background:rgba(255,194,75,.14);color:var(--gold);border-color:transparent}
+.b-ver{background:var(--glass);color:var(--muted)}
+.b-draft{background:rgba(138,107,255,.16);color:var(--accent2);border-color:transparent}
+.menu-btn{display:none;background:var(--glass);border:1px solid var(--line);color:#fff;border-radius:10px;width:40px;height:38px;font-size:18px;cursor:pointer}
+
+.content{max-width:980px;margin:0 auto;padding:0 40px}
+.hero-pr{padding:54px 0 30px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.hero-pr .eyebrow{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--accent2);font-weight:700}
+.hero-pr h1{font-size:42px;font-weight:800;letter-spacing:-1px;margin:12px 0 14px;line-height:1.08}
+.hero-pr p{color:var(--muted);font-size:15px;max-width:680px}
+.meta-strip{display:flex;gap:26px;margin-top:24px;flex-wrap:wrap}
+.meta-strip .m span{font-size:11px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;display:block}
+.meta-strip .m b{font-size:14px}
+
+section.sec{padding:46px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}
+.sec-tag{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--accent2);font-weight:700;margin-bottom:6px}
+.sec h2{font-size:28px;font-weight:800;letter-spacing:-.5px;margin-bottom:8px}
+.sec h2 .num{color:var(--muted2);font-weight:700;margin-right:10px}
+.sec .lead{color:var(--muted);font-size:14.5px;margin-bottom:24px;max-width:720px}
+.sec h3{font-size:16px;font-weight:700;margin:26px 0 12px;display:flex;align-items:center;gap:9px}
+.sec h3 .pin{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.sec p{color:var(--muted);font-size:14px;margin-bottom:12px}
+
+/* glass card */
+.card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:22px;backdrop-filter:blur(10px)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+
+/* goal/non-goal */
+.goal-li{display:flex;gap:10px;font-size:13.5px;color:var(--muted);margin-bottom:9px;align-items:flex-start}
+.goal-li .ic{flex:0 0 auto;width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;margin-top:2px}
+.ic-y{background:rgba(72,220,160,.15);color:var(--green)}
+.ic-n{background:rgba(255,107,129,.15);color:var(--red)}
+
+/* metric chips */
+.metric{text-align:center;padding:18px 12px}
+.metric b{font-size:26px;font-weight:800;display:block;color:#fff}
+.metric b .u{font-size:14px;color:var(--accent2)}
+.metric span{font-size:11.5px;color:var(--muted)}
+
+/* role cards */
+.role{padding:18px}
+.role .rh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.role .rav{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:16px;font-weight:800;color:#fff}
+.role h4{font-size:15px;font-weight:700}
+.role .perm{font-size:12.5px;color:var(--muted);margin-top:8px}
+.role .perm b{color:var(--txt);font-weight:600}
+
+/* story cards */
+.story{padding:16px 18px;border-left:3px solid var(--accent);background:var(--glass);border-radius:0 12px 12px 0;margin-bottom:12px}
+.story .who{font-size:11px;color:var(--accent2);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.story p{font-size:13.5px;color:var(--txt);margin:5px 0 0}
+.story .ac{font-size:12px;color:var(--muted);margin-top:8px}
+.story .ac b{color:var(--green)}
+
+/* sitemap */
+.sitemap{display:flex;flex-direction:column;gap:10px;font-size:13px}
+.sm-node{background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;cursor:default;transition:.15s}
+.sm-node:hover{border-color:rgba(138,107,255,.5);background:var(--glass2)}
+.sm-node.new{border-color:rgba(138,107,255,.45)}
+.sm-node .path{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--accent2)}
+.sm-tag{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px}
+.t-new{background:rgba(138,107,255,.2);color:var(--accent2)}
+.t-mod{background:rgba(255,194,75,.16);color:var(--gold)}
+.t-reuse{background:rgba(72,220,160,.14);color:var(--green)}
+.sm-indent{margin-left:22px}
+
+/* flow */
+.flow{display:flex;flex-direction:column;gap:0;margin:10px 0}
+.flow-step{display:flex;gap:16px;position:relative;padding-bottom:22px}
+.flow-step:last-child{padding-bottom:0}
+.flow-step .col{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
+.flow-step .dot{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#a884ff);display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;z-index:2}
+.flow-step .line{flex:1;width:2px;background:linear-gradient(var(--accent),rgba(138,107,255,.1));margin:4px 0}
+.flow-step:last-child .line{display:none}
+.flow-step .body{flex:1;padding-bottom:6px}
+.flow-step .body h5{font-size:14px;font-weight:700;margin-bottom:3px}
+.flow-step .body p{font-size:12.5px;color:var(--muted);margin:0}
+.flow-step .sysnote{font-size:11px;color:var(--blue);margin-top:5px;font-family:ui-monospace,Menlo,monospace}
+
+.flow-tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.flow-tab{font-size:12.5px;font-weight:600;padding:9px 16px;border-radius:30px;background:var(--glass);border:1px solid var(--line);color:var(--muted);cursor:pointer;transition:.15s}
+.flow-tab:hover{color:#fff}
+.flow-tab.active{background:var(--accent);color:#fff;border-color:transparent}
+.flow-panel{display:none}
+.flow-panel.active{display:block}
+
+/* page-spec tabs */
+.pstabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:20px}
+.pstab{flex:0 0 auto;font-size:12.5px;font-weight:600;padding:10px 15px;border-radius:11px;background:var(--glass);border:1px solid var(--line);color:var(--muted);cursor:pointer;transition:.15s}
+.pstab.active{background:var(--glass2);color:#fff;border-color:rgba(138,107,255,.5)}
+.pspanel{display:none}
+.pspanel.active{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ps-layout{display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start}
+.ps-info h4{font-size:18px;font-weight:700;margin-bottom:4px}
+.ps-info .purpose{font-size:13px;color:var(--muted);margin-bottom:16px}
+.ps-block{margin-bottom:16px}
+.ps-block .lab{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted2);font-weight:700;margin-bottom:7px}
+.ps-list li{font-size:13px;color:var(--muted);margin-bottom:6px;list-style:none;padding-left:16px;position:relative}
+.ps-list li::before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.ps-list li b{color:var(--txt);font-weight:600}
+.state-chip{display:inline-block;font-size:11px;padding:3px 9px;border-radius:7px;margin:0 5px 5px 0;background:var(--glass);border:1px solid var(--line);color:var(--muted)}
+
+/* wireframe */
+.wire{background:#0d0d18;border:1px solid var(--line);border-radius:14px;padding:14px;position:sticky;top:80px}
+.wire .wt{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--muted2);margin-bottom:10px;font-weight:700}
+.wf{display:flex;flex-direction:column;gap:7px}
+.wf .bar{background:var(--glass2);border-radius:6px;height:11px}
+.wf .bar.s{width:55%}.wf .bar.m{width:75%}.wf .bar.l{width:100%}
+.wf .box{background:var(--glass);border:1px dashed var(--line);border-radius:8px;display:grid;place-items:center;font-size:10px;color:var(--muted2);text-align:center;padding:6px}
+.wf .row{display:flex;gap:7px}
+.wf .btn{background:linear-gradient(135deg,var(--accent),#a884ff);border-radius:7px;height:26px;display:grid;place-items:center;font-size:10px;color:#fff;font-weight:700;flex:1}
+.wf .btn.ghost{background:var(--glass2);color:var(--muted)}
+.wf .thumb{aspect-ratio:9/16;background:var(--glass2);border-radius:8px}
+.wf .gridw{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.wf .chiprow{display:flex;gap:5px;flex-wrap:wrap}
+.wf .chip{font-size:9px;padding:3px 8px;border-radius:20px;background:var(--glass2);color:var(--muted)}
+
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted2);font-weight:700}
+td{color:var(--muted)}td b{color:var(--txt)}
+.tag-i{font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px}
+.ti-a{background:rgba(72,220,160,.14);color:var(--green)}
+.ti-b{background:rgba(92,198,255,.14);color:var(--blue)}
+
+/* collapsible edge cases */
+.edge{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden;background:var(--glass)}
+.edge summary{padding:14px 18px;cursor:pointer;font-size:13.5px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.edge summary::-webkit-details-marker{display:none}
+.edge summary .q{display:flex;gap:10px;align-items:center}
+.edge summary .arr{color:var(--muted2);transition:.2s}
+.edge[open] summary .arr{transform:rotate(90deg)}
+.edge .ans{padding:0 18px 16px 40px;font-size:13px;color:var(--muted)}
+.edge .ans b{color:var(--green)}
+.edge summary .ic{width:20px;height:20px;border-radius:6px;background:rgba(255,194,75,.15);color:var(--gold);display:grid;place-items:center;font-size:11px;font-weight:800}
+
+/* acceptance checklist */
+.acc-item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.acc-item .ck{flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--accent);display:grid;place-items:center;color:var(--accent);font-size:12px;margin-top:1px}
+.acc-item .gp{font-size:10px;color:var(--accent2);font-weight:700;text-transform:uppercase;margin-right:8px}
+
+/* milestone */
+.ms{display:flex;gap:0;overflow-x:auto;padding-bottom:8px}
+.ms-col{flex:0 0 175px;border-left:2px solid var(--line);padding:0 16px 0 16px;position:relative}
+.ms-col::before{content:"";position:absolute;left:-6px;top:0;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.ms-col .ph{font-size:12px;font-weight:800;color:var(--accent2)}
+.ms-col .du{font-size:11px;color:var(--muted2);margin-bottom:8px}
+.ms-col ul{list-style:none}
+.ms-col li{font-size:12px;color:var(--muted);margin-bottom:6px;padding-left:12px;position:relative}
+.ms-col li::before{content:"–";position:absolute;left:0;color:var(--muted2)}
+
+.callout{background:linear-gradient(135deg,rgba(138,107,255,.12),rgba(138,107,255,.03));border:1px solid rgba(138,107,255,.35);border-radius:12px;padding:16px 18px;font-size:13px;color:var(--accent2);margin:18px 0}
+.callout b{color:#fff}
+
+@media(max-width:920px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;left:0;top:0;z-index:200;width:260px;transform:translateX(-100%);transition:.25s;box-shadow:0 0 60px rgba(0,0,0,.6)}
+  .side.open{transform:none}
+  .menu-btn{display:grid;place-items:center}
+  .content,.topbar{padding-left:20px;padding-right:20px}
+  .grid2,.grid3,.grid4{grid-template-columns:1fr}
+  .ps-layout{grid-template-columns:1fr}
+  .wire{position:static}
+  .hero-pr h1{font-size:30px}
+  .sec h2{font-size:22px}
+}
+.scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:150}
+.scrim.show{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="side" id="side">
+    <div class="brand"><span class="dot"></span>Uvera<sup>PRD</sup></div>
+    <div class="sub">二创引流功能 · 产品设计规格</div>
+    <nav class="nav" id="nav">
+      <div class="grp">概览</div>
+      <a href="#overview"><span class="n">1</span>产品概述</a>
+      <a href="#roles"><span class="n">2</span>角色与权限</a>
+      <a href="#stories"><span class="n">3</span>用户故事</a>
+      <div class="grp">结构与流程</div>
+      <a href="#ia"><span class="n">4</span>信息架构 / 页面地图</a>
+      <a href="#flows"><span class="n">5</span>核心流程</a>
+      <div class="grp">页面规格</div>
+      <a href="#pages"><span class="n">6</span>页面级设计</a>
+      <a href="#states"><span class="n">7</span>状态与边界</a>
+      <div class="grp">交付</div>
+      <a href="#data"><span class="n">8</span>数据与埋点</a>
+      <a href="#acceptance"><span class="n">9</span>验收标准</a>
+      <a href="#milestone"><span class="n">10</span>里程碑</a>
+    </nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ============ MAIN ============ -->
+  <main>
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="menu-btn" id="menuBtn">☰</button>
+        <span class="crumb">产品 / 二创引流 / 设计规格</span>
+      </div>
+      <div class="badges">
+        <span class="badge b-draft">Draft v0.1</span>
+        <span class="badge b-status">待评审</span>
+        <span class="badge b-ver">2026-06-05</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- HERO -->
+      <div class="hero-pr">
+        <div class="eyebrow">Product Requirements · Uvera Creator</div>
+        <h1>剧集二创 · 分发引流 · 赚取美金</h1>
+        <p>让观众在看完正片后,用剧集授权的世界观与角色素材做 AIGC 二创视频,分发到社媒为 Uvera 引流拉新,并按其带来的付费分成赚取美金。本规格定义功能范围、角色、流程、页面与验收口径。</p>
+        <div class="meta-strip">
+          <div class="m"><span>负责人</span><b>fei / Leon</b></div>
+          <div class="m"><span>关联</span><b>AIGC 二创引流改造方案</b></div>
+          <div class="m"><span>收益模式</span><b>引流分成 + 二创付费</b></div>
+          <div class="m"><span>分发</span><b>成片+追踪短链(轻量)</b></div>
+          <div class="m"><span>提现</span><b>手动打款(过渡)</b></div>
+        </div>
+      </div>
+
+      <!-- 1 OVERVIEW -->
+      <section class="sec" id="overview">
+        <div class="sec-tag">Section 01</div>
+        <h2><span class="num">01</span>产品概述</h2>
+        <p class="lead">在现有短剧付费(drama paywall)之上叠加一条 UGC 飞轮:观众 → 二创者 → 分发渠道 → 拉新付费,把每个用户和每部 IP 都变成增长引擎。</p>
+
+        <div class="grid2">
+          <div class="card">
+            <h3 style="margin-top:0"><span class="pin"></span>目标(Goals)</h3>
+            <div class="goal-li"><span class="ic ic-y">✓</span><div>降低获客成本:用二创内容替代部分付费投流,引流分成本质是 CPA。</div></div>
+            <div class="goal-li"><span class="ic ic-y">✓</span><div>激活创作供给:让观众零门槛用授权素材产出可分发的短视频。</div></div>
+            <div class="goal-li"><span class="ic ic-y">✓</span><div>放大 IP 价值:每部剧的世界观/角色成为可复用的二创素材库。</div></div>
+            <div class="goal-li"><span class="ic ic-y">✓</span><div>给创作者真实变现路径:引流分成 + 二创站内付费,可结算可提现。</div></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0"><span class="pin"></span>非目标(Non-Goals · 本期不做)</h3>
+            <div class="goal-li"><span class="ic ic-n">✕</span><div>不做社媒平台 API 自动发布(TikTok/YouTube),本期为成片下载+追踪短链。</div></div>
+            <div class="goal-li"><span class="ic ic-n">✕</span><div>不做 Stripe Connect 自动提现,本期手动打款过渡。</div></div>
+            <div class="goal-li"><span class="ic ic-n">✕</span><div>不开放第三方/外站 IP 二创,仅限站内已授权 series。</div></div>
+            <div class="goal-li"><span class="ic ic-n">✕</span><div>不做设备指纹级精准归因,接受短链点击级归因。</div></div>
+          </div>
+        </div>
+
+        <h3><span class="pin"></span>成功指标(North Star + 护栏)</h3>
+        <div class="grid4">
+          <div class="card metric"><b>≥15<span class="u">%</span></b><span>开放二创剧集的新增付费来自二创引流</span></div>
+          <div class="card metric"><b>&lt;现有<span class="u"> CPA</span></b><span>引流分成单位获客成本低于投流</span></div>
+          <div class="card metric"><b>≥30<span class="u">%</span></b><span>二创者次月留存并继续分发</span></div>
+          <div class="card metric"><b>&lt;2<span class="u">%</span></b><span>归因刷量/争议率(护栏)</span></div>
+        </div>
+      </section>
+
+      <!-- 2 ROLES -->
+      <section class="sec" id="roles">
+        <div class="sec-tag">Section 02</div>
+        <h2><span class="num">02</span>角色与权限</h2>
+        <p class="lead">四类核心角色,权限边界清晰。版权方与二创者可以是同一人,也可以不同。</p>
+        <div class="grid2">
+          <div class="card role">
+            <div class="rh"><div class="rav" style="background:linear-gradient(135deg,#8a6bff,#b9a3ff)">创</div><h4>二创作者(Creator)</h4></div>
+            <div class="perm"><b>能做:</b>浏览授权素材、生成二创视频、发布、生成分发短链、查看收益、确认结算。</div>
+            <div class="perm"><b>不能:</b>使用未开放二创的剧集素材;给自己导流刷分成。</div>
+          </div>
+          <div class="card role">
+            <div class="rh"><div class="rav" style="background:linear-gradient(135deg,#ffc24b,#ff9b3d)">版</div><h4>Series 版权方(Owner)</h4></div>
+            <div class="perm"><b>能做:</b>开关二创授权、勾选素材范围、设引流/付费分成比例、查看自己剧的二创与引流数据。</div>
+            <div class="perm"><b>不能:</b>修改他人二创内容;单方追溯撤销已结算分成。</div>
+          </div>
+          <div class="card role">
+            <div class="rh"><div class="rav" style="background:linear-gradient(135deg,#48dca0,#3bb88a)">观</div><h4>观众 / 被引流用户</h4></div>
+            <div class="perm"><b>路径:</b>社媒看到二创 → 点短链 → 落地 Uvera → 注册/付费解锁正片或二创。</div>
+            <div class="perm"><b>透明:</b>落地页可标注「由创作者 @xx 推荐」。</div>
+          </div>
+          <div class="card role">
+            <div class="rh"><div class="rav" style="background:linear-gradient(135deg,#5cc6ff,#3a9fe0)">运</div><h4>运营 / Admin</h4></div>
+            <div class="perm"><b>能做:</b>审授权协议、生成月度二创结算、人工抽审归因、手动打款填凭证、处理争议。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 STORIES -->
+      <section class="sec" id="stories">
+        <div class="sec-tag">Section 03</div>
+        <h2><span class="num">03</span>用户故事</h2>
+        <p class="lead">以「作为…我想…以便…」描述,每条带验收要点。</p>
+
+        <h3><span class="pin"></span>二创作者</h3>
+        <div class="story"><div class="who">作为 二创作者</div><p>我想在剧集详情页直接点「用它的世界观二创」,进入工作室。</p><div class="ac">验收:<b>仅当该剧已开放二创时</b>入口可见,点击带 series 上下文进入工作室。</div></div>
+        <div class="story"><div class="who">作为 二创作者</div><p>我想从授权素材里挑角色/场景,用 AI 生成一条短视频,而不用自己拍。</p><div class="ac">验收:复用现有生成管线,扣我自己的 credit,生成日志可查。</div></div>
+        <div class="story"><div class="who">作为 二创作者</div><p>我想为每个社媒平台拿到专属短链和现成文案,下载成片就能发。</p><div class="ac">验收:每渠道一条带 utm 的短链 + 二维码 + AI 生成标题/话题,可一键复制。</div></div>
+        <div class="story"><div class="who">作为 二创作者</div><p>我想看到我的视频带来了多少点击、注册、付费和收益。</p><div class="ac">验收:收益看板按短链/渠道展示漏斗与待结算金额。</div></div>
+
+        <h3><span class="pin"></span>Series 版权方</h3>
+        <div class="story"><div class="who">作为 版权方</div><p>我想自己决定哪部剧开放二创、能用哪些素材、分多少成。</p><div class="ac">验收:后台开关 + 素材范围复选 + 引流/付费分成比例,保存即生效。</div></div>
+        <div class="story"><div class="who">作为 版权方</div><p>我想知道二创给我的剧带来了多少新增付费,分成是否透明。</p><div class="ac">验收:版权方看板显示二创引流 GMV 及其计入获客成本的口径。</div></div>
+
+        <h3><span class="pin"></span>观众 / 运营</h3>
+        <div class="story"><div class="who">作为 被引流观众</div><p>我点开二创视频里的链接,想顺畅地看到正片并能付费。</p><div class="ac">验收:短链 302 落地正片详情,归因 cookie 正确种下,不被风控拦截。</div></div>
+        <div class="story"><div class="who">作为 运营</div><p>我想每月一键生成二创结算并人工抽审异常归因后打款。</p><div class="ac">验收:结算幂等生成,状态机 pending→confirmed→paid,可填打款凭证。</div></div>
+      </section>
+
+      <!-- 4 IA -->
+      <section class="sec" id="ia">
+        <div class="sec-tag">Section 04</div>
+        <h2><span class="num">04</span>信息架构 / 页面地图</h2>
+        <p class="lead">新增与改动的页面在现有 SPA 路由下接入。<span style="color:var(--green)">绿=复用</span> · <span style="color:var(--gold)">黄=改动</span> · <span style="color:var(--accent2)">紫=新增</span>。</p>
+        <div class="sitemap">
+          <div class="sm-node"><span><span class="path">/series/:id</span> &nbsp;剧集详情页</span><span class="sm-tag t-mod">改动 · 加二创入口</span></div>
+          <div class="sm-node new sm-indent"><span><span class="path">/create/studio?series=</span> &nbsp;二创工作室(4 步)</span><span class="sm-tag t-new">新增</span></div>
+          <div class="sm-node new sm-indent"><span>└ 分发面板(工作室末步)</span><span class="sm-tag t-new">新增</span></div>
+          <div class="sm-node"><span><span class="path">/my-series</span> &nbsp;我的剧集</span><span class="sm-tag t-mod">改动 · 加授权设置</span></div>
+          <div class="sm-node new sm-indent"><span>└ 二创授权弹窗(开关/素材/分成)</span><span class="sm-tag t-new">新增</span></div>
+          <div class="sm-node"><span><span class="path">/creator/earnings</span> &nbsp;创作者收益</span><span class="sm-tag t-mod">改动 · 加二创收益 Tab</span></div>
+          <div class="sm-node new"><span><span class="path">/r/:slug</span> &nbsp;追踪短链跳转(无界面)</span><span class="sm-tag t-new">新增 · Worker</span></div>
+          <div class="sm-node"><span><span class="path">生成管线 / 钱包 / 结算引擎</span></span><span class="sm-tag t-reuse">复用</span></div>
+          <div class="sm-node new"><span>Admin · 二创结算视图</span><span class="sm-tag t-new">新增</span></div>
+        </div>
+      </section>
+
+      <!-- 5 FLOWS -->
+      <section class="sec" id="flows">
+        <div class="sec-tag">Section 05</div>
+        <h2><span class="num">05</span>核心流程</h2>
+        <p class="lead">三条主流程。蓝色等宽字为系统/后端动作。</p>
+        <div class="flow-tabs">
+          <div class="flow-tab active" data-flow="f1">① 开放授权</div>
+          <div class="flow-tab" data-flow="f2">② 二创生产</div>
+          <div class="flow-tab" data-flow="f3">③ 分发→引流→收益</div>
+        </div>
+
+        <div class="flow-panel active" id="f1">
+          <div class="flow">
+            <div class="flow-step"><div class="col"><div class="dot">1</div><div class="line"></div></div><div class="body"><h5>版权方进入「我的剧集」</h5><p>选中一部已发布的剧,点「二创授权」。</p></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">2</div><div class="line"></div></div><div class="body"><h5>勾选素材范围 + 设分成</h5><p>角色/世界观/场景/原片片段;引流分成%、二创付费分成%。</p><div class="sysnote">POST /api/creation/grant → series_creation_grants</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">3</div><div class="line"></div></div><div class="body"><h5>同意授权协议(律师模板 v1)</h5><p>记录 license_terms_version。</p></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">4</div></div><div class="body"><h5>素材登记 + 详情页入口点亮</h5><p>该剧的角色/场景写入素材库,详情页出现二创入口。</p><div class="sysnote">creation_assets ← sync</div></div></div>
+          </div>
+        </div>
+
+        <div class="flow-panel" id="f2">
+          <div class="flow">
+            <div class="flow-step"><div class="col"><div class="dot">1</div><div class="line"></div></div><div class="body"><h5>从详情页进入工作室</h5><p>带 series 上下文。</p></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">2</div><div class="line"></div></div><div class="body"><h5>选授权素材</h5><p>多选角色/场景/世界观设定作为生成约束。</p><div class="sysnote">GET /api/creation/assets?series_id=</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">3</div><div class="line"></div></div><div class="body"><h5>输入创意 / 选模板 → AIGC 生成</h5><p>复用 Seedance 视频 + OpenAI 分镜,扣作者 credit。</p><div class="sysnote">POST /api/volcengine/video/submit (+ugc 元数据)</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">4</div><div class="line"></div></div><div class="body"><h5>预览 & 微调</h5><p>可走视频后编(延长/拼接/改元素)。</p></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">5</div></div><div class="body"><h5>发布</h5><p>成片落 R2/Stream;可选设为站内付费。</p><div class="sysnote">POST /api/ugc/save → /api/ugc/:id/publish</div></div></div>
+          </div>
+        </div>
+
+        <div class="flow-panel" id="f3">
+          <div class="flow">
+            <div class="flow-step"><div class="col"><div class="dot">1</div><div class="line"></div></div><div class="body"><h5>生成分发物料</h5><p>每渠道:短链 + 二维码 + AI 文案/话题,下载成片。</p><div class="sysnote">POST /api/ugc/:id/distribution-link</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">2</div><div class="line"></div></div><div class="body"><h5>观众点短链</h5><p>埋点 click,种归因 cookie(14 天窗口)。</p><div class="sysnote">GET /r/:slug → Set-Cookie uv_ref → 302</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">3</div><div class="line"></div></div><div class="body"><h5>注册 / 付费解锁</h5><p>命中未过期归因(非自我归因)→ 记 purchase。</p><div class="sysnote">归因钩子 → referral_attributions(+wallet_tx_id)</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">4</div><div class="line"></div></div><div class="body"><h5>月度结算</h5><p>引流 GMV×% + 二创付费×% 聚合。</p><div class="sysnote">POST /api/admin/ugc-settlements/generate</div></div></div>
+            <div class="flow-step"><div class="col"><div class="dot">5</div></div><div class="body"><h5>看板 + 手动打款</h5><p>作者确认 → 运营线下转账填凭证。</p><div class="sysnote">PATCH /api/admin/ugc-settlements/:id status=paid</div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 PAGES -->
+      <section class="sec" id="pages">
+        <div class="sec-tag">Section 06</div>
+        <h2><span class="num">06</span>页面级设计</h2>
+        <p class="lead">点击切换页面,右侧为线框示意。</p>
+        <div class="pstabs" id="pstabs">
+          <div class="pstab active" data-ps="p1">详情页入口</div>
+          <div class="pstab" data-ps="p2">工作室·选素材</div>
+          <div class="pstab" data-ps="p3">工作室·生成</div>
+          <div class="pstab" data-ps="p4">分发面板</div>
+          <div class="pstab" data-ps="p5">授权设置</div>
+          <div class="pstab" data-ps="p6">收益看板</div>
+        </div>
+
+        <!-- P1 -->
+        <div class="pspanel active" id="p1">
+          <div class="ps-layout">
+            <div class="ps-info">
+              <h4>剧集详情页 · 二创入口</h4>
+              <div class="purpose">在不打扰正片观看的前提下,把「二创」作为价值钩子暴露给观众。</div>
+              <div class="ps-block"><div class="lab">关键组件</div><ul class="ps-list">
+                <li>操作栏新增 <b>「✦ 用它的世界观二创」</b> GlassButton(仅 grant.enabled 显示)</li>
+                <li>二创氛围标语:「已有 N 人用本剧创作 · 最高赚 $X」</li>
+                <li>角色头像条可点 → 预选该角色进工作室</li>
+              </ul></div>
+              <div class="ps-block"><div class="lab">状态</div>
+                <span class="state-chip">未开放:入口隐藏</span>
+                <span class="state-chip">已开放:入口高亮</span>
+                <span class="state-chip">未登录:点击先登录</span>
+              </div>
+              <div class="ps-block"><div class="lab">交互</div><ul class="ps-list">
+                <li>点击 → <b>/create/studio?series=id</b>(带可选 character 预选)</li>
+              </ul></div>
+            </div>
+            <div class="wire"><div class="wt">线框 · 详情页</div><div class="wf">
+              <div class="box" style="aspect-ratio:16/9">封面 / 播放器</div>
+              <div class="bar l"></div><div class="bar m"></div>
+              <div class="chiprow"><span class="chip">科幻</span><span class="chip">12集</span><span class="chip">9.4</span></div>
+              <div class="row"><div class="btn">▶ 看正片</div><div class="btn ghost">✦ 二创</div></div>
+              <div class="bar s"></div>
+            </div></div>
+          </div>
+        </div>
+
+        <!-- P2 -->
+        <div class="pspanel" id="p2">
+          <div class="ps-layout">
+            <div class="ps-info">
+              <h4>二创工作室 · 第 1 步 选素材</h4>
+              <div class="purpose">让用户在授权范围内挑选生成约束,零版权风险。</div>
+              <div class="ps-block"><div class="lab">关键组件</div><ul class="ps-list">
+                <li>SegmentedControl 切换 <b>角色 / 场景 / 世界观 / 片段</b>(按 grant 范围禁用未授权项)</li>
+                <li>素材卡片网格,多选,显示「被创作 N 次」</li>
+                <li>底部「已选 X 项」+ 下一步</li>
+              </ul></div>
+              <div class="ps-block"><div class="lab">状态</div>
+                <span class="state-chip">空授权:引导找其他剧</span>
+                <span class="state-chip">未选:下一步禁用</span>
+                <span class="state-chip">某类型未授权:置灰+提示</span>
+              </div>
+              <div class="ps-block"><div class="lab">交互</div><ul class="ps-list">
+                <li>选中卡片高亮勾选;预选角色自动选中</li>
+              </ul></div>
+            </div>
+            <div class="wire"><div class="wt">线框 · 选素材</div><div class="wf">
+              <div class="chiprow"><span class="chip" style="background:var(--accent);color:#fff">角色</span><span class="chip">场景</span><span class="chip">世界观</span></div>
+              <div class="gridw"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div>
+              <div class="row"><div class="bar m"></div></div>
+              <div class="btn">下一步 · 已选 2</div>
+            </div></div>
+          </div>
+        </div>
+
+        <!-- P3 -->
+        <div class="pspanel" id="p3">
+          <div class="ps-layout">
+            <div class="ps-info">
+              <h4>二创工作室 · 第 2 步 生成</h4>
+              <div class="purpose">复用现有 AIGC 管线产出成片,实时展示成本与进度。</div>
+              <div class="ps-block"><div class="lab">关键组件</div><ul class="ps-list">
+                <li>创意输入框 + 模板(预告/解说/番外/混剪)</li>
+                <li>参数:时长 / 比例(竖屏 9:16 默认)/ 分辨率;<b>实时 credit 成本</b></li>
+                <li>生成进度条(轮询);完成后 VideoPlayer 预览</li>
+                <li>「继续微调」入口(复用视频后编)</li>
+              </ul></div>
+              <div class="ps-block"><div class="lab">状态</div>
+                <span class="state-chip">credit 不足:引导充值</span>
+                <span class="state-chip">生成中:禁重复提交</span>
+                <span class="state-chip">失败:降级提示+重试</span>
+                <span class="state-chip">真人安全降级:自动文本模式</span>
+              </div>
+            </div>
+            <div class="wire"><div class="wt">线框 · 生成</div><div class="wf">
+              <div class="box" style="height:54px">创意 / Prompt 输入</div>
+              <div class="chiprow"><span class="chip">9:16</span><span class="chip">5s</span><span class="chip">720p</span><span class="chip" style="color:var(--gold)">花费 30 credit</span></div>
+              <div class="box" style="aspect-ratio:9/16">预览 / 进度 72%</div>
+              <div class="row"><div class="btn">生成</div><div class="btn ghost">微调</div></div>
+            </div></div>
+          </div>
+        </div>
+
+        <!-- P4 -->
+        <div class="pspanel" id="p4">
+          <div class="ps-layout">
+            <div class="ps-info">
+              <h4>分发面板 · 第 3 步</h4>
+              <div class="purpose">把成片变成「可分发 + 可追踪」的物料,这是引流闭环的关键页。</div>
+              <div class="ps-block"><div class="lab">关键组件</div><ul class="ps-list">
+                <li>渠道卡:TikTok / 抖音 / YouTube / Instagram / 小红书</li>
+                <li>每渠道:<b>专属短链 + 二维码</b> + 一键复制</li>
+                <li><b>AI 生成文案/话题标签</b>(调 Gemini,按渠道风格)</li>
+                <li>下载成片(带平台尺寸适配提示)</li>
+                <li>站内付费开关(模式 B)</li>
+              </ul></div>
+              <div class="ps-block"><div class="lab">交互</div><ul class="ps-list">
+                <li>切渠道生成不同 slug;复制带 toast 反馈</li>
+                <li>「完成」→ 跳收益看板,作品入「我的二创」</li>
+              </ul></div>
+            </div>
+            <div class="wire"><div class="wt">线框 · 分发</div><div class="wf">
+              <div class="chiprow"><span class="chip" style="background:var(--accent);color:#fff">TikTok</span><span class="chip">抖音</span><span class="chip">YT</span><span class="chip">IG</span></div>
+              <div class="box" style="height:40px">uvera.ai/r/a8Kd2 &nbsp;⎘</div>
+              <div class="row"><div class="box" style="width:54px;height:54px">QR</div><div class="box" style="flex:1;height:54px">AI 文案 + #话题</div></div>
+              <div class="row"><div class="btn">下载成片</div><div class="btn ghost">复制文案</div></div>
+            </div></div>
+          </div>
+        </div>
+
+        <!-- P5 -->
+        <div class="pspanel" id="p5">
+          <div class="ps-layout">
+            <div class="ps-info">
+              <h4>二创授权设置(版权方)</h4>
+              <div class="purpose">版权方控制开放范围与分成,复用 PaywallSettingsModal 模式。</div>
+              <div class="ps-block"><div class="lab">关键组件</div><ul class="ps-list">
+                <li>总开关:<b>开放本剧二创</b></li>
+                <li>素材范围复选:角色 / 世界观 / 场景 / 原片片段</li>
+                <li>分成滑杆:<b>引流分成%</b>(默认 20)、<b>二创付费分成%</b>(默认 40)</li>
+                <li>授权协议勾选 + 版本号</li>
+              </ul></div>
+              <div class="ps-block"><div class="lab">状态</div>
+                <span class="state-chip">未同意协议:不能开启</span>
+                <span class="state-chip">已有二创:关闭需二次确认</span>
+              </div>
+            </div>
+            <div class="wire"><div class="wt">线框 · 授权</div><div class="wf">
+              <div class="row"><div class="bar m"></div><div class="box" style="width:42px;height:22px">开</div></div>
+              <div class="chiprow"><span class="chip">☑角色</span><span class="chip">☑世界观</span><span class="chip">☑场景</span><span class="chip">☐片段</span></div>
+              <div class="bar s"></div><div class="box" style="height:26px">引流分成 20%　▭▭▭</div>
+              <div class="box" style="height:26px">付费分成 40%　▭▭▭▭</div>
+              <div class="btn">保存授权</div>
+            </div></div>
+          </div>
+        </div>
+
+        <!-- P6 -->
+        <div class="pspanel" id="p6">
+          <div class="ps-layout">
+            <div class="ps-info">
+              <h4>二创收益看板</h4>
+              <div class="purpose">让作者看到「分发→收益」的漏斗,建立分成信任。在现有收益页加 Tab。</div>
+              <div class="ps-block"><div class="lab">关键组件</div><ul class="ps-list">
+                <li>顶部卡:待结算 / 已确认 / 已打款 / 本月引流 GMV</li>
+                <li>漏斗:点击 → 注册 → 付费 → 分成(按渠道/作品)</li>
+                <li>结算列表:period 倒序,可确认,可看明细</li>
+                <li>每条短链表现(click/signup/paid/gmv)</li>
+              </ul></div>
+              <div class="ps-block"><div class="lab">交互</div><ul class="ps-list">
+                <li>pending_confirm 时显示「确认结算」按钮</li>
+                <li>CSV 导出(复用现有)</li>
+              </ul></div>
+            </div>
+            <div class="wire"><div class="wt">线框 · 收益</div><div class="wf">
+              <div class="row"><div class="box" style="flex:1;height:46px">待结算 $1,022</div><div class="box" style="flex:1;height:46px">本月 GMV $5.1k</div></div>
+              <div class="box" style="height:50px">漏斗 ▮▮▮▮▮ → ▮▮▮ → ▮▮ → $</div>
+              <div class="bar l"></div><div class="bar m"></div><div class="bar l"></div>
+              <div class="btn">确认 2026-06 结算</div>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7 STATES -->
+      <section class="sec" id="states">
+        <div class="sec-tag">Section 07</div>
+        <h2><span class="num">07</span>状态与边界</h2>
+
+        <h3><span class="pin"></span>核心实体状态机</h3>
+        <table>
+          <tr><th>实体</th><th>状态流转</th></tr>
+          <tr><td><b>二创作品 ugc_creation</b></td><td>draft → rendering → ready → published →（违规）removed</td></tr>
+          <tr><td><b>二创结算 ugc_settlement</b></td><td>pending_confirm → creator_confirmed → paid;旁支 disputed / cancelled</td></tr>
+          <tr><td><b>归因 attribution</b></td><td>click →（注册）signup →（付费）purchase；退款 → 反向冲减</td></tr>
+          <tr><td><b>授权 grant</b></td><td>disabled ⇄ enabled(关闭时若已有二创需二次确认)</td></tr>
+        </table>
+
+        <h3><span class="pin"></span>边界场景(点击展开)</h3>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>版权方关闭已开放的二创,已发布的二创视频怎么办?</span><span class="arr">›</span></summary><div class="ans">已发布二创保留并继续可被观看与归因(已授权既成事实),但<b>不可再新建</b>;详情页入口隐藏。已产生的分成照常结算。</div></details>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>二创作者给自己的链接刷点击/付费怎么办?</span><span class="arr">›</span></summary><div class="ans"><b>自我归因屏蔽</b>:referred_user_id == creator_id 不计分成;同 visitor_token 24h 去重;同 IP/设备限频;异常进人工抽审。</div></details>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>被引流用户付费后又退款?</span><span class="arr">›</span></summary><div class="ans">沿用现有退款流水钩子,<b>反向冲减</b>对应 referral_attribution 的 gmv,结算口径自动修正。</div></details>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>用户在 App 内置浏览器/隐私模式点链接,cookie 丢失?</span><span class="arr">›</span></summary><div class="ans">该次归因损耗(本期接受)。落地页保留 <b>?ref 参数</b>,注册时若 URL 仍带 ref 可补绑;后续可加一次性兑换码提升精度。</div></details>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>归因窗口期内用户点了多条不同二创短链?</span><span class="arr">›</span></summary><div class="ans">采用 <b>last-touch</b>:付费时以最近一次未过期 slug 归因,避免重复分成。</div></details>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>credit 不足无法生成?</span><span class="arr">›</span></summary><div class="ans">生成前预估成本并校验,不足时引导充值;服务端二次校验(权威扣费),余额不足返 401 不扣费。</div></details>
+        <details class="edge"><summary><span class="q"><span class="ic">!</span>短链被 Cloudflare 风控拦截?</span><span class="arr">›</span></summary><div class="ans"><b>/r/* 必须在 WAF 白名单</b>,Security Level 保持 Medium,严禁 Under Attack 模式(见 CLAUDE.md 红线)。监控 curl 返回 302。</div></details>
+      </section>
+
+      <!-- 8 DATA -->
+      <section class="sec" id="data">
+        <div class="sec-tag">Section 08</div>
+        <h2><span class="num">08</span>数据与埋点</h2>
+        <p class="lead">归因依赖埋点准确,分成依赖结算口径一致。</p>
+        <h3><span class="pin"></span>关键埋点事件</h3>
+        <table>
+          <tr><th>事件</th><th>触发点</th><th>关键字段</th></tr>
+          <tr><td><b>ugc_studio_open</b></td><td>进入工作室</td><td>source_series_id, entry(detail/library)</td></tr>
+          <tr><td><b>ugc_generate</b></td><td>提交生成</td><td>used_asset_ids, credit_cost, template</td></tr>
+          <tr><td><b>ugc_publish</b></td><td>发布作品</td><td>ugc_id, is_paid</td></tr>
+          <tr><td><b>dist_link_create</b></td><td>生成渠道短链</td><td>channel, slug</td></tr>
+          <tr><td><b>ref_click</b> <span class="tag-i ti-a">归因</span></td><td>/r/:slug</td><td>slug, visitor_token, ua, ip_hash</td></tr>
+          <tr><td><b>ref_signup</b> <span class="tag-i ti-a">归因</span></td><td>注册成功</td><td>slug, referred_user_id</td></tr>
+          <tr><td><b>ref_purchase</b> <span class="tag-i ti-a">归因</span></td><td>付费成功(钩子)</td><td>slug, wallet_tx_id, gmv_cents</td></tr>
+        </table>
+
+        <h3><span class="pin"></span>分成口径(与方案一致)</h3>
+        <div class="card">
+          <p style="margin:0;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--accent2);line-height:2">
+          referral_earnings = Σ(窗口内去作弊 purchase 的 gmv_cents) × referral_share_pct%<br>
+          ugc_paywall_earnings = Σ(二创站内付费 gmv_cents) × ugc_paywall_share_pct%<br>
+          total = referral_earnings + ugc_paywall_earnings
+          </p>
+        </div>
+        <div class="callout"><b>待财务拍板:</b>二创引流分成是否计入对应 series 版权方的「获客成本」口径,影响版权方结算透明度。</div>
+      </section>
+
+      <!-- 9 ACCEPTANCE -->
+      <section class="sec" id="acceptance">
+        <div class="sec-tag">Section 09</div>
+        <h2><span class="num">09</span>验收标准</h2>
+        <p class="lead">灰度先用 1–2 部官方剧跑通全链路。</p>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">授权</span>开放某官方剧二创 → 详情页出现入口;关闭后入口消失、已发布二创仍可看。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">生产</span>工作室选素材生成二创 → 成片落 R2/Stream,generation_logs 有记录,credit 正确扣减。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">分发</span>发布后为 4 渠道生成短链/二维码/AI 文案,一键复制有反馈。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">归因</span>无痕窗口点短链 → 落地带 ?ref → cookie 种下 → click_count+1。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">归因</span>新用户注册并付费 → referral_attributions 记 purchase + 正确 wallet_tx_id + gmv。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">风控</span>自我点击不计分成;退款冲减归因。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">结算</span>generate?period=2026-06 生成正确 ugc_settlements;看板数据与结算一致。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">提现</span>作者确认 → 运营填 paid_reference → status=paid。</div></div>
+        <div class="acc-item"><span class="ck">✓</span><div><span class="gp">稳定</span>curl -sI https://uvera.ai/r/&lt;slug&gt; 返回 302(非 403 challenge);部署后 HTML hash / SW 版本验证通过。</div></div>
+      </section>
+
+      <!-- 10 MILESTONE -->
+      <section class="sec" id="milestone" style="border-bottom:none">
+        <div class="sec-tag">Section 10</div>
+        <h2><span class="num">10</span>里程碑</h2>
+        <p class="lead">≈ 6–7 周 / 5 阶段,1–2 人投入。每阶段末走 PR → main → npm run deploy。</p>
+        <div class="ms">
+          <div class="ms-col"><div class="ph">P0 准备</div><div class="du">3 天</div><ul><li>律师授权协议 v1</li><li>分成口径定稿</li><li>schema 评审</li></ul></div>
+          <div class="ms-col"><div class="ph">P1 授权+素材</div><div class="du">1 周</div><ul><li>grant/assets 表+端点</li><li>授权设置 UI</li><li>详情页入口</li></ul></div>
+          <div class="ms-col"><div class="ph">P2 工作室</div><div class="du">1.5 周</div><ul><li>四步工作室</li><li>ugc_creations</li><li>发布+站内付费</li></ul></div>
+          <div class="ms-col"><div class="ph">P3 分发+归因</div><div class="du">1.5 周</div><ul><li>短链+cookie+WAF</li><li>付费/注册归因钩子</li><li>分发面板</li></ul></div>
+          <div class="ms-col"><div class="ph">P4 结算</div><div class="du">1 周</div><ul><li>ugc_settlements 引擎</li><li>收益看板 Tab</li><li>手动打款</li></ul></div>
+          <div class="ms-col"><div class="ph">P5 风控+上线</div><div class="du">3–5 天</div><ul><li>反刷/冲减</li><li>监控埋点</li><li>官方剧灰度</li></ul></div>
+        </div>
+        <div class="callout" style="margin-top:26px"><b>前置阻塞:</b>P0 律师授权协议是 P1 的硬前置,建议本周先启动。</div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+// scrollspy
+const links=[...document.querySelectorAll('#nav a')];
+const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+const spy=()=>{
+  let cur=secs[0];
+  const y=window.scrollY+120;
+  secs.forEach(s=>{if(s&&s.offsetTop<=y)cur=s;});
+  links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur.id));
+};
+window.addEventListener('scroll',spy);spy();
+
+// flow tabs
+document.querySelectorAll('.flow-tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.flow-tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.flow-panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById(t.dataset.flow).classList.add('active');
+});
+
+// page-spec tabs
+document.querySelectorAll('.pstab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.pstab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.pspanel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById(t.dataset.ps).classList.add('active');
+});
+
+// mobile menu
+const side=document.getElementById('side'),scrim=document.getElementById('scrim');
+document.getElementById('menuBtn').onclick=()=>{side.classList.add('open');scrim.classList.add('show');};
+scrim.onclick=()=>{side.classList.remove('open');scrim.classList.remove('show');};
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{side.classList.remove('open');scrim.classList.remove('show');});
+</script>
+</body>
+</html>

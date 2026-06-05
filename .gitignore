@@ -49,6 +49,9 @@ debug_*.js
 query_*.js
 test_*.js
 
+# 本地独立调试仓库(自带 .git,勿并入本仓库)
+04-Development/
+
 # FFmpeg core copied from node_modules at build time (32 MB wasm; do not commit)
 public/ffmpeg/
 
