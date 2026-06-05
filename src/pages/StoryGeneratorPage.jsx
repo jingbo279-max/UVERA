@@ -530,6 +530,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   
   // Script state
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+  // §2026-06-05 — script 生成失败信息(含 BUG-006 aiscreenwriter 超时)。非 null 时
+  //   step 3 渲染「失败 + 重试/改提示」卡,替代原 `: null` 空白(避免卡死/死循环)。
+  const [scriptGenError, setScriptGenError] = useState(null);
   const [generatedScript, setGeneratedScript] = useState(null);
   const scriptGenAttemptedRef = useRef(false);
 
@@ -1822,8 +1825,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     //   itself is still gated (Library actor-create flow); that's unchanged.
 
     if (!isAuto) setStep(3);
+    setScriptGenError(null);
     setIsGeneratingScript(true);
-    
+
     try {
       const activeChar = characters.find(c => c.id === selectedCharacterId);
       const rawPhotoUrl = activeChar?.photo_url || "";
@@ -2009,8 +2013,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setCombinedVideoUrl(null);
     } catch (err) {
       console.error(err);
-      alert(formatError(err, 'Script generation failed.'));
-      if (!isAuto) setStep(2); // fallback
+      // §2026-06-05 — 不再用 blocking alert + 回弹 step2(失败后会渲染成 `: null`
+      //   空白 → 卡死/死循环)。改为记录错误态,停在 step 3 显示「失败 + 重试/改提示」
+      //   卡片,用户可受控重试(等后端 BUG-006 恢复)或回去改提示。
+      setScriptGenError(formatError(err, 'Script generation failed.'));
+      if (!isAuto) setStep(3);
     } finally {
       setIsGeneratingScript(false);
     }
@@ -7427,6 +7434,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </button>
                   <button onClick={() => handleGenerateScript(true)} className="px-5 py-2 text-sm text-label-secondary hover:text-label transition-colors flex items-center gap-1.5 cursor-pointer">
                     <ArrowsClockwise size={14} /> Regenerate script
+                  </button>
+                </div>
+              </div>
+            ) : scriptGenError ? (
+              /* §2026-06-05 — 生成失败态(替代原 `: null` 空白)。给受控重试 + 改提示,
+                 不自动重跑(避免后端持续超时时的死循环)。根因多为 BUG-006 后端超时。 */
+              <div className="flex flex-col items-center justify-center py-16 text-center space-y-5">
+                <div className="w-14 h-14 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center">
+                  <ShieldWarning size={28} weight="bold" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-medium text-label mb-2">Couldn't generate the script</h3>
+                  <p className="text-sm text-label-secondary max-w-md mx-auto leading-snug">{scriptGenError}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setStep(2)}
+                    className="px-5 py-2.5 rounded-full bg-background-secondary hover:bg-background-tertiary text-label text-sm font-medium transition cursor-pointer"
+                  >
+                    Edit prompt
+                  </button>
+                  <button
+                    onClick={() => handleGenerateScript(false)}
+                    className="px-5 py-2.5 rounded-full bg-accent text-white text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer shadow-md shadow-accent/20"
+                  >
+                    <ArrowsClockwise size={16} weight="bold" /> Try again
                   </button>
                 </div>
               </div>
