@@ -678,7 +678,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 <h3 className="text-[15px] font-medium text-label mb-1.5 leading-snug">
                   {cta.heading}
                 </h3>
-                <p className="text-xs text-label-secondary leading-relaxed max-w-[360px]">
+                <p className={`text-xs text-label-secondary leading-relaxed ${isSmallScreen ? 'max-w-full' : 'max-w-[360px]'}`}>
                   {cta.desc}
                 </p>
               </div>
@@ -686,7 +686,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 <button
                   onClick={handleCheckout}
                   disabled={cta.disabled || isProcessing}
-                  className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-35 disabled:cursor-default whitespace-nowrap"
+                  className={`px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-35 disabled:cursor-default whitespace-nowrap ${isSmallScreen ? 'min-h-[44px]' : ''}`}
                 >
                   {isProcessing ? 'Redirecting…' : cta.btn}
                 </button>
@@ -696,7 +696,7 @@ export default function SubscriptionPage({ isSmallScreen, onBack, currentTier: i
                 {currentTier !== 'free' && currentTier !== 'lite' && (
                   <button
                     onClick={handleManageSubscription}
-                    className="px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center gap-1.5"
+                    className={`px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${isSmallScreen ? 'min-h-[44px]' : ''}`}
                   >
                     <Gear size={12} />
                     Manage subscription

@@ -269,7 +269,7 @@ export default function Header({
                   background: 'none',
                   border: 'none',
                   outline: 'none',
-                  fontSize: '15px',
+                  fontSize: '16px', // ≥16px 防 iOS Safari focus 自动 zoom(移动端搜索框)
                   fontWeight: 500,
                   color: onDarkBg ? 'rgba(255,255,255,0.90)' : 'rgba(0,0,0,0.85)',
                   minWidth: 0,

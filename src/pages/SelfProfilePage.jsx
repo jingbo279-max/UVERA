@@ -220,21 +220,21 @@ export default function SelfProfilePage({
       <div className={`fixed z-[45] right-4 flex items-center gap-1 ${isSmallScreen ? 'top-3' : 'top-[100px]'}`}>
         <button
           onClick={() => setActiveSection('wallet')}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+          className="w-11 h-11 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
           aria-label="Wallet"
         >
           <Wallet size={20} />
         </button>
         <button
           onClick={() => setActiveSection('settings')}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+          className="w-11 h-11 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
           aria-label="Settings"
         >
           <GearSix size={20} />
         </button>
         <button
           onClick={handleLogout}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+          className="w-11 h-11 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
           aria-label="Sign Out"
         >
           <SignOut size={20} />

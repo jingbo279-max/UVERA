@@ -5261,7 +5261,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       if (isPromptOptimized && e.target.value !== freePrompt) setIsPromptOptimized(false);
                     }}
                     placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
-                    className="flex-1 w-full resize-none px-6 py-5 bg-transparent text-label text-[15px] leading-relaxed outline-none placeholder:text-label-tertiary"
+                    className="flex-1 w-full resize-none px-6 py-5 bg-transparent text-label text-[16px] leading-relaxed outline-none placeholder:text-label-tertiary"
                   />
                 </div>
               </div>,

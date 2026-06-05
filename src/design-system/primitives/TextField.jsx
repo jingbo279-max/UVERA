@@ -151,7 +151,9 @@ export const TextField = forwardRef(function TextField({
   const controlClass = [
     'w-full bg-transparent border-0 outline-none',
     'py-2.5', leftPad, rightPad,
-    'text-sm text-label placeholder:text-label-tertiary',
+    // 桌面 14px(text-sm)；mobile(< 792px Phone 断点)提到 16px,避免 iOS Safari
+    // focus 时 font-size < 16px 触发自动 zoom。max-[791px] 与项目 isSmallScreen 断点对齐。
+    'text-sm max-[791px]:text-base text-label placeholder:text-label-tertiary',
     'caret-accent',
     disabled ? 'cursor-not-allowed' : '',
     multiline ? 'resize-none min-h-0' : '',

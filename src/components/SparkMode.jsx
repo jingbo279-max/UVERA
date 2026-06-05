@@ -2286,7 +2286,7 @@ function MobileActionBtn({ icon, label, onClick }) {
       onClick={onClick}
       style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-        background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px',
+        background: 'none', border: 'none', cursor: 'pointer', padding: '6px 10px',
       }}
     >
       {icon}
