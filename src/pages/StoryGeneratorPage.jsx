@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
-import { generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics } from '../api/neoaiService';
+import { generateConceptDesign, generateImageAsset, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
 //   upload / merge errors. See src/components/InlineErrorBanner.jsx.
@@ -2872,16 +2872,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
     setIsGeneratingAsset(true);
     try {
-      // §2026-05-22 — generateConceptDesign now always hits the storyboard
-      //   endpoint. For free-mode asset gen we pass the user's free-form
-      //   prompt as `summary` (the storyboard prompt builder treats summary
-      //   as the scene logline) with empty shots → produces a single themed
-      //   image rather than a story-arc storyboard. Reference image (if
-      //   provided) becomes the continuity anchor.
-      const result = await generateConceptDesign({
+      // §2026-06-06 fei — Free Mode 出图改走 generateImageAsset → /api/generate-image
+      //   (纯多模态出图)。旧实现走 generateConceptDesign → /api/generate-storyboard,
+      //   被 buildStoryboardPrompt v2(2026-05-23 起的"铅笔多格故事板 sheet")覆盖,
+      //   用户拿到的是角色故事板而非"按我的图+文出的图"。新路径:prompt 为主指令、
+      //   风格轻量叠加、有参考图走 OpenAI /v1/images/edits(图+文→新图)。
+      const result = await generateImageAsset({
+        prompt: generateAssetPrompt,
         styleId: generateAssetStyle || null,
-        summary: generateAssetPrompt,
-        sourceImageUrl: generateAssetRefUrl || null,
+        referenceImageUrl: generateAssetRefUrl || null,
       });
       const imageUrl = result.image_urls?.[0];
       if (!imageUrl) throw new Error('Image generation failed');

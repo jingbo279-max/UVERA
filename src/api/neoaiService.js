@@ -429,6 +429,54 @@ export const generateConceptDesign = async (payload) => {
 };
 
 /**
+ * §2026-06-06 fei — Free Mode 纯多模态出图(/api/generate-image)。
+ *
+ * 与 generateConceptDesign(→ /api/generate-storyboard 故事板管线)的本质区别:
+ * 这里把用户文本作为出图主指令(verbatim),只把所选风格作为轻量后缀叠加,
+ * 有参考图就走 OpenAI /v1/images/edits(图+文 → 新图)。不套任何故事板/分镜
+ * scaffold —— 修复"Free Mode 出图被系统提示词覆盖成角色故事板"的 bug。
+ *
+ *   payload: { prompt, referenceImageUrl?, styleId?, customStylePrompt?, renderSessionId? }
+ *   returns: { image_urls:[url], usedReferenceImage, safetyFallbackTriggered, safetyFallbackReason }
+ */
+export const generateImageAsset = async (payload) => {
+  const styleObj = STYLES.find(s => s.id === payload.styleId);
+  const isCustom = payload.styleId === 'custom' && (payload.customStylePrompt || '').trim();
+  // 风格仅作轻量后缀;没选风格(或选不到)就不传 → 纯按 prompt 出图。
+  const stylePrompt = isCustom
+    ? payload.customStylePrompt.trim()
+    : (styleObj ? (styleObj.prompt || styleObj.name || null) : null);
+
+  console.log('🎨 [generateImageAsset] → /api/generate-image (OpenAI GPT-image-2, multimodal). Has reference:', !!payload.referenceImageUrl, 'style:', stylePrompt ? 'yes' : 'none');
+
+  const res = await fetch('/api/generate-image', {
+    method: 'POST',
+    headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      prompt: payload.prompt,
+      referenceImageUrl: payload.referenceImageUrl || null,
+      stylePrompt: stylePrompt || null,
+      renderSessionId: payload.renderSessionId || null,
+    }),
+  });
+  const data = await res.json();
+  if (!data.success) {
+    const e = new Error(data.errMessage || 'Image generation failed');
+    if (res.status === 402 || data.insufficient) { e.insufficient = true; e.required = data.required; e.current = data.current; e.status = 402; }
+    throw e;
+  }
+  if (data.safetyFallbackTriggered) {
+    console.warn(`[generateImageAsset] safety fallback fired — reason=${data.safetyFallbackReason}. Reference image was NOT used.`);
+  }
+  return {
+    image_urls: [data.imageUrl],
+    usedReferenceImage: data.usedReferenceImage,
+    safetyFallbackTriggered: !!data.safetyFallbackTriggered,
+    safetyFallbackReason: data.safetyFallbackReason || null,
+  };
+};
+
+/**
  * §2026-05-25 fei — fire alongside generateConceptDesign to produce a
  * polished CHARACTER IDENTITY BOARD (face / costume / proportion sheet
  * in the user's chosen style). Non-blocking: storyboard is the primary
