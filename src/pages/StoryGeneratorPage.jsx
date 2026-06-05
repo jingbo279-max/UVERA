@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
-import { generateNeoAIScript, generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics } from '../api/neoaiService';
+import { generateConceptDesign, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
 //   upload / merge errors. See src/components/InlineErrorBanner.jsx.
@@ -339,9 +339,10 @@ const formatError = (err, fallback = 'Something went wrong') => {
  *   LLM picked) and each segment is guaranteed to have at least 1 shot
  *   IF we have any shot data at all.
  *
- *   Why this is hard: the Edge Function `aiscreenwriter` has its own
- *   system prompt that constrains the output shape. The most common
- *   failure modes we've seen:
+ *   Why this is hard: the LLM-driven script source (worker
+ *   /api/generate-multi-segment-script, Gemini) has its own system prompt
+ *   that constrains the output shape. The most common failure modes we've
+ *   seen:
  *     (i)   Returns `{ summary, mood, shots: [...real] }` only — no segments[].
  *     (ii)  Returns `{ summary, segments: [{}, {}, {}] }` with empty segment
  *           objects (LLM said yes to our segments schema but didn't fill them).
@@ -365,7 +366,7 @@ const clampSegmentDuration = (d) => {
 };
 
 // §2026-05-30 fei: protagonist defaults — used as fallback when the script
-//   source (legacy aiscreenwriter, or any malformed response) didn't return
+//   source (any malformed / partial LLM response) didn't return
 //   a `protagonist` field. Keeps the contract uniform so downstream image
 //   gens (character board + storyboard) always see all 8 keys.
 const DEFAULT_PROTAGONIST = {
@@ -1829,11 +1830,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsGeneratingScript(true);
 
     try {
-      const activeChar = characters.find(c => c.id === selectedCharacterId);
-      const rawPhotoUrl = activeChar?.photo_url || "";
-      let cleanPhotoUrl = rawPhotoUrl ? rawPhotoUrl.split('?')[0] : "";
-      cleanPhotoUrl = cleanPhotoUrl.replace('wlpaas.weilitech.cn', 'asset.uvera.ai');
-      
       const targetStyle = selectedStyle || 'cinematic-photorealistic';
       
       /* §2026-05-27 fei — language resolution order:
@@ -1848,164 +1844,48 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
        *   step 2 (style picker). */
       const detectedLanguage = outputLanguage || detectInputLanguage(transcript);
 
-      // §2026-05-22 fei: 之前 script gen 不论 genre 都只出 ~3 shots,
-      //   导致 storyboard prompt 只有 3 个 beat 可参考 → 不够丰富。
-      //   现在按 videoType 注入推荐 shot count + 节奏指令,让 LLM
-      //   按 genre 输出合适密度的镜头。
+      // §2026-06-04 — script generation ALWAYS goes through our own worker
+      //   endpoint /api/generate-multi-segment-script (Gemini, prompt we fully
+      //   control). The legacy external `aiscreenwriter` Edge Function
+      //   (functions5.memfiredb.com / dev.neodomain.cn) has been removed
+      //   entirely — UVERA no longer depends on any third-party screenwriter
+      //   backend.
       //
-      //   设计原则:
-      //     · MV/Trailer 要快切,多 shot (6-10) 给 storyboard 更多 beat
-      //     · Art Film 要长镜头,少 shot (2-3) 反而对 (storyboard 抓住
-      //       那个 contemplative moment 更准)
-      //     · Vlog/Short Drama/Product 中等 (4-6) 平衡叙事 + 丰富度
-      const SCRIPT_SHOT_COUNT_HINT = {
-        'trailer':     '6-10 shots — build a climactic arc with varied angles (wide establishing → medium action → close-up emotion → climactic hero shot). Each shot is a distinct visual beat.',
-        'mv':          '8-12 shots — rhythmic fast cuts matched to a beat. Mix wide / medium / close shots with dynamic angle changes. Each shot is short, snappy, music-video paced.',
-        'short-drama': '4-6 shots — narrative beats that follow the character\'s emotional journey. Mix of dialogue moments + reaction shots + environmental establishing.',
-        'vlog':        '4-6 shots — casual moments stitched together. Mix of subject talking-head, B-roll of environment / objects, candid reactions.',
-        'art-film':    '2-4 shots — contemplative long takes, each shot lingers on mood + symbolism. Fewer cuts, richer per-shot visual weight.',
-        'product':     '5-8 shots — clean commercial sequence: hero product reveal → feature close-ups → lifestyle context → benefit moment → final logo/CTA frame. Each shot has commercial polish.',
-      };
-      const shotHint = SCRIPT_SHOT_COUNT_HINT[videoType] || SCRIPT_SHOT_COUNT_HINT['trailer'];
-
-      // §2026-05-23 fei: multi-segment structure instruction.
-      //   Only emitted when segmentCount > 1. When = 1 the script LLM
-      //   returns flat shots[] like before — full backwards compatibility.
-      //   When > 1 we ask for nested segments[]. Frontend parser handles
-      //   both shapes (auto-splits flat shots[] across N segments as a
-      //   fallback if the LLM doesn't honor the segments schema).
-      const segmentStructureHint = segmentCount > 1 ? (
-        `\n\n[STORY STRUCTURE — segmentCount: ${segmentCount}]\n` +
-        `Break the story into ${segmentCount} sequential segments. Each segment is 10-15 seconds of video.\n` +
-        `Each segment must be a complete narrative beat with internal beginning / middle / end.\n` +
-        `Decide each segment's exact length within 10-15s based on shot density — heavy-action segments may run longer (closer to 15s), contemplative ones shorter (10s).\n` +
-        `\n` +
-        `Structural arc across all segments:\n` +
-        `  · Segment 1 = opening hook (establish character + world + central question)\n` +
-        `  · Segments 2 through ${segmentCount - 1} = continuous escalation (raise stakes, deepen mystery, build to peak)\n` +
-        `  · Segment ${segmentCount} = climactic payoff (resolve the central question, land the emotional beat)\n` +
-        `\n` +
-        `CRITICAL — rendering pipeline behavior:\n` +
-        `  All ${segmentCount} segments will be rendered FROM THE SAME storyboard image.\n` +
-        `  Each segment's video is generated with the SAME visual reference but a DIFFERENT prompt\n` +
-        `  targeting its shot range (e.g., segment 2 prompt = "render shots N+1 through 2N").\n` +
-        `  So shots in different segments MUST be visually distinct enough to render as separate clips —\n` +
-        `  do not repeat the same composition / camera / character pose across segment boundaries.\n` +
-        `\n` +
-        `Preferred output format (the frontend will auto-split flat shots[] if you can't comply):\n` +
-        `{\n` +
-        `  "summary": "overall story arc, 1-2 sentences",\n` +
-        `  "mood": "...",\n` +
-        `  "totalDuration": <number, total seconds across all segments>,\n` +
-        `  "segments": [\n` +
-        `    { "segmentIndex": 1, "summary": "segment 1 beat", "targetDurationSec": 12, "shots": [...] },\n` +
-        `    { "segmentIndex": 2, "summary": "segment 2 beat", "targetDurationSec": 13, "shots": [...] },\n` +
-        `    ...${segmentCount} total\n` +
-        `  ]\n` +
-        `}\n` +
-        `Distribute the shotHint count above across the ${segmentCount} segments — each segment should get a roughly equal share, adjusted by pacing.`
-      ) : '';
-
-      const augmentedTranscript = (
-        `${transcript}\n\n` +
-        `[OUTPUT LANGUAGE]: ${detectedLanguage}\n` +
-        `Write the entire script — including the summary, all character dialogue, ` +
-        `narration / voiceover, and any on-screen text — in ${detectedLanguage}. ` +
-        `Use natural local idioms, register, and cultural conventions for that language; ` +
-        `do not translate literally. ` +
-        `(IMPORTANT: Generate explicit character dialogue and emotional narration/voiceover ` +
-        `for key shots. Include them in the output.)\n\n` +
-        `[SHOT COUNT & PACING — videoType: ${videoType || 'trailer'}]\n` +
-        `${shotHint}\n` +
-        `Do NOT default to a flat 3-shot structure regardless of genre — match the count + pacing to the videoType above. ` +
-        `Each shot must have distinct action, distinct visual composition, and (where appropriate) distinct dialogue or narration. ` +
-        `Avoid repeating the same beat across shots.` +
-        segmentStructureHint
-      );
-
-      // §2026-05-23 fei: branch on segmentCount.
-      //   · segmentCount === 1 → legacy aiscreenwriter (works fine for single-video stories)
-      //   · segmentCount  > 1 → new /api/generate-multi-segment-script (Gemini, our prompt)
-      //     because the Edge Function aiscreenwriter has a fixed output schema
-      //     that doesn't support segments[] reliably.
-      //   On multi-segment failure we fall back to the legacy endpoint so the
-      //   user still gets *something* — the normalizer will auto-split it.
+      //   The worker handles BOTH single-segment (segmentCount === 1, the
+      //   default) and multi-segment stories: it clamps segmentCount to [1,5],
+      //   picks shot density by videoType (richer for single-segment — see
+      //   SINGLE_SEG_SHOTS in _worker.js), and writes its own language /
+      //   pacing / structure guidance, so the raw transcript is passed
+      //   straight through (no client-side prompt augmentation needed).
+      //
+      //   Actor identity contract (enforced server-side in the system prompt):
+      //     - The Actor IS the protagonist of every scene. ALWAYS.
+      //     - The transcript describes the SCENE the protagonist appears in.
+      //     - A transcript-implied character whose demographics DON'T match the
+      //       actor becomes an NPC (supporting_characters[]); the actor stays
+      //       protagonist. If they match → the actor plays that role.
       const activeCharForScript = characters.find(c => c.id === selectedCharacterId);
       const styleObj = STYLES.find(s => s.id === targetStyle);
-      let result;
-      let usedNewEndpoint = false;
-      if (segmentCount > 1) {
-        try {
-          // §2026-05-30 fei round-2 — RESTORE actor identity to the screenwriter,
-          //   but with a different prompt contract than the original leaky version.
-          //
-          //   Design (corrected from round-1's wrong-direction decoupling):
-          //     - The Actor IS the protagonist of every scene. ALWAYS.
-          //     - The transcript describes the SCENE the protagonist appears in.
-          //     - If transcript implies a SPECIFIC character (age/gender/role
-          //       stated explicitly) and that character's demographics DON'T
-          //       match the actor → treat as an NPC. Actor stays protagonist.
-          //     - If they match → actor IS that character (plays the described role).
-          //     - If transcript only describes action without a specific person
-          //       → actor naturally performs the action.
-          //
-          //   Example: "old lady bakes a pie" + actor = 28-year-old man →
-          //     scene where an elderly woman (NPC) bakes a pie and serves it
-          //     to the protagonist (the actor). Story bends around the actor,
-          //     not the other way around.
-          //
-          //   The screenwriter's new system prompt (see _worker.js
-          //   /api/generate-multi-segment-script) enforces this. Output
-          //   protagonist field reflects the ACTOR's identity (from photo
-          //   description), not story inference.
-          result = await generateMultiSegmentScript({
-            transcript,                                              // raw user transcript
-            videoType: videoType || 'trailer',
-            segmentCount,
-            style: styleObj ? { id: styleObj.id, name: styleObj.name, prompt: styleObj.prompt } : { id: targetStyle, name: styleName, prompt: '' },
-            character: activeCharForScript ? {
-              name:        activeCharForScript.name || null,
-              description: activeCharForScript.identity_features || null,
-            } : null,
-            // characterSeed kept null — user-typed character seed UI is being
-            //   phased out in favor of actor + protagonist field flowing from
-            //   screenwriter. If a user has a seed, the worker still accepts it
-            //   but it no longer overrides the actor identity contract.
-            characterSeed: null,
-            language: detectedLanguage,
-          });
-          usedNewEndpoint = true;
-        } catch (multiErr) {
-          console.warn('[handleGenerateScript] multi-segment endpoint failed, falling back to legacy aiscreenwriter:', multiErr);
-          // fall through to legacy below
-        }
-      }
-      if (!result) {
-        // §2026-05-30 fei round-2 — legacy aiscreenwriter (memfire remote).
-        //   The remote Edge Function does Vision on photoData and treats the
-        //   photo person as the protagonist — which is now exactly what we
-        //   want (round-1 incorrectly disabled this). Re-enable hasPhoto +
-        //   photoData so the remote runs its standard "photo = protagonist"
-        //   behavior. Legacy path doesn't return a structured protagonist
-        //   field; the frontend normalizer synthesizes one from the photo's
-        //   Vision-extracted identity_features when the script lands.
-        result = await generateNeoAIScript({
-          style: targetStyle,
-          styleName: styleName || 'Cinematic',
-          stylePrompt: styleObj?.prompt,
-          transcript: augmentedTranscript,
-          videoType: videoType || 'trailer',
-          segmentCount,
-          hasPhoto: !!cleanPhotoUrl,
-          photoData: cleanPhotoUrl,
-        });
-      }
-      // Normalize regardless — new endpoint already produces clean shape, but
-      //   normalizer is idempotent. Legacy path actually NEEDS it.
+
+      const result = await generateMultiSegmentScript({
+        transcript,                                              // raw user transcript
+        videoType: videoType || 'trailer',
+        segmentCount,
+        style: styleObj ? { id: styleObj.id, name: styleObj.name, prompt: styleObj.prompt } : { id: targetStyle, name: styleName, prompt: '' },
+        character: activeCharForScript ? {
+          name:        activeCharForScript.name || null,
+          description: activeCharForScript.identity_features || null,
+        } : null,
+        // characterSeed kept null — user-typed character seed UI is being
+        //   phased out in favor of actor + protagonist field flowing from
+        //   the screenwriter. If a user has a seed, the worker still accepts it
+        //   but it no longer overrides the actor identity contract.
+        characterSeed: null,
+        language: detectedLanguage,
+      });
+
       const normalized = normalizeMultiSegmentScript(result, segmentCount);
-      // Tag with provenance so the warning banner only fires when LLM truly
-      //   returned nothing (not when our endpoint succeeded cleanly).
-      if (usedNewEndpoint) normalized._scriptSource = 'multi-segment-worker';
+      normalized._scriptSource = 'multi-segment-worker';
       setGeneratedScript(normalized);
       // Reset segment-render state for the new script
       setRenderedSegments([]);

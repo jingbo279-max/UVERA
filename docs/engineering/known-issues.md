@@ -98,7 +98,7 @@ tags: [bug, ops, openai, sentry, frontend]
 
 ## BUG-006 · Quick Mode「Next: Summon AI」→ AI 编剧请求超时(MemFireDB 边缘函数)
 
-- **状态**:🔴 OPEN · 后端/基建(费域)
+- **状态**:🟢 根治方案已实现(2026-06-05,本地 WIP 待合并 + 真机验证)· **彻底删除 memfire 路径 → 不再依赖费的后端**。旧"等费修"路线作废。
 - **来源**:甲方反馈(2026-06-04)
 - **现象**:`/create/short` Quick Mode → Choose your visual style → 点 **「Next: Summon AI」** 报错:`POST https://functions5.memfiredb.com/d6vussgg91hj59690tv0/aiscreenwriter net::ERR_TIMED_OUT` / `TypeError: Failed to fetch`。
 - **定位**:`src/api/neoaiService.js` `generateNeoAIScript()`(L327)→ fetch **MemFireDB 边缘函数 `aiscreenwriter`**(legacy AI 编剧,单段视频走这条;多段走 worker)。`MEMFIRE_FN_BASE = functions5.memfiredb.com/d6vussgg91hj59690tv0`。
@@ -109,6 +109,7 @@ tags: [bug, ops, openai, sentry, frontend]
   2. ✅ **前端止损已加(2026-06-04,`neoaiService.js`)**:`generateNeoAIScript` 加了 30s `AbortController` 超时 → 超时/连不上时**快速失败 + 抛中文友好错**("AI 编剧服务响应超时(30 秒),请重试" / "连接 AI 编剧服务失败…"),由 `handleGenerateScript` 的 `alert(formatError(...))` 展示给用户,并回退到 step 2 → 用户再点「Next: Summon AI」即重试。不再干等几分钟到 raw `Failed to fetch`。**根因(memfire 函数稳定性)仍待费查。**
 - **2026-06-04 后端**:Leon 已 call 费排查 memfire `aiscreenwriter` 函数。
 - **✅ 2026-06-05 前端死循环修复**:超时反复触发时,step 3 脚本步**卡空白 / 死循环**(三元末尾 `: null` —— 失败后 `!isGeneratingScript && !generatedScript` 渲染空白,无 Retry/返回;原 catch 用 blocking alert + 回弹 step2,每次重试又 30s 超时)。修:加 `scriptGenError` 状态,失败后**停在 step 3 渲染「Couldn't generate the script + 错误信息」卡**,提供 `[Edit prompt]` / `[Try again]` 受控操作,**不自动重跑**(避免后端持续超时时的死循环)。同源那张「空白卡」也一并修。**根因(memfire 超时)仍归费。**
+- **✅ 2026-06-05 根治 —— 彻底删除 memfire 路径(本地 WIP,待合并 / 验证;⬆️ 上一条"仍归费"作废)**:不再"等费修后端",直接**移除 legacy aiscreenwriter / memfire 调用** —— `neoaiService.js` 删 `generateNeoAIScript` / `MEMFIRE_FN_BASE` / `getNeoAIAccessToken`;`StoryGeneratorPage.jsx` `handleGenerateScript` 单段/多段**统一走 worker `/api/generate-multi-segment-script`**(Gemini,prompt 全自控);`_worker.js` 补单段镜头密度 `SINGLE_SEG_SHOTS`(单段也拿全镜头量)。**UVERA 不再依赖任何第三方编剧后端 → BUG-006 根因消除,与费的 memfire 健康解耦。** 上一条的失败卡(`scriptGenError` + `[Try again]`)保留,兜底 worker 侧偶发失败。`npm run build` 绿。**注:合并 `feifeixp/main` 时此"删除"覆盖远端 `generateNeoAIScript` 的 30s 止损(函数已不存在);保留失败卡 + Seedance clamp(`3495f95`)。**
 
 ## BUG-007 · iPhone Safari 沉浸态:视频上下漏出相邻槽(分镜)图片
 
@@ -136,6 +137,19 @@ tags: [bug, ops, openai, sentry, frontend]
 - **🔧 根治**:**废弃 JS 算的 measured-AR pixel box**,沉浸视频改为 `position:absolute; inset:0; width/height:100%; object-fit:contain` 铺满整槽 → **浏览器按视频 intrinsic AR letterbox,无任何 JS box 重算** → 切视频/加载/码率切换全程尺寸稳定。同步删除 `measuredARs` state + `recordMeasuredAR` + onLoadedMetadata 里的 AR 记录(全部废弃)。Chrome/Safari 统一。
 - **副带**:letterbox 留白由 UnifiedVideoPlayer 的 `backgroundColor:black` 兜底(干净黑边)。
 - **验证**:Leon 本机 Safari(mobile 视口)切横版视频 → 应无"从小到大"、无抖动。
+
+## BUG-009 · Seedance 2.0 Fast 视频参考(r2v)resolution 报错 ——「视频参考」生成直接失败
+
+- **状态**:✅ 2026-06-05 已修(`3495f95`,双层 + 全模式按模型;计费口径已与 Leon 确认)
+- **来源**:费 / 排查反馈
+- **现象**:Quick Mode 用「视频参考」(r2v)生成**直接失败**,BytePlus 报 `InvalidParameter: the parameter resolution ... is not valid for model dreamina-seedance-2-0-fast in r2v`。
+- **根因**:前端只按会员 tier 放开 resolution(creator/studio=1080p),**不看模型**。`dreamina-seedance-2-0-fast`(默认端点)模型级**只支持 480p/720p,不支持 1080p**(跨 t2v/i2v/r2v 都一样;报错带 "in r2v" 仅因那次用了视频参考)。默认 Fast + 1080p → 必被 BytePlus 拒。
+- **合法 resolution 集合**:Fast ≤ **720p**,Standard ≤ **1080p**;经 `system_settings`(`seedance_fast_max_resolution` 默认 720p / `seedance_standard_max_resolution` 默认 1080p)可覆盖,端点轮换 / 新模型解锁无需改码。
+- **计费口径(已与 Leon 确认)**:一律按 clamp 后的 `effectiveResolution` 计费 —— 选 Fast+1080p → 产出 720p、按 720p 扣(旧行为按 1080p 扣 → BytePlus 失败 → 退款);要 1080p 切 Standard 模型。
+- **修法(双层 + 全模式按模型)**:
+  - **worker(`_worker.js`,兜底+权威)**:`resolveModelMaxResolution` / `clampResolutionToMax`,提交前 clamp 到模型上限;计费 / baseParams / cost_usd / generation_logs 一律用 `effectiveResolution`;命中 clamp 打 warn;`request_params` 记 `requested_resolution` + `resolution_clamped` 便于审计。
+  - **`/api/video-models`**:每模型返回 `max_resolution` 供前端 gate。
+  - **前端(`StoryGeneratorPage.jsx`)**:resolution 选择器模型感知,Fast 下锁 1080p 并提示「· Standard」;切到不支持当前档位的模型时自动降档(chip + 确认弹层两处同步)。
 
 ---
 

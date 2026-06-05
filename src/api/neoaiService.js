@@ -1,4 +1,4 @@
-import { supabaseAnonKey, supabase } from './supabaseClient';
+import { supabase } from './supabaseClient';
 import { STYLES } from '../data/styles';
 
 /* 2026-05-13 Leon — 共享 helper: 给 fetch 加 Bearer token (匿名用户也兼容)
@@ -12,8 +12,6 @@ const authedHeaders = async (extra = {}) => {
   } catch {/* anonymous OK */}
   return headers;
 };
-
-const MEMFIRE_FN_BASE = "https://functions5.memfiredb.com/d6vussgg91hj59690tv0";
 
 // Upload Worker URL (Cloudflare Worker with R2 binding — no CORS issues)
 const UPLOAD_WORKER_URL = window.location.hostname === 'localhost' ? "http://localhost:8787/upload" : "/api/upload";
@@ -105,17 +103,6 @@ const mirrorImageToR2 = async (sourceUrl, accessToken = null) => {
   }
 };
 
-
-/**
- * Reads the current user's session access token for Neodomain API.
- */
-const getNeoAIAccessToken = async () => {
-  const { data: { session }, error } = await supabase.auth.getSession();
-  if (error || !session) {
-    throw new Error('User is not logged in. Cannot access Neodomain API.');
-  }
-  return session.access_token;
-};
 
 /**
  * Read a video file's duration in seconds without uploading it.
@@ -316,48 +303,6 @@ export const saveCharacterToDB = async (payload) => {
     throw error;
   }
 
-  return data;
-};
-
-/**
- * Call the AI Screenwriter Edge Function
- */
-export const generateNeoAIScript = async (payload) => {
-  const token = await getNeoAIAccessToken();
-  // §2026-06-04 BUG-006 止损 — memfire aiscreenwriter 边缘函数偶发超时/不可达时,
-  //   裸 await fetch 会 hang 到浏览器默认网络超时(分钟级)才抛 raw "Failed to fetch"。
-  //   加 30s AbortController 快速失败 + 抛中文友好错(调用方直接展示;用户再点
-  //   一次「Next: Summon AI」即重试)。根因仍是后端函数稳定性(BUG-006,费域)。
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30_000);
-  let res;
-  try {
-    res = await fetch(`${MEMFIRE_FN_BASE}/aiscreenwriter`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${supabaseAnonKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        ...payload,
-        apiBase: "https://dev.neodomain.cn",
-        accessToken: token
-      }),
-      signal: controller.signal,
-    });
-  } catch (err) {
-    clearTimeout(timeoutId);
-    if (err?.name === 'AbortError') {
-      throw new Error('The AI screenwriter timed out (30s). The service may be busy or your connection unstable — please try again.');
-    }
-    throw new Error("Couldn't reach the AI screenwriter service. Check your connection and try again.");
-  }
-  clearTimeout(timeoutId);
-  const data = await res.json();
-  // Edge function returns the JSON payload directly or an error object if it failed
-  if (data?.errMessage || data?.error) {
-    throw new Error(data.errMessage || data.error || 'Screenwriter failed');
-  }
   return data;
 };
 
