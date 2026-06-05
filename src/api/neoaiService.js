@@ -436,27 +436,25 @@ export const generateConceptDesign = async (payload) => {
  * 有参考图就走 OpenAI /v1/images/edits(图+文 → 新图)。不套任何故事板/分镜
  * scaffold —— 修复"Free Mode 出图被系统提示词覆盖成角色故事板"的 bug。
  *
- *   payload: { prompt, referenceImageUrl?, styleId?, customStylePrompt?, quality?, size?, renderSessionId? }
- *     quality: 'low' | 'medium' | 'high'(经济/标准/高清);size: '1024x1024' | '1536x1024' | '1024x1536'
+ *   payload: { prompt, referenceImageUrls?: string[], quality?, size?, renderSessionId? }
+ *     quality: 'low' | 'medium' | 'high'(经济/标准/高清)
+ *     size:    '1024x1024' | '1536x1024' | '1024x1536'(「自动」已在上游解析为具体尺寸)
  *   returns: { image_urls:[url], usedReferenceImage, safetyFallbackTriggered, safetyFallbackReason }
  */
 export const generateImageAsset = async (payload) => {
-  const styleObj = STYLES.find(s => s.id === payload.styleId);
-  const isCustom = payload.styleId === 'custom' && (payload.customStylePrompt || '').trim();
-  // 风格仅作轻量后缀;没选风格(或选不到)就不传 → 纯按 prompt 出图。
-  const stylePrompt = isCustom
-    ? payload.customStylePrompt.trim()
-    : (styleObj ? (styleObj.prompt || styleObj.name || null) : null);
+  // §2026-06-06 fei — 参考图多选;兼容旧单值 referenceImageUrl。Style 已移除。
+  const referenceImageUrls = Array.isArray(payload.referenceImageUrls)
+    ? payload.referenceImageUrls.filter(Boolean)
+    : (payload.referenceImageUrl ? [payload.referenceImageUrl] : []);
 
-  console.log('🎨 [generateImageAsset] → /api/generate-image (OpenAI GPT-image-2, multimodal). Has reference:', !!payload.referenceImageUrl, 'style:', stylePrompt ? 'yes' : 'none', 'quality:', payload.quality || 'medium', 'size:', payload.size || '1536x1024');
+  console.log('🎨 [generateImageAsset] → /api/generate-image (gpt-image-2 multimodal). refs:', referenceImageUrls.length, 'quality:', payload.quality || 'medium', 'size:', payload.size || '1536x1024');
 
   const res = await fetch('/api/generate-image', {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       prompt: payload.prompt,
-      referenceImageUrl: payload.referenceImageUrl || null,
-      stylePrompt: stylePrompt || null,
+      referenceImageUrls,
       // §2026-06-06 fei — 画质 + 分辨率(服务端白名单校验并据此定价 3..6 credit)
       quality: payload.quality || null,
       size: payload.size || null,

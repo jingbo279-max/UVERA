@@ -968,15 +968,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [showGenerateAssetPanel, setShowGenerateAssetPanel] = useState(false);
   const [generateAssetPrompt, setGenerateAssetPrompt] = useState('');
   const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
-  const [generateAssetStyle, setGenerateAssetStyle] = useState('');
-  const [generateAssetRefUrl, setGenerateAssetRefUrl] = useState('');
+  // §2026-06-06 fei — 参考图改多选(数组);Style 选择器已移除(忠实按 prompt 出图)
+  const [generateAssetRefUrls, setGenerateAssetRefUrls] = useState([]);
   // §2026-06-06 fei — Free Mode 出图:用户可选画质 + 分辨率,价格随选择 3→6(封顶 2×)
   const [generateAssetQuality, setGenerateAssetQuality] = useState('medium'); // low 经济 / medium 标准 / high 高清
-  const [generateAssetSize, setGenerateAssetSize] = useState('1536x1024');     // 1536x1024 横 / 1024x1024 方 / 1024x1536 竖
+  const [generateAssetSize, setGenerateAssetSize] = useState('1536x1024');     // 1536x1024 横 / 1024x1024 方 / 1024x1536 竖 / auto 自动(跟参考图)
+  const [autoResolvedSize, setAutoResolvedSize] = useState(null);              // 「自动」时由参考图比例解析出的实际尺寸
+  // 「自动」仅在恰好 1 张参考图时可用;解析为 effectiveAssetSize 用于出图 + 定价
+  const effectiveAssetSize = generateAssetSize === 'auto' ? (autoResolvedSize || '1536x1024') : generateAssetSize;
   // 与 worker /api/generate-image 服务端定价一致:credit = 3 + 画质(low0/med1/high2) + 尺寸(方0/横竖1)
   const IMAGE_ASSET_QUALITY_COST = { low: 0, medium: 1, high: 2 };
   const computeImageAssetCost = (q, s) => 3 + (IMAGE_ASSET_QUALITY_COST[q] ?? 1) + (s === '1024x1024' ? 0 : 1);
-  const generateAssetCost = computeImageAssetCost(generateAssetQuality, generateAssetSize);
+  const generateAssetCost = computeImageAssetCost(generateAssetQuality, effectiveAssetSize);
   const [showGenerateAssetCharPicker, setShowGenerateAssetCharPicker] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState(null); // asset lightbox preview
   // 2026-05-27 round-79 — Prompt expanded mode:点 expand button 把 prompt textarea
@@ -2874,22 +2877,46 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   }, [generationMode]);
 
+  // §2026-06-06 fei — 「自动」比例:仅恰好 1 张参考图时可用。解析该图宽高比 →
+  //   映射到最近的 gpt-image-2 尺寸(横 1536×1024 / 方 1024×1024 / 竖 1024×1536)。
+  useEffect(() => {
+    if (generateAssetSize !== 'auto' || generateAssetRefUrls.length !== 1) {
+      setAutoResolvedSize(null);
+      return;
+    }
+    let cancelled = false;
+    const probe = new Image();
+    probe.onload = () => {
+      if (cancelled) return;
+      const r = (probe.naturalWidth || 1) / (probe.naturalHeight || 1);
+      setAutoResolvedSize(r >= 1.2 ? '1536x1024' : (r <= 0.83 ? '1024x1536' : '1024x1024'));
+    };
+    probe.onerror = () => { if (!cancelled) setAutoResolvedSize('1536x1024'); };
+    probe.src = generateAssetRefUrls[0];
+    return () => { cancelled = true; };
+  }, [generateAssetSize, generateAssetRefUrls]);
+
+  // §2026-06-06 fei — 参考图变成 0 张或多张时,「自动」失效 → 回落到横版。
+  useEffect(() => {
+    if (generateAssetSize === 'auto' && generateAssetRefUrls.length !== 1) {
+      setGenerateAssetSize('1536x1024');
+    }
+  }, [generateAssetRefUrls, generateAssetSize]);
+
   // Generate an AI image and add it as a reference asset
   const handleGenerateAsset = async () => {
     if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
     setIsGeneratingAsset(true);
     try {
-      // §2026-06-06 fei — Free Mode 出图改走 generateImageAsset → /api/generate-image
-      //   (纯多模态出图)。旧实现走 generateConceptDesign → /api/generate-storyboard,
-      //   被 buildStoryboardPrompt v2(2026-05-23 起的"铅笔多格故事板 sheet")覆盖,
-      //   用户拿到的是角色故事板而非"按我的图+文出的图"。新路径:prompt 为主指令、
-      //   风格轻量叠加、有参考图走 OpenAI /v1/images/edits(图+文→新图)。
+      // §2026-06-06 fei — Free Mode 出图走 generateImageAsset → /api/generate-image
+      //   (纯多模态出图,无故事板 scaffold)。prompt 为主指令;可带多张参考图
+      //   (OpenAI /v1/images/edits 合成);比例支持「自动」= 跟单张参考图一致
+      //   (上游已解析为 effectiveAssetSize)。Style 选择器已移除。
       const result = await generateImageAsset({
         prompt: generateAssetPrompt,
-        styleId: generateAssetStyle || null,
-        referenceImageUrl: generateAssetRefUrl || null,
+        referenceImageUrls: generateAssetRefUrls,
         quality: generateAssetQuality,
-        size: generateAssetSize,
+        size: effectiveAssetSize,
       });
       const imageUrl = result.image_urls?.[0];
       if (!imageUrl) throw new Error('Image generation failed');
@@ -2901,7 +2928,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
       });
       setGenerateAssetPrompt('');
-      setGenerateAssetRefUrl('');
+      setGenerateAssetRefUrls([]);
       setShowGenerateAssetPanel(false);
     } catch (err) {
       alert(formatError(err, 'Generation failed.'));
@@ -5351,29 +5378,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </button>
                   </div>
 
-                  {/* Style Picker */}
-                  <div className="mt-3">
-                    <p className="text-[11px] text-label-tertiary mb-2">Style (optional)</p>
-                    <div className="flex gap-2 overflow-x-auto pb-1.5 -mx-1 px-1">
-                      <button
-                        onClick={() => setGenerateAssetStyle('')}
-                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${!generateAssetStyle ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
-                      >
-                        No style
-                      </button>
-                      {STYLES.map(s => (
-                        <button
-                          key={s.id}
-                          onClick={() => setGenerateAssetStyle(s.id === generateAssetStyle ? '' : s.id)}
-                          title={s.name}
-                          className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${generateAssetStyle === s.id ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
-                        >
-                          {s.icon || '🎨'} {s.name.split(' · ')[0]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   {/* §2026-06-06 fei — 画质 + 分辨率(影响出图精度与价格 3→6 credit) */}
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
                     <div>
@@ -5394,48 +5398,53 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <div>
                       <p className="text-[11px] text-label-tertiary mb-2">比例 Resolution</p>
                       <div className="flex gap-1.5">
-                        {[{ v: '1536x1024', label: '横版' }, { v: '1024x1024', label: '方形' }, { v: '1024x1536', label: '竖版' }].map(o => (
-                          <button
-                            key={o.v}
-                            onClick={() => setGenerateAssetSize(o.v)}
-                            disabled={isGeneratingAsset}
-                            className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 ${generateAssetSize === o.v ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
-                          >
-                            {o.label}
-                          </button>
-                        ))}
+                        {[{ v: 'auto', label: '自动' }, { v: '1536x1024', label: '横版' }, { v: '1024x1024', label: '方形' }, { v: '1024x1536', label: '竖版' }].map(o => {
+                          // 「自动」= 跟随单张参考图比例;仅恰好 1 张参考图时可选,0 张或多张置灰
+                          const autoDisabled = o.v === 'auto' && generateAssetRefUrls.length !== 1;
+                          return (
+                            <button
+                              key={o.v}
+                              onClick={() => setGenerateAssetSize(o.v)}
+                              disabled={isGeneratingAsset || autoDisabled}
+                              title={o.v === 'auto' ? '跟随参考图比例(需恰好 1 张参考图)' : undefined}
+                              className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${generateAssetSize === o.v ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
+                            >
+                              {o.label}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
-                  <p className="text-[11px] text-label-tertiary mt-2">本次扣费 <span className="font-semibold text-label-secondary">{generateAssetCost}</span> credits(画质×分辨率,最高 6)</p>
+                  <p className="text-[11px] text-label-tertiary mt-2">本次扣费 <span className="font-semibold text-label-secondary">{generateAssetCost}</span> credits{generateAssetSize === 'auto' ? `(自动 → ${effectiveAssetSize === '1024x1024' ? '方形' : effectiveAssetSize === '1024x1536' ? '竖版' : '横版'})` : '(画质×分辨率,最高 6)'}</p>
 
                   {/* Reference Image */}
                   <div className="mt-3">
-                    <p className="text-[11px] text-label-tertiary mb-2">Reference image (optional — generation will inherit its style)</p>
-                    <div className="flex items-center gap-3">
-                      {generateAssetRefUrl ? (
-                        <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-background-tertiary shrink-0 cursor-pointer group" onClick={() => { setLightboxUrl(generateAssetRefUrl); setLightboxIsVideo(false); }}>
-                          <img src={generateAssetRefUrl} className="w-full h-full object-cover transition-transform group-hover:scale-105" />
-                          <button onClick={(e) => { e.stopPropagation(); setGenerateAssetRefUrl(''); }} className="absolute top-0.5 right-0.5 bg-black/50 p-0.5 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"><X size={10} /></button>
+                    <p className="text-[11px] text-label-tertiary mb-2">参考图 Reference(可选,可多张 — 最多 4 张)</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {generateAssetRefUrls.map(url => (
+                        <div key={url} className="relative w-16 h-16 rounded-lg overflow-hidden border border-background-tertiary shrink-0 group">
+                          <img src={url} className="w-full h-full object-cover cursor-pointer" onClick={() => { setLightboxUrl(url); setLightboxIsVideo(false); }} />
+                          <button onClick={(e) => { e.stopPropagation(); setGenerateAssetRefUrls(prev => prev.filter(u => u !== url)); }} className="absolute top-0.5 right-0.5 bg-black/55 p-0.5 rounded-full text-white opacity-80 group-hover:opacity-100 transition-opacity"><X size={10} /></button>
                         </div>
-                      ) : (
-                        <div className="relative w-20 h-20 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white dark:bg-background-secondary cursor-pointer hover:border-accent transition shrink-0">
-                          <Plus size={16} className="text-label-tertiary" />
-                          <span className="text-[10px] text-label-tertiary mt-0.5">Upload</span>
+                      ))}
+                      {generateAssetRefUrls.length < 4 && (
+                        <div className="relative w-16 h-16 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white dark:bg-background-secondary cursor-pointer hover:border-accent transition shrink-0">
+                          <Plus size={15} className="text-label-tertiary" />
+                          <span className="text-[9px] text-label-tertiary mt-0.5">Upload</span>
                           <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
                             try {
                               const url = await uploadToSecureOSS(file);
-                              setGenerateAssetRefUrl(url);
-                              setShowGenerateAssetCharPicker(false);
+                              setGenerateAssetRefUrls(prev => prev.includes(url) ? prev : [...prev, url]);
                             } catch (err) {
-                              // §2026-05-25 fei — inline upload banner (character reference)
+                              // §2026-05-25 fei — inline upload banner (reference image)
                               setUploadError({
-                                title: '角色参考图上传失败',
+                                title: '参考图上传失败',
                                 message: formatError(err, '请检查文件后重试。'),
                               });
-                            }
+                            } finally { e.target.value = ''; }
                           }} />
                         </div>
                       )}
@@ -5443,17 +5452,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       {/* §2026-05-22 fei: filter generated_concept + relabel
                           "Pick Actor / Char" → "Pick Actor". Picker only shows
                           source Avatars (uploaded photos). */}
-                      {!generateAssetRefUrl && characters.some(c => {
+                      {generateAssetRefUrls.length < 4 && characters.some(c => {
                         try {
                           const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
                           return f.createdVia !== 'generated_concept';
                         } catch { return true; }
                       }) && (
                         <div
-                          className={`relative w-20 h-20 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition shrink-0 ${showGenerateAssetCharPicker ? 'border-accent bg-accent/15 text-accent' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:border-accent'}`}
+                          className={`relative w-16 h-16 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer transition shrink-0 ${showGenerateAssetCharPicker ? 'border-accent bg-accent/15 text-accent' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:border-accent'}`}
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
-                          <UserCircle size={16} className={showGenerateAssetCharPicker ? "text-accent" : "text-label-tertiary"} />
+                          <UserCircle size={15} className={showGenerateAssetCharPicker ? "text-accent" : "text-label-tertiary"} />
                           <span className="text-[9px] mt-0.5">Pick Actor</span>
                         </div>
                       )}
@@ -5463,8 +5472,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           {freeAssets.filter(a => !a.isVideo).map(a => (
                             <button
                               key={a.id}
-                              onClick={() => setGenerateAssetRefUrl(a.url)}
-                              className={`shrink-0 w-10 h-10 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${generateAssetRefUrl === a.url ? 'border-accent' : 'border-transparent hover:border-accent/60'}`}
+                              onClick={() => setGenerateAssetRefUrls(prev => prev.includes(a.url) ? prev.filter(u => u !== a.url) : (prev.length < 4 ? [...prev, a.url] : prev))}
+                              className={`shrink-0 w-10 h-10 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${generateAssetRefUrls.includes(a.url) ? 'border-accent' : 'border-transparent hover:border-accent/60'}`}
                             >
                               <img src={a.url} className="w-full h-full object-cover" />
                             </button>
@@ -5474,7 +5483,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </div>
                     
                     {/* §2026-05-22 fei: filter to source Avatars only. */}
-                    {showGenerateAssetCharPicker && !generateAssetRefUrl && (() => {
+                    {showGenerateAssetCharPicker && (() => {
                       const avatarsOnly = characters.filter(c => {
                         try {
                           const f = typeof c.identity_features === 'string' ? JSON.parse(c.identity_features) : (c.identity_features || {});
@@ -5484,27 +5493,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       if (avatarsOnly.length === 0) return null;
                       return (
                         <div className="mt-3 p-3 bg-white dark:bg-background-secondary border border-background-tertiary rounded-xl animate-fade-in">
-                          <p className="text-[10px] text-label-secondary mb-2">Pick an Avatar photo as reference:</p>
+                          <p className="text-[10px] text-label-secondary mb-2">选 Avatar 作参考(可多选,最多 4 张):</p>
                           <div className="flex gap-2 overflow-x-auto pb-1">
-                            {avatarsOnly.map(char => (
-                              <button
-                                key={char.id}
-                                onClick={() => {
-                                  setGenerateAssetRefUrl(char.photo_url);
-                                  setShowGenerateAssetCharPicker(false);
-                                }}
-                                className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-accent transition-colors bg-background cursor-pointer"
-                              >
-                                <img src={char.photo_url} className="w-full h-full object-cover" />
-                              </button>
-                            ))}
+                            {avatarsOnly.map(char => {
+                              const picked = generateAssetRefUrls.includes(char.photo_url);
+                              return (
+                                <button
+                                  key={char.id}
+                                  onClick={() => setGenerateAssetRefUrls(prev => prev.includes(char.photo_url) ? prev.filter(u => u !== char.photo_url) : (prev.length < 4 ? [...prev, char.photo_url] : prev))}
+                                  className={`shrink-0 w-14 h-14 rounded-lg overflow-hidden border-2 transition-colors bg-background cursor-pointer ${picked ? 'border-accent' : 'border-transparent hover:border-accent'}`}
+                                >
+                                  <img src={char.photo_url} className="w-full h-full object-cover" />
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       );
                     })()}
                   </div>
 
-                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">Generates the image with Gemini, auto-saves to your asset library, and attaches it as a reference.</p>
+                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">用 GPT-image-2 按你的提示词(可带多张参考图)多模态出图,自动存入素材库。</p>
                 </div>
               )}
 
