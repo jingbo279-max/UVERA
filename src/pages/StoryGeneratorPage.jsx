@@ -7970,13 +7970,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                src={previewVideoUrl}
                                muted
                                playsInline
-                               preload="metadata"
+                               preload="auto"
                                className="w-full h-full object-contain"
-                               onLoadedMetadata={(e) => {
+                               onLoadedData={(e) => {
+                                 // §2026-06-05 #2 修黑屏 — 用 loadeddata(首帧已解码)而非
+                                 //   loadedmetadata:metadata-only 不解码帧 → seek 不绘制 → 黑。
+                                 //   preload=auto + 此处 seek 才能可靠出帧(对齐 captureVideoFrame)。
                                  const d = e.currentTarget.duration || 0;
-                                 setCoverDuration(d);
-                                 if (d) e.currentTarget.currentTime = Math.min(d * coverPct, Math.max(d - 0.05, 0));
+                                 if (isFinite(d) && d > 0) {
+                                   setCoverDuration(d);
+                                   e.currentTarget.currentTime = Math.min(d * coverPct, Math.max(d - 0.05, 0));
+                                 }
                                }}
+                               onError={() => setCoverDuration(0)}
                              />
                            </div>
                            <input
