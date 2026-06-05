@@ -677,7 +677,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     // /api/video-models resolves (~50-200ms latency on cold mount).
     // §2026-05-25 fei: cost_multiplier now part of each option — see
     //   computeQuickModeVideoCost / Free Mode pricing card.
-    { id: 'ep-20260507183959-d7mr2', label: 'Seedance 2.0 Fast', tier_required: 'free', cost_multiplier: 1.0 },
+    { id: 'ep-20260507183959-d7mr2', label: 'Seedance 2.0 Fast', tier_required: 'free', cost_multiplier: 1.0, max_resolution: '720p' },
   ]);
 
   const [promptBubbles, setPromptBubbles] = useState([]);
@@ -898,6 +898,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     const x = m?.cost_multiplier;
     return (typeof x === 'number' && x > 0) ? x : 1.0;
   };
+  /* §2026-06-05 模型支持的最高 resolution。BytePlus Seedance 2.0 Fast 不支持
+   *   1080p(只 480p/720p),Standard 才到 1080p。值来自 /api/video-models 的
+   *   max_resolution(与 worker resolveModelMaxResolution 同源 system_settings)。
+   *   老 API 没返回该字段时 fail-open 到 '1080p'(worker 端仍会兜底 clamp)。 */
+  const RES_RANK = { '480p': 1, '720p': 2, '1080p': 3, '4K': 4 };
+  const getModelMaxResolution = (modelId) => {
+    const m = videoModelOptions.find(o => o.id === modelId);
+    return m?.max_resolution || '1080p';
+  };
+  // 某 resolution 是否被当前模型支持(超过模型上限 = 不支持)。
+  const resAllowedByModel = (res, modelId) =>
+    (RES_RANK[res] || 1) <= (RES_RANK[getModelMaxResolution(modelId)] || 3);
   const computeFreeModeCredits = (dur, res, modelId = null) => {
     const base = (RESOLUTION_CREDITS_PER_SEC[res] || 6) * dur;
     const multiplier = modelId ? getModelMultiplier(modelId) : 1.0;
@@ -1062,6 +1074,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       } catch { /* keep bootstrap state */ }
     });
   }, []);
+
+  /* §2026-06-05 模型感知 resolution 自动收口。
+   *   切到不支持当前 resolution 的模型(如从 Standard 切回 Fast,而当前是
+   *   1080p)时,自动把 videoResolution 降到该模型的最高支持档,避免提交后
+   *   被 BytePlus 拒(InvalidParameter)。worker 端仍有兜底 clamp,这里只是
+   *   让 UI 提前同步、价格预览准确。依赖 videoModelOptions 以便 API 返回
+   *   max_resolution 后重新评估。 */
+  useEffect(() => {
+    if (!resAllowedByModel(videoResolution, videoModel)) {
+      const max = getModelMaxResolution(videoModel);
+      setVideoResolution(max);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoModel, videoModelOptions]);
 
   // Load existing series when navigated from /my-series Continue link
   // (?series=<id>). Auto-switches creationLevel to 'series' and hydrates
@@ -5794,11 +5820,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       const allowed = getResolutionOptions(userTier);
                       const ALL = ['480p', '720p', '1080p'];
                       return ALL.map(r => {
-                        const locked   = !allowed.includes(r);
-                        const unlockBy = locked ? tierUnlocking(r) : null;
+                        const tierLocked  = !allowed.includes(r);
+                        // §2026-06-05 模型不支持(Fast 无 1080p)也锁,提示切 Standard。
+                        const modelLocked = !resAllowedByModel(r, videoModel);
+                        const unlockBy = tierLocked ? tierUnlocking(r) : null;
                         return (
-                          <option key={r} value={r} disabled={locked}>
-                            {r.toUpperCase()}{locked && unlockBy ? ` · ${TIER_DISPLAY[unlockBy]?.label}+` : ''}
+                          <option key={r} value={r} disabled={tierLocked || modelLocked}>
+                            {r.toUpperCase()}{tierLocked && unlockBy ? ` · ${TIER_DISPLAY[unlockBy]?.label}+` : (modelLocked ? ' · Standard' : '')}
                           </option>
                         );
                       });
@@ -8170,11 +8198,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         const allowed = getResolutionOptions(userTier);
                         const ALL = ['480p', '720p', '1080p'];
                         return ALL.map(r => {
-                          const locked   = !allowed.includes(r);
-                          const unlockBy = locked ? tierUnlocking(r) : null;
+                          const tierLocked  = !allowed.includes(r);
+                          // §2026-06-05 模型不支持(Fast 无 1080p)也锁。
+                          const modelLocked = !resAllowedByModel(r, videoModel);
+                          const unlockBy = tierLocked ? tierUnlocking(r) : null;
                           return (
-                            <option key={r} value={r} disabled={locked}>
-                              {r}{locked && unlockBy ? ` (${TIER_DISPLAY[unlockBy]?.label}+)` : ''}
+                            <option key={r} value={r} disabled={tierLocked || modelLocked}>
+                              {r}{tierLocked && unlockBy ? ` (${TIER_DISPLAY[unlockBy]?.label}+)` : (modelLocked ? ' (Standard)' : '')}
                             </option>
                           );
                         });
