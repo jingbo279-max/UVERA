@@ -980,6 +980,9 @@ const GenerationLogsView = () => {
       { key: 'reference_image_count',label: 'Ref Images' },
       { key: 'has_video_reference',  label: 'Has Video Ref' },
       { key: 'credits_charged',      label: 'Tokens Charged' },
+      // §2026-06-06 fei — 失败退款标记(退款本体在 credit_tx,这里是 generation_logs 行上的镜像)
+      { key: 'refunded',             label: 'Refunded' },
+      { key: 'refunded_credits',     label: 'Refunded Credits' },
       { key: 'cost_usd',             label: 'Cost USD' },
       // §2026-05-31 fei — cost_basis + BytePlus actuals so CSV can
       //   distinguish estimated vs reconciled rows for invoice matching.
@@ -1246,6 +1249,13 @@ const GenerationLogsView = () => {
                           r.status === 'started'   ? 'bg-amber-500/15 text-amber-300' :
                           'bg-zinc-700 text-zinc-300'
                         }`}>{r.status}</span>
+                        {/* §2026-06-06 fei — 失败已退款标记,FAILED 行直接可见(退款本体在 credit_tx) */}
+                        {r.refunded && (
+                          <div className="text-[9px] text-blue-300/90 mt-0.5 font-semibold uppercase tracking-wider"
+                               title={`失败已退还 ${r.refunded_credits || 0} 积分${r.refunded_at ? ' @ ' + new Date(r.refunded_at).toLocaleString() : ''}`}>
+                            已退款 {r.refunded_credits || 0}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-2">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${

@@ -9,6 +9,7 @@ import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSi
 import SegmentedControl from './SegmentedControl';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
+import { getUserLang, setUserLang } from '../../utils/i18n';
 
 /* ── Create channel pills — desktop header centre (2026-05-11 Leon) ──
  * 把 Short/Series/Flow 三 pill 放进 Header,腾出主内容垂直空间。
@@ -90,7 +91,8 @@ export default function Header({
   const location = useLocation();
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
   const [langMenuOpen,  setLangMenuOpen]  = useState(false);
-  const [language,      setLanguage]      = useState('en');
+  // §2026-06-06 fei — 语言选择持久化(之前是装饰性局部 state)。初始化读 localStorage→浏览器。
+  const [language,      setLanguage]      = useState(() => getUserLang());
   /* 2026-05-07 Leon — Token + Upgrade segmented pill in header.
    * Fetch credits/tier。Mirror TabBar 模式：unconditional initial fetch
    * (getUserProfile 内部自己 getUser，无 session race 问题) + auth state
@@ -559,7 +561,7 @@ export default function Header({
               {LANGUAGES.map(({ value, label }) => (
                 <button
                   key={value}
-                  onClick={() => { setLanguage(value); setLangMenuOpen(false); }}
+                  onClick={() => { setUserLang(value); setLanguage(value); setLangMenuOpen(false); }}
                   className="flex items-center cursor-pointer"
                   style={{
                     height: '36px', padding: '0 14px', borderRadius: '10px',

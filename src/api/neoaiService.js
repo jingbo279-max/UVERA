@@ -465,6 +465,8 @@ export const generateImageAsset = async (payload) => {
   if (!data.success) {
     const e = new Error(data.errMessage || 'Image generation failed');
     if (res.status === 402 || data.insufficient) { e.insufficient = true; e.required = data.required; e.current = data.current; e.status = 402; }
+    // §2026-06-06 fei — 透传退款信号,前端据此提示「积分已返还」
+    e.refunded = !!data.refunded; e.refundedCredits = data.refundedCredits || 0;
     throw e;
   }
   if (data.safetyFallbackTriggered) {
@@ -704,6 +706,8 @@ export const generateVolcengineVideo = async (payload) => {
       e.insufficient = true; e.required = data.required; e.current = data.current; e.status = 402;
     }
     if (res.status === 401) e.status = 401;
+    // §2026-06-06 fei — 透传退款信号(提交阶段已扣费失败时已退)
+    e.refunded = !!data.refunded; e.refundedCredits = data.refundedCredits || 0;
     throw e;
   }
 
@@ -724,8 +728,28 @@ export const pollVolcengineVideoStatus = async (taskId) => {
   return {
     status: data.status,        // queued | running | succeeded | failed
     videoUrl: data.videoUrl,    // direct TOS mp4 link when succeeded
-    errorMessage: data.errorMessage
+    errorMessage: data.errorMessage,
+    // §2026-06-06 fei — 本次轮询是否触发了异步退款(及金额),供前端三语提示
+    refunded: !!data.refunded,
+    refundedCredits: data.refundedCredits || 0,
   };
+};
+
+/**
+ * §2026-06-06 fei — 进页兜底:核对该用户 stuck 在 'started' 的视频任务,
+ * BytePlus 已 failed 的补退款(复用 refund:<taskId> 幂等键,不会重复退)。
+ * 静默失败(返回 0)。返回 { refundedCount, refundedCredits }。
+ */
+export const reconcileStuckVideos = async () => {
+  try {
+    const res = await fetch('/api/video/reconcile-stuck', {
+      method: 'POST',
+      headers: await authedHeaders({ 'Content-Type': 'application/json' }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data || !data.success) return { refundedCount: 0, refundedCredits: 0 };
+    return { refundedCount: data.refundedCount || 0, refundedCredits: data.refundedCredits || 0 };
+  } catch { return { refundedCount: 0, refundedCredits: 0 }; }
 };
 
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
-import { generateConceptDesign, generateImageAsset, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics } from '../api/neoaiService';
+import { generateConceptDesign, generateImageAsset, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics, reconcileStuckVideos } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
 //   upload / merge errors. See src/components/InlineErrorBanner.jsx.
@@ -36,6 +36,7 @@ import { fetchFile } from '@ffmpeg/util';
 import * as tus from 'tus-js-client';
 
 import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
+import { t } from '../utils/i18n';
 
 /* §2026-06-05 #1 — 给 CF Stream 视频设默认 poster 帧 = 时长 10%(跳过纯黑首帧)。
  *   create/short 各流程直接写 recommended_content,cover 来自 Stream thumbnail.jpg
@@ -596,6 +597,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    *
    * Cleared on successful retry or by the X button on the banner. */
   const [renderError, setRenderError] = useState(null);
+  // §2026-06-06 fei — 关页兜底退款提示(进页核对 stuck 视频任务后,若补退则提示)
+  const [refundNotice, setRefundNotice] = useState(null);
   const [freeSegmentError, setFreeSegmentError] = useState(null);
   const [mergeError, setMergeError] = useState(null);
   const [uploadError, setUploadError] = useState(null);
@@ -2306,9 +2309,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         return;
       }
       // §2026-05-25 fei — inline banner instead of alert.
+      // §2026-06-06 fei — 提交失败且已退款 → 三语「积分已返还」置顶
       setRenderError({
-        title: 'Seedance 视频生成失败',
-        message: formatError(err, '请检查参考素材后再点 Generate。'),
+        title: t('videoFailTitle'),
+        message: (err?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, '请检查参考素材后再点 Generate。'),
         retry: () => { setRenderError(null); handleGenerateVideo(); },
       });
       setRenderProgress(1.5); // Go back to image confirmation on video error
@@ -2564,7 +2568,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           const status = await pollVolcengineVideoStatus(taskIdLocal);
           if (status.status === 'succeeded') return status.videoUrl;
           if (['failed', 'cancelled', 'timeout'].includes(status.status)) {
-            throw new Error(`Segment render failed: ${status.status} — ${status.errorMessage || 'unknown'}`);
+            const e = new Error(`Segment render failed: ${status.status} — ${status.errorMessage || 'unknown'}`);
+            e.segRefunded = !!status.refunded; e.refundedCredits = status.refundedCredits || 0;
+            throw e;
           }
         }
       };
@@ -2622,8 +2628,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       //   provides one-click retry + dismisses to leave the timeline
       //   readable. Retry re-runs the per-segment render.
       setRenderError({
-        title: `段 ${segIdx + 1} 渲染失败`,
-        message: formatError(err, '点击 重试 重新跑该段;其他段不受影响。'),
+        title: t('segmentFailTitle', { n: segIdx + 1 }),
+        message: (err?.segRefunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, '点击 重试 重新跑该段;其他段不受影响。'),
         retry: () => { setRenderError(null); renderSegmentVideo(segIdx); },
       });
     }
@@ -2903,6 +2909,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   }, [generateAssetRefUrls, generateAssetSize]);
 
+  // §2026-06-06 fei — 进页兜底:核对 stuck 'started' 视频任务(用户上次关页前
+  //   Seedance 跑挂、没轮询到 failed → 没退款)。failed 的补退款 + 三语提示。
+  useEffect(() => {
+    let cancelled = false;
+    reconcileStuckVideos().then(r => {
+      if (cancelled || !r || r.refundedCount <= 0) return;
+      setRefundNotice(t('reconcileRefunded', { count: r.refundedCount, credits: r.refundedCredits }));
+      getUserProfile().then(({ credits: bal }) => { if (typeof bal === 'number') setCredits(bal); }).catch(() => {});
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
   // Generate an AI image and add it as a reference asset
   const handleGenerateAsset = async () => {
     if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
@@ -2931,7 +2949,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setGenerateAssetRefUrls([]);
       setShowGenerateAssetPanel(false);
     } catch (err) {
-      alert(formatError(err, 'Generation failed.'));
+      // §2026-06-06 fei — 图片生成失败:三语提示;真退款时明确「积分已返还」(402 余额不足不显示)
+      const refundNote = err?.refunded ? '\n' + t('creditsRefunded') : '';
+      alert(t('imageFailTitle') + refundNote + (err?.message ? '\n\n' + formatError(err, '') : ''));
     } finally {
       setIsGeneratingAsset(false);
     }
@@ -3200,7 +3220,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           const statusData = await pollVolcengineVideoStatus(taskIdLocal);
           if (statusData.status === 'succeeded') return { videoUrl: statusData.videoUrl, taskId: taskIdLocal };
           if (['failed', 'cancelled', 'timeout'].includes(statusData.status)) {
-            throw new Error('Generation failed: ' + (statusData.errorMessage || statusData.status));
+            const e = new Error('Generation failed: ' + (statusData.errorMessage || statusData.status));
+            e.refunded = !!statusData.refunded; e.refundedCredits = statusData.refundedCredits || 0;
+            throw e;
           }
         }
       };
@@ -3258,6 +3280,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         setFreeSegmentGenerating(false);
         return;
       }
+      // §2026-06-06 fei — 视频失败且已退款 → 各分支提示前置三语「积分已返还」
+      const refundPrefix = err?.refunded ? t('creditsRefunded') + '\n\n' : '';
       const msg = err.message || '';
       const hasAnyAssets = freeAssets.length > 0;
       /* §2026-05-25 fei — surface as InlineErrorBanner inside the Free
@@ -3268,7 +3292,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       if (msg.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
         setFreeSegmentError({
           title: '参考素材含真人面孔,被安全过滤器拒绝',
-          message: '点击每张素材卡下方的「认证」按钮,将素材上传到 BytePlus 私有素材库,绕过安全过滤器后再 Generate。',
+          message: refundPrefix + '点击每张素材卡下方的「认证」按钮,将素材上传到 BytePlus 私有素材库,绕过安全过滤器后再 Generate。',
           retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
         });
       } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && !hasAnyAssets) {
@@ -3278,18 +3302,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         //   confusing — translate to actionable instruction.
         setFreeSegmentError({
           title: '当前视频模型需要参考素材',
-          message: '请在上方点 [+ Upload] 至少上传一张图片或一段视频,然后再点 Generate。\n\n如果上传的是真人照片,建议先点素材上的「认证」按钮做安全过滤旁路。',
+          message: refundPrefix + '请在上方点 [+ Upload] 至少上传一张图片或一段视频,然后再点 Generate。\n\n如果上传的是真人照片,建议先点素材上的「认证」按钮做安全过滤旁路。',
         });
       } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && hasAnyAssets) {
         setFreeSegmentError({
           title: '参考素材被 BytePlus 安全过滤器拒绝',
-          message: '点击每个素材卡上的「认证」按钮,将素材上传到 BytePlus 私有素材库后再 Generate。这能让真人照片或敏感内容通过审核。',
+          message: refundPrefix + '点击每个素材卡上的「认证」按钮,将素材上传到 BytePlus 私有素材库后再 Generate。这能让真人照片或敏感内容通过审核。',
           retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
         });
       } else {
         setFreeSegmentError({
-          title: '本段生成失败',
-          message: formatError(err, '请检查 prompt + 参考素材后重试。'),
+          title: t('videoFailTitle'),
+          message: refundPrefix + formatError(err, '请检查 prompt + 参考素材后重试。'),
           retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
         });
       }
@@ -3827,7 +3851,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           isDone = true;
           outVideoUrl = statusData.videoUrl;
         } else if (statusData.status === 'failed' || statusData.status === 'cancelled' || statusData.status === 'timeout') {
-          throw new Error('Video generation failed with status: ' + statusData.status + ' - ' + (statusData.errorMessage || 'Unknown Error'));
+          // §2026-06-06 fei — 带上退款信号,catch 里据此三语提示「积分已返还」
+          const e = new Error('Video generation failed with status: ' + statusData.status + ' - ' + (statusData.errorMessage || 'Unknown Error'));
+          e.videoFailed = true; e.refunded = !!statusData.refunded; e.refundedCredits = statusData.refundedCredits || 0;
+          throw e;
         } else if (statusData.status !== 'queued' && statusData.status !== 'running') {
           throw new Error('Video generation encountered an unexpected status: ' + statusData.status);
         }
@@ -4133,9 +4160,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Server refunds async video failures (video/status path); re-read truth.
       try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
       // §2026-05-25 fei — inline render error banner (post-Seedance pipeline)
+      // §2026-06-06 fei — 视频失败且已退款 → 三语「积分已返还」置顶
       setRenderError({
-        title: 'Seedance 渲染管线失败',
-        message: formatError(err, '已回到图片确认页。点击确认图后可重试整段渲染。'),
+        title: err?.videoFailed ? t('videoFailTitle') : 'Seedance 渲染管线失败',
+        message: (err?.videoFailed && err?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, '已回到图片确认页。点击确认图后可重试整段渲染。'),
       });
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
@@ -5212,6 +5240,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 )}
               </>
 
+            {/* §2026-06-06 fei — 关页兜底退款提示(三语 · info 蓝条 · 12s 自动消失) */}
+            <InlineErrorBanner
+              error={refundNotice}
+              kind="info"
+              title={t('refundNoticeTitle')}
+              onDismiss={() => setRefundNotice(null)}
+            />
             {/* §2026-05-25 fei — inline error banners for Seedance + upload errors */}
             <InlineErrorBanner
               error={freeSegmentError}
