@@ -1091,7 +1091,7 @@ function IndexPage() {
           {activeSection === 'subscription' ? (
             /* ── Subscription page (no player) ──────────────────────── */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <SubscriptionPage
@@ -1103,7 +1103,7 @@ function IndexPage() {
           ) : ['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) ? (
             /* ── Settings and User Functionality ───────────────────────── */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <SettingsPage
@@ -1134,7 +1134,7 @@ function IndexPage() {
           ) : activeSection === 'studio' ? (
             /* ── Studio page ────────────────────────────────────────── */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <StudioPage isSmallScreen={isSmallScreen} />
@@ -1219,7 +1219,7 @@ function IndexPage() {
           ) : activeSection === 'user-profile' ? (
             /* ── User Profile page (/u/:userId) — 看别人的主页 ── */
             <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} pt-20`}
+              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <UserProfilePage
