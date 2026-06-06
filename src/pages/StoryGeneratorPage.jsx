@@ -37,6 +37,7 @@ import * as tus from 'tus-js-client';
 
 import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
 import { t } from '../utils/i18n';
+import { extractStreamUid } from '../utils/streamUrl';
 
 /* §2026-06-05 #1 — 给 CF Stream 视频设默认 poster 帧 = 时长 10%(跳过纯黑首帧)。
  *   create/short 各流程直接写 recommended_content,cover 来自 Stream thumbnail.jpg
@@ -875,6 +876,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const [isOptimizingPrompt, setIsOptimizingPrompt] = useState(false);
   const [isPromptOptimized, setIsPromptOptimized] = useState(false);
   const [freeAssets, setFreeAssets] = useState([]); // array of { id, url, isVideo, name }
+  // §2026-06-06 fei — 用户历史生成的图片(从 Works 加载),供 Free Mode 选作参考图(跨会话)
+  const [savedImages, setSavedImages] = useState([]); // array of { id, url, title }
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [freeDuration, setFreeDuration] = useState(5);
 
@@ -2876,10 +2879,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     }
   };
 
-  // Auto-load saved segments when entering free mode
+  // §2026-06-06 fei — 加载用户历史生成的 Free Mode 图片(Works 里 media_kind=Image
+  //   + #FreeImage),供出图面板选作参考图(下次进 Free Mode 仍可选)。
+  const loadSavedImages = async () => {
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session) return;
+      const { data } = await supabase
+        .from('recommended_content')
+        .select('id, cover, video, title')
+        .eq('artist', authData.session.user.id)
+        .eq('media_kind', 'Image')
+        .contains('tags', ['#FreeImage'])
+        .order('createdAt', { ascending: false })
+        .limit(30);
+      setSavedImages((data || []).map(d => ({ id: d.id, url: d.cover || d.video, title: d.title })).filter(d => d.url));
+    } catch (e) { console.warn('[loadSavedImages] failed:', e?.message); }
+  };
+
+  // Auto-load saved segments + images when entering free mode
   useEffect(() => {
-    if (generationMode === 'free' && savedSegments.length === 0) {
-      loadSavedSegments(0);
+    if (generationMode === 'free') {
+      if (savedSegments.length === 0) loadSavedSegments(0);
+      loadSavedImages();
     }
   }, [generationMode]);
 
@@ -2921,6 +2943,31 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     return () => { cancelled = true; };
   }, []);
 
+  // §2026-06-06 fei — Free Mode 生成的图片也存进 Works(media_kind='Image'),
+  //   让用户可在 Library 查看,并在下次 Free Mode 选作参考图。fire-and-forget。
+  const saveFreeImageToLibrary = async (imageUrl, prompt) => {
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      if (!authData?.session) return null;
+      const { data: inserted } = await supabase
+        .from('recommended_content')
+        .insert([{
+          artist: authData.session.user.id,
+          title: (prompt || 'Free Mode image').substring(0, 50),
+          cover: imageUrl,
+          video: imageUrl,           // 图片无视频;同填便于 Works 缩略图/点开预览
+          media_kind: 'Image',
+          published: false,
+          tags: ['#FreeImage'],
+        }])
+        .select();
+      return inserted?.[0] || null;
+    } catch (e) {
+      console.warn('[saveFreeImageToLibrary] failed:', e?.message);
+      return null;
+    }
+  };
+
   // Generate an AI image and add it as a reference asset
   const handleGenerateAsset = async () => {
     if (isGeneratingAsset || !generateAssetPrompt.trim()) return;
@@ -2941,6 +2988,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const assetId = generateAssetId(imageUrl);
       const newAsset = { id: assetId, url: imageUrl, isVideo: false, name: 'Recognizing…' };
       setFreeAssets(prev => [...prev, newAsset]);
+      // §2026-06-06 fei — 存进 Works(Image)+ 加进「已生成图」供下次选参考
+      saveFreeImageToLibrary(imageUrl, generateAssetPrompt).then((row) => {
+        if (row) setSavedImages(prev => prev.some(p => p.url === imageUrl) ? prev : [{ id: row.id, url: imageUrl, title: row.title }, ...prev]);
+      });
       // Get AI description
       describeAsset(imageUrl).then(desc => {
         setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
@@ -3247,7 +3298,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // back to generation_logs for cost / quota analytics.
       const permanentUrl = await uploadUrlToCloudflareStream(outVideoUrl, { taskId });
 
-      setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, status: 'ready', dbSaveStatus: 'pending' } : s));
+      // §2026-06-06 fei — 同时保留原始全分辨率 TOS 源(rawUrl)给合并用。
+      //   permanentUrl 是 CF Stream iframe 地址(HTML,非视频文件),合并 fetch 它
+      //   只会拿到 HTML/低档 → 合并出 240p。rawUrl=Seedance 原画 mp4,同会话内有效。
+      setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, url: permanentUrl, rawUrl: outVideoUrl, status: 'ready', dbSaveStatus: 'pending' } : s));
       // Save current assets to history before clearing
       setHistoryAssets(prev => {
         const existingUrls = new Set(prev.map(a => a.url));
@@ -3340,6 +3394,32 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setFreeSegments(prev => prev.filter(s => s.id !== segId));
   };
 
+  /* §2026-06-06 fei — 合并/拼接前把分段解析到「全分辨率 mp4 源」。
+   *   分段的 .url 是 CF Stream iframe 地址(HTML,非视频),直接 fetch 它合并
+   *   会拿到 HTML/低档 → 合出 240p。解析优先级:
+   *     1. rawUrl(渲染时存的原始 Seedance TOS mp4,同会话即时、全分辨率)
+   *     2. 对 Stream 视频 enable-download 拿原画 mp4(跨会话兜底,需轮询,稍慢)
+   *     3. 最后才回退 url(可能仍是低档) */
+  const resolveFullResMergeSource = async (seg) => {
+    if (seg?.rawUrl) return seg.rawUrl;
+    const uid = extractStreamUid(seg?.url || '');
+    if (uid) {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        try {
+          const res = await fetch('/api/stream/enable-download', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ uid }),
+          });
+          const data = await res.json();
+          if (data?.status === 'ready' && data.url) return data.url;
+          if (data?.status === 'error') break;
+        } catch { break; }
+        await new Promise(r => setTimeout(r, 3000));
+      }
+    }
+    return seg?.url;
+  };
+
   // Merge all segments using FFmpeg.wasm
   const handleMergeSegments = async () => {
     const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
@@ -3347,18 +3427,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       alert('You need at least 2 video segments to merge.');
       return;
     }
-    
+
     setIsMergingSegments(true);
     setMergeProgress(0);
-    
+
     try {
       const ffmpeg = await loadFFmpeg();
-      
-      // Download each segment and write to FFmpeg FS
+
+      // Download each segment (全分辨率源) and write to FFmpeg FS
       const inputFiles = [];
       for (let i = 0; i < readySegments.length; i++) {
         const fileName = `seg_${i}.mp4`;
-        const proxyUrl = `/api/proxy-asset?url=${encodeURIComponent(readySegments[i].url)}`;
+        const srcUrl = await resolveFullResMergeSource(readySegments[i]);
+        const proxyUrl = `/api/proxy-asset?url=${encodeURIComponent(srcUrl)}`;
         const data = await fetchFile(proxyUrl);
         await ffmpeg.writeFile(fileName, data);
         inputFiles.push(fileName);
@@ -5548,7 +5629,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     })()}
                   </div>
 
-                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">用 GPT-image-2 按你的提示词(可带多张参考图)多模态出图,自动存入素材库。</p>
+                  {/* §2026-06-06 fei — 历史生成的图片(Works),点选作参考图(跨会话) */}
+                  {savedImages.length > 0 && (
+                    <div className="mt-3">
+                      <p className="text-[11px] text-label-tertiary mb-2">已生成的图(点选作参考,最多 4 张)</p>
+                      <div className="flex gap-1.5 overflow-x-auto pb-1">
+                        {savedImages.map(img => {
+                          const picked = generateAssetRefUrls.includes(img.url);
+                          return (
+                            <button
+                              key={img.id}
+                              onClick={() => setGenerateAssetRefUrls(prev => prev.includes(img.url) ? prev.filter(u => u !== img.url) : (prev.length < 4 ? [...prev, img.url] : prev))}
+                              title={img.title || ''}
+                              className={`shrink-0 w-12 h-12 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${picked ? 'border-accent' : 'border-transparent hover:border-accent/60'}`}
+                            >
+                              <img src={img.url} className="w-full h-full object-cover" loading="lazy" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">用 GPT-image-2 按你的提示词(可带多张参考图)多模态出图,自动存入素材库。下次还能在「已生成的图」里选它作参考。</p>
                 </div>
               )}
 
