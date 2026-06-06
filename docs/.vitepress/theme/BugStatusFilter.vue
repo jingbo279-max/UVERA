@@ -21,36 +21,44 @@ const CATS = [
 
 const isKnownIssues = () => /known-issues/.test(route.path);
 
-// 收集每个 `## BUG-*` 区块:heading + 其后到下一个 h2 之前的所有兄弟节点,
-//   并从「状态」附近首个状态 emoji 判定类别。
+// 收集**每个** h2 区块(heading + 其后到下一个 h2 之前的所有兄弟节点)。
+//   `## BUG-*` 标记 isBug + 从「状态」行首个 emoji 判类别;其余(Sentry triage /
+//   清查记录 / 需费配合 等说明性区块)isBug=false,无状态。
 function collect() {
   const doc = document.querySelector('.vp-doc');
   if (!doc) return [];
-  const h2s = [...doc.querySelectorAll('h2')].filter((h) => /^bug-/i.test(h.id || ''));
-  return h2s.map((h2) => {
+  return [...doc.querySelectorAll('h2')].map((h2) => {
     const nodes = [h2];
     let el = h2.nextElementSibling;
     while (el && el.tagName !== 'H2') {
       nodes.push(el);
       el = el.nextElementSibling;
     }
-    const text = nodes.map((n) => n.textContent || '').join(' ');
-    const m = text.match(/状态[\s\S]{0,40}?(✅|\u{1F534}|\u{1F7E1}|⚪)/u);
-    return { nodes, emoji: m ? m[1] : '🟡' };
+    const isBug = /^bug-/i.test(h2.id || '');
+    let emoji = null;
+    if (isBug) {
+      const text = nodes.map((n) => n.textContent || '').join(' ');
+      const m = text.match(/状态[\s\S]{0,40}?(✅|\u{1F534}|\u{1F7E1}|⚪)/u);
+      emoji = m ? m[1] : '🟡';
+    }
+    return { nodes, isBug, emoji };
   });
 }
 
+// 「全部」显示所有区块;选具体状态时**只显示匹配的 BUG**,非 BUG 区块(无状态)
+//   一并隐藏 —— 否则它们会在每个状态下都常驻,看起来"同属多个状态"。
 function applyFilter() {
   for (const s of sections) {
-    const show = filter.value === 'all' || s.emoji === filter.value;
+    const show = filter.value === 'all' ? true : s.isBug && s.emoji === filter.value;
     for (const n of s.nodes) n.style.display = show ? '' : 'none';
   }
 }
 
 function recompute() {
   sections = collect();
-  const c = { all: sections.length, '🔴': 0, '🟡': 0, '✅': 0, '⚪': 0 };
-  for (const s of sections) c[s.emoji] = (c[s.emoji] || 0) + 1;
+  const bugs = sections.filter((s) => s.isBug);
+  const c = { all: bugs.length, '🔴': 0, '🟡': 0, '✅': 0, '⚪': 0 };
+  for (const s of bugs) c[s.emoji] = (c[s.emoji] || 0) + 1;
   counts.value = c;
 }
 
