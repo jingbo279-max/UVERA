@@ -14,6 +14,7 @@ import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClie
 //   existing Settings → Wallet view. See <UcoinsWalletSection> below.
 import { fetchWalletBalance, fetchUcoinsPackages, createUcoinsCheckout } from '../api/dramaPayService';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
+import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
@@ -1253,14 +1254,10 @@ function HelpView() {
  * unused — can delete in cleanup commit.
  * ────────────────────────────────────────────────────────────────────── */
 function UcoinsBriefCard() {
-  const [balance, setBalance] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetchWalletBalance()
-      .then(w => { if (!cancelled) setBalance(w?.ucoins ?? 0); })
-      .catch(() => { if (!cancelled) setBalance(0); });
-    return () => { cancelled = true; };
-  }, []);
+  // 共享缓存:与订阅页 U-Coins tab 同一个 wallet 缓存,任一处先加载过,这里
+  // 立即显示余额(无 spinner)。只需余额,跳过 packages。
+  const { wallet } = useUcoinsWallet({ withPackages: false });
+  const balance = wallet?.ucoins ?? null;
   return (
     <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row items-center gap-6 justify-between">
       <div className="flex items-center gap-5 w-full md:w-auto">

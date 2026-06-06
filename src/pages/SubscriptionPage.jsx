@@ -8,7 +8,8 @@ import {
 import Footer from '../components/Footer.jsx';
 import BackButton from '../design-system/composites/BackButton.jsx';
 /* §2026-05-25 fei — U-Coins tab (drama-pay topup) lives on this page now */
-import { fetchWalletBalance, fetchUcoinsPackages, createUcoinsCheckout } from '../api/dramaPayService';
+import { fetchWalletBalance, createUcoinsCheckout } from '../api/dramaPayService';
+import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
 /* ─── Pricing data ───
  * `price` is the per-month figure for both billings (yearly tab renders the
@@ -734,9 +735,8 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
  * and shows a "充值成功" banner + polls for balance change for ~30s.
  * ────────────────────────────────────────────────────────────────────── */
 function UcoinsTopupTab({ px }) {
-  const [loading, setLoading] = React.useState(true);
-  const [wallet, setWallet] = React.useState(null);
-  const [packages, setPackages] = React.useState([]);
+  // 共享缓存 + SWR:切 tab / 重进页不再每次全屏 spinner 重拉(见 useUcoinsWallet)
+  const { wallet, packages, loading, setWallet } = useUcoinsWallet();
   const [checkingOut, setCheckingOut] = React.useState(null);
   const [error, setError] = React.useState(null);
   const [postCheckoutStatus, setPostCheckoutStatus] = React.useState(null);
@@ -744,24 +744,6 @@ function UcoinsTopupTab({ px }) {
   const checkoutResult = React.useMemo(() => {
     if (typeof window === 'undefined') return null;
     return new URLSearchParams(window.location.search).get('checkout');
-  }, []);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [w, p] = await Promise.all([
-          fetchWalletBalance().catch(() => ({ ucoins: 0, lifetime_purchased: 0, lifetime_spent: 0, recent_tx: [] })),
-          fetchUcoinsPackages(),
-        ]);
-        if (cancelled) return;
-        setWallet(w);
-        setPackages(p);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
   }, []);
 
   // Post-checkout polling (returned from Stripe with ?checkout=success)
