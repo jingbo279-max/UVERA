@@ -4,7 +4,7 @@ import {
   UserCircle, CheckCircle, WarningCircle, CaretRight, CaretDown, Sparkle as SparkleToken,
   VideoCamera, Image as ImageIcon, TextT, MagicWand, ArrowsClockwise, XCircle,
   Receipt, CreditCard, Prohibit,
-  Coin, Crown, CircleNotch,
+  Coin, Crown, CircleNotch, SignOut,
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
 import BackButton from '../design-system/composites/BackButton.jsx';
@@ -984,6 +984,19 @@ function AccountSettingsView({
           </div>
         </section>
 
+      </div>
+
+      {/* §2026-06-06 — 账户操作区:Sign out 放 Account 底部(Leon 决策)。
+          signOut → 跳 '/' (镜像 index.jsx logout effect,避免 /logout 死循环)。 */}
+      <div className="pt-6 border-t border-background-tertiary">
+        <button
+          type="button"
+          onClick={() => { supabase.auth.signOut().then(() => { window.location.href = '/'; }).catch(console.error); }}
+          className="px-4 py-2 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 border border-red-500/20 hover:border-red-500/40 transition-colors cursor-pointer flex items-center gap-2"
+        >
+          <SignOut size={16} weight="bold" />
+          Sign out
+        </button>
       </div>
     </div>
   );
