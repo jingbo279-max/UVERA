@@ -374,7 +374,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             <button onClick={() => setBilling('monthly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer ${billing === 'monthly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>Monthly</button>
             <button onClick={() => setBilling('yearly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer flex items-center gap-1.5 ${billing === 'yearly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>
               Yearly
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Save up to 20%</span>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">20% OFF</span>
             </button>
           </div>
         </div>
@@ -606,7 +606,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             >
               Yearly
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                Save up to 20%
+                20% OFF
               </span>
             </button>
           </div>
