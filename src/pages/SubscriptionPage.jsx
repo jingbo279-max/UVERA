@@ -390,25 +390,34 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                   <span className="absolute -top-2 right-4 px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white z-10">Popular</span>
                 )}
                 <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 p-4 text-left cursor-pointer">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-medium uppercase tracking-wider mb-1 text-label-secondary">{plan.name}</div>
-                    {plan.isFree ? (
-                      <div className="text-lg font-medium text-label-secondary">Free</div>
-                    ) : plan.isOneTime ? (
-                      <div className="text-lg font-medium text-label"><span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}<span className="text-xs font-normal text-label-secondary"> one-time</span></div>
-                    ) : (
-                      <div className="text-lg font-medium text-label"><span className="text-sm">$</span>{priceData.price}<span className="text-xs font-normal">/mo</span>{billing === 'yearly' && priceData.save && <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Save ${priceData.save}/yr</span>}</div>
+                  {/* 左:套餐名(与价格同字号)+ Current plan 徽标紧跟其后 */}
+                  <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                    <span className="text-lg font-medium text-label">{plan.name}</span>
+                    {isCurrent && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 whitespace-nowrap">Current plan</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {isCurrent ? (
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 whitespace-nowrap">Current plan</span>
-                    ) : !plan.isFree ? (
+                  {/* 右:价格 + caret;展开时 CTA 显示在价格下方 */}
+                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2">
+                      {plan.isFree ? (
+                        <span className="text-lg font-medium text-label-secondary">Free</span>
+                      ) : plan.isOneTime ? (
+                        <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}<span className="text-xs font-normal text-label-secondary"> one-time</span></span>
+                      ) : (
+                        <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{priceData.price}<span className="text-xs font-normal">/mo</span></span>
+                      )}
+                      <CaretDown size={16} weight="bold" className={`transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`} />
+                    </div>
+                    {billing === 'yearly' && priceData?.save && (
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Save ${priceData.save}/yr</span>
+                    )}
+                    {/* CTA:折叠不显示;展开(isSelected)且非当前/非免费时,显示在价格下方 */}
+                    {isSelected && !isCurrent && !plan.isFree && (
                       <button type="button" onClick={(e) => { e.stopPropagation(); handleCheckout(plan.id); }} disabled={isProcessing} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 whitespace-nowrap">
                         {isProcessing ? '…' : plan.isOneTime ? `Get ${plan.name}` : `Upgrade to ${plan.name}`}
                       </button>
-                    ) : null}
-                    <CaretDown size={16} weight="bold" className={`transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`} />
+                    )}
                   </div>
                 </button>
                 <div className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>

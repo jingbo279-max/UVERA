@@ -718,7 +718,8 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
 
           {history.length > 0 && (
             <>
-              <div className="divide-y divide-background-tertiary">
+              {/* §2026-06-06 — Token activity 限高内部滚动,避免列表无尽撑长页面。 */}
+              <div className="divide-y divide-background-tertiary max-h-[360px] overflow-y-auto overscroll-contain">
                 {history.map(entry => (
                   <TokenActivityRow key={entry.id} entry={entry} />
                 ))}
@@ -746,9 +747,8 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       </div>
         </section>
 
-        {/* 右栏:plan 选择(embedded SubscriptionPage)*/}
-        <section className="space-y-4 min-w-0">
-          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Plans</h4>
+        {/* 右栏:plan 选择(embedded SubscriptionPage,内部已有 "Choose a plan" 头)*/}
+        <section className="min-w-0">
           <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
         </section>
       </div>
