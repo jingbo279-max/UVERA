@@ -108,7 +108,7 @@ export default function SettingsPage({
       )}
 
       {/* ── Settings Sidebar ── */}
-      <div className={`w-full md:w-[240px] flex-shrink-0 ${isSmallScreen ? 'mb-6 ' + px : 'border-r border-background-tertiary pr-6 py-8'}`}>
+      <div className={`w-full md:w-[240px] flex-shrink-0 ${isSmallScreen ? 'mb-6 ' + px : 'border-r border-background-tertiary pr-6 pt-5 pb-8'}`}>
         {/* Desktop Header */}
         {!isSmallScreen && (
           <div className="mb-8">
