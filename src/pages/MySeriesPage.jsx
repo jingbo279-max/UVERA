@@ -274,7 +274,7 @@ export default function MySeriesPage() {
                           <span className="font-medium">定价</span>
                         </span>
                         <span className="text-label-tertiary group-hover:text-label">
-                          前 {s.free_episodes_count ?? 1} 集免费 · {s.ucoins_per_episode ?? 40} U-Coins/集
+                          前 {s.free_episodes_count ?? 1} 集免费 · {s.ucoins_per_episode ?? 40} Ucoin/集
                           {s.bundle_price_usd_cents != null && ` · 买断 $${(s.bundle_price_usd_cents / 100).toFixed(2)}`}
                           {s.member_free && ' · 会员免费'}
                         </span>

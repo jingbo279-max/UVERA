@@ -10,7 +10,7 @@ import ReactMarkdown from 'react-markdown';
 import BackButton from '../design-system/composites/BackButton.jsx';
 
 import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClient';
-// §2026-05-25 fei — U-Coins (drama-pay) wallet section embedded inside the
+// §2026-05-25 fei — Ucoin (drama-pay) wallet section embedded inside the
 //   existing Settings → Wallet view. See <UcoinsWalletSection> below.
 import { fetchWalletBalance, fetchUcoinsPackages, createUcoinsCheckout } from '../api/dramaPayService';
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
@@ -514,8 +514,8 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <p className="text-xs text-label-secondary -mt-4">{claimMessage}</p>
       )}
 
-      {/* §2026-05-25 fei — short-link to U-Coins topup. The actual top-up
-          UI now lives on SubscriptionPage's U-Coins tab (per fei's call:
+      {/* §2026-05-25 fei — short-link to Ucoin topup. The actual top-up
+          UI now lives on SubscriptionPage's Ucoin tab (per fei's call:
           keep ALL payment surfaces in one place — /subscription).
           Just a thin CTA here so users discover it from the wallet view. */}
       <UcoinsBriefCard />
@@ -1246,15 +1246,15 @@ function HelpView() {
 /* ──────────────────────────────────────────────────────────────────────
  * §2026-05-25 fei v2 — UcoinsBriefCard (drama-pay)
  *
- * Shows current U-Coins balance + "去充值" link to /subscription?tab=ucoins.
- * The actual top-up UI lives on SubscriptionPage's U-Coins tab now
+ * Shows current Ucoin balance + "去充值" link to /subscription?tab=ucoins.
+ * The actual top-up UI lives on SubscriptionPage's Ucoin tab now
  * (单一支付入口 per fei's call).
  *
  * Kept the bigger UcoinsWalletSection below for legacy reference but
  * unused — can delete in cleanup commit.
  * ────────────────────────────────────────────────────────────────────── */
 function UcoinsBriefCard() {
-  // 共享缓存:与订阅页 U-Coins tab 同一个 wallet 缓存,任一处先加载过,这里
+  // 共享缓存:与订阅页 Ucoin tab 同一个 wallet 缓存,任一处先加载过,这里
   // 立即显示余额(无 spinner)。只需余额,跳过 packages。
   const { wallet } = useUcoinsWallet({ withPackages: false });
   const balance = wallet?.ucoins ?? null;
@@ -1265,9 +1265,9 @@ function UcoinsBriefCard() {
           <Coin size={28} weight="fill" className="text-amber-500" />
         </div>
         <div>
-          <div className="text-sm text-label-secondary font-medium mb-1">U-Coins (短剧解锁)</div>
+          <div className="text-sm text-label-secondary font-medium mb-1">Ucoin (短剧解锁)</div>
           <div className="text-3xl font-semibold text-label">
-            {balance === null ? '—' : balance.toLocaleString()} <span className="text-base text-label-tertiary font-normal">U-Coins</span>
+            {balance === null ? '—' : balance.toLocaleString()} <span className="text-base text-label-tertiary font-normal">Ucoin</span>
           </div>
         </div>
       </div>
@@ -1275,7 +1275,7 @@ function UcoinsBriefCard() {
         href="/subscription?tab=ucoins"
         className="w-full md:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap text-center"
       >
-        充值 U-Coins
+        充值 Ucoin
       </a>
     </div>
   );
@@ -1285,7 +1285,7 @@ function UcoinsBriefCard() {
  * §2026-05-25 fei (deprecated) — UcoinsWalletSection
  *
  * Embedded inside WalletView. Now superseded by UcoinsBriefCard above
- * + the U-Coins tab on SubscriptionPage. Kept here as dead code in case
+ * + the Ucoin tab on SubscriptionPage. Kept here as dead code in case
  * we need the inline pack grid back. Safe to delete in cleanup.
  * ────────────────────────────────────────────────────────────────────── */
 // eslint-disable-next-line no-unused-vars
@@ -1339,7 +1339,7 @@ function UcoinsWalletSection() {
   if (loading) {
     return (
       <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex items-center justify-center gap-3 text-label-tertiary">
-        <CircleNotch size={18} className="animate-spin" /> 加载 U-Coins 钱包…
+        <CircleNotch size={18} className="animate-spin" /> 加载 Ucoin 钱包…
       </div>
     );
   }
@@ -1353,9 +1353,9 @@ function UcoinsWalletSection() {
             <Coin size={28} weight="fill" className="text-amber-500" />
           </div>
           <div>
-            <div className="text-sm text-label-secondary font-medium mb-1">U-Coins (短剧解锁)</div>
+            <div className="text-sm text-label-secondary font-medium mb-1">Ucoin (短剧解锁)</div>
             <div className="text-3xl font-semibold text-label">
-              {(wallet?.ucoins || 0).toLocaleString()} <span className="text-base text-label-tertiary font-normal">U-Coins</span>
+              {(wallet?.ucoins || 0).toLocaleString()} <span className="text-base text-label-tertiary font-normal">Ucoin</span>
             </div>
             <div className="text-[11px] text-label-tertiary mt-1 tabular-nums">
               累计充值 {wallet?.lifetime_purchased || 0} · 累计消费 {wallet?.lifetime_spent || 0}
@@ -1395,7 +1395,7 @@ function UcoinsWalletSection() {
                 <div className="flex items-center gap-1.5 mb-2">
                   <Coin size={16} weight="fill" className="text-amber-500" />
                   <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
-                  <span className="text-xs text-label-tertiary">U-Coins</span>
+                  <span className="text-xs text-label-tertiary">Ucoin</span>
                 </div>
                 {pkg.bonus > 0 && (
                   <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">
@@ -1415,14 +1415,14 @@ function UcoinsWalletSection() {
           })}
         </div>
         <p className="text-[11px] text-label-tertiary">
-          100 U-Coins ≈ $0.99。所有支付通过 Stripe 处理。自动续费默认关闭。
+          100 Ucoin ≈ $0.99。所有支付通过 Stripe 处理。自动续费默认关闭。
         </p>
       </div>
 
       {/* Transaction list */}
       {recentTx.length > 0 && (
         <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">U-Coins 流水</h4>
+          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Ucoin 流水</h4>
           <div className="space-y-1">
             {visibleTx.map(tx => (
               <div

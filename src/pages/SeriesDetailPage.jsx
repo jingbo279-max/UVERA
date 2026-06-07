@@ -41,7 +41,7 @@ export default function SeriesDetailPage() {
   const [currentUser, setCurrentUser] = useState(null);
   /* §2026-05-26 fei (audit #11) — Stripe checkout return-status banner.
    * Bundle checkout's cancel_url is /series/:id?checkout=cancelled. SubscriptionPage
-   * already handles its own ?checkout=cancelled for U-Coins topup; this is the
+   * already handles its own ?checkout=cancelled for Ucoin topup; this is the
    * parallel surface for bundle purchases. 'cancelled' is treated as user-initiated
    * (no error toast just a soft amber notice they can dismiss). */
   const [checkoutBanner, setCheckoutBanner] = useState(() => {
@@ -130,7 +130,7 @@ export default function SeriesDetailPage() {
    *   selects ep1, but its accessMap entry stays undefined → activeEp computed
    *   to null → main player area falls through to the "第 N 集需要解锁 / 立即
    *   解锁" branch. Clicking "立即解锁" opened PaywallModal even when ep1 is
-   *   FREE (free_episodes_count >= 1) — user could pay U-Coins for content
+   *   FREE (free_episodes_count >= 1) — user could pay Ucoin for content
    *   they're entitled to watch for $0. Reported by fei 2026-05-26 with
    *   Neowow screenshots (ep1 chip on right showed "免费 / NOW PLAYING"
    *   but main area asked to unlock).
@@ -298,7 +298,7 @@ export default function SeriesDetailPage() {
        *   land on Discover (not back to /series/:id — followup task to wire
        *   a `next` query param into IndexPage's auth handoff). Still better
        *   than the previous behavior (alert "权限检查失败"). */
-      const ok = window.confirm(`第 ${ep.episode_no} 集需要 ${access.locked?.price ?? '?'} U-Coins 解锁。\n登录后可解锁观看,是否前往登录?`);
+      const ok = window.confirm(`第 ${ep.episode_no} 集需要 ${access.locked?.price ?? '?'} Ucoin 解锁。\n登录后可解锁观看,是否前往登录?`);
       if (ok) navigate('/');
     } else if (access?.reason === 'locked') {
       setPaywallEp(ep);
@@ -593,8 +593,8 @@ export default function SeriesDetailPage() {
           activeAccess?.reason === 'need_login' ? (
             <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
               <Lock size={36} className="mb-3 text-accent" weight="fill" />
-              <p className="text-sm font-medium text-label mb-1">第 {activeEpListed.episode_no} 集需要 {activeAccess.locked?.price ?? '?'} U-Coins</p>
-              <p className="text-xs text-label-tertiary mb-3">登录后可使用 U-Coins 解锁观看</p>
+              <p className="text-sm font-medium text-label mb-1">第 {activeEpListed.episode_no} 集需要 {activeAccess.locked?.price ?? '?'} Ucoin</p>
+              <p className="text-xs text-label-tertiary mb-3">登录后可使用 Ucoin 解锁观看</p>
               <button
                 onClick={() => navigate('/')}
                 className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
@@ -727,7 +727,7 @@ export default function SeriesDetailPage() {
                       )}
                       {!isActive && isLocked && (
                         <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 flex items-center gap-1">
-                          <Coin size={9} weight="fill" /> 解锁 {price} U-Coins
+                          <Coin size={9} weight="fill" /> 解锁 {price} Ucoin
                         </div>
                       )}
                     </div>

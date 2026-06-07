@@ -2,9 +2,9 @@ import React from 'react';
 import { fetchWalletBalance, fetchUcoinsPackages } from '../api/dramaPayService';
 
 /**
- * useUcoinsWallet — 共享的 U-Coins 钱包数据 hook(模块级缓存 + stale-while-revalidate)。
+ * useUcoinsWallet — 共享的 Ucoin 钱包数据 hook(模块级缓存 + stale-while-revalidate)。
  *
- * 解决的问题(2026-06-06 甲方反馈):订阅页 U-Coins tab / 设置页余额卡每次
+ * 解决的问题(2026-06-06 甲方反馈):订阅页 Ucoin tab / 设置页余额卡每次
  * mount(切 tab、重进页)都从零串行拉 wallet + packages,且全屏 spinner 阻塞
  * → "切换很慢、每次都见 loading"。
  *

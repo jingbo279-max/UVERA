@@ -42,18 +42,18 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
   const update = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
   /* Live bundle-vs-singles math so creators see how "deep" their bundle
-   * discount is in real time. e.g. 12 episodes × 40 U-Coins = 480 U-Coins
-   * = $4.80 (assuming 100 U-Coins ≈ $1). If they price bundle at $3.99,
+   * discount is in real time. e.g. 12 episodes × 40 Ucoin = 480 Ucoin
+   * = $4.80 (assuming 100 Ucoin ≈ $1). If they price bundle at $3.99,
    * that's ~17% off vs buying every episode singly. Shown as a hint
    * tooltip below the price field. */
   const bundleHint = useMemo(() => {
     const epCount = episodeCount || 1;
     const perEp = Number(form.ucoins_per_episode) || 0;
     const totalUcoins = perEp * epCount;
-    const totalUsdApprox = (totalUcoins / 100).toFixed(2);   // 100 U-Coins ≈ $1 (rough peg)
+    const totalUsdApprox = (totalUcoins / 100).toFixed(2);   // 100 Ucoin ≈ $1 (rough peg)
     const bundlePrice = parseFloat(form.bundle_price_usd) || 0;
     if (bundlePrice <= 0) {
-      return `单买全部 ${epCount} 集 ≈ ${totalUcoins} U-Coins (~$${totalUsdApprox})`;
+      return `单买全部 ${epCount} 集 ≈ ${totalUcoins} Ucoin (~$${totalUsdApprox})`;
     }
     const discountPct = Math.round((1 - bundlePrice / Number(totalUsdApprox)) * 100);
     return `单买全部 ${epCount} 集 ≈ $${totalUsdApprox} · 买断省 ${discountPct > 0 ? discountPct + '%' : '0% (持平/更贵)'}`;
@@ -141,7 +141,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
           {/* Per-episode price */}
           <div>
             <label className="block text-xs font-medium text-label-secondary mb-1.5">
-              每集售价 <span className="text-label-tertiary">(U-Coins)</span>
+              每集售价 <span className="text-label-tertiary">(Ucoin)</span>
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -151,7 +151,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
                 onChange={e => update('ucoins_per_episode', e.target.value)}
                 className="flex-1 bg-background-secondary border border-background-tertiary rounded-lg px-3 py-2 text-label text-sm focus:outline-none focus:border-accent"
               />
-              <span className="text-xs text-label-tertiary">U-Coins</span>
+              <span className="text-xs text-label-tertiary">Ucoin</span>
             </div>
           </div>
 
@@ -183,7 +183,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
             <div className="min-w-0">
               <p className="text-xs font-medium text-label">订阅会员免费观看</p>
               <p className="text-[11px] text-label-tertiary mt-0.5">
-                开启后,Starter/Creator/Studio 订阅会员无需 U-Coins 即可观看本剧所有集
+                开启后,Starter/Creator/Studio 订阅会员无需 Ucoin 即可观看本剧所有集
               </p>
             </div>
             <button

@@ -7,7 +7,7 @@ import {
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
 import BackButton from '../design-system/composites/BackButton.jsx';
-/* §2026-05-25 fei — U-Coins tab (drama-pay topup) lives on this page now */
+/* §2026-05-25 fei — Ucoin tab (drama-pay topup) lives on this page now */
 import { fetchWalletBalance, createUcoinsCheckout } from '../api/dramaPayService';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
@@ -163,7 +163,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   const [isProcessing, setIsProcessing] = useState(false);
 
   /* §2026-05-25 fei — Tab switcher between subscription topup and
-   * U-Coins topup. Auto-select logic:
+   * Ucoin topup. Auto-select logic:
    *   1. URL ?tab=ucoins / ?tab=subscription  — explicit wins (used by
    *      the /wallet redirect + the PaywallModal's success_url)
    *   2. User tier is paid (starter/creator/studio/lite) → 'subscription'
@@ -429,11 +429,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
           style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
         >
-          {activeTab === 'ucoins' ? 'U-Coins 钱包' : 'Subscription'}
+          {activeTab === 'ucoins' ? 'Ucoin 钱包' : 'Subscription'}
         </h2>
         <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
           {activeTab === 'ucoins'
-            ? '充值 U-Coins 解锁短剧付费集'
+            ? '充值 Ucoin 解锁短剧付费集'
             : 'Manage your plan and tokens'}
         </p>
 
@@ -459,12 +459,12 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             }`}
           >
             <Coin size={12} weight={activeTab === 'ucoins' ? 'fill' : 'regular'} />
-            U-Coins 充值
+            Ucoin 充值
           </button>
         </div>
       </div>
 
-      {/* §2026-05-25 fei — U-Coins tab body */}
+      {/* §2026-05-25 fei — Ucoin tab body */}
       {activeTab === 'ucoins' && <UcoinsTopupTab px={px} />}
 
       {/* ── Subscription tab body — original content (only shown when active) ── */}
@@ -726,8 +726,8 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
 /* ──────────────────────────────────────────────────────────────────────
  * §2026-05-25 fei — UcoinsTopupTab
  *
- * Renders the U-Coins balance card + 6-pack topup grid + tx history.
- * Mounted as the body of SubscriptionPage's "U-Coins" tab. All packs
+ * Renders the Ucoin balance card + 6-pack topup grid + tx history.
+ * Mounted as the body of SubscriptionPage's "Ucoin" tab. All packs
  * go through createUcoinsCheckout → Stripe Checkout → webhook credits
  * wallet_balance + writes wallet_tx (handled in worker).
  *
@@ -791,7 +791,7 @@ function UcoinsTopupTab({ px }) {
     return (
       <div className={`${px} mb-8`}>
         <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5 flex items-center gap-3 text-label-tertiary">
-          <CircleNotch size={18} className="animate-spin" /> 加载 U-Coins 钱包…
+          <CircleNotch size={18} className="animate-spin" /> 加载 Ucoin 钱包…
         </div>
       </div>
     );
@@ -803,13 +803,13 @@ function UcoinsTopupTab({ px }) {
       {postCheckoutStatus === 'waiting' && (
         <div className="px-4 py-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-3">
           <CircleNotch size={18} className="animate-spin text-blue-500" />
-          <p className="text-sm text-label">支付已确认,U-Coins 即将到账(≤30 秒)…</p>
+          <p className="text-sm text-label">支付已确认,Ucoin 即将到账(≤30 秒)…</p>
         </div>
       )}
       {postCheckoutStatus === 'credited' && (
         <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
           <Check size={18} weight="bold" className="text-emerald-500" />
-          <p className="text-sm text-label">✅ 充值成功!U-Coins 已到账。可以返回剧集页继续解锁。</p>
+          <p className="text-sm text-label">✅ 充值成功!Ucoin 已到账。可以返回剧集页继续解锁。</p>
         </div>
       )}
       {postCheckoutStatus === 'cancelled' && (
@@ -821,20 +821,20 @@ function UcoinsTopupTab({ px }) {
 
       {/* Balance card */}
       <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6">
-        <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">U-Coins 余额</p>
+        <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Ucoin 余额</p>
         <div className="flex items-baseline gap-2">
           <Coin size={28} weight="fill" className="text-amber-500" />
           <span className="text-4xl font-semibold text-label tabular-nums">{wallet?.ucoins ?? 0}</span>
-          <span className="text-sm text-label-secondary">U-Coins</span>
+          <span className="text-sm text-label-secondary">Ucoin</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-4 text-xs text-label-tertiary">
           <div>
             <div>累计充值</div>
-            <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} U-Coins</div>
+            <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} Ucoin</div>
           </div>
           <div>
             <div>累计消费</div>
-            <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} U-Coins</div>
+            <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} Ucoin</div>
           </div>
         </div>
       </div>
@@ -871,7 +871,7 @@ function UcoinsTopupTab({ px }) {
                 <div className="flex items-center gap-1.5 mb-2">
                   <Coin size={16} weight="fill" className="text-amber-500" />
                   <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
-                  <span className="text-xs text-label-tertiary">U-Coins</span>
+                  <span className="text-xs text-label-tertiary">Ucoin</span>
                 </div>
                 {pkg.bonus > 0 && (
                   <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">含 {pkg.bonus} 赠送</p>
@@ -887,7 +887,7 @@ function UcoinsTopupTab({ px }) {
           })}
         </div>
         <p className="text-[11px] text-label-tertiary mt-3">
-          100 U-Coins ≈ $0.99。Stripe 处理支付,自动续费默认关闭,可随时退订。
+          100 Ucoin ≈ $0.99。Stripe 处理支付,自动续费默认关闭,可随时退订。
         </p>
       </div>
 

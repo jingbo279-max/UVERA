@@ -378,10 +378,10 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
         <div className="p-6 space-y-5">
           {/* GMV breakdown */}
           <Section title="GMV (总流水)">
-            <Row label="U-Coins 单集解锁">
+            <Row label="Ucoin 单集解锁">
               <div className="text-right">
                 <div className="text-emerald-600 dark:text-emerald-400 tabular-nums">{formatUsdCents(settlement.ucoins_gmv_cents)}</div>
-                <div className="text-[10px] text-label-tertiary">{settlement.unlock_count} 单 · {settlement.ucoins_consumed} U-Coins</div>
+                <div className="text-[10px] text-label-tertiary">{settlement.unlock_count} 单 · {settlement.ucoins_consumed} Ucoin</div>
               </div>
             </Row>
             <Row label="整剧买断">
