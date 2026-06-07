@@ -734,7 +734,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
  * Detects ?checkout=success URL param (from PaywallModal's success_url)
  * and shows a "充值成功" banner + polls for balance change for ~30s.
  * ────────────────────────────────────────────────────────────────────── */
-function UcoinsTopupTab({ px }) {
+export function UcoinsTopupTab({ px }) {
   // 共享缓存 + SWR:切 tab / 重进页不再每次全屏 spinner 重拉(见 useUcoinsWallet)
   const { wallet, packages, loading, setWallet } = useUcoinsWallet();
   const [checkingOut, setCheckingOut] = React.useState(null);
