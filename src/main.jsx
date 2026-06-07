@@ -20,31 +20,8 @@ const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 // SeriesDetailPage lazy-loaded — only paid for by /series/:id visitors.
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
-/* §2026-05-25 fei v3 — /wallet route redirects to /subscription?tab=ucoins.
- *
- *   History:
- *     v1: standalone WalletPage.jsx (deleted approach — fei wanted
- *         original Settings→Wallet preserved)
- *     v2: redirect /wallet → /settings (broke: window.location.replace
- *         during render hit a race; user couldn't enter the page)
- *     v3 (this): redirect /wallet → /subscription?tab=ucoins. All
- *         payment surfaces (subscription tiers + Lite topup + U-Coins
- *         topup) consolidated under SubscriptionPage tabs. Stripe
- *         success URL params preserved so post-checkout banners work.
- *
- *   Uses useEffect so the redirect only fires after mount (avoids
- *   render-time side-effect warnings + the v2 race condition). */
-const WalletRedirect = () => {
-  React.useEffect(() => {
-    // Build /subscription?tab=ucoins (+ preserve any existing params
-    //   like ?checkout=success so PaywallModal's Stripe redirect still
-    //   reaches the toast/poll logic on the destination page).
-    const sp = new URLSearchParams(window.location.search);
-    sp.set('tab', 'ucoins');
-    window.location.replace('/subscription?' + sp.toString());
-  }, []);
-  return <div className="p-8 text-zinc-500">Redirecting…</div>;
-};
+// §2026-06-06 — /wallet 不再重定向,改在 Settings 内渲染 Wallet 频道(见 routes
+//   下方 /wallet → IndexPage)。原 WalletRedirect(v3 跳 /subscription?tab=ucoins)已删。
 // §2026-05-25 fei — Creator earnings dashboard (Phase 3 短剧付费)
 const CreatorEarningsPage = lazy(() => import('./pages/CreatorEarningsPage.jsx'))
 import './design-system/tokens/index.css'
@@ -138,11 +115,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           {/* Series detail + listing — added 2026-05-08 with publish flow */}
           <Route path="/series/:id" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><SeriesDetailPage /></Suspense>} />
           <Route path="/my-series" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><MySeriesPage /></Suspense>} />
-          {/* §2026-05-25 fei — /wallet redirects to /settings (Wallet view
-              now lives inside Settings as one unified surface — Tokens +
-              U-Coins + Plan + Purchases). Preserves Stripe success URL
-              query params so post-checkout banners still work. */}
-          <Route path="/wallet" element={<WalletRedirect />} />
+          {/* §2026-06-06 — /wallet 在 Settings 内渲染 Wallet 频道(带设置侧栏),
+              落实 fei 原注释本意「Wallet view lives inside Settings」。原
+              WalletRedirect→/subscription?tab=ucoins 已移除(注释说 /settings、
+              代码却跳 /subscription,不一致)。Stripe success_url 指向
+              /subscription(见 worker L8410/8720),不经 /wallet,故无影响。 */}
+          <Route path="/wallet" element={<IndexPage />} />
           {/* §2026-05-25 fei — Creator earnings (Phase 3 短剧付费) */}
           <Route path="/creator/earnings" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><CreatorEarningsPage /></Suspense>} />
           {/* Dev-only Hero AR 视觉实测页 — 决策确定后删除 */}
