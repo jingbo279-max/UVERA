@@ -494,6 +494,8 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           </div>
         </div>
         <div className="flex flex-col gap-2 w-full md:w-auto">
+          {/* §2026-06-06 —「Change plan」CTA 已移到下方 Current Plan 卡(套餐名右侧)。
+              余额卡仅保留每日领取(可领时)。 */}
           {claimableToday && (
             <button
               onClick={handleClaim}
@@ -503,12 +505,6 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               {claiming ? 'Claiming…' : 'Claim today’s tokens (+6)'}
             </button>
           )}
-          <a
-            href="/subscription"
-            className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap text-center"
-          >
-            {isPaid ? 'Change plan' : 'Top up tokens'}
-          </a>
         </div>
       </div>
       {claimMessage && (
@@ -520,24 +516,23 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Current Plan</h4>
         <div className="rounded-2xl border border-accent bg-accent/5 p-6 relative overflow-hidden">
-          <div className="absolute top-0 right-0 bg-accent text-white text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-bl-xl">
-            Active
-          </div>
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xl font-medium text-label capitalize">{tier} Plan</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  {tier === 'free' ? 'Lifetime' : 'Monthly'}
-                </span>
-              </div>
-              <p className="text-sm text-label-secondary mb-4 mt-2 max-w-sm">
-                You are currently on the {tier} plan.
-              </p>
+          {/* §2026-06-06 — 去掉冗余「ACTIVE」角标(accent 边框已表明是当前套餐,且与
+              下方移除的「Active Subscription」语义重复,还会跟 Change plan 按钮打架)。 */}
+          {/* §2026-06-06 — 去掉「Active Subscription」「You are currently on...」描述;
+              「Change plan」CTA 移到套餐名右侧(原在 balance 卡)。 */}
+          <div className="flex items-start justify-between gap-3 mb-5">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <span className="text-xl font-medium text-label capitalize">{tier} Plan</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                {tier === 'free' ? 'Lifetime' : 'Monthly'}
+              </span>
             </div>
-            <div className="text-right hidden sm:block">
-              <div className="text-[11px] text-label-tertiary">Active Subscription</div>
-            </div>
+            <a
+              href="/subscription"
+              className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer no-underline whitespace-nowrap"
+            >
+              {isPaid ? 'Change plan' : 'Top up tokens'}
+            </a>
           </div>
           <div className="flex gap-3">
             {/* 2026-05-13 甲方反馈: free 用户隐藏付费管理按钮 (无 Stripe customer
