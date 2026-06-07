@@ -317,6 +317,9 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [claiming, setClaiming] = useState(false);
   const [claimableToday, setClaimableToday] = useState(false);
   const [claimMessage, setClaimMessage] = useState(null);
+  // §2026-06-06 — 右栏内容:'plans'(默认 plan 选择)| 'activity'(完整 Token 流水)。
+  //   左栏 Token activity 只显示 1 条 + Show more(→ 'activity');Change plan(→ 'plans')。
+  const [rightPane, setRightPane] = useState('plans');
   const isPaid = tier && tier !== 'free';
 
   // Purchase history (incoming) — orders rows for this user.
@@ -527,12 +530,13 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                 {tier === 'free' ? 'Lifetime' : 'Monthly'}
               </span>
             </div>
-            <a
-              href="/subscription"
-              className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer no-underline whitespace-nowrap"
+            <button
+              type="button"
+              onClick={() => setRightPane('plans')}
+              className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
             >
               {isPaid ? 'Change plan' : 'Top up tokens'}
-            </a>
+            </button>
           </div>
           <div className="flex gap-3">
             {/* 2026-05-13 甲方反馈: free 用户隐藏付费管理按钮 (无 Stripe customer
@@ -713,28 +717,23 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
 
           {history.length > 0 && (
             <>
-              {/* §2026-06-06 — Token activity 限高内部滚动,避免列表无尽撑长页面。 */}
-              <div className="divide-y divide-background-tertiary max-h-[360px] overflow-y-auto overscroll-contain">
-                {history.map(entry => (
-                  <TokenActivityRow key={entry.id} entry={entry} />
-                ))}
+              {/* §2026-06-06 — 左栏只显示最近 1 条;完整列表点「Show more」在右栏展开。 */}
+              <div className="divide-y divide-background-tertiary">
+                <TokenActivityRow entry={history[0]} />
               </div>
               <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
                 <div className="text-[11px] text-label-tertiary">
                   {historyTotal != null
-                    ? <>Showing {history.length} of {historyTotal} entries · <span className="text-label-secondary">{visibleConsumed.toLocaleString()} tokens shown</span></>
-                    : <>{history.length} entries shown</>
+                    ? <>{historyTotal} entries · <span className="text-label-secondary">{visibleConsumed.toLocaleString()} tokens shown</span></>
+                    : <>{history.length} entries</>
                   }
                 </div>
-                {historyHasMore && (
-                  <button
-                    onClick={() => loadHistory(historyPage + 1, true)}
-                    disabled={historyLoading}
-                    className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
-                  >
-                    {historyLoading ? 'Loading…' : 'Load more →'}
-                  </button>
-                )}
+                <button
+                  onClick={() => setRightPane('activity')}
+                  className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer"
+                >
+                  Show more →
+                </button>
               </div>
             </>
           )}
@@ -742,9 +741,48 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       </div>
         </section>
 
-        {/* 右栏:plan 选择(embedded SubscriptionPage,内部已有 "Choose a plan" 头)*/}
+        {/* 右栏:rightPane='plans' → plan 选择;'activity' → 完整 Token 流水(限高滚动)*/}
         <section className="min-w-0">
-          <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
+          {rightPane === 'plans' ? (
+            <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Token activity</h4>
+                <button
+                  type="button"
+                  onClick={() => setRightPane('plans')}
+                  className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer"
+                >
+                  ← Back to plans
+                </button>
+              </div>
+              <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
+                <div className="divide-y divide-background-tertiary max-h-[calc(100vh-260px)] overflow-y-auto overscroll-contain">
+                  {history.map(entry => (
+                    <TokenActivityRow key={entry.id} entry={entry} />
+                  ))}
+                </div>
+                <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
+                  <div className="text-[11px] text-label-tertiary">
+                    {historyTotal != null
+                      ? <>Showing {history.length} of {historyTotal} entries · <span className="text-label-secondary">{visibleConsumed.toLocaleString()} tokens shown</span></>
+                      : <>{history.length} entries shown</>
+                    }
+                  </div>
+                  {historyHasMore && (
+                    <button
+                      onClick={() => loadHistory(historyPage + 1, true)}
+                      disabled={historyLoading}
+                      className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                    >
+                      {historyLoading ? 'Loading…' : 'Load more →'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </div>
