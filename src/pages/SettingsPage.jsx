@@ -522,7 +522,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               「Change plan」CTA 移到套餐名右侧(原在 balance 卡)。 */}
           <div className="flex items-start justify-between gap-3 mb-5">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <span className="text-xl font-medium text-label capitalize">{tier} Plan</span>
+              <span className="text-xl font-medium text-label capitalize">{tier}</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                 {tier === 'free' ? 'Lifetime' : 'Monthly'}
               </span>
