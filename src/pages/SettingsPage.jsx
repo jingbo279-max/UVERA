@@ -474,11 +474,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div>
-        <h3 className="text-lg font-medium text-label mb-1">Wallet</h3>
-        <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
-      </div>
-
+      {/* §2026-06-06 — Wallet 标题/描述已上移到 WalletChannel(Tab 之上、常驻)。 */}
       {/* §2026-06-06 Step 3 — 两栏:左=余额/当前套餐/购买记录/Token 流水,
           右=plan 选择(embedded SubscriptionPage,垂直可展开卡 + 每卡右上 Upgrade
           CTA 直接结账)。移动端 grid-cols-1 自动单列。 */}
@@ -1263,6 +1259,12 @@ function WalletChannel({ isSmallScreen, credits, tier }) {
   const [sub, setSub] = useState('subscription'); // 'subscription' | 'ucoin'
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* §2026-06-06 — Wallet 频道标题+描述置于 Tab 之上,切 Subscription/Ucoin
+          子 tab 都常驻(原先在 WalletView 内、在 tab 下方且切到 Ucoin 会消失)。 */}
+      <div className="mb-6">
+        <h3 className="text-lg font-medium text-label mb-1">Wallet</h3>
+        <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
+      </div>
       <div className="mb-6 inline-flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
         <button
           onClick={() => setSub('subscription')}
