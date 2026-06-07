@@ -169,14 +169,16 @@ export default function UserProfilePage({
       {/* ── Header Area ── */}
       <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6 relative`}>
 
-        {/* Back button (top left) */}
+        {/* Back button (top left) — 与 immerse 沉浸态返回按钮同款 glass-prominent
+            圆形 36×36(NavigationBar.jsx immerse 左槽)。颜色走主题 token 自适应。 */}
         {onBack && (
           <button
             onClick={onBack}
             aria-label="Back"
-            className="absolute top-2 left-4 w-10 h-10 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
+            className="absolute top-2 left-4 flex items-center justify-center cursor-pointer glass-prominent rounded-full text-label-secondary hover:text-label transition-colors"
+            style={{ width: '36px', height: '36px', border: 'none' }}
           >
-            <CaretLeft size={22} weight="bold" />
+            <CaretLeft size={20} weight="bold" />
           </button>
         )}
 
