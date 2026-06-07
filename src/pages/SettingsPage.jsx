@@ -617,45 +617,28 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               <Receipt size={24} className="text-label-quaternary mx-auto mb-2" />
               <p className="text-sm font-medium text-label mb-1">No purchases yet</p>
               <p className="text-xs text-label-tertiary max-w-xs mx-auto">
-                Your Lite top-ups and subscription payments will appear here. <a href="/subscription" className="text-accent hover:underline">Browse plans →</a>
+                {/* §2026-06-06 — 去掉「Browse plans →」(右栏即 plan 选择,无需跳走)。 */}
+                Your Lite top-ups and subscription payments will appear here.
               </p>
             </div>
           )}
 
           {purchases.length > 0 && (
             <>
+              {/* §2026-06-06 — 左栏只显示最近 1 条;完整列表点「Show more」在右栏展开。 */}
               <div className="divide-y divide-background-tertiary">
-                {purchases.map(entry => (
-                  <PurchaseHistoryRow key={entry.orderNo || entry.createdAt} entry={entry} />
-                ))}
+                <PurchaseHistoryRow entry={purchases[0]} />
               </div>
-              <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50 gap-3 flex-wrap">
+              <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
                 <div className="text-[11px] text-label-tertiary">
-                  {purchasesTotal != null
-                    ? <>Showing {purchases.length} of {purchasesTotal} payments</>
-                    : <>{purchases.length} payments shown</>
-                  }
+                  {purchasesTotal != null ? <>{purchasesTotal} payments</> : <>{purchases.length} payments</>}
                 </div>
-                <div className="flex items-center gap-3">
-                  {isPaid && (
-                    <button
-                      onClick={handleManageSubscription}
-                      className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1"
-                      title="Stripe-hosted page with downloadable invoices + receipts"
-                    >
-                      <ArrowSquareOut size={11} /> Receipts / invoices
-                    </button>
-                  )}
-                  {purchasesHasMore && (
-                    <button
-                      onClick={() => loadPurchases(purchasesPage + 1, true)}
-                      disabled={purchasesLoading}
-                      className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
-                    >
-                      {purchasesLoading ? 'Loading…' : 'Load more →'}
-                    </button>
-                  )}
-                </div>
+                <button
+                  onClick={() => setRightPane('purchases')}
+                  className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer"
+                >
+                  Show more →
+                </button>
               </div>
             </>
           )}
@@ -741,21 +724,18 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       </div>
         </section>
 
-        {/* 右栏:rightPane='plans' → plan 选择;'activity' → 完整 Token 流水(限高滚动)*/}
+        {/* 右栏:rightPane='plans' → plan 选择;'activity' → 完整 Token 流水;
+            'purchases' → 完整购买记录。后两者限高内部滚动,不超出页面。 */}
         <section className="min-w-0">
-          {rightPane === 'plans' ? (
+          {rightPane === 'plans' && (
             <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
-          ) : (
+          )}
+
+          {rightPane === 'activity' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Token activity</h4>
-                <button
-                  type="button"
-                  onClick={() => setRightPane('plans')}
-                  className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer"
-                >
-                  ← Back to plans
-                </button>
+                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
               </div>
               <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
                 <div className="divide-y divide-background-tertiary max-h-[calc(100vh-260px)] overflow-y-auto overscroll-contain">
@@ -771,14 +751,46 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                     }
                   </div>
                   {historyHasMore && (
-                    <button
-                      onClick={() => loadHistory(historyPage + 1, true)}
-                      disabled={historyLoading}
-                      className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
-                    >
+                    <button onClick={() => loadHistory(historyPage + 1, true)} disabled={historyLoading} className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer">
                       {historyLoading ? 'Loading…' : 'Load more →'}
                     </button>
                   )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {rightPane === 'purchases' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Purchase history</h4>
+                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
+              </div>
+              <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
+                <div className="divide-y divide-background-tertiary max-h-[calc(100vh-260px)] overflow-y-auto overscroll-contain">
+                  {purchases.map(entry => (
+                    <PurchaseHistoryRow key={entry.orderNo || entry.createdAt} entry={entry} />
+                  ))}
+                </div>
+                <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50 gap-3 flex-wrap">
+                  <div className="text-[11px] text-label-tertiary">
+                    {purchasesTotal != null
+                      ? <>Showing {purchases.length} of {purchasesTotal} payments</>
+                      : <>{purchases.length} payments shown</>
+                    }
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {isPaid && (
+                      <button onClick={handleManageSubscription} className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1 cursor-pointer" title="Stripe-hosted page with downloadable invoices + receipts">
+                        <ArrowSquareOut size={11} /> Receipts / invoices
+                      </button>
+                    )}
+                    {purchasesHasMore && (
+                      <button onClick={() => loadPurchases(purchasesPage + 1, true)} disabled={purchasesLoading} className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer">
+                        {purchasesLoading ? 'Loading…' : 'Load more →'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
