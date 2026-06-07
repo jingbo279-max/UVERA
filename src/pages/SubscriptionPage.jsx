@@ -22,6 +22,10 @@ const PRICES = {
   yearly:  { starter: { price: 20, save: 60 },   creator: { price: 55, save: 168 },  studio: { price: 151, save: 456 } },
 };
 
+/* §2026-06-06 — tier 等级序(用于 CTA 判定 Upgrade/Downgrade)。lite 是一次性
+ * top-up(非订阅档,功能等同 free),不参与升/降级文案 —— 始终「Get Lite」。 */
+const TIER_ORDER = { free: 0, lite: 1, starter: 2, creator: 3, studio: 4 };
+
 /* 2026-05-15 — features rewritten to reflect the ACTUAL tier differences
  * codified in src/data/plans.js PLAN_LIMITS. Removed bogus claims that
  * never shipped (lip sync, CapCut export, NanoBanana, voice cloning).
@@ -415,7 +419,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                     {/* CTA:折叠不显示;展开(isSelected)且非当前/非免费时,显示在价格下方 */}
                     {isSelected && !isCurrent && !plan.isFree && (
                       <button type="button" onClick={(e) => { e.stopPropagation(); handleCheckout(plan.id); }} disabled={isProcessing} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 whitespace-nowrap">
-                        {isProcessing ? '…' : plan.isOneTime ? `Get ${plan.name}` : `Upgrade to ${plan.name}`}
+                        {isProcessing
+                          ? '…'
+                          : plan.isOneTime
+                            ? `Get ${plan.name}`
+                            : `${(TIER_ORDER[plan.id] ?? 0) < (TIER_ORDER[currentTier] ?? 0) ? 'Downgrade' : 'Upgrade'} to ${plan.name}`}
                       </button>
                     )}
                   </div>
