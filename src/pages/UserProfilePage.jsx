@@ -162,7 +162,7 @@ export default function UserProfilePage({
     /* 2026-05-08 Leon — desktop 主内容区 padding 与 Discover MasonryGrid /
      * Library 统一：pl 92 / pr 56。Mobile 各 children 保留 px-4 自身。 */
     <div
-      className="w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col pt-10"
+      className={`w-full min-h-screen pb-[max(env(safe-area-inset-bottom,72px),72px)] flex flex-col ${isSmallScreen ? 'pt-2' : 'pt-10'}`}
       style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}
     >
 
