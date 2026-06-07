@@ -3,6 +3,7 @@ import { supabase } from '../api/supabaseClient';
 import { CaretLeft, UserCircle, CircleNotch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
+import GlassButton from '../design-system/primitives/GlassButton';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 
@@ -169,17 +170,18 @@ export default function UserProfilePage({
       {/* ── Header Area ── */}
       <div className={`flex flex-col items-center ${isSmallScreen ? 'px-4' : ''} pt-4 pb-6 relative`}>
 
-        {/* Back button (top left) — 与 immerse 沉浸态返回按钮同款 glass-prominent
-            圆形 36×36(NavigationBar.jsx immerse 左槽)。颜色走主题 token 自适应。 */}
+        {/* Back button (top left) — 标准 GlassButton(与 immerse 返回按钮同款):
+            玻璃视觉 40pt + 点击区 44pt(Apple HIG)。颜色走主题 token 自适应。 */}
         {onBack && (
-          <button
+          <GlassButton
             onClick={onBack}
             aria-label="Back"
-            className="absolute top-2 left-4 flex items-center justify-center cursor-pointer glass-prominent rounded-full text-label-secondary hover:text-label transition-colors"
-            style={{ width: '36px', height: '36px', border: 'none' }}
+            variant="prominent"
+            size="regular"
+            className="absolute top-2 left-4 text-label-secondary hover:text-label transition-colors"
           >
             <CaretLeft size={20} weight="bold" />
-          </button>
+          </GlassButton>
         )}
 
         {/* Profile Picture (read-only — viewing someone else's) */}

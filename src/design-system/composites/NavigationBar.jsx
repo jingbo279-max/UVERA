@@ -5,8 +5,9 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, ArrowLeft, CaretLeft, X, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
+import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, CaretLeft, X, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
+import GlassButton from '../primitives/GlassButton';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
 import { getUserLang, setUserLang } from '../../utils/i18n';
@@ -310,14 +311,15 @@ export default function Header({
             {/* Left: immerse 态显示 CaretLeft 返回瀑布流;browse 态空占位保持居中。
              * 2026-05-14 Leon — 全站 back 按钮统一 CaretLeft (从 SquaresFour 换)。 */}
             {isImmerse ? (
-              <button
+              <GlassButton
                 onClick={() => onExitImmerse?.()}
                 aria-label="Back to Discover"
-                className="flex items-center justify-center cursor-pointer glass-prominent rounded-full"
-                style={{ width: '36px', height: '36px', pointerEvents: 'auto', border: 'none' }}
+                variant="prominent"
+                size="regular"
+                className="pointer-events-auto"
               >
                 <CaretLeft size={20} weight="bold" style={{ color: onDarkBg ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.65)' }} />
-              </button>
+              </GlassButton>
             ) : (
               <div />
             )}
