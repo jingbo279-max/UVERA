@@ -155,7 +155,7 @@ const CTA_COPY = {
 };
 
 /* ─── Component ─── */
-export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free' }) {
+export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free', embedded = false }) {
   const [billing, setBilling] = useState('monthly');
   const [selectedPlan, setSelectedPlan] = useState('creator');
   const [credits, setCredits] = useState(0);
@@ -270,8 +270,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
     }
   }, []);
 
-  const handleCheckout = async () => {
-    if (selectedPlan === 'free') return;
+  const handleCheckout = async (planOverride) => {
+    // §2026-06-06 — 支持按指定 plan 直接结账(embedded Wallet 右栏每卡 CTA)。
+    //   兼容旧调用 onClick={handleCheckout}(事件对象当参数 → 忽略,回退 selectedPlan)。
+    const planId = (typeof planOverride === 'string' ? planOverride : null) || selectedPlan;
+    if (planId === 'free') return;
 
     setIsProcessing(true);
     try {
@@ -287,7 +290,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           'Authorization': `Bearer ${session.access_token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ tier: selectedPlan, billing }),
+        body: JSON.stringify({ tier: planId, billing }),
       });
       const data = await res.json();
 
@@ -357,6 +360,81 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   // Desktop: align with Discover (MasonryGrid inner section uses 92/56).
   // Mobile: matches MasonryGrid's px-4.
   const px = isSmallScreen ? 'px-4' : 'pl-[92px] pr-[56px]';
+
+  // §2026-06-06 — embedded 变体:供 Settings → Wallet → Subscription tab 右栏复用。
+  //   只渲染 billing 切换 + 垂直可展开 plan accordion;每卡右上角「Upgrade to X」直接
+  //   结账(handleCheckout(plan.id))/当前套餐显示「Current plan」。不渲染独立页头/
+  //   成功 banner/底部 CTA 块(外层 Wallet 提供)。复用 PLANS/PRICES/billing/checkout。
+  if (embedded) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <span className="text-xs font-medium text-label-secondary uppercase tracking-wider">Choose a plan</span>
+          <div className="flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
+            <button onClick={() => setBilling('monthly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer ${billing === 'monthly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>Monthly</button>
+            <button onClick={() => setBilling('yearly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer flex items-center gap-1.5 ${billing === 'yearly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>
+              Yearly
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Save up to 20%</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {PLANS.map((plan) => {
+            const isSelected = selectedPlan === plan.id;
+            const isCurrent = currentTier === plan.id;
+            const priceData = !plan.isFree && !plan.isOneTime ? PRICES[billing][plan.id] : null;
+            return (
+              <div key={plan.id} className={`relative rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30' : isCurrent ? 'border-label-quaternary bg-background-secondary' : 'border-background-tertiary bg-background'}`}>
+                {plan.popular && (
+                  <span className="absolute -top-2 right-4 px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white z-10">Popular</span>
+                )}
+                <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 p-4 text-left cursor-pointer">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-medium uppercase tracking-wider mb-1 text-label-secondary">{plan.name}</div>
+                    {plan.isFree ? (
+                      <div className="text-lg font-medium text-label-secondary">Free</div>
+                    ) : plan.isOneTime ? (
+                      <div className="text-lg font-medium text-label"><span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}<span className="text-xs font-normal text-label-secondary"> one-time</span></div>
+                    ) : (
+                      <div className="text-lg font-medium text-label"><span className="text-sm">$</span>{priceData.price}<span className="text-xs font-normal">/mo</span>{billing === 'yearly' && priceData.save && <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Save ${priceData.save}/yr</span>}</div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    {isCurrent ? (
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 whitespace-nowrap">Current plan</span>
+                    ) : !plan.isFree ? (
+                      <button type="button" onClick={(e) => { e.stopPropagation(); handleCheckout(plan.id); }} disabled={isProcessing} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 whitespace-nowrap">
+                        {isProcessing ? '…' : plan.isOneTime ? `Get ${plan.name}` : `Upgrade to ${plan.name}`}
+                      </button>
+                    ) : null}
+                    <CaretDown size={16} weight="bold" className={`transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`} />
+                  </div>
+                </button>
+                <div className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                  <div className="overflow-hidden min-h-0">
+                    <div className="px-4 pb-4 flex flex-col">
+                      {plan.credits && <div className="text-[11px] font-medium text-accent mb-0.5">{plan.credits}</div>}
+                      {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{plan.desc}</div>}
+                      <div className="h-px bg-background-tertiary my-2" />
+                      <ul className="flex flex-col gap-1.5">
+                        {plan.features.map((f, i) => (
+                          <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
+                            <span className={`w-1 h-1 rounded-full mt-[5px] flex-shrink-0 ${isSelected ? 'bg-accent' : 'bg-label-quaternary'}`} />
+                            {f}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-16">

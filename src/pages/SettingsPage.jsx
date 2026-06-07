@@ -13,7 +13,7 @@ import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClie
 import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uploadProfilePicture';
 // Ucoin 充值子面板复用订阅页实现(共享同一 wallet 缓存)。Wallet tab 下
 // 现拆成 Subscription / Ucoin 两个子 tab,见 <WalletChannel> below。
-import { UcoinsTopupTab } from './SubscriptionPage';
+import SubscriptionPage, { UcoinsTopupTab } from './SubscriptionPage';
 
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
@@ -479,6 +479,12 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
       </div>
 
+      {/* §2026-06-06 Step 3 — 两栏:左=余额/当前套餐/购买记录/Token 流水,
+          右=plan 选择(embedded SubscriptionPage,垂直可展开卡 + 每卡右上 Upgrade
+          CTA 直接结账)。移动端 grid-cols-1 自动单列。 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        <section className="space-y-8 min-w-0">
+
       <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row items-center gap-6 justify-between">
         <div className="flex items-center gap-5 w-full md:w-auto">
           <div className="w-14 h-14 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
@@ -741,6 +747,14 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             </>
           )}
         </div>
+      </div>
+        </section>
+
+        {/* 右栏:plan 选择(embedded SubscriptionPage)*/}
+        <section className="space-y-4 min-w-0">
+          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Plans</h4>
+          <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
+        </section>
       </div>
     </div>
   );
