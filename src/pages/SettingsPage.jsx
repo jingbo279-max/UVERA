@@ -17,7 +17,7 @@ import { UcoinsTopupTab } from './SubscriptionPage';
 
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
-  { id: 'settings', label: 'Account Settings', icon: GearSix },
+  { id: 'settings', label: 'Account', icon: GearSix },
   { id: 'help', label: 'Help Center', icon: Question },
   // 'legal' tab removed (2026-05-12): merged into Help Center as link list at bottom.
 ];
@@ -791,7 +791,7 @@ function AccountSettingsView({
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
       <div>
-        <h3 className="text-lg font-medium text-label mb-1">Account Settings</h3>
+        <h3 className="text-lg font-medium text-label mb-1">Account</h3>
         <p className="text-sm text-label-secondary">Update your profile details, private information, and preferences.</p>
       </div>
 

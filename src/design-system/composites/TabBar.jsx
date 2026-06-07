@@ -32,7 +32,7 @@ const navItems = [
  * pill 底部左右成对）。Divider 同时移除（剩 3 主菜单项，不需分组）。*/
 const userMenuItems = [
   { Icon: Wallet,     label: 'Wallet', id: 'wallet'      },
-  { Icon: GearSix,    label: 'Account Settings', id: 'settings'    },
+  { Icon: GearSix,    label: 'Account', id: 'settings'    },
   // 'Terms & Legal' removed (2026-05-12): merged into Help Center as link list at bottom.
 ];
 
