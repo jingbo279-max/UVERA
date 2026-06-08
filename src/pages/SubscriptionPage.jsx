@@ -786,8 +786,9 @@ export function UcoinsTopupTab({ px, compact = false }) {
         </p>
       </div>
 
-      {/* Tx history (left, col1 row2) */}
-      {wallet?.recent_tx && wallet.recent_tx.length > 0 && (
+      {/* Tx history (left, col1 row2)。§2026-06-09 compact(Wallet Top up)模式不显示
+          —— 与左栏统一 Transactions 流水重复;仅独立 /subscription 页显示。 */}
+      {!compact && wallet?.recent_tx && wallet.recent_tx.length > 0 && (
         <div className="md:col-start-1 md:row-start-2">
           <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">近期流水</h3>
           <div className="space-y-1">
