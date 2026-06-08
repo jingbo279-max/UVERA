@@ -4,7 +4,7 @@ type: decision
 status: active
 owner: Leon
 created: 2026-06-06
-updated: 2026-06-06
+updated: 2026-06-09
 tags: [currency, tokens, ucoin, wallet, drama-pay, billing, migration, backend]
 ---
 
@@ -57,7 +57,37 @@ tags: [currency, tokens, ucoin, wallet, drama-pay, billing, migration, backend]
 - 去掉独立 Ucoin 余额展示(合并后 Current Balance 即唯一余额)。
 - packs/短剧价改读后端 Tokens 价(已是后端驱动,换算在后端)。
 
-## 待 Leon 拍板
+## 🔒 锁定口径(2026-06-09,Leon 拍板)
 
-- 与甲方敲定**汇率口径**(费需要这个才能排后端)。
-- 是否补偿存量 Ucoin 用户(换算取整/促销补差)。
+- **汇率**:**4 Ucoin = 1 Token**(Token = 4¢ ≈ Lite 3.99¢,取整无小数)。
+- **存量**:全是内测数据,**不补偿**,按 ÷4 折算 + 一条迁移说明。
+- **档位**:**方案 B(保价格、÷4 减数量)**。
+- **分工**:Claude 做 **前端 + 后端(worker)+ 数据库迁移**;**费做 Stripe**(按下表建 products/prices)。
+
+### 迁移数字(基于现有真实数据)
+
+| 项 | 现值(Ucoin) | → Token(÷4) |
+|---|---|---|
+| `wallet_balance.ucoins_balance` | 80(购 200 / 花 120) | **20**(购 50 / 花 30) |
+| `series.ucoins_per_episode`(2 部剧) | 40 / 集 | **10 / 集** |
+| `episodes.ucoins_price_override` | 全 null(继承 series) | 不变(null) |
+
+### 充值档位 → Token 档(方案 B,价格不变、token = ucoins÷4)— **费 Stripe 照此**
+
+| package_id | 原 Ucoin(+bonus) | $ | → Token(base+bonus) |
+|---|---|---|---|
+| pkg_099_first(首充翻倍) | 100+100 | $0.99 | **25 + 25 = 50** |
+| pkg_199 | 200+0 | $1.99 | **50** |
+| pkg_499 | 500+20 | $4.99 | **125 + 5 = 130** |
+| pkg_999 | 1000+100 | $9.99 | **250 + 25 = 275** |
+| pkg_1999 | 2000+300 | $19.99 | **500 + 75 = 575** |
+| pkg_4999 | 5000+1000 | $49.99 | **1250 + 250 = 1500** |
+
+> 价格($/cents)全不变 → 费的 Stripe products/prices **金额不用改**,只改"买到多少 Token"的展示/到账数量(后端到账逻辑由 Claude 改)。
+
+### 执行顺序(Claude P1-P3,与费 Stripe 协调 cutover)
+
+- **P1 DB**:`wallet_balance ÷4 → user_credits`;`series.ucoins_per_episode ÷4`;`ucoins_packages` 改 Token 到账数(apply_migration)。
+- **P2 Worker**:短剧解锁 RPC 从扣 `wallet_balance` → 扣 `user_credits`(Token);Ucoin order 到账改记 Token;结算口径转 Token。
+- **P3 前端**:Ucoin→Tokens 改名、去独立 Ucoin 余额(Current Balance 即唯一)、packs 显示 Token。
+- **cutover**:内测数据可短暂 broken window;与费确认 Stripe 就绪后一次切。
