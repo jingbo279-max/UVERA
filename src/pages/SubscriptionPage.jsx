@@ -576,7 +576,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
       >
         <GlassPane
           radius={32}
-          className="relative w-full max-w-lg my-auto shadow-2xl"
+          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl"
           contentClassName="relative z-[3] flex flex-col max-h-[calc(100dvh-48px)]"
           onClick={(e) => e.stopPropagation()}
         >

@@ -598,6 +598,18 @@
   background-color: rgba(128, 128, 128, 0.30);  /* dark: gray 30% (Figma authoritative) */
 }
 
+/* §2026-06-09 (Leon) — 高内容密度浮窗变体(opt-in modifier)。
+   Subscription modal 等密集表单浮窗在亮背景透出时,base 40% 太透 → 次级文字
+   (label-secondary/tertiary)读不清。此变体提高不透明度稳住文字对比,仍保留
+   blur(50px) 磨砂透感。`.glass-pane-container.glass-pane-solid` (0,2,0) 稳压
+   base (0,1,0);只作用于显式加了 .glass-pane-solid 的实例,不影响 SparkMode 等。 */
+.glass-pane-container.glass-pane-solid {
+  background-color: rgba(250, 250, 252, 0.85);
+}
+.dark .glass-pane-container.glass-pane-solid {
+  background-color: rgba(26, 26, 30, 0.88);
+}
+
 /* GlassPane SVG stroke stop colors — Figma authoritative (跨 light/dark).
    2026-05-19 round-35 — light mode 用 black stroke 实测"画面很脏"
    (Leon),撤回。Light mode 跟 dark mode 同 white stroke (Figma
