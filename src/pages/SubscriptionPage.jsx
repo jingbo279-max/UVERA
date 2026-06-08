@@ -449,23 +449,29 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
       )}
 
       {/* ── Page header ── */}
-      <div className={`${px} pt-6 pb-8`}>
-        {!modal && <BackButton className="mb-4" />}
-        <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Account</p>
-        <h2
-          className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
-          style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
-        >
-          {activeTab === 'ucoins' ? 'Top up Tokens' : 'Subscription'}
-        </h2>
-        <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
-          {activeTab === 'ucoins'
-            ? 'Top up Tokens to unlock paid drama episodes'
-            : 'Manage your plan and tokens'}
-        </p>
+      {/* §2026-06-09 — modal(浮窗)下去掉 eyebrow/title/描述省纵向空间(Leon),
+          只留 tab switcher;独立页保留完整 header。 */}
+      <div className={`${px} ${modal ? 'pt-5 pb-5' : 'pt-6 pb-8'}`}>
+        {!modal && (
+          <>
+            <BackButton className="mb-4" />
+            <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Account</p>
+            <h2
+              className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
+              style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
+            >
+              {activeTab === 'ucoins' ? 'Top up Tokens' : 'Subscription'}
+            </h2>
+            <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
+              {activeTab === 'ucoins'
+                ? 'Top up Tokens to unlock paid drama episodes'
+                : 'Manage your plan and tokens'}
+            </p>
+          </>
+        )}
 
         {/* §2026-05-25 fei — Tab switcher */}
-        <div className="mt-5 inline-flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
+        <div className={`${modal ? '' : 'mt-5'} inline-flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]`}>
           <button
             onClick={() => setActiveTab('subscription')}
             className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
