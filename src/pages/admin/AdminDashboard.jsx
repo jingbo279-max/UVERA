@@ -6755,9 +6755,9 @@ const RuntimeSettingsCard = () => {
       group: 'Drama paywall',
     },
     ucoins_to_usd_cents: {
-      title: 'U-Coin → USD 汇率 (cents)',
+      title: 'Tokens → USD 汇率 (cents)',
       suffix: 'cents per coin',
-      help: 'Conversion rate for settlement math (ucoins_gmv_cents = ucoins_consumed × rate). Default 1 = 100 U-Coins per USD. Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time.',
+      help: 'Conversion rate for settlement math (ucoins_gmv_cents = ucoins_consumed × rate). Default 1 = 100 Tokens per USD. Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time.',
       placeholder: '1',
       group: 'Drama paywall',
     },
@@ -6769,7 +6769,7 @@ const RuntimeSettingsCard = () => {
       group: 'Drama paywall',
     },
     ucoins_packages: {
-      title: 'U-Coins 充值档位 (JSON)',
+      title: 'Tokens 充值档位 (JSON)',
       suffix: '',
       help: 'JSON array of {id, price_cents, ucoins, bonus?, first_charge?, label?}. Each becomes a Stripe checkout button in /subscription?tab=ucoins. Example: [{"id":"pkg_099","price_cents":99,"ucoins":200,"bonus":100,"first_charge":true,"label":"$0.99 首充翻倍"}]',
       placeholder: '[{"id":"pkg_199","price_cents":199,"ucoins":200,"label":"$1.99"}, ...]',
@@ -6778,7 +6778,7 @@ const RuntimeSettingsCard = () => {
     drama_member_tiers: {
       title: '会员免费观看 — 等级白名单 (JSON)',
       suffix: '',
-      help: 'JSON array of tier names that get free access when a series has member_free=true. Default ["starter","creator","studio"]. Tiers outside this list still need U-Coins.',
+      help: 'JSON array of tier names that get free access when a series has member_free=true. Default ["starter","creator","studio"]. Tiers outside this list still need Tokens.',
       placeholder: '["starter","creator","studio"]',
       group: 'Drama paywall',
     },

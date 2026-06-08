@@ -4,8 +4,8 @@
  * Shown when a user tries to play a locked (paid) episode and doesn't yet
  * own it. Per PDF §2.4, surfaces THREE entry points side-by-side:
  *
- *   1. 解锁本集    (consume Ucoin) — primary CTA when balance >= price
- *   2. 充值 Ucoin → 充完再解锁    — when balance < price (or always offered)
+ *   1. 解锁本集    (consume Tokens) — primary CTA when balance >= price
+ *   2. 充值 Tokens → 充完再解锁    — when balance < price (or always offered)
  *   3. 整剧买断    (Stripe Checkout) — when bundle pricing available
  *
  * Props:
@@ -173,14 +173,14 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
             <div className="text-xs text-label-secondary">本集价格</div>
             <div className="flex items-center gap-1.5 font-semibold text-label">
               <Coin size={14} weight="fill" className="text-amber-500" />
-              {price} Ucoin
+              {price} Tokens
             </div>
           </div>
           <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-background-secondary border border-background-tertiary">
             <div className="text-xs text-label-secondary">当前余额</div>
             <div className={`flex items-center gap-1.5 font-semibold ${insufficient ? 'text-amber-600 dark:text-amber-400' : 'text-label'}`}>
               <Coin size={14} weight="fill" className="text-amber-500" />
-              {currentBalance} Ucoin
+              {currentBalance} Tokens
             </div>
           </div>
 
@@ -198,7 +198,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                 className="w-full px-4 py-3 rounded-xl bg-accent text-white font-medium flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
               >
                 <CheckCircle size={18} weight="fill" />
-                花 {price} Ucoin 解锁本集
+                花 {price} Tokens 解锁本集
               </button>
               {bundleCents && (
                 <button
@@ -210,7 +210,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                 </button>
               )}
               <p className="text-[11px] text-label-tertiary text-center">
-                付费前请确认价格。Ucoin 与美元的兑换比例约 100 Ucoin ≈ $0.99。
+                付费前请确认价格。Tokens 与美元的兑换比例约 25 Tokens ≈ $1。
               </p>
             </>
           )}
@@ -220,7 +220,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
             <>
               <p className="text-xs text-label-secondary">
                 {insufficient
-                  ? `还需 ${price - currentBalance} Ucoin。充值后自动解锁。`
+                  ? `还需 ${price - currentBalance} Tokens。充值后自动解锁。`
                   : '选一档充值'}
               </p>
               <div className="space-y-2 max-h-72 overflow-y-auto">
@@ -233,7 +233,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                     <div>
                       <div className="text-sm font-medium text-label flex items-center gap-2">
                         <Coin size={14} weight="fill" className="text-amber-500" />
-                        {pkg.ucoins} Ucoin
+                        {pkg.ucoins} Tokens
                         {pkg.bonus > 0 && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">
                             +{pkg.bonus} 赠

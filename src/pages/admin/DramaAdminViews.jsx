@@ -175,10 +175,10 @@ export function DramaRevenueView() {
     const trendMaxCents = Math.max(...trendDays.map(d => d.total), 1);
 
     /* §Composition (PDF §3.1 收入构成占比):
-     *   U-Coins 单集解锁 vs 整剧买断 vs 会员分摊 (Phase 2 没接会员分摊,
+     *   Tokens 单集解锁 vs 整剧买断 vs 会员分摊 (Phase 2 没接会员分摊,
      *   先显示前两类)。 */
     const compositionParts = [
-      { id: 'ucoins',     label: 'U-Coins 充值', cents: succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#f59e0b' },
+      { id: 'ucoins',     label: 'Tokens 充值', cents: succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#f59e0b' },
       { id: 'bundle',     label: '整剧买断',     cents: succeededBundle.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#a855f7' },
       // { id: 'member',  label: '会员分摊',     cents: 0, color: '#3b82f6' },  // Phase 3
     ];
@@ -261,7 +261,7 @@ export function DramaRevenueView() {
             />
             <MetricCard
               icon={Coin}
-              label="U-Coins 充值"
+              label="Tokens 充值"
               value={`$${metrics.ucoinsRevenue.toFixed(2)}`}
               hint="单集 / 充值"
               color="amber"
@@ -590,7 +590,7 @@ function SeriesEditModal({ series, onClose, onSaved }) {
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
               />
             </Field>
-            <Field label="每集售价 (U-Coins)">
+            <Field label="每集售价 (Tokens)">
               <input
                 type="number" min="0"
                 value={form.ucoins_per_episode}
@@ -787,7 +787,7 @@ function EpisodeOverridesEditor({ seriesId }) {
                 patchEp(ep.id, { ucoins_price_override: next });
               }}
               className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-[10px] text-white w-full tabular-nums"
-              title="单集自定义价 (U-Coins)。留空 = 继承本剧 ucoins_per_episode"
+              title="单集自定义价 (Tokens)。留空 = 继承本剧 ucoins_per_episode"
             />
           </div>
         ))}
@@ -1085,10 +1085,10 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
         <div className="p-6 space-y-6">
           {/* GMV breakdown */}
           <Section title="GMV (总流水)">
-            <Row label="U-Coins 单集解锁">
+            <Row label="Tokens 单集解锁">
               <div className="text-right">
                 <div className="text-emerald-400 tabular-nums">{formatUsdCents(settlement.ucoins_gmv_cents)}</div>
-                <div className="text-[10px] text-zinc-500">{settlement.ucoins_consumed} U-Coins × {formatUsdCents(settlement.ucoins_to_usd_cents)} = {settlement.unlock_count} 单</div>
+                <div className="text-[10px] text-zinc-500">{settlement.ucoins_consumed} Tokens × {formatUsdCents(settlement.ucoins_to_usd_cents)} = {settlement.unlock_count} 单</div>
               </div>
             </Row>
             <Row label="整剧买断">
@@ -1245,14 +1245,14 @@ function Row({ label, children, emphasize }) {
  * Unified ledger view across:
  *   - ucoins_orders     (充值)
  *   - series_purchases  (整剧买断)
- *   - episode_unlocks   (单集解锁,即 U-Coins 消费动作)
+ *   - episode_unlocks   (单集解锁,即 Tokens 消费动作)
  *
  * Each row normalized to: { ts, user_id, type, amount_cents, ucoins_delta,
  *                           subject, status, ref_id, source_table }
  *
  * Filters: 用户 email/uid 搜索 / 类型 / 时间范围 / 状态
  * Click row → UserPaymentDrawer (right slide-out) showing that user's
- * full activity + U-Coins balance + 累计 LTV.
+ * full activity + Tokens balance + 累计 LTV.
  *
  * Phase 2 MVP: client-side union + filter. Backend pagination endpoint
  * deferred to Phase 3 if order volume grows past ~5k rows / period.
@@ -1353,7 +1353,7 @@ export function PaymentLedgerView() {
       `用户: ${userEmails[row.user_id] || row.user_id.slice(0, 8)}\n\n` +
       `操作将:\n` +
       `· 调 Stripe API 把款退回用户支付方式\n` +
-      `· ${sourceTable === 'ucoins_orders' ? '从用户 wallet_balance 扣回 U-Coins(余额不足时扣到 0)' : '撤销该用户对本剧的整剧解锁'}\n` +
+      `· ${sourceTable === 'ucoins_orders' ? '从用户 wallet_balance 扣回 Tokens(余额不足时扣到 0)' : '撤销该用户对本剧的整剧解锁'}\n` +
       `· 标记订单 status=refunded\n\n` +
       `请输入退款原因 (审计用):`
     );
@@ -1396,7 +1396,7 @@ export function PaymentLedgerView() {
         type: 'charge',
         amount_cents: o.amount_usd_cents,
         ucoins_delta: o.status === 'succeeded' ? o.ucoins_to_credit : 0,
-        subject: `充值 ${o.ucoins_to_credit} U-Coins${o.is_first_charge ? ' (首充)' : ''}`,
+        subject: `充值 ${o.ucoins_to_credit} Tokens${o.is_first_charge ? ' (首充)' : ''}`,
         status: o.status,
         ref_id: o.id,
         source_table: 'ucoins_orders',
@@ -1420,7 +1420,7 @@ export function PaymentLedgerView() {
         ts: u.unlocked_at,
         user_id: u.user_id,
         type: u.unlock_type === 'member' ? 'member' : 'unlock',
-        amount_cents: 0,                          // not a $ payment, U-Coins spend or comp
+        amount_cents: 0,                          // not a $ payment, Tokens spend or comp
         ucoins_delta: -(u.ucoins_paid || 0),
         subject: `解锁 ${seriesTitles[u.series_id] || u.series_id.slice(0, 8) + '…'} (${u.unlock_type})`,
         status: 'succeeded',                      // unlocks are atomic on success
@@ -1466,7 +1466,7 @@ export function PaymentLedgerView() {
           <option value="all">全部类型</option>
           <option value="charge">充值</option>
           <option value="bundle">整剧买断</option>
-          <option value="unlock">U-Coins 解锁</option>
+          <option value="unlock">Tokens 解锁</option>
           <option value="member">会员解锁</option>
         </select>
         <select
@@ -1526,7 +1526,7 @@ export function PaymentLedgerView() {
                 <th className="text-left px-4 py-3">类型</th>
                 <th className="text-left px-4 py-3">主题</th>
                 <th className="text-right px-4 py-3">金额</th>
-                <th className="text-right px-4 py-3">U-Coins</th>
+                <th className="text-right px-4 py-3">Tokens</th>
                 <th className="text-left px-4 py-3">状态</th>
                 <th className="text-left px-4 py-3">操作</th>
               </tr>
@@ -1572,8 +1572,8 @@ export function PaymentLedgerView() {
                     </td>
                     {/* §2026-05-26 fei (audit #10) — Refund button. Eligible
                         only for charge / bundle rows in succeeded state. Unlock
-                        rows (U-Coins spent on episodes) are not refundable
-                        through Stripe — they'd need a manual +U-Coins grant
+                        rows (Tokens spent on episodes) are not refundable
+                        through Stripe — they'd need a manual +Tokens grant
                         via wallet admin. */}
                     <td className="px-4 py-3 text-[10px]">
                       {['charge', 'bundle'].includes(r.type) && r.status === 'succeeded' ? (
@@ -1631,7 +1631,7 @@ export function PaymentLedgerView() {
   );
 }
 
-/* ── UserPaymentDrawer — 单用户全部活动 + U-Coins 余额 + 累计 LTV ─── */
+/* ── UserPaymentDrawer — 单用户全部活动 + Tokens 余额 + 累计 LTV ─── */
 function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
   const [balance, setBalance] = useState(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
@@ -1686,21 +1686,21 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
               <div className="text-xl font-semibold text-amber-400 tabular-nums">
                 {balanceLoading ? '…' : `${balance?.ucoins_balance || 0}`}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">U-Coins</div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">Tokens</div>
             </div>
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
               <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计充值</div>
               <div className="text-xl font-semibold text-emerald-400 tabular-nums">
                 {balanceLoading ? '…' : `${balance?.ucoins_lifetime_purchased || 0}`}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">U-Coins</div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">Tokens</div>
             </div>
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
               <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计消费</div>
               <div className="text-xl font-semibold text-rose-400 tabular-nums">
                 {balanceLoading ? '…' : `${balance?.ucoins_lifetime_spent || 0}`}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">U-Coins</div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">Tokens</div>
             </div>
           </div>
 
@@ -1740,7 +1740,7 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
                         {r.amount_cents > 0 && <div className="text-xs text-emerald-400 tabular-nums">{formatUsdCents(r.amount_cents)}</div>}
                         {r.ucoins_delta !== 0 && (
                           <div className={`text-[10px] tabular-nums ${r.ucoins_delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {r.ucoins_delta > 0 ? '+' : ''}{r.ucoins_delta} U-Coins
+                            {r.ucoins_delta > 0 ? '+' : ''}{r.ucoins_delta} Tokens
                           </div>
                         )}
                       </div>
@@ -1757,7 +1757,7 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
 }
 
 /* ───────────────────────────────────────────────────────────────────────
- * DailyTrendChart — stacked bar (U-Coins + bundle) per day
+ * DailyTrendChart — stacked bar (Tokens + bundle) per day
  *
  * Pure inline SVG so we don't pull in chart.js / recharts (each is
  * 80-120KB gz). For a ≤90-day trend the manual SVG is < 2KB and
@@ -1799,13 +1799,13 @@ function DailyTrendChart({ days, maxCents }) {
             return (
               <g key={day.date} className="group cursor-default">
                 <title>
-                  {day.date}: ${(day.total / 100).toFixed(2)} (U-Coins ${(day.ucoins / 100).toFixed(2)} + 买断 ${(day.bundle / 100).toFixed(2)})
+                  {day.date}: ${(day.total / 100).toFixed(2)} (Tokens ${(day.ucoins / 100).toFixed(2)} + 买断 ${(day.bundle / 100).toFixed(2)})
                 </title>
                 {/* Bundle (top) */}
                 {bundleH > 0 && (
                   <rect x={x} y={CHART_H - totalH} width={barW} height={bundleH} fill="#a855f7" />
                 )}
-                {/* U-Coins (bottom) */}
+                {/* Tokens (bottom) */}
                 {ucoinsH > 0 && (
                   <rect x={x} y={CHART_H - ucoinsH} width={barW} height={ucoinsH} fill="#f59e0b" />
                 )}
@@ -1832,7 +1832,7 @@ function DailyTrendChart({ days, maxCents }) {
       <div className="flex items-center justify-end gap-4 text-[11px] text-zinc-400 pt-2">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: '#f59e0b' }} />
-          U-Coins 充值
+          Tokens 充值
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: '#a855f7' }} />
