@@ -621,7 +621,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
  * Detects ?checkout=success URL param (from PaywallModal's success_url)
  * and shows a "充值成功" banner + polls for balance change for ~30s.
  * ────────────────────────────────────────────────────────────────────── */
-export function UcoinsTopupTab({ px }) {
+export function UcoinsTopupTab({ px, compact = false }) {
   // 共享缓存 + SWR:切 tab / 重进页不再每次全屏 spinner 重拉(见 useUcoinsWallet)
   const { wallet, packages, loading, setWallet } = useUcoinsWallet();
   const [checkingOut, setCheckingOut] = React.useState(null);
@@ -713,8 +713,9 @@ export function UcoinsTopupTab({ px }) {
       )}
 
       {/* §2026-06-06 — 两栏(对齐 Subscription tab):左 余额(row1)+流水(row2) /
-          右 充值档位(跨两行)。grid 显式定位,DOM 不重排。移动端 grid-cols-1 单列。 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 md:items-start">
+          右 充值档位(跨两行)。grid 显式定位,DOM 不重排。移动端 grid-cols-1 单列。
+          compact(Wallet 右栏窄)→ 单列堆叠(余额→档位→流水)。 */}
+      <div className={compact ? 'space-y-5' : 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 md:items-start'}>
       {/* Balance card (left, col1 row1) */}
       <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6 md:col-start-1 md:row-start-1">
         <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Ucoin 余额</p>

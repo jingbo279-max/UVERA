@@ -496,24 +496,32 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             </div>
           </div>
         </div>
-        <div className="flex flex-col items-stretch md:items-end gap-1.5 w-full md:w-auto flex-shrink-0">
-          {/* §2026-06-06 —「Change plan」CTA 已移到下方 Current Plan 卡。余额卡仅保留
-              每日领取(可领时):描述「Claim today's」放按钮上方,按钮内只放紧凑
-              「+6 Tokens」→ 短按钮可放右侧一行,卡片不变高。 */}
-          {claimableToday && (
-            <>
-              <span className="text-xs text-label-tertiary md:text-right">Claim today’s</span>
-              <button
-                onClick={handleClaim}
-                disabled={claiming}
-                className="px-4 py-2 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
-              >
-                {claiming ? 'Claiming…' : '+6 Tokens'}
-              </button>
-            </>
-          )}
+        {/* §2026-06-06 货币合并(壳)— 主 CTA「Top up」→ 右栏显示充值(rightPane='topup',
+            内容暂仍是 Ucoin)。每日领取改到卡片下方全宽条(mobile 手指友好)。 */}
+        <div className="w-full md:w-auto flex-shrink-0">
+          <button
+            type="button"
+            onClick={() => setRightPane('topup')}
+            className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 shadow-md shadow-accent/20"
+          >
+            <Coin size={16} weight="fill" />
+            Top up
+          </button>
         </div>
       </div>
+
+      {/* §2026-06-06 — 每日领取:全宽条放余额卡正下方(仅可领时)。full-width +
+          min-h-[48px] 满足 mobile 44pt 触控基线;领完整条消失。 */}
+      {claimableToday && (
+        <button
+          onClick={handleClaim}
+          disabled={claiming}
+          className="w-full min-h-[48px] -mt-4 px-5 py-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm font-medium hover:bg-emerald-500/15 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+        >
+          <SparkleToken size={16} weight="fill" />
+          {claiming ? 'Claiming…' : 'Claim today’s +6 tokens'}
+        </button>
+      )}
       {claimMessage && (
         <p className="text-xs text-label-secondary -mt-4">{claimMessage}</p>
       )}
@@ -734,6 +742,18 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <section className="min-w-0">
           {rightPane === 'plans' && (
             <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
+          )}
+
+          {/* §2026-06-06 货币合并(壳)— Top up:右栏显示充值档位(compact 单列)。
+              名字仍是 Ucoin(独立货币),等费汇率方案后再改名 Tokens + 合并余额。 */}
+          {rightPane === 'topup' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Top up</h4>
+                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
+              </div>
+              <UcoinsTopupTab px="" compact />
+            </div>
           )}
 
           {rightPane === 'activity' && (
@@ -1332,34 +1352,16 @@ function HelpView() {
  * 子 tab 切换器沿用 SubscriptionPage 同款 segmented pill 风格,保持一致。
  * ────────────────────────────────────────────────────────────────────── */
 function WalletChannel({ isSmallScreen, credits, tier }) {
-  const [sub, setSub] = useState('subscription'); // 'subscription' | 'ucoin'
+  // §2026-06-06 货币合并(壳)— 砍掉 Subscription/Ucoin 子 tab。Wallet 单视图:
+  //   Ucoin 充值改由 WalletView 内 Current Balance 旁的「Top up」CTA 触发,在右栏
+  //   显示(rightPane='topup')。Ucoin 名字暂不动(仍是独立货币),等费汇率方案。
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* §2026-06-06 — Wallet 频道标题+描述置于 Tab 之上,切 Subscription/Ucoin
-          子 tab 都常驻(原先在 WalletView 内、在 tab 下方且切到 Ucoin 会消失)。 */}
       <div className="mb-6">
         <h3 className="text-lg font-medium text-label mb-1">Wallet</h3>
         <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
       </div>
-      <div className="mb-6 inline-flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
-        <button
-          onClick={() => setSub('subscription')}
-          className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${sub === 'subscription' ? 'bg-background text-label shadow-sm' : 'text-label-secondary hover:text-label'}`}
-        >
-          <Crown size={12} weight={sub === 'subscription' ? 'fill' : 'regular'} />
-          Subscription
-        </button>
-        <button
-          onClick={() => setSub('ucoin')}
-          className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${sub === 'ucoin' ? 'bg-background text-label shadow-sm' : 'text-label-secondary hover:text-label'}`}
-        >
-          <Coin size={12} weight={sub === 'ucoin' ? 'fill' : 'regular'} />
-          Ucoin
-        </button>
-      </div>
-
-      {sub === 'subscription' && <WalletView isSmallScreen={isSmallScreen} credits={credits} tier={tier} />}
-      {sub === 'ucoin' && <UcoinsTopupTab px="" />}
+      <WalletView isSmallScreen={isSmallScreen} credits={credits} tier={tier} />
     </div>
   );
 }
