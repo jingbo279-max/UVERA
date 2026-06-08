@@ -559,12 +559,13 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                 </button>
               </>
             ) : (
-              <a
-                href="/subscription"
-                className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer no-underline"
+              <button
+                type="button"
+                onClick={() => setRightPane('plans')}
+                className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Upgrade plan
-              </a>
+              </button>
             )}
           </div>
         </div>

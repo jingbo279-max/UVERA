@@ -147,16 +147,8 @@ const PLANS = [
   },
 ];
 
-/* 2026-05-15 — desc rewritten alongside PLANS features. Headlines mention
- * concrete unlocks (resolution + model + Series/Flow) instead of bogus
- * shipped-never features. */
-const CTA_COPY = {
-  free:     { label: "You're on the free plan",  heading: 'Claim 6 tokens every day · upgrade for monthly bulk',  desc: 'Free includes a 20-token welcome gift plus 6 daily tokens you can claim with one tap. Output is 480p with a uvera.ai watermark. Upgrade for higher resolution (up to 1080p today, 4K upscale in development), the Seedance 2.0 Pro model, and watermark-free output.', btn: 'Explore plans →', disabled: true },
-  lite:     { label: 'Buy Lite — $3.99',          heading: '100 tokens · one-time purchase',                       desc: 'A simple top-up: 100 tokens added to your balance, no recurring charge, no auto-conversion. Buy again anytime (price climbs $3.99 → $5.99 → $7.99 then resets after a 3h cooldown). Your subscription tier and feature limits stay the same — upgrade to a monthly plan if you want higher resolution or no watermark.', btn: 'Buy 100 tokens — $3.99', disabled: false },
-  starter:  { label: 'Upgrade to Starter',        heading: '720p output · Seedance 2.0 Pro · $25/mo',              desc: '500 tokens each month plus 6 daily login tokens. Unlocks 720p output, the Seedance 2.0 Pro model, and watermark-free export. Higher Actor allowance (2 Actors).', btn: 'Upgrade to Starter →', disabled: false },
-  creator:  { label: 'Upgrade to Creator',         heading: '1080p output · Series creation · $69/mo',            desc: '1,500 tokens each month plus 6 daily login tokens. 1080p output, Seedance 2.0 Pro model, watermark-free export, plus Series creation. Higher allowance (3 Actors).', btn: 'Upgrade to Creator →', disabled: false },
-  studio:   { label: 'Upgrade to Studio',          heading: '1080p · Series + Flow · $189/mo',                   desc: '5,000 tokens each month plus 6 daily login tokens — top tier: 1080p output today (4K upscale pipeline currently in development), full Series + Flow editor, Seedance 2.0 Pro model, and the highest Actor allowance (4 Actors).', btn: 'Upgrade to Studio →', disabled: false },
-};
+/* §2026-06-06 — CTA_COPY(每档静态「Upgrade to X」文案 + 底部 CTA 块)已随旧
+ * 5 列网格删除;改用 planSelector 每卡按 tier 方向智能显示 Upgrade/Downgrade。 */
 
 /* ─── Component ─── */
 export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free', embedded = false, modal = false, onClose }) {
@@ -324,42 +316,9 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
     }
   };
 
-  const handleManageSubscription = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { alert('Please sign in first.'); return; }
-      const res = await fetch('/api/stripe/customer-portal', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${session.access_token}` },
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.errMessage || 'Portal session failed');
-      window.location.href = data.url;
-    } catch (e) {
-      alert('Could not open subscription management: ' + e.message);
-    }
-  };
-
-  // CTA copy override for Lite — actual next-tier price varies per user.
-  const cta = React.useMemo(() => {
-    const base = CTA_COPY[selectedPlan];
-    if (selectedPlan !== 'lite' || !base) return base;
-    const usd = liteNextPrice.priceUsd.toFixed(2);
-    const tierNote =
-      liteNextPrice.tier === 1 ? 'first purchase' :
-      liteNextPrice.tier === 2 ? '2nd purchase — price up 50%' :
-                                  `${liteNextPrice.completedCount + 1}th purchase — at ceiling`;
-    return {
-      ...base,
-      label: `Buy Lite — $${usd}`,
-      heading: `100 tokens · $${usd} (${tierNote})`,
-      desc: liteNextPrice.tier === 1
-        ? base.desc
-        : `${liteNextPrice.tier === 2 ? '2nd' : liteNextPrice.completedCount + 1 + 'th'} Lite top-up costs $${usd}. ` +
-          `Consider Starter ($25/mo for 500 tokens, $0.05/token) for ongoing usage — Lite repeat purchases climb in price.`,
-      btn: `Buy 100 tokens — $${usd}`,
-    };
-  }, [selectedPlan, liteNextPrice]);
+  // §2026-06-06 — handleManageSubscription / cta(CTA_COPY)随旧 5 列网格+底部 CTA
+  //   块一并删除(整页改用共用 planSelector,智能 Upgrade/Downgrade CTA)。Stripe
+  //   订阅管理入口现由 Wallet 的 Current Plan 卡「Manage Subscription」承担。
 
   // Desktop: align with Discover (MasonryGrid inner section uses 92/56).
   // Mobile: matches MasonryGrid's px-4.
@@ -370,8 +329,9 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   //   只渲染 billing 切换 + 垂直可展开 plan accordion;每卡右上角「Upgrade to X」直接
   //   结账(handleCheckout(plan.id))/当前套餐显示「Current plan」。不渲染独立页头/
   //   成功 banner/底部 CTA 块(外层 Wallet 提供)。复用 PLANS/PRICES/billing/checkout。
-  if (embedded) {
-    return (
+  /* §2026-06-06 — 垂直 plan accordion(原 embedded 专用)抽成 planSelector,
+     供 Wallet 右栏(embedded)与独立 /subscription 整页/浮窗共用,统一智能 CTA。 */
+  const planSelector = (
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <span className="text-xs font-medium text-label-secondary uppercase tracking-wider">Choose a plan</span>
@@ -451,8 +411,8 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           })}
         </div>
       </div>
-    );
-  }
+  );
+  if (embedded) return planSelector;
 
   const pageContent = (
     <div className="pb-16">
@@ -599,213 +559,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         </div>
       </div>
 
-      {/* ── Billing toggle ── */}
-      <div className={`${px} mb-5`}>
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-label-secondary uppercase tracking-wider">Choose a plan</span>
-          <div className="flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
-            <button
-              onClick={() => setBilling('monthly')}
-              className={`px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer ${
-                billing === 'monthly'
-                  ? 'bg-background text-label font-medium shadow-sm'
-                  : 'text-label-secondary hover:text-label'
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setBilling('yearly')}
-              className={`px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
-                billing === 'yearly'
-                  ? 'bg-background text-label font-medium shadow-sm'
-                  : 'text-label-secondary hover:text-label'
-              }`}
-            >
-              Yearly
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                20% OFF
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
 
-      {/* ── Plans grid ── */}
-      <div className={`${px} mb-8`}>
-        <div className={isSmallScreen ? 'flex flex-col gap-2' : 'grid grid-cols-5 gap-2'}>
-          {PLANS.map((plan) => {
-            const isSelected = selectedPlan === plan.id;
-            const isCurrent = currentTier === plan.id;
-            /* Lite is a one-time plan (its own price), not in PRICES table. */
-            const priceData = !plan.isFree && !plan.isOneTime ? PRICES[billing][plan.id] : null;
-
-            return (
-              <button
-                key={plan.id}
-                onClick={() => setSelectedPlan(plan.id)}
-                className={`relative flex flex-col text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                  isSelected
-                    ? 'border-accent bg-accent-bg/30 shadow-sm'
-                    : isCurrent
-                    ? 'border-label-quaternary bg-background-secondary'
-                    : 'border-background-tertiary bg-background hover:border-label-quaternary'
-                }`}
-              >
-                {/* Popular tag */}
-                {plan.popular && (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white whitespace-nowrap">
-                    Popular
-                  </span>
-                )}
-
-                {/* §2026-06-04 — mobile 折叠箭头(选中即展开,旋转 180°)。absolute 不扰流。 */}
-                {isSmallScreen && (
-                  <CaretDown
-                    size={16} weight="bold"
-                    className={`absolute top-4 right-4 transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`}
-                  />
-                )}
-
-                {/* Plan name */}
-                <div className="text-[11px] font-medium uppercase tracking-wider mb-2 text-label-secondary">
-                  {plan.name}
-                </div>
-
-                {/* Price */}
-                {plan.isFree ? (
-                  <div className="text-xl font-medium text-label-secondary mb-1">Free</div>
-                ) : plan.isOneTime ? (
-                  <>
-                    <div className="text-xl font-medium text-label mb-0.5">
-                      {/* §Lite tiered pricing: show next-tier price from
-                          /api/lite/next-price (defaults to plan.oneTimePrice
-                          for first-time buyers / fetch failure). */}
-                      <span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}
-                      <span className="text-sm font-normal text-label-secondary"> one-time</span>
-                    </div>
-                    <div className="text-[11px] text-label-tertiary">
-                      {liteNextPrice.tier === 1
-                        ? 'No recurring charge'
-                        : liteNextPrice.tier === 2
-                          ? `Your 2nd top-up · price increases on each repeat`
-                          : `Your ${liteNextPrice.completedCount + 1}th top-up · upgrade for better unit price`}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-xl font-medium text-label mb-0.5">
-                      <span className="text-sm">$</span>{priceData.price}<span className="text-sm font-normal">/mo</span>
-                    </div>
-                    <div className="text-[11px] text-label-tertiary">
-                      {billing === 'yearly' ? 'Billed annually' : 'Billed monthly'}
-                    </div>
-                    {billing === 'yearly' && priceData.save && (
-                      <span className="inline-block mt-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                        Save ${priceData.save}/yr
-                      </span>
-                    )}
-                  </>
-                )}
-
-                {/* §2026-06-04 — 折叠体(tokens/desc/features):desktop 用 contents
-                    透明化 → 始终显示、布局零变化;mobile grid-rows 0fr→1fr 平滑展开,
-                    仅选中(=展开)态显示。 */}
-                <div className={isSmallScreen
-                  ? `grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'grid-rows-[1fr] mt-2' : 'grid-rows-[0fr]'}`
-                  : 'contents'}>
-                <div className={isSmallScreen ? 'overflow-hidden min-h-0 flex flex-col' : 'contents'}>
-                {/* Tokens */}
-                {plan.credits && (
-                  <div className="text-[11px] font-medium text-accent mt-2 mb-0.5">{plan.credits}</div>
-                )}
-                {plan.gen && (
-                  <div className="text-[10px] text-label-quaternary mb-2 leading-relaxed">{plan.gen}</div>
-                )}
-                {plan.desc && (
-                  <div className="text-[11px] text-label-secondary mt-1 mb-2 leading-relaxed">{plan.desc}</div>
-                )}
-
-                {/* Divider */}
-                <div className="h-px bg-background-tertiary my-2" />
-
-                {/* Features */}
-                <ul className="flex flex-col gap-1.5 mt-auto">
-                  {plan.features.map((f, i) => (
-                    <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
-                      <span
-                        className={`w-1 h-1 rounded-full mt-[5px] flex-shrink-0 ${
-                          isSelected ? 'bg-accent' : 'bg-label-quaternary'
-                        }`}
-                      />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Divider ── */}
+      {/* §2026-06-06 — plan 选择改用共用 planSelector(垂直 accordion + 智能
+          Upgrade/Downgrade CTA),取代原 5 列网格 + 静态底部 CTA。 */}
       <div className={`${px}`}>
-        <div className="h-px bg-background-tertiary my-6" />
-      </div>
-
-      {/* ── CTA Block ── */}
-      <div className={`${px}`}>
-        <div className="rounded-2xl border border-background-tertiary overflow-hidden">
-          {/* Main CTA */}
-          <div className="p-6 bg-background-secondary">
-            <div className={`flex ${isSmallScreen ? 'flex-col gap-4' : 'items-start justify-between gap-6'}`}>
-              <div className="min-w-0">
-                <div className="text-[10px] font-medium uppercase tracking-widest text-accent mb-2">
-                  {cta.label}
-                </div>
-                <h3 className="text-[15px] font-medium text-label mb-1.5 leading-snug">
-                  {cta.heading}
-                </h3>
-                <p className={`text-xs text-label-secondary leading-relaxed ${isSmallScreen ? 'max-w-full' : 'max-w-[360px]'}`}>
-                  {cta.desc}
-                </p>
-              </div>
-              <div className={`flex ${isSmallScreen ? 'flex-row' : 'flex-col'} gap-2 flex-shrink-0`}>
-                <button
-                  onClick={handleCheckout}
-                  disabled={cta.disabled || isProcessing}
-                  className={`px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-35 disabled:cursor-default whitespace-nowrap ${isSmallScreen ? 'min-h-[44px]' : ''}`}
-                >
-                  {isProcessing ? 'Redirecting…' : cta.btn}
-                </button>
-                {/* Manage subscription only for actual subscriptions —
-                    Lite is a one-time purchase with no recurring charge,
-                    so there's nothing to "manage" in the Stripe portal. */}
-                {currentTier !== 'free' && currentTier !== 'lite' && (
-                  <button
-                    onClick={handleManageSubscription}
-                    className={`px-4 py-2 border border-label-quaternary text-label-secondary rounded-xl text-xs cursor-pointer hover:border-label-tertiary hover:text-label transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${isSmallScreen ? 'min-h-[44px]' : ''}`}
-                  >
-                    <Gear size={12} />
-                    Manage subscription
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Footnote */}
-          <div className="px-6 py-3 border-t border-background-tertiary flex items-center gap-4 flex-wrap">
-            {['Cancel anytime', 'No hidden fees', 'Monthly tokens with each billing', '+6 daily login tokens for everyone'].map((note, i) => (
-              <span key={i} className="flex items-center gap-1.5 text-[11px] text-label-tertiary">
-                <span className="w-1 h-1 rounded-full bg-label-quaternary" />
-                {note}
-              </span>
-            ))}
-          </div>
-        </div>
+        {planSelector}
       </div>
 
       </>}{/* end subscription tab body */}
