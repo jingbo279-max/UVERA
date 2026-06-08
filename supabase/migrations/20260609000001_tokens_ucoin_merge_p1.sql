@@ -36,7 +36,8 @@ SELECT wb.user_id,
 FROM public.wallet_balance wb
 JOIN public.user_credits uc ON uc.user_id = wb.user_id
 WHERE wb.ucoins_balance > 0
-ON CONFLICT (idempotency_key) DO NOTHING;
+-- credit_tx_idem 是部分唯一索引(WHERE idempotency_key IS NOT NULL),ON CONFLICT 须带同 predicate
+ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING;
 
 -- 1b) 加进 Token 余额
 UPDATE public.user_credits uc
@@ -49,14 +50,18 @@ WHERE uc.user_id = wb.user_id AND wb.ucoins_balance > 0;
 -- 1c) 清零 ucoins 余额(lifetime_purchased/spent 保留作历史)
 UPDATE public.wallet_balance SET ucoins_balance = 0 WHERE ucoins_balance > 0;
 
--- 2) 短剧单集价 ÷4(CEIL:付费集不会被折成 0)
+-- 2) 短剧单集价 ÷4(CEIL:付费集不会被折成 0)。
+--    ⚠️ ÷4 非幂等 → 用哨兵守卫:已合并过(tokens_ucoin_merged=true)则跳过,
+--    防任何通道(raw API / db push)重复跑导致二次 ÷4。
 UPDATE public.series
 SET ucoins_per_episode = CEIL(ucoins_per_episode / 4.0)::int
-WHERE ucoins_per_episode > 0;
+WHERE ucoins_per_episode > 0
+  AND NOT EXISTS (SELECT 1 FROM public.system_settings WHERE key = 'tokens_ucoin_merged' AND value = 'true');
 
 UPDATE public.episodes
 SET ucoins_price_override = CEIL(ucoins_price_override / 4.0)::int
-WHERE ucoins_price_override IS NOT NULL AND ucoins_price_override > 0;
+WHERE ucoins_price_override IS NOT NULL AND ucoins_price_override > 0
+  AND NOT EXISTS (SELECT 1 FROM public.system_settings WHERE key = 'tokens_ucoin_merged' AND value = 'true');
 
 -- 3) 充值档位:ucoins/bonus ÷4(price_cents 不变;字段名沿用 ucoins/bonus,值现为 Token)
 UPDATE public.system_settings
