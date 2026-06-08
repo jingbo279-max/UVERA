@@ -322,10 +322,14 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             const isCurrent = currentTier === plan.id;
             const priceData = !plan.isFree && !plan.isOneTime ? PRICES[billing][plan.id] : null;
             return (
-              <div key={plan.id} className={`relative rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
+              <div key={plan.id} className="relative">
+                {/* §2026-06-09 — Popular 徽标挂在非-material 外层 wrapper:material 的
+                    `.material-* > *` 规则会把直接子元素强制 position:relative,绝对定位
+                    徽标会被打回相对流跑到左上(折叠态 bug)。外层不带 material → 正常。 */}
                 {plan.popular && (
-                  <span className="absolute -top-2 right-4 px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white z-10">Popular</span>
+                  <span className="absolute -top-2 right-4 z-10 px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white">Popular</span>
                 )}
+                <div className={`rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
                 <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 p-4 text-left cursor-pointer">
                   {/* 左:套餐名(与价格同字号)+ Current plan 徽标紧跟其后 */}
                   <div className="min-w-0 flex items-center gap-2 flex-wrap">
@@ -377,6 +381,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                       </ul>
                     </div>
                   </div>
+                </div>
                 </div>
               </div>
             );
@@ -759,7 +764,9 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                 )}
                 <p className="text-sm font-medium text-label">${(pkg.price_cents / 100).toFixed(2)}</p>
                 {isProcessing && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-xl">
+                  /* §2026-06-09 — inline position:absolute 兜底:material-regular 的
+                     `> *` 规则会把此遮罩强制 relative,inline style 优先级最高确保覆盖。 */
+                  <div style={{ position: 'absolute', inset: 0 }} className="flex items-center justify-center bg-background/80 rounded-xl">
                     <CircleNotch size={20} className="animate-spin text-accent" />
                   </div>
                 )}
