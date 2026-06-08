@@ -469,7 +469,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                 <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Top up</h4>
                 <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
               </div>
-              <UcoinsTopupTab px="" compact />
+              <UcoinsTopupTab px="" compact showBalance={false} />
             </div>
           )}
 

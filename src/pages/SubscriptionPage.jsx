@@ -72,7 +72,7 @@ const PLANS = [
       // §2026-05-25 fei Phase 2 — drama membership benefit. Per
       //   system_settings.drama_member_tiers, starter+ counts as drama
       //   member: free access to series where member_free=true.
-      '短剧会员:可免费观看标记 "会员免费" 的付费剧集',
+      'Drama membership: watch "member-free" episodes at no cost',
     ],
   },
   {
@@ -93,7 +93,7 @@ const PLANS = [
       'No watermark',
       'Series creation enabled',
       '1,500 monthly tokens + 6 daily login tokens',
-      '短剧会员:可免费观看标记 "会员免费" 的付费剧集',
+      'Drama membership: watch "member-free" episodes at no cost',
     ],
   },
   {
@@ -113,7 +113,7 @@ const PLANS = [
       'No watermark',
       'Series + Flow editor (full creative control)',
       '5,000 monthly tokens + 6 daily login tokens',
-      '短剧会员:可免费观看标记 "会员免费" 的付费剧集',
+      'Drama membership: watch "member-free" episodes at no cost',
     ],
   },
 ];
@@ -456,11 +456,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
           style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
         >
-          {activeTab === 'ucoins' ? 'Tokens 钱包' : 'Subscription'}
+          {activeTab === 'ucoins' ? 'Top up Tokens' : 'Subscription'}
         </h2>
         <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
           {activeTab === 'ucoins'
-            ? '充值 Tokens 解锁短剧付费集'
+            ? 'Top up Tokens to unlock paid drama episodes'
             : 'Manage your plan and tokens'}
         </p>
 
@@ -475,7 +475,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             }`}
           >
             <Crown size={12} weight={activeTab === 'subscription' ? 'fill' : 'regular'} />
-            订阅会员 · Subscription
+            Subscription
           </button>
           <button
             onClick={() => setActiveTab('ucoins')}
@@ -486,13 +486,13 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             }`}
           >
             <Coin size={12} weight={activeTab === 'ucoins' ? 'fill' : 'regular'} />
-            Tokens 充值
+            Top up
           </button>
         </div>
       </div>
 
       {/* §2026-05-25 fei — Tokens tab body */}
-      {activeTab === 'ucoins' && <UcoinsTopupTab px={px} />}
+      {activeTab === 'ucoins' && <UcoinsTopupTab px={px} compact={modal} />}
 
       {/* ── Subscription tab body — original content (only shown when active) ── */}
       {activeTab === 'subscription' && <>
@@ -559,7 +559,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         onClick={onClose}
       >
         <div
-          className="relative w-full max-w-5xl my-auto bg-background rounded-2xl shadow-2xl border border-background-tertiary overflow-hidden"
+          className="relative w-full max-w-lg my-auto bg-background rounded-2xl shadow-2xl border border-background-tertiary overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -592,7 +592,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
  * Detects ?checkout=success URL param (from PaywallModal's success_url)
  * and shows a "充值成功" banner + polls for balance change for ~30s.
  * ────────────────────────────────────────────────────────────────────── */
-export function UcoinsTopupTab({ px, compact = false }) {
+export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
   // 共享缓存 + SWR:切 tab / 重进页不再每次全屏 spinner 重拉(见 useUcoinsWallet)
   const { wallet, packages, loading, setWallet } = useUcoinsWallet();
   const [checkingOut, setCheckingOut] = React.useState(null);
@@ -649,7 +649,7 @@ export function UcoinsTopupTab({ px, compact = false }) {
     return (
       <div className={`${px} mb-8`}>
         <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5 flex items-center gap-3 text-label-tertiary">
-          <CircleNotch size={18} className="animate-spin" /> 加载 Tokens 钱包…
+          <CircleNotch size={18} className="animate-spin" /> Loading…
         </div>
       </div>
     );
@@ -661,19 +661,19 @@ export function UcoinsTopupTab({ px, compact = false }) {
       {postCheckoutStatus === 'waiting' && (
         <div className="px-4 py-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-3">
           <CircleNotch size={18} className="animate-spin text-blue-500" />
-          <p className="text-sm text-label">支付已确认,Tokens 即将到账(≤30 秒)…</p>
+          <p className="text-sm text-label">Payment confirmed — Tokens arriving (≤30s)…</p>
         </div>
       )}
       {postCheckoutStatus === 'credited' && (
         <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
           <Check size={18} weight="bold" className="text-emerald-500" />
-          <p className="text-sm text-label">✅ 充值成功!Tokens 已到账。可以返回剧集页继续解锁。</p>
+          <p className="text-sm text-label">✅ Top-up successful — Tokens credited to your balance.</p>
         </div>
       )}
       {postCheckoutStatus === 'cancelled' && (
         <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
           <X size={18} weight="bold" className="text-amber-500" />
-          <p className="text-sm text-label">充值已取消,可重新选择档位。</p>
+          <p className="text-sm text-label">Top-up cancelled — pick a package to try again.</p>
         </div>
       )}
 
@@ -687,12 +687,12 @@ export function UcoinsTopupTab({ px, compact = false }) {
           右 充值档位(跨两行)。grid 显式定位,DOM 不重排。移动端 grid-cols-1 单列。
           compact(Wallet 右栏窄)→ 单列堆叠(余额→档位→流水)。 */}
       <div className={compact ? 'space-y-5' : 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 md:items-start'}>
-      {/* Balance card (left, col1 row1)。§2026-06-09 compact(Wallet 内嵌)模式:大余额 +
-          累计充值/消费都与左栏(Current Balance + Lifetime 累计卡)重复 → 整张不显示,
-          只留充值档位;非 compact(独立 /subscription)无那些卡 → 保留完整余额卡。 */}
-      {compact ? null : (
+      {/* Balance card。§2026-06-09 showBalance 控制:Wallet 内嵌 showBalance=false
+          (与左栏 Current Balance + Lifetime 累计卡重复,整张不显示);modal/独立页
+          showBalance=true 显示。compact 控制单列 vs 两列布局(独立页两列)。 */}
+      {showBalance && (
         <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6 md:col-start-1 md:row-start-1">
-          <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Tokens 余额</p>
+          <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Tokens balance</p>
           <div className="flex items-baseline gap-2">
             <Coin size={28} weight="fill" className="text-amber-500" />
             <span className="text-4xl font-semibold text-label tabular-nums">{wallet?.ucoins ?? 0}</span>
@@ -700,11 +700,11 @@ export function UcoinsTopupTab({ px, compact = false }) {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-4 text-xs text-label-tertiary">
             <div>
-              <div>累计充值</div>
+              <div>Earned</div>
               <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} Tokens</div>
             </div>
             <div>
-              <div>累计消费</div>
+              <div>Spent</div>
               <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} Tokens</div>
             </div>
           </div>
@@ -713,8 +713,10 @@ export function UcoinsTopupTab({ px, compact = false }) {
 
       {/* Top-up packages (right, col2 spans both rows) */}
       <div className="md:col-start-2 md:row-start-1 md:row-span-2 min-w-0">
-        <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">充值档位</h3>
-        <div className="grid grid-cols-2 gap-3">
+        <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">Buy Tokens</h3>
+        {/* §2026-06-09 — compact(modal/Wallet)单列(1/行,Leon「不要分两列」);
+            独立页两列。 */}
+        <div className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
           {packages.map(pkg => {
             const isFirstChargeOnly = pkg.first_charge;
             const isProcessing = checkingOut === pkg.id;
@@ -731,7 +733,7 @@ export function UcoinsTopupTab({ px, compact = false }) {
               >
                 {isFirstChargeOnly && (
                   <span className="absolute -top-2 left-3 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-accent text-white rounded">
-                    首充翻倍
+                    First-time 2×
                   </span>
                 )}
                 <div className="flex items-center gap-1.5 mb-2">
@@ -740,7 +742,7 @@ export function UcoinsTopupTab({ px, compact = false }) {
                   <span className="text-xs text-label-tertiary">Tokens</span>
                 </div>
                 {pkg.bonus > 0 && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">含 {pkg.bonus} 赠送</p>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">+{pkg.bonus} bonus</p>
                 )}
                 <p className="text-sm font-medium text-label">${(pkg.price_cents / 100).toFixed(2)}</p>
                 {isProcessing && (
@@ -753,7 +755,7 @@ export function UcoinsTopupTab({ px, compact = false }) {
           })}
         </div>
         <p className="text-[11px] text-label-tertiary mt-3">
-          $1 = 20 Tokens。Stripe 处理支付,自动续费默认关闭,可随时退订。
+          $1 = 20 Tokens · Secure payment via Stripe.
         </p>
       </div>
 
