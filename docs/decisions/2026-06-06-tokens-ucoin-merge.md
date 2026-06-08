@@ -1,7 +1,7 @@
 ---
 title: Tokens 与 Ucoin 合并为单一货币(需求变更)
 type: decision
-status: proposed
+status: active
 owner: Leon
 created: 2026-06-06
 updated: 2026-06-06
