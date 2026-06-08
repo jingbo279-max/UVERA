@@ -586,6 +586,12 @@ function IndexPage() {
   useEffect(() => {
     const open = () => setSubModalOpen(true);
     window.addEventListener(SUBSCRIPTION_MODAL_EVENT, open);
+    // §2026-06-09 — URL 直达:?subscribe=1 进站自动开订阅浮窗(给 Leon 临时链接
+    //   直接落到 modal 上仔细查看 light-mode 样式)。
+    if (typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('subscribe') === '1') {
+      setSubModalOpen(true);
+    }
     return () => window.removeEventListener(SUBSCRIPTION_MODAL_EVENT, open);
   }, []);
 
