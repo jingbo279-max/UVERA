@@ -484,13 +484,13 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
         <section className="space-y-8 min-w-0">
 
-      <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row items-center gap-6 justify-between">
-        <div className="flex items-center gap-5 w-full md:w-auto">
-          <div className="w-14 h-14 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
+      <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row md:flex-wrap items-center gap-4 justify-between">
+        <div className="flex items-center gap-5 w-full md:w-auto min-w-0">
+          <div className="w-14 h-14 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20 flex-shrink-0">
             <SparkleToken size={28} weight="fill" className="text-indigo-500" />
           </div>
-          <div>
-            <div className="text-sm text-label-secondary font-medium mb-1">Current Balance</div>
+          <div className="min-w-0">
+            <div className="text-sm text-label-secondary font-medium mb-1 whitespace-nowrap">Current Balance</div>
             <div className="text-3xl font-semibold text-label">
               {localCredits.toLocaleString()} <span className="text-base text-label-tertiary font-normal">Tokens</span>
             </div>
