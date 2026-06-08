@@ -31,6 +31,28 @@ function titleOf(file) {
   return h ? h[1].trim() : path.basename(file, '.md');
 }
 
+/* 取文档时间(用于侧边栏倒序):frontmatter updated > created > 文件名
+   YYYY-MM-DD 前缀 > 文件 mtime。返回 ms 时间戳。 */
+function dateOf(file) {
+  const raw = fs.readFileSync(file, 'utf-8');
+  const fm = raw.match(/^---\n([\s\S]*?)\n---/);
+  if (fm) {
+    const u = fm[1].match(/^updated:\s*(.+)$/m);
+    const c = fm[1].match(/^created:\s*(.+)$/m);
+    const d = (u && u[1]) || (c && c[1]);
+    if (d) {
+      const t = Date.parse(d.trim().replace(/^["']|["']$/g, ''));
+      if (!Number.isNaN(t)) return t;
+    }
+  }
+  const m = path.basename(file).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const t = Date.parse(`${m[1]}-${m[2]}-${m[3]}`);
+    if (!Number.isNaN(t)) return t;
+  }
+  try { return fs.statSync(file).mtimeMs; } catch { return 0; }
+}
+
 function walkMd(dir) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -48,8 +70,9 @@ function sidebar() {
     const dir = path.join(DOCS, key);
     if (!fs.existsSync(dir)) return null;
     const items = walkMd(dir)
-      .map((f) => ({ text: titleOf(f), link: '/' + path.relative(DOCS, f).replace(/\.md$/, '') }))
-      .sort((a, b) => a.text.localeCompare(b.text, 'zh'));
+      .map((f) => ({ text: titleOf(f), link: '/' + path.relative(DOCS, f).replace(/\.md$/, ''), _date: dateOf(f) }))
+      .sort((a, b) => b._date - a._date) // 时间倒序:最新在上
+      .map(({ text, link }) => ({ text, link }));
     return items.length ? { text, collapsed: true, items } : null;
   }).filter(Boolean);
 }
