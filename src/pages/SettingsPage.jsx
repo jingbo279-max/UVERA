@@ -496,17 +496,21 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             </div>
           </div>
         </div>
-        <div className="flex flex-col gap-2 w-full md:w-auto">
-          {/* §2026-06-06 —「Change plan」CTA 已移到下方 Current Plan 卡(套餐名右侧)。
-              余额卡仅保留每日领取(可领时)。 */}
+        <div className="flex flex-col items-stretch md:items-end gap-1.5 w-full md:w-auto flex-shrink-0">
+          {/* §2026-06-06 —「Change plan」CTA 已移到下方 Current Plan 卡。余额卡仅保留
+              每日领取(可领时):描述「Claim today's」放按钮上方,按钮内只放紧凑
+              「+6 Tokens」→ 短按钮可放右侧一行,卡片不变高。 */}
           {claimableToday && (
-            <button
-              onClick={handleClaim}
-              disabled={claiming}
-              className="w-full md:w-auto px-5 py-2.5 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
-            >
-              {claiming ? 'Claiming…' : 'Claim today’s tokens (+6)'}
-            </button>
+            <>
+              <span className="text-xs text-label-tertiary md:text-right">Claim today’s</span>
+              <button
+                onClick={handleClaim}
+                disabled={claiming}
+                className="px-4 py-2 bg-emerald-500 text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                {claiming ? 'Claiming…' : '+6 Tokens'}
+              </button>
+            </>
           )}
         </div>
       </div>
