@@ -312,6 +312,19 @@ function TokenActivityRow({ entry }) {
   );
 }
 
+/* §2026-06-09 — credit_tx 统一账本的过滤分类。每类 → 一组 tx_type;动态只显示
+   有条目的 chip。值现全为 Token。 */
+const TX_CATEGORIES = [
+  { key: 'generation',   label: 'Generation',   types: ['spend_video', 'spend_storyboard', 'spend_image'] },
+  { key: 'unlock',       label: 'Unlocks',      types: ['unlock_episode', 'unlock_bundle', 'tip'] },
+  { key: 'topup',        label: 'Top-ups',      types: ['stripe_topup'] },
+  { key: 'subscription', label: 'Subscription', types: ['stripe_subscription'] },
+  { key: 'rewards',      label: 'Rewards',      types: ['daily', 'share', 'welcome', 'admin_grant'] },
+  { key: 'refund',       label: 'Refunds',      types: ['refund'] },
+];
+const TX_TYPE_TO_CAT = Object.fromEntries(TX_CATEGORIES.flatMap(c => c.types.map(t => [t, c])));
+const txCatLabel = (txType) => (TX_TYPE_TO_CAT[txType]?.label) || txType;
+
 function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [localCredits, setLocalCredits] = useState(credits);
   const [claiming, setClaiming] = useState(false);
@@ -322,108 +335,70 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [rightPane, setRightPane] = useState('plans');
   const isPaid = tier && tier !== 'free';
 
-  // Purchase history (incoming) — orders rows for this user.
-  // RLS policy `orders_select_own_or_admin` (migration 20260505_strict_rls_policies)
-  // allows authenticated users to SELECT rows where userId = auth.uid(),
-  // so we can query directly from the client with their JWT.
-  // 2026-05-14: surfaced after 甲方 reported "支付成功后用户端看不到记录" —
-  // previously only Token activity (outflows from generation_logs) was shown.
-  const PURCHASES_PAGE_SIZE = 10;
-  const [purchases, setPurchases] = useState([]);
-  const [purchasesLoading, setPurchasesLoading] = useState(true);
-  const [purchasesError, setPurchasesError] = useState(null);
-  const [purchasesPage, setPurchasesPage] = useState(0);
-  const [purchasesHasMore, setPurchasesHasMore] = useState(true);
-  const [purchasesTotal, setPurchasesTotal] = useState(null);
+  // §2026-06-09 — 统一流水:credit_tx(已有 RLS select-own,前端直查),替代原
+  //   purchases(orders)+ Token activity(generation_logs)两套。按分类过滤;
+  //   累计取自 user_credits.lifetime_granted/spent。
+  const TX_PAGE_SIZE = 25;
+  const [tx, setTx] = useState([]);
+  const [txLoading, setTxLoading] = useState(true);
+  const [txError, setTxError] = useState(null);
+  const [txPage, setTxPage] = useState(0);
+  const [txHasMore, setTxHasMore] = useState(true);
+  const [txTotal, setTxTotal] = useState(null);
+  const [txFilter, setTxFilter] = useState('all');
+  const [presentCats, setPresentCats] = useState([]);          // 有条目的分类 key
+  const [lifetime, setLifetime] = useState({ granted: 0, spent: 0 });
 
-  const loadPurchases = async (page = 0, append = false) => {
-    setPurchasesLoading(true);
-    setPurchasesError(null);
+  const loadTx = async (page = 0, append = false, filterKey = 'all') => {
+    setTxLoading(true);
+    setTxError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setPurchasesError('Sign in to view your purchases.');
-        return;
+      if (!session) { setTxError('Sign in to view transactions.'); return; }
+      let qb = supabase
+        .from('credit_tx')
+        .select('id, amount, balance_after, tx_type, description, created_at', { count: 'exact' })
+        .eq('user_id', session.user.id);
+      if (filterKey !== 'all') {
+        const cat = TX_CATEGORIES.find(c => c.key === filterKey);
+        if (cat) qb = qb.in('tx_type', cat.types);
       }
-      const from = page * PURCHASES_PAGE_SIZE;
-      const to   = from + PURCHASES_PAGE_SIZE - 1;
-      // SELECT only the columns we actually render. status=1 means paid;
-      // we still show pending/voided/refunded rows so the user has a full
-      // record (with status badge) — important for trust if they ever
-      // need to dispute a charge.
-      const { data, error, count } = await supabase
-        .from('orders')
-        .select(
-          'orderNo, subject, amount, status, "createdAt", voided_at, refunded_at, refunded_amount',
-          { count: 'exact' }
-        )
-        .eq('userId', session.user.id)
-        .order('createdAt', { ascending: false })
-        .range(from, to);
+      const from = page * TX_PAGE_SIZE;
+      const to   = from + TX_PAGE_SIZE - 1;
+      const { data, error, count } = await qb.order('created_at', { ascending: false }).range(from, to);
       if (error) throw error;
       const rows = data || [];
-      setPurchases(prev => append ? [...prev, ...rows] : rows);
-      setPurchasesHasMore(rows.length >= PURCHASES_PAGE_SIZE);
-      setPurchasesPage(page);
-      if (count !== null && count !== undefined) setPurchasesTotal(count);
+      setTx(prev => append ? [...prev, ...rows] : rows);
+      setTxHasMore(rows.length >= TX_PAGE_SIZE);
+      setTxPage(page);
+      if (count !== null && count !== undefined) setTxTotal(count);
     } catch (e) {
-      console.warn('Purchase history fetch failed:', e);
-      setPurchasesError(e.message || 'Failed to load purchases');
+      console.warn('credit_tx fetch failed:', e);
+      setTxError(e.message || 'Failed to load transactions');
     } finally {
-      setPurchasesLoading(false);
+      setTxLoading(false);
     }
   };
 
-  useEffect(() => { loadPurchases(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const applyTxFilter = (key) => { setTxFilter(key); loadTx(0, false, key); };
 
-  // Token activity history — pulled from generation_logs via RLS-gated
-  // self-read policy. Paginated with "Load more" — 20 rows at a time.
-  const HISTORY_PAGE_SIZE = 20;
-  const [history, setHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(true);
-  const [historyError, setHistoryError] = useState(null);
-  const [historyPage, setHistoryPage] = useState(0);
-  const [historyHasMore, setHistoryHasMore] = useState(true);
-  const [historyTotal, setHistoryTotal] = useState(null);
-
-  const loadHistory = async (page = 0, append = false) => {
-    setHistoryLoading(true);
-    setHistoryError(null);
-    try {
+  // Mount:累计(lifetime)+ 哪些分类有条目(动态 chip)+ 首页流水
+  useEffect(() => {
+    (async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setHistoryError('Sign in to view your activity.');
-        return;
-      }
-      const from = page * HISTORY_PAGE_SIZE;
-      const to   = from + HISTORY_PAGE_SIZE - 1;
-      const { data, error, count } = await supabase
-        .from('generation_logs')
-        .select('id, generation_type, credits_charged, started_at, status, resolution, duration_seconds', { count: 'exact' })
-        .eq('user_id', session.user.id)
-        .order('started_at', { ascending: false })
-        .range(from, to);
-      if (error) throw error;
-      const rows = data || [];
-      setHistory(prev => append ? [...prev, ...rows] : rows);
-      setHistoryHasMore(rows.length >= HISTORY_PAGE_SIZE);
-      setHistoryPage(page);
-      if (count !== null && count !== undefined) setHistoryTotal(count);
-    } catch (e) {
-      console.warn('Token activity history fetch failed:', e);
-      setHistoryError(e.message || 'Failed to load history');
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
-  useEffect(() => { loadHistory(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-
-  // Total credits consumed shown in history (cap = visible rows since
-  // we don't fetch all). Just a quick stat for the user's reference.
-  const visibleConsumed = history
-    .filter(h => h.status !== 'failed')
-    .reduce((sum, h) => sum + (Number(h.credits_charged) || 0), 0);
+      if (!session) return;
+      const { data: uc } = await supabase
+        .from('user_credits').select('lifetime_granted, lifetime_spent')
+        .eq('user_id', session.user.id).maybeSingle();
+      if (uc) setLifetime({ granted: uc.lifetime_granted || 0, spent: uc.lifetime_spent || 0 });
+      const { data: types } = await supabase
+        .from('credit_tx').select('tx_type').eq('user_id', session.user.id).limit(2000);
+      const present = new Set((types || []).map(r => TX_TYPE_TO_CAT[r.tx_type]?.key).filter(Boolean));
+      setPresentCats(TX_CATEGORIES.filter(c => present.has(c.key)).map(c => c.key));
+    })();
+    loadTx(0, false, 'all');
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, []);
 
   // Universal daily login bonus — every user (free + paid) can claim 6 credits/day.
   // Detect whether today's claim is still available.
@@ -583,162 +558,33 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         </div>
       </div>
 
-      {/* ── Purchase history — incoming payments from `orders` ────────
-           Lite top-ups + subscription invoices. Added 2026-05-14 after
-           甲方 reported "支付成功后用户端看不到记录". RLS lets us hit
-           PostgREST directly with the user's JWT (orders_select_own_or_admin
-           in migration 20260505_strict_rls_policies). Voided + refunded
-           rows are shown with status badges so the user has a complete
-           paper trail for any dispute. */}
+      {/* §2026-06-09 — 累计 Card(替代原 Purchase history + Token activity 两个折叠块)。
+          累计获取/消费取自 user_credits.lifetime_*;明细统一在右栏流水(可过滤)。 */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Purchase history</h4>
+        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Lifetime 累计</h4>
+        <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-xs text-label-tertiary mb-1">累计获取 Earned</div>
+              <div className="text-2xl font-semibold text-label tabular-nums">{lifetime.granted.toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+            </div>
+            <div>
+              <div className="text-xs text-label-tertiary mb-1">累计消费 Spent</div>
+              <div className="text-2xl font-semibold text-label tabular-nums">{lifetime.spent.toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+            </div>
+          </div>
           <button
-            onClick={() => loadPurchases(0, false)}
-            disabled={purchasesLoading}
-            className="px-2.5 py-1 text-xs font-medium text-label-tertiary hover:text-label bg-background-secondary border border-background-tertiary rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
-            title="Refresh purchase history"
+            onClick={() => setRightPane('transactions')}
+            className="mt-4 w-full px-4 py-2.5 rounded-xl bg-accent/10 text-accent text-sm font-medium hover:bg-accent/15 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
           >
-            <ArrowsClockwise size={12} className={purchasesLoading ? 'animate-spin' : ''} />
-            Refresh
+            View transactions{txTotal != null ? ` (${txTotal})` : ''} →
           </button>
-        </div>
-
-        <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
-          {purchasesLoading && purchases.length === 0 && (
-            <div className="py-8 px-6 text-center text-sm text-label-tertiary flex items-center justify-center gap-2">
-              <ArrowsClockwise size={14} className="animate-spin" />
-              Loading your purchases…
-            </div>
-          )}
-
-          {purchasesError && purchases.length === 0 && (
-            <div className="py-8 px-6 text-center">
-              <XCircle size={24} className="text-red-400 mx-auto mb-2" />
-              <p className="text-sm text-label-secondary">{purchasesError}</p>
-              <button
-                onClick={() => loadPurchases(0, false)}
-                className="mt-3 px-3 py-1.5 text-xs font-medium text-label bg-background border border-background-tertiary rounded-md hover:border-label-quaternary transition-colors"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {!purchasesLoading && !purchasesError && purchases.length === 0 && (
-            <div className="py-10 px-6 text-center">
-              <Receipt size={24} className="text-label-quaternary mx-auto mb-2" />
-              <p className="text-sm font-medium text-label mb-1">No purchases yet</p>
-              <p className="text-xs text-label-tertiary max-w-xs mx-auto">
-                {/* §2026-06-06 — 去掉「Browse plans →」(右栏即 plan 选择,无需跳走)。 */}
-                Your Lite top-ups and subscription payments will appear here.
-              </p>
-            </div>
-          )}
-
-          {purchases.length > 0 && (
-            <>
-              {/* §2026-06-06 — 左栏只显示最近 1 条;完整列表点「Show more」在右栏展开。 */}
-              <div className="divide-y divide-background-tertiary">
-                <PurchaseHistoryRow entry={purchases[0]} />
-              </div>
-              <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
-                <div className="text-[11px] text-label-tertiary">
-                  {purchasesTotal != null ? <>{purchasesTotal} payments</> : <>{purchases.length} payments</>}
-                </div>
-                <button
-                  onClick={() => setRightPane('purchases')}
-                  className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer"
-                >
-                  Show more →
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ── Token Activity — consumption history from generation_logs ─
-          Lists each AI call (video / image / script / etc.) the user has
-          made, with the credits spent. Failed calls (`status='failed'`)
-          are dimmed because the system refunds those credits at the
-          /api/volcengine/video/status failure branch. Daily claims +
-          subscription grants + admin grants are NOT in this list (those
-          are inflows; this view is purely consumption-side, matching
-          Leon's "消耗明细查询" ask).                                       */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Token activity</h4>
-          <button
-            onClick={() => loadHistory(0, false)}
-            disabled={historyLoading}
-            className="px-2.5 py-1 text-xs font-medium text-label-tertiary hover:text-label bg-background-secondary border border-background-tertiary rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
-            title="Refresh history"
-          >
-            <ArrowsClockwise size={12} className={historyLoading ? 'animate-spin' : ''} />
-            Refresh
-          </button>
-        </div>
-
-        <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
-          {historyLoading && history.length === 0 && (
-            <div className="py-10 px-6 text-center text-sm text-label-tertiary flex items-center justify-center gap-2">
-              <ArrowsClockwise size={14} className="animate-spin" />
-              Loading your activity…
-            </div>
-          )}
-
-          {historyError && history.length === 0 && (
-            <div className="py-8 px-6 text-center">
-              <XCircle size={24} className="text-red-400 mx-auto mb-2" />
-              <p className="text-sm text-label-secondary">{historyError}</p>
-              <button
-                onClick={() => loadHistory(0, false)}
-                className="mt-3 px-3 py-1.5 text-xs font-medium text-label bg-background border border-background-tertiary rounded-md hover:border-label-quaternary transition-colors"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {!historyLoading && !historyError && history.length === 0 && (
-            <div className="py-12 px-6 text-center">
-              <SparkleToken size={28} className="text-label-quaternary mx-auto mb-2" />
-              <p className="text-sm font-medium text-label mb-1">No activity yet</p>
-              <p className="text-xs text-label-tertiary max-w-xs mx-auto">
-                Generate your first video or image from the Create page and it'll show up here.
-              </p>
-            </div>
-          )}
-
-          {history.length > 0 && (
-            <>
-              {/* §2026-06-06 — 左栏只显示最近 1 条;完整列表点「Show more」在右栏展开。 */}
-              <div className="divide-y divide-background-tertiary">
-                <TokenActivityRow entry={history[0]} />
-              </div>
-              <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
-                <div className="text-[11px] text-label-tertiary">
-                  {historyTotal != null
-                    ? <>{historyTotal} entries · <span className="text-label-secondary">{visibleConsumed.toLocaleString()} tokens shown</span></>
-                    : <>{history.length} entries</>
-                  }
-                </div>
-                <button
-                  onClick={() => setRightPane('activity')}
-                  className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer"
-                >
-                  Show more →
-                </button>
-              </div>
-            </>
-          )}
         </div>
       </div>
         </section>
 
-        {/* 右栏:rightPane='plans' → plan 选择;'activity' → 完整 Token 流水;
-            'purchases' → 完整购买记录。后两者限高内部滚动,不超出页面。 */}
+        {/* 右栏:rightPane='plans' → plan 选择;'topup' → 充值档位;
+            'transactions' → 统一流水(credit_tx,过滤 chips,限高滚动)。 */}
         <section className="min-w-0">
           {rightPane === 'plans' && (
             <SubscriptionPage embedded currentTier={tier} isSmallScreen={isSmallScreen} />
@@ -756,67 +602,79 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             </div>
           )}
 
-          {rightPane === 'activity' && (
+          {rightPane === 'transactions' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Token activity</h4>
+                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Transactions</h4>
                 <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
               </div>
-              <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
-                <div className="divide-y divide-background-tertiary max-h-[calc(100vh-260px)] overflow-y-auto overscroll-contain">
-                  {history.map(entry => (
-                    <TokenActivityRow key={entry.id} entry={entry} />
-                  ))}
-                </div>
-                <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50">
-                  <div className="text-[11px] text-label-tertiary">
-                    {historyTotal != null
-                      ? <>Showing {history.length} of {historyTotal} entries · <span className="text-label-secondary">{visibleConsumed.toLocaleString()} tokens shown</span></>
-                      : <>{history.length} entries shown</>
-                    }
-                  </div>
-                  {historyHasMore && (
-                    <button onClick={() => loadHistory(historyPage + 1, true)} disabled={historyLoading} className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer">
-                      {historyLoading ? 'Loading…' : 'Load more →'}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {rightPane === 'purchases' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Purchase history</h4>
-                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
+              {/* 过滤 chips:All + 只显示有条目的分类 */}
+              <div className="flex flex-wrap gap-2">
+                {[{ key: 'all', label: 'All' }, ...TX_CATEGORIES.filter(c => presentCats.includes(c.key))].map(c => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => applyTxFilter(c.key)}
+                    className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${txFilter === c.key ? 'bg-accent text-white' : 'bg-background-secondary text-label-secondary hover:text-label border border-background-tertiary'}`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
               </div>
               <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
-                <div className="divide-y divide-background-tertiary max-h-[calc(100vh-260px)] overflow-y-auto overscroll-contain">
-                  {purchases.map(entry => (
-                    <PurchaseHistoryRow key={entry.orderNo || entry.createdAt} entry={entry} />
-                  ))}
-                </div>
-                <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50 gap-3 flex-wrap">
-                  <div className="text-[11px] text-label-tertiary">
-                    {purchasesTotal != null
-                      ? <>Showing {purchases.length} of {purchasesTotal} payments</>
-                      : <>{purchases.length} payments shown</>
-                    }
+                {txLoading && tx.length === 0 && (
+                  <div className="py-10 px-6 text-center text-sm text-label-tertiary flex items-center justify-center gap-2">
+                    <ArrowsClockwise size={14} className="animate-spin" /> Loading…
                   </div>
-                  <div className="flex items-center gap-3">
-                    {isPaid && (
-                      <button onClick={handleManageSubscription} className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1 cursor-pointer" title="Stripe-hosted page with downloadable invoices + receipts">
-                        <ArrowSquareOut size={11} /> Receipts / invoices
-                      </button>
-                    )}
-                    {purchasesHasMore && (
-                      <button onClick={() => loadPurchases(purchasesPage + 1, true)} disabled={purchasesLoading} className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer">
-                        {purchasesLoading ? 'Loading…' : 'Load more →'}
-                      </button>
-                    )}
+                )}
+                {txError && tx.length === 0 && (
+                  <div className="py-8 px-6 text-center">
+                    <XCircle size={24} className="text-red-400 mx-auto mb-2" />
+                    <p className="text-sm text-label-secondary">{txError}</p>
                   </div>
-                </div>
+                )}
+                {!txLoading && !txError && tx.length === 0 && (
+                  <div className="py-12 px-6 text-center">
+                    <SparkleToken size={28} className="text-label-quaternary mx-auto mb-2" />
+                    <p className="text-sm font-medium text-label mb-1">No transactions yet</p>
+                  </div>
+                )}
+                {tx.length > 0 && (
+                  <>
+                    <div className="divide-y divide-background-tertiary max-h-[calc(100vh-320px)] overflow-y-auto overscroll-contain">
+                      {tx.map(t => (
+                        <div key={t.id} className="flex items-center justify-between px-4 py-3 gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm text-label truncate">{t.description || txCatLabel(t.tx_type)}</p>
+                            <p className="text-[11px] text-label-tertiary">
+                              {t.created_at ? new Date(t.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''} · {txCatLabel(t.tx_type)}
+                            </p>
+                          </div>
+                          <div className={`font-semibold tabular-nums text-sm flex-shrink-0 ${t.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-label'}`}>
+                            {t.amount > 0 ? `+${t.amount}` : t.amount}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50 gap-3 flex-wrap">
+                      <div className="text-[11px] text-label-tertiary">
+                        {txTotal != null ? <>Showing {tx.length} of {txTotal}</> : <>{tx.length} shown</>}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {isPaid && (
+                          <button onClick={handleManageSubscription} className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1 cursor-pointer" title="Stripe-hosted invoices + receipts">
+                            <ArrowSquareOut size={11} /> Receipts / invoices
+                          </button>
+                        )}
+                        {txHasMore && (
+                          <button onClick={() => loadTx(txPage + 1, true, txFilter)} disabled={txLoading} className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer">
+                            {txLoading ? 'Loading…' : 'Load more →'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
