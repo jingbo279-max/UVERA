@@ -716,25 +716,38 @@ export function UcoinsTopupTab({ px, compact = false }) {
           右 充值档位(跨两行)。grid 显式定位,DOM 不重排。移动端 grid-cols-1 单列。
           compact(Wallet 右栏窄)→ 单列堆叠(余额→档位→流水)。 */}
       <div className={compact ? 'space-y-5' : 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 md:items-start'}>
-      {/* Balance card (left, col1 row1) */}
-      <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6 md:col-start-1 md:row-start-1">
-        <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Tokens 余额</p>
-        <div className="flex items-baseline gap-2">
-          <Coin size={28} weight="fill" className="text-amber-500" />
-          <span className="text-4xl font-semibold text-label tabular-nums">{wallet?.ucoins ?? 0}</span>
-          <span className="text-sm text-label-secondary">Tokens</span>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-4 text-xs text-label-tertiary">
-          <div>
-            <div>累计充值</div>
-            <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} Tokens</div>
+      {/* Balance card (left, col1 row1)。§2026-06-09 compact(Wallet 内嵌)模式:大余额
+          与左侧 Current Balance 重复 → 去掉,只留累计充值/消费 slim 条;非 compact
+          (独立 /subscription)无 Current Balance → 保留完整余额卡。 */}
+      {compact ? (
+        <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 px-5 py-4 flex items-center gap-8">
+          <div className="text-xs text-label-tertiary">
+            累计充值<div className="text-sm text-label tabular-nums mt-0.5">{wallet?.lifetime_purchased ?? 0} Tokens</div>
           </div>
-          <div>
-            <div>累计消费</div>
-            <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} Tokens</div>
+          <div className="text-xs text-label-tertiary">
+            累计消费<div className="text-sm text-label tabular-nums mt-0.5">{wallet?.lifetime_spent ?? 0} Tokens</div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6 md:col-start-1 md:row-start-1">
+          <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Tokens 余额</p>
+          <div className="flex items-baseline gap-2">
+            <Coin size={28} weight="fill" className="text-amber-500" />
+            <span className="text-4xl font-semibold text-label tabular-nums">{wallet?.ucoins ?? 0}</span>
+            <span className="text-sm text-label-secondary">Tokens</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-4 text-xs text-label-tertiary">
+            <div>
+              <div>累计充值</div>
+              <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} Tokens</div>
+            </div>
+            <div>
+              <div>累计消费</div>
+              <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} Tokens</div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top-up packages (right, col2 spans both rows) */}
       <div className="md:col-start-2 md:row-start-1 md:row-span-2 min-w-0">

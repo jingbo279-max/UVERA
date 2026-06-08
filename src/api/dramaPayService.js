@@ -121,13 +121,15 @@ export const fetchEpisodeAccess = async ({ episodeId }) => {
  * we don't need a dedicated worker endpoint. Falls back to a hardcoded
  * matching the migration default if the call fails.
  */
+// §2026-06-09 货币合并:Token 档(÷5,$1 = 20 Tokens)。与 system_settings.ucoins_packages
+//   一致;字段名沿用 ucoins/bonus,值现为 Token。仅在后端取档失败时兜底。
 const FALLBACK_PACKAGES = [
-  { id: 'pkg_099_first', price_cents: 99,   ucoins: 200,  bonus: 100,  first_charge: true, label: '$0.99 首充翻倍' },
-  { id: 'pkg_199',       price_cents: 199,  ucoins: 200,  bonus: 0,    label: '$1.99' },
-  { id: 'pkg_499',       price_cents: 499,  ucoins: 520,  bonus: 20,   label: '$4.99' },
-  { id: 'pkg_999',       price_cents: 999,  ucoins: 1100, bonus: 100,  label: '$9.99' },
-  { id: 'pkg_1999',      price_cents: 1999, ucoins: 2300, bonus: 300,  label: '$19.99' },
-  { id: 'pkg_4999',      price_cents: 4999, ucoins: 6000, bonus: 1000, label: '$49.99' },
+  { id: 'pkg_099_first', price_cents: 99,   ucoins: 40,   bonus: 20,   first_charge: true, label: '$0.99 首充翻倍' },
+  { id: 'pkg_199',       price_cents: 199,  ucoins: 40,   bonus: 0,    label: '$1.99' },
+  { id: 'pkg_499',       price_cents: 499,  ucoins: 104,  bonus: 4,    label: '$4.99' },
+  { id: 'pkg_999',       price_cents: 999,  ucoins: 220,  bonus: 20,   label: '$9.99' },
+  { id: 'pkg_1999',      price_cents: 1999, ucoins: 460,  bonus: 60,   label: '$19.99' },
+  { id: 'pkg_4999',      price_cents: 4999, ucoins: 1200, bonus: 200,  label: '$49.99' },
 ];
 
 export const fetchUcoinsPackages = async () => {
