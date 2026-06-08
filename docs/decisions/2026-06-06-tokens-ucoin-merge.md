@@ -85,6 +85,31 @@ tags: [currency, tokens, ucoin, wallet, drama-pay, billing, migration, backend]
 
 > 价格($/cents)全不变 → 费的 Stripe products/prices **金额不用改**,只改"买到多少 Token"的展示/到账数量(后端到账逻辑由 Claude 改)。
 
+### Stripe 文案(精确字符串,给费照填)
+
+充值档位的 Stripe **product 名称 / 描述**(已改 Tokens、÷4 后):
+
+| package_id | $ | Product name | Description |
+|---|---|---|---|
+| pkg_099_first(首充翻倍) | $0.99 | `50 Tokens` | `25 + 25 bonus = 50 Tokens` |
+| pkg_199 | $1.99 | `50 Tokens` | `50 Tokens` |
+| pkg_499 | $4.99 | `130 Tokens` | `125 + 5 bonus = 130 Tokens` |
+| pkg_999 | $9.99 | `275 Tokens` | `250 + 25 bonus = 275 Tokens` |
+| pkg_1999 | $19.99 | `575 Tokens` | `500 + 75 bonus = 575 Tokens` |
+| pkg_4999 | $49.99 | `1500 Tokens` | `1250 + 250 bonus = 1500 Tokens` |
+
+> pack 的 Stripe product 名/描述现由 worker **代码动态生成**(`_worker.js` L8725-8727,模板 `${ucoins} U-Coins`)。Claude 改 worker 时把单位词 `U-Coins`→`Tokens`,数量随迁移后的 packages 配置自动变成上表值。**若费改走 Stripe 预建 Products,就按上表 name/description 建。**
+
+**其余 Stripe Dashboard 项(费确认/改):**
+- **Lite**(代码用 `liteProductId`,名字在 Dashboard):确认为 `100 Tokens / Lite`,**无 Ucoin/U-Coins**。
+- **订阅**(Starter/Creator/Studio,`priceId`):套餐名无 Ucoin,无需改;顺手确认。
+- **Statement descriptor**(信用卡对账单,账户级):确认通用 `UVERA`,不含 Ucoin。
+- **收据/发票**:由上面 product 名派生,改完自动跟着变。
+
+**FYI(Stripe 展示但与本次合并无关,不用动):**
+- 整剧买断 product(`_worker.js` L8836)`<剧名> — 整剧买断` + 描述 `Unlock all episodes of this series, forever.` —— 非 Ucoin。
+- 订阅付款后邮件(L9567)已是「… **tokens** have been added …」✅。
+
 ### 执行顺序(Claude P1-P3,与费 Stripe 协调 cutover)
 
 - **P1 DB**:`wallet_balance ÷4 → user_credits`;`series.ucoins_per_episode ÷4`;`ucoins_packages` 改 Token 到账数(apply_migration)。
