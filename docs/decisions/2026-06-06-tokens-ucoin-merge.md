@@ -59,44 +59,45 @@ tags: [currency, tokens, ucoin, wallet, drama-pay, billing, migration, backend]
 
 ## 🔒 锁定口径(2026-06-09,Leon 拍板)
 
-- **汇率**:**4 Ucoin = 1 Token**(Token = 4¢ ≈ Lite 3.99¢,取整无小数)。
-- **存量**:全是内测数据,**不补偿**,按 ÷4 折算 + 一条迁移说明。
-- **档位**:**方案 B(保价格、÷4 减数量)**。
+- **汇率**:**5 Ucoin = 1 Token**(1 Token = 5¢,**$1 = 20 Tokens**;费最终定 2026-06-09,
+  修正早先 4:1)。
+- **存量**:全是内测数据,**不补偿**,按 ÷5 折算 + 一条迁移说明。
+- **档位**:**方案 B(保价格、÷5 减数量)**。
 - **分工**:Claude 做 **前端 + 后端(worker)+ 数据库迁移**;**费做 Stripe**(按下表建 products/prices)。
 
 ### 迁移数字(基于现有真实数据)
 
-| 项 | 现值(Ucoin) | → Token(÷4) |
+| 项 | 现值(Ucoin) | → Token(÷5) |
 |---|---|---|
-| `wallet_balance.ucoins_balance` | 80(购 200 / 花 120) | **20**(购 50 / 花 30) |
-| `series.ucoins_per_episode`(2 部剧) | 40 / 集 | **10 / 集** |
+| `wallet_balance.ucoins_balance` | 80(购 200 / 花 120) | **16**(购 40 / 花 24) |
+| `series.ucoins_per_episode`(2 部剧) | 40 / 集 | **8 / 集** |
 | `episodes.ucoins_price_override` | 全 null(继承 series) | 不变(null) |
 
-### 充值档位 → Token 档(方案 B,价格不变、token = ucoins÷4)— **费 Stripe 照此**
+### 充值档位 → Token 档(方案 B,价格不变、token = ucoins÷5)— **费 Stripe 照此**
 
-| package_id | 原 Ucoin(+bonus) | $ | → Token(base+bonus) |
+| package_id | 原 Ucoin(base+bonus) | $ | → Token(base+bonus) |
 |---|---|---|---|
-| pkg_099_first(首充翻倍) | 100+100 | $0.99 | **25 + 25 = 50** |
-| pkg_199 | 200+0 | $1.99 | **50** |
-| pkg_499 | 500+20 | $4.99 | **125 + 5 = 130** |
-| pkg_999 | 1000+100 | $9.99 | **250 + 25 = 275** |
-| pkg_1999 | 2000+300 | $19.99 | **500 + 75 = 575** |
-| pkg_4999 | 5000+1000 | $49.99 | **1250 + 250 = 1500** |
+| pkg_099_first(首充翻倍) | 100+100 | $0.99 | **20 + 20 = 40** |
+| pkg_199 | 200+0 | $1.99 | **40** |
+| pkg_499 | 500+20 | $4.99 | **100 + 4 = 104** |
+| pkg_999 | 1000+100 | $9.99 | **200 + 20 = 220** |
+| pkg_1999 | 2000+300 | $19.99 | **400 + 60 = 460** |
+| pkg_4999 | 5000+1000 | $49.99 | **1000 + 200 = 1200** |
 
 > 价格($/cents)全不变 → 费的 Stripe products/prices **金额不用改**,只改"买到多少 Token"的展示/到账数量(后端到账逻辑由 Claude 改)。
 
 ### Stripe 文案(精确字符串,给费照填)
 
-充值档位的 Stripe **product 名称 / 描述**(已改 Tokens、÷4 后):
+充值档位的 Stripe **product 名称 / 描述**(已改 Tokens、÷5 后):
 
 | package_id | $ | Product name | Description |
 |---|---|---|---|
-| pkg_099_first(首充翻倍) | $0.99 | `50 Tokens` | `25 + 25 bonus = 50 Tokens` |
-| pkg_199 | $1.99 | `50 Tokens` | `50 Tokens` |
-| pkg_499 | $4.99 | `130 Tokens` | `125 + 5 bonus = 130 Tokens` |
-| pkg_999 | $9.99 | `275 Tokens` | `250 + 25 bonus = 275 Tokens` |
-| pkg_1999 | $19.99 | `575 Tokens` | `500 + 75 bonus = 575 Tokens` |
-| pkg_4999 | $49.99 | `1500 Tokens` | `1250 + 250 bonus = 1500 Tokens` |
+| pkg_099_first(首充翻倍) | $0.99 | `40 Tokens` | `20 + 20 bonus = 40 Tokens` |
+| pkg_199 | $1.99 | `40 Tokens` | `40 Tokens` |
+| pkg_499 | $4.99 | `104 Tokens` | `100 + 4 bonus = 104 Tokens` |
+| pkg_999 | $9.99 | `220 Tokens` | `200 + 20 bonus = 220 Tokens` |
+| pkg_1999 | $19.99 | `460 Tokens` | `400 + 60 bonus = 460 Tokens` |
+| pkg_4999 | $49.99 | `1200 Tokens` | `1000 + 200 bonus = 1200 Tokens` |
 
 > pack 的 Stripe product 名/描述现由 worker **代码动态生成**(`_worker.js` L8725-8727,模板 `${ucoins} U-Coins`)。Claude 改 worker 时把单位词 `U-Coins`→`Tokens`,数量随迁移后的 packages 配置自动变成上表值。**若费改走 Stripe 预建 Products,就按上表 name/description 建。**
 
@@ -121,9 +122,10 @@ tags: [currency, tokens, ucoin, wallet, drama-pay, billing, migration, backend]
 
 通过 supabase CLI + Management API(复用 .mcp.json token,无需 DB 密码)直接应用:
 
-- **P1**(`20260609000001`)✅ — 1 用户 80 Ucoin→+20 Token(余额 6410→6430)、wallet_balance 清零、2 部剧 40→10/集、packages÷4、哨兵 set。
+- **P1**(`20260609000001`)✅ — 余额并入 user_credits、wallet_balance 清零、series/packages 折算、哨兵 set。(初按 4:1,见 P1c 修正)
 - **P2**(`20260609000002`)✅ — 3 钱包 RPC 改读/写 user_credits(验证 prosrc 全 user_credits、无 wallet_balance);签名不变 worker 零改。
-- **P2b**(`20260609000003`)✅ — `ucoins_to_usd_cents` 1→4;历史 unlock 40→10。
-- **P3 代码**(commit 见 git)✅ — `/api/wallet/balance` 读 user_credits;前端+admin Ucoin→Tokens 改名;汇率注记修正(25 Tokens≈$1)。worker/前端经费自动部署上线。
+- **P2b**(`20260609000003`)✅ — `ucoins_to_usd_cents` 设值;历史 unlock 折算。
+- **P1c 汇率修正**(`20260609000004`)✅ — 费最终定 **$1=20 Tokens(5:1)**,把 4:1 已应用结果改 5:1:余额 6430→**6426**(合并到账 20→**16**)、series 10→**8**、历史 unlock 10→**8**、汇率 4→**5**、packages÷5(pkg_199=**40 Tokens** 等)。
+- **P3 代码**(commit 见 git)✅ — `/api/wallet/balance` 读 user_credits;前端+admin Ucoin→Tokens 改名;worker Stripe/tx 文案→Tokens;汇率注记 **$1=20 Tokens**、creator 估算 /20。worker/前端经费自动部署上线。
 
-**短剧解锁/充值/退款全切 Token,钱逻辑正确。** 待费按上表建/改 Stripe products。
+**短剧解锁/充值/退款全切 Token,$1=20 Tokens,钱逻辑正确。** 待费按上表建/改 Stripe products。

@@ -210,7 +210,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                 </button>
               )}
               <p className="text-[11px] text-label-tertiary text-center">
-                付费前请确认价格。Tokens 与美元的兑换比例约 25 Tokens ≈ $1。
+                付费前请确认价格。Tokens 与美元的兑换比例:$1 = 20 Tokens。
               </p>
             </>
           )}

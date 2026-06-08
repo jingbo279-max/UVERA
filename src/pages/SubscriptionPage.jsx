@@ -778,7 +778,7 @@ export function UcoinsTopupTab({ px, compact = false }) {
           })}
         </div>
         <p className="text-[11px] text-label-tertiary mt-3">
-          约 25 Tokens ≈ $1。Stripe 处理支付,自动续费默认关闭,可随时退订。
+          $1 = 20 Tokens。Stripe 处理支付,自动续费默认关闭,可随时退订。
         </p>
       </div>
 

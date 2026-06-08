@@ -42,14 +42,14 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
   const update = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
 
   /* Live bundle-vs-singles math so creators see how "deep" their bundle
-   * discount is in real time. e.g. 12 episodes × 10 Tokens = 120 Tokens
-   * = $4.80 (§2026-06-09 货币合并后 1 Token = 4¢,即 25 Tokens ≈ $1). If they
+   * discount is in real time. e.g. 12 episodes × 8 Tokens = 96 Tokens
+   * = $4.80 (§2026-06-09 货币合并:1 Token = 5¢,即 $1 = 20 Tokens). If they
    * price bundle at $3.99, that's ~17% off vs buying every episode singly. */
   const bundleHint = useMemo(() => {
     const epCount = episodeCount || 1;
     const perEp = Number(form.ucoins_per_episode) || 0;
     const totalUcoins = perEp * epCount;
-    const totalUsdApprox = (totalUcoins / 25).toFixed(2);   // 25 Tokens ≈ $1(Token = 4¢)
+    const totalUsdApprox = (totalUcoins / 20).toFixed(2);   // $1 = 20 Tokens(Token = 5¢)
     const bundlePrice = parseFloat(form.bundle_price_usd) || 0;
     if (bundlePrice <= 0) {
       return `单买全部 ${epCount} 集 ≈ ${totalUcoins} Tokens (~$${totalUsdApprox})`;
