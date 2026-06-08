@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
 import BackButton from '../design-system/composites/BackButton.jsx';
+import GlassPane from '../design-system/composites/GlassPane.jsx';
 /* §2026-05-25 fei — Tokens tab (drama-pay topup) lives on this page now */
 import { fetchWalletBalance, createUcoinsCheckout } from '../api/dramaPayService';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
@@ -321,7 +322,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             const isCurrent = currentTier === plan.id;
             const priceData = !plan.isFree && !plan.isOneTime ? PRICES[billing][plan.id] : null;
             return (
-              <div key={plan.id} className={`relative rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30' : isCurrent ? 'border-label-quaternary bg-background-secondary' : 'border-background-tertiary bg-background'}`}>
+              <div key={plan.id} className={`relative rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
                 {plan.popular && (
                   <span className="absolute -top-2 right-4 px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white z-10">Popular</span>
                 )}
@@ -505,7 +506,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
 
       {/* ── Tokens status ── */}
       <div className={`${px} mb-8`}>
-        <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5">
+        <div className="material-regular rounded-2xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
               <div className="text-xs text-label-secondary mb-1">
@@ -558,28 +559,34 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
 
   // §2026-06-06 Step 5 — modal 模式:把整页内容包进浮层(遮罩 + 关闭 X + 圆角卡)。
   //   点遮罩或 X 关闭(onClose);卡内 stopPropagation 防误关。付款仍整页跳 Stripe。
+  // §2026-06-09 — 外壳改 <GlassPane> 磨砂浮层(visionOS Windows/Glass,radius 32 +
+  //   157° SVG stroke,跟 SparkMode 右栏同款),取代原 solid bg-background 卡(Leon
+  //   「套用我们的样式」)。close X 用 .glass-chip;contentClassName 做非滚动 flex 外框,
+  //   内层单独 overflow-y-auto → close X 钉在右上不随内容滚走。
   if (modal) {
     return (
       <div
         className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-sm p-3 sm:p-6"
         onClick={onClose}
       >
-        <div
-          className="relative w-full max-w-lg my-auto bg-background rounded-2xl shadow-2xl border border-background-tertiary overflow-hidden"
+        <GlassPane
+          radius={32}
+          className="relative w-full max-w-lg my-auto shadow-2xl"
+          contentClassName="relative z-[3] flex flex-col max-h-[calc(100dvh-48px)]"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-background-secondary/90 hover:bg-background-tertiary border border-background-tertiary flex items-center justify-center cursor-pointer transition-colors"
+            className="glass-chip absolute top-3 right-3 z-20 w-9 h-9 rounded-full flex items-center justify-center text-label cursor-pointer"
           >
             <X size={18} weight="bold" />
           </button>
-          <div className="max-h-[calc(100dvh-48px)] overflow-y-auto overscroll-contain">
+          <div className="overflow-y-auto overscroll-contain">
             {pageContent}
           </div>
-        </div>
+        </GlassPane>
       </div>
     );
   }
@@ -654,7 +661,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
   if (loading) {
     return (
       <div className={`${px} mb-8`}>
-        <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-5 flex items-center gap-3 text-label-tertiary">
+        <div className="material-regular rounded-2xl p-5 flex items-center gap-3 text-label-tertiary">
           <CircleNotch size={18} className="animate-spin" /> Loading…
         </div>
       </div>
@@ -697,7 +704,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
           (与左栏 Current Balance + Lifetime 累计卡重复,整张不显示);modal/独立页
           showBalance=true 显示。compact 控制单列 vs 两列布局(独立页两列)。 */}
       {showBalance && (
-        <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6 md:col-start-1 md:row-start-1">
+        <div className="material-thin rounded-2xl p-6 md:col-start-1 md:row-start-1">
           <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Tokens balance</p>
           <div className="flex items-baseline gap-2">
             <Coin size={28} weight="fill" className="text-amber-500" />
@@ -734,7 +741,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                 className={`relative px-4 py-4 rounded-xl border transition-all text-left ${
                   isFirstChargeOnly
                     ? 'border-accent bg-accent/5 hover:bg-accent/10'
-                    : 'border-background-tertiary bg-background-secondary hover:border-accent hover:bg-accent/5'
+                    : 'material-regular border-transparent hover:border-accent'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {isFirstChargeOnly && (
