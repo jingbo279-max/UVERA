@@ -6756,9 +6756,9 @@ const RuntimeSettingsCard = () => {
     },
     ucoins_to_usd_cents: {
       title: 'Tokens → USD 汇率 (cents)',
-      suffix: 'cents per coin',
-      help: 'Conversion rate for settlement math (ucoins_gmv_cents = ucoins_consumed × rate). Default 1 = 100 Tokens per USD. Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time.',
-      placeholder: '1',
+      suffix: 'cents per Token',
+      help: 'Conversion rate for settlement math (gmv_cents = tokens_consumed × rate). §2026-06-09 货币合并:现值 5 = 1 Token 值 5¢,即 $1 = 20 Tokens。Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time.',
+      placeholder: '5',
       group: 'Drama paywall',
     },
     default_include_acquisition_cost: {
@@ -6771,8 +6771,8 @@ const RuntimeSettingsCard = () => {
     ucoins_packages: {
       title: 'Tokens 充值档位 (JSON)',
       suffix: '',
-      help: 'JSON array of {id, price_cents, ucoins, bonus?, first_charge?, label?}. Each becomes a Stripe checkout button in /subscription?tab=ucoins. Example: [{"id":"pkg_099","price_cents":99,"ucoins":200,"bonus":100,"first_charge":true,"label":"$0.99 首充翻倍"}]',
-      placeholder: '[{"id":"pkg_199","price_cents":199,"ucoins":200,"label":"$1.99"}, ...]',
+      help: 'JSON array of {id, price_cents, ucoins, bonus?, first_charge?, label?}(字段名沿用 ucoins,值现为 Token,$1 = 20 Tokens)。Each becomes a Stripe checkout button in Wallet「Top up」. Example: [{"id":"pkg_099","price_cents":99,"ucoins":40,"bonus":20,"first_charge":true,"label":"$0.99 首充翻倍"}]',
+      placeholder: '[{"id":"pkg_199","price_cents":199,"ucoins":40,"label":"$1.99"}, ...]',
       group: 'Drama paywall',
     },
     drama_member_tiers: {
