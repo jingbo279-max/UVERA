@@ -51,37 +51,8 @@ const PLANS = [
       '6 daily login tokens + 20 welcome tokens',
     ],
   },
-  /* 2026-05-08 Leon — Lite intro plan ($3.99 / 100 tokens).
-   * 2026-05-09 费 — pivoted from "paid trial that auto-converts to Starter"
-   * to a clean ONE-TIME purchase: $3.99 buys 100 tokens, no subscription,
-   * no trial, no auto-conversion. Stripe mode='payment'. Webhook handles
-   * checkout.session.completed → grants tokens + sets tier='lite'.
-   * User can re-buy Lite or upgrade to a recurring plan whenever.
-   * 2026-05-15 — copy honest about scope: Lite is purely additive tokens,
-   * NOT a feature unlock. Per PLAN_LIMITS, tier='lite' falls back to
-   * free limits (480p, watermark, 1 Actor). Re-buy ladder: $3.99 → $5.99 → $7.99
-   * with time-decay cooldown (see lite_price_cooldown_hours in system_settings).
-   */
-  {
-    id: 'lite',
-    name: 'Lite',
-    icon: Sparkle,
-    color: 'text-indigo-500 dark:text-indigo-400',
-    accent: 'indigo',
-    isFree: false,
-    isOneTime: true,
-    oneTimePrice: 3.99,
-    backendReady: true,
-    credits: '100 tokens · one-time',
-    gen: null,
-    desc: 'One-time top-up · no recurring charge',
-    features: [
-      '100 tokens added to your balance (no expiry)',
-      'Pay once — no auto-renewal',
-      'Re-buy anytime: $3.99 → $5.99 → $7.99',
-      'Subscription tier (Free / Starter / etc.) unchanged',
-    ],
-  },
+  /* §2026-06-09 — Lite 一次性 token top-up 方案已删除:Tokens 充值(token packs)
+   * 已覆盖其"一次性买 token"功能,重复。Lite 的后端/checkout 代码暂保留(无入口)。 */
   {
     id: 'starter',
     name: 'Starter',
@@ -786,36 +757,8 @@ export function UcoinsTopupTab({ px, compact = false }) {
         </p>
       </div>
 
-      {/* Tx history (left, col1 row2)。§2026-06-09 compact(Wallet Top up)模式不显示
-          —— 与左栏统一 Transactions 流水重复;仅独立 /subscription 页显示。 */}
-      {!compact && wallet?.recent_tx && wallet.recent_tx.length > 0 && (
-        <div className="md:col-start-1 md:row-start-2">
-          <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">近期流水</h3>
-          <div className="space-y-1">
-            {wallet.recent_tx.slice(0, 8).map(tx => (
-              <div
-                key={tx.id || `${tx.created_at}-${tx.amount}`}
-                className="flex items-center justify-between px-4 py-3 rounded-lg border border-background-tertiary bg-background-secondary"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-label truncate">{tx.description || tx.tx_type}</p>
-                  <p className="text-[11px] text-label-tertiary">
-                    {tx.created_at ? new Date(tx.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
-                  </p>
-                </div>
-                <div className={`font-semibold tabular-nums ml-3 ${
-                  tx.amount > 0 ? 'text-emerald-600 dark:text-emerald-400'
-                  : tx.amount < 0 ? 'text-label'
-                  : 'text-label-tertiary'
-                }`}>
-                  {tx.amount > 0 ? `+${tx.amount}` : tx.amount}
-                  {tx.amount === 0 && '·'}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* §2026-06-09 — 「近期流水」整块删除:充值页只做购买,不展示流水。
+          Wallet(/settings)的右栏统一 Transactions 才是查流水的地方。 */}
       </div>{/* end two-column grid */}
     </div>
   );
