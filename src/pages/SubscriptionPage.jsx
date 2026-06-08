@@ -914,8 +914,17 @@ export function UcoinsTopupTab({ px }) {
         </div>
       )}
 
-      {/* Balance card */}
-      <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6">
+      {error && (
+        <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </div>
+      )}
+
+      {/* §2026-06-06 — 两栏(对齐 Subscription tab):左 余额(row1)+流水(row2) /
+          右 充值档位(跨两行)。grid 显式定位,DOM 不重排。移动端 grid-cols-1 单列。 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 md:items-start">
+      {/* Balance card (left, col1 row1) */}
+      <div className="rounded-2xl bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20 p-6 md:col-start-1 md:row-start-1">
         <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Ucoin 余额</p>
         <div className="flex items-baseline gap-2">
           <Coin size={28} weight="fill" className="text-amber-500" />
@@ -934,16 +943,10 @@ export function UcoinsTopupTab({ px }) {
         </div>
       </div>
 
-      {error && (
-        <div className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-600 dark:text-red-400">
-          {error}
-        </div>
-      )}
-
-      {/* Top-up packages */}
-      <div>
+      {/* Top-up packages (right, col2 spans both rows) */}
+      <div className="md:col-start-2 md:row-start-1 md:row-span-2 min-w-0">
         <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">充值档位</h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           {packages.map(pkg => {
             const isFirstChargeOnly = pkg.first_charge;
             const isProcessing = checkingOut === pkg.id;
@@ -986,9 +989,9 @@ export function UcoinsTopupTab({ px }) {
         </p>
       </div>
 
-      {/* Tx history */}
+      {/* Tx history (left, col1 row2) */}
       {wallet?.recent_tx && wallet.recent_tx.length > 0 && (
-        <div>
+        <div className="md:col-start-1 md:row-start-2">
           <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">近期流水</h3>
           <div className="space-y-1">
             {wallet.recent_tx.slice(0, 8).map(tx => (
@@ -1015,6 +1018,7 @@ export function UcoinsTopupTab({ px }) {
           </div>
         </div>
       )}
+      </div>{/* end two-column grid */}
     </div>
   );
 }
