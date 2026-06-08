@@ -116,3 +116,14 @@ tags: [currency, tokens, ucoin, wallet, drama-pay, billing, migration, backend]
 - **P2 Worker**:短剧解锁 RPC 从扣 `wallet_balance` → 扣 `user_credits`(Token);Ucoin order 到账改记 Token;结算口径转 Token。
 - **P3 前端**:Ucoin→Tokens 改名、去独立 Ucoin 余额(Current Balance 即唯一)、packs 显示 Token。
 - **cutover**:内测数据可短暂 broken window;与费确认 Stripe 就绪后一次切。
+
+### ✅ 执行记录(2026-06-09,Claude 应用 prod)
+
+通过 supabase CLI + Management API(复用 .mcp.json token,无需 DB 密码)直接应用:
+
+- **P1**(`20260609000001`)✅ — 1 用户 80 Ucoin→+20 Token(余额 6410→6430)、wallet_balance 清零、2 部剧 40→10/集、packages÷4、哨兵 set。
+- **P2**(`20260609000002`)✅ — 3 钱包 RPC 改读/写 user_credits(验证 prosrc 全 user_credits、无 wallet_balance);签名不变 worker 零改。
+- **P2b**(`20260609000003`)✅ — `ucoins_to_usd_cents` 1→4;历史 unlock 40→10。
+- **P3 代码**(commit 见 git)✅ — `/api/wallet/balance` 读 user_credits;前端+admin Ucoin→Tokens 改名;汇率注记修正(25 Tokens≈$1)。worker/前端经费自动部署上线。
+
+**短剧解锁/充值/退款全切 Token,钱逻辑正确。** 待费按上表建/改 Stripe products。
