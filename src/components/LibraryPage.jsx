@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn, ArrowsClockwise } from '@phosphor-icons/react';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
+import { openSubscriptionModal } from '../utils/subscriptionModal';
 import { VideoReplayButton } from '../design-system/composites/VideoOverlayButtons';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
@@ -924,7 +925,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   if (!canAddMore) {
                     const handleUpgrade = () => {
                       window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'actor_slots', currentTier: userTier, nextTier } }));
-                      if (nextTier) navigate('/subscription');
+                      if (nextTier) openSubscriptionModal();
                     };
                     return (
                       <div

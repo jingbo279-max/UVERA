@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
+import { openSubscriptionModal } from '../utils/subscriptionModal';
 import { generateConceptDesign, generateImageAsset, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics, reconcileStuckVideos } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
 // §2026-05-25 fei — inline error banner, replaces alert() for Seedance /
@@ -4788,7 +4789,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <li className="flex gap-2"><span className="text-accent">✓</span><span>All Series features included</span></li>
                   </ul>
                   <button
-                    onClick={() => navigate('/subscription')}
+                    onClick={() => openSubscriptionModal()}
                     className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer"
                   >
                     Upgrade to {TIER_DISPLAY[tierUnlocking('flow')]?.label}
@@ -4869,7 +4870,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <li className="flex gap-2"><span className="text-accent">✓</span><span>1080p output, no watermark</span></li>
           </ul>
           <button
-            onClick={() => navigate('/subscription')}
+            onClick={() => openSubscriptionModal()}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer"
           >
             Upgrade to {TIER_DISPLAY[tierUnlocking('series')]?.label}
@@ -5996,7 +5997,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <p className="text-xs text-label-tertiary -mt-2 flex items-center gap-1.5">
                   <Lock size={12} weight="fill" className="text-label-tertiary" />
                   Output includes Uvera watermark.{' '}
-                  <button onClick={() => navigate('/subscription')} className="text-accent hover:underline cursor-pointer">
+                  <button onClick={() => openSubscriptionModal()} className="text-accent hover:underline cursor-pointer">
                     Upgrade to remove
                   </button>
                 </p>
@@ -6785,7 +6786,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         window.dispatchEvent(new CustomEvent('NEOAI_UPGRADE_MODAL', { detail: { feature: 'actor_slots', currentTier: userTier, nextTier } }));
                         /* 同时直接跳订阅页 — 比 modal 更直接,modal 由全局 listener
                            接管,navigate 不冲突。 */
-                        if (nextTier) navigate('/subscription');
+                        if (nextTier) openSubscriptionModal();
                       };
                       return (
                         <div
@@ -7667,7 +7668,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        <p className="text-xs text-label-tertiary mt-3 flex items-center gap-1.5">
                          <Lock size={12} weight="fill" className="text-label-tertiary" />
                          Output includes Uvera watermark.{' '}
-                         <button onClick={() => navigate('/subscription')} className="text-accent hover:underline cursor-pointer">
+                         <button onClick={() => openSubscriptionModal()} className="text-accent hover:underline cursor-pointer">
                            Upgrade to remove
                          </button>
                        </p>
@@ -8238,7 +8239,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 Cancel
               </button>
               <button
-                onClick={() => { setTokenAlert(null); navigate('/subscription'); }}
+                onClick={() => { setTokenAlert(null); openSubscriptionModal(); }}
                 className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 Top up

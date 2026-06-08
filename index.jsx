@@ -24,6 +24,7 @@ import SeriesTreeOverlay from './src/components/SeriesTreeOverlay';
 import StudioPage        from './src/components/StudioPage';
 import SearchResults     from './src/components/SearchResults';
 import SubscriptionPage  from './src/pages/SubscriptionPage';
+import { SUBSCRIPTION_MODAL_EVENT } from './src/utils/subscriptionModal';
 import AuthPage          from './src/pages/AuthPage';
 // SegmentedControl now rendered inside NavigationBar (Header) for both mobile & desktop
 import BottomTabBar      from './src/design-system/composites/BottomTabBar';
@@ -578,6 +579,15 @@ function IndexPage() {
      Cannot reuse sidebar.isOpen because useSidebarState has a useEffect that
      auto-resets isOpen=false on non-mobile viewports. */
   const [forcedOverlayOpen, setForcedOverlayOpen] = useState(false);
+
+  // §2026-06-06 Step 5 — 订阅浮窗:CTA 调 openSubscriptionModal() 触发全局事件,
+  //   此处接住并以浮层盖在当前页上(不切 activeSection、不离开原流程)。关闭即回原页。
+  const [subModalOpen, setSubModalOpen] = useState(false);
+  useEffect(() => {
+    const open = () => setSubModalOpen(true);
+    window.addEventListener(SUBSCRIPTION_MODAL_EVENT, open);
+    return () => window.removeEventListener(SUBSCRIPTION_MODAL_EVENT, open);
+  }, []);
 
   /* 2026-05-08 Leon — 'create' 从 forced overlay 列表移除：
    * Create 频道 (StoryGenerator 入口) 是 section page，非 modal/immerse，
@@ -1665,6 +1675,16 @@ function IndexPage() {
               setActiveSeriesTree(null);
               window.location.href = '/create';
             }}
+          />
+        )}
+
+        {/* §2026-06-06 Step 5 — 订阅浮窗:盖在当前页上,关闭回原页(付款走 Stripe
+            整页跳转,返回落 /subscription 整页显示成功)。 */}
+        {subModalOpen && (
+          <SubscriptionPage
+            modal
+            isSmallScreen={isSmallScreen}
+            onClose={() => setSubModalOpen(false)}
           />
         )}
     </div>

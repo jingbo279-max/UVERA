@@ -159,7 +159,7 @@ const CTA_COPY = {
 };
 
 /* ─── Component ─── */
-export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free', embedded = false }) {
+export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free', embedded = false, modal = false, onClose }) {
   const [billing, setBilling] = useState('monthly');
   const [selectedPlan, setSelectedPlan] = useState('creator');
   const [credits, setCredits] = useState(0);
@@ -363,7 +363,8 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
 
   // Desktop: align with Discover (MasonryGrid inner section uses 92/56).
   // Mobile: matches MasonryGrid's px-4.
-  const px = isSmallScreen ? 'px-4' : 'pl-[92px] pr-[56px]';
+  // modal 模式下用常规内边距(不要整页那种 92px 左缩进);否则对齐 Discover。
+  const px = modal ? 'px-5 sm:px-6' : (isSmallScreen ? 'px-4' : 'pl-[92px] pr-[56px]');
 
   // §2026-06-06 — embedded 变体:供 Settings → Wallet → Subscription tab 右栏复用。
   //   只渲染 billing 切换 + 垂直可展开 plan accordion;每卡右上角「Upgrade to X」直接
@@ -453,7 +454,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
     );
   }
 
-  return (
+  const pageContent = (
     <div className="pb-16">
 
       {/* ── Checkout success banner ──
@@ -518,7 +519,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
 
       {/* ── Page header ── */}
       <div className={`${px} pt-6 pb-8`}>
-        <BackButton className="mb-4" />
+        {!modal && <BackButton className="mb-4" />}
         <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Account</p>
         <h2
           className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
@@ -810,12 +811,45 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
       </>}{/* end subscription tab body */}
 
       {/* Page-bottom footer with legal-doc links — Subscription is a logical home
-          since users see legal terms before/after committing to a paid plan. */}
-      <div className="mt-12">
-        <Footer />
-      </div>
+          since users see legal terms before/after committing to a paid plan.
+          modal 模式不显示整页 footer。 */}
+      {!modal && (
+        <div className="mt-12">
+          <Footer />
+        </div>
+      )}
     </div>
   );
+
+  // §2026-06-06 Step 5 — modal 模式:把整页内容包进浮层(遮罩 + 关闭 X + 圆角卡)。
+  //   点遮罩或 X 关闭(onClose);卡内 stopPropagation 防误关。付款仍整页跳 Stripe。
+  if (modal) {
+    return (
+      <div
+        className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-sm p-3 sm:p-6"
+        onClick={onClose}
+      >
+        <div
+          className="relative w-full max-w-5xl my-auto bg-background rounded-2xl shadow-2xl border border-background-tertiary overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-background-secondary/90 hover:bg-background-tertiary border border-background-tertiary flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <X size={18} weight="bold" />
+          </button>
+          <div className="max-h-[calc(100dvh-48px)] overflow-y-auto overscroll-contain">
+            {pageContent}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return pageContent;
 }
 
 /* ──────────────────────────────────────────────────────────────────────
