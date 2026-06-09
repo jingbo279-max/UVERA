@@ -428,32 +428,30 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         {/* §2026-06-09 (Leon)— 「Lifetime」section 标题并入卡内顶部(同 Current Plan
             处理);去掉外层 h4。 */}
         <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
-          {/* §2026-06-09 (Leon)— Token 值可能多位(几万~百万),3-across 横排
-              (Transactions + 两个大数同行)必溢出 → 改标题在上、Earned/Spent 两列在下,
-              每列 ~半卡宽容纳大数值;min-w-0 + truncate 兜底防极端值撑爆栅格。
-              标题保留 Lifetime(小标签)+ Transactions(标题,样式同 Current Plan+Creator)。 */}
-          <div className="mb-5">
-            <div className="text-sm text-label-secondary font-medium mb-1">Lifetime</div>
-            <div className="text-xl font-medium text-label mb-4">Transactions</div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="min-w-0">
-                <div className="text-xs text-label-tertiary mb-1">Earned</div>
-                <div className="text-2xl font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs text-label-tertiary mb-1">Spent</div>
-                <div className="text-2xl font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
-              </div>
+          {/* §2026-06-09 (Leon)— 顶行:eyebrow「Lifetime Transactions」(与 Current
+              Balance 同级 text-sm secondary,Transactions 并入、不再单做大标题)+ 右上
+              「View all」CTA(仿其他卡 Change plan/Top up 的位置,与 eyebrow 平行)。 */}
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="text-sm text-label-secondary font-medium min-w-0 truncate">Lifetime Transactions</div>
+            <button
+              onClick={() => setRightPane('transactions')}
+              className="flex-shrink-0 px-4 py-2 rounded-xl bg-background border border-background-tertiary text-label-secondary text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              View all{txTotal != null ? ` (${txTotal})` : ''} →
+            </button>
+          </div>
+          {/* §2026-06-09 (Leon)— 784/183 字号降级(text-2xl→text-lg,不再与 Current
+              Balance 601 同级);两列 + min-w-0/truncate 兜底大数值不撑爆。 */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="min-w-0">
+              <div className="text-xs text-label-tertiary mb-1">Earned</div>
+              <div className="text-lg font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs text-label-tertiary mb-1">Spent</div>
+              <div className="text-lg font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
             </div>
           </div>
-          {/* §2026-06-09 (Leon)— 换标准 bordered secondary(原 accent/10 + accent 字
-              暴露主题色过多),与 Manage Subscription / View Invoices 同款。 */}
-          <button
-            onClick={() => setRightPane('transactions')}
-            className="mt-4 w-full px-4 py-2.5 rounded-xl bg-background border border-background-tertiary text-label-secondary text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            View all{txTotal != null ? ` (${txTotal})` : ''} →
-          </button>
         </div>
       </div>
         </section>
