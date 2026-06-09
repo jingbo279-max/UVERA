@@ -34,12 +34,13 @@ export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' 
       </div>
       {onTopUp && (
         <div className="w-full md:w-auto flex-shrink-0">
+          {/* §2026-06-09 (Leon)— 与 Wallet「Change plan」CTA 统一:去 icon/shadow,
+              px-4 py-2 accent pill。 */}
           <button
             type="button"
             onClick={onTopUp}
-            className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 shadow-md shadow-accent/20"
+            className="w-full md:w-auto px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap flex items-center justify-center"
           >
-            <Coin size={16} weight="fill" />
             Top up
           </button>
         </div>
