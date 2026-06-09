@@ -586,10 +586,12 @@ function IndexPage() {
   useEffect(() => {
     const open = () => setSubModalOpen(true);
     window.addEventListener(SUBSCRIPTION_MODAL_EVENT, open);
-    // §2026-06-09 — URL 直达:?subscribe=1 进站自动开订阅浮窗(给 Leon 临时链接
-    //   直接落到 modal 上仔细查看 light-mode 样式)。
+    // §2026-06-09 — 进站自动开订阅浮窗:?subscribe=1 直达,或落在 /subscription
+    //   (Stripe 付款回跳 success_url 仍是 /subscription?checkout=... / ?tab=ucoins;
+    //   独立全页已删 → 改由浮窗接住 ?checkout 成功 banner + 余额轮询)。
     if (typeof window !== 'undefined' &&
-        new URLSearchParams(window.location.search).get('subscribe') === '1') {
+        (new URLSearchParams(window.location.search).get('subscribe') === '1' ||
+         window.location.pathname.startsWith('/subscription'))) {
       setSubModalOpen(true);
     }
     return () => window.removeEventListener(SUBSCRIPTION_MODAL_EVENT, open);
@@ -1104,27 +1106,21 @@ function IndexPage() {
           </div>
           )}
 
-          {activeSection === 'subscription' ? (
-            /* ── Subscription page (no player) ──────────────────────── */
-            <div
-              className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
-              style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
-            >
-              <SubscriptionPage
-                isSmallScreen={isSmallScreen}
-                currentTier="free"
-              />
-            </div>
-
-          ) : ['wallet', 'settings', 'preferences', 'help', 'legal'].includes(activeSection) ? (
-            /* ── Settings and User Functionality ───────────────────────── */
+          {['wallet', 'settings', 'preferences', 'help', 'legal', 'subscription'].includes(activeSection) ? (
+            /* ── Settings / Wallet ──────────────────────────────────────
+               §2026-06-09 (Leon)— 'subscription' 独立全页(孤儿)已删:Header
+               Upgrade CTA 改开浮窗(openSubscriptionModal);/subscription URL
+               (Stripe 付款回跳 success_url 仍是 /subscription?... / 直达)渲染
+               Wallet 作底,订阅 + 充值 UI 全走浮窗(下方 subModalOpen 自动开,
+               浮窗内含 ?checkout 成功 banner + 余额轮询)。activeTab 把
+               'subscription' 归到 'wallet'。 */
             <div
               className={`flex-1 min-h-0 overflow-y-auto overscroll-y-none ${getMainPaddingLeft(sidebar.mode)} ${isSmallScreen ? 'pt-1' : 'pt-20'}`}
               style={isSmallScreen ? { paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' } : undefined}
             >
               <SettingsPage
                 isSmallScreen={isSmallScreen}
-                activeTab={activeSection}
+                activeTab={activeSection === 'subscription' ? 'wallet' : activeSection}
                 onTabChange={setActiveSection}
                 darkMode={darkMode}
                 setDarkMode={setDarkMode}

@@ -10,6 +10,7 @@ import SegmentedControl from './SegmentedControl';
 import GlassButton from '../primitives/GlassButton';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
 import useUcoinsWallet from '../../hooks/useUcoinsWallet';
+import { openSubscriptionModal } from '../../utils/subscriptionModal';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
 import { getUserLang, setUserLang } from '../../utils/i18n';
 
@@ -474,7 +475,7 @@ export default function Header({
              * upgrade-glow rainbow underglow 保留不动。 */}
             <button
               ref={ctaRef}
-              onClick={() => setActiveSection?.('subscription')}
+              onClick={() => openSubscriptionModal()}
               className="upgrade-glow flex items-center cursor-pointer transition-all duration-300"
               style={{
                 position: 'relative',
