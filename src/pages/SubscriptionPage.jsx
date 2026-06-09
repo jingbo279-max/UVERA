@@ -8,6 +8,7 @@ import {
 import Footer from '../components/Footer.jsx';
 import BackButton from '../design-system/composites/BackButton.jsx';
 import GlassPane from '../design-system/composites/GlassPane.jsx';
+import SegmentedControl from '../design-system/composites/SegmentedControl.jsx';
 import TokenBalanceCard from '../components/TokenBalanceCard';
 /* §2026-05-25 fei — Tokens tab (drama-pay topup) lives on this page now */
 import { fetchWalletBalance, createUcoinsCheckout } from '../api/dramaPayService';
@@ -487,30 +488,18 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           </>
         )}
 
-        {/* §2026-05-25 fei — Tab switcher */}
-        <div className={`${modal ? '' : 'mt-5'} inline-flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]`}>
-          <button
-            onClick={() => setActiveTab('subscription')}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'subscription'
-                ? 'bg-background text-label shadow-sm'
-                : 'text-label-secondary hover:text-label'
-            }`}
-          >
-            <Crown size={12} weight={activeTab === 'subscription' ? 'fill' : 'regular'} />
-            Subscription
-          </button>
-          <button
-            onClick={() => setActiveTab('ucoins')}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'ucoins'
-                ? 'bg-background text-label shadow-sm'
-                : 'text-label-secondary hover:text-label'
-            }`}
-          >
-            <Coin size={12} weight={activeTab === 'ucoins' ? 'fill' : 'regular'} />
-            Top up
-          </button>
+        {/* §2026-06-09 (Leon)— 切换器改用 design-system <SegmentedControl>(全站统一,
+            dual-track iOS/visionOS + light/dark),水平居中。取代原 ad-hoc pill。 */}
+        <div className={`${modal ? '' : 'mt-5'} flex justify-center`}>
+          <SegmentedControl
+            className="w-full max-w-[280px]"
+            segments={[
+              { value: 'subscription', label: 'Subscription' },
+              { value: 'ucoins', label: 'Top up' },
+            ]}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
         </div>
       </div>
 
