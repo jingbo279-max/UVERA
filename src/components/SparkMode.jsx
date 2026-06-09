@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
-  CaretUp, CaretDown, Heart, BookmarkSimple, ShareNetwork,
-  FilmStrip, SpeakerHigh, SpeakerSlash,
+  CaretUp, CaretDown, Heart, BookmarkSimple, ShareNetwork, ChatCircle,
+  FilmStrip, SpeakerHigh, SpeakerSlash, DotsThreeVertical,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   DeviceRotate, CircleNotch,
   PictureInPicture, CaretLeft, DownloadSimple,
@@ -59,6 +59,8 @@ export default function SparkMode({
   toggleLike,
   savedItems,
   toggleSave,
+  onComment,             // §2026-06-08 Leon: (itemId) => void — 评论入口(后端待接,可选)
+  onMore,                // §2026-06-08 Leon: (item) => void — 右上角 more 菜单(后端待接,可选)
   isMuted,
   setIsMuted,
   onBack,
@@ -1593,6 +1595,19 @@ export default function SparkMode({
         <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>
           {!isFullscreen && (
             <>
+              {/* ─ Top-right: More menu — §2026-06-08 Leon ──────────────── */}
+              <div style={{
+                position: 'absolute',
+                top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+                right: 12,
+                pointerEvents: 'auto',
+              }}>
+                <MobileActionBtn
+                  onClick={() => onMore?.(item)}
+                  icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
+                />
+              </div>
+
               {/* ─ Bottom-left: author + title + tags ──────────────────── */}
               <div style={{
                 position: 'absolute', bottom: 0, left: 0, right: 72,
@@ -1714,15 +1729,22 @@ export default function SparkMode({
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
               visibility: isFullscreen ? 'hidden' : 'visible',
             }}>
-              <MobileActionBtn
-                onClick={() => toggleLike?.(item.id)}
-                icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
-                label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}
-              />
+              {/* §2026-06-08 Leon — action row 顺序:Save → Comment → Like → Share */}
               <MobileActionBtn
                 onClick={() => toggleSave?.(item.id)}
                 icon={<BookmarkSimple size={26} weight={isSaved ? 'fill' : 'regular'} style={{ color: isSaved ? '#fbbf24' : 'white' }} />}
                 label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}
+              />
+              <MobileActionBtn
+                /* §2026-06-08 Leon — 新增 Comment 按钮。评论后端尚未接入,onClick 暂留待接。 */
+                onClick={() => onComment?.(item.id)}
+                icon={<ChatCircle size={27} weight="regular" style={{ color: 'white' }} />}
+                label={item.commentsCount > 0 ? formatCompactNumber(item.commentsCount) : 'Comment'}
+              />
+              <MobileActionBtn
+                onClick={() => toggleLike?.(item.id)}
+                icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
+                label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}
               />
               <MobileActionBtn
                 icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
