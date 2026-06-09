@@ -353,7 +353,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <button
           onClick={handleClaim}
           disabled={claiming}
-          className="w-full min-h-[48px] -mt-4 px-5 py-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm font-medium hover:bg-emerald-500/15 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full min-h-[48px] -mt-6 px-5 py-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm font-medium hover:bg-emerald-500/15 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
         >
           <SparkleToken size={16} weight="fill" />
           {claiming ? 'Claiming…' : 'Claim today’s +6 tokens'}
