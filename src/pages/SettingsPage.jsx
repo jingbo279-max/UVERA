@@ -428,15 +428,19 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         {/* §2026-06-09 (Leon)— 「Lifetime」section 标题并入卡内顶部(同 Current Plan
             处理);去掉外层 h4。 */}
         <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
-          <div className="text-sm text-label-secondary font-medium mb-4">Lifetime</div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="text-xs text-label-tertiary mb-1">Earned</div>
-              <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
-            </div>
-            <div>
-              <div className="text-xs text-label-tertiary mb-1">Spent</div>
-              <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+          {/* §2026-06-09 (Leon)— Lifetime 标签与 Earned/Spent 同一行:label 左、
+              stats(两列)右,垂直居中。 */}
+          <div className="flex items-center gap-6 mb-4">
+            <div className="text-sm text-label-secondary font-medium flex-shrink-0">Lifetime</div>
+            <div className="flex-1 grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-xs text-label-tertiary mb-1">Earned</div>
+                <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+              </div>
+              <div>
+                <div className="text-xs text-label-tertiary mb-1">Spent</div>
+                <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+              </div>
             </div>
           </div>
           {/* §2026-06-09 (Leon)— 换标准 bordered secondary(原 accent/10 + accent 字
