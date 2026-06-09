@@ -349,16 +349,20 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                   <div className="min-w-0 flex flex-col gap-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-lg font-medium text-label">{plan.name}</span>
+                      {/* §2026-06-09 (Leon)— Current plan 是「状态」,改中性灰;绿色专留给
+                          「省钱」语义(Save $/yr、20% OFF),消除色彩语义冲突。 */}
                       {isCurrent && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 whitespace-nowrap">Current plan</span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">Current plan</span>
                       )}
                     </div>
                     {plan.credits && (
                       <span className="text-[11px] font-medium text-label-secondary">{plan.credits}</span>
                     )}
                   </div>
-                  {/* 右:价格 + caret;展开时 CTA 显示在价格下方 */}
-                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                  {/* 右:价格 + caret;下方 Save(yearly)与左栏额度 subline 等高对齐;
+                      展开时 CTA 显示在价格下方。§2026-06-09 (Leon)— Save 从带 padding 的
+                      pill 改纯文字 + gap 收紧,不再额外撑高(yearly/monthly 卡同高)。 */}
+                  <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
                     <div className="flex items-center gap-2">
                       {plan.isFree ? (
                         <span className="text-lg font-medium text-label-secondary">Free</span>
@@ -370,11 +374,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                       <CaretDown size={16} weight="bold" className={`transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`} />
                     </div>
                     {billing === 'yearly' && priceData?.save && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">Save ${priceData.save}/yr</span>
+                      <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Save ${priceData.save}/yr</span>
                     )}
                     {/* CTA:折叠不显示;展开(isSelected)且非当前/非免费时,显示在价格下方 */}
                     {isSelected && !isCurrent && !plan.isFree && (
-                      <button type="button" onClick={(e) => { e.stopPropagation(); handleCheckout(plan.id); }} disabled={isProcessing} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 whitespace-nowrap">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); handleCheckout(plan.id); }} disabled={isProcessing} className="mt-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 whitespace-nowrap">
                         {isProcessing
                           ? '…'
                           : plan.isOneTime
