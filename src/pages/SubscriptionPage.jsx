@@ -526,7 +526,9 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           徽标动物园 + 重复当前套餐信息)整张移除:当前套餐已在下方 plan 列表标注;
           余额单位、Top up 入口由共享组件统一。Top up → 切 ucoins tab。 */}
       <div className={`${px} mb-8`}>
-        <TokenBalanceCard credits={sharedWallet?.ucoins ?? credits} onTopUp={() => setActiveTab('ucoins')} />
+        {/* §2026-06-09 (Leon「两处 Top up 重叠」)— 不传 onTopUp:顶部已有「Top up」tab
+            作唯一入口,余额卡再放 Top up 按钮重复。Wallet 无 tab → 那边仍传 onTopUp。 */}
+        <TokenBalanceCard credits={sharedWallet?.ucoins ?? credits} />
       </div>
 
 
