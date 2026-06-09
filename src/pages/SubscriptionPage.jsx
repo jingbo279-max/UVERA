@@ -688,7 +688,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
         )}
         <div>
           <div className="h-3 w-20 bg-label-quaternary/20 rounded mb-3 animate-pulse" />
-          <div className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
+          <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="h-[88px] rounded-xl bg-background-secondary border border-background-tertiary animate-pulse" />
             ))}

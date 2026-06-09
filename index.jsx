@@ -240,6 +240,16 @@ function IndexPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
+
+  /* §2026-06-10 — immerse 来源路由追踪。
+   *   currentPathRef: 每次 render 同步当前 pathname,供 openImmerse 在点击瞬间
+   *     无 dep churn 地读到"从哪进的沉浸态"。
+   *   immerseOriginRef: openImmerse 记录非-discover 来源(主页 /profile、他人
+   *     主页 /u/:id、搜索 /search 等),exitImmerse 退出时回到该来源;来源是
+   *     discover 自身则存 null → 退出仍落 /discover/browse(原行为)。 */
+  const currentPathRef = useRef(location.pathname);
+  currentPathRef.current = location.pathname;
+  const immerseOriginRef = useRef(null);
   const defaultSection = pathToSection(location.pathname) || 'discover';
   /* URL → discover 频道形态解析。
    *   /discover            → device default：mobile immerse / desktop browse
@@ -675,6 +685,10 @@ function IndexPage() {
      * 再弹回 → 甲方报"闪回首页2次再切回"。改由 navigate → effect1(route→state)
      * 单向推导 section='discover',无竞态。discoverView/sparkItemId 即时设(effect1
      * 会再确认一遍,幂等)。 */
+    /* §2026-06-10 — 记录来源路由,供 exitImmerse 返回原页面。
+     * discover 自身(/discover…)进的不算来源 → null → 退出落 /discover/browse。 */
+    const origin = currentPathRef.current;
+    immerseOriginRef.current = (origin && !origin.startsWith('/discover')) ? origin : null;
     setDiscoverView('immerse');
     setSparkItemId(itemId);
     if (itemId) navigate(`/discover/s/${itemId}`);
@@ -687,7 +701,11 @@ function IndexPage() {
      * 旧路由替换模式下，SparkMode unmount → Discover 重 mount，scroll=0，所以
      * "auto-scroll to top"是确认体验。模态模式下 Discover 一直挂载，scroll
      * position 应原地保留 — 触发 scroll-to-top 反而是 bug。 */
-    navigate('/discover/browse');
+    /* §2026-06-10 — 有来源(主页/他人主页/搜索等)则返回原页面;否则原行为落
+     * Discover browse。来源消费后即清,避免泄漏到下次退出。 */
+    const origin = immerseOriginRef.current;
+    immerseOriginRef.current = null;
+    navigate(origin || '/discover/browse');
   }, [navigate]);
 
   /* Home: 回 discover 频道默认视图（URL /discover）。
@@ -1567,6 +1585,9 @@ function IndexPage() {
                      * 退 immerse → 落到 Discover browse 视图 + tag 已过滤。 */
                     onTagFilter={(tag) => {
                       setActiveFilter(tag);
+                      /* §2026-06-10 — tag 过滤永远落 Discover browse,清来源避免
+                       * 退回主页(即便沉浸态是从主页进的)。 */
+                      immerseOriginRef.current = null;
                       exitImmerse();
                     }}
                     /* 2026-05-06 Leon — right pane avatar/username 点击：跳
@@ -1578,6 +1599,7 @@ function IndexPage() {
                     onUserProfile={(userId) => {
                       setDiscoverView('browse');
                       setSparkItemId(null);
+                      immerseOriginRef.current = null; // §2026-06-10 直接跳 profile,清来源
                       navigate(`/u/${userId}`);
                     }}
                     /* mobile 左滑手势 / bottom-left author bar 点击共用入口。
@@ -1586,6 +1608,7 @@ function IndexPage() {
                       if (!it?.artistId) return;
                       setDiscoverView('browse');
                       setSparkItemId(null);
+                      immerseOriginRef.current = null; // §2026-06-10 直接跳 profile,清来源
                       navigate(`/u/${it.artistId}`);
                     }}
                     /* 2026-05-06 Leon — Follow 真实化（migration 20260506_follows_table）。
