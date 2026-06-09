@@ -26,8 +26,11 @@ export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' 
           <Coin size={20} weight="fill" className="text-accent" />
         </div>
         <div className="min-w-0">
+          {/* §2026-06-09 (Leon)— eyebrow→title 视觉间距:大头是 title line-height
+              (30/24px 上方天然留白),非 margin。收 title 到 leading-none(24px)
+              使视觉间距 ≈ 8px,与右侧 CTA 更工整。eyebrow margin 保持 mb-0.5(2px)。 */}
           <div className="text-xs text-label-secondary font-medium mb-0.5 whitespace-nowrap">Current Balance</div>
-          <div className="text-2xl font-semibold text-label leading-tight">
+          <div className="text-2xl font-semibold text-label leading-none">
             {Number(credits).toLocaleString()} <span className="text-sm text-label-secondary font-normal">Tokens</span>
           </div>
         </div>
