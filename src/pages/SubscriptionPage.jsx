@@ -741,7 +741,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                 key={pkg.id}
                 onClick={() => handleBuyPack(pkg)}
                 disabled={isProcessing || !!checkingOut}
-                className={`relative px-4 py-4 rounded-xl border transition-all text-left ${
+                className={`relative flex items-start justify-between gap-3 px-4 py-3 rounded-2xl border transition-all text-left ${
                   isFirstChargeOnly
                     ? 'border-accent bg-accent/5 hover:bg-accent/10'
                     : 'material-regular border-transparent hover:border-accent'
@@ -750,19 +750,25 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                 {isFirstChargeOnly && (
                   <span className={CARD_BADGE_CLASS}>First-time 2×</span>
                 )}
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Coin size={16} weight="fill" className="text-accent" />
-                  <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
-                  <span className="text-xs text-label-tertiary">Tokens</span>
+                {/* §2026-06-09 (Leon)— pack 卡布局参照 plan 折叠卡:左栏 数量+Tokens、
+                    下方 +bonus subline;右栏 价格。一行内呈现。 */}
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <Coin size={18} weight="fill" className="text-accent" />
+                    <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
+                    <span className="text-xs text-label-tertiary">Tokens</span>
+                  </div>
+                  {pkg.bonus > 0 && (
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">+{pkg.bonus} bonus</span>
+                  )}
                 </div>
-                {pkg.bonus > 0 && (
-                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mb-1">+{pkg.bonus} bonus</p>
-                )}
-                <p className="text-sm font-medium text-label">${(pkg.price_cents / 100).toFixed(2)}</p>
+                <div className="flex-shrink-0 flex items-center">
+                  <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{(pkg.price_cents / 100).toFixed(2)}</span>
+                </div>
                 {isProcessing && (
                   /* §2026-06-09 — inline position:absolute 兜底:material-regular 的
                      `> *` 规则会把此遮罩强制 relative,inline style 优先级最高确保覆盖。 */
-                  <div style={{ position: 'absolute', inset: 0 }} className="flex items-center justify-center bg-background/80 rounded-xl">
+                  <div style={{ position: 'absolute', inset: 0 }} className="flex items-center justify-center bg-background/80 rounded-2xl">
                     <CircleNotch size={20} className="animate-spin text-accent" />
                   </div>
                 )}
