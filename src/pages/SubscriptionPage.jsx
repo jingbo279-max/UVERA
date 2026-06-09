@@ -28,6 +28,11 @@ const PRICES = {
  * top-up(非订阅档,功能等同 free),不参与升/降级文案 —— 始终「Get Lite」。 */
 const TIER_ORDER = { free: 0, lite: 1, starter: 2, creator: 3, studio: 4 };
 
+/* §2026-06-09 (Leon)— 统一卡角徽标(Popular / First-time):同外观同位置 —— 右上角
+   accent pill。两处共用此 class,避免再 drift(原 Popular 右上 pill、First-time
+   左上方角 + 大写,不一致)。 */
+const CARD_BADGE_CLASS = 'absolute -top-2 right-4 z-10 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-accent text-white whitespace-nowrap';
+
 /* 2026-05-15 — features rewritten to reflect the ACTUAL tier differences
  * codified in src/data/plans.js PLAN_LIMITS. Removed bogus claims that
  * never shipped (lip sync, CapCut export, NanoBanana, voice cloning).
@@ -333,7 +338,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                     `.material-* > *` 规则会把直接子元素强制 position:relative,绝对定位
                     徽标会被打回相对流跑到左上(折叠态 bug)。外层不带 material → 正常。 */}
                 {plan.popular && (
-                  <span className="absolute -top-2 right-4 z-10 px-2 py-0.5 rounded-full text-[10px] font-medium bg-accent text-white">Popular</span>
+                  <span className={CARD_BADGE_CLASS}>Popular</span>
                 )}
                 <div className={`rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
                 <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 p-4 text-left cursor-pointer">
@@ -739,9 +744,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {isFirstChargeOnly && (
-                  <span className="absolute -top-2 left-3 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-accent text-white rounded">
-                    First-time 2×
-                  </span>
+                  <span className={CARD_BADGE_CLASS}>First-time 2×</span>
                 )}
                 <div className="flex items-center gap-1.5 mb-2">
                   <Coin size={16} weight="fill" className="text-accent" />
