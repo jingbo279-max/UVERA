@@ -398,7 +398,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   if (embedded) return planSelector;
 
   const pageContent = (
-    <div className="pb-16">
+    <div className={modal ? 'pb-5' : 'pb-16'}>
 
       {/* ── Checkout success banner ──
        *  Triggered by ?checkout=success in URL (Stripe success_url redirect).
@@ -556,10 +556,13 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-sm p-3 sm:p-6"
         onClick={onClose}
       >
+        {/* §2026-06-09 (Leon)— 浮窗固定高度,不随内容/tab 切换变化(h-[600px],小屏
+            用 max-h 收口);内层 flex-1 滚动 → panel 立即整块占位,数据载入后在原位填充
+            (Top up 首访不再缩成 Loading 一条)。 */}
         <GlassPane
           radius={32}
-          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl"
-          contentClassName="relative z-[3] flex flex-col max-h-[calc(100dvh-48px)]"
+          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl h-[600px] max-h-[calc(100dvh-24px)]"
+          contentClassName="relative z-[3] flex flex-col h-full"
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -570,7 +573,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           >
             <X size={18} weight="bold" />
           </button>
-          <div className="overflow-y-auto overscroll-contain">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {pageContent}
           </div>
         </GlassPane>
@@ -646,10 +649,27 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
   };
 
   if (loading) {
+    // §2026-06-09 (Leon)— 骨架占位镜像最终布局(余额卡 + Buy Tokens + 档位),
+    //   数据载入后在原位填充,不再缩成「Loading…」一条让浮窗塌掉。
     return (
-      <div className={`${px} mb-8`}>
-        <div className="material-regular rounded-2xl p-5 flex items-center gap-3 text-label-tertiary">
-          <CircleNotch size={18} className="animate-spin" /> Loading…
+      <div className={`${px} mb-8 space-y-5`}>
+        {showBalance && (
+          <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-6 animate-pulse">
+            <div className="h-3 w-28 bg-label-quaternary/20 rounded mb-3" />
+            <div className="h-9 w-32 bg-label-quaternary/25 rounded mb-4" />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="h-8 bg-label-quaternary/15 rounded" />
+              <div className="h-8 bg-label-quaternary/15 rounded" />
+            </div>
+          </div>
+        )}
+        <div>
+          <div className="h-3 w-20 bg-label-quaternary/20 rounded mb-3 animate-pulse" />
+          <div className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-[88px] rounded-xl bg-background-secondary border border-background-tertiary animate-pulse" />
+            ))}
+          </div>
         </div>
       </div>
     );

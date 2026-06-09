@@ -9,6 +9,7 @@ import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSi
 import SegmentedControl from './SegmentedControl';
 import GlassButton from '../primitives/GlassButton';
 import { supabase, getUserProfile } from '../../api/supabaseClient';
+import useUcoinsWallet from '../../hooks/useUcoinsWallet';
 import { canAccessSeries, canAccessFlow, tierUnlocking, TIER_DISPLAY } from '../../data/plans';
 import { getUserLang, setUserLang } from '../../utils/i18n';
 
@@ -101,6 +102,11 @@ export default function Header({
    * early 导致 credits 一直是 0。 */
   const [credits, setCredits] = useState(0);
   const [tier,    setTier]    = useState('free');
+  // §2026-06-09 (Leon「Header 也进统一缓存」)— Header 余额改读共享 useUcoinsWallet
+  //   (与 Wallet/订阅浮窗同一来源,pub/sub 实时同步);getUserProfile 仅留 tier +
+  //   首帧 fallback。displayCredits 下方统一取 wallet.ucoins ?? credits。
+  const { wallet: sharedWallet } = useUcoinsWallet({ withPackages: false });
+  const displayCredits = sharedWallet?.ucoins ?? credits;
   useEffect(() => {
     let cancelled = false;
     const apply = (profile) => {
@@ -455,7 +461,7 @@ export default function Header({
             >
               <SparkleToken size={12} weight="fill" style={{ color: ctaColor }} />
               <span style={{ fontSize: '12px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                {credits.toLocaleString()}
+                {displayCredits.toLocaleString()}
               </span>
             </button>
             {/* Upgrade Plan — Figma node 139:10057 (Apple HIG Segmented Control
@@ -535,7 +541,7 @@ export default function Header({
           >
             <SparkleToken size={12} weight="fill" style={{ color: ctaColor }} />
             <span style={{ fontSize: '12px', fontWeight: 600, color: ctaColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              {credits.toLocaleString()}
+              {displayCredits.toLocaleString()}
             </span>
           </button>
         )}

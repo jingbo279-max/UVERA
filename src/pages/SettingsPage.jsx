@@ -20,7 +20,7 @@ import useUcoinsWallet from '../hooks/useUcoinsWallet';
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
   { id: 'settings', label: 'Account', icon: GearSix },
-  { id: 'help', label: 'Help Center', icon: Question },
+  { id: 'help', label: 'Support', icon: Question },
   // 'legal' tab removed (2026-05-12): merged into Help Center as link list at bottom.
 ];
 
@@ -875,7 +875,7 @@ function HelpView() {
       {/* Page header — title 左 · Contact Support CTA 右 */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-base font-medium text-label leading-tight">Help Center</h3>
+          <h3 className="text-base font-medium text-label leading-tight">Support</h3>
           <p className="text-xs text-label-secondary mt-0.5">Find answers and get support from our team.</p>
         </div>
         <button className="flex-shrink-0 whitespace-nowrap px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">

@@ -30,10 +30,16 @@ let walletInflight = null;
 let packagesCache = null;
 let packagesInflight = null;
 
+// §2026-06-09 (Leon「Header 也进统一缓存」)— 模块级订阅者集合,让所有挂载中的
+//   consumer(Header / Wallet / 订阅浮窗)在余额变化时一起 re-render,真正单一
+//   来源 + 实时同步(此前 setWallet 只更新调用方自己的 state,其它实例会滞后)。
+const walletSubscribers = new Set();
+function notifyWallet() { walletSubscribers.forEach((fn) => fn(walletCache)); }
+
 function loadWallet() {
   if (!walletInflight) {
     walletInflight = fetchWalletBalance()
-      .then((w) => { walletCache = w; walletCacheAt = Date.now(); return w; })
+      .then((w) => { walletCache = w; walletCacheAt = Date.now(); notifyWallet(); return w; })
       .finally(() => { walletInflight = null; });
   }
   return walletInflight;
@@ -81,19 +87,27 @@ export default function useUcoinsWallet({ withPackages = true } = {}) {
     return () => { cancelled = true; };
   }, [withPackages]);
 
-  // 乐观/手动写余额(充值轮询拿到新值时用),同步回写模块缓存
+  // 订阅模块级缓存变化:任意 consumer 的 setWallet/refresh/load 后,全员同步
+  //   re-render(Header / Wallet / 浮窗余额始终一致且实时)。
+  React.useEffect(() => {
+    const onChange = (w) => setWalletState(w);
+    walletSubscribers.add(onChange);
+    return () => { walletSubscribers.delete(onChange); };
+  }, []);
+
+  // 乐观/手动写余额(充值轮询拿到新值时用),回写模块缓存 + 通知全员
   const setWallet = React.useCallback((next) => {
     walletCache = typeof next === 'function' ? next(walletCache) : next;
     walletCacheAt = Date.now();
-    setWalletState(walletCache);
+    notifyWallet();
   }, []);
 
-  // 强制刷新(绕过 TTL,确保最新)
+  // 强制刷新(绕过 TTL,确保最新),通知全员
   const refreshWallet = React.useCallback(async () => {
     const w = await fetchWalletBalance();
     walletCache = w;
     walletCacheAt = Date.now();
-    setWalletState(w);
+    notifyWallet();
     return w;
   }, []);
 

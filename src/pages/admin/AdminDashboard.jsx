@@ -4664,7 +4664,7 @@ const HelpArticlesView = () => {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-medium text-white mb-1">Help articles</h3>
-          <p className="text-xs text-zinc-500">CRUD knowledge base entries shown in user Settings → Help Center.</p>
+          <p className="text-xs text-zinc-500">CRUD knowledge base entries shown in user Settings → Support.</p>
         </div>
         <div className="flex items-center gap-2">
           <button
