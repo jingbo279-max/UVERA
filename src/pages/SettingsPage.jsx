@@ -15,6 +15,7 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 // 现拆成 Subscription / Ucoin 两个子 tab,见 <WalletChannel> below。
 import SubscriptionPage, { UcoinsTopupTab } from './SubscriptionPage';
 import TokenBalanceCard from '../components/TokenBalanceCard';
+import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
@@ -199,6 +200,11 @@ const txCatLabel = (txType) => (TX_TYPE_TO_CAT[txType]?.label) || txType;
 
 function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const [localCredits, setLocalCredits] = useState(credits);
+  // §2026-06-09 (Leon「数据同源同值」)— 余额 + lifetime 统一走共享 useUcoinsWallet
+  //   缓存(与 Top up pane / 订阅浮窗同一来源:/api/wallet/balance → user_credits),
+  //   不再各自从 getUserProfile().credits / 直查 user_credits 拉两条路。localCredits
+  //   + lifetime 仅作首帧 fallback。
+  const { wallet: sharedWallet, setWallet: setSharedWallet } = useUcoinsWallet({ withPackages: false });
   const [claiming, setClaiming] = useState(false);
   const [claimableToday, setClaimableToday] = useState(false);
   const [claimMessage, setClaimMessage] = useState(null);
@@ -291,6 +297,12 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       const r = await claimDailyCredits();
       if (r.success && r.claimed) {
         setLocalCredits(r.credits);
+        // §2026-06-09 — 同步共享 wallet 缓存(余额 + 累计获取),各处余额一起刷新。
+        setSharedWallet(w => ({
+          ...(w || { ucoins: 0, lifetime_purchased: 0, lifetime_spent: 0, recent_tx: [] }),
+          ucoins: r.credits,
+          lifetime_purchased: (w?.lifetime_purchased ?? lifetime.granted) + (r.added || 0),
+        }));
         setClaimableToday(false);
         setClaimMessage(`+${r.added} tokens claimed for today.`);
       } else if (r.success && !r.claimed) {
@@ -333,7 +345,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
 
       {/* §2026-06-09 — 复用共享 <TokenBalanceCard>(与订阅浮窗同一组件,保证统一)。
           原 inline 卡(indigo SparkleToken 气泡)已抽走。Top up → 右栏充值。 */}
-      <TokenBalanceCard credits={localCredits} onTopUp={() => setRightPane('topup')} />
+      <TokenBalanceCard credits={sharedWallet?.ucoins ?? localCredits} onTopUp={() => setRightPane('topup')} />
 
       {/* §2026-06-06 — 每日领取:全宽条放余额卡正下方(仅可领时)。full-width +
           min-h-[48px] 满足 mobile 44pt 触控基线;领完整条消失。 */}
@@ -411,16 +423,16 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       {/* §2026-06-09 — 累计 Card(替代原 Purchase history + Token activity 两个折叠块)。
           累计获取/消费取自 user_credits.lifetime_*;明细统一在右栏流水(可过滤)。 */}
       <div className="space-y-4">
-        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Lifetime 累计</h4>
+        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Lifetime</h4>
         <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-xs text-label-tertiary mb-1">累计获取 Earned</div>
-              <div className="text-2xl font-semibold text-label tabular-nums">{lifetime.granted.toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+              <div className="text-xs text-label-tertiary mb-1">Earned</div>
+              <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
             </div>
             <div>
-              <div className="text-xs text-label-tertiary mb-1">累计消费 Spent</div>
-              <div className="text-2xl font-semibold text-label tabular-nums">{lifetime.spent.toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+              <div className="text-xs text-label-tertiary mb-1">Spent</div>
+              <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
             </div>
           </div>
           <button
@@ -497,7 +509,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                           <div className="min-w-0">
                             <p className="text-sm text-label truncate">{t.description || txCatLabel(t.tx_type)}</p>
                             <p className="text-[11px] text-label-tertiary">
-                              {t.created_at ? new Date(t.created_at).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''} · {txCatLabel(t.tx_type)}
+                              {t.created_at ? new Date(t.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''} · {txCatLabel(t.tx_type)}
                             </p>
                           </div>
                           <div className={`font-semibold tabular-nums text-sm flex-shrink-0 ${t.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-label'}`}>

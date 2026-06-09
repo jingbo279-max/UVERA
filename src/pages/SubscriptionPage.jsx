@@ -130,6 +130,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   const [credits, setCredits] = useState(0);
   const [currentTier, setCurrentTier] = useState(initialTier);
   const [isProcessing, setIsProcessing] = useState(false);
+  // §2026-06-09 (Leon「数据同源同值」)— 余额统一走共享 useUcoinsWallet 缓存
+  //   (/api/wallet/balance → user_credits.balance,与 Top up tab 同一来源),
+  //   不再用 getUserProfile().credits 单独那条路(两条 fetch 时序不一 → 601 vs 595)。
+  //   getUserProfile 仅留作 tier + 首帧 fallback。
+  const { wallet: sharedWallet } = useUcoinsWallet({ withPackages: false });
 
   /* §2026-05-25 fei — Tab switcher between subscription topup and
    * Tokens topup. Auto-select logic:
@@ -516,7 +521,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           徽标动物园 + 重复当前套餐信息)整张移除:当前套餐已在下方 plan 列表标注;
           余额单位、Top up 入口由共享组件统一。Top up → 切 ucoins tab。 */}
       <div className={`${px} mb-8`}>
-        <TokenBalanceCard credits={credits} onTopUp={() => setActiveTab('ucoins')} />
+        <TokenBalanceCard credits={sharedWallet?.ucoins ?? credits} onTopUp={() => setActiveTab('ucoins')} />
       </div>
 
 
