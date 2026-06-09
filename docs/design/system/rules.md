@@ -13,7 +13,8 @@ tags: [design-system]
 > 复用于其他项目的 design system 提炼。每条规则记录 **错误案例** + **根因** +
 > **检查清单**，避免下次类似低级错误。
 >
-> Last updated: 2026-05-08
+> 「最后更新」时间见页面底部（VitePress 按 git 提交时间自动显示）；front-matter
+> `updated:` 仅供侧边栏排序，改内容时顺手更新即可。
 
 ## R-001 · Pill content padding（内容与可见边缘的呼吸）
 
