@@ -354,7 +354,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                       )}
                     </div>
                     {plan.credits && (
-                      <span className="text-[11px] text-label-tertiary">{plan.credits}</span>
+                      <span className="text-[11px] font-medium text-label-secondary">{plan.credits}</span>
                     )}
                   </div>
                   {/* 右:价格 + caret;展开时 CTA 显示在价格下方 */}
