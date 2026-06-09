@@ -4,7 +4,7 @@ type: reference
 status: active
 owner: Leon
 created: 2026-05-08
-updated: 2026-05-18
+updated: 2026-06-09
 tags: [design-system]
 ---
 
@@ -320,6 +320,52 @@ Figma 自己的 inner 元素 + padding 不满足 concentric 公式，**优先 co
 - `src/design-system/composites/TabBar.jsx` — Sidebar pill 实例
   （outer 30 / inner 22 / gap 8）
 - commit `6747408` — Sidebar concentric 修复
+
+---
+
+## R-008 · 按钮组排布:数量 + 撑满 vs 不撑满（Apple HIG）
+
+> 2026-06-09 Leon 申明 — 以后按此标准**直接选择**，不用每次问。多个 session 重复
+> 在按钮组排布上犯错（横竖排、撑满与否），故落 git 供 fresh session 直接读。
+
+### 规则
+
+**① 数量决定排列方向**
+
+| 数量 | 排列 | preferred / Cancel 位置 |
+|---|---|---|
+| 2 个 | 横向平分等宽 | preferred/确认在**右**(trailing)、Cancel 在**左** |
+| ≥3 个 | 纵向堆叠全宽 | preferred 最上、Cancel 最下（+ 加粗/分隔线） |
+
+**② fit fallback** — 即使只 2 个，文字太长横排放不下 → 自动转**纵向全宽**。口诀
+「放得下就横排，放不下就竖排」。
+
+**③ 2 个同级操作:撑满平分 vs 不撑满居中** — 看两点：
+- **撑满平分（edge-to-edge）** ← 这俩是此界面的**终点/主决策**，或**窄容器**
+  （Alert / Dialog / Sheet 底部动作条、mobile）。撑满 = "必须二选一 / 主 CTA" 的强调。
+- **不撑满（content-sized + 封宽居中，`max-w-xs mx-auto`）** ← 从属于界面其它主体
+  内容的**次要操作**，或**宽容器**（desktop 宽卡）。宽屏硬撑两按钮到边会又长又怪、
+  点击目标过大。
+
+**④ 组件例外** — Action Sheet / ConfirmationDialog **永远**全宽纵向堆叠、Cancel 分隔在底。
+
+**⑤** 按钮样式（filled `bg-accent` / bordered secondary / destructive 红 / cancel
+粗体）只决定**外观**，**不决定排布**。
+
+### 活标本（2026-06-09）
+
+Wallet「Current Subscription」卡的 `Manage` / `View Invoices` = 2 个**从属次要操作**
++ **desktop 宽卡** → 不撑满、`grid grid-cols-2 gap-4 max-w-xs mx-auto`（等宽 + 16px
+gap + 居卡片水平中心）。commit `3a87862`。
+反例：若以后这卡加第 3 个操作（如 Cancel subscription）→ 按 ① 转**纵向堆叠全宽**。
+
+### 检查清单
+
+- [ ] 2 个 → 横排;≥3 个 → 竖排;长文 2 个 → 竖排 fallback
+- [ ] 这组是"终点决策 / 窄容器"吗?是 → 撑满平分;否（次要操作 / 宽容器）→ 不撑满封宽居中
+- [ ] Cancel 位置:横排在左、竖排在底
+- [ ] Action Sheet / ConfirmationDialog → 强制全宽竖排
+- [ ] 别用 filled/颜色来"决定"横竖（样式 ≠ 排布）
 
 ---
 
