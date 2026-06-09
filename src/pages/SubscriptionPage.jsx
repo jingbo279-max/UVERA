@@ -552,12 +552,13 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-sm p-3 sm:p-6"
         onClick={onClose}
       >
-        {/* §2026-06-09 (Leon)— 浮窗固定高度,不随内容/tab 切换变化(h-[600px],小屏
-            用 max-h 收口);内层 flex-1 滚动 → panel 立即整块占位,数据载入后在原位填充
-            (Top up 首访不再缩成 Loading 一条)。 */}
+        {/* §2026-06-09 (Leon)— 浮窗固定高度,两 tab 等高、切换不跳动(作为同一整体)。
+            高度取 Apple HIG 封顶值(方案 A):桌面 min(680px, 90dvh)(≈ iPad form sheet
+            620pt 量级,8pt 对齐 680=8×85)、移动 90dvh(≈ iOS .large detent);再叠
+            max-h 防顶边。内层 flex-1 滚动 → panel 立即整块占位,数据在原位填充。 */}
         <GlassPane
           radius={32}
-          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl h-[600px] max-h-[calc(100dvh-24px)]"
+          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl h-[90dvh] sm:h-[min(680px,90dvh)] max-h-[calc(100dvh-24px)]"
           contentClassName="relative z-[3] flex flex-col h-full"
           onClick={(e) => e.stopPropagation()}
         >
