@@ -108,6 +108,16 @@ curl 验证(curl https://uvera.ai/ | grep index-...js)
 
 紧急 hotfix(main 已有这次 fix 之前的 broken state):**worktree 直接 `FORCE_DEPLOY=1 npm run deploy`** 跳过分支检查 + 跳过 PR。fix 上线后再补 PR。
 
+### ⚠️ 多 session 并行 — `git add` 卫生(2026-06-09,血泪规则)
+
+本仓库**经常多条 Claude session 并行改动**,working tree 里随时可能混着**别的 session 未提交的 WIP**(尤其 `index.jsx` 这种高频共享文件)。
+
+- **⛔ 禁止 `git add -A` / `git add .` / `git commit -a`** —— 会把别人的 WIP 一锅端进你的 commit,造成 attribution 混乱 + 无关改动塞进你的功能 commit。
+- **✅ 永远显式列你这次真正改的文件**:`git add src/pages/SettingsPage.jsx src/components/TokenBalanceCard.jsx`。提交前先 `git status` + `git diff --cached` 复核,只含你的改动再 commit。
+- **改 `index.jsx`**:只 `git add index.jsx` 且确认 staged diff **只含你的段**;别带走别人的 import / ref / 段落。
+
+> 活标本:2026-06-09 wallet 样式线的 `cf1eed9` / `b379b87` 用 `git add -A`,把另一条 session 的 `index.jsx` immerse 导航 WIP 扫了进去(对方补 audit `7ca11c2` 记录)。功能无损但 attribution 乱了。
+
 ---
 
 ## 💬 TeamChat 自动化 — **fei / Leon 来回不走浏览器**
