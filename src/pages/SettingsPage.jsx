@@ -437,9 +437,11 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
             </div>
           </div>
+          {/* §2026-06-09 (Leon)— 换标准 bordered secondary(原 accent/10 + accent 字
+              暴露主题色过多),与 Manage Subscription / View Invoices 同款。 */}
           <button
             onClick={() => setRightPane('transactions')}
-            className="mt-4 w-full px-4 py-2.5 rounded-xl bg-accent/10 text-accent text-sm font-medium hover:bg-accent/15 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            className="mt-4 w-full px-4 py-2.5 rounded-xl bg-background border border-background-tertiary text-label-secondary text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer flex items-center justify-center gap-1.5"
           >
             View transactions{txTotal != null ? ` (${txTotal})` : ''} →
           </button>
