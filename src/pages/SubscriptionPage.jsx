@@ -8,6 +8,7 @@ import {
 import Footer from '../components/Footer.jsx';
 import BackButton from '../design-system/composites/BackButton.jsx';
 import GlassPane from '../design-system/composites/GlassPane.jsx';
+import TokenBalanceCard from '../components/TokenBalanceCard';
 /* §2026-05-25 fei — Tokens tab (drama-pay topup) lives on this page now */
 import { fetchWalletBalance, createUcoinsCheckout } from '../api/dramaPayService';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
@@ -370,7 +371,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                     <div className="px-4 pb-4 flex flex-col">
                       {plan.credits && <div className="text-[11px] font-medium text-accent mb-0.5">{plan.credits}</div>}
                       {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{plan.desc}</div>}
-                      <div className="h-px bg-background-tertiary my-2" />
+                      <div className="h-px bg-label-quaternary/30 my-2" />
                       <ul className="flex flex-col gap-1.5">
                         {plan.features.map((f, i) => (
                           <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
@@ -509,37 +510,13 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
       {/* ── Subscription tab body — original content (only shown when active) ── */}
       {activeTab === 'subscription' && <>
 
-      {/* ── Tokens status ── */}
+      {/* ── Token 余额 ──
+          §2026-06-09 — 复用共享 <TokenBalanceCard>(与 Wallet 同一组件,Leon「沿用
+          Wallet 现成块」)。原自造卡(假进度条 + One-time gift/Creator plan/Free access
+          徽标动物园 + 重复当前套餐信息)整张移除:当前套餐已在下方 plan 列表标注;
+          余额单位、Top up 入口由共享组件统一。Top up → 切 ucoins tab。 */}
       <div className={`${px} mb-8`}>
-        <div className="material-regular rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <div className="text-xs text-label-secondary mb-1">
-                Tokens remaining
-                <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
-                  One-time gift
-                </span>
-              </div>
-              <div className="text-2xl font-medium text-accent">
-                {credits} <span className="text-sm font-normal text-label-secondary"></span>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary">
-                {currentTier === 'free' ? 'Basic' : currentTier.charAt(0).toUpperCase() + currentTier.slice(1)} plan
-              </span>
-              <div className="text-xs text-label-secondary mt-1.5">Free access</div>
-            </div>
-          </div>
-
-          {/* Progress bar */}
-          <div className="h-[5px] bg-background-tertiary rounded-full overflow-hidden">
-            <div className="h-full bg-accent rounded-full" style={{ width: '100%' }} />
-          </div>
-          <p className="text-xs text-label-tertiary mt-2">
-            Welcome gift · tokens do not reset — upgrade for daily tokens
-          </p>
-        </div>
+        <TokenBalanceCard credits={credits} onTopUp={() => setActiveTab('ucoins')} />
       </div>
 
 
@@ -566,7 +543,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   //   点遮罩或 X 关闭(onClose);卡内 stopPropagation 防误关。付款仍整页跳 Stripe。
   // §2026-06-09 — 外壳改 <GlassPane> 磨砂浮层(visionOS Windows/Glass,radius 32 +
   //   157° SVG stroke,跟 SparkMode 右栏同款),取代原 solid bg-background 卡(Leon
-  //   「套用我们的样式」)。close X 用 .glass-chip;contentClassName 做非滚动 flex 外框,
+  //   「套用我们的样式」)。close X 走轻量 icon-only(hover 才出底);contentClassName 做非滚动 flex 外框,
   //   内层单独 overflow-y-auto → close X 钉在右上不随内容滚走。
   if (modal) {
     return (
@@ -584,7 +561,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="glass-chip absolute top-3 right-3 z-20 w-9 h-9 rounded-full flex items-center justify-center text-label cursor-pointer"
+            className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full flex items-center justify-center text-label-tertiary hover:text-label hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X size={18} weight="bold" />
           </button>

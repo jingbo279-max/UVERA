@@ -14,6 +14,7 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 // Ucoin 充值子面板复用订阅页实现(共享同一 wallet 缓存)。Wallet tab 下
 // 现拆成 Subscription / Ucoin 两个子 tab,见 <WalletChannel> below。
 import SubscriptionPage, { UcoinsTopupTab } from './SubscriptionPage';
+import TokenBalanceCard from '../components/TokenBalanceCard';
 
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
@@ -330,31 +331,9 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
         <section className="space-y-8 min-w-0">
 
-      <div className="rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row md:flex-wrap items-center gap-4 justify-between">
-        <div className="flex items-center gap-5 w-full md:w-auto min-w-0">
-          <div className="w-14 h-14 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20 flex-shrink-0">
-            <SparkleToken size={28} weight="fill" className="text-indigo-500" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm text-label-secondary font-medium mb-1 whitespace-nowrap">Current Balance</div>
-            <div className="text-3xl font-semibold text-label">
-              {localCredits.toLocaleString()} <span className="text-base text-label-tertiary font-normal">Tokens</span>
-            </div>
-          </div>
-        </div>
-        {/* §2026-06-06 货币合并(壳)— 主 CTA「Top up」→ 右栏显示充值(rightPane='topup',
-            内容暂仍是 Ucoin)。每日领取改到卡片下方全宽条(mobile 手指友好)。 */}
-        <div className="w-full md:w-auto flex-shrink-0">
-          <button
-            type="button"
-            onClick={() => setRightPane('topup')}
-            className="w-full md:w-auto px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 shadow-md shadow-accent/20"
-          >
-            <Coin size={16} weight="fill" />
-            Top up
-          </button>
-        </div>
-      </div>
+      {/* §2026-06-09 — 复用共享 <TokenBalanceCard>(与订阅浮窗同一组件,保证统一)。
+          原 inline 卡(indigo SparkleToken 气泡)已抽走。Top up → 右栏充值。 */}
+      <TokenBalanceCard credits={localCredits} onTopUp={() => setRightPane('topup')} />
 
       {/* §2026-06-06 — 每日领取:全宽条放余额卡正下方(仅可领时)。full-width +
           min-h-[48px] 满足 mobile 44pt 触控基线;领完整条消失。 */}
