@@ -756,7 +756,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                   <div className="flex items-center gap-1.5">
                     <Coin size={18} weight="fill" className="text-accent" />
                     <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
-                    <span className="text-xs text-label-tertiary">Tokens</span>
+                    <span className="text-xs text-label-secondary">Tokens</span>
                   </div>
                   {pkg.bonus > 0 && (
                     <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">+{pkg.bonus} bonus</span>

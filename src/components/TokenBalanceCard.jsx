@@ -28,7 +28,7 @@ export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' 
         <div className="min-w-0">
           <div className="text-xs text-label-secondary font-medium mb-0.5 whitespace-nowrap">Current Balance</div>
           <div className="text-2xl font-semibold text-label leading-tight">
-            {Number(credits).toLocaleString()} <span className="text-sm text-label-tertiary font-normal">Tokens</span>
+            {Number(credits).toLocaleString()} <span className="text-sm text-label-secondary font-normal">Tokens</span>
           </div>
         </div>
       </div>
