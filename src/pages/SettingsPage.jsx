@@ -366,18 +366,18 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       {/* Ucoin 已拆到 Wallet → Ucoin 子 tab(WalletChannel),此处不再嵌 brief card */}
 
       <div className="space-y-4">
-        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Current Plan</h4>
+        {/* §2026-06-09 (Leon)— 「Current Plan」section 标题并入卡内,作 tier 名上方
+            小标签(仿 Current Balance 卡:label + 大值);去掉外层 h4。 */}
         <div className="rounded-2xl border border-accent bg-accent/5 p-6 relative overflow-hidden">
-          {/* §2026-06-06 — 去掉冗余「ACTIVE」角标(accent 边框已表明是当前套餐,且与
-              下方移除的「Active Subscription」语义重复,还会跟 Change plan 按钮打架)。 */}
-          {/* §2026-06-06 — 去掉「Active Subscription」「You are currently on...」描述;
-              「Change plan」CTA 移到套餐名右侧(原在 balance 卡)。 */}
-          <div className="flex items-start justify-between gap-3 mb-5">
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <span className="text-xl font-medium text-label capitalize">{tier}</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                {tier === 'free' ? 'Lifetime' : 'Monthly'}
-              </span>
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <div className="min-w-0">
+              <div className="text-sm text-label-secondary font-medium mb-1">Current Plan</div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xl font-medium text-label capitalize">{tier}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">
+                  {tier === 'free' ? 'Lifetime' : 'Monthly'}
+                </span>
+              </div>
             </div>
             <button
               type="button"
