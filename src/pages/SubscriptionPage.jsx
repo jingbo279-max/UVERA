@@ -341,7 +341,10 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                 {plan.popular && (
                   <span className={CARD_BADGE_CLASS}>Popular</span>
                 )}
-                <div className={`rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
+                {/* §2026-06-09 (Leon)— selected fill 亮度提一档:accent-bg/30→/20
+                    (dark /15→/10),紫调更淡更亮;紫来自品牌 token --color-accent-bg
+                    #ecebff + 边框 --color-accent #5B53FF(合规)。 */}
+                <div className={`rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/20 dark:bg-accent/10' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
                 <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 px-4 py-3 text-left cursor-pointer">
                   {/* 左:套餐名 + Current plan 徽标;下方 credits 额度 subline。
                       §2026-06-09 (Leon)— credits(如 1,500 tokens / month)提到卡头,
