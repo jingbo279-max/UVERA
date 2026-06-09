@@ -371,8 +371,10 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <div className="rounded-2xl border border-accent bg-accent/5 p-6 relative overflow-hidden">
           <div className="flex items-center justify-between gap-3 mb-5">
             <div className="min-w-0">
-              <div className="text-sm text-label-secondary font-medium mb-1">Current Plan</div>
-              <div className="flex items-center gap-2 flex-wrap">
+              {/* §2026-06-09 (Leon)— eyebrow→title 视觉间距收到 ~8px(同 Current Balance):
+                  eyebrow mb-0.5(2px)+ title 行 leading-none(消 line-height 撑出的留白)。 */}
+              <div className="text-sm text-label-secondary font-medium mb-0.5">Current Plan</div>
+              <div className="flex items-center gap-2 flex-wrap leading-none">
                 <span className="text-xl font-medium text-label capitalize">{tier}</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">
                   {tier === 'free' ? 'Lifetime' : 'Monthly'}
@@ -442,14 +444,16 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           </div>
           {/* §2026-06-09 (Leon)— 784/183 字号降级(text-2xl→text-lg,不再与 Current
               Balance 601 同级);两列 + min-w-0/truncate 兜底大数值不撑爆。 */}
+          {/* §2026-06-09 (Leon)— label→value 视觉间距收到 ~8px(同 Current Balance):
+              label mb-0.5 + value leading-none。 */}
           <div className="grid grid-cols-2 gap-4">
             <div className="min-w-0">
-              <div className="text-xs text-label-tertiary mb-1">Earned</div>
-              <div className="text-lg font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
+              <div className="text-xs text-label-tertiary mb-0.5">Earned</div>
+              <div className="text-lg font-semibold text-label tabular-nums truncate leading-none">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
             </div>
             <div className="min-w-0">
-              <div className="text-xs text-label-tertiary mb-1">Spent</div>
-              <div className="text-lg font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
+              <div className="text-xs text-label-tertiary mb-0.5">Spent</div>
+              <div className="text-lg font-semibold text-label tabular-nums truncate leading-none">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
             </div>
           </div>
         </div>
