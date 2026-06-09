@@ -425,8 +425,10 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       {/* §2026-06-09 — 累计 Card(替代原 Purchase history + Token activity 两个折叠块)。
           累计获取/消费取自 user_credits.lifetime_*;明细统一在右栏流水(可过滤)。 */}
       <div className="space-y-4">
-        <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Lifetime</h4>
+        {/* §2026-06-09 (Leon)— 「Lifetime」section 标题并入卡内顶部(同 Current Plan
+            处理);去掉外层 h4。 */}
         <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
+          <div className="text-sm text-label-secondary font-medium mb-4">Lifetime</div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <div className="text-xs text-label-tertiary mb-1">Earned</div>
