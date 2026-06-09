@@ -428,21 +428,21 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         {/* §2026-06-09 (Leon)— 「Lifetime」section 标题并入卡内顶部(同 Current Plan
             处理);去掉外层 h4。 */}
         <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
-          {/* §2026-06-09 (Leon)— 左:Lifetime(小标签)+ Transactions(标题,样式同
-              Current Plan + Creator);右:Earned/Spent 推到右侧(ml-auto),3 组间距优化。 */}
-          <div className="flex items-center mb-5">
-            <div className="flex-shrink-0">
-              <div className="text-sm text-label-secondary font-medium mb-1">Lifetime</div>
-              <div className="text-xl font-medium text-label">Transactions</div>
-            </div>
-            <div className="ml-auto flex items-center gap-10">
-              <div>
+          {/* §2026-06-09 (Leon)— Token 值可能多位(几万~百万),3-across 横排
+              (Transactions + 两个大数同行)必溢出 → 改标题在上、Earned/Spent 两列在下,
+              每列 ~半卡宽容纳大数值;min-w-0 + truncate 兜底防极端值撑爆栅格。
+              标题保留 Lifetime(小标签)+ Transactions(标题,样式同 Current Plan+Creator)。 */}
+          <div className="mb-5">
+            <div className="text-sm text-label-secondary font-medium mb-1">Lifetime</div>
+            <div className="text-xl font-medium text-label mb-4">Transactions</div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="min-w-0">
                 <div className="text-xs text-label-tertiary mb-1">Earned</div>
-                <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+                <div className="text-2xl font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs text-label-tertiary mb-1">Spent</div>
-                <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
+                <div className="text-2xl font-semibold text-label tabular-nums truncate">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
               </div>
             </div>
           </div>
