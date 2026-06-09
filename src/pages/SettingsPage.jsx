@@ -393,38 +393,35 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               {isPaid ? 'Change plan' : 'Top up tokens'}
             </button>
           </div>
-          <div className="flex gap-3">
-            {/* 2026-05-13 甲方反馈: free 用户隐藏付费管理按钮 (无 Stripe customer
-                 record,点击 API 会失败)。改为 Upgrade plan CTA 引导。
-                 付费用户保留 Manage Subscription + View Invoices,都跳 Stripe
-                 Customer Portal (费选择 Stripe-hosted 不自建)。 */}
-            {isPaid ? (
-              <>
-                {/* §2026-06-09 (Leon「一起清理」)— 两个次级按钮统一成同款 bordered
-                    secondary(原 Manage=bordered / View Invoices=ghost,不一致)。 */}
-                <button
-                  onClick={handleManageSubscription}
-                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Manage
-                </button>
-                <button
-                  onClick={handleManageSubscription}
-                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  View Invoices
-                </button>
-              </>
-            ) : (
+          {/* 2026-05-13 甲方反馈: free 用户隐藏付费管理按钮 (无 Stripe customer
+               record,点击 API 会失败)。改为 Upgrade plan CTA 引导。
+               付费用户保留 Manage + View Invoices,都跳 Stripe Customer Portal。 */}
+          {isPaid ? (
+            /* §2026-06-09 (Leon)— Manage / View Invoices:等宽(grid-cols-2 列等分)、
+               间距 16(gap-4)、作为一组居卡片水平中心(max-w-xs + mx-auto)。 */
+            <div className="grid grid-cols-2 gap-4 max-w-xs mx-auto">
               <button
-                type="button"
-                onClick={() => setRightPane('plans')}
-                className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
+                onClick={handleManageSubscription}
+                className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap text-center"
               >
-                Upgrade plan
+                Manage
               </button>
-            )}
-          </div>
+              <button
+                onClick={handleManageSubscription}
+                className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap text-center"
+              >
+                View Invoices
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setRightPane('plans')}
+              className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Upgrade plan
+            </button>
+          )}
         </div>
       </div>
 
