@@ -18,15 +18,17 @@ import { Coin } from '@phosphor-icons/react';
  */
 export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' }) {
   return (
-    <div className={`rounded-2xl border border-background-tertiary p-6 bg-background-secondary flex flex-col md:flex-row md:flex-wrap items-center gap-4 justify-between ${className}`}>
-      <div className="flex items-center gap-5 w-full md:w-auto min-w-0">
-        <div className="w-14 h-14 rounded-full bg-accent/10 flex items-center justify-center border border-accent/20 flex-shrink-0">
-          <Coin size={28} weight="fill" className="text-accent" />
+    <div className={`rounded-2xl border border-background-tertiary px-5 py-4 bg-background-secondary flex flex-col md:flex-row md:flex-wrap items-center gap-3 justify-between ${className}`}>
+      {/* §2026-06-09 (Leon)— 卡高压缩:圆底 56→40px / Coin 28→20px / 数字 3xl→2xl /
+          padding p-6→px-5 py-4,让 Subscription tab 全展开在固定浮窗高度内不滚动。 */}
+      <div className="flex items-center gap-4 w-full md:w-auto min-w-0">
+        <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center border border-accent/20 flex-shrink-0">
+          <Coin size={20} weight="fill" className="text-accent" />
         </div>
         <div className="min-w-0">
-          <div className="text-sm text-label-secondary font-medium mb-1 whitespace-nowrap">Current Balance</div>
-          <div className="text-3xl font-semibold text-label">
-            {Number(credits).toLocaleString()} <span className="text-base text-label-tertiary font-normal">Tokens</span>
+          <div className="text-xs text-label-secondary font-medium mb-0.5 whitespace-nowrap">Current Balance</div>
+          <div className="text-2xl font-semibold text-label leading-tight">
+            {Number(credits).toLocaleString()} <span className="text-sm text-label-tertiary font-normal">Tokens</span>
           </div>
         </div>
       </div>

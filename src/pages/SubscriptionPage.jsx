@@ -342,7 +342,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                   <span className={CARD_BADGE_CLASS}>Popular</span>
                 )}
                 <div className={`rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
-                <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 p-4 text-left cursor-pointer">
+                <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 px-4 py-3 text-left cursor-pointer">
                   {/* 左:套餐名(与价格同字号)+ Current plan 徽标紧跟其后 */}
                   <div className="min-w-0 flex items-center gap-2 flex-wrap">
                     <span className="text-lg font-medium text-label">{plan.name}</span>
@@ -383,7 +383,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                       {plan.credits && <div className="text-[11px] font-medium text-accent mb-0.5">{plan.credits}</div>}
                       {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{plan.desc}</div>}
                       <div className="h-px bg-label-quaternary/30 my-2" />
-                      <ul className="flex flex-col gap-1.5">
+                      <ul className="flex flex-col gap-1">
                         {plan.features.map((f, i) => (
                           <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
                             <span className={`w-1 h-1 rounded-full mt-[5px] flex-shrink-0 ${isSelected ? 'bg-accent' : 'bg-label-quaternary'}`} />
@@ -469,7 +469,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
       {/* ── Page header ── */}
       {/* §2026-06-09 — modal(浮窗)下去掉 eyebrow/title/描述省纵向空间(Leon),
           只留 tab switcher;独立页保留完整 header。 */}
-      <div className={`${px} ${modal ? 'pt-5 pb-5' : 'pt-6 pb-8'}`}>
+      <div className={`${px} ${modal ? 'pt-4 pb-4' : 'pt-6 pb-8'}`}>
         {!modal && (
           <>
             <BackButton className="mb-4" />
@@ -514,7 +514,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           Wallet 现成块」)。原自造卡(假进度条 + One-time gift/Creator plan/Free access
           徽标动物园 + 重复当前套餐信息)整张移除:当前套餐已在下方 plan 列表标注;
           余额单位、Top up 入口由共享组件统一。Top up → 切 ucoins tab。 */}
-      <div className={`${px} mb-8`}>
+      <div className={`${px} mb-5`}>
         {/* §2026-06-09 (Leon「两处 Top up 重叠」)— 不传 onTopUp:顶部已有「Top up」tab
             作唯一入口,余额卡再放 Top up 按钮重复。Wallet 无 tab → 那边仍传 onTopUp。 */}
         <TokenBalanceCard credits={sharedWallet?.ucoins ?? credits} />
