@@ -229,6 +229,9 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    * 管理,canplay/playing/loadeddata/seeked 一到立即 clear timer + hide。 */
   const [isLoading, setIsLoading] = useState(false);
   const loadingDelayTimerRef = useRef(null);
+  // §2026-06-09 fei — 开播高清锁定(根治"开播 240p",见 MANIFEST_PARSED 处注释)
+  const startPinTimerRef = useRef(null);
+  const userPickedLevelRef = useRef(false);
   /* §2026-05-30 round-106 — poster blur:甲方反馈"loading 显清晰封面、播放又模糊"
    * 很跳。改成 loading 一开始封面就模糊(从 t=0 即 true,不走 200ms delay),
    * canplay/playing 后淡出 → 模糊封面 → 视频,过渡平滑。 */
@@ -495,6 +498,28 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         // dropdown tier 切不了不是 frontend bug 是 CF Stream 转码没生成多档。
         console.info('[UnifiedVideoPlayer] HLS manifest parsed —', ls.length, 'levels:', ls.map(l => `${l.height}p@${Math.round(l.bitrate/1000)}kbps`).join(', ') || '(empty)');
         setLevels(ls);
+        /* §2026-06-09 fei — 根治"开播总是 240p"(Discover/Chrome 实测)。
+         * 根因:hls.js 在 manifest 加载时把带宽估算 seed 成「最低档(240p)码率」
+         *   (abr-controller 源码 ~L34060: min(firstLevelBitrate, abrEwmaDefaultEstimateMax)),
+         *   config 里的 startLevel:3 只钉 seg0,seg1 起 ABR 用这个超低估算立刻掉回
+         *   240p,再花几秒测出真实带宽才爬高清。config 的 abrEwmaDefaultEstimate 被
+         *   firstLevelBitrate 盖掉、一直无效。
+         * 修法:档梯已知时显式锁高清起播(优先 720p 那档,无则顶档),~4s 后放回
+         *   ABR auto——届时真实带宽已测出,弱网才会降,不会再 240p 开局。
+         * guard:受控画质(qualityLevel 指定)或用户已手动选档时不接管。仅 hls.js
+         *   路径(Safari 原生 HLS 不走这,是另一个独立 item)。 */
+        if (qualityLevel === undefined && ls.length > 1) {
+          const idx720 = ls.findIndex((l) => (l.height || 0) >= 720);
+          const targetIdx = idx720 >= 0 ? idx720 : ls.length - 1;
+          userPickedLevelRef.current = false;
+          try { hls.currentLevel = targetIdx; } catch { /* ignore */ }
+          if (startPinTimerRef.current) clearTimeout(startPinTimerRef.current);
+          startPinTimerRef.current = setTimeout(() => {
+            if (!userPickedLevelRef.current && hls === hlsInstanceRef.current && !cancelled) {
+              try { hls.currentLevel = -1; } catch { /* ignore */ }
+            }
+          }, 4000);
+        }
         // currentLevel may already have switched by the time manifest fires;
         // sync once now in addition to the LEVEL_SWITCHED listener below.
         const initial = hls.currentLevel ?? -1;
@@ -522,6 +547,8 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
 
     return () => {
       cancelled = true;
+      // §2026-06-09 fei — 清开播高清锁定计时器,避免下一条视频被旧 timer 误放档
+      if (startPinTimerRef.current) { clearTimeout(startPinTimerRef.current); startPinTimerRef.current = null; }
       if (hlsInstanceRef.current) {
         hlsInstanceRef.current.destroy();
         hlsInstanceRef.current = null;
@@ -567,6 +594,8 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   const applyLevelChoice = (idx) => {
     const hls = hlsInstanceRef.current;
     if (!hls) return;
+    // §2026-06-09 fei — 用户手动选档后,开播高清锁定的 ~4s timer 不再放回 auto(尊重用户选择)
+    userPickedLevelRef.current = true;
     hls.currentLevel = idx;  // -1 for auto, N for manual
     setCurrentLevel(idx);
   };
