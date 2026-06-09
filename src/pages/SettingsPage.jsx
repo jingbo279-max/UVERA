@@ -394,15 +394,17 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                  Customer Portal (费选择 Stripe-hosted 不自建)。 */}
             {isPaid ? (
               <>
+                {/* §2026-06-09 (Leon「一起清理」)— 两个次级按钮统一成同款 bordered
+                    secondary(原 Manage=bordered / View Invoices=ghost,不一致)。 */}
                 <button
                   onClick={handleManageSubscription}
-                  className="px-4 py-2 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer"
                 >
                   Manage Subscription
                 </button>
                 <button
                   onClick={handleManageSubscription}
-                  className="px-4 py-2 border border-transparent text-label-secondary rounded-xl text-sm font-medium hover:bg-background-tertiary transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer"
                 >
                   View Invoices
                 </button>

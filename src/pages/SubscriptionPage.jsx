@@ -396,7 +396,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                     <div className="px-4 pb-4 flex flex-col">
                       {/* §2026-06-09 — credits 已提到卡头 subline,展开 body 不再重复。 */}
                       {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{plan.desc}</div>}
-                      <div className="h-px bg-label-quaternary/30 my-2" />
+                      <div className="h-px bg-label-quaternary/60 my-2" />
                       <ul className="flex flex-col gap-1">
                         {plan.features.map((f, i) => (
                           <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
