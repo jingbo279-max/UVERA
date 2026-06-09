@@ -654,12 +654,12 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
     return (
       <div className={`${px} mb-8 space-y-5`}>
         {showBalance && (
-          <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-6 animate-pulse">
-            <div className="h-3 w-28 bg-label-quaternary/20 rounded mb-3" />
-            <div className="h-9 w-32 bg-label-quaternary/25 rounded mb-4" />
-            <div className="grid grid-cols-2 gap-4">
-              <div className="h-8 bg-label-quaternary/15 rounded" />
-              <div className="h-8 bg-label-quaternary/15 rounded" />
+          /* 骨架镜像 <TokenBalanceCard>:圆形 icon 气泡 + 标题行 + 大数字。 */
+          <div className="rounded-2xl bg-background-secondary border border-background-tertiary p-6 flex items-center gap-5 animate-pulse">
+            <div className="w-14 h-14 rounded-full bg-label-quaternary/15 flex-shrink-0" />
+            <div className="flex-1">
+              <div className="h-3 w-28 bg-label-quaternary/20 rounded mb-2" />
+              <div className="h-8 w-32 bg-label-quaternary/25 rounded" />
             </div>
           </div>
         )}
@@ -707,27 +707,14 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
           右 充值档位(跨两行)。grid 显式定位,DOM 不重排。移动端 grid-cols-1 单列。
           compact(Wallet 右栏窄)→ 单列堆叠(余额→档位→流水)。 */}
       <div className={compact ? 'space-y-5' : 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 md:items-start'}>
-      {/* Balance card。§2026-06-09 showBalance 控制:Wallet 内嵌 showBalance=false
-          (与左栏 Current Balance + Lifetime 累计卡重复,整张不显示);modal/独立页
-          showBalance=true 显示。compact 控制单列 vs 两列布局(独立页两列)。 */}
+      {/* Balance card。§2026-06-09 按"规律"统一:用共享 <TokenBalanceCard>(与
+          订阅 tab / Wallet / Header 同款 Current Balance + accent Coin),不再自造
+          TOKENS BALANCE/Earned/Spent 那套(累计明细在 Wallet 的 Lifetime 卡/流水)。
+          Top up tab 已在充值场景 → 不带 Top up 按钮。showBalance:Wallet 内嵌=false
+          (与左栏重复),modal/独立页=true。 */}
       {showBalance && (
-        <div className="material-thin rounded-2xl p-6 md:col-start-1 md:row-start-1">
-          <p className="text-xs text-label-tertiary uppercase tracking-wider mb-2">Tokens balance</p>
-          <div className="flex items-baseline gap-2">
-            <Coin size={28} weight="fill" className="text-amber-500" />
-            <span className="text-4xl font-semibold text-label tabular-nums">{wallet?.ucoins ?? 0}</span>
-            <span className="text-sm text-label-secondary">Tokens</span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-4 text-xs text-label-tertiary">
-            <div>
-              <div>Earned</div>
-              <div className="text-label tabular-nums">{wallet?.lifetime_purchased ?? 0} Tokens</div>
-            </div>
-            <div>
-              <div>Spent</div>
-              <div className="text-label tabular-nums">{wallet?.lifetime_spent ?? 0} Tokens</div>
-            </div>
-          </div>
+        <div className="md:col-start-1 md:row-start-1">
+          <TokenBalanceCard credits={wallet?.ucoins ?? 0} />
         </div>
       )}
 
@@ -757,12 +744,12 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                   </span>
                 )}
                 <div className="flex items-center gap-1.5 mb-2">
-                  <Coin size={16} weight="fill" className="text-amber-500" />
+                  <Coin size={16} weight="fill" className="text-accent" />
                   <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
                   <span className="text-xs text-label-tertiary">Tokens</span>
                 </div>
                 {pkg.bonus > 0 && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mb-1">+{pkg.bonus} bonus</p>
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mb-1">+{pkg.bonus} bonus</p>
                 )}
                 <p className="text-sm font-medium text-label">${(pkg.price_cents / 100).toFixed(2)}</p>
                 {isProcessing && (
