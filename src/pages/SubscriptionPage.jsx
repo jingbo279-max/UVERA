@@ -343,11 +343,18 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                 )}
                 <div className={`rounded-2xl border transition-all ${isSelected ? 'border-accent bg-accent-bg/30 dark:bg-accent/15' : isCurrent ? 'material-thick border-transparent' : 'material-regular border-transparent'}`}>
                 <button type="button" onClick={() => setSelectedPlan(isSelected ? '' : plan.id)} className="w-full flex items-start justify-between gap-3 px-4 py-3 text-left cursor-pointer">
-                  {/* 左:套餐名(与价格同字号)+ Current plan 徽标紧跟其后 */}
-                  <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                    <span className="text-lg font-medium text-label">{plan.name}</span>
-                    {isCurrent && (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 whitespace-nowrap">Current plan</span>
+                  {/* 左:套餐名 + Current plan 徽标;下方 credits 额度 subline。
+                      §2026-06-09 (Leon)— credits(如 1,500 tokens / month)提到卡头,
+                      折叠态即可见(原仅展开 body 内显示)。 */}
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-lg font-medium text-label">{plan.name}</span>
+                      {isCurrent && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 whitespace-nowrap">Current plan</span>
+                      )}
+                    </div>
+                    {plan.credits && (
+                      <span className="text-[11px] text-label-tertiary">{plan.credits}</span>
                     )}
                   </div>
                   {/* 右:价格 + caret;展开时 CTA 显示在价格下方 */}
@@ -380,7 +387,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                 <div className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${isSelected ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
                   <div className="overflow-hidden min-h-0">
                     <div className="px-4 pb-4 flex flex-col">
-                      {plan.credits && <div className="text-[11px] font-medium text-accent mb-0.5">{plan.credits}</div>}
+                      {/* §2026-06-09 — credits 已提到卡头 subline,展开 body 不再重复。 */}
                       {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{plan.desc}</div>}
                       <div className="h-px bg-label-quaternary/30 my-2" />
                       <ul className="flex flex-col gap-1">
@@ -553,12 +560,13 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         onClick={onClose}
       >
         {/* §2026-06-09 (Leon)— 浮窗固定高度,两 tab 等高、切换不跳动(作为同一整体)。
-            高度取 Apple HIG 封顶值(方案 A):桌面 min(680px, 90dvh)(≈ iPad form sheet
-            620pt 量级,8pt 对齐 680=8×85)、移动 90dvh(≈ iOS .large detent);再叠
-            max-h 防顶边。内层 flex-1 滚动 → panel 立即整块占位,数据在原位填充。 */}
+            高度取 Apple HIG 封顶值(方案 A):桌面 min(760px, 90dvh)(8pt 对齐 760=8×95,
+            < .large detent 上限 90dvh≈810@900vp;内容含 credits subline 后相应抬高)、
+            移动 90dvh(≈ iOS .large detent);再叠 max-h 防顶边。内层 flex-1 滚动 →
+            panel 立即整块占位,数据在原位填充。 */}
         <GlassPane
           radius={32}
-          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl h-[90dvh] sm:h-[min(680px,90dvh)] max-h-[calc(100dvh-24px)]"
+          className="glass-pane-solid relative w-full max-w-lg my-auto shadow-2xl h-[90dvh] sm:h-[min(760px,90dvh)] max-h-[calc(100dvh-24px)]"
           contentClassName="relative z-[3] flex flex-col h-full"
           onClick={(e) => e.stopPropagation()}
         >
