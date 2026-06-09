@@ -341,7 +341,9 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           右=plan 选择(embedded SubscriptionPage,垂直可展开卡 + 每卡右上 Upgrade
           CTA 直接结账)。移动端 grid-cols-1 自动单列。 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-        <section className="space-y-8 min-w-0">
+        {/* §2026-06-09 (Leon)— 主卡间距:desktop 24(space-y-6)/ mobile 16(space-y-4)。
+            Claim 条用负 margin 抵到与上方余额卡 8px(见下 -mt-2 md:-mt-4)。 */}
+        <section className="space-y-4 md:space-y-6 min-w-0">
 
       {/* §2026-06-09 — 复用共享 <TokenBalanceCard>(与订阅浮窗同一组件,保证统一)。
           原 inline 卡(indigo SparkleToken 气泡)已抽走。Top up → 右栏充值。 */}
@@ -353,9 +355,11 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         <button
           onClick={handleClaim}
           disabled={claiming}
-          className="w-full min-h-[48px] -mt-6 px-5 py-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm font-medium hover:bg-emerald-500/15 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+          className="w-full min-h-[48px] -mt-2 md:-mt-4 px-5 py-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm font-medium hover:bg-emerald-500/15 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
         >
-          <SparkleToken size={16} weight="fill" />
+          {/* §2026-06-09 (Leon)— icon 从 Sparkle(= Header token pill 同款)改 Coin,
+              与合并后 Token=Coin 视觉统一(余额卡/packs 一致)。 */}
+          <Coin size={16} weight="fill" />
           {claiming ? 'Claiming…' : 'Claim today’s +6 tokens'}
         </button>
       )}
@@ -373,7 +377,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             <div className="min-w-0">
               {/* §2026-06-09 (Leon)— eyebrow→title 视觉间距收到 ~8px(同 Current Balance):
                   eyebrow mb-0.5(2px)+ title 行 leading-none(消 line-height 撑出的留白)。 */}
-              <div className="text-sm text-label-secondary font-medium mb-0.5">Current Plan</div>
+              <div className="text-sm text-label-secondary font-medium mb-0.5">Current Subscription</div>
               <div className="flex items-center gap-2 flex-wrap leading-none">
                 <span className="text-xl font-medium text-label capitalize">{tier}</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">
@@ -400,13 +404,13 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                     secondary(原 Manage=bordered / View Invoices=ghost,不一致)。 */}
                 <button
                   onClick={handleManageSubscription}
-                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Manage Subscription
+                  Manage
                 </button>
                 <button
                   onClick={handleManageSubscription}
-                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap"
                 >
                   View Invoices
                 </button>

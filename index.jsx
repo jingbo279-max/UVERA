@@ -41,7 +41,10 @@ const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPag
 
 /* Library + Spark — new pages per IA-v2 (2026-04-17) */
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
-const SparkMode   = lazy(() => import('./src/components/SparkMode'));
+/* §2026-06-10 — importer 抽出,供 openImmerse 预加载 chunk(避免从 profile 等
+ * 非-discover section 首次进沉浸态时 lazy 未就绪 → Suspense 露出底下 Discover)。 */
+const importSparkMode = () => import('./src/components/SparkMode');
+const SparkMode   = lazy(importSparkMode);
 
 /* Video Editor Page */
 const VideoEditorPage = lazy(() => import('./src/pages/VideoEditorPage'));
@@ -689,6 +692,9 @@ function IndexPage() {
      * discover 自身(/discover…)进的不算来源 → null → 退出落 /discover/browse。 */
     const origin = currentPathRef.current;
     immerseOriginRef.current = (origin && !origin.startsWith('/discover')) ? origin : null;
+    /* §2026-06-10 — 预热 SparkMode chunk:从 profile 等非-discover section 进时
+     * lazy 多半未加载,提前 import 让浮层挂载即就绪,消除"先闪 Discover"。 */
+    importSparkMode();
     setDiscoverView('immerse');
     setSparkItemId(itemId);
     if (itemId) navigate(`/discover/s/${itemId}`);
@@ -1513,7 +1519,14 @@ function IndexPage() {
              * 的 silent-drop（详见 src/design-system/tokens/index.css fallback 注释）。
              * touchAction:'none' 防止 iOS Safari 的滚动穿透到下层 Discover。 */}
             {isImmerseOpen && (
-              <Suspense fallback={null}>
+              <Suspense fallback={
+                /* §2026-06-10 — 实底深色 fallback(非 null):SparkMode chunk 加载
+                 * 期间盖住底层 Discover,避免从 profile 进沉浸态时"先闪 Discover"。
+                 * 与下方真实子树同款 .dark + var(--create-bg) 底,加载完无缝切换。 */
+                <div className="dark" style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 100 }}>
+                  <div data-channel="create" style={{ position: 'absolute', inset: 0, background: 'var(--create-bg)' }} />
+                </div>
+              }>
                 {/* 2026-05-17 Leon — Spark immerse 锁 dark-only (Option 1)。
                  * 选择理由 vs 适配 light:沉浸式视频体验业界惯例全暗
                  * (YouTube theater / TikTok / Reels / Netflix 等),light bg

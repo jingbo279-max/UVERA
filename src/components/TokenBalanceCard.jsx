@@ -18,10 +18,10 @@ import { Coin } from '@phosphor-icons/react';
  */
 export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' }) {
   return (
-    <div className={`rounded-2xl border border-background-tertiary px-5 py-4 bg-background-secondary flex flex-col md:flex-row md:flex-wrap items-center gap-3 justify-between ${className}`}>
-      {/* §2026-06-09 (Leon)— 卡高压缩:圆底 56→40px / Coin 28→20px / 数字 3xl→2xl /
-          padding p-6→px-5 py-4,让 Subscription tab 全展开在固定浮窗高度内不滚动。 */}
-      <div className="flex items-center gap-4 w-full md:w-auto min-w-0">
+    <div className={`rounded-2xl border border-background-tertiary px-5 py-4 bg-background-secondary flex flex-row items-center gap-3 justify-between ${className}`}>
+      {/* §2026-06-09 (Leon)— 卡高压缩 + CTA 始终右上(不在 mobile 全宽堆叠,与 Current
+          Subscription 卡的 Change plan 位置一致)。 */}
+      <div className="flex items-center gap-4 min-w-0">
         <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center border border-accent/20 flex-shrink-0">
           <Coin size={20} weight="fill" className="text-accent" />
         </div>
@@ -36,17 +36,13 @@ export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' 
         </div>
       </div>
       {onTopUp && (
-        <div className="w-full md:w-auto flex-shrink-0">
-          {/* §2026-06-09 (Leon)— 与 Wallet「Change plan」CTA 统一:去 icon/shadow,
-              px-4 py-2 accent pill。 */}
-          <button
-            type="button"
-            onClick={onTopUp}
-            className="w-full md:w-auto px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap flex items-center justify-center"
-          >
-            Top up
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onTopUp}
+          className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+        >
+          Top up
+        </button>
       )}
     </div>
   );
