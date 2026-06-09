@@ -173,6 +173,12 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
     setTabAutoPicked(true);
   }, [currentTier, tabAutoPicked]);
 
+  // §2026-06-09 (Leon「数据同源」)— embedded:currentTier 跟随父级 prop(单一源,
+  //   父级 SettingsPage 的 tier),不自拉,确保与同页 Current Plan 卡显示一致。
+  useEffect(() => {
+    if (embedded) setCurrentTier(initialTier);
+  }, [embedded, initialTier]);
+
   // §2026-05-14 Lite tiered pricing — next-purchase price depends on
   // user's history. Fetched from /api/lite/next-price on mount.
   const [liteNextPrice, setLiteNextPrice] = useState({
@@ -184,6 +190,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   const [checkoutSuccess, setCheckoutSuccess] = useState(null);
 
   useEffect(() => {
+    // §2026-06-09 (Leon「数据必须同源同值」)— embedded(Wallet 右栏)模式:
+    //   currentTier/credits 由父级 SettingsPage 统一提供(下方 sync effect),不再
+    //   自拉 getUserProfile → 避免与父级两条独立 fetch 时序不一致(Wallet 显示 Free
+    //   而右栏标 Creator 的矛盾)。仅 standalone/modal 自拉。
+    if (embedded) return;
     getUserProfile().then(profile => {
       setCredits(profile.credits);
       setCurrentTier(profile.tier);
