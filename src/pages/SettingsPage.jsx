@@ -428,11 +428,14 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
         {/* §2026-06-09 (Leon)— 「Lifetime」section 标题并入卡内顶部(同 Current Plan
             处理);去掉外层 h4。 */}
         <div className="rounded-2xl border border-background-tertiary bg-background-secondary p-5">
-          {/* §2026-06-09 (Leon)— Lifetime 标签与 Earned/Spent 同一行:label 左、
-              stats(两列)右,垂直居中。 */}
-          <div className="flex items-center gap-6 mb-4">
-            <div className="text-sm text-label-secondary font-medium flex-shrink-0">Lifetime</div>
-            <div className="flex-1 grid grid-cols-2 gap-4">
+          {/* §2026-06-09 (Leon)— 左:Lifetime(小标签)+ Transactions(标题,样式同
+              Current Plan + Creator);右:Earned/Spent 推到右侧(ml-auto),3 组间距优化。 */}
+          <div className="flex items-center mb-5">
+            <div className="flex-shrink-0">
+              <div className="text-sm text-label-secondary font-medium mb-1">Lifetime</div>
+              <div className="text-xl font-medium text-label">Transactions</div>
+            </div>
+            <div className="ml-auto flex items-center gap-10">
               <div>
                 <div className="text-xs text-label-tertiary mb-1">Earned</div>
                 <div className="text-2xl font-semibold text-label tabular-nums">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-sm text-label-tertiary font-normal"> Tokens</span></div>
@@ -449,7 +452,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             onClick={() => setRightPane('transactions')}
             className="mt-4 w-full px-4 py-2.5 rounded-xl bg-background border border-background-tertiary text-label-secondary text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer flex items-center justify-center gap-1.5"
           >
-            View transactions{txTotal != null ? ` (${txTotal})` : ''} →
+            View all{txTotal != null ? ` (${txTotal})` : ''} →
           </button>
         </div>
       </div>
