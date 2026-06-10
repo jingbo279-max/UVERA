@@ -3,16 +3,12 @@ layout: home
 hero:
   name: Uvera Docs
   text: 项目文档
-  tagline: 产品 · 设计 · 技术 · 决策 · 合规 —— 侧边栏导航 + 顶部全文搜索,每页可在 GitHub 在线编辑
+  tagline: 产品 · 技术 · 决策 · 合规 —— 侧边栏导航 + 顶部全文搜索,每页可在 GitHub 在线编辑
 features:
   - icon: 🎬
     title: Product — 产品
-    details: 产品定位 / 设计 SoT / GA 交付清单 / 订阅方案
+    details: 产品定位 / GA 交付清单 / 订阅方案
     link: /product/PRODUCT-NARRATIVE
-  - icon: 🎨
-    title: Design — 设计
-    details: 设计系统(tokens / glass / material)+ 迭代过程
-    link: /design/system/rules
   - icon: ⚙️
     title: Engineering — 技术
     details: 技术栈 / 后端契约 / 部署策略 / 已知问题
