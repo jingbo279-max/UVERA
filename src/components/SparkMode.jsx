@@ -25,6 +25,7 @@ import { markAsWatched, getWatchedIds } from '../utils/watchedHistory';
 import { downloadVideo } from '../utils/downloadVideo';
 import { useComments } from '../hooks/useComments';
 import CommentList from './comments/CommentList';
+import CommentComposer from './comments/CommentComposer';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
@@ -218,7 +219,6 @@ export default function SparkMode({
 
   // 2026-05-06 Leon — Right pane comment input state（Phase 1 UI shell;
   // 真实 comments 表 / API / RLS Phase 2 高危需费对齐）。
-  const [commentDraft, setCommentDraft] = useState('');
   const [commentExpanded, setCommentExpanded] = useState(false);
   const idleTimerRef = useRef(null);
 
@@ -426,7 +426,6 @@ export default function SparkMode({
    * 切 item 自动重拉;total 实时驱动 action row / pane 顶的 Comments·N。 */
   const commentsApi = useComments(item?.id, { initialCount: item?.commentsCount || 0 });
   const [mobileCommentsOpen, setMobileCommentsOpen] = useState(false);
-  const [mobileDraft, setMobileDraft] = useState('');
   // action row / pane 显示的评论数:优先用 hook 实时 total,初始回退 feed 静态值
   const liveCommentsCount = commentsApi.total;
 
@@ -2214,7 +2213,7 @@ export default function SparkMode({
                   posting={commentsApi.posting}
                   onLike={(c) => commentsApi.like(c.id, c.liked)}
                   onDelete={(c) => commentsApi.remove(c.id)}
-                  onReply={(body, parentId, replyToAuthorId) => commentsApi.post(body, parentId, replyToAuthorId)}
+                  onReply={(body, parentId, replyToAuthorId, mentions) => commentsApi.post(body, parentId, replyToAuthorId, mentions)}
                 />
               </div>
             </div>
@@ -2222,42 +2221,16 @@ export default function SparkMode({
             {/* ── Bottom bar (sticky 底) ──────────────────────────────── */}
             <div className="flex-shrink-0 px-4 py-3 border-t border-white/10">
               {commentExpanded ? (
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    autoFocus
-                    value={commentDraft}
-                    onChange={(e) => setCommentDraft(e.target.value)}
-                    placeholder="Say something..."
-                    className="surface-sunken w-full rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none transition-colors"
-                    rows={3}
-                    style={{ minHeight: 80 }}
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      onClick={() => { setCommentDraft(''); setCommentExpanded(false); }}
-                      className="px-4 h-8 rounded-full text-vision-secondary text-xs font-medium hover:text-vision-primary transition-colors cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={async () => {
-                        const body = commentDraft.trim();
-                        if (!body) return;
-                        try {
-                          await commentsApi.post(body);
-                          setCommentDraft('');
-                          setCommentExpanded(false);
-                        } catch (e) {
-                          console.error('[SparkMode] post comment failed:', e);
-                        }
-                      }}
-                      disabled={!commentDraft.trim() || commentsApi.posting}
-                      className="px-4 h-8 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {commentsApi.posting ? 'Sending…' : 'Send'}
-                    </button>
-                  </div>
-                </div>
+                <CommentComposer
+                  autoFocus
+                  busy={commentsApi.posting}
+                  placeholder="Say something..."
+                  onSubmit={async (body, mentions) => {
+                    await commentsApi.post(body, null, null, mentions);
+                    setCommentExpanded(false);
+                  }}
+                  onCancel={() => setCommentExpanded(false)}
+                />
               ) : (
                 <div className="flex items-center gap-2">
                   <button
@@ -2343,35 +2316,18 @@ export default function SparkMode({
                 posting={commentsApi.posting}
                 onLike={(c) => commentsApi.like(c.id, c.liked)}
                 onDelete={(c) => commentsApi.remove(c.id)}
-                onReply={(body, parentId, replyToAuthorId) => commentsApi.post(body, parentId, replyToAuthorId)}
+                onReply={(body, parentId, replyToAuthorId, mentions) => commentsApi.post(body, parentId, replyToAuthorId, mentions)}
               />
             </div>
             {/* composer */}
             <div className="flex-shrink-0 px-3 py-2.5 border-t border-white/10"
                  style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}>
               {currentUserId ? (
-                <div className="flex items-end gap-2">
-                  <textarea
-                    value={mobileDraft}
-                    onChange={(e) => setMobileDraft(e.target.value)}
-                    placeholder="Say something..."
-                    className="surface-sunken flex-1 min-w-0 rounded-2xl px-4 py-2 text-sm text-white placeholder:text-white/40 resize-none focus:outline-none"
-                    rows={1}
-                    style={{ maxHeight: 100 }}
-                  />
-                  <button
-                    onClick={async () => {
-                      const body = mobileDraft.trim();
-                      if (!body) return;
-                      try { await commentsApi.post(body); setMobileDraft(''); }
-                      catch (e) { console.error('[SparkMode] mobile post failed:', e); }
-                    }}
-                    disabled={!mobileDraft.trim() || commentsApi.posting}
-                    className="flex-shrink-0 h-9 px-4 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    {commentsApi.posting ? '…' : 'Send'}
-                  </button>
-                </div>
+                <CommentComposer
+                  busy={commentsApi.posting}
+                  placeholder="Say something..."
+                  onSubmit={async (body, mentions) => { await commentsApi.post(body, null, null, mentions); }}
+                />
               ) : (
                 <p className="text-center text-white/50 text-sm py-2">登录后参与评论</p>
               )}

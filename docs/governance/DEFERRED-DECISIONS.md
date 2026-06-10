@@ -634,6 +634,28 @@ mv-album(循环专辑 + 专辑内 ⏮⏭ 切换)在 [playback-transport-model](.
 
 ---
 
+## D-020 — 通知系统(@提及 / 回复 / 点赞 触发)
+
+**记录日期**:2026-06-10
+**当前状态**:评论功能已上线(发评论 / 一层回复 / 评论点赞 / 软硬删 / 折叠分页 / 结构化 @提及链接 / 长正文折叠)。但 **@ 了某人、回复了某人、赞了某人评论后,被动作的一方收不到任何通知**——体验是半残的(社交回路没闭环)。
+
+**为什么不做**:项目目前**没有任何通知系统**(无 `notifications` 表、无站内信、无 unread badge、无推送/邮件)。这是独立的横切大件,不应捆进评论功能里;且评论的 @ / 回复只是通知的**触发源之一**,follow / 解锁 / 结算等也会想接,值得单独设计一次做对。
+
+**触发条件**(任一):
+- [ ] @提及 / 回复自动补全上线后,用户反馈"被回复/被@了却不知道"
+- [ ] 产品要做站内 unread badge / 通知中心
+- [ ] follow / 钱包 / 结算等其他场景也需要通知,凑够批量价值
+
+**触发后的动作**(预估,需与费对齐 — ⚠️ DB + 后端):
+1. **DB**(schema,fei):`notifications` 表(recipient_id / actor_id / type[comment_reply|comment_mention|comment_like|follow|...] / target_ref / read_at / created_at)+ RLS(仅 recipient 可读自己)+ 计数/未读 unread。
+2. **写入触发**:评论 reply / @mention(`reply_to_author_id` + 未来 `comment_mentions`)/ comment_like 发生时插 notification(trigger 或 service/RPC 内写)。
+3. **前端**:通知中心页 + Header unread badge + 实时(Supabase Realtime 或轮询)。
+4. **(可选)** 邮件/Web Push 渠道。
+
+**相关**:评论功能(`src/components/comments/`、`src/api/commentService.js`、`comments.reply_to_author_id`);@提及自动补全(本期接入,见 commit / `comment_mentions`)。
+
+---
+
 ## 未来条目占位
 
 <!-- 新的延期决策按 D-00X 格式加在下面 -->
