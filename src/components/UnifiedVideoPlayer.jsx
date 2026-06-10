@@ -229,9 +229,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
    * 管理,canplay/playing/loadeddata/seeked 一到立即 clear timer + hide。 */
   const [isLoading, setIsLoading] = useState(false);
   const loadingDelayTimerRef = useRef(null);
-  // §2026-06-09 fei — 开播高清锁定(根治"开播 240p",见 MANIFEST_PARSED 处注释)
-  const startPinTimerRef = useRef(null);
-  const userPickedLevelRef = useRef(false);
   /* §2026-05-30 round-106 — poster blur:甲方反馈"loading 显清晰封面、播放又模糊"
    * 很跳。改成 loading 一开始封面就模糊(从 t=0 即 true,不走 200ms delay),
    * canplay/playing 后淡出 → 模糊封面 → 视频,过渡平滑。 */
@@ -507,7 +504,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
          *   这里只温和抬高 ABR 起始估算(setter→resetEstimator),压制冷启动头几段掉档。 */
         if (qualityLevel === undefined && ls.length > 1) {
           try { hls.bandwidthEstimate = 10_000_000; } catch { /* ignore */ }
-          console.info('[UnifiedVideoPlayer] auto-start | order:', ls.map((l) => l.height).join(','), '| startLevel=', hls.startLevel, 'bw=', Math.round((hls.bandwidthEstimate || 0) / 1000) + 'k');
         }
         // currentLevel may already have switched by the time manifest fires;
         // sync once now in addition to the LEVEL_SWITCHED listener below.
@@ -527,15 +523,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         setCurrentLevel(lv);
         if (typeof onLevelChange === 'function') onLevelChange(lv);
       });
-      // §2026-06-09 fei — 诊断:打印前 3 段实际加载的档位,定位 seg0 为何还低
-      let _fragDiag = 0;
-      hls.on(Hls.Events.FRAG_BUFFERED, (_e, data) => {
-        if (cancelled || _fragDiag >= 3) return;
-        _fragDiag++;
-        const lv = data?.frag?.level;
-        console.info('[UnifiedVideoPlayer] frag#' + (data?.frag?.sn) + ' @ level', lv, '=', (hls.levels?.[lv]?.height) + 'p', '| bw=' + Math.round((hls.bandwidthEstimate || 0) / 1000) + 'k auto=' + hls.autoLevelEnabled);
-      });
-
       // listener 注册完才 loadSource + attachMedia,确保 cache-hit fast-parse
       // 路径也能 fire 到 listener。
       hls.loadSource(hlsUrl);
@@ -544,8 +531,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
 
     return () => {
       cancelled = true;
-      // §2026-06-09 fei — 清开播高清锁定计时器,避免下一条视频被旧 timer 误放档
-      if (startPinTimerRef.current) { clearTimeout(startPinTimerRef.current); startPinTimerRef.current = null; }
       if (hlsInstanceRef.current) {
         hlsInstanceRef.current.destroy();
         hlsInstanceRef.current = null;
@@ -591,8 +576,6 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   const applyLevelChoice = (idx) => {
     const hls = hlsInstanceRef.current;
     if (!hls) return;
-    // §2026-06-09 fei — 用户手动选档后,开播高清锁定的 ~4s timer 不再放回 auto(尊重用户选择)
-    userPickedLevelRef.current = true;
     hls.currentLevel = idx;  // -1 for auto, N for manual
     setCurrentLevel(idx);
   };
