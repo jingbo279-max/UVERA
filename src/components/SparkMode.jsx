@@ -462,7 +462,9 @@ export default function SparkMode({
    * chromeVisible = 任何"非沉浸播放"态。fullscreen 才参与判定；非 fullscreen
    * 永远 true（原生 chrome 始终可见）。父层（index.jsx）据此切 Header/BottomTabBar。 */
   const chromeVisible = !isFullscreen || !isPlaying;
-  useEffect(() => { onChromeVisibleChange?.(chromeVisible); }, [chromeVisible, onChromeVisibleChange]);
+  /* §2026-06-10 — 移动评论 sheet 打开时,隐藏 index.jsx 的 Header/BottomTabBar,
+   * 否则底部 tab bar 与评论 composer 撞位(本地 Sound+Full 簇被 sheet 盖住,不另处理)。*/
+  useEffect(() => { onChromeVisibleChange?.(chromeVisible && !mobileCommentsOpen); }, [chromeVisible, mobileCommentsOpen, onChromeVisibleChange]);
   useEffect(() => () => { onChromeVisibleChange?.(true); }, []); // eslint-disable-line
 
   /* ── Apply playback rate to active video on rate / item change ─────────── */
