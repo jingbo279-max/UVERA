@@ -526,6 +526,18 @@ function IndexPage() {
     };
   }, [isImmerseOpen]); // exitImmerse 是 useCallback；依赖 isImmerseOpen 即可
 
+  /* §2026-06-08 Leon — 沉浸态全黑:Safari 顶部状态栏 / 底部地址栏的暗灰条由
+   * <meta theme-color>(站点默认 #0B0E15)上色,与播放器纯黑 letterbox 之间出现
+   * 接缝。进入 immerse 时把 theme-color 动态设为 #000(Safari chrome 跟着变纯黑,
+   * 与播放器无缝),退出恢复站点色。Safari chrome 在 DOM 外,只能靠 theme-color 改。 */
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    const DEFAULT_THEME_COLOR = '#0B0E15';
+    meta.setAttribute('content', isImmerseOpen ? '#000000' : DEFAULT_THEME_COLOR);
+    return () => { meta.setAttribute('content', DEFAULT_THEME_COLOR); };
+  }, [isImmerseOpen]);
+
   /* ── Perform Supabase Auth Logout ── */
   /* 2026-05-26 round-78 (Leon,甲方报错):signOut 之后必须改 URL 到 `/`,
    * 不能用 reload() — URL 仍是 `/logout` 会触发 pathToSection→'logout' 死循环
