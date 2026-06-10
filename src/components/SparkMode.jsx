@@ -1915,6 +1915,69 @@ export default function SparkMode({
             </div>
           )}
         </div>
+
+        {/* ── Mobile 评论 sheet ──────────────────────────────────────────────
+         * 2026-06-10 修:此前被误放进 desktop return,而 mobile 在上方提前 return
+         * → 永远渲染不到 → Comment 点击无效。移回 mobile 分支内,守卫去掉冗余
+         * isSmallScreen(本就在 isSmallScreen 分支里)。复用 useComments + CommentList。 */}
+        {mobileCommentsOpen && item && (
+          <div className="absolute inset-0 z-[120] flex flex-col justify-end" role="dialog" aria-modal="true">
+            {/* backdrop */}
+            <div
+              className="absolute inset-0 bg-black/50"
+              onClick={() => setMobileCommentsOpen(false)}
+            />
+            {/* sheet */}
+            <div className="relative w-full max-h-[72%] flex flex-col rounded-t-2xl bg-vision-bg-elevated backdrop-blur-2xl border-t border-white/10 animate-slide-up"
+                 style={{ background: 'rgba(28,28,30,0.92)' }}>
+              {/* grabber + header */}
+              <div className="flex-shrink-0 pt-2.5 px-4 pb-2 border-b border-white/10">
+                <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/25" />
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-white">
+                    Comments · {formatCompactNumber(liveCommentsCount)}
+                  </p>
+                  <button
+                    onClick={() => setMobileCommentsOpen(false)}
+                    className="text-white/60 hover:text-white text-sm cursor-pointer px-2"
+                    aria-label="Close comments"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+              {/* list */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+                <CommentList
+                  comments={commentsApi.comments}
+                  loading={commentsApi.loading}
+                  error={commentsApi.error}
+                  total={commentsApi.total}
+                  currentUserId={currentUserId}
+                  ownerId={item.artistId}
+                  onUserProfile={onUserProfile}
+                  posting={commentsApi.posting}
+                  onLike={(c) => commentsApi.like(c.id, c.liked)}
+                  onDelete={(c) => commentsApi.remove(c.id)}
+                  onReply={(body, parentId, replyToAuthorId, mentions) => commentsApi.post(body, parentId, replyToAuthorId, mentions)}
+                />
+              </div>
+              {/* composer */}
+              <div className="flex-shrink-0 px-3 py-2.5 border-t border-white/10"
+                   style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}>
+                {currentUserId ? (
+                  <CommentComposer
+                    busy={commentsApi.posting}
+                    placeholder="Say something..."
+                    onSubmit={async (body, mentions) => { await commentsApi.post(body, null, null, mentions); }}
+                  />
+                ) : (
+                  <p className="text-center text-white/50 text-sm py-2">登录后参与评论</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -2273,67 +2336,6 @@ export default function SparkMode({
         </div>
       )}
 
-      {/* ── Mobile 评论 sheet(2026-06-10) ──────────────────────────────────
-       * 沉浸态无右 pane,Comment 按钮从底部弹出 sheet。复用 useComments +
-       * CommentList(与 desktop 同一份数据/逻辑)。 */}
-      {isSmallScreen && mobileCommentsOpen && item && (
-        <div className="absolute inset-0 z-[120] flex flex-col justify-end" role="dialog" aria-modal="true">
-          {/* backdrop */}
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setMobileCommentsOpen(false)}
-          />
-          {/* sheet */}
-          <div className="relative w-full max-h-[72%] flex flex-col rounded-t-2xl bg-vision-bg-elevated backdrop-blur-2xl border-t border-white/10 animate-slide-up"
-               style={{ background: 'rgba(28,28,30,0.92)' }}>
-            {/* grabber + header */}
-            <div className="flex-shrink-0 pt-2.5 px-4 pb-2 border-b border-white/10">
-              <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/25" />
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-white">
-                  Comments · {formatCompactNumber(liveCommentsCount)}
-                </p>
-                <button
-                  onClick={() => setMobileCommentsOpen(false)}
-                  className="text-white/60 hover:text-white text-sm cursor-pointer px-2"
-                  aria-label="Close comments"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-            {/* list */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
-              <CommentList
-                comments={commentsApi.comments}
-                loading={commentsApi.loading}
-                error={commentsApi.error}
-                total={commentsApi.total}
-                currentUserId={currentUserId}
-                ownerId={item.artistId}
-                onUserProfile={onUserProfile}
-                posting={commentsApi.posting}
-                onLike={(c) => commentsApi.like(c.id, c.liked)}
-                onDelete={(c) => commentsApi.remove(c.id)}
-                onReply={(body, parentId, replyToAuthorId, mentions) => commentsApi.post(body, parentId, replyToAuthorId, mentions)}
-              />
-            </div>
-            {/* composer */}
-            <div className="flex-shrink-0 px-3 py-2.5 border-t border-white/10"
-                 style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}>
-              {currentUserId ? (
-                <CommentComposer
-                  busy={commentsApi.posting}
-                  placeholder="Say something..."
-                  onSubmit={async (body, mentions) => { await commentsApi.post(body, null, null, mentions); }}
-                />
-              ) : (
-                <p className="text-center text-white/50 text-sm py-2">登录后参与评论</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
