@@ -63,7 +63,6 @@ export default function SparkMode({
   toggleLike,
   savedItems,
   toggleSave,
-  onComment,             // §2026-06-08 Leon: (itemId) => void — 评论入口(后端待接,可选)
   onMore,                // §2026-06-08 Leon: (item) => void — 右上角 more 菜单(后端待接,可选)
   isMuted,
   setIsMuted,
@@ -1732,7 +1731,7 @@ export default function SparkMode({
               />
               <MobileActionBtn
                 /* §2026-06-10 — Comment 按钮:打开移动端评论 sheet(接真实数据)。 */
-                onClick={() => { setMobileCommentsOpen(true); onComment?.(item.id); }}
+                onClick={() => setMobileCommentsOpen(true)}
                 icon={<ChatCircle size={27} weight="regular" style={{ color: 'white' }} />}
                 label={liveCommentsCount > 0 ? formatCompactNumber(liveCommentsCount) : 'Comment'}
               />
