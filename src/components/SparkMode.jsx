@@ -929,6 +929,12 @@ export default function SparkMode({
       passthrough.current = true;
       return;
     }
+    /* §2026-06-10 — 评论 sheet 打开时整屏手势让路(兜底;sheet 根已有
+     * data-spark-passthrough,此处防 portal/edge case 漏网)。 */
+    if (mobileCommentsOpen) {
+      passthrough.current = true;
+      return;
+    }
     passthrough.current = false;
 
     screenH.current = window.innerHeight;
@@ -939,7 +945,7 @@ export default function SparkMode({
     dragAxis.current   = null;
     dragStartTrack.current = trackY; // capture current track position
     setTrackTrans('none');           // disable transition during drag
-  }, [trackY]);
+  }, [trackY, mobileCommentsOpen]);
 
   const handleTouchMove = useCallback((e) => {
     if (passthrough.current) return;
@@ -1923,7 +1929,10 @@ export default function SparkMode({
          * → 永远渲染不到 → Comment 点击无效。移回 mobile 分支内,守卫去掉冗余
          * isSmallScreen(本就在 isSmallScreen 分支里)。复用 useComments + CommentList。 */}
         {mobileCommentsOpen && item && (
-          <div className="absolute inset-0 z-[120] flex flex-col justify-end" role="dialog" aria-modal="true">
+          /* data-spark-passthrough:sheet 在手势容器内,触摸起点落在 sheet 任意
+           * 位置(遮罩/列表/输入框)都必须让外层 tap→togglePlay / swipe 换视频
+           * 手势机让路 —— 否则点遮罩关面板会误切播放、滚评论会拖动视频轨。 */
+          <div data-spark-passthrough className="absolute inset-0 z-[120] flex flex-col justify-end" role="dialog" aria-modal="true">
             {/* backdrop */}
             <div
               className="absolute inset-0 bg-black/50"
