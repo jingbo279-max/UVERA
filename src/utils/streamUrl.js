@@ -81,8 +81,17 @@ export function streamUidToHlsUrl(uid) {
 let _hlsNativeCache = null;
 export function canPlayHlsNatively() {
   if (_hlsNativeCache !== null) return _hlsNativeCache;
-  if (typeof document === 'undefined') { _hlsNativeCache = false; return false; }
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') { _hlsNativeCache = false; return false; }
   try {
+    // §2026-06-09 fei — 只有真正的 Apple 平台(iOS 全浏览器 + 桌面 Safari)走原生 HLS:
+    //   它们对 HLS 一级支持,且 hls.js/MSE 在 iOS Safari 会黑屏(Leon round-91 实测)。
+    //   而**安卓 Chrome 的 canPlayType 也返回 'maybe'**,但其"原生 HLS"很烂——开播
+    //   240p、JS 完全控不了 ABR(这就是 Discover 视频开播总 240p 的根因)。所以**不能
+    //   只看 canPlayType**,必须先用 UA 排除非 Apple 浏览器,让安卓/桌面 Chrome 走 hls.js。
+    const ua = navigator.userAgent || '';
+    const isApple = /iP(hone|od|ad)/.test(ua)
+      || /^((?!chrome|android|crios|fxios|edg|samsungbrowser).)*safari/i.test(ua);
+    if (!isApple) { _hlsNativeCache = false; return false; }
     const v = document.createElement('video');
     const support = v.canPlayType('application/vnd.apple.mpegurl');
     _hlsNativeCache = support === 'probably' || support === 'maybe';
