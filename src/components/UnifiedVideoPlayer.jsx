@@ -518,12 +518,16 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
           // 三管齐下钉 seg0:currentLevel 只在下个段边界(2-6s)才切、救不了正在播的
           //   seg0;nextLoadLevel 强制"下一个要加载的段"立即用高清(seg0 若尚未请求);
           //   startLevel(setter 设 _startLevel)让 hls 的 startLevel getter 也返回它。
+          const _before = `sl=${hls.startLevel} nll=${hls.nextLoadLevel} cl=${hls.currentLevel} auto=${hls.autoLevelEnabled} bw=${Math.round((hls.bandwidthEstimate || 0) / 1000)}k cfg.sl=${hls.config?.startLevel}`;
           try {
+            // §2026-06-09 fei — 直接拉高 ABR 带宽估算(setter→resetEstimator):hls.js 冷启动
+            //   估算偏低会让 firstAutoLevel/ABR 选最低档,startLevel/currentLevel 都按不住它。
+            hls.bandwidthEstimate = 12_000_000;
             hls.startLevel = targetIdx;
             hls.nextLoadLevel = targetIdx;
             hls.currentLevel = targetIdx;
           } catch { /* ignore */ }
-          console.info('[UnifiedVideoPlayer] start-pin → idx', targetIdx, '=', (ls[targetIdx]?.height) + 'p', '| order:', ls.map((l) => l.height).join(','));
+          console.info('[UnifiedVideoPlayer] start-pin → idx', targetIdx, '=', (ls[targetIdx]?.height) + 'p', '| order:', ls.map((l) => l.height).join(','), '| before[', _before, '] after[ sl=' + hls.startLevel, 'nll=' + hls.nextLoadLevel, 'cl=' + hls.currentLevel, 'auto=' + hls.autoLevelEnabled, 'bw=' + Math.round((hls.bandwidthEstimate || 0) / 1000) + 'k ]');
           if (startPinTimerRef.current) clearTimeout(startPinTimerRef.current);
           startPinTimerRef.current = setTimeout(() => {
             if (!userPickedLevelRef.current && hls === hlsInstanceRef.current && !cancelled) {
@@ -555,7 +559,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         if (cancelled || _fragDiag >= 3) return;
         _fragDiag++;
         const lv = data?.frag?.level;
-        console.info('[UnifiedVideoPlayer] frag#' + (data?.frag?.sn) + ' @ level', lv, '=', (hls.levels?.[lv]?.height) + 'p');
+        console.info('[UnifiedVideoPlayer] frag#' + (data?.frag?.sn) + ' @ level', lv, '=', (hls.levels?.[lv]?.height) + 'p', '| bw=' + Math.round((hls.bandwidthEstimate || 0) / 1000) + 'k auto=' + hls.autoLevelEnabled);
       });
 
       // listener 注册完才 loadSource + attachMedia,确保 cache-hit fast-parse
