@@ -283,6 +283,22 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     if (selectedWork) { setPlaybackRate(1); setCurrentTime(0); setDuration(0); }
   }, [selectedWork?.id]);
 
+  // §2026-06-10 (Leon)— ESC = 返回(通用规则):作品/剧集查看态下按 Escape 关闭,
+  //   等同左上角返回按钮。仅查看态挂监听;topmost 优先(先关 work、再关 series);
+  //   聚焦输入框时不抢 Esc(让其做取消/失焦)。
+  useEffect(() => {
+    if (!selectedWork && !selectedSeries) return;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (selectedWork) setSelectedWork(null);
+      else if (selectedSeries) setSelectedSeries(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedWork, selectedSeries]);
+
   /* §2026-05-27 fei — multi-segment view selector state.
    *
    *   Library detail page now supports works that have segment_videos[]
