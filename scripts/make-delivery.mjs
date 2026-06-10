@@ -30,7 +30,11 @@ const sh = (cmd, opts = {}) => execSync(cmd, { encoding: 'utf8', stdio: ['pipe',
 
 // ── 源码快照模式:剔除清单 ──────────────────────────────────────────────
 const EXCLUDE = [
-  'CLAUDE.md', 'docs', 'scripts/make-delivery.mjs',
+  'CLAUDE.md',
+  // 内部 docs:决策/协作/制度/归档。其余 docs(engineering/guides/legal/product/releases/
+  //   CONVENTIONS)保留给甲方;design 体系 docs 已迁私有库 leonsuen/design-system,不在此库。
+  'docs/decisions', 'docs/collaboration', 'docs/governance', 'docs/archive',
+  'scripts/make-delivery.mjs',
   'scripts/team-chat.mjs', 'scripts/team-chat-post.mjs', 'scripts/team-chat-status.mjs',
   '.github', '.claude', '.dev.vars', '.dev.vars.example',
   'System-Arch-TODO.md', 'changes.md', 'docs.wrangler.jsonc',
