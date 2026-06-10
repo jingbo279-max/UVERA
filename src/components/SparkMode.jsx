@@ -1643,26 +1643,7 @@ export default function SparkMode({
                     }}
                     aria-label={`View ${item.artist ?? 'creator'} profile`}
                   >
-                    {item.artistAvatarUrl ? (
-                      <img
-                        src={item.artistAvatarUrl}
-                        alt={item.artist ?? 'avatar'}
-                        style={{
-                          width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                          objectFit: 'cover', background: 'rgba(255,255,255,0.06)',
-                        }}
-                        referrerPolicy="no-referrer"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
-                    ) : (
-                      <div style={{
-                        width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                        background: 'linear-gradient(135deg, #6366f1, #a855f7)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      }}>
-                        <UserCircle size={22} weight="fill" style={{ color: 'white' }} />
-                      </div>
-                    )}
+                    <AuthorAvatar url={item.artistAvatarUrl} name={item.artist} className="w-9 h-9" iconSize={22} />
                     <span style={{
                       color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: 600,
                       flexShrink: 0, maxWidth: 130,
@@ -2150,19 +2131,7 @@ export default function SparkMode({
                   type="button"
                   aria-label={`View ${item.artist ?? 'creator'} profile`}
                 >
-                  {item.artistAvatarUrl ? (
-                    <img
-                      src={item.artistAvatarUrl}
-                      alt={item.artist ?? 'avatar'}
-                      className="w-10 h-10 rounded-full object-cover flex-shrink-0 bg-white/6 group-hover:opacity-80 transition-opacity"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0 group-hover:opacity-80 transition-opacity">
-                      <UserCircle size={24} weight="fill" className="text-white" />
-                    </div>
-                  )}
+                  <AuthorAvatar url={item.artistAvatarUrl} name={item.artist} className="w-10 h-10 group-hover:opacity-80 transition-opacity" iconSize={24} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-vision-primary truncate group-hover:underline underline-offset-2">
                       {item.artist ?? 'Anonymous Creator'}
@@ -2305,6 +2274,31 @@ export default function SparkMode({
 /* DesktopActionBtn removed 2026-05-06 — Right pane bottom bar now inline
  * Like/Save/Share with horizontal counts (XHS-style). Component was used
  * only there. */
+
+/* ── Author avatar with graceful fallback ──────────────────────────────────
+ * §2026-06-08 Leon — 真机发现头像空洞:artist_avatar_url 有值但图片加载失败时,
+ * 旧实现 onError 只 display:none → 留空洞。这里失败/缺失统一回退到渐变占位。
+ * URL 变化(切视频)自动重置 error 态。 */
+function AuthorAvatar({ url, name, className = '', iconSize = 22 }) {
+  const [errored, setErrored] = useState(false);
+  useEffect(() => { setErrored(false); }, [url]);
+  if (url && !errored) {
+    return (
+      <img
+        src={url}
+        alt={name ?? 'avatar'}
+        className={`rounded-full object-cover flex-shrink-0 bg-white/6 ${className}`}
+        referrerPolicy="no-referrer"
+        onError={() => setErrored(true)}
+      />
+    );
+  }
+  return (
+    <div className={`rounded-full flex-shrink-0 bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center ${className}`}>
+      <UserCircle size={iconSize} weight="fill" className="text-white" />
+    </div>
+  );
+}
 
 /* ── Mobile TikTok-style action button ─────────────────────────────────── */
 function MobileActionBtn({ icon, label, onClick }) {
