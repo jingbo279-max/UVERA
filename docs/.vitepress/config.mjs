@@ -8,7 +8,9 @@ const DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* taxonomy 顺序 + 显示名(对齐 docs/CONVENTIONS.md) */
 const SECTIONS = [
   ['product', '🎬 Product — 产品'],
-  ['design', '🎨 Design — 设计'],
+  // §2026-06-10 (Leon)— 「🎨 Design」区从公开 docs 站下架(见下 HIDE_FROM_SITE +
+  //   srcExclude),防甲方直接复用 design system / token 提炼去生成其他项目。
+  //   文件仍留 repo 供团队;此步只挡公开站(甲方若有 repo 权,repo 层另议)。
   ['engineering', '⚙️ Engineering — 技术'],
   ['guides', '📘 Guides — 操作/功能'],
   ['decisions', '🧭 Decisions — 决策'],
@@ -18,6 +20,19 @@ const SECTIONS = [
   ['collaboration', '🤝 Collaboration — 协作'],
   ['archive', '🗄 Archive — 归档'],
 ];
+
+/* §2026-06-10 (Leon)— 从公开 docs 站下架的"可复用 design system / token 提炼"
+   (防甲方直接拿去生成其他 web/app 项目)。既喂给 srcExclude(不构建 → 直链 404),
+   也在 sidebar 过滤散落在 engineering/decisions 里的 design 文件。文件仍留 repo。 */
+const HIDE_FROM_SITE = [
+  'design/**',                                        // 整个 Design 区(system specs + iterations refs)
+  'engineering/DESIGN-SYSTEM-MIGRATION.md',
+  'decisions/2026-04-29-dual-track-design-system.md',
+];
+const isHidden = (relPath) => {
+  const p = relPath.split(path.sep).join('/');
+  return HIDE_FROM_SITE.some((g) => (g.endsWith('**') ? p.startsWith(g.slice(0, -2)) : p === g));
+};
 
 /* 从 frontmatter title(退化到首个 H1 / 文件名)取显示名 */
 function titleOf(file) {
@@ -70,6 +85,7 @@ function sidebar() {
     const dir = path.join(DOCS, key);
     if (!fs.existsSync(dir)) return null;
     const items = walkMd(dir)
+      .filter((f) => !isHidden(path.relative(DOCS, f)))   // §2026-06-10 下架的 design 文件不入侧边栏
       .map((f) => ({ text: titleOf(f), link: '/' + path.relative(DOCS, f).replace(/\.md$/, ''), _date: dateOf(f) }))
       .sort((a, b) => b._date - a._date) // 时间倒序:最新在上
       .map(({ text, link }) => ({ text, link }));
@@ -82,6 +98,9 @@ export default defineConfig({
   description: 'Uvera 项目文档 — 产品 / 设计 / 技术 / 决策 / 合规,一处检索',
   lang: 'zh-CN',
   cleanUrls: true,
+  /* §2026-06-10 (Leon)— 下架可复用 design system/token 提炼:这些 .md 不构建成页
+     (直链也 404),防甲方从公开站直接取去生成其他项目。文件仍留 repo。 */
+  srcExclude: HIDE_FROM_SITE,
   /* 链接由我们的 docs:lint 把关(含到 src/ 的代码链接,不属本站);
      VitePress 自带死链检查太严会卡构建,关掉。 */
   ignoreDeadLinks: true,
