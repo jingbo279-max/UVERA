@@ -13,6 +13,7 @@ import { deriveContentType } from '../utils/contentType';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
 import TagChip from '../design-system/composites/TagChip';
+import GlassButton from '../design-system/primitives/GlassButton';
 import CountActionBtn from '../design-system/composites/CountActionBtn';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
 import { VideoReplayButton } from '../design-system/composites/VideoOverlayButtons';
@@ -1602,10 +1603,14 @@ export default function SparkMode({
                 right: 12,
                 pointerEvents: 'auto',
               }}>
-                <MobileActionBtn
+                <GlassButton
                   onClick={() => onMore?.(item)}
-                  icon={<DotsThreeVertical size={26} weight="bold" style={{ color: 'white' }} />}
-                />
+                  aria-label="More"
+                  variant="prominent"
+                  size="regular"
+                >
+                  <DotsThreeVertical size={20} weight="bold" style={{ color: 'rgba(255,255,255,0.85)' }} />
+                </GlassButton>
               </div>
 
               {/* ─ Bottom-left: author + title + tags ──────────────────── */}
