@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   CaretUp, CaretDown, Heart, BookmarkSimple, ShareNetwork, ChatCircle,
-  FilmStrip, SpeakerHigh, SpeakerSlash, DotsThreeVertical,
+  FilmStrip, SpeakerHigh, SpeakerSlash, DotsThree,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   DeviceRotate, CircleNotch,
   PictureInPicture, CaretLeft, DownloadSimple,
@@ -23,6 +23,8 @@ import { supabase } from '../api/supabaseClient';
 import { normalizeRecommendedList } from '../utils/normalizeRecommended';
 import { markAsWatched, getWatchedIds } from '../utils/watchedHistory';
 import { downloadVideo } from '../utils/downloadVideo';
+import { useComments } from '../hooks/useComments';
+import CommentList from './comments/CommentList';
 
 /*
  * SparkMode — IA-v2 §4.1 "火花"
@@ -419,6 +421,14 @@ export default function SparkMode({
 
   const isLiked = item && likedItems?.has(item.id);
   const isSaved = item && savedItems?.has(item.id);
+
+  /* §2026-06-10 — 评论数据(desktop 右 pane + mobile 评论 sheet 共用)。
+   * 切 item 自动重拉;total 实时驱动 action row / pane 顶的 Comments·N。 */
+  const commentsApi = useComments(item?.id, { initialCount: item?.commentsCount || 0 });
+  const [mobileCommentsOpen, setMobileCommentsOpen] = useState(false);
+  const [mobileDraft, setMobileDraft] = useState('');
+  // action row / pane 显示的评论数:优先用 hook 实时 total,初始回退 feed 静态值
+  const liveCommentsCount = commentsApi.total;
 
   /* P2-2 PiP — derive 部分（依赖 item）+ effect（依赖 item.id）。
    * CF Stream iframe 不暴露 video element → 不支持 PiP，disabled fallback。
@@ -1609,7 +1619,7 @@ export default function SparkMode({
                   variant="prominent"
                   size="regular"
                 >
-                  <DotsThreeVertical size={20} weight="bold" style={{ color: 'rgba(255,255,255,0.85)' }} />
+                  <DotsThree size={24} weight="bold" style={{ color: 'rgba(255,255,255,0.85)' }} />
                 </GlassButton>
               </div>
 
@@ -1722,10 +1732,10 @@ export default function SparkMode({
                 label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}
               />
               <MobileActionBtn
-                /* §2026-06-08 Leon — 新增 Comment 按钮。评论后端尚未接入,onClick 暂留待接。 */
-                onClick={() => onComment?.(item.id)}
+                /* §2026-06-10 — Comment 按钮:打开移动端评论 sheet(接真实数据)。 */
+                onClick={() => { setMobileCommentsOpen(true); onComment?.(item.id); }}
                 icon={<ChatCircle size={27} weight="regular" style={{ color: 'white' }} />}
-                label={item.commentsCount > 0 ? formatCompactNumber(item.commentsCount) : 'Comment'}
+                label={liveCommentsCount > 0 ? formatCompactNumber(liveCommentsCount) : 'Comment'}
               />
               <MobileActionBtn
                 onClick={() => toggleLike?.(item.id)}
@@ -2188,12 +2198,24 @@ export default function SparkMode({
                 </div>
               )}
 
-              {/* Comments section — Phase 2 接 backend 后渲染真实评论 */}
+              {/* Comments section — 真实数据(useComments / commentService) */}
               <div className="border-t border-white/8 pt-4">
-                <p className="text-xs text-vision-secondary mb-4">Comments · 0</p>
-                <div className="py-12 text-center text-vision-tertiary text-sm">
-                  No comments yet.<br/>Be the first to comment.
-                </div>
+                <p className="text-xs text-vision-secondary mb-4">
+                  Comments · {formatCompactNumber(liveCommentsCount)}
+                </p>
+                <CommentList
+                  comments={commentsApi.comments}
+                  loading={commentsApi.loading}
+                  error={commentsApi.error}
+                  total={commentsApi.total}
+                  currentUserId={currentUserId}
+                  ownerId={item.artistId}
+                  onUserProfile={onUserProfile}
+                  posting={commentsApi.posting}
+                  onLike={(c) => commentsApi.like(c.id, c.liked)}
+                  onDelete={(c) => commentsApi.remove(c.id)}
+                  onReply={(body, parentId, replyToAuthorId) => commentsApi.post(body, parentId, replyToAuthorId)}
+                />
               </div>
             </div>
 
@@ -2218,23 +2240,34 @@ export default function SparkMode({
                       Cancel
                     </button>
                     <button
-                      onClick={() => { /* Phase 2: post comment via API */ setCommentDraft(''); setCommentExpanded(false); }}
-                      disabled={!commentDraft.trim()}
+                      onClick={async () => {
+                        const body = commentDraft.trim();
+                        if (!body) return;
+                        try {
+                          await commentsApi.post(body);
+                          setCommentDraft('');
+                          setCommentExpanded(false);
+                        } catch (e) {
+                          console.error('[SparkMode] post comment failed:', e);
+                        }
+                      }}
+                      disabled={!commentDraft.trim() || commentsApi.posting}
                       className="px-4 h-8 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      Send
+                      {commentsApi.posting ? 'Sending…' : 'Send'}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setCommentExpanded(true)}
-                    className="surface-sunken flex-1 min-w-0 h-9 rounded-full px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer"
+                    onClick={() => { if (currentUserId) setCommentExpanded(true); }}
+                    disabled={!currentUserId}
+                    className="surface-sunken flex-1 min-w-0 h-9 rounded-full px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer disabled:cursor-not-allowed"
                     type="button"
                     aria-label="Open comment editor"
                   >
-                    Say something...
+                    {currentUserId ? 'Say something...' : '登录后参与评论'}
                   </button>
                   <CountActionBtn Icon={Heart} active={isLiked} activeColor="text-red-500"
                     count={item.likesCount} onClick={() => toggleLike?.(item.id)}
@@ -2265,6 +2298,85 @@ export default function SparkMode({
       {shareToast && (
         <div className="absolute z-[100] bottom-12 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-black/80 backdrop-blur-md text-white text-xs font-medium animate-fade-in shadow-2xl">
           {shareToast}
+        </div>
+      )}
+
+      {/* ── Mobile 评论 sheet(2026-06-10) ──────────────────────────────────
+       * 沉浸态无右 pane,Comment 按钮从底部弹出 sheet。复用 useComments +
+       * CommentList(与 desktop 同一份数据/逻辑)。 */}
+      {isSmallScreen && mobileCommentsOpen && item && (
+        <div className="absolute inset-0 z-[120] flex flex-col justify-end" role="dialog" aria-modal="true">
+          {/* backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setMobileCommentsOpen(false)}
+          />
+          {/* sheet */}
+          <div className="relative w-full max-h-[72%] flex flex-col rounded-t-2xl bg-vision-bg-elevated backdrop-blur-2xl border-t border-white/10 animate-slide-up"
+               style={{ background: 'rgba(28,28,30,0.92)' }}>
+            {/* grabber + header */}
+            <div className="flex-shrink-0 pt-2.5 px-4 pb-2 border-b border-white/10">
+              <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/25" />
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-white">
+                  Comments · {formatCompactNumber(liveCommentsCount)}
+                </p>
+                <button
+                  onClick={() => setMobileCommentsOpen(false)}
+                  className="text-white/60 hover:text-white text-sm cursor-pointer px-2"
+                  aria-label="Close comments"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+            {/* list */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+              <CommentList
+                comments={commentsApi.comments}
+                loading={commentsApi.loading}
+                error={commentsApi.error}
+                total={commentsApi.total}
+                currentUserId={currentUserId}
+                ownerId={item.artistId}
+                onUserProfile={onUserProfile}
+                posting={commentsApi.posting}
+                onLike={(c) => commentsApi.like(c.id, c.liked)}
+                onDelete={(c) => commentsApi.remove(c.id)}
+                onReply={(body, parentId, replyToAuthorId) => commentsApi.post(body, parentId, replyToAuthorId)}
+              />
+            </div>
+            {/* composer */}
+            <div className="flex-shrink-0 px-3 py-2.5 border-t border-white/10"
+                 style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}>
+              {currentUserId ? (
+                <div className="flex items-end gap-2">
+                  <textarea
+                    value={mobileDraft}
+                    onChange={(e) => setMobileDraft(e.target.value)}
+                    placeholder="Say something..."
+                    className="surface-sunken flex-1 min-w-0 rounded-2xl px-4 py-2 text-sm text-white placeholder:text-white/40 resize-none focus:outline-none"
+                    rows={1}
+                    style={{ maxHeight: 100 }}
+                  />
+                  <button
+                    onClick={async () => {
+                      const body = mobileDraft.trim();
+                      if (!body) return;
+                      try { await commentsApi.post(body); setMobileDraft(''); }
+                      catch (e) { console.error('[SparkMode] mobile post failed:', e); }
+                    }}
+                    disabled={!mobileDraft.trim() || commentsApi.posting}
+                    className="flex-shrink-0 h-9 px-4 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {commentsApi.posting ? '…' : 'Send'}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-center text-white/50 text-sm py-2">登录后参与评论</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
