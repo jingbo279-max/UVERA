@@ -509,10 +509,21 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
          * guard:受控画质(qualityLevel 指定)或用户已手动选档时不接管。仅 hls.js
          *   路径(Safari 原生 HLS 不走这,是另一个独立 item)。 */
         if (qualityLevel === undefined && ls.length > 1) {
+          // 按 height 选高清起播档,不靠 index:CF Stream master manifest 的 variant
+          //   顺序不固定(实测有 [720,1080,480,360,240] 这种乱序),config 的固定
+          //   startLevel:3 在乱序档梯里根本不一定是 720p。
           const idx720 = ls.findIndex((l) => (l.height || 0) >= 720);
           const targetIdx = idx720 >= 0 ? idx720 : ls.length - 1;
           userPickedLevelRef.current = false;
-          try { hls.currentLevel = targetIdx; } catch { /* ignore */ }
+          // 三管齐下钉 seg0:currentLevel 只在下个段边界(2-6s)才切、救不了正在播的
+          //   seg0;nextLoadLevel 强制"下一个要加载的段"立即用高清(seg0 若尚未请求);
+          //   startLevel(setter 设 _startLevel)让 hls 的 startLevel getter 也返回它。
+          try {
+            hls.startLevel = targetIdx;
+            hls.nextLoadLevel = targetIdx;
+            hls.currentLevel = targetIdx;
+          } catch { /* ignore */ }
+          console.info('[UnifiedVideoPlayer] start-pin → idx', targetIdx, '=', (ls[targetIdx]?.height) + 'p', '| order:', ls.map((l) => l.height).join(','));
           if (startPinTimerRef.current) clearTimeout(startPinTimerRef.current);
           startPinTimerRef.current = setTimeout(() => {
             if (!userPickedLevelRef.current && hls === hlsInstanceRef.current && !cancelled) {
@@ -537,6 +548,14 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         const lv = hls.autoLevelEnabled ? -1 : data.level;
         setCurrentLevel(lv);
         if (typeof onLevelChange === 'function') onLevelChange(lv);
+      });
+      // §2026-06-09 fei — 诊断:打印前 3 段实际加载的档位,定位 seg0 为何还低
+      let _fragDiag = 0;
+      hls.on(Hls.Events.FRAG_BUFFERED, (_e, data) => {
+        if (cancelled || _fragDiag >= 3) return;
+        _fragDiag++;
+        const lv = data?.frag?.level;
+        console.info('[UnifiedVideoPlayer] frag#' + (data?.frag?.sn) + ' @ level', lv, '=', (hls.levels?.[lv]?.height) + 'p');
       });
 
       // listener 注册完才 loadSource + attachMedia,确保 cache-hit fast-parse
