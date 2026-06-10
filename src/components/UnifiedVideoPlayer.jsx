@@ -498,42 +498,16 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         // dropdown tier 切不了不是 frontend bug 是 CF Stream 转码没生成多档。
         console.info('[UnifiedVideoPlayer] HLS manifest parsed —', ls.length, 'levels:', ls.map(l => `${l.height}p@${Math.round(l.bitrate/1000)}kbps`).join(', ') || '(empty)');
         setLevels(ls);
-        /* §2026-06-09 fei — 根治"开播总是 240p"(Discover/Chrome 实测)。
-         * 根因:hls.js 在 manifest 加载时把带宽估算 seed 成「最低档(240p)码率」
-         *   (abr-controller 源码 ~L34060: min(firstLevelBitrate, abrEwmaDefaultEstimateMax)),
-         *   config 里的 startLevel:3 只钉 seg0,seg1 起 ABR 用这个超低估算立刻掉回
-         *   240p,再花几秒测出真实带宽才爬高清。config 的 abrEwmaDefaultEstimate 被
-         *   firstLevelBitrate 盖掉、一直无效。
-         * 修法:档梯已知时显式锁高清起播(优先 720p 那档,无则顶档),~4s 后放回
-         *   ABR auto——届时真实带宽已测出,弱网才会降,不会再 240p 开局。
-         * guard:受控画质(qualityLevel 指定)或用户已手动选档时不接管。仅 hls.js
-         *   路径(Safari 原生 HLS 不走这,是另一个独立 item)。 */
+        /* §2026-06-09 fei — "开播总是 240p" 的真因是 native-HLS 误判(canPlayHlsNatively
+         *   把安卓 Chrome 的 'maybe' 当能原生播 → 走原生 <video>,hls.js 全不参与)。已在
+         *   streamUrl.js 修。修了之后实测:hls.js 纯 ABR auto + config(startLevel:3、
+         *   abrEwmaDefaultEstimate 5M)本身就高清起播(frag#0=720p)。
+         *   注意:之前试过的 manual 锁档(currentLevel/nextLoadLevel/startLevel 一起设)
+         *   反而让 hls 状态机选 level0(240p)——已彻底移除,不夺 ABR 决策权。
+         *   这里只温和抬高 ABR 起始估算(setter→resetEstimator),压制冷启动头几段掉档。 */
         if (qualityLevel === undefined && ls.length > 1) {
-          // 按 height 选高清起播档,不靠 index:CF Stream master manifest 的 variant
-          //   顺序不固定(实测有 [720,1080,480,360,240] 这种乱序),config 的固定
-          //   startLevel:3 在乱序档梯里根本不一定是 720p。
-          const idx720 = ls.findIndex((l) => (l.height || 0) >= 720);
-          const targetIdx = idx720 >= 0 ? idx720 : ls.length - 1;
-          userPickedLevelRef.current = false;
-          // 三管齐下钉 seg0:currentLevel 只在下个段边界(2-6s)才切、救不了正在播的
-          //   seg0;nextLoadLevel 强制"下一个要加载的段"立即用高清(seg0 若尚未请求);
-          //   startLevel(setter 设 _startLevel)让 hls 的 startLevel getter 也返回它。
-          const _before = `sl=${hls.startLevel} nll=${hls.nextLoadLevel} cl=${hls.currentLevel} auto=${hls.autoLevelEnabled} bw=${Math.round((hls.bandwidthEstimate || 0) / 1000)}k cfg.sl=${hls.config?.startLevel}`;
-          try {
-            // §2026-06-09 fei — 直接拉高 ABR 带宽估算(setter→resetEstimator):hls.js 冷启动
-            //   估算偏低会让 firstAutoLevel/ABR 选最低档,startLevel/currentLevel 都按不住它。
-            hls.bandwidthEstimate = 12_000_000;
-            hls.startLevel = targetIdx;
-            hls.nextLoadLevel = targetIdx;
-            hls.currentLevel = targetIdx;
-          } catch { /* ignore */ }
-          console.info('[UnifiedVideoPlayer] start-pin → idx', targetIdx, '=', (ls[targetIdx]?.height) + 'p', '| order:', ls.map((l) => l.height).join(','), '| before[', _before, '] after[ sl=' + hls.startLevel, 'nll=' + hls.nextLoadLevel, 'cl=' + hls.currentLevel, 'auto=' + hls.autoLevelEnabled, 'bw=' + Math.round((hls.bandwidthEstimate || 0) / 1000) + 'k ]');
-          if (startPinTimerRef.current) clearTimeout(startPinTimerRef.current);
-          startPinTimerRef.current = setTimeout(() => {
-            if (!userPickedLevelRef.current && hls === hlsInstanceRef.current && !cancelled) {
-              try { hls.currentLevel = -1; } catch { /* ignore */ }
-            }
-          }, 4000);
+          try { hls.bandwidthEstimate = 10_000_000; } catch { /* ignore */ }
+          console.info('[UnifiedVideoPlayer] auto-start | order:', ls.map((l) => l.height).join(','), '| startLevel=', hls.startLevel, 'bw=', Math.round((hls.bandwidthEstimate || 0) / 1000) + 'k');
         }
         // currentLevel may already have switched by the time manifest fires;
         // sync once now in addition to the LEVEL_SWITCHED listener below.
