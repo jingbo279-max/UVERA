@@ -482,6 +482,7 @@ export default function SparkMode({
     setIsPlaying(true); // 保证切换视频时自动播放
   }, [item?.id]);
 
+
   /* ── Scrubbing (drag progress bar to seek) ─────────────────────────────── */
   const progressBarRef = useRef(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
@@ -545,6 +546,24 @@ export default function SparkMode({
     const saved = positionMap.current.get(item.id);
     try { mobileVideoRef.current.currentTime = saved ?? 0; } catch { /* noop */ }
   }, [item?.id, isSmallScreen]);
+
+  /* ── §2026-06-11 isPlaying ← video 事件单向同步(video 为事实来源)─────────
+   * isPlaying 此前是"愿望状态",video 实际可背离(iOS NotAllowedError 拒播、
+   * UVP muted-fallback、系统打断/画中画/来电),两边脱节 → CTA 说谎/闪烁。
+   * 监听当前 active video 的 play/pause 原生事件回写 isPlaying,UI 永远如实。
+   * 注:pause() 的事件按规范 queue task 异步派发,切视频时本 effect cleanup
+   * 先同步移除旧监听 → 旧 video 的滞后 pause 事件不会误写新 item 状态。
+   * ended 引发的 pause 跳过(ended 流程由 handleVideoEnded 管)。 */
+  useEffect(() => {
+    if (!isSmallScreen) return;
+    const v = mobileVideoRef.current;
+    if (!v) return;
+    const onPlay  = () => setIsPlaying(true);
+    const onPause = () => { if (!v.ended) setIsPlaying(false); };
+    v.addEventListener('play', onPlay);
+    v.addEventListener('pause', onPause);
+    return () => { v.removeEventListener('play', onPlay); v.removeEventListener('pause', onPause); };
+  }, [isSmallScreen, item?.id]);
 
   /* ── Mobile: play / pause — snap 结束后生效 ──────────────────────────── */
   /* 2026-04-28 fix: CF Stream iframe 的 streamRef 回调通过 postMessage 异步绑定，
@@ -999,7 +1018,7 @@ export default function SparkMode({
     /* Horizontal drag: no visual feedback needed (just detected on release) */
   }, [canPrev, canNext]);
 
-  const handleTouchEnd = useCallback(() => {
+  const handleTouchEnd = useCallback((e) => {
     if (passthrough.current) { passthrough.current = false; return; }
     if (isSnapping.current) return;
 
@@ -1028,6 +1047,11 @@ export default function SparkMode({
       }
       togglePlay();
       lastTouchEndTs.current = Date.now();
+      /* §2026-06-11 — 杀掉 iOS 合成 click:tap 已在 touchend 处理,preventDefault
+       * 按规范阻止 mouse 兼容事件(含 click)。否则 iPhone 11 等慢设备上合成
+       * click 可晚于 onClick fallback 的 800ms 抑制窗 → 二次 togglePlay 把状态
+       * 翻回 →「播放 CTA 闪现后消失,无限重现」(每次 tap 双触发)。 */
+      e?.preventDefault?.();
       return;
     }
     lastTouchEndTs.current = Date.now();
