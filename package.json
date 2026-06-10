@@ -16,6 +16,8 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
+    "docs:full": "UVERA_DOCS_FULL=1 vitepress dev docs",
+    "docs:full:build": "UVERA_DOCS_FULL=1 vitepress build docs",
     "docs:deploy": "vitepress build docs && wrangler deploy --config docs.wrangler.jsonc"
   },
   "dependencies": {

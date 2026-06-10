@@ -5,12 +5,19 @@ import { fileURLToPath } from 'url';
 
 const DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/* §2026-06-10 (Leon)— 完整版开关。
+   UVERA_DOCS_FULL=1 → 含「🎨 Design」区(design system/token 提炼)= **本地专用完整版**
+     (跑 `npm run docs:full` 本地浏览 / `docs:full:build` 本地静态构建)。
+   未设(默认,公开 `docs:build`/`docs:deploy` 不带此 env)→ 撤掉 Design,防甲方
+     从公开站直接复用 design 资产生成其他 web/app 项目。
+   ⚠️ 部署脚本绝不带 UVERA_DOCS_FULL → 完整版永不会被发布到 docs.uvera.ai。 */
+const FULL = process.env.UVERA_DOCS_FULL === '1';
+
 /* taxonomy 顺序 + 显示名(对齐 docs/CONVENTIONS.md) */
 const SECTIONS = [
   ['product', '🎬 Product — 产品'],
-  // §2026-06-10 (Leon)— 「🎨 Design」区从公开 docs 站下架(见下 HIDE_FROM_SITE +
-  //   srcExclude),防甲方直接复用 design system / token 提炼去生成其他项目。
-  //   文件仍留 repo 供团队;此步只挡公开站(甲方若有 repo 权,repo 层另议)。
+  // 「🎨 Design」区:仅 FULL(本地完整版)出现;公开站撤掉。
+  ...(FULL ? [['design', '🎨 Design — 设计']] : []),
   ['engineering', '⚙️ Engineering — 技术'],
   ['guides', '📘 Guides — 操作/功能'],
   ['decisions', '🧭 Decisions — 决策'],
@@ -24,7 +31,7 @@ const SECTIONS = [
 /* §2026-06-10 (Leon)— 从公开 docs 站下架的"可复用 design system / token 提炼"
    (防甲方直接拿去生成其他 web/app 项目)。既喂给 srcExclude(不构建 → 直链 404),
    也在 sidebar 过滤散落在 engineering/decisions 里的 design 文件。文件仍留 repo。 */
-const HIDE_FROM_SITE = [
+const HIDE_FROM_SITE = FULL ? [] : [
   'design/**',                                        // 整个 Design 区(system specs + iterations refs)
   'engineering/DESIGN-SYSTEM-MIGRATION.md',
   'decisions/2026-04-29-dual-track-design-system.md',
