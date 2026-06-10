@@ -910,6 +910,20 @@ export default function SparkMode({
       setIsPlaying(true);
       return;
     }
+    /* §2026-06-11 — iOS 真机:非静音视频的程序化 play() 必须在用户手势调用栈内。
+     * 之前只 setIsPlaying,由 [isPlaying] effect 异步调 play() — 已脱离手势栈,
+     * unmute 后被 NotAllowedError 拒绝且 catch 静默吞掉 → 「tap 无效」(muted 受
+     * 豁免,故静音时一直正常,长期未暴露;iOS 26.5 模拟器 WebDriver 复现实锤)。
+     * 改为手势栈内同步 play()/pause(),以 video.paused 为事实来源;[isPlaying]
+     * effect 保留,兜底非手势路径(切视频/auto-advance),play 幂等无副作用。 */
+    const ref = isSmallScreen ? mobileVideoRef.current : videoRef.current;
+    if (ref) {
+      const willPlay = ref.paused;
+      if (willPlay) ref.play?.().catch(() => {});
+      else ref.pause?.();
+      setIsPlaying(willPlay);
+      return;
+    }
     setIsPlaying((v) => !v);
   }, [item?.id, endedIds, isSmallScreen]);
   const goPrev = useCallback(() => canPrev && setIndex((i) => i - 1), [canPrev]);
