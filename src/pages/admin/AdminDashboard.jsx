@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
  * 防 URL 注入无效 tab 渲染空白)。 */
 const VALID_ADMIN_TABS = new Set([
   'users', 'admins', 'orders', 'credits', 'beta', 'videos', 'reports',
-  'logs', 'help', 'devlog', 'chat', 'config', 'works', 'system',
+  'logs', 'help', 'delivery-docs', 'devlog', 'chat', 'config', 'works', 'system',
   'drama-revenue', 'drama-series', 'drama-settlements', 'drama-ledger', 'drama-acquisition',
 ]);
 import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch, Copy, SquaresFour, Rows } from '@phosphor-icons/react';
@@ -27,6 +27,9 @@ import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
 //   AdminDashboard.jsx from growing past 8k lines).
 import { DramaRevenueView, DramaSeriesView, SettlementsView, PaymentLedgerView, AcquisitionCostsView } from './DramaAdminViews';
 import { Coin as DramaCoin, FilmReel, Receipt as ReceiptIcon, Wallet as WalletIcon, Megaphone } from '@phosphor-icons/react';
+// §2026-06-11 — 甲方交付文档内置查看器
+import DeliveryDocsView from './DeliveryDocsView';
+import { BookOpen as DeliveryDocsIcon } from '@phosphor-icons/react';
 
 // Reusable components
 const StatCard = ({ title, value, icon: Icon, color }) => (
@@ -7943,6 +7946,7 @@ export default function AdminDashboard() {
     { id: 'credits', label: 'Credit Grants', icon: Coins },
     { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
     { id: 'help', label: 'Help Articles', icon: Question },
+    { id: 'delivery-docs', label: '交付文档', icon: DeliveryDocsIcon },
     { id: 'devlog', label: 'Dev Log', icon: FileText },
     { id: 'chat', label: 'Team Chat', icon: ChatCircleDots },
     { id: 'system', label: 'System Settings', icon: GearSix, requiresSuper: true },
@@ -8013,8 +8017,10 @@ export default function AdminDashboard() {
           {/* Top Stats — real metrics derived from orders + users tables.
               Stripe webhook (public/_worker.js) inserts a row into `orders`
               on every successful invoice.payment_succeeded, so all
-              currency-denominated stats reflect actual paid revenue. */}
-          {(() => {
+              currency-denominated stats reflect actual paid revenue.
+              §2026-06-11 Leon:交付文档 tab 用自己的「大类卡片」占据顶部一级,
+              不显示这排运营 KPI(避免甲方在文档页看到无关营收数字)。 */}
+          {activeTab !== 'delivery-docs' && (() => {
             const now = Date.now();
             const D30 = 30 * 24 * 60 * 60 * 1000;
             const D35 = 35 * 24 * 60 * 60 * 1000;
@@ -8075,6 +8081,7 @@ export default function AdminDashboard() {
           {activeTab === 'reports' && <ContentReportsView />}
           {activeTab === 'logs' && <GenerationLogsView />}
           {activeTab === 'help' && <HelpArticlesView />}
+          {activeTab === 'delivery-docs' && <DeliveryDocsView />}
           {activeTab === 'devlog' && <DevLogView />}
           {activeTab === 'chat' && <TeamChatView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}

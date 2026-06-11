@@ -32,8 +32,11 @@ const sh = (cmd, opts = {}) => execSync(cmd, { encoding: 'utf8', stdio: ['pipe',
 const EXCLUDE = [
   'CLAUDE.md',
   // 内部 docs:决策/协作/制度/归档。其余 docs(engineering/guides/legal/product/releases/
-  //   CONVENTIONS)保留给甲方;design 体系 docs 已迁私有库 leonsuen/design-system,不在此库。
+  //   onboarding)保留给甲方;design 体系 docs 已迁私有库 leonsuen/design-system,不在此库。
+  // 可复用文档框架(_templates 模板 + CONVENTIONS 知识系统骨架)= Leon 私有 IP,
+  //   不进甲方交付包(2026-06-11 Leon 明确)。viewer 也未注入它们。
   'docs/decisions', 'docs/collaboration', 'docs/governance', 'docs/archive',
+  'docs/_templates', 'docs/CONVENTIONS.md',
   'scripts/make-delivery.mjs',
   'scripts/team-chat.mjs', 'scripts/team-chat-post.mjs', 'scripts/team-chat-status.mjs',
   '.github', '.claude', '.dev.vars', '.dev.vars.example',

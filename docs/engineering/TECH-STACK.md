@@ -4,155 +4,120 @@ type: doc
 status: active
 owner: fei
 created: 2026-04-18
-updated: 2026-05-30
+updated: 2026-06-11
 tags: [engineering, tech-stack]
+source_of_truth: true
 ---
 
 # Tech Stack（技术栈）
 
-> **项目**：longvv — 智能音乐流媒体与内容生产系统
-> **最后更新**：2026-03-02
+> **项目**：UVERA — AI 短剧 / 短视频生成与付费观看平台
+> **状态**：生产（GA 2026-05-08），以下为**当前真实生产技术栈**。
+>
+> 📌 2026-06-11 重写：旧版本是 16 周原型期 SRS 设想（音乐流媒体 + Next.js/Nuxt + MySQL/Redis/ES + AWS 直播 + Suno/Udio + Stripe Connect），与已上线产品不符，整体替换为现状。早期设想见 git history。
 
 ---
 
-## 一、当前状态（原型阶段，已部署）
+## 一、总览
+
+```
+React 19 + Vite 7 SPA（前端）
+   │  构建产物 dist/ + Cloudflare Worker（public/_worker.js）一起部署
+   ▼
+Cloudflare Workers + Static Assets（uvera.ai）
+   ├─► Supabase（Postgres + RLS + RPC + Auth）
+   ├─► Stripe（订阅 + U-Coin 充值 + webhook）
+   ├─► Anthropic / Google Gemini / BytePlus（AI 生成）
+   ├─► Cloudflare Stream（视频转码 + 水印 + HLS 分发）
+   └─► Cloudflare R2（对象存储）
+```
+
+## 二、前端
 
 | 层级 | 技术 | 说明 |
 |------|------|------|
-| 前端框架 | React 19 + Vite 7 | SPA，原型阶段使用 |
-| 样式 | Tailwind CSS 4 | Utility-first CSS |
-| 部署 | Cloudflare Pages | 基于 GitHub 主干自动构建部署 |
-| 域名 | uvera.ai | Cloudflare 分配的独立子域名 |
-| 数据 | 静态 JSON（`src/data/`） | 无后端，无数据库 |
+| 框架 | **React 19 + Vite 7** | **SPA，无 SSR**。Next.js/SSR 迁移**已搁置**——创作工具型产品，web SEO 非核心，且与「下个版本上 iOS App（Capacitor 打包 SPA）」方向一致 |
+| 样式 | Tailwind CSS 4 | Utility-first；设计令牌 + design-system 组件库（`src/design-system/`） |
+| 路由 | React Router（`src/main.jsx`） | 路由级页面懒加载 |
+| Markdown 渲染 | react-markdown + remark-gfm | 帮助中心 / 法律页 / 交付文档查看器 |
+| PWA | Service Worker（`public/sw.js`） | 离线缓存；每次部署 bump `CACHE_NAME` |
 
----
+## 三、后端 / API
 
-## 二、目标技术栈（16 周正式开发，SRS v2.0）
-
-### 2.1 前端
-
-| 技术 | 用途 | 说明 |
+| 层级 | 技术 | 说明 |
 |------|------|------|
-| Next.js / Nuxt.js | 前端框架（SSR/SSG） | 替代纯 SPA，支持 SEO、服务端渲染 |
-| Tailwind CSS 4 | 样式框架 | 沿用，设计 Token 已建立 |
-| React 19 | UI 组件库基础 | Next.js 场景下保留 |
+| API 层 | **Cloudflare Worker**（`public/_worker.js`） | 所有后端逻辑集中于单一 Worker，按 `url.pathname` 路由到 `/api/*` 端点 |
+| 鉴权 | Supabase Auth（JWT）+ admin token | 用户走 Supabase JWT（含 Google OAuth）；内部脚本走 `CLAUDE_ADMIN_API_TOKEN` |
+| 运行限制 | CF Workers CPU 限额 | 重计算（AI 生成）外部化到各 AI vendor，Worker 只调度 + 回调 |
 
-> 框架最终选型（Next.js vs Nuxt.js）在 Phase 0 确认。
+## 四、数据库（Supabase / Postgres）
 
----
-
-### 2.2 后端 / API
-
-| 技术 | 用途 | 说明 |
-|------|------|------|
-| Cloudflare Workers | API 层（无服务器） | 边缘计算，冷启动极低；CPU 限额 30s（重计算须外部化） |
-| Cloudflare KV | 缓存 / Session / Token | 读多写少的轻量 K-V 存储 |
-| Cloudflare Durable Objects | 实时状态（直播间、打赏池） | 强一致，支持 WebSocket |
-| JWT + Refresh Token | 认证鉴权 | 无状态 Token，含权限等级 |
-
----
-
-### 2.3 数据库
-
-| 技术 | 用途 | 说明 |
-|------|------|------|
-| MySQL / PostgreSQL | 主关系型数据库 | 用户、资产、订单、审计等核心数据 |
-| Redis | 热点缓存 / 计数器 / 队列 | 播放计数、点赞、异步任务队列 |
-| Elasticsearch | 全文搜索 | 音乐、作者、标签搜索 |
-
-**ID 生成**：Snowflake 算法（雪花 ID），所有实体主键统一使用（替代 UUID/ULID）
-
-**软删除**：所有资产实体使用 `is_deleted = 1`，禁止物理删除
-
----
-
-### 2.4 文件存储 & CDN
-
-| 技术 | 用途 | 说明 |
-|------|------|------|
-| Cloudflare R2 | 音频文件、封面图、普通视频存储 | S3 兼容，无出站流量费 |
-| Cloudflare Stream | 视频点播（MV、Story Video） | 自适应码率、内置 CDN |
-| Cloudflare CDN | 全局静态资源加速 | 与 Workers / R2 / Stream 一体化 |
-
----
-
-### 2.5 直播
-
-| 技术 | 用途 | 说明 |
-|------|------|------|
-| Cloudflare Stream Live | 推/拉流核心 | RTMP 推流，HLS/DASH 拉流 |
-| AWS IVS Timed Metadata | 礼物特效音画同步 | 直播打赏时礼物动效与音频精准对齐 |
-| Cloudflare Durable Objects | 直播间状态同步（在线人数、打赏池） | WebSocket 持久连接 |
-
----
-
-### 2.6 AI 能力
-
-| 能力 | 服务 | 说明 |
-|------|------|------|
-| AI 音乐生成（Prompt → Music） | 外部 AI API（Suno / Udio，待选型确认） | Webhook 回调，结果存 R2 |
-| AI 音乐生成（参考音频 → Music） | 同上 | |
-| Story Video 生成（数字人 + AI 视频） | **Neodomain AI 系统**（乙方自建算力） | 重计算，由 Neodomain GPU 节点处理 |
-| 音频人声分离 / 伴奏提取 | 外部 GPU 节点（AWS EC2 / Lambda） | CF Workers CPU 上限 30s，须外部化 |
-
----
-
-### 2.7 支付
-
-| 技术 | 用途 | 说明 |
-|------|------|------|
-| Stripe Connect | 创作者收益分润 | Separate Charges & Transfers（打赏池）/ Destination Charges（直接购买） |
-| KYC / W-8BEN | 创作者税务合规 | Stripe Connect 托管 KYC 流程 |
-
----
-
-### 2.8 部署目标
-
-| 层级 | 目标方案 | 当前方案（迁移前） |
-|------|---------|-----------------|
-| 前端托管 | Cloudflare Pages | Cloudflare Pages |
-| API | Cloudflare Workers | 无（静态） |
-| 存储 | Cloudflare R2 + Stream | 本地 public/ 目录 |
-| 域名 | Cloudflare 分发域 | Cloudflare 分发域 |
-
-> 完全切换为基于 GitHub Commit 的 Cloudflare 生态系统部署。
-
----
-
-## 三、架构限制与注意事项
-
-| 限制 | 说明 |
+| 用途 | 说明 |
 |------|------|
-| CF Workers CPU ≤ 30s | AI 视频渲染、音频分离等重计算必须由外部 GPU 节点处理，Workers 只负责任务调度和结果回调 |
-| Remix 功能 → Phase 2 | SRS 明确 Remix 编辑器推迟到第二阶段，Phase 1 不实现 |
-| 无物理删除 | 所有数据软删除（`is_deleted = 1`），无永久清除接口 |
-| App Store IAP 冲突风险 | iOS App 内购打赏可能触发 Apple 30% 抽成规则（WBS R4 风险项，需法务审查） |
-| AI API 稳定性 | 第三方 AI 音乐生成 API 存在响应时延和可用性风险（WBS R2），需实现重试队列和降级提示 |
+| 主库 | Supabase 托管 Postgres |
+| 访问控制 | **RLS**（行级安全）——客户端用 anon key 受 RLS 约束；服务端用 service_role 绕过 |
+| 关键写操作 | 钱包走 **RPC**（`wallet_unlock_episode` / `wallet_credit_purchase` / `wallet_refund_purchase`，`SECURITY DEFINER` + 行锁防并发）。**禁止直接 PATCH `wallet_balance`** |
+| Migration | `supabase/migrations/`（CLI push 用）+ `migrations/`（历史归档），`supabase db push --linked` |
 
----
+核心业务表（短剧付费）：`series` / `episodes` / `episode_unlocks` / `series_purchases` / `ucoins_orders` / `wallet_balance` / `wallet_tx` / `settlements`。
 
-## 四、本地开发快速参考
+## 五、文件存储 & 视频
+
+| 技术 | 用途 | 说明 |
+|------|------|------|
+| Cloudflare R2 | 对象存储（封面图、上传素材、生成产物） | S3 兼容，无出站流量费；Worker binding `BUCKET`，公开域名 `asset.uvera.ai` |
+| Cloudflare Stream | 视频点播 | 自适应码率 HLS + 内置 CDN + **水印**（`STREAM_WATERMARK_UID`） |
+
+## 六、AI 能力
+
+| 能力 | 服务 | env / 配置 |
+|------|------|-----------|
+| 文案 / 脚本 / chat | **Anthropic Claude** | `ANTHROPIC_API_KEY` / `CLAUDE_CHAT_MODEL` |
+| 文本生成（备选） | **Google Gemini** | `GEMINI_TEXT_MODEL` + `_FALLBACKS` |
+| 图像生成（分镜 / 概念图） | **Google Gemini Image** | `GEMINI_IMAGE_MODEL` + `_FALLBACKS` |
+| 视频生成 | **BytePlus / 火山方舟（ARK）** | `ARK_AK` / `ARK_SK` / `ARK_API_KEY` |
+
+> 模型名可在 Admin → System Settings 热改（存 `system_settings` 表），env 作 fallback；带 `_FALLBACKS` 的按序降级。
+
+## 七、支付（Stripe）
+
+| 项 | 说明 |
+|----|------|
+| 订阅 | Stripe Subscriptions，tier：`free` / `lite` / `starter` / `creator` / `studio`（price ID 走 `STRIPE_PRICE_*` env） |
+| U-Coin 充值 | 一次性购买，入账走 `wallet_credit_purchase` RPC |
+| Webhook | `STRIPE_WEBHOOK_SECRET` 校验签名 |
+| **不用 Stripe Connect** | 创作者分成走平台内部月度结算（`settlements`），非 Stripe Connect 分润——见 `decisions/2026-05-14-no-stripe-connect.md` |
+
+## 八、邮件（Resend）
+
+事务邮件走 Resend（`RESEND_API_KEY`），发件 `FROM_EMAIL` / `FROM_NAME`，支持回信 `SUPPORT_EMAIL`。
+
+## 九、部署
+
+| 层级 | 方案 |
+|------|------|
+| 前端 + API | **Cloudflare Workers + Static Assets**（**不是 Cloudflare Pages**）。`dist/` 走 `ASSETS` binding，Worker 走 `main` |
+| 域名 | `uvera.ai`（custom_domain 路由）+ `asset.uvera.ai`（R2 公开域名） |
+| 部署命令 | `npm run deploy`（护栏 check-deploy-branch → build → `wrangler deploy`） |
+
+> ⚠️ 绝不用 `wrangler pages deploy`，详见 [DEPLOY-POLICY.md](DEPLOY-POLICY.md) 与 [onboarding/04-deploy](../onboarding/04-deploy.md)。
+
+## 十、本地开发快速参考
 
 ```bash
-# 进入开发目录
-cd /Users/sunjingbo/longvv/04-Development
-
-# 安装依赖
+cd /Users/sunjingbo/Developer/uvera
 npm install
-
-# 启动开发服务器
-npm run dev        # → http://localhost:5173
-
-# 构建 & 预览
-npm run build && npm run preview   # → http://localhost:4173
+npm run dev          # → http://localhost:5176（端口固定 strictPort）
+npm run build        # 产物 dist/
+npm run preview      # build + wrangler dev（本地跑 Worker，→ http://localhost:4173）
 ```
 
----
+完整搭建见 [onboarding/01-local-setup](../onboarding/01-local-setup.md)。
 
-## 五、相关文档
+## 十一、相关文档
 
 | 文档 | 路径 |
 |------|------|
-| 系统架构 TODO | `System-Arch-TODO.md` |
-
-> 注：原 SRS / WBS / Milestones / Feature-Backlog（旧 `03-Product/Requirements/`）及 Notion 同步说明随 2026-05-30 Google Drive 迁出 / Notion 同步退役而移除。
+| 部署策略 | [DEPLOY-POLICY.md](DEPLOY-POLICY.md) |
+| 后端契约风格 | [BACKEND-STYLE-GUIDE.md](BACKEND-STYLE-GUIDE.md) |
+| 接管引导 | [../onboarding/README.md](../onboarding/README.md) |

@@ -54,11 +54,13 @@ tags: [meta, docs-system]
 docs/
 ├── README.md             # 🤖 自动生成索引(勿手改)
 ├── CONVENTIONS.md         # 标准(本文件)
+├── _templates/           # 🧩 可复用文档模板(套到新项目用,见 _templates/README.md)
 ├── product/              # 「是什么/为什么/给谁」产品叙事·设计 SoT·交付清单·订阅方案
 ├── design/               # 「长什么样」设计系统 — Leon 主场
 │   ├── system/           #     tokens·glass·material·color 等参考
 │   └── iterations/       #     设计迭代过程 + 参考图
 ├── engineering/          # 「怎么建/怎么运维」技术栈·后端契约·部署策略
+├── onboarding/           # 「怎么接手」接管引导:本地搭建·服务凭据·项目导览·部署·运维(交付包)
 ├── guides/               # 「怎么做 X」功能规格·媒体处理·runbook(HERO-LAYOUT·MEDIA_*·VIDEO_COMPRESSION·GLOBAL_MUTE·seedance)
 ├── decisions/            # 「为什么这么定」ADR(按日期,现有)
 ├── governance/           # 「我们怎么协作」决策授权·开发日志·延期决策(DEFERRED-DECISIONS)
@@ -94,3 +96,19 @@ docs/
 5. 提交。
 
 > 此工作流将固化进 `.claude/skills/docs-maintain`,每个 session 自动遵循。
+
+---
+
+## 6. App 内交付文档查看器（甲方可见）
+
+部分文档通过后台 **交付文档** tab 给甲方在 app 内查看（`src/pages/admin/DeliveryDocsView.jsx`）。约定:
+
+- **单一来源 = repo 里的 markdown**,组件用 Vite `?raw` 直接 import(`import x from '../../../docs/...md?raw'`)。**构建即最新,零同步脚本** —— docs md 改 → 下次部署 viewer 自动更新。
+- **不要在 app 里复制文档正文**(会 drift)。
+- 组件会**剥掉 frontmatter** 再渲染,标题取 frontmatter 的 `title:`。
+- **新增一篇进 viewer** = 在 `DeliveryDocsView.jsx` 加一行 `?raw` import + 塞进对应分组数组。**删一篇** = 删 import + 数组项(否则构建报错,因 import 解析不到文件)。
+- **当前暴露范围**(Leon 2026-06-11 定):`onboarding/` 全量 + `product/` 全量 + `engineering/` 概览(TECH-STACK / DEPLOY-POLICY / BACKEND-STYLE-GUIDE)+ `legal/`。`engineering/` 内部细节(credit-enforcement / known-issues / seedance)**不进** viewer。
+- 渲染用 `react-markdown` + `remark-gfm`(表格 / 任务列表需 gfm)。
+
+> ⚠️ 进 viewer 的文档对**甲方可见**,内容必须对齐真实当前产品(无早期原型遗产 / 改名前旧称)。改产品行为时顺手更新对应 doc。
+> 🔒 onboarding 含 env / 服务接入信息:只写 **key 名 + 获取途径**,**绝不写真实 secret 值**。

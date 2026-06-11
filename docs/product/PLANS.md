@@ -13,6 +13,51 @@ tags: [product, plans, pricing]
 > **2026-05-12 Leon 建立**。Plan tier 配置、限制、特权矩阵 + token 补充包的 single source of truth。
 > 任何 plan 相关变动必须先更新此文档，前端/后端代码再 sync。
 
+---
+
+## 🔄 现状更新（2026-06-09，已上线 prod）
+
+> 本文下方多数章节写于 2026-05-12 的 planning 期。以下是**截至 2026-06-09 的真实现状**，与下文 planning 内容冲突时**以本块为准**。已用代码 / `system_settings` / 上线决策核对。
+
+**① 单一货币 = Tokens（Ucoin 已并入）。** 原「Tokens（生成点数）+ Ucoin（短剧点数）」双货币体系**已合并为单一 Tokens**（决策 [2026-06-06-tokens-ucoin-merge](../decisions/2026-06-06-tokens-ucoin-merge.md)，2026-06-09 应用 prod，`system_settings.tokens_ucoin_merged=true`）。
+- **统一汇率：$1 = 20 Tokens（1 Token = 5¢，`system_settings.ucoins_to_usd_cents=5`）。**
+- 余额 canonical 表 = `public.user_credits`（钱包 RPC `wallet_unlock_episode` / `wallet_credit_purchase` / `wallet_refund_purchase` 均读写它）。存量 Ucoin 按 ÷5 折算并入。
+- 短剧解锁价：**8 Tokens / 集**（原 40 Ucoin ÷5）。
+
+**② Token Top-up：LITE 改阶梯定价 + 充值 packs。**
+- **LITE**（一次性 +100 Tokens，可重复购买）现为**阶梯价**（决策 2026-05-14，`_worker.js LITE_PRICE_TIERS_CENTS`）：第 1 次 **$3.99** / 第 2 次 **$5.99** / 第 3 次起 **$7.99**（每次都 100 Tokens；越买越贵，引导转订阅）。下文「LITE = $3.99 / 100」是旧的 flat 价，已过时。
+- **充值 packs**（`system_settings.ucoins_packages`，金额不变、数量 = 原 Ucoin÷5）：
+
+  | package | 价格 | Tokens（base + bonus） |
+  |---|---|---|
+  | pkg_099_first（首充翻倍） | $0.99 | 40（20 + 20 bonus） |
+  | pkg_199 | $1.99 | 40 |
+  | pkg_499 | $4.99 | 104（100 + 4） |
+  | pkg_999 | $9.99 | 220（200 + 20） |
+  | pkg_1999 | $19.99 | 460（400 + 60） |
+  | pkg_4999 | $49.99 | 1200（1000 + 200） |
+
+**③ 「Character」概念已删除（2026-05-22 fei）。** 下文 tier 表里的「Char/Actor」「Total Char」列、Character 配额、`canCreateCharacter` 等**全部作废**。现在 Avatar 直接出分镜图，无中间 Character 记录、无配额。tier 只控：Actor 数 / 分辨率 / 水印 / Series / Flow（见 `src/data/plans.js`）。
+
+**④ Studio 分辨率：4K → 1080p。** 4K 输出流水线未上线，Studio 当前封顶 **1080p**（`plans.js` 已降级；上线后再改回）。
+
+**⑤ 订阅（价格 + 月 Token 配额，2026-06-11 Leon 确认）：**
+
+| Tier | 价格 / mo | 月 Token 配额 |
+|---|---|---|
+| Starter | $25 | **500** |
+| Creator | $69 | **1500** |
+| Studio | $189 | **5000** |
+| Free | $0 | 无月配额（靠每日 +6 领取 + welcome gift） |
+
+> ⚠️ **订阅月 Token 配额 500 / 1500 / 5000 不受合并影响、保持不变** —— Tokens 本就是订阅货币，÷5 换算**只针对原 Ucoin**（短剧点数）那一侧。别把订阅配额也 ÷5。
+
+**⑥ 生成消耗（现行，`plans.js`）：** 视频 480p=**4** / 720p=**6** / 1080p=**12** Tokens；每张分镜图 **+3** Tokens（`STORYBOARD_TOKEN_COST`）。每日登录领取 **+6** Tokens（`/api/tokens/claim-daily`，旧 `/api/credits/claim-daily` 为别名）。
+
+**⑦ 命名：** 用户端 + admin 已全部 Tokens 化；后端内部仍保留部分 `credits` 标识（`user_metadata.credits`、`credit_grants` 表、`/api/credits/*` 别名）—— 「Tokens」是对外名、`credits`/`user_credits` 是内部实现，二者并存属设计，不是 bug。
+
+---
+
 ## 目录
 
 - [产品结构](#产品结构)
@@ -45,19 +90,18 @@ Uvera 的付费体系分**两个并行轨道**：
 
 ## Subscription Tiers 总览
 
-| Tier | Actors | Char/Actor | Total Char | 分辨率 | 水印 | Series | Flow | 月 Tokens | 价格 |
-|---|---|---|---|---|---|---|---|---|---|
-| **FREE** | 1 | 3 | 3 | 480p | ✓ | ✗ | ✗ | [TBD/月] | $0 |
-| **STARTER** | 2 | 5 | 10 | 720p | ✗ | ✗ | ✗ | [TBD/月] | [TBD] |
-| **CREATOR** | 3 | 8 | 24 | 1080p | ✗ | ✓ | ✗ | [TBD/月] | [TBD] |
-| **STUDIO** | 4 | 12 | 48 | 4K* | ✗ | ✓ | ✓ | [TBD/月] | [TBD] |
+| Tier | Actors | 分辨率 | 水印 | Series | Flow | 月 Tokens | 价格 |
+|---|---|---|---|---|---|---|---|
+| **FREE** | 1 | 480p | ✓ | ✗ | ✗ | —（每日 +6） | $0 |
+| **STARTER** | 2 | 720p | ✗ | ✗ | ✗ | **500** | $25 |
+| **CREATOR** | 3 | 1080p | ✗ | ✓ | ✗ | **1500** | $69 |
+| **STUDIO** | 4 | 1080p | ✗ | ✓ | ✓ | **5000** | $189 |
 
-\* 4K 是否落地待 neodomain 后端确认；如无，STUDIO 兜底 1080p 高码率或 2K。
-
-**字段说明：**
-- "Char/Actor" = 每个 Actor 下可生成的 Character 数（不同 style 下的同一人）
-- "Tokens" 是单一计费单位（不再使用 "Credits" 避免与 Web3 概念混淆）
-- 月 Tokens / 价格 / Token 单价 / 视频生成消耗均待甲方确认
+> **字段说明：**
+> - ❌「Char/Actor」「Total Char」列已删除 —— Character 概念 2026-05-22 移除（见顶部现状更新 ③），tier 不再按 Character 数计。
+> - 「Tokens」是单一计费单位（Ucoin 已并入，见现状更新 ①）。
+> - Studio 分辨率封顶 1080p（4K 流水线未上线，见现状更新 ④）。
+> - 月 Token 配额 500/1500/5000 不受合并影响（见现状更新 ⑤）。
 
 ---
 
@@ -70,13 +114,11 @@ Uvera 的付费体系分**两个并行轨道**：
 | 维度 | 配置 |
 |---|---|
 | Actor 上限 | **1** |
-| Character / Actor | **3** |
-| 总 Character 数 | 3 |
 | 视频分辨率 | 480p |
 | 水印 | ✓ Uvera watermark |
 | Series 模式 | ✗ 不可用 |
 | Flow 模式 | ✗ 不可用 |
-| 月 Tokens | TBD（甲方提供） |
+| 月 Tokens | 无月配额（每日 +6 领取 + welcome gift） |
 | 价格 | $0 |
 
 ---
@@ -88,14 +130,12 @@ Uvera 的付费体系分**两个并行轨道**：
 | 维度 | 配置 |
 |---|---|
 | Actor 上限 | **2** |
-| Character / Actor | **5** |
-| 总 Character 数 | 10 |
 | 视频分辨率 | 720p |
 | 水印 | ✗ |
 | Series 模式 | ✗ |
 | Flow 模式 | ✗ |
-| 月 Tokens | TBD/月 |
-| 价格 | TBD/月 |
+| 月 Tokens | **500 / 月** |
+| 价格 | **$25 / 月** |
 
 ---
 
@@ -106,14 +146,12 @@ Uvera 的付费体系分**两个并行轨道**：
 | 维度 | 配置 |
 |---|---|
 | Actor 上限 | **3** |
-| Character / Actor | **8** |
-| 总 Character 数 | 24 |
 | 视频分辨率 | 1080p |
 | 水印 | ✗ |
 | Series 模式 | ✓ 解锁 |
 | Flow 模式 | ✗ |
-| 月 Tokens | TBD/月 |
-| 价格 | TBD/月 |
+| 月 Tokens | **1500 / 月** |
+| 价格 | **$69 / 月** |
 
 ---
 
@@ -124,14 +162,12 @@ Uvera 的付费体系分**两个并行轨道**：
 | 维度 | 配置 |
 |---|---|
 | Actor 上限 | **4** |
-| Character / Actor | **12** |
-| 总 Character 数 | 48 |
-| 视频分辨率 | 4K（待 neodomain 确认；fallback 1080p / 2K） |
+| 视频分辨率 | 1080p（4K 流水线未上线，封顶 1080p） |
 | 水印 | ✗ |
 | Series 模式 | ✓ |
 | Flow 模式 | ✓ 解锁（Beta） |
-| 月 Tokens | TBD/月 |
-| 价格 | TBD/月 |
+| 月 Tokens | **5000 / 月** |
+| 价格 | **$189 / 月** |
 
 ---
 
@@ -143,14 +179,16 @@ Uvera 的付费体系分**两个并行轨道**：
 
 | 维度 | 配置 |
 |---|---|
-| 价格 | **$3.99** |
-| Tokens | **100**（一次性 grant 到余额） |
+| 价格 | **阶梯价**：第 1 次 **$3.99** / 第 2 次 **$5.99** / 第 3 次起 **$7.99**（决策 2026-05-14，`_worker.js LITE_PRICE_TIERS_CENTS`） |
+| Tokens | **100**（每次都 100，一次性 grant 到余额） |
 | 续费 | ✗ 无（pay-as-you-go） |
 | 自动转订阅 | ✗ 无（user 主动决定是否升级） |
 | 适合 | 不想订阅的轻度用户；订阅用户临时加量 |
 
-**官方描述**（保留 verbatim 用于 UI）：
-> A simple $3.99 top-up: 100 tokens added to your account, no recurring charge, no auto-conversion. Buy it again whenever you need more, or upgrade to a monthly plan for ongoing token allowance.
+> 💡 越买越贵是有意设计：首次便宜做获客，重复购买贵到让 Starter $25/mo 成为理性选择（避免 flat $3.99 比订阅单价更便宜的倒挂）。另有 6 档充值 packs，见顶部现状更新 ②。
+
+**官方描述**（首充版，保留 verbatim 用于 UI）：
+> A simple top-up: 100 tokens added to your account, no recurring charge, no auto-conversion. Buy it again whenever you need more, or upgrade to a monthly plan for ongoing token allowance.
 
 **关键设计意图：**
 - FREE 用户买 LITE → 仍是 FREE tier，仍受 1 Actor / 5 Char / 480p / watermark 限制，只是 token +100
@@ -179,23 +217,23 @@ Uvera 的付费体系分**两个并行轨道**：
 
 **比例**：2:3:6 阶梯。
 
-**LITE 单 token 价上限**：$3.99 / 100 = **$0.0399/token**（top-up 通道）。订阅通道单 token 价应 < $0.0399 鼓励订阅。
+**LITE 单 token 价**：首充 $3.99/100 = $0.0399/token，第 2/3+ 次更贵（$0.0599 / $0.0799），有意贵于订阅通道单价以鼓励订阅。标准汇率 $1=20 Tokens = $0.05/token。
 
-**新用户 welcome gift**：20 credits（`getUserProfile()` 内 init，需 rename token）。
+**新用户 welcome gift**：20 Tokens（`getUserProfile()` 内 init）。
 
-### 等甲方给出
+### 已对齐（2026-06-09 合并 + 2026-06-11 Leon 确认）
 
-- 各 tier 月 Token 配额（FREE / STARTER / CREATOR / STUDIO）
-- LITE 价格之外的其他 top-up 是否存在
-- 单条 Series episode 消耗（每集 = 多少 Short 等价？）
-- Flow workflow 消耗
+- ✅ 各 tier 月 Token 配额：FREE 无（每日 +6）/ STARTER 500 / CREATOR 1500 / STUDIO 5000（见顶部现状更新 ⑤，订阅配额不受合并影响）
+- ✅ Top-up：LITE 阶梯价 + 6 档充值 packs（见现状更新 ②）
+- ✅ 短剧 episode 消耗：8 Tokens/集（合并后，原 40 Ucoin ÷5）
+- ⬜ Flow workflow 消耗：仍待定（Flow 为 Studio Beta 功能）
 
 ### 术语约定
 
 **计费单位：**
 - ❌ 不使用 "Credits"（与 Web3 credits 概念混淆）
-- ✅ 统一使用 "Tokens"
-- ⚠️ **当前代码仍用 credits**（`updateCredits()`, `claimDailyCredits()`, `orders.credits_deducted` 字段）。需规划 rename migration：DB column 改名 + API alias + 前端字段。短期前后端可并行 alias。
+- ✅ 用户端 + admin 统一显示 "Tokens"（已全部改名）
+- ℹ️ **内部实现仍保留部分 `credits` 标识**（`user_metadata.credits`、`credit_grants` 表、`/api/credits/*` 端点）—— `/api/tokens/*` 已作为 canonical 别名上线（旧 credits 路径保留向后兼容）。合并后余额 canonical 表 = `public.user_credits`。「Tokens 是对外名 / credits 是内部实现名」二者并存属设计，不强求全量 rename。
 
 **Actor / Character（产品术语，2026-05-12 敲定）：**
 
@@ -442,16 +480,19 @@ export const TOKEN_TOPUPS = {
 | 2026-05-12 | **同步费 backend 已实装**：LITE = $3.99 / 100 tokens 可重复购买（commit `4c237d4` 与 verbatim 描述一致）。Short video token cost 已定：480p=4 / 720p=6 / 1080p=12（commit `9b0ac4c`）。tier 实际存 `auth.users.user_metadata`，非 public 表字段。代码命名仍是 credits，待 rename token。 | Leon |
 | 2026-05-13 | **衍生作品体系章节落地**：Sequel / Branch / Recast 三类语义 + CTA verb form + DB schema 映射 + 授权 model 全部文档化。CTA 按钮统一动词式 "X this story"。`isContinuation` → `isSequel` rename 列入 Phase B。 | Leon |
 | 2026-05-13 | **综合 rename refactor handoff 落地**：[docs/archive/asks/2026-05-13-naming-consolidation-refactor.md](../archive/asks/2026-05-13-naming-consolidation-refactor.md) 整合 credits→tokens + source_character_id→source_actor_id + isContinuation→isSequel 三组 rename，4 阶段零中断迁移计划。等费 ack 启动 Phase 1。 | Leon |
+| 2026-05-14 | **LITE 改阶梯价**：$3.99 / $5.99 / $7.99（1st / 2nd / 3rd+，每次 100 tokens），修正 flat $3.99 比订阅更便宜的倒挂。 | fei |
+| 2026-05-22 | **「Character」概念删除**（fei）：Avatar 直出分镜图，无中间 Character 记录 / 配额；tier 表 Char/Actor 列作废。分镜图改 +3 tokens/张。 | fei |
+| 2026-06-09 | **Tokens × Ucoin 合并上线**（决策 [2026-06-06](../decisions/2026-06-06-tokens-ucoin-merge.md)）：单一 Tokens 货币，**$1 = 20 Tokens**，余额并入 `user_credits`，短剧 8 tokens/集，充值 packs ÷5。详见本文顶部「现状更新」块。 | Leon + fei |
 
 ---
 
 ## 待办
 
-- [ ] **甲方提供**：FREE / STARTER / CREATOR / STUDIO 各自月 Token 配额
-- [ ] **甲方提供**：STARTER / CREATOR / STUDIO 价格点（LITE 已敲定 $3.99）
-- [ ] **甲方提供**：单条 Short / Series episode / Flow 各自 token 消耗规则（含不同分辨率档差）
-- [ ] **甲方决定**：LITE 之外是否有 LITE+ / LITE++ 等更大 token 包
-- [ ] **neodomain 后端确认**：4K 是否支持，不支持时 STUDIO fallback
+- [x] **月 Token 配额已定**（2026-06-11 Leon）：FREE 无（每日 +6）/ STARTER 500 / CREATOR 1500 / STUDIO 5000，不受合并影响（见现状更新 ⑤）
+- [x] **价格点已定**：Starter $25 / Creator $69 / Studio $189（见顶部现状更新 ⑤）；LITE 阶梯 $3.99/$5.99/$7.99
+- [x] **生成消耗已定**：480p=4 / 720p=6 / 1080p=12 + 分镜图 3（见现状更新 ⑥）；短剧 8 tokens/集
+- [x] **充值包已定**：6 档 packs（见现状更新 ②）
+- [x] **4K**：未上线，STUDIO fallback 1080p（见现状更新 ④）
 - [x] **Grandfathering 策略**（2026-05-12 决策）：保留已付费 tier、清理超限 Actor/Char 数据。预览见下。
 - [ ] **执行清理 DELETE SQL**（待 Leon 确认）：β 收紧后会删除 4 Actors + 59 Characters，仅影响 FREE 用户测试数据
 - [ ] Phase A 实现：`src/data/plans.js` + 前端 enforce + UI 升级提示

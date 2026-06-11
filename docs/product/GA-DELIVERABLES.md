@@ -236,8 +236,8 @@ tags: [product, ga, deliverables]
 | `/api/describe-image` | gemini-1.5-flash |
 | `/api/generate-concept-image` | gemini |
 | `/api/optimize-prompt` | LLM |
-| `/api/random-ideas` | LLM |
-| `/api/generate-script` | NeoAI / LLM |
+| `/api/generate-ideas` | LLM |
+| `/api/generate-multi-segment-script` | LLM（Gemini / Claude）|
 
 ### C.4 用户视频上传 + 审核（v1.0.6 新增）
 

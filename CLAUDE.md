@@ -240,6 +240,21 @@ migrations/           ← 历史 migrations (老路径,新的放 supabase/migrat
 
 ---
 
+## 📚 交付文档维护 — 给费 / 费的 Claude
+
+甲方在后台 **交付文档** tab(`/admin/dashboard?tab=delivery-docs`)能看一套产品 / 技术 / 部署文档,随产品改动自动更新。接手维护要点:
+
+- **文档源**:全在 `docs/` 的 markdown。viewer 组件 `src/pages/admin/DeliveryDocsView.jsx` 用 Vite `?raw` 直接 import,**构建即最新**——改 md → 下次 `npm run deploy` viewer 自动更新,**无需任何同步脚本**。
+- **改文档**:直接编辑 `docs/<分类>/<文件>.md`。保留顶部 YAML frontmatter(`title:` 决定 viewer 里显示的标题),改内容时把 `updated:` 设当天。
+- **新增一篇进 viewer**:在 `DeliveryDocsView.jsx` 顶部加一行 `?raw` import + 把它塞进对应分组数组(`GROUPS`)。**删一篇**:删 import + 数组项(留着会因解析不到文件构建报错)。
+- **当前 viewer 暴露范围**(Leon 2026-06-11 定):`onboarding/` + `product/` + `engineering/` 概览三篇(TECH-STACK / DEPLOY-POLICY / BACKEND-STYLE-GUIDE)+ `legal/`。
+- **维护纪律**:产品行为变更时,顺手更新对应 doc(单一来源在 repo,别让 app 和文档 drift)。进 viewer 的文档**甲方可见**,必须对齐真实当前产品。
+- **🔒 onboarding 安全**:`docs/onboarding/*` 含 env / 服务接入信息,**只写 key 名 + 获取途径,绝不写真实 secret 值**(真值在 `.dev.vars` / Worker secret / `system_settings` 表)。
+- **可复用框架**:文档标准见 `docs/CONVENTIONS.md`,模板在 `docs/_templates/`(套到新项目用)。
+- **公开 docs 站已整站下线**:**不要** `npm run docs:deploy`(`docs.wrangler.jsonc` 有下线说明)。docs 现走「本地 `npm run docs:dev` / GitHub 私有 / app 内 viewer」三种访问。
+
+---
+
 ## 🔐 凭据 / 账户
 
 - **Cloudflare**:`wrangler login` OAuth 到 `longvv.dev@gmail.com`(account ID `d2acf946d8f80f382be77437a71c4832`)
