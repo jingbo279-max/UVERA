@@ -1095,19 +1095,8 @@ function HelpView() {
                       <CaretRight size={14} className="text-label-tertiary flex-shrink-0" />
                     </button>
                   ))}
-                  {/* Content License — legacy static doc (docs/legal/CONTENT-LICENSE.md) */}
-                  <a
-                    href="/content-license"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-background-tertiary/40 transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm text-label truncate">Content License</p>
-                      <p className="text-xs text-label-tertiary truncate mt-0.5">内容许可协议</p>
-                    </div>
-                    <ArrowSquareOut size={14} className="text-label-tertiary flex-shrink-0" />
-                  </a>
+                  {/* Content License legacy 行已删(2026-06-11):DRAFT 下线,
+                      许可条款并入 ToS §8(/content-license → 重定向)。 */}
                 </div>
               )}
             </>

@@ -1,0 +1,95 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CaretRight } from '@phosphor-icons/react';
+import Footer from '../components/Footer.jsx';
+
+/**
+ * Public index of the Terms & Legal library — routed at bare /legal.
+ * Lists all published legal_docs (lawyer doc set, admin-edited at
+ * /admin/dashboard?tab=help); each row links to /legal/:slug.
+ *
+ * §2026-06-11 — created when /content-license (legacy DRAFT) was retired
+ * so the Footer "Legal" link has a public, login-free destination.
+ */
+export default function LegalIndexPage() {
+  const [groups, setGroups] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/legal/docs')
+      .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
+      .then((d) => {
+        if (cancelled) return;
+        if (!d.success) throw new Error(d.errMessage || 'Failed to load');
+        // Group en/zh rows by slug, keep doc_no order from the API.
+        const map = new Map();
+        for (const doc of d.docs || []) {
+          if (!map.has(doc.slug)) map.set(doc.slug, { slug: doc.slug });
+          map.get(doc.slug)[doc.lang] = doc;
+        }
+        setGroups([...map.values()]);
+      })
+      .catch((e) => { if (!cancelled) setError(e.message); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    document.title = 'Terms & Legal · UVERA';
+    return () => { document.title = 'UVERA'; };
+  }, []);
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200">
+      <header className="border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
+          <Link to="/" className="text-lg font-semibold tracking-wide">UVERA</Link>
+          <span className="text-sm text-zinc-500">Terms & Legal</span>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <div className="max-w-3xl mx-auto px-6 py-8">
+          <h1 className="text-2xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100">Terms & Legal</h1>
+          <p className="text-sm text-zinc-500 mb-6">
+            Platform policies and legal documents — available in English and 中文.
+          </p>
+
+          {error && (
+            <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-red-700 dark:text-red-300">
+              Failed to load documents: {error}
+            </div>
+          )}
+          {!error && !groups && <div className="text-zinc-500">Loading…</div>}
+
+          {groups && (
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+              {groups.map((g) => {
+                const en = g.en, zh = g.zh;
+                return (
+                  <Link
+                    key={g.slug}
+                    to={`/legal/${g.slug}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                        {en?.title || zh?.title}
+                      </span>
+                      {en && zh && (
+                        <span className="block text-xs text-zinc-500 truncate mt-0.5">{zh.title}</span>
+                      )}
+                    </span>
+                    <CaretRight size={14} className="flex-shrink-0 text-zinc-400" />
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

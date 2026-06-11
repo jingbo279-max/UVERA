@@ -225,7 +225,8 @@ const SECTION_PATHS = {
   /* §2026-06-11 Leon — 'help' 整体改名 'support'(Settings tab label 早已是
      Support,URL/section id 跟齐);旧 /help 在 main.jsx 重定向到 /support。 */
   support:         '/support',
-  legal:           '/legal',
+  /* 'legal' section 已退役(2026-06-11):Settings legal tab 5/12 已删,
+     bare /legal 现在是 main.jsx 的公开文书索引路由(LegalIndexPage)。 */
   logout:          '/logout',
   'user-profile':  null, // 由 /u/:userId 处理，不直接 navigate
 };
@@ -1144,7 +1145,7 @@ function IndexPage() {
           </div>
           )}
 
-          {['wallet', 'settings', 'preferences', 'support', 'legal', 'subscription'].includes(activeSection) ? (
+          {['wallet', 'settings', 'preferences', 'support', 'subscription'].includes(activeSection) ? (
             /* ── Settings / Wallet ──────────────────────────────────────
                §2026-06-09 (Leon)— 'subscription' 独立全页(孤儿)已删:Header
                Upgrade CTA 改开浮窗(openSubscriptionModal);/subscription URL

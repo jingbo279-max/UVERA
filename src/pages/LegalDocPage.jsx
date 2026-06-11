@@ -10,8 +10,8 @@ import { fetchLegalDoc, defaultLegalLang, LEGAL_MD_COMPONENTS } from '../compone
  * (e.g. /legal/terms-of-service). DB-backed (admin-edited via
  * /admin/dashboard?tab=help), en/zh toggle in the header.
  *
- * /terms and /privacy redirect here; /content-license still renders the
- * static LegalPage (no lawyer-set equivalent).
+ * /terms /privacy /content-license all redirect here (the legacy DRAFT
+ * LegalPage was retired 2026-06-11); bare /legal lists the library.
  */
 export default function LegalDocPage() {
   const { slug } = useParams();

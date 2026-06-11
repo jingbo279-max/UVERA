@@ -660,7 +660,9 @@
 //       Support label; old /help redirects).
 // v122 (2026-06-11): legal doc renderers + remark-gfm — bare emails autolink
 //       to mailto:, pipe tables (cookie/permissions/3rd-party docs) render.
-const CACHE_NAME = 'uvera-v122';
+// v123 (2026-06-11): retire legacy /content-license DRAFT (→ ToS redirect),
+//       public /legal library index, footer © UGHF Technology Inc.
+const CACHE_NAME = 'uvera-v123';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

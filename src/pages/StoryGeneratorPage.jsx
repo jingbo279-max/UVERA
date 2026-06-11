@@ -6644,7 +6644,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          * 2026-05-20 round-56 — 去 <br/> 让 48h review 接到
                          * License. 后,与 Info icon 缩到 28px 配套(行数减少
                          * 让 28px circle 与 1-行文字垂直更协调)。 */}
-                        By submitting you agree to our <a href="/legal/terms" target="_blank" className="underline hover:text-label">Terms</a> &amp; <a href="/legal/content-license" target="_blank" className="underline hover:text-label">Content License</a>. <span className="font-medium">~48h review before publishing.</span>
+                        {/* 2026-06-11 — 旧链接 /legal/terms 与 /legal/content-license
+                         * 都是不存在的 slug(404)。Content License DRAFT 已退役,
+                         * 许可条款在 ToS §8 → 统一指向 terms-of-service。 */}
+                        By submitting you agree to our <a href="/legal/terms-of-service" target="_blank" className="underline hover:text-label">Terms of Service</a>. <span className="font-medium">~48h review before publishing.</span>
                       </p>
                     </div>
                     <button

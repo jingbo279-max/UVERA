@@ -469,9 +469,7 @@ RESOLUTION_CREDITS_PER_SEC = {
 | `docs/guides/pre-launch-checklist.md` | GA 上线冒烟清单 |
 | `docs/engineering/TECH-STACK.md` | 技术栈细节 |
 | `docs/legal/COMPLIANCE.md` | 合规策略 |
-| `docs/legal/TERMS-OF-SERVICE.md` | 用户协议 |
-| `docs/legal/PRIVACY.md` | 隐私政策 |
-| `docs/legal/CONTENT-LICENSE.md` | 内容许可 |
+| `docs/legal/library/` | 律师正式文书库(21 份 × 中英,2026-06-11 上线;运行时单一来源 `legal_docs` 表,后台 ?tab=help 编辑) |
 | `docs/governance/DEFERRED-DECISIONS.md` | 延后决策 |
 
 ---

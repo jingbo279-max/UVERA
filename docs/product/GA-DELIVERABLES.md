@@ -365,9 +365,9 @@ USING (auth.uid() = user_id OR public.is_admin())
 
 | 文档 | 状态 | 位置 |
 |---|---|---|
-| Terms of Service | ⚠️ 律师终审中 | `docs/legal/TERMS-OF-SERVICE.md` |
-| Privacy Policy | ⚠️ 律师终审中 | `docs/legal/PRIVACY.md` |
-| Content License | ⚠️ 律师终审中 | `docs/legal/CONTENT-LICENSE.md` |
+| Terms of Service | ✅ 律师正式版(2026-06-11 上线) | `legal_docs` 表 / `docs/legal/library/terms-of-service.*.md` |
+| Privacy Policy | ✅ 律师正式版(2026-06-11 上线) | `legal_docs` 表 / `docs/legal/library/privacy-policy.*.md` |
+| Content License | ✅ 并入 ToS §8 User Content(独立 DRAFT 已退役) | `/legal/terms-of-service` |
 | Compliance 总览 | ✅ | `docs/legal/COMPLIANCE.md` |
 | 用户上传版权声明（UI 文案）| ✅ | `COPYRIGHT_TEXT v1-2026-05-07` |
 | DMCA 联系邮箱 | ✅ | `legal@uvera.ai` |
@@ -453,9 +453,7 @@ USING (auth.uid() = user_id OR public.is_admin())
 | `docs/guides/pre-launch-checklist.md` | GA 上线冒烟清单 |
 | `docs/engineering/TECH-STACK.md` | 技术栈细节 |
 | `docs/legal/COMPLIANCE.md` | 合规策略 |
-| `docs/legal/TERMS-OF-SERVICE.md` | 用户协议（终审中）|
-| `docs/legal/PRIVACY.md` | 隐私政策（终审中）|
-| `docs/legal/CONTENT-LICENSE.md` | 内容许可（终审中）|
+| `docs/legal/library/` | 律师正式文书库(21 份 × 中英,2026-06-11 上线)|
 | `docs/engineering/BACKEND-STYLE-GUIDE.md` | 代码规范 |
 | `docs/design/system/COLOR-SYSTEM.md` | 颜色系统 |
 | `docs/engineering/DESIGN-SYSTEM-MIGRATION.md` | 设计系统迁移 |

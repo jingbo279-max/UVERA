@@ -14,13 +14,13 @@ import HeroARTest from './pages/HeroARTest.jsx'
 // freshly-added pages without each having to remember to import it.
 import VersionUpdater from './components/VersionUpdater.jsx'
 import CookieBanner from './components/CookieBanner.jsx'
-// LegalPage lazy-loaded — pulls react-markdown out of the main bundle (~130KB
-// gzipped saved on initial load; only paid for by /terms /privacy /content-license visitors).
-const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
 // LegalDocPage — DB-backed legal_docs library viewer (/legal/:slug, en/zh
 // toggle). The lawyer doc set (Terms, Privacy, … 21 docs) lives here;
-// /terms /privacy redirect to it. /content-license stays on LegalPage.
+// /terms /privacy /content-license redirect into it. LegalIndexPage lists
+// the whole library at bare /legal (Footer "Legal" link, login-free).
+// (LegalPage + docs/legal DRAFTs retired 2026-06-11 — superseded by the set.)
 const LegalDocPage = lazy(() => import('./pages/LegalDocPage.jsx'))
+const LegalIndexPage = lazy(() => import('./pages/LegalIndexPage.jsx'))
 // SeriesDetailPage lazy-loaded — only paid for by /series/:id visitors.
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
@@ -112,16 +112,19 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           {/* Legal docs — §2026-06-11 the lawyer doc set (legal_docs table,
-              admin-edited at ?tab=help) renders at /legal/:slug. Old /terms
-              /privacy deep links redirect to their library equivalents;
-              /content-license has no lawyer-set version → static LegalPage. */}
+              admin-edited at ?tab=help) renders at /legal/:slug; bare /legal
+              lists the whole library (public). Old /terms /privacy deep links
+              redirect to their library equivalents; /content-license (legacy
+              longVV DRAFT, retired) redirects to the ToS which now carries
+              the User Content license terms. */}
+          <Route path="/legal" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalIndexPage /></Suspense>} />
           <Route path="/legal/:slug" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalDocPage /></Suspense>} />
           <Route path="/terms" element={<Navigate to="/legal/terms-of-service" replace />} />
           <Route path="/privacy" element={<Navigate to="/legal/privacy-policy" replace />} />
+          <Route path="/content-license" element={<Navigate to="/legal/terms-of-service" replace />} />
           {/* §2026-06-11 — /help 改名 /support(Settings Support tab,section
               id 同步改 'support');旧 URL 重定向保住书签/外链。 */}
           <Route path="/help" element={<Navigate to="/support" replace />} />
-          <Route path="/content-license" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
           {/* Series detail + listing — added 2026-05-08 with publish flow */}
           <Route path="/series/:id" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><SeriesDetailPage /></Suspense>} />
           <Route path="/my-series" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><MySeriesPage /></Suspense>} />
