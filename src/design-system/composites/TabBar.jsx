@@ -330,6 +330,8 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           <div className="px-2 pb-2 pt-2 flex justify-between items-center">
             <button
               onClick={() => setActiveSection('help')}
+              aria-label="Support"
+              title="Support"
               className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
               style={{
                 background: 'transparent',
@@ -346,8 +348,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                 e.currentTarget.style.borderColor = 'transparent';
               }}
             >
-              <Question size={15} className="text-label-secondary" />
-              <span className="text-[13px] font-medium text-label-secondary whitespace-nowrap">Support</span>
+              <Question size={16} className="text-label-secondary" />
             </button>
             <button
               onClick={() => setActiveSection('logout')}
