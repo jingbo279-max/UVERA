@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "discover": "发现",
+    "library": "作品库",
+    "create": "创作",
+    "wallet": "钱包",
+    "account": "账号",
+    "support": "支持",
+    "signIn": "登录",
+    "signOut": "退出登录",
+    "closeSidebar": "关闭侧边栏",
+    "profileAndSettings": "我的主页与账号设置",
+    "backToDiscover": "返回发现",
+    "language": "语言",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "unlocksOn": "升级至 {{tier}} 解锁",
+    "search": {
+      "placeholder": "搜索",
+      "close": "关闭搜索"
+    },
+    "theme": {
+      "system": "跟随系统",
+      "light": "浅色模式",
+      "dark": "深色模式"
+    },
+    "channel": {
+      "short": "短片",
+      "series": "剧集",
+      "flow": "Flow",
+      "beta": "Beta"
+    },
+    "upgrade": {
+      "free": "升级套餐",
+      "starter": "升级 Creator",
+      "creator": "升级 Studio",
+      "studio": "升级 Business"
+    }
+  }
+}

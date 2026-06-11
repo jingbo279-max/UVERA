@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { SquaresFour, CardsThree, PlusCircle, UserCircle, Wallet, GearSix, Question, SignOut, CaretRight, FileText } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../../hooks/useSidebarState';
 import { supabase } from '../../api/supabaseClient';
@@ -18,10 +19,11 @@ function Separator({ mx = 20 }) {
 
 /* New IA (2026-04-17) — functional navigation (3 items)
  * Per docs/longvv-IA-v2.md §2 and sidebar-refactor-for-claudecode_4.17.md §1 */
+/* i18n: 模块级常量存 key,渲染处 t(item.label) */
 const navItems = [
-  { id: 'discover', icon: SquaresFour, label: 'Discover', activeText: 'text-label'  },
-  { id: 'library', icon: CardsThree,  label: 'Library', activeText: 'text-label'  },
-  { id: 'create',  icon: PlusCircle,  label: 'Create',  activeText: 'text-label'  },
+  { id: 'discover', icon: SquaresFour, label: 'nav.discover', activeText: 'text-label'  },
+  { id: 'library', icon: CardsThree,  label: 'nav.library', activeText: 'text-label'  },
+  { id: 'create',  icon: PlusCircle,  label: 'nav.create',  activeText: 'text-label'  },
 ];
 
 /* Profile Popover menu — Sign Out is rendered separately as a pill at bottom-right
@@ -30,9 +32,10 @@ const navItems = [
  * 这里去掉避免菜单项过多导致 expanded pill 过高。 */
 /* 2026-05-07 Leon — Help 移到 bottom row 与 Sign Out 平行（小按钮，
  * pill 底部左右成对）。Divider 同时移除（剩 3 主菜单项，不需分组）。*/
+/* i18n: 模块级常量存 key,渲染处 t(label) */
 const userMenuItems = [
-  { Icon: Wallet,     label: 'Wallet', id: 'wallet'      },
-  { Icon: GearSix,    label: 'Account', id: 'settings'    },
+  { Icon: Wallet,     label: 'nav.wallet', id: 'wallet'      },
+  { Icon: GearSix,    label: 'nav.account', id: 'settings'    },
   // 'Terms & Legal' removed (2026-05-12): merged into Help Center as link list at bottom.
 ];
 
@@ -85,6 +88,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
    * width collapsed to 68px via CSS, but content stayed expanded because
    * userMenuExpanded was still true → menu text squished on top of avatar.
    * Pure hover keeps width + content in lockstep.                           */
+  const { t } = useTranslation('common');
   const [bouncingId, setBouncingId] = useState(null);
   const navigate = useNavigate();
 
@@ -147,7 +151,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
    * space) 占位维持 layout，避免 paid user 付费回跳看到 guest 怀疑被骗。 */
   const displayName = authLoading
     ? ' '
-    : (sessionUser?.user_metadata?.username || sessionUser?.email?.split('@')[0] || 'Sign in');
+    : (sessionUser?.user_metadata?.username || sessionUser?.email?.split('@')[0] || t('nav.signIn'));
   const displayEmail = authLoading
     ? ' '
     : (sessionUser?.email || 'Not signed in');
@@ -167,7 +171,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
         <div
           className="fixed inset-0 bg-black/50 z-40 transition-opacity duration-300"
           onClick={sidebar.close}
-          aria-label="Close sidebar"
+          aria-label={t('nav.closeSidebar')}
         />
       )}
 
@@ -213,7 +217,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                  * 边缘 = p-2 (8) + pr-3 (12) = 20px，与 icon 距 pill 左边缘
                  * (p-2 8 + icon-center-buffer 12 = 20) 对称。 */}
                 <span className="font-medium text-[19px] leading-6 whitespace-nowrap overflow-hidden text-ellipsis pl-11 pr-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 delay-150">
-                  {item.label}
+                  {t(item.label)}
                 </span>
               </button>
             );
@@ -255,7 +259,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
               type="button"
               onClick={() => setActiveSection('profile')}
               className="flex items-center gap-3 pr-2 w-full text-left cursor-pointer group"
-              aria-label="My profile and account settings"
+              aria-label={t('nav.profileAndSettings')}
             >
               {/* 44-wide avatar slot (= menu icon zone width)，inside avatar 40 centered */}
               <span className="w-11 h-11 flex items-center justify-center flex-shrink-0">
@@ -311,7 +315,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                    * = wrapper px-2 (8) + pr-3 (12) = 20，与 icon 距 pill 左
                    * (wrapper 8 + icon-zone-buffer 12 = 20) 对称 */}
                   <span className="font-medium text-[15px] leading-5 pl-11 pr-3 whitespace-nowrap overflow-hidden text-ellipsis">
-                    {label}
+                    {t(label)}
                   </span>
                 </button>
               );
@@ -330,8 +334,8 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           <div className="px-2 pb-2 pt-2 flex justify-between items-center">
             <button
               onClick={() => setActiveSection('support')}
-              aria-label="Support"
-              title="Support"
+              aria-label={t('nav.support')}
+              title={t('nav.support')}
               className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
               style={{
                 background: 'transparent',
@@ -377,7 +381,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
                 className="text-[13px] font-medium whitespace-nowrap"
                 style={{ color: 'var(--color-destructive)' }}
               >
-                Sign Out
+                {t('nav.signOut')}
               </span>
             </button>
           </div>

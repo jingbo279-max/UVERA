@@ -5,6 +5,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { SpeakerHigh, SpeakerSlash, Sun, Moon, CircleHalf, RocketLaunch, GlobeSimple, MagnifyingGlass, CaretLeft, X, Sparkle as SparkleToken, FilmSlate, FilmStrip, FlowArrow, Lock } from '@phosphor-icons/react';
 import SegmentedControl from './SegmentedControl';
 import GlassButton from '../primitives/GlassButton';
@@ -19,6 +20,7 @@ import { setUserLang, useUserLang } from '../../utils/i18n';
  * Single-line icon + title,active 用 glass-clear / default ultra-thin。
  * Click 通过 React Router navigate(/create/*),URL 是 single source of truth。 */
 function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
+  const { t } = useTranslation('common');
   /* P1 tier-gate: Series 需 CREATOR+,Flow 需 STUDIO。
      locked pill 不允许 navigate,改 dispatch UPGRADE_MODAL + alert 提示。 */
   const pills = [
@@ -27,9 +29,9 @@ function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
        Summon AI、AI generate 等),Short pill 再用 Sparkle 视觉重复且语义混淆。
        FilmSlate (打板器) 表达"短片创作"语义,与 Series 的 FilmStrip
        (胶片)、Flow 的 FlowArrow 形成同一影像生产语义家族。 */
-    { key: 'short',  title: 'Short',  icon: FilmSlate, path: '/create/short',  locked: false },
-    { key: 'series', title: 'Series', icon: FilmStrip, path: '/create/series', locked: !canAccessSeries(currentTier), unlockTier: tierUnlocking('series') },
-    { key: 'flow',   title: 'Flow',   icon: FlowArrow, path: '/create/flow',   locked: !canAccessFlow(currentTier),   unlockTier: tierUnlocking('flow'), badge: 'Beta' },
+    { key: 'short',  title: t('nav.channel.short'),  icon: FilmSlate, path: '/create/short',  locked: false },
+    { key: 'series', title: t('nav.channel.series'), icon: FilmStrip, path: '/create/series', locked: !canAccessSeries(currentTier), unlockTier: tierUnlocking('series') },
+    { key: 'flow',   title: t('nav.channel.flow'),   icon: FlowArrow, path: '/create/flow',   locked: !canAccessFlow(currentTier),   unlockTier: tierUnlocking('flow'), badge: t('nav.channel.beta') },
   ];
   const activeKey =
     pathname === '/create/short'  ? 'short'  :
@@ -54,7 +56,7 @@ function CreateChannelPills({ pathname, onNavigate, currentTier = 'free' }) {
             key={pill.key}
             onClick={() => handleClick(pill)}
             className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors w-[120px] ${isActive ? 'glass-clear' : 'glass-ultra-thin'} ${pill.locked ? 'opacity-60' : ''}`}
-            title={pill.locked && pill.unlockTier ? `Unlocks on ${TIER_DISPLAY[pill.unlockTier]?.label}` : pill.title}
+            title={pill.locked && pill.unlockTier ? t('nav.unlocksOn', { tier: TIER_DISPLAY[pill.unlockTier]?.label }) : pill.title}
           >
             {pill.locked
               ? <Lock size={14} weight="fill" className="text-label-tertiary" />
@@ -80,7 +82,8 @@ const LANGUAGES = [
   { value: 'zh-TW', label: '繁體中文' },
 ];
 
-const UPGRADE_LABEL = { free: 'Upgrade Plan', starter: 'Go Creator', creator: 'Go Studio', studio: 'Go Business' };
+/* i18n: 模块级常量存 key,渲染处 t(UPGRADE_LABEL[tier]) */
+const UPGRADE_LABEL = { free: 'nav.upgrade.free', starter: 'nav.upgrade.starter', creator: 'nav.upgrade.creator', studio: 'nav.upgrade.studio' };
 
 export default function Header({
   sidebar, isSmallScreen, isMuted, setIsMuted, darkMode, setDarkMode,
@@ -90,6 +93,7 @@ export default function Header({
   /* Discover immerse 态 (2026-04-25): 左槽显示返回按钮 (2026-05-14 SquaresFour → CaretLeft) */
   discoverView, onExitImmerse,
 }) {
+  const { t } = useTranslation('common');
   const navigate = useNavigate();
   const location = useLocation();
   const [kebabMenuOpen, setKebabMenuOpen] = useState(false);
@@ -249,7 +253,7 @@ export default function Header({
           <>
             <button
               onClick={() => { setMobileSearchOpen(false); setMobileSearchQuery(''); }}
-              aria-label="Close search"
+              aria-label={t('nav.search.close')}
               className="flex items-center justify-center flex-shrink-0 rounded-full"
               style={{ width: '36px', height: '36px', pointerEvents: 'auto', background: 'none', border: 'none', cursor: 'pointer' }}
             >
@@ -275,7 +279,7 @@ export default function Header({
                   if (e.key === 'Enter') submitMobileSearch();
                   if (e.key === 'Escape') { setMobileSearchOpen(false); setMobileSearchQuery(''); }
                 }}
-                placeholder="Search"
+                placeholder={t('nav.search.placeholder')}
                 style={{
                   flex: 1,
                   background: 'none',
@@ -321,7 +325,7 @@ export default function Header({
             {isImmerse ? (
               <GlassButton
                 onClick={() => onExitImmerse?.()}
-                aria-label="Back to Discover"
+                aria-label={t('nav.backToDiscover')}
                 variant="prominent"
                 size="regular"
                 className="pointer-events-auto"
@@ -521,7 +525,7 @@ export default function Header({
                 position: 'relative',
                 zIndex: 1,
               }}>
-                {UPGRADE_LABEL[tier]}
+                {t(UPGRADE_LABEL[tier])}
               </span>
             </button>
           </div>
@@ -554,7 +558,7 @@ export default function Header({
             onClick={() => setLangMenuOpen(o => !o)}
             className={`flex items-center justify-center cursor-pointer ${glassBtn} rounded-full transition-all duration-300`}
             style={{ width: '32px', height: '32px' }}
-            title="Language"
+            title={t('nav.language')}
             onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = ''; }}
           >
@@ -607,9 +611,9 @@ export default function Header({
           {kebabMenuOpen && (
             <div className="glass-regular" style={{ position: 'absolute', top: 'calc(100% + 4px)', right: '0', borderRadius: '9999px', padding: '5px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {[
-                { value: 'system', Icon: CircleHalf, label: 'System Default' },
-                { value: false,    Icon: Sun,     label: 'Light Mode' },
-                { value: true,     Icon: Moon,    label: 'Dark Mode' },
+                { value: 'system', Icon: CircleHalf, label: t('nav.theme.system') },
+                { value: false,    Icon: Sun,     label: t('nav.theme.light') },
+                { value: true,     Icon: Moon,    label: t('nav.theme.dark') },
               ].map(({ value, Icon, label }) => (
                 <button
                   key={label}
@@ -636,7 +640,7 @@ export default function Header({
           onClick={() => setIsMuted(!isMuted)}
           className={`flex items-center justify-center cursor-pointer ${glassBtn} rounded-full transition-all duration-300`}
           style={{ width: '32px', height: '32px' }}
-          title={isMuted ? 'Unmute' : 'Mute'}
+          title={isMuted ? t('nav.unmute') : t('nav.mute')}
           onMouseEnter={(e) => { e.currentTarget.style.background = c.hoverGlass; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = ''; }}
         >

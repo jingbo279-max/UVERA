@@ -7,6 +7,7 @@ import {
   Coin, Crown, CircleNotch, SignOut,
 } from '@phosphor-icons/react';
 import ReactMarkdown from 'react-markdown';
+import { useTranslation, Trans } from 'react-i18next';
 import BackButton from '../design-system/composites/BackButton.jsx';
 
 import { supabase, getUserProfile, claimDailyCredits } from '../api/supabaseClient';
@@ -20,10 +21,11 @@ import { ZhText } from '../utils/zhConvert';
 import TokenBalanceCard from '../components/TokenBalanceCard';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
+// label 存 i18n key(模块级常量不能用 hook),渲染处 t(tab.label)。
 const TABS = [
-  { id: 'wallet', label: 'Wallet', icon: Wallet },
-  { id: 'settings', label: 'Account', icon: GearSix },
-  { id: 'support', label: 'Support', icon: Question },
+  { id: 'wallet', label: 'tabs.wallet', icon: Wallet },
+  { id: 'settings', label: 'tabs.account', icon: GearSix },
+  { id: 'support', label: 'tabs.support', icon: Question },
   // 'legal' tab removed (2026-05-12): merged into Help Center as link list at bottom.
   // 'help' → 'support' renamed (2026-06-11): section id/URL 跟齐 Support label。
 ];
@@ -37,6 +39,7 @@ export default function SettingsPage({
   isMuted,
   setIsMuted
 }) {
+  const { t } = useTranslation('settings');
   // Mobile layout uses full screens and back buttons, desktop uses sidebar navigation.
   const px = isSmallScreen ? 'px-4' : 'px-8';
   
@@ -108,7 +111,7 @@ export default function SettingsPage({
         <div className={`pt-6 pb-2 ${px}`}>
           <BackButton className="mb-4" />
           <h2 className="text-3xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
-            Settings
+            {t('title')}
           </h2>
         </div>
       )}
@@ -119,9 +122,9 @@ export default function SettingsPage({
         {!isSmallScreen && (
           <div className="mb-8">
             <h2 className="text-2xl font-medium text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
-              Settings
+              {t('title')}
             </h2>
-            <p className="text-sm text-label-secondary mt-1">Manage your account</p>
+            <p className="text-sm text-label-secondary mt-1">{t('subtitle')}</p>
           </div>
         )}
         <nav className={`flex ${isSmallScreen ? 'overflow-x-auto gap-2 no-scrollbar pb-2' : 'flex-col gap-1'}`}>
@@ -139,7 +142,7 @@ export default function SettingsPage({
                 }`}
               >
                 <Icon size={18} weight={isActive ? 'fill' : 'regular'} />
-                {tab.label}
+                {t(tab.label)}
               </button>
             );
           })}
@@ -191,18 +194,21 @@ const formatTimeAgo = (iso) => {
 
 /* §2026-06-09 — credit_tx 统一账本的过滤分类。每类 → 一组 tx_type;动态只显示
    有条目的 chip。值现全为 Token。 */
+// label 存 i18n key(模块级常量不能用 hook),渲染处 t(c.label) / t(txCatLabel(...))。
 const TX_CATEGORIES = [
-  { key: 'generation',   label: 'Generation',   types: ['spend_video', 'spend_storyboard', 'spend_image'] },
-  { key: 'unlock',       label: 'Unlocks',      types: ['unlock_episode', 'unlock_bundle', 'tip'] },
-  { key: 'topup',        label: 'Top-ups',      types: ['stripe_topup'] },
-  { key: 'subscription', label: 'Subscription', types: ['stripe_subscription'] },
-  { key: 'rewards',      label: 'Rewards',      types: ['daily', 'share', 'welcome', 'admin_grant'] },
-  { key: 'refund',       label: 'Refunds',      types: ['refund'] },
+  { key: 'generation',   label: 'wallet.txCategories.generation',   types: ['spend_video', 'spend_storyboard', 'spend_image'] },
+  { key: 'unlock',       label: 'wallet.txCategories.unlocks',      types: ['unlock_episode', 'unlock_bundle', 'tip'] },
+  { key: 'topup',        label: 'wallet.txCategories.topups',       types: ['stripe_topup'] },
+  { key: 'subscription', label: 'wallet.txCategories.subscription', types: ['stripe_subscription'] },
+  { key: 'rewards',      label: 'wallet.txCategories.rewards',      types: ['daily', 'share', 'welcome', 'admin_grant'] },
+  { key: 'refund',       label: 'wallet.txCategories.refunds',      types: ['refund'] },
 ];
 const TX_TYPE_TO_CAT = Object.fromEntries(TX_CATEGORIES.flatMap(c => c.types.map(t => [t, c])));
+// 返回 i18n key;未知 tx_type 原样返回(i18next 查不到 key 时回显原串,行为同旧版 fallback)。
 const txCatLabel = (txType) => (TX_TYPE_TO_CAT[txType]?.label) || txType;
 
 function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
+  const { t } = useTranslation('settings');
   const [localCredits, setLocalCredits] = useState(credits);
   // §2026-06-09 (Leon「数据同源同值」)— 余额 + lifetime 统一走共享 useUcoinsWallet
   //   缓存(与 Top up pane / 订阅浮窗同一来源:/api/wallet/balance → user_credits),
@@ -236,7 +242,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
     setTxError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setTxError('Sign in to view transactions.'); return; }
+      if (!session) { setTxError(t('wallet.signInToView')); return; }
       let qb = supabase
         .from('credit_tx')
         .select('id, amount, balance_after, tx_type, description, created_at', { count: 'exact' })
@@ -256,7 +262,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
       if (count !== null && count !== undefined) setTxTotal(count);
     } catch (e) {
       console.warn('credit_tx fetch failed:', e);
-      setTxError(e.message || 'Failed to load transactions');
+      setTxError(e.message || t('wallet.loadTransactionsFailed'));
     } finally {
       setTxLoading(false);
     }
@@ -308,12 +314,12 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           lifetime_purchased: (w?.lifetime_purchased ?? lifetime.granted) + (r.added || 0),
         }));
         setClaimableToday(false);
-        setClaimMessage(`+${r.added} tokens claimed for today.`);
+        setClaimMessage(t('wallet.claimedToday', { n: r.added }));
       } else if (r.success && !r.claimed) {
         setClaimableToday(false);
-        setClaimMessage(r.message || 'Already claimed today.');
+        setClaimMessage(r.message || t('wallet.alreadyClaimed'));
       } else {
-        setClaimMessage(r.errMessage || 'Failed to claim');
+        setClaimMessage(r.errMessage || t('wallet.claimFailed'));
       }
     } catch (e) {
       setClaimMessage(e.message);
@@ -325,16 +331,16 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
   const handleManageSubscription = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { alert('Please sign in first.'); return; }
+      if (!session) { alert(t('wallet.pleaseSignIn')); return; }
       const res = await fetch('/api/stripe/customer-portal', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${session.access_token}` },
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.errMessage || 'Portal failed');
+      if (!data.success) throw new Error(data.errMessage || t('wallet.portalFailed'));
       window.location.href = data.url;
     } catch (e) {
-      alert('Could not open subscription management: ' + e.message);
+      alert(t('wallet.portalOpenError', { message: e.message }));
     }
   };
 
@@ -364,7 +370,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           {/* §2026-06-09 (Leon)— icon 从 Sparkle(= Header token pill 同款)改 Coin,
               与合并后 Token=Coin 视觉统一(余额卡/packs 一致)。 */}
           <Coin size={16} weight="fill" />
-          {claiming ? 'Claiming…' : 'Claim today’s +6 tokens'}
+          {claiming ? t('wallet.claiming') : t('wallet.claimDaily')}
         </button>
       )}
       {claimMessage && (
@@ -381,11 +387,11 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
             <div className="min-w-0">
               {/* §2026-06-09 (Leon)— eyebrow→title 视觉间距收到 ~8px(同 Current Balance):
                   eyebrow mb-0.5(2px)+ title 行 leading-none(消 line-height 撑出的留白)。 */}
-              <div className="text-sm text-label-secondary font-medium mb-0.5">Current Subscription</div>
+              <div className="text-sm text-label-secondary font-medium mb-0.5">{t('wallet.currentSubscription')}</div>
               <div className="flex items-center gap-2 flex-wrap leading-none">
                 <span className="text-xl font-medium text-label capitalize">{tier}</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">
-                  {tier === 'free' ? 'Lifetime' : 'Monthly'}
+                  {tier === 'free' ? t('wallet.billingLifetime') : t('wallet.billingMonthly')}
                 </span>
               </div>
             </div>
@@ -394,7 +400,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               onClick={() => setRightPane('plans')}
               className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
             >
-              {isPaid ? 'Change plan' : 'Top up tokens'}
+              {isPaid ? t('wallet.changePlan') : t('wallet.topUpTokens')}
             </button>
           </div>
           {/* 2026-05-13 甲方反馈: free 用户隐藏付费管理按钮 (无 Stripe customer
@@ -408,13 +414,13 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                 onClick={handleManageSubscription}
                 className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap text-center"
               >
-                Manage
+                {t('wallet.manage')}
               </button>
               <button
                 onClick={handleManageSubscription}
                 className="px-4 py-2 bg-background border border-background-tertiary text-label-secondary rounded-xl text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer whitespace-nowrap text-center"
               >
-                View Invoices
+                {t('wallet.viewInvoices')}
               </button>
             </div>
           ) : (
@@ -423,7 +429,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               onClick={() => setRightPane('plans')}
               className="px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
             >
-              Upgrade plan
+              {t('wallet.upgradePlan')}
             </button>
           )}
         </div>
@@ -439,12 +445,12 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               Balance 同级 text-sm secondary,Transactions 并入、不再单做大标题)+ 右上
               「View all」CTA(仿其他卡 Change plan/Top up 的位置,与 eyebrow 平行)。 */}
           <div className="flex items-center justify-between gap-3 mb-4">
-            <div className="text-sm text-label-secondary font-medium min-w-0 truncate">Lifetime Transactions</div>
+            <div className="text-sm text-label-secondary font-medium min-w-0 truncate">{t('wallet.lifetimeTransactions')}</div>
             <button
               onClick={() => setRightPane('transactions')}
               className="flex-shrink-0 px-4 py-2 rounded-xl bg-background border border-background-tertiary text-label-secondary text-sm font-medium hover:border-label-quaternary hover:text-label transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              View all{txTotal != null ? ` (${txTotal})` : ''} →
+              {txTotal != null ? t('wallet.viewAllCount', { n: txTotal }) : t('wallet.viewAll')}
             </button>
           </div>
           {/* §2026-06-09 (Leon)— 784/183 字号降级(text-2xl→text-lg,不再与 Current
@@ -453,12 +459,12 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
               label mb-0.5 + value leading-none。 */}
           <div className="grid grid-cols-2 gap-4">
             <div className="min-w-0">
-              <div className="text-xs text-label-tertiary mb-0.5">Earned</div>
-              <div className="text-lg font-semibold text-label tabular-nums truncate leading-none">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
+              <div className="text-xs text-label-tertiary mb-0.5">{t('wallet.earned')}</div>
+              <div className="text-lg font-semibold text-label tabular-nums truncate leading-none">{(sharedWallet?.lifetime_purchased ?? lifetime.granted).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> {t('wallet.tokensUnit')}</span></div>
             </div>
             <div className="min-w-0">
-              <div className="text-xs text-label-tertiary mb-0.5">Spent</div>
-              <div className="text-lg font-semibold text-label tabular-nums truncate leading-none">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> Tokens</span></div>
+              <div className="text-xs text-label-tertiary mb-0.5">{t('wallet.spent')}</div>
+              <div className="text-lg font-semibold text-label tabular-nums truncate leading-none">{(sharedWallet?.lifetime_spent ?? lifetime.spent).toLocaleString()}<span className="text-xs text-label-tertiary font-normal"> {t('wallet.tokensUnit')}</span></div>
             </div>
           </div>
         </div>
@@ -477,8 +483,8 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           {rightPane === 'topup' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Top up</h4>
-                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
+                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">{t('wallet.topUp')}</h4>
+                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">{t('wallet.backToPlans')}</button>
               </div>
               <UcoinsTopupTab px="" compact showBalance={false} />
             </div>
@@ -487,26 +493,26 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
           {rightPane === 'transactions' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">Transactions</h4>
-                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">← Back to plans</button>
+                <h4 className="text-sm font-semibold text-label uppercase tracking-wider">{t('wallet.transactions')}</h4>
+                <button type="button" onClick={() => setRightPane('plans')} className="text-xs font-medium text-accent hover:opacity-80 transition-opacity cursor-pointer">{t('wallet.backToPlans')}</button>
               </div>
               {/* 过滤 chips:All + 只显示有条目的分类 */}
               <div className="flex flex-wrap gap-2">
-                {[{ key: 'all', label: 'All' }, ...TX_CATEGORIES.filter(c => presentCats.includes(c.key))].map(c => (
+                {[{ key: 'all', label: 'wallet.txCategories.all' }, ...TX_CATEGORIES.filter(c => presentCats.includes(c.key))].map(c => (
                   <button
                     key={c.key}
                     type="button"
                     onClick={() => applyTxFilter(c.key)}
                     className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${txFilter === c.key ? 'bg-accent text-white' : 'bg-background-secondary text-label-secondary hover:text-label border border-background-tertiary'}`}
                   >
-                    {c.label}
+                    {t(c.label)}
                   </button>
                 ))}
               </div>
               <div className="rounded-2xl border border-background-tertiary bg-background-secondary overflow-hidden">
                 {txLoading && tx.length === 0 && (
                   <div className="py-10 px-6 text-center text-sm text-label-tertiary flex items-center justify-center gap-2">
-                    <ArrowsClockwise size={14} className="animate-spin" /> Loading…
+                    <ArrowsClockwise size={14} className="animate-spin" /> {t('loading')}
                   </div>
                 )}
                 {txError && tx.length === 0 && (
@@ -518,39 +524,40 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
                 {!txLoading && !txError && tx.length === 0 && (
                   <div className="py-12 px-6 text-center">
                     <SparkleToken size={28} className="text-label-quaternary mx-auto mb-2" />
-                    <p className="text-sm font-medium text-label mb-1">No transactions yet</p>
+                    <p className="text-sm font-medium text-label mb-1">{t('wallet.noTransactions')}</p>
                   </div>
                 )}
                 {tx.length > 0 && (
                   <>
                     <div className="divide-y divide-background-tertiary max-h-[calc(100vh-320px)] overflow-y-auto overscroll-contain">
-                      {tx.map(t => (
-                        <div key={t.id} className="flex items-center justify-between px-4 py-3 gap-3">
+                      {/* map 参数原名 t,因与 useTranslation 的 t 冲突改名 row(纯重命名)。 */}
+                      {tx.map(row => (
+                        <div key={row.id} className="flex items-center justify-between px-4 py-3 gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm text-label truncate">{t.description || txCatLabel(t.tx_type)}</p>
+                            <p className="text-sm text-label truncate">{row.description || t(txCatLabel(row.tx_type))}</p>
                             <p className="text-[11px] text-label-tertiary">
-                              {t.created_at ? new Date(t.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''} · {txCatLabel(t.tx_type)}
+                              {row.created_at ? new Date(row.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''} · {t(txCatLabel(row.tx_type))}
                             </p>
                           </div>
-                          <div className={`font-semibold tabular-nums text-sm flex-shrink-0 ${t.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-label'}`}>
-                            {t.amount > 0 ? `+${t.amount}` : t.amount}
+                          <div className={`font-semibold tabular-nums text-sm flex-shrink-0 ${row.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-label'}`}>
+                            {row.amount > 0 ? `+${row.amount}` : row.amount}
                           </div>
                         </div>
                       ))}
                     </div>
                     <div className="border-t border-background-tertiary px-4 py-3 flex items-center justify-between bg-background/50 gap-3 flex-wrap">
                       <div className="text-[11px] text-label-tertiary">
-                        {txTotal != null ? <>Showing {tx.length} of {txTotal}</> : <>{tx.length} shown</>}
+                        {txTotal != null ? t('wallet.showingOf', { shown: tx.length, total: txTotal }) : t('wallet.shownCount', { n: tx.length })}
                       </div>
                       <div className="flex items-center gap-3">
                         {isPaid && (
-                          <button onClick={handleManageSubscription} className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1 cursor-pointer" title="Stripe-hosted invoices + receipts">
-                            <ArrowSquareOut size={11} /> Receipts / invoices
+                          <button onClick={handleManageSubscription} className="text-[11px] font-medium text-label-secondary hover:text-label transition-colors flex items-center gap-1 cursor-pointer" title={t('wallet.receiptsTooltip')}>
+                            <ArrowSquareOut size={11} /> {t('wallet.receiptsInvoices')}
                           </button>
                         )}
                         {txHasMore && (
                           <button onClick={() => loadTx(txPage + 1, true, txFilter)} disabled={txLoading} className="px-3 py-1 text-xs font-medium text-accent hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer">
-                            {txLoading ? 'Loading…' : 'Load more →'}
+                            {txLoading ? t('loading') : t('wallet.loadMore')}
                           </button>
                         )}
                       </div>
@@ -581,6 +588,7 @@ function AccountSettingsView({
   darkMode, setDarkMode,
   isMuted, setIsMuted,
 }) {
+  const { t } = useTranslation('settings');
   const [profilePictureUrl, setProfilePictureUrl] = useState('');
   const [uploadingPicture, setUploadingPicture] = useState(false);
   const userLang = useUserLang(); // 全局语言(header 地球菜单同源)
@@ -603,7 +611,7 @@ function AccountSettingsView({
       if (url) setProfilePictureUrl(url);
     } catch (err) {
       console.error('Failed to update profile picture:', err);
-      alert(err?.message || 'Failed to update profile picture');
+      alert(err?.message || t('account.profilePictureUpdateFailed'));
     } finally {
       setUploadingPicture(false);
     }
@@ -612,8 +620,8 @@ function AccountSettingsView({
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
       <div>
-        <h3 className="text-lg font-medium text-label mb-1">Account</h3>
-        <p className="text-sm text-label-secondary">Update your profile details, private information, and preferences.</p>
+        <h3 className="text-lg font-medium text-label mb-1">{t('account.title')}</h3>
+        <p className="text-sm text-label-secondary">{t('account.subtitle')}</p>
       </div>
 
       {/* 2-col layout (md+): Account left / Preferences right
@@ -627,7 +635,7 @@ function AccountSettingsView({
               type="button"
               onClick={handleChangeProfilePicture}
               disabled={uploadingPicture}
-              aria-label="Change profile picture"
+              aria-label={t('account.changeProfilePicture')}
               className="relative w-20 h-20 rounded-full overflow-hidden flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity disabled:opacity-60"
             >
               {profilePictureUrl ? (
@@ -649,15 +657,15 @@ function AccountSettingsView({
                 disabled={uploadingPicture}
                 className="px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-xl text-sm font-medium hover:border-label-quaternary transition-colors cursor-pointer mb-2 disabled:opacity-60"
               >
-                {uploadingPicture ? 'Uploading…' : 'Change profile picture'}
+                {uploadingPicture ? t('account.uploading') : t('account.changeProfilePicture')}
               </button>
-              <p className="text-xs text-label-secondary">JPG, PNG or WebP. Auto-cropped to a square.</p>
+              <p className="text-xs text-label-secondary">{t('account.pictureHint')}</p>
             </div>
           </div>
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-label">Display Name</label>
+              <label className="text-sm font-medium text-label">{t('account.displayName')}</label>
               <input
                 type="text"
                 value={username}
@@ -666,7 +674,7 @@ function AccountSettingsView({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-label">Email Address</label>
+              <label className="text-sm font-medium text-label">{t('account.emailAddress')}</label>
               <input
                 type="email"
                 value={email}
@@ -678,10 +686,10 @@ function AccountSettingsView({
 
           <div className="pt-2 flex items-center gap-3">
             <button className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer">
-              Save Changes
+              {t('account.saveChanges')}
             </button>
             <button className="px-5 py-2.5 border border-transparent text-label-secondary hover:bg-background-secondary rounded-xl text-sm font-medium transition-colors cursor-pointer">
-              Cancel
+              {t('account.cancel')}
             </button>
           </div>
         </section>
@@ -689,17 +697,17 @@ function AccountSettingsView({
         {/* ── Right: Preferences (inlined from former PreferencesView) ── */}
         <section className="space-y-6">
           <div>
-            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">Preferences</h4>
-            <p className="text-xs text-label-secondary">Customize your Uvera experience.</p>
+            <h4 className="text-sm font-semibold text-label uppercase tracking-wider mb-1">{t('account.preferences')}</h4>
+            <p className="text-xs text-label-secondary">{t('account.preferencesSubtitle')}</p>
           </div>
 
           {/* Theme Settings */}
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
-            <h5 className="text-sm font-medium text-label mb-3">Appearance</h5>
+            <h5 className="text-sm font-medium text-label mb-3">{t('account.appearance')}</h5>
             <div className="flex gap-3 relative">
               {['system', false, true].map(mode => {
                 const isActive = darkMode === mode;
-                const label = mode === 'system' ? 'System' : mode ? 'Dark' : 'Light';
+                const label = mode === 'system' ? t('account.themeSystem') : mode ? t('account.themeDark') : t('account.themeLight');
                 return (
                   <button
                     key={String(mode)}
@@ -719,11 +727,11 @@ function AccountSettingsView({
 
           {/* Playback Settings */}
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
-            <h5 className="text-sm font-medium text-label mb-4">Playback & Audio</h5>
+            <h5 className="text-sm font-medium text-label mb-4">{t('account.playbackAudio')}</h5>
             <label className="flex items-center justify-between cursor-pointer group gap-4">
               <div className="min-w-0">
-                <div className="text-sm font-medium text-label group-hover:text-accent transition-colors">Start videos muted</div>
-                <div className="text-xs text-label-secondary mt-0.5">Videos will not auto-play audio until clicked.</div>
+                <div className="text-sm font-medium text-label group-hover:text-accent transition-colors">{t('account.startMuted')}</div>
+                <div className="text-xs text-label-secondary mt-0.5">{t('account.startMutedDesc')}</div>
               </div>
               <div className={`relative w-11 h-6 flex-shrink-0 rounded-full transition-colors duration-300 ${isMuted ? 'bg-accent' : 'bg-background-tertiary'}`}>
                 <div className={`absolute top-1 bottom-1 w-4 bg-white rounded-full transition-transform duration-300 ${isMuted ? 'translate-x-6' : 'translate-x-1'}`} />
@@ -740,7 +748,7 @@ function AccountSettingsView({
           {/* Localization Settings — §2026-06-11 接线全局语言(原为装饰 stub)。
               与 header 地球菜单同源(uvera_lang),首次访问默认跟系统语言。 */}
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
-            <h5 className="text-sm font-medium text-label mb-4">Language & Region</h5>
+            <h5 className="text-sm font-medium text-label mb-4">{t('account.languageRegion')}</h5>
             <div className="space-y-1.5 w-full">
               <select
                 value={userLang}
@@ -766,7 +774,7 @@ function AccountSettingsView({
           className="px-4 py-2 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 border border-red-500/20 hover:border-red-500/40 transition-colors cursor-pointer flex items-center gap-2"
         >
           <SignOut size={16} weight="bold" />
-          Sign out
+          {t('signOut')}
         </button>
       </div>
     </div>
@@ -826,6 +834,7 @@ function renderArticleBody(text) {
 }
 
 function HelpView() {
+  const { t } = useTranslation('settings');
   const [releases, setReleases] = useState(null);
   const [releasesError, setReleasesError] = useState(null);
   const [articles, setArticles] = useState([]);
@@ -889,7 +898,7 @@ function HelpView() {
      * 这样最终 layout 与 Leon 2026-05-07 原意一致 (about-us 第 5 位),不被
      * 后续 DB-backed 重构打乱。 */
     const items = [
-      { id: 'whats-new', title: "What's New", desc: 'Latest updates' },
+      { id: 'whats-new', title: t('support.whatsNew'), desc: t('support.latestUpdates') },
     ];
     const byCategory = {};
     for (const a of articles) {
@@ -903,7 +912,7 @@ function HelpView() {
       items.push({
         id: cat,
         title: titleizeCategory(cat),
-        desc: `${byCategory[cat].length} article${byCategory[cat].length === 1 ? '' : 's'}`,
+        desc: t('support.articles', { count: byCategory[cat].length }),
         articles: byCategory[cat],
       });
     });
@@ -911,11 +920,11 @@ function HelpView() {
     // Static nav entry; the doc list itself renders in the detail pane.
     items.push({
       id: 'terms-legal',
-      title: 'Terms & Legal',
-      desc: 'Policies and legal documents',
+      title: t('support.termsLegal'),
+      desc: t('support.termsLegalDesc'),
     });
     return items;
-  }, [articles]);
+  }, [articles, t]); // t 进 deps:语言切换时重建 nav 文案
 
   // Legal docs grouped en+zh per slug, ordered by the lawyer's doc number.
   const legalGroups = React.useMemo(() => {
@@ -934,11 +943,11 @@ function HelpView() {
       {/* Page header — title 左 · Contact Support CTA 右 */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-base font-medium text-label leading-tight">Support</h3>
-          <p className="text-xs text-label-secondary mt-0.5">Find answers and get support from our team.</p>
+          <h3 className="text-base font-medium text-label leading-tight">{t('support.title')}</h3>
+          <p className="text-xs text-label-secondary mt-0.5">{t('support.subtitle')}</p>
         </div>
         <button className="flex-shrink-0 whitespace-nowrap px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer">
-          Contact Support
+          {t('support.contactSupport')}
         </button>
       </div>
 
@@ -970,7 +979,7 @@ function HelpView() {
           })}
           {articlesError && (
             <div className="px-4 py-3 rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
-              Couldn't load articles: {articlesError}
+              {t('support.articlesLoadError', { error: articlesError })}
             </div>
           )}
 
@@ -991,16 +1000,16 @@ function HelpView() {
             <>
               {releasesError && (
                 <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
-                  Couldn't load release notes: {releasesError}
+                  {t('support.releaseNotesLoadError', { error: releasesError })}
                 </div>
               )}
 
               {!releases && !releasesError && (
-                <div className="text-sm text-label-tertiary">Loading…</div>
+                <div className="text-sm text-label-tertiary">{t('loading')}</div>
               )}
 
               {releases && releases.length === 0 && (
-                <div className="text-sm text-label-tertiary">No release notes yet.</div>
+                <div className="text-sm text-label-tertiary">{t('support.noReleaseNotes')}</div>
               )}
 
               {/* Show only the most recent 5 releases. Latest expanded by default
@@ -1025,7 +1034,7 @@ function HelpView() {
                           <span className="text-[11px] text-label-quaternary">{rel.date}</span>
                           {idx === 0 && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
-                              Latest
+                              {t('support.latest')}
                             </span>
                           )}
                         </div>
@@ -1061,12 +1070,12 @@ function HelpView() {
           {activeItem === 'terms-legal' && (
             <>
               <p className="text-xs text-label-secondary">
-                Platform policies and legal documents.
+                {t('support.termsLegalIntro')}
               </p>
 
               {legalGroups.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
-                  <p className="text-sm text-label-secondary">Legal documents are loading or unavailable.</p>
+                  <p className="text-sm text-label-secondary">{t('support.legalDocsEmpty')}</p>
                 </div>
               )}
 
@@ -1115,9 +1124,9 @@ function HelpView() {
               (race condition between nav build and re-render). */}
           {activeItem !== 'whats-new' && activeItem !== 'terms-legal' && (!activeCategoryItem || activeCategoryItem.articles.length === 0) && (
             <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
-              <p className="text-sm text-label-secondary mb-1">No articles in this category yet.</p>
+              <p className="text-sm text-label-secondary mb-1">{t('support.noArticles')}</p>
               <p className="text-xs text-label-tertiary">
-                If you need help right now, click <span className="font-medium text-indigo-600 dark:text-indigo-400">Contact Support</span> above.
+                <Trans t={t} i18nKey="support.needHelp" components={{ cta: <span className="font-medium text-indigo-600 dark:text-indigo-400" /> }} />
               </p>
             </div>
           )}
@@ -1134,7 +1143,7 @@ function HelpView() {
           className="px-4 py-2 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 border border-red-500/20 hover:border-red-500/40 transition-colors cursor-pointer flex items-center gap-2"
         >
           <SignOut size={16} weight="bold" />
-          Sign out
+          {t('signOut')}
         </button>
       </div>
 
@@ -1158,14 +1167,15 @@ function HelpView() {
  * 子 tab 切换器沿用 SubscriptionPage 同款 segmented pill 风格,保持一致。
  * ────────────────────────────────────────────────────────────────────── */
 function WalletChannel({ isSmallScreen, credits, tier }) {
+  const { t } = useTranslation('settings');
   // §2026-06-06 货币合并(壳)— 砍掉 Subscription/Ucoin 子 tab。Wallet 单视图:
   //   Ucoin 充值改由 WalletView 内 Current Balance 旁的「Top up」CTA 触发,在右栏
   //   显示(rightPane='topup')。Ucoin 名字暂不动(仍是独立货币),等费汇率方案。
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-6">
-        <h3 className="text-lg font-medium text-label mb-1">Wallet</h3>
-        <p className="text-sm text-label-secondary">Manage your token balance and subscription plan.</p>
+        <h3 className="text-lg font-medium text-label mb-1">{t('wallet.title')}</h3>
+        <p className="text-sm text-label-secondary">{t('wallet.subtitle')}</p>
       </div>
       <WalletView isSmallScreen={isSmallScreen} credits={credits} tier={tier} />
     </div>

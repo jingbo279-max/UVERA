@@ -1,4 +1,5 @@
 import './sentry.js'  // must run before anything else so init catches early errors
+import './i18n'       // 全站 i18n 初始化(en/zh-CN/zh-TW,跟 uvera_lang 同源)
 import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'

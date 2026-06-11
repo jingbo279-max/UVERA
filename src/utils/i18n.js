@@ -50,7 +50,7 @@ export function setUserLang(lang) {
   return norm;
 }
 
-function subscribeUserLang(cb) {
+export function subscribeUserLang(cb) {
   window.addEventListener(LANG_EVENT, cb);
   return () => window.removeEventListener(LANG_EVENT, cb);
 }

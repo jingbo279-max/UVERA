@@ -666,7 +666,9 @@
 //       (en/zh-CN/zh-TW), zh-TW via lazy OpenCC, no isolated lang toggles.
 // v125 (2026-06-11): delivery docs — 法律文书体系说明 (client-facing legal
 //       docs overview) added to admin delivery-docs viewer, product group.
-const CACHE_NAME = 'uvera-v125';
+// v126 (2026-06-11): site-wide i18n P0 — react-i18next infra (zh-TW built
+//       from zh-CN at build time), nav/TabBar/Auth/Settings extracted.
+const CACHE_NAME = 'uvera-v126';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

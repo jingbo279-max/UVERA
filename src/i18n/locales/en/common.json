@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "discover": "Discover",
+    "library": "Library",
+    "create": "Create",
+    "wallet": "Wallet",
+    "account": "Account",
+    "support": "Support",
+    "signIn": "Sign in",
+    "signOut": "Sign Out",
+    "closeSidebar": "Close sidebar",
+    "profileAndSettings": "My profile and account settings",
+    "backToDiscover": "Back to Discover",
+    "language": "Language",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "unlocksOn": "Unlocks on {{tier}}",
+    "search": {
+      "placeholder": "Search",
+      "close": "Close search"
+    },
+    "theme": {
+      "system": "System Default",
+      "light": "Light Mode",
+      "dark": "Dark Mode"
+    },
+    "channel": {
+      "short": "Short",
+      "series": "Series",
+      "flow": "Flow",
+      "beta": "Beta"
+    },
+    "upgrade": {
+      "free": "Upgrade Plan",
+      "starter": "Go Creator",
+      "creator": "Go Studio",
+      "studio": "Go Business"
+    }
+  }
+}

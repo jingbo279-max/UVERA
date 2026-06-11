@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   GlobeSimple,
   User,
@@ -118,6 +119,7 @@ function AuthInput({ icon: Icon, type = 'text', placeholder, value, onChange, ri
 /* ─────────────────────────────────────────────────────────── */
 
 function LangMenu({ lang, setLang }) {
+  const { t } = useTranslation('auth');
   const [open, setOpen] = useState(false);
 
   return (
@@ -125,7 +127,7 @@ function LangMenu({ lang, setLang }) {
       <button
         onClick={() => setOpen(v => !v)}
         className="btn-icon-muted"
-        aria-label="Language"
+        aria-label={t('langMenu.ariaLabel')}
       >
         <GlobeSimple size={20} weight="regular" className="text-white/80" />
       </button>
@@ -187,12 +189,13 @@ function LangMenu({ lang, setLang }) {
 /* ─────────────────────────────────────────────────────────── */
 
 function TurnstilePlaceholder() {
+  const { t } = useTranslation('auth');
   return (
     <div className="flex items-center gap-3 bg-white/8 border border-white/12 rounded-xl px-4 py-3.5">
       <div className="w-6 h-6 rounded-full border-2 border-white/25 flex items-center justify-center shrink-0">
         <div className="w-2.5 h-2.5 rounded-full bg-white/20" />
       </div>
-      <span className="text-sm text-white/45 flex-1">Verify you are human</span>
+      <span className="text-sm text-white/45 flex-1">{t('turnstile.verifyHuman')}</span>
       <div className="flex items-center gap-1.5 shrink-0">
         <svg viewBox="0 0 60 60" width={20} height={20}>
           <circle cx="30" cy="30" r="30" fill="#F48225"/>
@@ -209,6 +212,7 @@ function TurnstilePlaceholder() {
 /* ─────────────────────────────────────────────────────────── */
 
 export default function AuthPage({ onLogin }) {
+  const { t } = useTranslation('auth');
   /* view: 'welcome' | 'login' | 'signup' */
   const [view,            setView]           = useState('welcome');
   const [email,           setEmail]          = useState('');
@@ -241,15 +245,15 @@ export default function AuthPage({ onLogin }) {
 
     /* Client-side validation — fast feedback before hitting the network */
     if (isSignup) {
-      if (!username.trim())     return setAuthError('Please enter a username.');
-      if (!email.trim())        return setAuthError('Please enter your email.');
+      if (!username.trim())     return setAuthError(t('errors.usernameRequired'));
+      if (!email.trim())        return setAuthError(t('errors.emailRequired'));
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
-                                return setAuthError('Please enter a valid email address.');
-      if (password.length < 8)  return setAuthError('Password must be at least 8 characters.');
-      if (password !== confirmPassword) return setAuthError('Passwords do not match.');
+                                return setAuthError(t('errors.emailInvalid'));
+      if (password.length < 8)  return setAuthError(t('errors.passwordTooShort'));
+      if (password !== confirmPassword) return setAuthError(t('errors.passwordsMismatch'));
     } else {
-      if (!email.trim())  return setAuthError('Please enter your email.');
-      if (!password)      return setAuthError('Please enter your password.');
+      if (!email.trim())  return setAuthError(t('errors.emailRequired'));
+      if (!password)      return setAuthError(t('errors.passwordRequired'));
     }
 
     setLoading(true);
@@ -276,7 +280,8 @@ export default function AuthPage({ onLogin }) {
         onLogin?.(); /* explicit fallback — App also detects session via onAuthStateChange */
       }
     } catch (err) {
-      setAuthError(err.message ?? 'Something went wrong. Please try again.');
+      /* err.message: Supabase 返回的英文错误透传展示,暂不翻译 */
+      setAuthError(err.message ?? t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -286,9 +291,9 @@ export default function AuthPage({ onLogin }) {
   const handleForgotPassword = async (e) => {
     e.preventDefault();
     setAuthError('');
-    if (!email.trim()) return setAuthError('Please enter your email address.');
+    if (!email.trim()) return setAuthError(t('errors.emailAddressRequired'));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
-      return setAuthError('Please enter a valid email address.');
+      return setAuthError(t('errors.emailInvalid'));
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -297,7 +302,8 @@ export default function AuthPage({ onLogin }) {
       if (error) throw error;
       setView('reset-sent');
     } catch (err) {
-      setAuthError(err.message ?? 'Something went wrong. Please try again.');
+      /* err.message: Supabase 返回的英文错误透传展示,暂不翻译 */
+      setAuthError(err.message ?? t('errors.generic'));
     } finally {
       setLoading(false);
     }
@@ -394,7 +400,7 @@ export default function AuthPage({ onLogin }) {
                 className="text-[15px] mt-1 font-medium"
                 style={{ color: 'rgba(235,235,245,0.6)' }}
               >
-                Dream with AI
+                {t('welcome.tagline')}
               </p>
             </div>
           </div>
@@ -422,7 +428,7 @@ export default function AuthPage({ onLogin }) {
             {/* Label — white text on dark */}
             <div className="relative flex h-[36px] items-center justify-center rounded-[100px] shrink-0">
               <span className="text-[17px] font-medium text-white text-center whitespace-nowrap leading-none">
-                Join in
+                {t('welcome.joinIn')}
               </span>
             </div>
           </button>
@@ -465,13 +471,13 @@ export default function AuthPage({ onLogin }) {
 
             {/* Title + body */}
             <div className="flex flex-col gap-2">
-              <h1 className="text-2xl font-bold text-white">Check your email</h1>
+              <h1 className="text-2xl font-bold text-white">{t('verifyEmail.title')}</h1>
               <p className="text-sm text-white/55 leading-relaxed">
-                We sent a verification link to
+                {t('verifyEmail.sentTo')}
               </p>
               <p className="text-sm font-semibold text-white/90">{email}</p>
               <p className="text-sm text-white/40 mt-1">
-                Click the link to activate your account. Check your spam folder if you don't see it.
+                {t('verifyEmail.instructions')}
               </p>
             </div>
 
@@ -483,7 +489,7 @@ export default function AuthPage({ onLogin }) {
                 disabled={resendCooldown > 0}
                 className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend email'}
+                {resendCooldown > 0 ? t('verifyEmail.resendIn', { seconds: resendCooldown }) : t('verifyEmail.resend')}
               </button>
 
               <button
@@ -492,7 +498,7 @@ export default function AuthPage({ onLogin }) {
                 className="flex items-center gap-1.5 text-sm text-white/40 hover:text-white/70 transition-colors cursor-pointer mt-1"
               >
                 <CaretLeft size={16} weight="bold" />
-                Wrong email? Go back
+                {t('verifyEmail.wrongEmail')}
               </button>
             </div>
           </div>
@@ -550,27 +556,27 @@ export default function AuthPage({ onLogin }) {
           {/* Title + subtitle */}
           <div className="text-center">
             <h1 className="text-2xl font-bold text-white leading-tight">
-              {isSignup ? 'Create your account' : 'Welcome to UVERA.ai'}
+              {isSignup ? t('signUp.title') : t('signIn.title')}
             </h1>
             <p className="text-sm text-white/55 mt-2">
               {isSignup ? (
-                <>Already have an account?{' '}
+                <>{t('signUp.haveAccount')}{' '}
                   <button
                     type="button"
                     onClick={() => setView('login')}
                     className="text-accent hover:opacity-80 font-medium transition-opacity cursor-pointer"
                   >
-                    Log in
+                    {t('signUp.logInLink')}
                   </button>
                 </>
               ) : (
-                <>Don't have an account?{' '}
+                <>{t('signIn.noAccount')}{' '}
                   <button
                     type="button"
                     onClick={() => setView('signup')}
                     className="text-accent hover:opacity-80 font-medium transition-opacity cursor-pointer"
                   >
-                    Sign up
+                    {t('signIn.signUpLink')}
                   </button>
                 </>
               )}
@@ -588,7 +594,7 @@ export default function AuthPage({ onLogin }) {
                          hover:opacity-90 active:opacity-75"
             >
               <GoogleIcon />
-              Continue with Google
+              {t('form.continueWithGoogle')}
             </button>
             <button
               type="button"
@@ -599,14 +605,14 @@ export default function AuthPage({ onLogin }) {
                          hover:opacity-90 active:opacity-75"
             >
               <AppleIcon />
-              Continue with Apple
+              {t('form.continueWithApple')}
             </button>
           </div>
 
           {/* ── or divider ── */}
           <div className="flex items-center gap-3 px-5 -my-[16px]">
             <div className="flex-1 h-px bg-white/15" />
-            <span className="text-xs text-white/35 select-none">or</span>
+            <span className="text-xs text-white/35 select-none">{t('form.orDivider')}</span>
             <div className="flex-1 h-px bg-white/15" />
           </div>
 
@@ -623,7 +629,7 @@ export default function AuthPage({ onLogin }) {
             {isSignup && (
               <AuthInput
                 icon={User}
-                placeholder="Username"
+                placeholder={t('signUp.usernamePlaceholder')}
                 value={username}
                 onChange={e => setUsername(e.target.value)}
               />
@@ -633,7 +639,7 @@ export default function AuthPage({ onLogin }) {
             <AuthInput
               icon={EnvelopeSimple}
               type="email"
-              placeholder={isSignup ? 'Email' : 'Email or Username'}
+              placeholder={isSignup ? t('signUp.emailPlaceholder') : t('signIn.emailPlaceholder')}
               value={email}
               onChange={e => setEmail(e.target.value)}
             />
@@ -642,7 +648,7 @@ export default function AuthPage({ onLogin }) {
             <AuthInput
               icon={LockSimple}
               type={showPassword ? 'text' : 'password'}
-              placeholder="Password"
+              placeholder={t('form.passwordPlaceholder')}
               value={password}
               onChange={e => setPassword(e.target.value)}
               rightSlot={
@@ -661,7 +667,7 @@ export default function AuthPage({ onLogin }) {
               <AuthInput
                 icon={LockSimple}
                 type={showConfirmPw ? 'text' : 'password'}
-                placeholder="Confirm password"
+                placeholder={t('signUp.confirmPasswordPlaceholder')}
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
                 rightSlot={
@@ -683,7 +689,7 @@ export default function AuthPage({ onLogin }) {
                   type="button"
                   className="text-xs text-accent hover:opacity-80 transition-opacity cursor-pointer"
                 >
-                  Forgot your password?
+                  {t('signIn.forgotPassword')}
                 </button>
               </div>
             )}
@@ -693,19 +699,19 @@ export default function AuthPage({ onLogin }) {
 
             {/* Submit CTA */}
             <button type="submit" disabled={loading} className="btn-primary mt-1 disabled:opacity-50 disabled:cursor-not-allowed">
-              {loading ? (isSignup ? 'Creating account…' : 'Logging in…') : (isSignup ? 'Continue' : 'Login')}
+              {loading ? (isSignup ? t('signUp.submitting') : t('signIn.submitting')) : (isSignup ? t('signUp.submit') : t('signIn.submit'))}
             </button>
           </form>
 
           {/* ── Legal + subscribe ── */}
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="text-xs text-white/35 leading-relaxed">
-              By {isSignup ? 'signing up' : 'logging in'}, you agree to our{' '}
+              {isSignup ? t('legal.agreeSignUp') : t('legal.agreeLogIn')}{' '}
               <button
                 type="button"
                 className="text-white/55 hover:text-white/80 underline underline-offset-2 transition-colors cursor-pointer"
               >
-                Terms & Privacy
+                {t('legal.termsPrivacy')}
               </button>
             </p>
 
@@ -718,7 +724,7 @@ export default function AuthPage({ onLogin }) {
               className="text-left"
             >
               <span className="text-xs text-white/40 leading-relaxed">
-                Receive updates & promotional emails
+                {t('form.subscribeUpdates')}
               </span>
             </Checkbox>
           </div>

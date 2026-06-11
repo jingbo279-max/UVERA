@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "discover": "發現",
+    "library": "作品庫",
+    "create": "創作",
+    "wallet": "錢包",
+    "account": "賬號",
+    "support": "支持",
+    "signIn": "登錄",
+    "signOut": "退出登錄",
+    "closeSidebar": "關閉側邊欄",
+    "profileAndSettings": "我的主頁與賬號設置",
+    "backToDiscover": "返回發現",
+    "language": "語言",
+    "mute": "靜音",
+    "unmute": "取消靜音",
+    "unlocksOn": "升級至 {{tier}} 解鎖",
+    "search": {
+      "placeholder": "搜索",
+      "close": "關閉搜索"
+    },
+    "theme": {
+      "system": "跟隨系統",
+      "light": "淺色模式",
+      "dark": "深色模式"
+    },
+    "channel": {
+      "short": "短片",
+      "series": "劇集",
+      "flow": "Flow",
+      "beta": "Beta"
+    },
+    "upgrade": {
+      "free": "升級套餐",
+      "starter": "升級 Creator",
+      "creator": "升級 Studio",
+      "studio": "升級 Business"
+    }
+  }
+}
