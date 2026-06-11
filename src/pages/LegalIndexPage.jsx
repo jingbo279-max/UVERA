@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CaretRight } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
+import GlobalLangSwitch from '../components/GlobalLangSwitch.jsx';
+import { useLegalLang } from '../components/LegalDocModal.jsx';
+import { ZhText } from '../utils/zhConvert';
 
 /**
  * Public index of the Terms & Legal library — routed at bare /legal.
@@ -14,6 +17,8 @@ import Footer from '../components/Footer.jsx';
 export default function LegalIndexPage() {
   const [groups, setGroups] = useState(null);
   const [error, setError] = useState(null);
+  // §2026-06-11 — 语言跟全局,列表单语标题(zh-TW 实时繁化)
+  const lang = useLegalLang();
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +49,10 @@ export default function LegalIndexPage() {
       <header className="border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <Link to="/" className="text-lg font-semibold tracking-wide">UVERA</Link>
-          <span className="text-sm text-zinc-500">Terms & Legal</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-zinc-500">Terms & Legal</span>
+            <GlobalLangSwitch className="flex-shrink-0" />
+          </div>
         </div>
       </header>
 
@@ -52,7 +60,7 @@ export default function LegalIndexPage() {
         <div className="max-w-3xl mx-auto px-6 py-8">
           <h1 className="text-2xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100">Terms & Legal</h1>
           <p className="text-sm text-zinc-500 mb-6">
-            Platform policies and legal documents — available in English and 中文.
+            Platform policies and legal documents.
           </p>
 
           {error && (
@@ -64,26 +72,19 @@ export default function LegalIndexPage() {
 
           {groups && (
             <div className="divide-y divide-zinc-100 dark:divide-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
-              {groups.map((g) => {
-                const en = g.en, zh = g.zh;
-                return (
-                  <Link
-                    key={g.slug}
-                    to={`/legal/${g.slug}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
-                        {en?.title || zh?.title}
-                      </span>
-                      {en && zh && (
-                        <span className="block text-xs text-zinc-500 truncate mt-0.5">{zh.title}</span>
-                      )}
-                    </span>
-                    <CaretRight size={14} className="flex-shrink-0 text-zinc-400" />
-                  </Link>
-                );
-              })}
+              {groups.map((g) => (
+                <Link
+                  key={g.slug}
+                  to={`/legal/${g.slug}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 transition-colors cursor-pointer"
+                >
+                  {/* 单语标题(跟全局语言);zh-TW 实时繁化 */}
+                  <span className="min-w-0 block text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                    <ZhText>{(g[lang] || g.en || g.zh)?.title}</ZhText>
+                  </span>
+                  <CaretRight size={14} className="flex-shrink-0 text-zinc-400" />
+                </Link>
+              ))}
             </div>
           )}
         </div>

@@ -5095,6 +5095,7 @@ const LegalDocsView = () => {
           <h3 className="text-lg font-medium text-white mb-1">Terms &amp; Legal documents</h3>
           <p className="text-xs text-zinc-500">
             Lawyer doc library (en/zh pairs share a slug) — shown in user Settings → Support → Terms &amp; Legal and at /legal/&lt;slug&gt;.
+            繁體中文不单独维护:前台由简体版 OpenCC 实时转换(改 zh 版即同步生效)。
           </p>
         </div>
         <div className="flex items-center gap-2">

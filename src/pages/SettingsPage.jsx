@@ -14,7 +14,9 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 // Ucoin 充值子面板复用订阅页实现(共享同一 wallet 缓存)。Wallet tab 下
 // 现拆成 Subscription / Ucoin 两个子 tab,见 <WalletChannel> below。
 import SubscriptionPage, { UcoinsTopupTab } from './SubscriptionPage';
-import LegalDocModal, { defaultLegalLang } from '../components/LegalDocModal.jsx';
+import LegalDocModal from '../components/LegalDocModal.jsx';
+import { setUserLang, useUserLang } from '../utils/i18n';
+import { ZhText } from '../utils/zhConvert';
 import TokenBalanceCard from '../components/TokenBalanceCard';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
@@ -581,6 +583,7 @@ function AccountSettingsView({
 }) {
   const [profilePictureUrl, setProfilePictureUrl] = useState('');
   const [uploadingPicture, setUploadingPicture] = useState(false);
+  const userLang = useUserLang(); // 全局语言(header 地球菜单同源)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -734,14 +737,19 @@ function AccountSettingsView({
             </label>
           </div>
 
-          {/* Localization Settings */}
+          {/* Localization Settings — §2026-06-11 接线全局语言(原为装饰 stub)。
+              与 header 地球菜单同源(uvera_lang),首次访问默认跟系统语言。 */}
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-5">
             <h5 className="text-sm font-medium text-label mb-4">Language & Region</h5>
             <div className="space-y-1.5 w-full">
-              <select className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent transition-all cursor-pointer appearance-none">
-                <option value="en">English (US)</option>
-                <option value="zh">中文 (Simplified)</option>
-                <option value="ja">日本語 (Japanese)</option>
+              <select
+                value={userLang}
+                onChange={(e) => setUserLang(e.target.value)}
+                className="w-full px-4 py-2.5 bg-background border border-background-tertiary rounded-xl text-label focus:outline-none focus:border-accent transition-all cursor-pointer appearance-none"
+              >
+                <option value="en">English</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="zh-TW">繁體中文</option>
               </select>
             </div>
           </div>
@@ -826,8 +834,11 @@ function HelpView() {
   // admin-edited at /admin/dashboard?tab=help). List is light (no body);
   // full text loads in <LegalDocModal> per doc.
   const [legalDocs, setLegalDocs] = useState([]);
-  const [legalLang, setLegalLang] = useState(defaultLegalLang());
   const [openLegalSlug, setOpenLegalSlug] = useState(null);
+  // §2026-06-11 — 语言跟全局(header 地球菜单 / Account 下拉),本区不再有
+  // 孤立的 EN/中文 切换;zh-TW 标题由 <ZhText> 实时繁化。
+  const userLang = useUserLang();
+  const legalLang = userLang === 'en' ? 'en' : 'zh';
   const [activeItem, setActiveItem] = useState('whats-new'); // default selection
   /* What's New: 最近 5 条；single-select accordion — 同时只能 1 条展开，
    *  默认最新一条展开。点击其他条 → 当前条自动折叠。 */
@@ -1049,25 +1060,9 @@ function HelpView() {
               入口于列表末尾。 */}
           {activeItem === 'terms-legal' && (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-label-secondary">
-                  Platform policies and legal documents — available in English and 中文.
-                </p>
-                <div className="flex items-center rounded-lg bg-background-secondary border border-background-tertiary p-0.5 flex-shrink-0">
-                  {['en', 'zh'].map((l) => (
-                    <button
-                      key={l}
-                      type="button"
-                      onClick={() => setLegalLang(l)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                        legalLang === l ? 'bg-accent text-white' : 'text-label-secondary hover:text-label'
-                      }`}
-                    >
-                      {l === 'en' ? 'EN' : '中文'}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="text-xs text-label-secondary">
+                Platform policies and legal documents.
+              </p>
 
               {legalGroups.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
@@ -1084,14 +1079,10 @@ function HelpView() {
                       onClick={() => setOpenLegalSlug(g.slug)}
                       className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-background-tertiary/40 transition-colors cursor-pointer"
                     >
-                      <div className="min-w-0">
-                        <p className="text-sm text-label truncate">{g.titles[legalLang] || g.titles.en || g.titles.zh}</p>
-                        {(legalLang === 'en' ? g.titles.zh : g.titles.en) && (
-                          <p className="text-xs text-label-tertiary truncate mt-0.5">
-                            {legalLang === 'en' ? g.titles.zh : g.titles.en}
-                          </p>
-                        )}
-                      </div>
+                      {/* 单语标题(跟全局语言);zh-TW 实时繁化 */}
+                      <p className="text-sm text-label truncate min-w-0">
+                        <ZhText>{g.titles[legalLang] || g.titles.en || g.titles.zh}</ZhText>
+                      </p>
                       <CaretRight size={14} className="text-label-tertiary flex-shrink-0" />
                     </button>
                   ))}
@@ -1152,7 +1143,6 @@ function HelpView() {
       {openLegalSlug && (
         <LegalDocModal
           slug={openLegalSlug}
-          initialLang={legalLang}
           onClose={() => setOpenLegalSlug(null)}
         />
       )}

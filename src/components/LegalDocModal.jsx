@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { X, ArrowSquareOut, CircleNotch } from '@phosphor-icons/react';
-import { getUserLang } from '../utils/i18n';
+import { useUserLang } from '../utils/i18n';
+import { useZhText } from '../utils/zhConvert';
 
 /**
  * LegalDocModal / LegalDocLink — reusable viewers for the legal_docs
@@ -21,13 +22,15 @@ import { getUserLang } from '../utils/i18n';
  *
  *   3. Full-page deep link (new tab / external): /legal/<slug>
  *
- * Both langs of a slug are fetched together (/api/legal/docs?slug=) and
- * toggled in the header — default follows the user's app language.
+ * §2026-06-11 — 语言完全跟全局(header 地球菜单 / Settings 下拉),viewer
+ * 内不再有孤立的 EN/中文 切换(Leon 要求)。三语策略:DB 存 en + zh(简),
+ * zh-TW 由 OpenCC 前端实时繁化(useZhText,方案 A)。
  */
 
-/** App lang ('en' | 'zh-CN' | 'zh-TW') → legal doc lang ('en' | 'zh'). */
-export function defaultLegalLang() {
-  return getUserLang().startsWith('zh') ? 'zh' : 'en';
+/** 响应式:App lang → legal doc DB lang('en' | 'zh')。 */
+export function useLegalLang() {
+  const lang = useUserLang();
+  return lang === 'en' ? 'en' : 'zh';
 }
 
 // Module-level cache — legal text doesn't change within a session.
@@ -66,12 +69,10 @@ export const LEGAL_MD_COMPONENTS = {
   hr: (props) => <hr className="my-6 border-background-tertiary" {...props} />,
 };
 
-const LANG_LABEL = { en: 'EN', zh: '中文' };
-
-export function LegalDocModal({ slug, initialLang, onClose }) {
+export function LegalDocModal({ slug, onClose }) {
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState(null);
-  const [lang, setLang] = useState(initialLang || defaultLegalLang());
+  const lang = useLegalLang();
 
   useEffect(() => {
     let cancelled = false;
@@ -85,7 +86,9 @@ export function LegalDocModal({ slug, initialLang, onClose }) {
 
   // Requested lang missing (e.g. doc only uploaded in one lang) → fall back.
   const doc = docs ? (docs[lang] || docs[lang === 'en' ? 'zh' : 'en']) : null;
-  const hasBoth = !!(docs && docs.en && docs.zh);
+  // zh-TW 实时繁化(en / zh-CN 原样透传)
+  const title = useZhText(doc?.title);
+  const body = useZhText(doc?.body);
 
   // Esc closes
   useEffect(() => {
@@ -100,33 +103,17 @@ export function LegalDocModal({ slug, initialLang, onClose }) {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={doc?.title || 'Legal document'}
+      aria-label={title || 'Legal document'}
     >
       <div
         className="w-full max-w-2xl max-h-[85vh] bg-background border border-background-tertiary rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header: title · lang toggle · open-in-tab · close */}
+        {/* Header: title · open-in-tab · close(语言跟全局,无局部切换) */}
         <div className="px-5 py-3.5 border-b border-background-tertiary flex items-center gap-3 flex-shrink-0">
           <h3 className="text-sm font-medium text-label flex-1 min-w-0 truncate">
-            {doc?.title || 'Legal document'}
+            {title || 'Legal document'}
           </h3>
-          {hasBoth && (
-            <div className="flex items-center rounded-lg bg-background-secondary border border-background-tertiary p-0.5">
-              {['en', 'zh'].map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setLang(l)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                    lang === l ? 'bg-accent text-white' : 'text-label-secondary hover:text-label'
-                  }`}
-                >
-                  {LANG_LABEL[l]}
-                </button>
-              ))}
-            </div>
-          )}
           <a
             href={`/legal/${slug}`}
             target="_blank"
@@ -160,7 +147,7 @@ export function LegalDocModal({ slug, initialLang, onClose }) {
           )}
           {/* remark-gfm: 律师文书里的裸邮箱(support@uvera.ai)autolink 成
               mailto:,pandoc 转出的 pipe table(Cookie/权限/三方清单)正确成表。 */}
-          {doc && <ReactMarkdown remarkPlugins={[remarkGfm]} components={LEGAL_MD_COMPONENTS}>{doc.body}</ReactMarkdown>}
+          {doc && <ReactMarkdown remarkPlugins={[remarkGfm]} components={LEGAL_MD_COMPONENTS}>{body}</ReactMarkdown>}
         </div>
       </div>
     </div>
@@ -172,9 +159,10 @@ export function LegalDocModal({ slug, initialLang, onClose }) {
  * defaults to the doc title in the user's language once loaded (shows the
  * slug-ish fallback before that only if children omitted AND not loaded).
  */
-export function LegalDocLink({ slug, lang, className = '', children }) {
+export function LegalDocLink({ slug, className = '', children }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(null);
+  const lang = useLegalLang();
 
   // Only fetch the title when no children given (cheap: list endpoint is
   // cached by the browser via Cache-Control, and fetchLegalDoc memoizes).
@@ -184,12 +172,14 @@ export function LegalDocLink({ slug, lang, className = '', children }) {
     fetchLegalDoc(slug)
       .then((d) => {
         if (cancelled) return;
-        const preferred = d[lang || defaultLegalLang()] || d.en || d.zh;
+        const preferred = d[lang] || d.en || d.zh;
         setTitle(preferred?.title || slug);
       })
       .catch(() => { if (!cancelled) setTitle(slug); });
     return () => { cancelled = true; };
   }, [slug, lang, children]);
+
+  const displayTitle = useZhText(title);
 
   return (
     <>
@@ -198,9 +188,9 @@ export function LegalDocLink({ slug, lang, className = '', children }) {
         onClick={() => setOpen(true)}
         className={`text-accent hover:underline cursor-pointer ${className}`}
       >
-        {children || title || '…'}
+        {children || displayTitle || '…'}
       </button>
-      {open && <LegalDocModal slug={slug} initialLang={lang} onClose={() => setOpen(false)} />}
+      {open && <LegalDocModal slug={slug} onClose={() => setOpen(false)} />}
     </>
   );
 }

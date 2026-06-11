@@ -11,8 +11,13 @@
  * 将来全站 i18n 可在此扩展 MESSAGES,或换成正式 i18n 库。
  */
 
+import React from 'react';
+
 export const SUPPORTED_LANGS = ['en', 'zh-CN', 'zh-TW'];
 export const LANG_STORAGE_KEY = 'uvera_lang';
+/* §2026-06-11 — 语言选择全局响应式:setUserLang 广播事件,useUserLang
+ * hook 订阅,header 地球菜单 / Settings 下拉 / 法律文书 viewer 同步生效。 */
+const LANG_EVENT = 'uvera:lang-change';
 
 /** 归一任意 BCP-47 语言串到我们支持的三档 */
 export function normalizeLang(raw) {
@@ -37,11 +42,22 @@ export function getUserLang() {
   return 'en';
 }
 
-/** 持久化用户语言选择(NavigationBar 选择器调用) */
+/** 持久化用户语言选择(header 地球菜单 / Settings 下拉调用)并全局广播 */
 export function setUserLang(lang) {
   const norm = normalizeLang(lang) || 'en';
   try { localStorage.setItem(LANG_STORAGE_KEY, norm); } catch { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent(LANG_EVENT, { detail: norm })); } catch { /* SSR */ }
   return norm;
+}
+
+function subscribeUserLang(cb) {
+  window.addEventListener(LANG_EVENT, cb);
+  return () => window.removeEventListener(LANG_EVENT, cb);
+}
+
+/** 响应式读当前语言 — setUserLang 在任意处调用,所有订阅组件即时重渲。 */
+export function useUserLang() {
+  return React.useSyncExternalStore(subscribeUserLang, getUserLang, () => 'en');
 }
 
 /* 文案表。每条三语;缺某语自动回退 en。{xxx} 为插值占位。 */

@@ -662,7 +662,9 @@
 //       to mailto:, pipe tables (cookie/permissions/3rd-party docs) render.
 // v123 (2026-06-11): retire legacy /content-license DRAFT (→ ToS redirect),
 //       public /legal library index, footer © UGHF Technology Inc.
-const CACHE_NAME = 'uvera-v123';
+// v124 (2026-06-11): trilingual legal docs — global reactive language
+//       (en/zh-CN/zh-TW), zh-TW via lazy OpenCC, no isolated lang toggles.
+const CACHE_NAME = 'uvera-v124';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
