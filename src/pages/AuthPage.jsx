@@ -213,7 +213,7 @@ function TurnstilePlaceholder() {
 
 export default function AuthPage({ onLogin }) {
   const { t } = useTranslation('auth');
-  /* view: 'welcome' | 'login' | 'signup' */
+  /* view: 'welcome' | 'login' | 'signup' | 'verify-email' | 'reset-sent' */
   const [view,            setView]           = useState('welcome');
   const [email,           setEmail]          = useState('');
   const [username,        setUsername]       = useState('');
@@ -515,6 +515,74 @@ export default function AuthPage({ onLogin }) {
   }
 
   /* ═══════════════════════════════════════════════════════ */
+  /*  RESET PASSWORD SENT VIEW                               */
+  /* ═══════════════════════════════════════════════════════ */
+  if (view === 'reset-sent') {
+    return (
+      <div className="dark fixed z-[100] overflow-y-auto" style={{ top: 0, right: 0, bottom: 0, left: 0, background: '#0c0c1d', height: '100dvh' }}>
+        {Background}
+
+        <div className="fixed right-4 z-[110]" style={{ top: 'max(env(safe-area-inset-top, 16px), 16px)' }}>
+          <LangMenu lang={lang} setLang={setLang} />
+        </div>
+
+        <div
+          className="relative z-10 flex items-center justify-center px-6 min-h-screen"
+          style={{
+            minHeight: '100dvh',
+            paddingTop: 'max(env(safe-area-inset-top, 64px), 64px)',
+            paddingBottom: 'max(env(safe-area-inset-bottom, 64px), 64px)',
+          }}
+        >
+          <div
+            className="w-full max-w-[400px] flex flex-col items-center gap-6 text-center"
+            style={{ animation: 'authFadeIn 0.3s ease-out' }}
+          >
+            {/* Icon */}
+            <div
+              className="w-[72px] h-[72px] rounded-full flex items-center justify-center"
+              style={{ background: 'rgba(99,102,241,0.18)', boxShadow: '0 0 0 1px rgba(99,102,241,0.3)' }}
+            >
+              <PaperPlaneTilt size={32} weight="fill" style={{ color: 'rgb(99,102,241)' }} />
+            </div>
+
+            {/* Title + body */}
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl font-bold text-white">{t('resetSent.title')}</h1>
+              <p className="text-sm text-white/55 leading-relaxed">
+                {t('resetSent.sentTo')}
+              </p>
+              <p className="text-sm font-semibold text-white/90">{email}</p>
+              <p className="text-sm text-white/40 mt-1">
+                {t('resetSent.instructions')}
+              </p>
+            </div>
+
+            {/* Back to login */}
+            <button
+              type="button"
+              onClick={() => setView('login')}
+              className="btn-primary"
+            >
+              <span className="flex items-center gap-1.5">
+                <CaretLeft size={16} weight="bold" />
+                {t('resetSent.backToLogin')}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <style>{`
+          @keyframes authFadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to   { opacity: 1; transform: translateY(0);   }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════ */
   /*  AUTH FORM VIEW (login / signup)                        */
   /* ═══════════════════════════════════════════════════════ */
   return (
@@ -687,7 +755,9 @@ export default function AuthPage({ onLogin }) {
               <div className="flex justify-end -mt-1">
                 <button
                   type="button"
-                  className="text-xs text-accent hover:opacity-80 transition-opacity cursor-pointer"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                  className="text-xs text-accent hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {t('signIn.forgotPassword')}
                 </button>
