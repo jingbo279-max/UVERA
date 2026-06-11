@@ -14,6 +14,7 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 // Ucoin 充值子面板复用订阅页实现(共享同一 wallet 缓存)。Wallet tab 下
 // 现拆成 Subscription / Ucoin 两个子 tab,见 <WalletChannel> below。
 import SubscriptionPage, { UcoinsTopupTab } from './SubscriptionPage';
+import LegalDocModal, { defaultLegalLang } from '../components/LegalDocModal.jsx';
 import TokenBalanceCard from '../components/TokenBalanceCard';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
 
@@ -820,6 +821,12 @@ function HelpView() {
   const [releasesError, setReleasesError] = useState(null);
   const [articles, setArticles] = useState([]);
   const [articlesError, setArticlesError] = useState(null);
+  // Terms & Legal — lawyer doc set from legal_docs table (21 docs × en/zh,
+  // admin-edited at /admin/dashboard?tab=help). List is light (no body);
+  // full text loads in <LegalDocModal> per doc.
+  const [legalDocs, setLegalDocs] = useState([]);
+  const [legalLang, setLegalLang] = useState(defaultLegalLang());
+  const [openLegalSlug, setOpenLegalSlug] = useState(null);
   const [activeItem, setActiveItem] = useState('whats-new'); // default selection
   /* What's New: 最近 5 条；single-select accordion — 同时只能 1 条展开，
    *  默认最新一条展开。点击其他条 → 当前条自动折叠。 */
@@ -849,6 +856,13 @@ function HelpView() {
       .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
       .then((data) => { if (!cancelled && data.success) setArticles(data.articles || []); })
       .catch((e) => { if (!cancelled) setArticlesError(String(e)); });
+
+    // Legal docs list (titles only). Failure is non-fatal — the section
+    // just shows its empty state.
+    fetch('/api/legal/docs')
+      .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
+      .then((data) => { if (!cancelled && data.success) setLegalDocs(data.docs || []); })
+      .catch(() => {});
 
     return () => { cancelled = true; };
   }, []);
@@ -881,10 +895,27 @@ function HelpView() {
         articles: byCategory[cat],
       });
     });
+    // Terms & Legal — pinned very last (under About Us, Leon 2026-06-11).
+    // Static nav entry; the doc list itself renders in the detail pane.
+    items.push({
+      id: 'terms-legal',
+      title: 'Terms & Legal',
+      desc: 'Policies and legal documents',
+    });
     return items;
   }, [articles]);
 
-  const activeCategoryItem = helpItems.find(i => i.id === activeItem && i.id !== 'whats-new');
+  // Legal docs grouped en+zh per slug, ordered by the lawyer's doc number.
+  const legalGroups = React.useMemo(() => {
+    const bySlug = new Map();
+    for (const d of legalDocs) {
+      if (!bySlug.has(d.slug)) bySlug.set(d.slug, { slug: d.slug, doc_no: d.doc_no, titles: {} });
+      bySlug.get(d.slug).titles[d.lang] = d.title;
+    }
+    return [...bySlug.values()].sort((a, b) => a.doc_no - b.doc_no || a.slug.localeCompare(b.slug));
+  }, [legalDocs]);
+
+  const activeCategoryItem = helpItems.find(i => i.id === activeItem && i.id !== 'whats-new' && i.id !== 'terms-legal');
 
   return (
     <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl">
@@ -931,30 +962,9 @@ function HelpView() {
             </div>
           )}
 
-          {/* ── Terms & Legal — placed under help nav items (2026-05-12)
-                Dedicated routes /terms /privacy /content-license remain SoT
-                (LegalPage 渲染 public/legal/*.md). 这里只是 link 入口。 */}
-          <div className="pt-4 mt-2 border-t border-background-tertiary space-y-0.5">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-label-tertiary mb-2 px-3 pt-2">
-              Terms & Legal
-            </p>
-            {[
-              { label: 'Terms of Service',  path: '/terms'           },
-              { label: 'Privacy Policy',    path: '/privacy'         },
-              { label: 'Content License',   path: '/content-license' },
-            ].map(l => (
-              <a
-                key={l.path}
-                href={l.path}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between px-3 py-2 text-sm text-label-secondary hover:text-label hover:bg-background-secondary rounded-lg transition-colors cursor-pointer"
-              >
-                <span>{l.label}</span>
-                <ArrowSquareOut size={12} className="text-label-tertiary" />
-              </a>
-            ))}
-          </div>
+          {/* §2026-06-11 — 原硬编码 Terms & Legal 3-link 区块移除:
+              升级为 'terms-legal' nav 项(helpItems pinned last),右 pane
+              列出 legal_docs 全库(21 份 × en/zh,弹窗阅读)。 */}
         </aside>
 
         {/* ── Right detail: content for the selected item.
@@ -1032,6 +1042,76 @@ function HelpView() {
             </>
           )}
 
+          {/* Terms & Legal — lawyer doc library (legal_docs table). List of
+              doc titles in the chosen language; click opens <LegalDocModal>
+              (en/zh toggle inside). Content License 无新版对应,保留静态页
+              入口于列表末尾。 */}
+          {activeItem === 'terms-legal' && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-label-secondary">
+                  Platform policies and legal documents — available in English and 中文.
+                </p>
+                <div className="flex items-center rounded-lg bg-background-secondary border border-background-tertiary p-0.5 flex-shrink-0">
+                  {['en', 'zh'].map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      onClick={() => setLegalLang(l)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                        legalLang === l ? 'bg-accent text-white' : 'text-label-secondary hover:text-label'
+                      }`}
+                    >
+                      {l === 'en' ? 'EN' : '中文'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {legalGroups.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
+                  <p className="text-sm text-label-secondary">Legal documents are loading or unavailable.</p>
+                </div>
+              )}
+
+              {legalGroups.length > 0 && (
+                <div className="rounded-2xl border border-background-tertiary bg-background-secondary divide-y divide-background-tertiary overflow-hidden">
+                  {legalGroups.map((g) => (
+                    <button
+                      key={g.slug}
+                      type="button"
+                      onClick={() => setOpenLegalSlug(g.slug)}
+                      className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-background-tertiary/40 transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm text-label truncate">{g.titles[legalLang] || g.titles.en || g.titles.zh}</p>
+                        {(legalLang === 'en' ? g.titles.zh : g.titles.en) && (
+                          <p className="text-xs text-label-tertiary truncate mt-0.5">
+                            {legalLang === 'en' ? g.titles.zh : g.titles.en}
+                          </p>
+                        )}
+                      </div>
+                      <CaretRight size={14} className="text-label-tertiary flex-shrink-0" />
+                    </button>
+                  ))}
+                  {/* Content License — legacy static doc (docs/legal/CONTENT-LICENSE.md) */}
+                  <a
+                    href="/content-license"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-background-tertiary/40 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm text-label truncate">Content License</p>
+                      <p className="text-xs text-label-tertiary truncate mt-0.5">内容许可协议</p>
+                    </div>
+                    <ArrowSquareOut size={14} className="text-label-tertiary flex-shrink-0" />
+                  </a>
+                </div>
+              )}
+            </>
+          )}
+
           {/* Category articles — list of Q&A entries.
               Admin-managed via /api/admin/help/articles. */}
           {activeItem !== 'whats-new' && activeCategoryItem && activeCategoryItem.articles.length > 0 && (
@@ -1052,7 +1132,7 @@ function HelpView() {
 
           {/* Fallback: category exists in nav but somehow no articles
               (race condition between nav build and re-render). */}
-          {activeItem !== 'whats-new' && (!activeCategoryItem || activeCategoryItem.articles.length === 0) && (
+          {activeItem !== 'whats-new' && activeItem !== 'terms-legal' && (!activeCategoryItem || activeCategoryItem.articles.length === 0) && (
             <div className="rounded-2xl border border-dashed border-background-tertiary bg-background-secondary/50 p-8 text-center">
               <p className="text-sm text-label-secondary mb-1">No articles in this category yet.</p>
               <p className="text-xs text-label-tertiary">
@@ -1076,6 +1156,16 @@ function HelpView() {
           Sign out
         </button>
       </div>
+
+      {/* Legal doc reader modal — shared component (src/components/
+          LegalDocModal.jsx), other pages embed it via <LegalDocLink slug>. */}
+      {openLegalSlug && (
+        <LegalDocModal
+          slug={openLegalSlug}
+          initialLang={legalLang}
+          onClose={() => setOpenLegalSlug(null)}
+        />
+      )}
     </div>
   );
 }

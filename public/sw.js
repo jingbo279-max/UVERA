@@ -654,7 +654,9 @@
 //           true) — native HLS doesn't benefit + iOS HTTP/2 contention from
 //           extra prefetch fetches starved the active video's segments.
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
-const CACHE_NAME = 'uvera-v119';
+// v120 (2026-06-11): Terms & Legal library — legal_docs table + /legal/:slug
+//       viewer + Settings → Support → Terms & Legal section + admin editor.
+const CACHE_NAME = 'uvera-v120';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

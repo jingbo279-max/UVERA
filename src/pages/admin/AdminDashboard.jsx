@@ -4994,6 +4994,363 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
 };
 
 /**
+ * LegalDocsView — Terms & Legal document library CRUD (legal_docs table).
+ * The lawyer-provided doc set (21 docs × en/zh) shown to users in
+ * Settings → Support → Terms & Legal, /legal/:slug and <LegalDocModal>.
+ * Rendered in ?tab=help below HelpArticlesView. en/zh variants of a
+ * document share a slug — frontend pairs them by it, so keep slugs in
+ * sync when editing. Initial content seeded by scripts/seed-legal-docs.mjs
+ * (⚠️ re-running the seed overwrites admin edits for seeded slugs).
+ */
+const LegalDocsView = () => {
+  const [docs, setDocs] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(null);
+  const [editing, setEditing] = React.useState(null);  // doc object or 'new'
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch('/api/admin/legal/docs', {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setDocs(d.docs || []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => { load(); }, []);
+
+  const handleSave = async (form) => {
+    setSubmitting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const isCreate = !form.id;
+      const url = isCreate ? '/api/admin/legal/docs' : `/api/admin/legal/docs/${form.id}`;
+      const r = await fetch(url, {
+        method: isCreate ? 'POST' : 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: form.slug,
+          lang: form.lang,
+          doc_no: Number(form.doc_no) || 0,
+          title: form.title,
+          body: form.body,
+          published: form.published !== false,
+        })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      setEditing(null);
+      await load();
+    } catch (e) {
+      alert(`Save failed: ${e.message}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id, title) => {
+    if (!window.confirm(`Delete legal doc "${title}"?\n\nThis is a hard delete — no undo. To hide it from users instead, edit and uncheck "Published".`)) return;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch(`/api/admin/legal/docs/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
+      await load();
+    } catch (e) {
+      alert(`Delete failed: ${e.message}`);
+    }
+  };
+
+  // Group en+zh rows of the same slug, ordered by doc_no.
+  const groups = React.useMemo(() => {
+    const bySlug = new Map();
+    for (const d of docs) {
+      if (!bySlug.has(d.slug)) bySlug.set(d.slug, { slug: d.slug, doc_no: d.doc_no, rows: [] });
+      bySlug.get(d.slug).rows.push(d);
+    }
+    for (const g of bySlug.values()) g.rows.sort((a, b) => a.lang.localeCompare(b.lang)); // en before zh
+    return [...bySlug.values()].sort((a, b) => a.doc_no - b.doc_no || a.slug.localeCompare(b.slug));
+  }, [docs]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-medium text-white mb-1">Terms &amp; Legal documents</h3>
+          <p className="text-xs text-zinc-500">
+            Lawyer doc library (en/zh pairs share a slug) — shown in user Settings → Support → Terms &amp; Legal and at /legal/&lt;slug&gt;.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={load}
+            disabled={loading}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-md transition-colors flex items-center gap-1.5"
+          >
+            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+          <button
+            onClick={() => setEditing({ slug: '', lang: 'en', doc_no: 0, title: '', body: '', published: true })}
+            className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors flex items-center gap-1.5"
+          >
+            <Plus size={12} weight="bold" /> Add document
+          </button>
+        </div>
+      </div>
+
+      {loading && <div className="text-zinc-400 p-6 text-sm">Loading legal docs…</div>}
+      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+
+      {!loading && !error && docs.length === 0 && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
+          <FileText size={32} className="mx-auto text-zinc-600 mb-3" />
+          <p className="text-zinc-400 text-sm">No legal documents yet.</p>
+          <p className="text-zinc-600 text-xs mt-1">Seed via scripts/seed-legal-docs.mjs or click "Add document".</p>
+        </div>
+      )}
+
+      {!loading && !error && groups.map(group => (
+        <div key={group.slug} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+          <div className="bg-zinc-950 px-4 py-2 border-b border-zinc-800 flex items-center gap-2">
+            <span className="text-[10px] text-zinc-600 tabular-nums font-mono">{String(group.doc_no).padStart(2, '0')}</span>
+            <span className="text-[11px] tracking-wider font-semibold text-zinc-400">{group.slug}</span>
+            <a
+              href={`/legal/${group.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="View as user"
+              className="text-zinc-600 hover:text-zinc-300 transition-colors"
+            >
+              <ArrowSquareOut size={11} />
+            </a>
+          </div>
+          <div className="divide-y divide-zinc-800">
+            {group.rows.map(doc => (
+              <div key={doc.id} className="px-4 py-3 hover:bg-zinc-800/30 flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className={`text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded border ${
+                      doc.lang === 'en'
+                        ? 'text-sky-400 bg-sky-500/10 border-sky-500/20'
+                        : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                    }`}>
+                      {doc.lang}
+                    </span>
+                    <span className="text-sm font-medium text-white truncate">{doc.title}</span>
+                    {!doc.published && (
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-zinc-500 bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 rounded">
+                        Hidden
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-zinc-500 line-clamp-1 leading-relaxed">{doc.body}</p>
+                  <p className="text-[10px] text-zinc-600 mt-1">
+                    {(doc.body || '').length.toLocaleString()} chars · Updated {doc.updated_at ? new Date(doc.updated_at).toLocaleString() : '—'}
+                  </p>
+                </div>
+                <div className="flex gap-1 flex-shrink-0">
+                  <button
+                    onClick={() => setEditing(doc)}
+                    className="px-2 py-1 text-[10px] font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded transition-colors flex items-center gap-1"
+                    title="Edit"
+                  >
+                    <PencilSimple size={10} /> Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(doc.id, doc.title)}
+                    className="px-2 py-1 text-[10px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded transition-colors flex items-center gap-1"
+                    title="Delete (hard)"
+                  >
+                    <Trash size={10} /> Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {editing && (
+        <LegalDocEditor
+          initial={editing}
+          submitting={submitting}
+          onCancel={() => setEditing(null)}
+          onSave={handleSave}
+        />
+      )}
+    </div>
+  );
+};
+
+/* LegalDocEditor — modal form for one legal_docs row. */
+const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
+  const [form, setForm] = React.useState({
+    id: initial.id,
+    slug: initial.slug || '',
+    lang: initial.lang || 'en',
+    doc_no: initial.doc_no ?? 0,
+    title: initial.title || '',
+    body: initial.body || '',
+    published: initial.published !== false,
+  });
+
+  const update = (patch) => setForm(prev => ({ ...prev, ...patch }));
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!/^[a-z0-9-]+$/.test(form.slug.trim())) {
+      alert('Slug is required: lowercase letters, digits and hyphens only (e.g. privacy-policy).');
+      return;
+    }
+    if (!form.title.trim() || !form.body.trim()) {
+      alert('Title and body are required.');
+      return;
+    }
+    onSave(form);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm"
+      onClick={() => !submitting && onCancel()}
+    >
+      <div
+        className="w-full max-w-3xl max-h-[90vh] bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl overflow-hidden flex flex-col mx-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between flex-shrink-0">
+          <h3 className="text-sm font-medium text-white">
+            {form.id ? 'Edit legal document' : 'New legal document'}
+          </h3>
+          <button onClick={onCancel} className="p-1.5 text-zinc-500 hover:text-white rounded">
+            <X size={14} weight="bold" />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="p-5 space-y-4 flex-1 overflow-y-auto">
+          <div className="grid grid-cols-4 gap-3">
+            <div className="col-span-2">
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Slug</label>
+              <input
+                type="text"
+                value={form.slug}
+                onChange={(e) => update({ slug: e.target.value })}
+                placeholder="e.g. privacy-policy"
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono"
+              />
+              <p className="text-[10px] text-zinc-600 mt-1">Stable link key — en/zh pair must share it. Changing it breaks existing links.</p>
+            </div>
+            <div>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Language</label>
+              <select
+                value={form.lang}
+                onChange={(e) => update({ lang: e.target.value })}
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 disabled:opacity-50"
+              >
+                <option value="en">English</option>
+                <option value="zh">中文</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Doc №</label>
+              <input
+                type="number"
+                value={form.doc_no}
+                onChange={(e) => update({ doc_no: e.target.value })}
+                disabled={submitting}
+                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 tabular-nums"
+              />
+              <p className="text-[10px] text-zinc-600 mt-1">Lawyer numbering — list order.</p>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Title</label>
+            <input
+              type="text"
+              value={form.title}
+              onChange={(e) => update({ title: e.target.value })}
+              placeholder="e.g. Uvera Privacy Policy"
+              disabled={submitting}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
+              Body <span className="text-zinc-600">(markdown)</span>
+            </label>
+            <textarea
+              value={form.body}
+              onChange={(e) => update({ body: e.target.value })}
+              disabled={submitting}
+              rows={18}
+              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono leading-relaxed"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(e) => update({ published: e.target.checked })}
+                disabled={submitting}
+                className="accent-blue-600"
+              />
+              <span className="text-sm text-white flex items-center gap-1.5">
+                {form.published
+                  ? <><Eye size={14} className="text-emerald-400" /> Published (visible to users)</>
+                  : <><EyeSlash size={14} className="text-zinc-500" /> Hidden (admin only)</>
+                }
+              </span>
+            </label>
+          </div>
+        </form>
+
+        <div className="px-5 py-3 border-t border-zinc-800 flex items-center justify-end gap-2 flex-shrink-0">
+          <button
+            onClick={onCancel}
+            disabled={submitting}
+            className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={submit}
+            disabled={submitting}
+            className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md disabled:opacity-50 flex items-center gap-1.5"
+          >
+            {submitting
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> Saving…</>
+              : <><Check size={12} weight="bold" /> {form.id ? 'Update' : 'Create'}</>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
  * DevLogView — daily team activity log. Project policy says every
  * non-trivial day gets an entry. See docs/governance/DEV-LOG-POLICY.md.
  *
@@ -8080,7 +8437,13 @@ export default function AdminDashboard() {
           {activeTab === 'videos' && <UserVideosReviewView />}
           {activeTab === 'reports' && <ContentReportsView />}
           {activeTab === 'logs' && <GenerationLogsView />}
-          {activeTab === 'help' && <HelpArticlesView />}
+          {activeTab === 'help' && (
+            <div className="space-y-10">
+              <HelpArticlesView />
+              {/* §2026-06-11 — Terms & Legal library editor (legal_docs table) */}
+              <LegalDocsView />
+            </div>
+          )}
           {activeTab === 'delivery-docs' && <DeliveryDocsView />}
           {activeTab === 'devlog' && <DevLogView />}
           {activeTab === 'chat' && <TeamChatView />}

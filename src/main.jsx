@@ -1,7 +1,7 @@
 import './sentry.js'  // must run before anything else so init catches early errors
 import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import IndexPage from '../index.jsx'
 import AdminLogin from './pages/admin/AdminLogin.jsx'
@@ -17,6 +17,10 @@ import CookieBanner from './components/CookieBanner.jsx'
 // LegalPage lazy-loaded — pulls react-markdown out of the main bundle (~130KB
 // gzipped saved on initial load; only paid for by /terms /privacy /content-license visitors).
 const LegalPage = lazy(() => import('./pages/LegalPage.jsx'))
+// LegalDocPage — DB-backed legal_docs library viewer (/legal/:slug, en/zh
+// toggle). The lawyer doc set (Terms, Privacy, … 21 docs) lives here;
+// /terms /privacy redirect to it. /content-license stays on LegalPage.
+const LegalDocPage = lazy(() => import('./pages/LegalDocPage.jsx'))
 // SeriesDetailPage lazy-loaded — only paid for by /series/:id visitors.
 const SeriesDetailPage = lazy(() => import('./pages/SeriesDetailPage.jsx'))
 const MySeriesPage = lazy(() => import('./pages/MySeriesPage.jsx'))
@@ -107,10 +111,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/u/:userId" element={<IndexPage />} />
           <Route path="/admin" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          {/* Legal docs — slug maps to public/legal/<slug>.md.
-              Wrapped in Suspense because LegalPage is lazy-loaded. */}
-          <Route path="/terms" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
-          <Route path="/privacy" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
+          {/* Legal docs — §2026-06-11 the lawyer doc set (legal_docs table,
+              admin-edited at ?tab=help) renders at /legal/:slug. Old /terms
+              /privacy deep links redirect to their library equivalents;
+              /content-license has no lawyer-set version → static LegalPage. */}
+          <Route path="/legal/:slug" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalDocPage /></Suspense>} />
+          <Route path="/terms" element={<Navigate to="/legal/terms-of-service" replace />} />
+          <Route path="/privacy" element={<Navigate to="/legal/privacy-policy" replace />} />
           <Route path="/content-license" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
           {/* Series detail + listing — added 2026-05-08 with publish flow */}
           <Route path="/series/:id" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><SeriesDetailPage /></Suspense>} />

@@ -13,8 +13,9 @@ import fs from 'fs';
 import path from 'path';
 
 const FILES = [
-  ['docs/legal/TERMS-OF-SERVICE.md',  'public/legal/terms.md'],
-  ['docs/legal/PRIVACY.md',           'public/legal/privacy.md'],
+  // §2026-06-11 — terms.md / privacy.md retired: /terms /privacy now
+  // redirect to /legal/:slug (legal_docs table, lawyer doc set, admin-
+  // edited at ?tab=help). Only content-license remains file-backed.
   ['docs/legal/CONTENT-LICENSE.md',   'public/legal/content-license.md'],
 ];
 

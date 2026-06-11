@@ -6,20 +6,17 @@ import Footer from '../components/Footer.jsx';
 /**
  * Renders one of the markdown legal docs from /public/legal/.
  *
- * Routed at /terms /privacy /content-license — slug param maps to the
- * corresponding .md filename. Source files live in docs/ (committed) and
- * are mirrored to public/legal/ for serving.
+ * §2026-06-11 — only /content-license remains here. /terms /privacy now
+ * redirect to /legal/:slug (legal_docs table — lawyer doc set, see
+ * LegalDocPage). Source file lives in docs/legal/ (committed) and is
+ * mirrored to public/legal/ by scripts/sync-legal-docs.mjs at build.
  */
 
 const SLUG_TO_FILE = {
-  terms: 'terms.md',
-  privacy: 'privacy.md',
   'content-license': 'content-license.md',
 };
 
 const TITLE = {
-  terms: 'Terms of Service',
-  privacy: 'Privacy Policy',
   'content-license': 'Content License',
 };
 
