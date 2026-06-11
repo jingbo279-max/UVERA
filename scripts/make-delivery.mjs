@@ -145,7 +145,8 @@ function buildCompiledPackage() {
     '# 或在 wrangler.jsonc 的 vars 里配(非敏感,如模型名)。\n' +
     envNames.map((n) => `${n}=`).join('\n') + '\n');
 
-  // 7. DEPLOY.md
+  // 7. README.md(项目介绍 + 部署 + 使用)+ DEPLOY.md(详细部署步骤)
+  fs.writeFileSync(path.join(tmp, 'README.md'), README_MD(today, sha));
   fs.writeFileSync(path.join(tmp, 'DEPLOY.md'), DEPLOY_MD(today, sha));
 
   console.log('\n── 编译产物(顶层)──');
@@ -186,6 +187,76 @@ function DEPLOY_MD(date, srcSha) {
 - 前端是已构建的静态资源,worker 是压缩代码;DB schema 在 SQL 里(可见)。
 - 代码内若有硬编码 \`https://uvera.ai\`(CORS/跳转),按你的域名自行替换后重新部署。
 - 本包不含源码 \`src/\`、不含内部文档与 git history。
+`;
+}
+
+function README_MD(date, srcSha) {
+  return `# UVERA — AI 短视频生成与发布平台
+
+> 面向独立创作者的 **AI 短视频生成与发布平台**:用一句话故事换来一段镜头清晰、角色一致、
+> 风格可控的短视频,并能作为短剧 / 系列发布、按集付费解锁。生产环境 https://uvera.ai(纯 Web,无 App)。
+>
+> **本仓库是「编译交付包」**(成品代码,非源码):前端已构建为 \`dist/\`、后端 Worker 已压缩为
+> \`public/_worker.js\`,供检验与自部署。来源:uvera@${srcSha}(${date})。
+
+---
+
+## 一、产品能力
+
+- **AI 视频生成** —— 文生 / 图生 / 参考素材生视频(10–30 秒为主)
+- **角色一致性** —— 一张照片建可复用的"人物",跨作品保留五官 / 风格 / 气质
+- **AI 编剧** —— 一句话故事 → 标题 + 旁白 + 镜头脚本(语言跟随输入)
+- **风格化** —— 4 大分类(动画经典 / 传统工艺 / 先锋艺术 / 现代摄影),持续扩展
+- **自有视频上传** —— 审核后发布到 Discover
+- **短剧 / 系列 + 付费解锁** —— 作品组织成 series / episodes,按集付费(U-Coin)或会员解锁
+- **创作者订阅** —— Free / $25 / $69 / $189 四档,依次解锁分辨率 / 生成额度 / 商用授权
+- **管理员后台** —— 用户 / 订单 / 内容 / 对账 / 审核
+
+## 二、技术栈
+
+| 层 | 选型 |
+|---|---|
+| 前端 | React 19 + Vite 7 + Tailwind 4(已构建为 \`dist/\`) |
+| 后端 | Cloudflare Workers(\`public/_worker.js\`,单文件,已压缩) |
+| 数据库 | Supabase(Postgres + RLS);建表 SQL 见 \`migrations/\`、\`supabase/migrations/\` |
+| 媒体 | Cloudflare Stream(视频)/ R2(对象存储) |
+| AI | BytePlus Seedance(视频)、Gemini / OpenAI(图像 / 文本) |
+| 支付 | Stripe(订阅 + U-Coin 充值) |
+
+## 三、本包目录
+
+| 路径 | 说明 |
+|---|---|
+| \`dist/\` | 前端构建产物(静态资源,部署为 CF Static Assets) |
+| \`public/_worker.js\` | 后端 Worker(已压缩) |
+| \`public/sw.js\` \`public/_headers\` | PWA Service Worker / 缓存头 |
+| \`wrangler.jsonc\` | Cloudflare 部署配置(account / 域名为占位,需替换) |
+| \`migrations/\` \`supabase/\` | 数据库 schema(SQL) |
+| \`.env.example\` | 需配置的 env / secret 名单 |
+| \`DEPLOY.md\` | **详细部署步骤** |
+
+## 四、部署
+
+完整步骤见 **[DEPLOY.md](./DEPLOY.md)**。概括:
+1. **Supabase**:建项目 → 执行 \`migrations/\` 与 \`supabase/migrations/\` 下的 SQL(按文件名顺序)。
+2. **Cloudflare**:改 \`wrangler.jsonc\`(account / 域名)→ \`npx wrangler secret put <NAME>\` 配 \`.env.example\` 里的 secret → \`npx wrangler deploy\`。
+
+## 五、使用(主要界面)
+
+- **Discover** —— AIGC 短视频 / 短剧信息流(沉浸式上下滑播放)。
+- **Create** —— 创作:Free Mode(文 / 图 → 视频、AI 出图)、Story 生成(一句话 → 分镜 → 成片)。
+- **Library / Works** —— 我的作品、上传的视频、可复用的角色("人物")。
+- **Series** —— 短剧详情,按集付费解锁(U-Coin)或会员解锁。
+- **Subscription / Wallet** —— 订阅四档、U-Coin 充值、交易记录。
+- **Admin** —— 管理员后台(用户 / 内容 / 订单 / 对账 / 审核)。
+
+## 六、本包说明
+
+- **编译产物,不含源码**(\`src/\` 未提供);worker 为压缩代码。
+- **半独立部署**:前端内置了原项目的 Supabase 配置(公开 anon key + RLS 保护);部署时 worker 的
+  \`SUPABASE_*\` 须配成**同一个** Supabase 库,前后端才一致。要前端连你自己的库需把前端改成运行时读
+  配置(不在本包)。详见 \`DEPLOY.md\`。
+- 不含内部文档与 git history。
 `;
 }
 
