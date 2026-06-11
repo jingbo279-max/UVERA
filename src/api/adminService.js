@@ -318,7 +318,8 @@ export const fetchUserWorks = async () => {
     return {
       id: char.id,
       title: 'Identity: ' + (features.style || 'Custom Profile'),
-      artist: 'User: ' + char.user_id.substring(0, 8),
+      // §2026-06-10 — 保留原始 creator uuid 供 AdminUserChip(显示名/copy/跳主页)。
+      userId: char.user_id || null,
       cover: char.photo_url,
       type: 'character',
       status: char.status,
@@ -351,18 +352,48 @@ export const fetchUserWorks = async () => {
     .map(v => ({
       id: v.id,
       title: v.title || 'Untitled Video',
-      artist: 'User: ' + String(v.artist).substring(0, 8),
+      // §2026-06-10 — 原始 creator uuid(recommended_content.artist 即 user id)。
+      userId: String(v.artist),
       cover: v.cover || `https://image.mux.com/${v.video}/thumbnail.jpg`,
       type: v.media_kind,  // legacy `type` column dropped 2026-04-23
       status: v.published ? 'published' : 'draft',
+      published: !!v.published,  // §2026-06-10 — 显式 bool,供 admin 上架/下架 toggle
       category: 'Video',
       sourceTable: 'recommended_content',
       createdAt: v.createdAt,
       videoUrl: v.video
     }));
 
+  const all = [...mappedChars, ...mappedVideos];
+
+  // §2026-06-10 甲方需求 — 一次性批量解析所有创建者的 Display Name
+  // (profiles.username),admin Works 表显示真实名字而非 "User: 21b2…"。
+  // 无 profile 行的 fallback 到 id 前缀(在 AdminUserChip 内处理)。
+  const ids = [...new Set(all.map(w => w.userId).filter(id => typeof id === 'string' && UUID_RE.test(id)))];
+  let profById = {};
+  if (ids.length) {
+    const { data: profs, error: pErr } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url')
+      .in('id', ids);
+    if (pErr) console.warn('[fetchUserWorks] profiles lookup failed:', pErr.message);
+    else profById = Object.fromEntries((profs || []).map(p => [p.id, p]));
+  }
+
+  const decorated = all.map(w => {
+    const p = w.userId ? profById[w.userId] : null;
+    const displayName = p?.username || null;
+    return {
+      ...w,
+      displayName,
+      creatorAvatarUrl: p?.avatar_url || null,
+      // `artist` 保留供 grid 模式显示 + 搜索 hay 兼容:有名字用名字,否则 id 前缀。
+      artist: displayName || (w.userId ? 'User: ' + w.userId.substring(0, 8) : 'Unknown User'),
+    };
+  });
+
   // Combined, sorted newest first
-  return [...mappedChars, ...mappedVideos].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return decorated.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 };
 
 export const getSystemConfig = async (key) => {

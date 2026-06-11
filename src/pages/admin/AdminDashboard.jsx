@@ -20,6 +20,8 @@ import {
   deleteUserWork,
   deletePaymentOrder, addRecommendedContent
 } from '../../api/adminService';
+import { togglePublishedStatus } from '../../api/worksService';
+import AdminUserChip from './AdminUserChip';
 import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
 // §2026-05-25 fei — Phase 1 / 2 短剧付费 admin views (separate file to keep
 //   AdminDashboard.jsx from growing past 8k lines).
@@ -2254,26 +2256,30 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
                   return (
                     <tr key={u.id} className={`hover:bg-zinc-800/30 transition-colors ${u.banned ? 'opacity-60' : ''} ${flashId === u.id ? 'bg-amber-500/10 ring-1 ring-amber-500/40' : ''}`}>
                       <td className="px-3 py-2">
-                        <button
-                          onClick={() => setDetailUser(u)}
-                          className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity"
-                        >
-                          {u.avatar_url ? (
-                            <img src={u.avatar_url} alt="" className="w-8 h-8 rounded-full bg-zinc-800 flex-shrink-0" />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500 flex-shrink-0">
-                              <Users size={14} />
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => setDetailUser(u)}
+                            className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity min-w-0"
+                          >
+                            {u.avatar_url ? (
+                              <img src={u.avatar_url} alt="" className="w-8 h-8 rounded-full bg-zinc-800 flex-shrink-0" />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-500 flex-shrink-0">
+                                <Users size={14} />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-white font-medium truncate max-w-[180px]" title={u.name || u.email}>
+                                {u.name || u.email?.split('@')[0] || u.id.substring(0, 8)}
+                              </div>
+                              <div className="text-zinc-500 truncate max-w-[180px]" title={u.email}>
+                                {u.email || u.id.substring(0, 12) + '…'}
+                              </div>
                             </div>
-                          )}
-                          <div className="min-w-0">
-                            <div className="text-white font-medium truncate max-w-[180px]" title={u.name || u.email}>
-                              {u.name || u.email?.split('@')[0] || u.id.substring(0, 8)}
-                            </div>
-                            <div className="text-zinc-500 truncate max-w-[180px]" title={u.email}>
-                              {u.email || u.id.substring(0, 12) + '…'}
-                            </div>
-                          </div>
-                        </button>
+                          </button>
+                          {/* §2026-06-10 — copy 完整 user id + 新标签打开用户主页 */}
+                          <AdminUserChip variant="actions" userId={u.id} />
+                        </div>
                       </td>
                       <td className="px-3 py-2">
                         <span className={`px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold ${
@@ -4187,7 +4193,7 @@ const CloudflareStreamUploader = () => {
   );
 };
 
-const WorksView = ({ works, onDelete }) => {
+const WorksView = ({ works, onDelete, onTogglePublish }) => {
   const [filter, setFilter] = useState('All');                 // All | Image | Video
   const [statusFilter, setStatusFilter] = useState('all');     // all | published | draft
   const [search, setSearch] = useState('');                    // 模糊搜索:标题 / 用户 / ID
@@ -4209,7 +4215,7 @@ const WorksView = ({ works, onDelete }) => {
       if (statusFilter === 'draft' && isPub) return false;
     }
     if (q) {
-      const hay = `${item.title || ''} ${item.artist || ''} ${item.id || ''}`.toLowerCase();
+      const hay = `${item.title || ''} ${item.artist || ''} ${item.displayName || ''} ${item.userId || ''} ${item.id || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     if (fromTs != null || toTs != null) {
@@ -4377,41 +4383,119 @@ const WorksView = ({ works, onDelete }) => {
       ))}
       </div>
       ) : (
-      /* ─── 文件列表模式 ─── */
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl divide-y divide-zinc-800 overflow-hidden">
-        {pagination.pageItems.map((item, idx) => (
-          <div key={item.id || idx} className="flex items-center gap-3 px-4 py-2.5 hover:bg-zinc-950/50">
-            <div
-              className={`w-20 h-12 rounded-md bg-zinc-800 overflow-hidden flex-shrink-0 relative group ${item.category === 'Video' && item.videoUrl ? 'cursor-pointer' : ''}`}
-              onClick={() => { if (item.category === 'Video' && item.videoUrl) setPlayingVideo(item.videoUrl); }}
-            >
-              {item.cover && <img src={item.cover} alt={item.title} className="w-full h-full object-cover" />}
-              {item.category === 'Video' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity text-white">
-                  <PlayCircle size={20} weight="fill" />
-                </div>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-white text-sm font-medium truncate">{item.title || 'Untitled Work'}</div>
-              <div className="text-zinc-500 text-xs truncate">{item.artist || 'Unknown User'}</div>
-            </div>
-            <span className="hidden sm:inline text-[11px] text-zinc-400 uppercase tracking-wider w-14 text-center flex-shrink-0">{item.category || item.type}</span>
-            <span className={`text-[11px] px-2 py-0.5 rounded flex-shrink-0 ${item.status === 'published' ? 'bg-blue-500/10 text-blue-400' : 'bg-zinc-500/10 text-zinc-400'}`}>
-              {item.status === 'published' ? 'Published' : 'Draft'}
-            </span>
-            <span className="hidden md:inline text-xs text-zinc-600 tabular-nums w-24 text-right flex-shrink-0">{new Date(item.createdAt).toLocaleDateString()}</span>
-            {onDelete && (
-              <button
-                onClick={(e) => { e.stopPropagation(); onDelete(item); }}
-                className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors flex-shrink-0 cursor-pointer"
-                title={`Delete ${item.category || 'Work'}`}
-              >
-                <Trash size={16} />
-              </button>
-            )}
-          </div>
-        ))}
+      /* ─── 文件列表模式 = 完整表格(§2026-06-10 甲方需求)─── */
+      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-zinc-500 text-xs border-b border-zinc-800">
+            <tr className="text-left">
+              <th className="px-3 py-2.5 font-medium w-20">封面</th>
+              <th className="px-3 py-2.5 font-medium">作品ID</th>
+              <th className="px-3 py-2.5 font-medium">名称</th>
+              <th className="px-3 py-2.5 font-medium">创建者</th>
+              <th className="px-3 py-2.5 font-medium">类型</th>
+              <th className="px-3 py-2.5 font-medium">状态</th>
+              <th className="px-3 py-2.5 font-medium">创建时间</th>
+              <th className="px-3 py-2.5 font-medium text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-800">
+            {pagination.pageItems.map((item, idx) => {
+              const isVideo = item.category === 'Video';
+              const canPlay = isVideo && item.videoUrl;
+              const isPub = item.status === 'published';
+              return (
+                <tr key={item.id || idx} className="hover:bg-zinc-950/50">
+                  {/* 封面(视频可点播放)*/}
+                  <td className="px-3 py-2">
+                    <div
+                      className={`w-16 h-10 rounded-md bg-zinc-800 overflow-hidden relative group ${canPlay ? 'cursor-pointer' : ''}`}
+                      onClick={() => { if (canPlay) setPlayingVideo(item.videoUrl); }}
+                    >
+                      {item.cover && <img src={item.cover} alt={item.title} className="w-full h-full object-cover" />}
+                      {isVideo && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity text-white">
+                          <PlayCircle size={18} weight="fill" />
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                  {/* 作品ID */}
+                  <td className="px-3 py-2">
+                    <code className="font-mono text-[11px] text-zinc-500" title={item.id}>
+                      {item.id ? String(item.id).slice(0, 8) + '…' : '—'}
+                    </code>
+                  </td>
+                  {/* 名称 */}
+                  <td className="px-3 py-2 max-w-[200px]">
+                    <div className="text-white truncate" title={item.title}>{item.title || 'Untitled Work'}</div>
+                  </td>
+                  {/* 创建者 — Display Name + copy id + 跳主页 */}
+                  <td className="px-3 py-2">
+                    <AdminUserChip
+                      userId={item.userId}
+                      displayName={item.displayName}
+                      avatarUrl={item.creatorAvatarUrl}
+                    />
+                  </td>
+                  {/* 类型 */}
+                  <td className="px-3 py-2">
+                    <span className="text-[11px] text-zinc-400 uppercase tracking-wider">{item.category || item.type || '—'}</span>
+                  </td>
+                  {/* 状态 */}
+                  <td className="px-3 py-2">
+                    {isVideo ? (
+                      <span className={`text-[11px] px-2 py-0.5 rounded ${isPub ? 'bg-blue-500/10 text-blue-400' : 'bg-zinc-500/10 text-zinc-400'}`}>
+                        {isPub ? 'Published' : 'Draft'}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-zinc-500/10 text-zinc-400 capitalize">{item.status || '—'}</span>
+                    )}
+                  </td>
+                  {/* 创建时间 */}
+                  <td className="px-3 py-2 text-xs text-zinc-500 tabular-nums whitespace-nowrap" title={item.createdAt}>
+                    {item.createdAt ? new Date(item.createdAt).toLocaleString() : '—'}
+                  </td>
+                  {/* 操作:播放 / 上架·下架(仅 Video)/ 删除 */}
+                  <td className="px-3 py-2">
+                    <div className="flex items-center justify-end gap-1">
+                      {canPlay && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setPlayingVideo(item.videoUrl); }}
+                          className="px-2 py-1 rounded text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors cursor-pointer flex items-center gap-1"
+                          title="播放"
+                        >
+                          <PlayCircle size={13} weight="fill" /> 播放
+                        </button>
+                      )}
+                      {isVideo && onTogglePublish && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onTogglePublish(item); }}
+                          className={`px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                            isPub
+                              ? 'bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
+                              : 'bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-600/40'
+                          }`}
+                          title={isPub ? '下架(从 Discover 隐藏)' : '上架(发布到 Discover)'}
+                        >
+                          {isPub ? '下架' : '上架'}
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onDelete(item); }}
+                          className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
+                          title={`删除${item.category || 'Work'}`}
+                        >
+                          <Trash size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
       )}
 
@@ -8001,8 +8085,8 @@ export default function AdminDashboard() {
           {activeTab === 'drama-ledger' && <PaymentLedgerView />}
           {activeTab === 'drama-acquisition' && <AcquisitionCostsView />}
           {activeTab === 'works' && (
-            <WorksView 
-              works={works} 
+            <WorksView
+              works={works}
               onDelete={async (id) => {
                 if (window.confirm("Are you sure you want to completely delete this character/work? This cannot be undone.")) {
                   try {
@@ -8011,6 +8095,19 @@ export default function AdminDashboard() {
                   } catch(e) {
                     alert('Failed to delete character: ' + e.message);
                   }
+                }
+              }}
+              /* §2026-06-10 — 上架/下架(仅 Video)。RLS recommended_content_admin_full
+               * (is_admin()) 允许 admin 直接 update 任意行;乐观更新本地 state。 */
+              onTogglePublish={async (item) => {
+                const makePub = item.status !== 'published';
+                try {
+                  await togglePublishedStatus(item.id, makePub);
+                  setWorks(prev => prev.map(w => w.id === item.id
+                    ? { ...w, status: makePub ? 'published' : 'draft', published: makePub }
+                    : w));
+                } catch (e) {
+                  alert('更新上架状态失败: ' + e.message);
                 }
               }}
             />
