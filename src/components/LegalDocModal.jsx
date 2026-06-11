@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { X, ArrowSquareOut, CircleNotch } from '@phosphor-icons/react';
 import { getUserLang } from '../utils/i18n';
 
@@ -157,7 +158,9 @@ export function LegalDocModal({ slug, initialLang, onClose }) {
               <CircleNotch size={16} className="animate-spin" /> Loading…
             </div>
           )}
-          {doc && <ReactMarkdown components={LEGAL_MD_COMPONENTS}>{doc.body}</ReactMarkdown>}
+          {/* remark-gfm: 律师文书里的裸邮箱(support@uvera.ai)autolink 成
+              mailto:,pandoc 转出的 pipe table(Cookie/权限/三方清单)正确成表。 */}
+          {doc && <ReactMarkdown remarkPlugins={[remarkGfm]} components={LEGAL_MD_COMPONENTS}>{doc.body}</ReactMarkdown>}
         </div>
       </div>
     </div>

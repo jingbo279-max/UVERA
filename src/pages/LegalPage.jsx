@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import Footer from '../components/Footer.jsx';
 
 /**
@@ -86,7 +87,7 @@ export default function LegalPage() {
             <div className="text-zinc-500">Loading…</div>
           )}
           {content && (
-            <ReactMarkdown components={md}>{content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={md}>{content}</ReactMarkdown>
           )}
         </div>
       </main>

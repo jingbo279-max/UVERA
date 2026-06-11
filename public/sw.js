@@ -658,7 +658,9 @@
 //       viewer + Settings → Support → Terms & Legal section + admin editor.
 // v121 (2026-06-11): /help → /support rename (section id + URL follow the
 //       Support label; old /help redirects).
-const CACHE_NAME = 'uvera-v121';
+// v122 (2026-06-11): legal doc renderers + remark-gfm — bare emails autolink
+//       to mailto:, pipe tables (cookie/permissions/3rd-party docs) render.
+const CACHE_NAME = 'uvera-v122';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

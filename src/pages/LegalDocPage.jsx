@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import Footer from '../components/Footer.jsx';
 import { fetchLegalDoc, defaultLegalLang, LEGAL_MD_COMPONENTS } from '../components/LegalDocModal.jsx';
 
@@ -76,7 +77,7 @@ export default function LegalDocPage() {
           {doc && (
             <>
               <h1 className="text-2xl font-semibold mb-6 text-zinc-900 dark:text-zinc-100">{doc.title}</h1>
-              <ReactMarkdown components={LEGAL_MD_COMPONENTS}>{doc.body}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={LEGAL_MD_COMPONENTS}>{doc.body}</ReactMarkdown>
             </>
           )}
         </div>
