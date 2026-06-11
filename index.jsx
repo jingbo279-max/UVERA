@@ -39,6 +39,9 @@ import CreateSpotlightCanvas from './src/components/CreateSpotlightCanvas';
 /* CreateMusicPage is lazy-loaded */
 const StoryGeneratorPage = lazy(() => import('./src/components/StoryGeneratorPage'));
 
+/* §2026-06-11 — 忘记密码回跳设新密码页(?type=recovery 才挂载,lazy 不进主包) */
+const ResetPasswordPage = lazy(() => import('./src/pages/ResetPasswordPage'));
+
 /* Library + Spark — new pages per IA-v2 (2026-04-17) */
 const LibraryPage = lazy(() => import('./src/components/LibraryPage'));
 /* §2026-06-10 — importer 抽出,供 openImmerse 预加载 chunk(避免从 profile 等
@@ -117,6 +120,11 @@ export default function App() {
 
   const [authChecked,     setAuthChecked]    = useState(devPreview);
   const [isAuthenticated, setIsAuthenticated] = useState(devPreview);
+  /* §2026-06-11 — recovery 回跳后必须先设新密码再进 app(否则"重置密码"
+   * 只是一次魔法链接登录,旧密码根本没改)。verifyOtp(type=recovery) 成功
+   * 或 SDK 发 PASSWORD_RECOVERY 事件(旧 hash 模板)→ 置位,ResetPasswordPage
+   * updateUser 成功后解除。 */
+  const [recoveryMode,    setRecoveryMode]   = useState(false);
 
   useEffect(() => {
     if (devPreview) return;
@@ -144,6 +152,7 @@ export default function App() {
         try {
           const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
           if (error) console.error('[auth] verifyOtp failed:', error.message);
+          else if (otpType === 'recovery') setRecoveryMode(true);
           // Clean up the verification params so a refresh doesn't re-fire.
           url.searchParams.delete('token_hash');
           url.searchParams.delete('type');
@@ -176,6 +185,9 @@ export default function App() {
     // INITIAL_SESSION with null after a transient network blip) leave
     // current state intact rather than ping-ponging.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      /* 旧 #access_token hash 模板的 recovery 链接由 SDK 自动建 session 并发
+       * PASSWORD_RECOVERY 事件(不走上面 verifyOtp 分支),这里兜底。 */
+      if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
       if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
         setIsAuthenticated(false);
         setAuthChecked(true);
@@ -200,6 +212,13 @@ export default function App() {
 
   if (!authChecked) return <div className="fixed inset-0" style={{ background: '#0c0c1d' }} />;
   if (!isAuthenticated) return <AuthPage onLogin={() => setIsAuthenticated(true)} />;
+  if (recoveryMode) {
+    return (
+      <Suspense fallback={<div className="fixed inset-0" style={{ background: '#0c0c1d' }} />}>
+        <ResetPasswordPage onDone={() => setRecoveryMode(false)} />
+      </Suspense>
+    );
+  }
   return <IndexPage />;
 }
 

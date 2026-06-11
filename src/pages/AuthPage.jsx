@@ -61,8 +61,9 @@ function AppleIcon() {
  * Figma ref: r7ck4nK0sWnyjcSCwbQ4c0 / Text Field, Secure Field (487:10689, 487:10783)
  * Background: two-layer Recessed glass (color-burn + luminosity) + inner shadow.
  * No visible border — depth is conveyed through shadow only.
- * Font size 17px per visionOS spec. Tokens resolve via parent `dark` class. */
-function AuthInput({ icon: Icon, type = 'text', placeholder, value, onChange, rightSlot }) {
+ * Font size 17px per visionOS spec. Tokens resolve via parent `dark` class.
+ * Exported for reuse in ResetPasswordPage (recovery 回跳设新密码界面). */
+export function AuthInput({ icon: Icon, type = 'text', placeholder, value, onChange, rightSlot }) {
   return (
     <div className="relative h-[44px] rounded-[12px] overflow-hidden">
 
