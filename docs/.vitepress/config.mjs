@@ -20,9 +20,14 @@ const SECTIONS = [
   ['archive', '🗄 Archive — 归档'],
 ];
 
-/* §2026-06-10 (Leon)— design 文档已迁出到私有库(见上),本仓库已无 design 文件,
-   无需再从站点排除任何内容。保留空表 + isHidden/srcExclude 机制以备将来。 */
-const HIDE_FROM_SITE = [];
+/* §2026-06-10 (Leon)— design 文档已迁出到私有库(见上),本仓库已无 design 文件。
+   §2026-06-12 (fei)— 排除两类「非站点页面」的内容,否则 VitePress 把它们当 Vue SFC
+   编译会炸 / 产出垃圾页:
+     · _templates/**    — 文档模板,正文里 {{占位符}} 被当 Vue 插值表达式解析失败
+                          (build error: docs/_templates/tech-architecture.md)。
+     · legal/library/** — 用户法律正文,由 sync-legal-docs 同步进 legal_docs 表 + 前台
+                          渲染,无 meta-doc frontmatter,不进文档站(同 lint/index 排除)。 */
+const HIDE_FROM_SITE = ['_templates/**', 'legal/library/**'];
 const isHidden = (relPath) => {
   const p = relPath.split(path.sep).join('/');
   return HIDE_FROM_SITE.some((g) => (g.endsWith('**') ? p.startsWith(g.slice(0, -2)) : p === g));
