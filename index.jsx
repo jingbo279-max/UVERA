@@ -222,7 +222,9 @@ const SECTION_PATHS = {
   wallet:          '/wallet',
   settings:        '/settings',
   preferences:     '/preferences',
-  help:            '/help',
+  /* §2026-06-11 Leon — 'help' 整体改名 'support'(Settings tab label 早已是
+     Support,URL/section id 跟齐);旧 /help 在 main.jsx 重定向到 /support。 */
+  support:         '/support',
   legal:           '/legal',
   logout:          '/logout',
   'user-profile':  null, // 由 /u/:userId 处理，不直接 navigate
@@ -1142,7 +1144,7 @@ function IndexPage() {
           </div>
           )}
 
-          {['wallet', 'settings', 'preferences', 'help', 'legal', 'subscription'].includes(activeSection) ? (
+          {['wallet', 'settings', 'preferences', 'support', 'legal', 'subscription'].includes(activeSection) ? (
             /* ── Settings / Wallet ──────────────────────────────────────
                §2026-06-09 (Leon)— 'subscription' 独立全页(孤儿)已删:Header
                Upgrade CTA 改开浮窗(openSubscriptionModal);/subscription URL

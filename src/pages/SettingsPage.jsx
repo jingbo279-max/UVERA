@@ -21,8 +21,9 @@ import useUcoinsWallet from '../hooks/useUcoinsWallet';
 const TABS = [
   { id: 'wallet', label: 'Wallet', icon: Wallet },
   { id: 'settings', label: 'Account', icon: GearSix },
-  { id: 'help', label: 'Support', icon: Question },
+  { id: 'support', label: 'Support', icon: Question },
   // 'legal' tab removed (2026-05-12): merged into Help Center as link list at bottom.
+  // 'help' → 'support' renamed (2026-06-11): section id/URL 跟齐 Support label。
 ];
 
 export default function SettingsPage({
@@ -93,7 +94,7 @@ export default function SettingsPage({
           isMuted={isMuted} setIsMuted={setIsMuted}
         />;
       case 'legal':  // 2026-05-12: 旧 'legal' tab 已合并入 Help Center,fallthrough
-      case 'help': return <HelpView />;
+      case 'support': return <HelpView />;
       default: return null;
     }
   };

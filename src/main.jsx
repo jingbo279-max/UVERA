@@ -118,6 +118,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/legal/:slug" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalDocPage /></Suspense>} />
           <Route path="/terms" element={<Navigate to="/legal/terms-of-service" replace />} />
           <Route path="/privacy" element={<Navigate to="/legal/privacy-policy" replace />} />
+          {/* §2026-06-11 — /help 改名 /support(Settings Support tab,section
+              id 同步改 'support');旧 URL 重定向保住书签/外链。 */}
+          <Route path="/help" element={<Navigate to="/support" replace />} />
           <Route path="/content-license" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><LegalPage /></Suspense>} />
           {/* Series detail + listing — added 2026-05-08 with publish flow */}
           <Route path="/series/:id" element={<Suspense fallback={<div className="p-8 text-zinc-500">Loading…</div>}><SeriesDetailPage /></Suspense>} />

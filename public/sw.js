@@ -656,7 +656,9 @@
 //         · Dropped `cache: 'force-cache'` (Safari footgun) for `cache: 'default'`.
 // v120 (2026-06-11): Terms & Legal library — legal_docs table + /legal/:slug
 //       viewer + Settings → Support → Terms & Legal section + admin editor.
-const CACHE_NAME = 'uvera-v120';
+// v121 (2026-06-11): /help → /support rename (section id + URL follow the
+//       Support label; old /help redirects).
+const CACHE_NAME = 'uvera-v121';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

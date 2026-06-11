@@ -329,7 +329,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
           <Separator mx={20} />
           <div className="px-2 pb-2 pt-2 flex justify-between items-center">
             <button
-              onClick={() => setActiveSection('help')}
+              onClick={() => setActiveSection('support')}
               aria-label="Support"
               title="Support"
               className="flex items-center gap-[7px] px-3 py-[7px] cursor-pointer"
