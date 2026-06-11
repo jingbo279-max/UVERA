@@ -82,48 +82,6 @@
 | 文档 | 状态 | 负责人 | 更新 |
 |------|------|--------|------|
 | [Uvera Compliance Baseline](./legal/COMPLIANCE.md) | 🟢 active | Leon | 2026-06-11 |
-| [Uvera Acceptable Use Policy](./legal/library/acceptable-use-policy.en.md) |   |  |  |
-| [Uvera可接受使用政策](./legal/library/acceptable-use-policy.zh.md) |   |  |  |
-| [Uvera Accessibility Statement](./legal/library/accessibility-statement.en.md) |   |  |  |
-| [Uvera无障碍声明](./legal/library/accessibility-statement.zh.md) |   |  |  |
-| [Uvera Account Deletion Policy](./legal/library/account-deletion-policy.en.md) |   |  |  |
-| [Uvera账号注销政策](./legal/library/account-deletion-policy.zh.md) |   |  |  |
-| [Uvera AI Content Policy](./legal/library/ai-content-policy.en.md) |   |  |  |
-| [Uvera AI内容政策](./legal/library/ai-content-policy.zh.md) |   |  |  |
-| [Uvera AI Transparency Disclosure](./legal/library/ai-transparency-disclosure.en.md) |   |  |  |
-| [Uvera AI透明度声明](./legal/library/ai-transparency-disclosure.zh.md) |   |  |  |
-| [Uvera App Permissions Disclosure](./legal/library/app-permissions-disclosure.en.md) |   |  |  |
-| [Uvera应用权限说明](./legal/library/app-permissions-disclosure.zh.md) |   |  |  |
-| [California Privacy Rights Notice](./legal/library/ccpa-privacy-notice.en.md) |   |  |  |
-| [加州隐私权利声明](./legal/library/ccpa-privacy-notice.zh.md) |   |  |  |
-| [Uvera Community Guidelines](./legal/library/community-guidelines.en.md) |   |  |  |
-| [Uvera社区准则](./legal/library/community-guidelines.zh.md) |   |  |  |
-| [Uvera Cookie Policy](./legal/library/cookie-policy.en.md) |   |  |  |
-| [Uvera Cookie政策](./legal/library/cookie-policy.zh.md) |   |  |  |
-| [Uvera Creator Revenue Sharing Agreement](./legal/library/creator-revenue-sharing.en.md) |   |  |  |
-| [Uvera创作者收益分成协议](./legal/library/creator-revenue-sharing.zh.md) |   |  |  |
-| [Uvera Data Users’ Rights Request Guide](./legal/library/data-subject-rights-guide.en.md) |   |  |  |
-| [Uvera数据主体权利请求指引](./legal/library/data-subject-rights-guide.zh.md) |   |  |  |
-| [Copyright Complaint / DMCA Notice](./legal/library/dmca-copyright-complaint.en.md) |   |  |  |
-| [DMCA版权投诉指引](./legal/library/dmca-copyright-complaint.zh.md) |   |  |  |
-| [Uvera Enterprise Terms of Service](./legal/library/enterprise-terms.en.md) |   |  |  |
-| [Uvera企业服务条款](./legal/library/enterprise-terms.zh.md) |   |  |  |
-| [Uvera EU Digital Services Act Compliance Notice](./legal/library/eu-dsa-compliance-notice.en.md) |   |  |  |
-| [Uvera欧盟数字服务法合规声明](./legal/library/eu-dsa-compliance-notice.zh.md) |   |  |  |
-| [Uvera Law Enforcement Guidelines](./legal/library/law-enforcement-guidelines.en.md) |   |  |  |
-| [Uvera执法请求指南](./legal/library/law-enforcement-guidelines.zh.md) |   |  |  |
-| [Uvera Privacy Policy](./legal/library/privacy-policy.en.md) |   |  |  |
-| [Uvera平台隐私政策](./legal/library/privacy-policy.zh.md) |   |  |  |
-| [Uvera Refund & Cancellation Policy](./legal/library/refund-cancellation-policy.en.md) |   |  |  |
-| [Uvera退款与取消政策](./legal/library/refund-cancellation-policy.zh.md) |   |  |  |
-| [Uvera Terms of Service](./legal/library/terms-of-service.en.md) |   |  |  |
-| [Uvera平台用户服务协议](./legal/library/terms-of-service.zh.md) |   |  |  |
-| [Uvera Third-Party Data Sharing Disclosure](./legal/library/third-party-data-sharing.en.md) |   |  |  |
-| [Uvera第三方信息共享清单](./legal/library/third-party-data-sharing.zh.md) |   |  |  |
-| [Uvera Virtual Currency Policy](./legal/library/virtual-currency-policy.en.md) |   |  |  |
-| [Uvera虚拟货币政策](./legal/library/virtual-currency-policy.zh.md) |   |  |  |
-| [Uvera Vulnerability Disclosure Policy](./legal/library/vulnerability-disclosure-policy.en.md) |   |  |  |
-| [Uvera漏洞披露政策](./legal/library/vulnerability-disclosure-policy.zh.md) |   |  |  |
 
 ## 🚀 Releases — 发布
 

@@ -13,14 +13,23 @@ export const TYPES = ['doc', 'decision', 'spec', 'plan', 'ask', 'release', 'lega
 export const STATUSES = ['active', 'draft', 'superseded', 'resolved', 'archived'];
 export const REQUIRED = ['title', 'type', 'status', 'owner', 'created', 'updated'];
 
+/** 子树排除:这些目录下的 .md 不归 meta-doc 文档系统管(lint + index 都跳过)。
+ *  legal/library — 用户法律正文,由 build 链 sync-legal-docs 同步进 legal_docs 表 +
+ *  前台渲染给用户读;走内容命名(xxx.en.md / xxx.zh.md),不要求 CONVENTIONS
+ *  frontmatter(硬加 YAML 反而会被当正文同步进 DB 污染前台)。§2026-06-12 fei 拍板。 */
+export const EXCLUDED_SUBTREES = ['legal/library'];
+
 /** 递归列出 docs/ 下所有 .md(返回绝对路径) */
 export function listDocs(dir = DOCS_DIR) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue; // 跳 .vitepress 等
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...listDocs(full));
-    else if (entry.name.endsWith('.md')) out.push(full);
+    if (entry.isDirectory()) {
+      const relDir = path.relative(DOCS_DIR, full).split(path.sep).join('/');
+      if (EXCLUDED_SUBTREES.includes(relDir)) continue;
+      out.push(...listDocs(full));
+    } else if (entry.name.endsWith('.md')) out.push(full);
   }
   return out;
 }
