@@ -347,7 +347,7 @@ export default function Sidebar({ sidebar, activeSection, setActiveSection, over
               }}
             >
               <Question size={15} className="text-label-secondary" />
-              <span className="text-[13px] font-medium text-label-secondary whitespace-nowrap">Help</span>
+              <span className="text-[13px] font-medium text-label-secondary whitespace-nowrap">Support</span>
             </button>
             <button
               onClick={() => setActiveSection('logout')}
