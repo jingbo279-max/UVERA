@@ -664,7 +664,9 @@
 //       public /legal library index, footer © UGHF Technology Inc.
 // v124 (2026-06-11): trilingual legal docs — global reactive language
 //       (en/zh-CN/zh-TW), zh-TW via lazy OpenCC, no isolated lang toggles.
-const CACHE_NAME = 'uvera-v124';
+// v125 (2026-06-11): delivery docs — 法律文书体系说明 (client-facing legal
+//       docs overview) added to admin delivery-docs viewer, product group.
+const CACHE_NAME = 'uvera-v125';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

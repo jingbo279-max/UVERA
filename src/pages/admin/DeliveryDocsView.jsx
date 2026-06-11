@@ -29,6 +29,7 @@ import pGA        from '../../../docs/product/GA-DELIVERABLES.md?raw';
 import pPlans     from '../../../docs/product/PLANS.md?raw';
 import pDesign    from '../../../docs/product/PRODUCT-DESIGN.md?raw';
 import pNarrative from '../../../docs/product/PRODUCT-NARRATIVE.md?raw';
+import pLegal     from '../../../docs/product/TERMS-LEGAL-OVERVIEW.md?raw';
 // — Engineering（技术概览）—
 import eTech      from '../../../docs/engineering/TECH-STACK.md?raw';
 import eDeploy    from '../../../docs/engineering/DEPLOY-POLICY.md?raw';
@@ -73,6 +74,7 @@ const GROUPS = [
       ['p-design', pDesign, '产品设计文档'],
       ['p-ga', pGA, 'GA 交付清单'],
       ['p-plans', pPlans, '订阅方案'],
+      ['p-legal', pLegal, '法律文书体系说明'],
     ],
   },
   {
