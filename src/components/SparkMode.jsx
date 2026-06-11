@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
-  CaretUp, CaretDown, Heart, BookmarkSimple, ShareNetwork, ChatCircle,
+  CaretUp, CaretDown, Heart, BookmarkSimple, ShareFat, ChatCircle,
   FilmStrip, SpeakerHigh, SpeakerSlash, DotsThree,
   Play, Pause, UserCircle, CornersOut, CornersIn, ArrowCounterClockwise,
   DeviceRotate, CircleNotch,
@@ -1787,7 +1787,7 @@ export default function SparkMode({
                 label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}
               />
               <MobileActionBtn
-                icon={<ShareNetwork size={26} weight="regular" style={{ color: 'white' }} />}
+                icon={<ShareFat size={26} weight="regular" style={{ color: 'white' }} />}
                 label="Share"
               />
               {/* §2026-05-29 Leon round-105 — Mobile Recast button 删除 (Recast 取消) */}
@@ -2359,7 +2359,7 @@ export default function SparkMode({
                   <CountActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400"
                     count={item.savesCount} onClick={() => toggleSave?.(item.id)}
                     ariaLabel={isSaved ? 'Unsave' : 'Save'} />
-                  <CountActionBtn Icon={ShareNetwork} hasCount={false}
+                  <CountActionBtn Icon={ShareFat} hasCount={false}
                     onClick={handleShare} ariaLabel="Share" />
                 </div>
               )}
