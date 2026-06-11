@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Coin } from '@phosphor-icons/react';
 
 /**
@@ -17,6 +18,7 @@ import { Coin } from '@phosphor-icons/react';
  * @param {string} [className]
  */
 export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' }) {
+  const { t } = useTranslation('subscription');
   return (
     <div className={`rounded-2xl border border-background-tertiary px-5 py-4 bg-background-secondary flex flex-row items-center gap-3 justify-between ${className}`}>
       {/* §2026-06-09 (Leon)— 卡高压缩 + CTA 始终右上(不在 mobile 全宽堆叠,与 Current
@@ -29,9 +31,9 @@ export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' 
           {/* §2026-06-09 (Leon)— eyebrow→title 视觉间距:大头是 title line-height
               (30/24px 上方天然留白),非 margin。收 title 到 leading-none(24px)
               使视觉间距 ≈ 8px,与右侧 CTA 更工整。eyebrow margin 保持 mb-0.5(2px)。 */}
-          <div className="text-xs text-label-secondary font-medium mb-0.5 whitespace-nowrap">Current Balance</div>
+          <div className="text-xs text-label-secondary font-medium mb-0.5 whitespace-nowrap">{t('balance.currentBalance')}</div>
           <div className="text-2xl font-semibold text-label leading-none">
-            {Number(credits).toLocaleString()} <span className="text-sm text-label-secondary font-normal">Tokens</span>
+            {Number(credits).toLocaleString()} <span className="text-sm text-label-secondary font-normal">{t('balance.tokensUnit')}</span>
           </div>
         </div>
       </div>
@@ -41,7 +43,7 @@ export default function TokenBalanceCard({ credits = 0, onTopUp, className = '' 
           onClick={onTopUp}
           className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
         >
-          Top up
+          {t('balance.topUp')}
         </button>
       )}
     </div>

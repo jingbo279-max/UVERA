@@ -1,0 +1,59 @@
+{
+  "loading": "正在加載劇集…",
+  "error": {
+    "notPublished": "劇集不存在或尚未發佈。",
+    "loadFailed": "劇集加載失敗",
+    "unavailable": "劇集暫不可用",
+    "notFound": "未找到",
+    "goHome": "返回首頁",
+    "accessCheckFailed": "權限檢查失敗:{{message}}"
+  },
+  "nav": {
+    "back": "返回",
+    "edit": "編輯",
+    "report": "舉報",
+    "reportTitle": "舉報該劇集"
+  },
+  "checkout": {
+    "cancelled": "買斷已取消,你可以稍後再試或選擇單集解鎖。",
+    "success": "買斷成功!所有集已解鎖,現在可以連續觀看。",
+    "dismiss": "關閉"
+  },
+  "header": {
+    "seriesLabel": "劇集",
+    "premiere": "★ 首發",
+    "recommended": "♥ 推薦",
+    "memberFree": "會員免費",
+    "published": "發佈於 {{date}}",
+    "cast": "演員陣容",
+    "castMember": "出演角色"
+  },
+  "episodes": {
+    "count_one": "共 {{count}} 集",
+    "count_other": "共 {{count}} 集",
+    "episodeN": "第 {{n}} 集",
+    "allEpisodes": "全部劇集",
+    "firstFree_one": "· 前 {{count}} 集免費",
+    "firstFree_other": "· 前 {{count}} 集免費",
+    "empty": "暫無可觀看的劇集。",
+    "freeBadge": "免費",
+    "unlockPrice": "解鎖 {{price}} 代幣"
+  },
+  "player": {
+    "nowPlaying": "正在播放",
+    "upNext": "下一集自動播放:{{title}}",
+    "badge": {
+      "unlocked": "已解鎖",
+      "bundle": "整劇買斷",
+      "member": "會員"
+    }
+  },
+  "paywall": {
+    "loginConfirm": "第 {{n}} 集需要 {{price}} 代幣解鎖。\n登錄後可解鎖觀看,是否前往登錄?",
+    "needTokens": "第 {{n}} 集需要 {{price}} 代幣",
+    "signInToUnlock": "登錄後可使用代幣解鎖觀看",
+    "signInCta": "登錄 / 註冊",
+    "episodeLocked": "第 {{n}} 集需要解鎖",
+    "unlockNow": "立即解鎖"
+  }
+}

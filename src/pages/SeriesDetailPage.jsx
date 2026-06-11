@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { CaretLeft, PlayCircle, CircleNotch, House, FilmStrip, PencilSimple, Flag, Lock, Coin, CheckCircle } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 import ReportContentModal from '../components/ReportContentModal';
@@ -31,6 +32,7 @@ import { downloadVideo } from '../utils/downloadVideo';
  * the URL fields. See migrations/20260508_series.up.sql for shape.
  */
 export default function SeriesDetailPage() {
+  const { t } = useTranslation('series');
   const { id } = useParams();
   const navigate = useNavigate();
   const [series, setSeries] = useState(null);
@@ -88,7 +90,7 @@ export default function SeriesDetailPage() {
           .eq('id', id)
           .maybeSingle();
         if (seriesErr) throw seriesErr;
-        if (!seriesRow) throw new Error('Series not found or not yet published.');
+        if (!seriesRow) throw new Error(t('error.notPublished'));
         if (cancelled) return;
         setSeries(seriesRow);
 
@@ -113,7 +115,7 @@ export default function SeriesDetailPage() {
           console.warn('[SeriesDetailPage] episodes table fetch failed:', epsErr);
         }
       } catch (e) {
-        if (!cancelled) setError(e.message || 'Failed to load series');
+        if (!cancelled) setError(e.message || t('error.loadFailed'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -187,7 +189,7 @@ export default function SeriesDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center text-label-secondary">
-        <CircleNotch size={28} className="animate-spin mr-2" /> Loading series…
+        <CircleNotch size={28} className="animate-spin mr-2" /> {t('loading')}
       </div>
     );
   }
@@ -196,13 +198,13 @@ export default function SeriesDetailPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-label-secondary px-6 text-center">
         <FilmStrip size={48} className="mb-4 text-label-tertiary" />
-        <p className="text-label mb-2">Series unavailable</p>
-        <p className="text-xs mb-6">{error || 'Not found'}</p>
+        <p className="text-label mb-2">{t('error.unavailable')}</p>
+        <p className="text-xs mb-6">{error || t('error.notFound')}</p>
         <button
           onClick={() => navigate('/')}
           className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:bg-accent/90"
         >
-          <House size={14} className="inline mr-1.5 -mt-0.5" /> Go home
+          <House size={14} className="inline mr-1.5 -mt-0.5" /> {t('error.goHome')}
         </button>
       </div>
     );
@@ -279,7 +281,7 @@ export default function SeriesDetailPage() {
         setAccessMap(prev => ({ ...prev, [ep.id]: access }));
       } catch (err) {
         console.warn('[SeriesDetailPage] access check failed:', err);
-        alert('权限检查失败:' + (err.message || err));
+        alert(t('error.accessCheckFailed', { message: err.message || err }));
         setLoadingAccess(null);
         return;
       } finally {
@@ -298,7 +300,7 @@ export default function SeriesDetailPage() {
        *   land on Discover (not back to /series/:id — followup task to wire
        *   a `next` query param into IndexPage's auth handoff). Still better
        *   than the previous behavior (alert "权限检查失败"). */
-      const ok = window.confirm(`第 ${ep.episode_no} 集需要 ${access.locked?.price ?? '?'} Tokens 解锁。\n登录后可解锁观看,是否前往登录?`);
+      const ok = window.confirm(t('paywall.loginConfirm', { n: ep.episode_no, price: access.locked?.price ?? '?' }));
       if (ok) navigate('/');
     } else if (access?.reason === 'locked') {
       setPaywallEp(ep);
@@ -386,7 +388,7 @@ export default function SeriesDetailPage() {
             onClick={() => navigate(-1)}
             className="flex items-center gap-2 text-label-secondary hover:text-label transition-colors text-sm"
           >
-            <CaretLeft size={20} weight="bold" /> Back
+            <CaretLeft size={20} weight="bold" /> {t('nav.back')}
           </button>
           <div className="flex items-center gap-3">
             {series.status !== 'published' && (
@@ -399,16 +401,16 @@ export default function SeriesDetailPage() {
                 to="/create"
                 className="flex items-center gap-1.5 text-xs text-accent hover:opacity-80 transition-opacity"
               >
-                <PencilSimple size={14} /> Edit
+                <PencilSimple size={14} /> {t('nav.edit')}
               </Link>
             )}
             {!isOwner && (
               <button
                 onClick={() => setReportOpen(true)}
                 className="flex items-center gap-1.5 text-xs text-label-tertiary hover:text-red-500 transition-colors"
-                title="Report this series"
+                title={t('nav.reportTitle')}
               >
-                <Flag size={14} /> Report
+                <Flag size={14} /> {t('nav.report')}
               </button>
             )}
           </div>
@@ -434,46 +436,46 @@ export default function SeriesDetailPage() {
         {checkoutBanner === 'cancelled' && (
           <div className="mb-6 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
             <span className="text-amber-500 text-lg">✕</span>
-            <p className="text-sm text-label flex-1">买断已取消,你可以稍后再试或选择单集解锁。</p>
+            <p className="text-sm text-label flex-1">{t('checkout.cancelled')}</p>
             <button
               onClick={() => setCheckoutBanner(null)}
               className="text-label-tertiary hover:text-label text-xs"
             >
-              关闭
+              {t('checkout.dismiss')}
             </button>
           </div>
         )}
         {checkoutBanner === 'success' && (
           <div className="mb-6 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
             <span className="text-emerald-500 text-lg">✓</span>
-            <p className="text-sm text-label flex-1">买断成功!所有集已解锁,现在可以连续观看。</p>
+            <p className="text-sm text-label flex-1">{t('checkout.success')}</p>
             <button
               onClick={() => setCheckoutBanner(null)}
               className="text-label-tertiary hover:text-label text-xs"
             >
-              关闭
+              {t('checkout.dismiss')}
             </button>
           </div>
         )}
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <div className="mb-8">
           <div className="flex items-center gap-2 flex-wrap mb-2">
-            <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Series</span>
+            <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">{t('header.seriesLabel')}</span>
             {/* §2026-05-25 fei Phase 3 — surface curation badges so users
                 see immediately when ops has flagged a series as 首发 or 推荐. */}
             {series.is_premiere && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
-                ★ 首发
+                {t('header.premiere')}
               </span>
             )}
             {series.is_recommended && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                ♥ 推荐
+                {t('header.recommended')}
               </span>
             )}
             {series.member_free && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
-                会员免费
+                {t('header.memberFree')}
               </span>
             )}
           </div>
@@ -484,9 +486,9 @@ export default function SeriesDetailPage() {
             {series.title}
           </h1>
           <p className="text-sm text-label-secondary mb-4">
-            {playableEpisodes.length} episode{playableEpisodes.length === 1 ? '' : 's'}
+            {t('episodes.count', { count: playableEpisodes.length })}
             {series.published_at && (
-              <> · Published {new Date(series.published_at).toLocaleDateString()}</>
+              <> · {t('header.published', { date: new Date(series.published_at).toLocaleDateString() })}</>
             )}
           </p>
           {series.description && (
@@ -497,14 +499,14 @@ export default function SeriesDetailPage() {
 
           {characters.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-label-tertiary uppercase tracking-wider">Cast</span>
+              <span className="text-xs text-label-tertiary uppercase tracking-wider">{t('header.cast')}</span>
               <div className="flex -space-x-2">
                 {characters.slice(0, 6).map(char => (
                   <img
                     key={char.id}
                     src={char.photo_url || char.image_url}
-                    alt={char.name || 'Cast member'}
-                    title={char.name || 'Cast member'}
+                    alt={char.name || t('header.castMember')}
+                    title={char.name || t('header.castMember')}
                     className="w-10 h-10 rounded-full border-2 border-background object-cover"
                   />
                 ))}
@@ -559,26 +561,26 @@ export default function SeriesDetailPage() {
                   activeEp.stream_uid
                     ? `https://videodelivery.net/${activeEp.stream_uid}/manifest/video.m3u8`
                     : activeEp.video_url,
-                  activeEp.title || `Episode ${activeIdx + 1}`,
+                  activeEp.title || t('episodes.episodeN', { n: activeIdx + 1 }),
                 ) : undefined}
               />
             </div>
             <div className="mt-3 flex items-center gap-2 flex-wrap">
-              <span className="text-xs text-label-tertiary">Now playing</span>
-              <span className="text-sm font-medium">{activeEp.title || `Episode ${activeIdx + 1}`}</span>
+              <span className="text-xs text-label-tertiary">{t('player.nowPlaying')}</span>
+              <span className="text-sm font-medium">{activeEp.title || t('episodes.episodeN', { n: activeIdx + 1 })}</span>
               {/* §2026-05-25 fei — show unlock reason chip if v2 + paid */}
               {activeAccess && activeAccess.reason && activeAccess.reason !== 'free' && (
                 <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent/20">
-                  {activeAccess.reason === 'unlocked' && '已解锁'}
-                  {activeAccess.reason === 'ucoins' && '已解锁'}
-                  {activeAccess.reason === 'bundle' && '整剧买断'}
-                  {activeAccess.reason === 'member' && '会员'}
+                  {activeAccess.reason === 'unlocked' && t('player.badge.unlocked')}
+                  {activeAccess.reason === 'ucoins' && t('player.badge.unlocked')}
+                  {activeAccess.reason === 'bundle' && t('player.badge.bundle')}
+                  {activeAccess.reason === 'member' && t('player.badge.member')}
                 </span>
               )}
               {/* §2026-05-25 fei — "next up" peek so user knows what's coming */}
               {activeIdx + 1 < playableEpisodes.length && (
                 <span className="text-[11px] text-label-tertiary ml-auto">
-                  下一集自动播放:{playableEpisodes[activeIdx + 1].title || `Episode ${playableEpisodes[activeIdx + 1].episode_no}`}
+                  {t('player.upNext', { title: playableEpisodes[activeIdx + 1].title || t('episodes.episodeN', { n: playableEpisodes[activeIdx + 1].episode_no }) })}
                 </span>
               )}
             </div>
@@ -593,30 +595,30 @@ export default function SeriesDetailPage() {
           activeAccess?.reason === 'need_login' ? (
             <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
               <Lock size={36} className="mb-3 text-accent" weight="fill" />
-              <p className="text-sm font-medium text-label mb-1">第 {activeEpListed.episode_no} 集需要 {activeAccess.locked?.price ?? '?'} Tokens</p>
-              <p className="text-xs text-label-tertiary mb-3">登录后可使用 Tokens 解锁观看</p>
+              <p className="text-sm font-medium text-label mb-1">{t('paywall.needTokens', { n: activeEpListed.episode_no, price: activeAccess.locked?.price ?? '?' })}</p>
+              <p className="text-xs text-label-tertiary mb-3">{t('paywall.signInToUnlock')}</p>
               <button
                 onClick={() => navigate('/')}
                 className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
               >
-                登录 / 注册
+                {t('paywall.signInCta')}
               </button>
             </div>
           ) : (
             <div className="mb-6 aspect-video bg-gradient-to-br from-background-secondary to-background-tertiary rounded-2xl flex flex-col items-center justify-center text-label-secondary p-6">
               <Lock size={36} className="mb-3 text-amber-500" weight="fill" />
-              <p className="text-sm font-medium text-label mb-2">第 {activeEpListed.episode_no} 集需要解锁</p>
+              <p className="text-sm font-medium text-label mb-2">{t('paywall.episodeLocked', { n: activeEpListed.episode_no })}</p>
               <button
                 onClick={() => setPaywallEp(activeEpListed)}
                 className="mt-2 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-2 hover:opacity-90 transition-opacity"
               >
-                <Coin size={14} weight="fill" /> 立即解锁
+                <Coin size={14} weight="fill" /> {t('paywall.unlockNow')}
               </button>
             </div>
           )
         ) : (
           <div className="mb-6 aspect-video bg-background-secondary rounded-2xl flex items-center justify-center text-label-tertiary text-sm">
-            No episodes available yet.
+            {t('episodes.empty')}
           </div>
         )}
           </div>
@@ -628,10 +630,10 @@ export default function SeriesDetailPage() {
         {playableEpisodes.length > 0 && (
           <div className="lg:w-80 lg:shrink-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
             <h3 className="text-base font-medium mb-3 flex items-center gap-2">
-              All episodes
+              {t('episodes.allEpisodes')}
               {isV2 && series.free_episodes_count > 0 && (
                 <span className="text-[10px] uppercase tracking-wider text-label-tertiary font-normal">
-                  · 前 {series.free_episodes_count} 集免费
+                  {t('episodes.firstFree', { count: series.free_episodes_count })}
                 </span>
               )}
             </h3>
@@ -669,7 +671,7 @@ export default function SeriesDetailPage() {
                       {thumbSrc ? (
                         <img
                           src={thumbSrc}
-                          alt={ep.title || `Episode ${ep.episode_no}`}
+                          alt={ep.title || t('episodes.episodeN', { n: ep.episode_no })}
                           className="w-full h-full object-cover"
                           onError={(e) => {
                             if (!e.target.dataset.retried) {
@@ -700,7 +702,7 @@ export default function SeriesDetailPage() {
                         access?.can_watch || (isLikelyFree && !access) ? (
                           isLikelyFree && (
                             <div className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-emerald-500/90 text-white text-[9px] font-bold uppercase tracking-wider">
-                              免费
+                              {t('episodes.freeBadge')}
                             </div>
                           )
                         ) : isLocked ? (
@@ -718,16 +720,16 @@ export default function SeriesDetailPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className={`text-sm font-medium truncate ${isActive ? 'text-accent' : ''}`}>
-                        {ep.title || `Episode ${ep.episode_no || idx + 1}`}
+                        {ep.title || t('episodes.episodeN', { n: ep.episode_no || idx + 1 })}
                       </div>
                       {isActive && (
                         <div className="text-[10px] uppercase tracking-wider text-accent mt-0.5">
-                          Now playing
+                          {t('player.nowPlaying')}
                         </div>
                       )}
                       {!isActive && isLocked && (
                         <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 flex items-center gap-1">
-                          <Coin size={9} weight="fill" /> 解锁 {price} Tokens
+                          <Coin size={9} weight="fill" /> {t('episodes.unlockPrice', { price })}
                         </div>
                       )}
                     </div>

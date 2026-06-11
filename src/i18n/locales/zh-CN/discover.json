@@ -1,0 +1,53 @@
+{
+  "tabs": {
+    "follow": "关注",
+    "discover": "发现"
+  },
+  "backToTop": "回到顶部",
+  "closeImmersive": "退出沉浸模式",
+  "empty": {
+    "noFollowing": "还没有关注任何人",
+    "noFollowingHint": "关注你喜欢的创作者,他们的作品会出现在这里。"
+  },
+  "error": {
+    "couldNotLoad": "内容加载失败",
+    "loadFailedTitle": "无法加载内容",
+    "loadFailedFallback": "连接服务器时出了点问题。",
+    "commonCauses": "常见原因:广告拦截或隐私扩展拦截了 <code>supabase.co</code>、网络不稳定,或设备时间偏差过大。可尝试停用相关扩展或刷新页面。",
+    "tryAgain": "重试",
+    "hardReload": "强制刷新",
+    "pageError": "页面加载出了点问题。",
+    "retry": "重试"
+  },
+  "upgrade": {
+    "ariaLabel": "升级套餐",
+    "subtitle": "无限量 AI 生成",
+    "title": "升级套餐",
+    "cta": "升级"
+  },
+  "search": {
+    "placeholder": "搜索",
+    "clear": "清除搜索"
+  },
+  "card": {
+    "videoUnavailable": "视频不可用",
+    "play": "播放",
+    "series": "剧集",
+    "seriesEps_other": "剧集 · {{count}} 集",
+    "publicTooltip": "公开 — 点击设为私密",
+    "privateTooltip": "私密 — 点击设为公开",
+    "reportAria": "举报该内容",
+    "reportTooltip": "举报内容",
+    "ctaAria": "CTA:{{label}}",
+    "whatsNext": "然后呢?",
+    "whatsNextTooltip": "然后呢?创作续集"
+  },
+  "pagination": {
+    "loadMore": "加载更多",
+    "allLoadedRefresh": "已加载全部 · 点击换一批",
+    "refresh": "换一批"
+  },
+  "player": {
+    "qualityUnknown": "未知"
+  }
+}

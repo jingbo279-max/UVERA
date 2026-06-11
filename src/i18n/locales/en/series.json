@@ -1,0 +1,59 @@
+{
+  "loading": "Loading series…",
+  "error": {
+    "notPublished": "Series not found or not yet published.",
+    "loadFailed": "Failed to load series",
+    "unavailable": "Series unavailable",
+    "notFound": "Not found",
+    "goHome": "Go home",
+    "accessCheckFailed": "Access check failed: {{message}}"
+  },
+  "nav": {
+    "back": "Back",
+    "edit": "Edit",
+    "report": "Report",
+    "reportTitle": "Report this series"
+  },
+  "checkout": {
+    "cancelled": "Series purchase cancelled. You can try again later or unlock episodes individually.",
+    "success": "Purchase complete! All episodes are unlocked and ready to watch.",
+    "dismiss": "Dismiss"
+  },
+  "header": {
+    "seriesLabel": "Series",
+    "premiere": "★ Premiere",
+    "recommended": "♥ Recommended",
+    "memberFree": "Free for members",
+    "published": "Published {{date}}",
+    "cast": "Cast",
+    "castMember": "Cast member"
+  },
+  "episodes": {
+    "count_one": "{{count}} episode",
+    "count_other": "{{count}} episodes",
+    "episodeN": "Episode {{n}}",
+    "allEpisodes": "All episodes",
+    "firstFree_one": "· First episode free",
+    "firstFree_other": "· First {{count}} episodes free",
+    "empty": "No episodes available yet.",
+    "freeBadge": "Free",
+    "unlockPrice": "Unlock for {{price}} Tokens"
+  },
+  "player": {
+    "nowPlaying": "Now playing",
+    "upNext": "Up next: {{title}}",
+    "badge": {
+      "unlocked": "Unlocked",
+      "bundle": "Series purchased",
+      "member": "Member"
+    }
+  },
+  "paywall": {
+    "loginConfirm": "Episode {{n}} requires {{price}} Tokens to unlock.\nSign in to unlock and watch — go to sign in now?",
+    "needTokens": "Episode {{n}} requires {{price}} Tokens",
+    "signInToUnlock": "Sign in to unlock and watch with Tokens",
+    "signInCta": "Sign in / Sign up",
+    "episodeLocked": "Episode {{n}} is locked",
+    "unlockNow": "Unlock now"
+  }
+}

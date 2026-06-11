@@ -1,0 +1,53 @@
+{
+  "tabs": {
+    "follow": "關注",
+    "discover": "發現"
+  },
+  "backToTop": "回到頂部",
+  "closeImmersive": "退出沉浸模式",
+  "empty": {
+    "noFollowing": "還沒有關注任何人",
+    "noFollowingHint": "關注你喜歡的創作者,他們的作品會出現在這裡。"
+  },
+  "error": {
+    "couldNotLoad": "內容加載失敗",
+    "loadFailedTitle": "無法加載內容",
+    "loadFailedFallback": "連接服務器時出了點問題。",
+    "commonCauses": "常見原因:廣告攔截或隱私擴展攔截了 <code>supabase.co</code>、網絡不穩定,或設備時間偏差過大。可嘗試停用相關擴展或刷新頁面。",
+    "tryAgain": "重試",
+    "hardReload": "強制刷新",
+    "pageError": "頁面加載出了點問題。",
+    "retry": "重試"
+  },
+  "upgrade": {
+    "ariaLabel": "升級套餐",
+    "subtitle": "無限量 AI 生成",
+    "title": "升級套餐",
+    "cta": "升級"
+  },
+  "search": {
+    "placeholder": "搜索",
+    "clear": "清除搜索"
+  },
+  "card": {
+    "videoUnavailable": "視頻不可用",
+    "play": "播放",
+    "series": "劇集",
+    "seriesEps_other": "劇集 · {{count}} 集",
+    "publicTooltip": "公開 — 點擊設為私密",
+    "privateTooltip": "私密 — 點擊設為公開",
+    "reportAria": "舉報該內容",
+    "reportTooltip": "舉報內容",
+    "ctaAria": "CTA:{{label}}",
+    "whatsNext": "然後呢?",
+    "whatsNextTooltip": "然後呢?創作續集"
+  },
+  "pagination": {
+    "loadMore": "加載更多",
+    "allLoadedRefresh": "已加載全部 · 點擊換一批",
+    "refresh": "換一批"
+  },
+  "player": {
+    "qualityUnknown": "未知"
+  }
+}

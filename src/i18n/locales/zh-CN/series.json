@@ -1,0 +1,59 @@
+{
+  "loading": "正在加载剧集…",
+  "error": {
+    "notPublished": "剧集不存在或尚未发布。",
+    "loadFailed": "剧集加载失败",
+    "unavailable": "剧集暂不可用",
+    "notFound": "未找到",
+    "goHome": "返回首页",
+    "accessCheckFailed": "权限检查失败:{{message}}"
+  },
+  "nav": {
+    "back": "返回",
+    "edit": "编辑",
+    "report": "举报",
+    "reportTitle": "举报该剧集"
+  },
+  "checkout": {
+    "cancelled": "买断已取消,你可以稍后再试或选择单集解锁。",
+    "success": "买断成功!所有集已解锁,现在可以连续观看。",
+    "dismiss": "关闭"
+  },
+  "header": {
+    "seriesLabel": "剧集",
+    "premiere": "★ 首发",
+    "recommended": "♥ 推荐",
+    "memberFree": "会员免费",
+    "published": "发布于 {{date}}",
+    "cast": "演员阵容",
+    "castMember": "出演角色"
+  },
+  "episodes": {
+    "count_one": "共 {{count}} 集",
+    "count_other": "共 {{count}} 集",
+    "episodeN": "第 {{n}} 集",
+    "allEpisodes": "全部剧集",
+    "firstFree_one": "· 前 {{count}} 集免费",
+    "firstFree_other": "· 前 {{count}} 集免费",
+    "empty": "暂无可观看的剧集。",
+    "freeBadge": "免费",
+    "unlockPrice": "解锁 {{price}} 代币"
+  },
+  "player": {
+    "nowPlaying": "正在播放",
+    "upNext": "下一集自动播放:{{title}}",
+    "badge": {
+      "unlocked": "已解锁",
+      "bundle": "整剧买断",
+      "member": "会员"
+    }
+  },
+  "paywall": {
+    "loginConfirm": "第 {{n}} 集需要 {{price}} 代币解锁。\n登录后可解锁观看,是否前往登录?",
+    "needTokens": "第 {{n}} 集需要 {{price}} 代币",
+    "signInToUnlock": "登录后可使用代币解锁观看",
+    "signInCta": "登录 / 注册",
+    "episodeLocked": "第 {{n}} 集需要解锁",
+    "unlockNow": "立即解锁"
+  }
+}

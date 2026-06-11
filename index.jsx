@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation, Trans } from 'react-i18next';
 import { ArrowLineUp, UserCircle, CaretLeft } from '@phosphor-icons/react';
 
 import { useSidebarState, getMainPaddingLeft, SIDEBAR_MODE } from './src/hooks/useSidebarState';
@@ -60,8 +61,8 @@ const VideoEditorPage = lazy(() => import('./src/pages/VideoEditorPage'));
  * 2026-04-24: 原 Explore 顶层名统一改为 Discover（算法推送心智模型）
  * 2026-04-25: Spark 合并为 Discover 的 immerse 态（非独立 tab），SegmentedControl 只剩 follow/discover */
 const DISCOVER_TABS = [
-  { value: 'follow',   label: 'Follow'   },
-  { value: 'discover', label: 'Discover' },
+  { value: 'follow',   labelKey: 'tabs.follow'   },
+  { value: 'discover', labelKey: 'tabs.discover' },
 ];
 
 /* Background theme key per activeSection (2026-04-23 — 收敛：clip-flow/story/sound/live
@@ -262,6 +263,7 @@ function pathToSection(pathname) {
 }
 
 function IndexPage() {
+  const { t } = useTranslation('discover');
   const location = useLocation();
   const navigate = useNavigate();
   const pathSection = location.pathname.split('/')[1]; // e.g., "create" from "/create"
@@ -826,7 +828,7 @@ function IndexPage() {
       // Helper now returns Error on failure (was returning [] silently).
       if (raw instanceof Error) {
         setDiscoverFetchState('error');
-        setDiscoverFetchError(raw.message || 'Could not load content');
+        setDiscoverFetchError(raw.message || t('error.couldNotLoad'));
         return;
       }
       /* 前端层 normalize：把后端 DB 行映射成 MasonryGrid 形状。
@@ -1156,7 +1158,7 @@ function IndexPage() {
               activeSection={activeSection}
               discoverTab={discoverTab}
               setDiscoverTab={setDiscoverTab}
-              discoverSegments={DISCOVER_TABS}
+              discoverSegments={DISCOVER_TABS.map(s => ({ value: s.value, label: t(s.labelKey) }))}
               discoverView={discoverView}
               onExitImmerse={exitImmerse}
               onMobileSearch={(q) => { setSearchQuery(q); setActiveSection('search'); }}
@@ -1371,7 +1373,7 @@ function IndexPage() {
               <button
                 type="button"
                 onClick={() => setScrollToTabsPending(true)}
-                aria-label="Back to top"
+                aria-label={t('backToTop')}
                 className="liquid-glass absolute bottom-6 right-6 z-50 rounded-full flex items-center justify-center cursor-pointer"
                 style={{
                   width: 32, height: 32,
@@ -1418,9 +1420,9 @@ function IndexPage() {
                    * scrollHeight below the required target and the tabs stay
                    * stuck at their natural position. */
                   <div className="min-h-screen flex flex-col items-center justify-center text-center py-16">
-                    <p className="text-label text-lg font-medium mb-2">No following yet</p>
+                    <p className="text-label text-lg font-medium mb-2">{t('empty.noFollowing')}</p>
                     <p className="text-label-secondary text-sm max-w-sm">
-                      Follow creators you like, and their work will appear here.
+                      {t('empty.noFollowingHint')}
                     </p>
                   </div>
                 ) : (
@@ -1443,27 +1445,25 @@ function IndexPage() {
                           <line x1="12" y1="16" x2="12.01" y2="16" />
                         </svg>
                       </div>
-                      <h3 className="text-lg font-medium text-label mb-2">Couldn't load content</h3>
+                      <h3 className="text-lg font-medium text-label mb-2">{t('error.loadFailedTitle')}</h3>
                       <p className="text-sm text-label-secondary mb-1 max-w-md mx-auto">
-                        {discoverFetchError || 'Something went wrong reaching our servers.'}
+                        {discoverFetchError || t('error.loadFailedFallback')}
                       </p>
                       <p className="text-xs text-label-tertiary mb-6 max-w-md mx-auto leading-relaxed">
-                        Common causes: ad blocker / privacy extension blocking{' '}
-                        <code className="font-mono text-[10px]">supabase.co</code>, unstable network,
-                        or device clock significantly out of sync. Try disabling extensions or refreshing.
+                        <Trans t={t} i18nKey="error.commonCauses" components={{ code: <code className="font-mono text-[10px]" /> }} />
                       </p>
                       <div className="flex gap-2 justify-center">
                         <button
                           onClick={retryDiscoverFetch}
                           className="px-5 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
                         >
-                          Try again
+                          {t('error.tryAgain')}
                         </button>
                         <button
                           onClick={() => window.location.reload()}
                           className="px-5 py-2 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl text-sm font-medium transition-colors border border-background-tertiary"
                         >
-                          Hard reload
+                          {t('error.hardReload')}
                         </button>
                       </div>
                     </div>
@@ -1474,12 +1474,12 @@ function IndexPage() {
                       降级 + 重试(多为间歇性,重试常能成功),不再触发整页白屏。 */}
                   <ErrorBoundary fallback={({ reset }) => (
                     <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
-                      <p className="text-sm text-label-secondary">Something went wrong loading this page.</p>
+                      <p className="text-sm text-label-secondary">{t('error.pageError')}</p>
                       <button
                         onClick={reset}
                         className="px-4 py-2 rounded-full bg-accent text-white text-sm font-medium cursor-pointer hover:bg-accent/90"
                       >
-                        Retry
+                        {t('error.retry')}
                       </button>
                     </div>
                   )}>
@@ -1673,7 +1673,7 @@ function IndexPage() {
                     <button
                       type="button"
                       onClick={exitImmerse}
-                      aria-label="Close immersive view"
+                      aria-label={t('closeImmersive')}
                       style={{
                         position: 'absolute',
                         top: 'max(env(safe-area-inset-top, 12px), 12px)',

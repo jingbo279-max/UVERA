@@ -1,0 +1,83 @@
+{
+  "header": {
+    "eyebrow": "Account",
+    "subscriptionTitle": "Subscription",
+    "subscriptionSubtitle": "Manage your plan and tokens",
+    "topupTitle": "Top up Tokens",
+    "topupSubtitle": "Top up Tokens to unlock paid drama episodes"
+  },
+  "tabs": {
+    "subscription": "Subscription",
+    "topup": "Top up"
+  },
+  "modal": {
+    "close": "Close"
+  },
+  "balance": {
+    "currentBalance": "Current Balance",
+    "tokensUnit": "Tokens",
+    "topUp": "Top up"
+  },
+  "plans": {
+    "choosePlan": "Choose a plan",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "yearlyOff": "20% OFF",
+    "popular": "Popular",
+    "currentPlan": "Current plan",
+    "priceFree": "Free",
+    "oneTime": "one-time",
+    "perMonthSuffix": "/mo",
+    "saveYr": "Save ${{n}}/yr",
+    "upgradeTo": "Upgrade to {{name}}",
+    "downgradeTo": "Downgrade to {{name}}",
+    "getPlan": "Get {{name}}",
+    "freeDesc": "Free access to basic features",
+    "credits": {
+      "perDay": "{{n}} tokens / day",
+      "perMonth": "{{n}} tokens / month"
+    },
+    "features": {
+      "res480": "480p video output",
+      "res720": "720p video output",
+      "res1080": "1080p video output",
+      "res1080Upscale": "1080p video output today · 4K upscale pipeline in development",
+      "actors_one": "{{count}} Actor",
+      "actors_other": "{{count}} Actors",
+      "modelFast": "Seedance 2.0 Fast model",
+      "modelPro": "Seedance 2.0 Pro model",
+      "watermarked": "Watermarked output (uvera.ai)",
+      "noWatermark": "No watermark",
+      "seriesCreation": "Series creation enabled",
+      "seriesFlow": "Series + Flow editor (full creative control)",
+      "dramaMembership": "Drama membership: watch \"member-free\" episodes at no cost",
+      "freeTokens": "6 daily login tokens + 20 welcome tokens",
+      "monthlyTokens": "{{n}} monthly tokens + 6 daily login tokens"
+    }
+  },
+  "checkout": {
+    "pleaseSignIn": "Please sign in first.",
+    "existingSubscription": "You already have an active subscription. Opening the Customer Portal to switch plans — downgrades take effect at the end of your current billing period.",
+    "failed": "Checkout failed",
+    "failedWithReason": "Checkout failed: {{message}}"
+  },
+  "banner": {
+    "paymentReceived": "Payment received",
+    "addingTokens": "Adding tokens to your account…",
+    "paymentConfirmed": "Payment confirmed",
+    "tokensAdded": "+{{n}} tokens added · tier: {{tier}}",
+    "stillProcessing": "Still processing",
+    "timeoutHint": "Your tokens should appear within a few minutes. Refresh the page or check Settings → Wallet."
+  },
+  "topup": {
+    "waiting": "Payment confirmed — Tokens arriving (≤30s)…",
+    "credited": "✅ Top-up successful — Tokens credited to your balance.",
+    "cancelled": "Top-up cancelled — pick a package to try again.",
+    "noSessionUrl": "No session URL",
+    "buyTokens": "Buy Tokens",
+    "firstTimeBadge": "First-time 2×",
+    "tokensUnit": "Tokens",
+    "bonus": "+{{n}} bonus",
+    "rateNote": "$1 = 20 Tokens · Secure payment via Stripe."
+  }
+}

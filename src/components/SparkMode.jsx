@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   CaretUp, CaretDown, Heart, BookmarkSimple, ShareFat, ChatCircle,
   FilmStrip, SpeakerHigh, SpeakerSlash, DotsThree,
@@ -81,6 +82,7 @@ export default function SparkMode({
                          //   when user reaches end of feed. Parent should re-fetch and pass
                          //   updated allItems. If omitted, the refresh button is hidden.
 }) {
+  const { t } = useTranslation('spark');
   /* ── Feed ─────────────────────────────────────────────────────────────────
    * §2026-05-23 fei: rewrote ordering.
    *
@@ -347,12 +349,12 @@ export default function SparkMode({
     if (isNaN(d.getTime())) return null;
     const diff = Date.now() - d.getTime();
     const min = Math.floor(diff / 60000);
-    if (min < 1)   return 'Just now';
-    if (min < 60)  return `${min}m ago`;
+    if (min < 1)   return t('time.justNow');
+    if (min < 60)  return t('time.minutesAgo', { n: min });
     const hr = Math.floor(min / 60);
-    if (hr < 24)   return `${hr}h ago`;
+    if (hr < 24)   return t('time.hoursAgo', { n: hr });
     const day = Math.floor(hr / 24);
-    if (day < 7)   return `${day}d ago`;
+    if (day < 7)   return t('time.daysAgo', { n: day });
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   };
 
@@ -876,23 +878,23 @@ export default function SparkMode({
     if (!item) return;
     const shareUrl = `${window.location.origin}/discover/s/${item.id}`;
     const shareTitle = item.title || 'Uvera';
-    const shareText = `Check out this video on Uvera: ${shareTitle}`;
+    const shareText = t('share.checkOut', { title: shareTitle });
     try {
       if (navigator.share) {
         await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
-        setShareToast('Link copied to clipboard');
+        setShareToast(t('share.linkCopied'));
         setTimeout(() => setShareToast(null), 2000);
       } else {
         // Last resort fallback
-        prompt('Copy this link:', shareUrl);
+        prompt(t('share.copyPrompt'), shareUrl);
       }
     } catch (err) {
       // AbortError = user dismissed share sheet — silent. Other errors log only.
       if (err && err.name !== 'AbortError') console.warn('Share failed:', err);
     }
-  }, [item]);
+  }, [item, t]);
 
   /* §2026-05-25 fei: use shared downloadVideo helper (handles CF Stream
      pre-process). The old inline fetch→blob worked for R2 but failed for
@@ -902,17 +904,17 @@ export default function SparkMode({
     if (!item?.video) return;
     try {
       await downloadVideo(item.video, item.title, {
-        onPrepare:  () => setSparkDownloadStatus('准备 MP4 中…'),
-        onProgress: (pct) => setSparkDownloadStatus(`Cloudflare Stream 生成 MP4… ${pct}%`),
-        onDownload: () => setSparkDownloadStatus('下载中…'),
+        onPrepare:  () => setSparkDownloadStatus(t('download.preparing')),
+        onProgress: (pct) => setSparkDownloadStatus(t('download.generating', { pct })),
+        onDownload: () => setSparkDownloadStatus(t('download.downloading')),
       });
     } catch (e) {
       console.error('Download failed:', e);
-      alert('下载失败：' + (e.message || '未知错误'));
+      alert(t('download.failed', { message: e.message || t('download.unknownError') }));
     } finally {
       setSparkDownloadStatus(null);
     }
-  }, [item?.video, item?.title]);
+  }, [item?.video, item?.title, t]);
 
   /* ── Navigation helpers ───────────────────────────────────────────────── */
   /* togglePlay：若当前 item 已 ended → 走"重播"路径（清 ended、reset currentTime、play）；
@@ -1566,10 +1568,10 @@ export default function SparkMode({
           >
             <div style={{ fontSize: 44, marginBottom: 4 }}>🎉</div>
             <div style={{ color: 'white', fontSize: 18, fontWeight: 600, textAlign: 'center' }}>
-              已看完所有视频
+              {t('endOfFeed.title')}
             </div>
             <div style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, textAlign: 'center', maxWidth: 280, lineHeight: 1.5 }}>
-              You've watched everything in this feed. Refresh to pull the latest, or jump back to the top.
+              {t('endOfFeed.subtitle')}
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
               {typeof onRefreshFeed === 'function' && (
@@ -1582,7 +1584,7 @@ export default function SparkMode({
                     border: 'none', cursor: 'pointer',
                   }}
                 >
-                  🔄 刷新看更多
+                  {t('endOfFeed.refresh')}
                 </button>
               )}
               <button
@@ -1595,7 +1597,7 @@ export default function SparkMode({
                   backdropFilter: 'blur(8px)', cursor: 'pointer',
                 }}
               >
-                ⬆ 返回顶部
+                {t('endOfFeed.backToTop')}
               </button>
             </div>
           </div>
@@ -1659,7 +1661,7 @@ export default function SparkMode({
               }}>
                 <GlassButton
                   onClick={() => onMore?.(item)}
-                  aria-label="More"
+                  aria-label={t('actions.more')}
                   variant="prominent"
                   size="regular"
                 >
@@ -1695,7 +1697,7 @@ export default function SparkMode({
                       cursor: item.artistId && onUserProfile ? 'pointer' : 'default',
                       flexShrink: 0,
                     }}
-                    aria-label={`View ${item.artist ?? 'creator'} profile`}
+                    aria-label={t('author.viewProfile', { name: item.artist ?? t('author.fallbackName') })}
                   >
                     <AuthorAvatar url={item.artistAvatarUrl} name={item.artist} className="w-9 h-9" iconSize={22} />
                     <span style={{
@@ -1703,7 +1705,7 @@ export default function SparkMode({
                       flexShrink: 0, maxWidth: 130,
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}>
-                      {item.artist ?? 'Creator'}
+                      {item.artist ?? t('author.fallbackName')}
                     </span>
                   </button>
                   {/* 2026-05-06 Leon — Follow 持久化（同 desktop right pane）。
@@ -1728,7 +1730,7 @@ export default function SparkMode({
                           flexShrink: 0,
                         }}
                       >
-                        {isFollowing ? 'Following' : '+ Follow'}
+                        {isFollowing ? t('actions.following') : t('actions.follow')}
                       </button>
                     );
                   })()}
@@ -1773,22 +1775,22 @@ export default function SparkMode({
               <MobileActionBtn
                 onClick={() => toggleSave?.(item.id)}
                 icon={<BookmarkSimple size={26} weight={isSaved ? 'fill' : 'regular'} style={{ color: isSaved ? '#fbbf24' : 'white' }} />}
-                label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? 'Saved' : 'Save')}
+                label={item.savesCount > 0 ? formatCompactNumber(item.savesCount) : (isSaved ? t('actions.saved') : t('actions.save'))}
               />
               <MobileActionBtn
                 /* §2026-06-10 — Comment 按钮:打开移动端评论 sheet(接真实数据)。 */
                 onClick={() => setMobileCommentsOpen(true)}
                 icon={<ChatCircle size={27} weight="regular" style={{ color: 'white' }} />}
-                label={liveCommentsCount > 0 ? formatCompactNumber(liveCommentsCount) : 'Comment'}
+                label={liveCommentsCount > 0 ? formatCompactNumber(liveCommentsCount) : t('actions.comment')}
               />
               <MobileActionBtn
                 onClick={() => toggleLike?.(item.id)}
                 icon={<Heart size={28} weight={isLiked ? 'fill' : 'regular'} style={{ color: isLiked ? '#ff4d4f' : 'white' }} />}
-                label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? 'Liked' : 'Like')}
+                label={item.likesCount > 0 ? formatCompactNumber(item.likesCount) : (isLiked ? t('actions.liked') : t('actions.like'))}
               />
               <MobileActionBtn
                 icon={<ShareFat size={26} weight="regular" style={{ color: 'white' }} />}
-                label="Share"
+                label={t('actions.share')}
               />
               {/* §2026-05-29 Leon round-105 — Mobile Recast button 删除 (Recast 取消) */}
             </div>
@@ -1805,7 +1807,7 @@ export default function SparkMode({
                     ? <SpeakerSlash size={26} weight="fill" style={{ color: 'white' }} />
                     : <SpeakerHigh  size={26} weight="fill" style={{ color: 'white' }} />
                 }
-                label={isMuted ? 'Muted' : 'Sound'}
+                label={isMuted ? t('actions.muted') : t('actions.sound')}
               />
               <MobileActionBtn
                 onClick={() => setIsFullscreen((v) => !v)}
@@ -1814,7 +1816,7 @@ export default function SparkMode({
                     ? <CornersIn  size={22} weight="bold" style={{ color: 'white' }} />
                     : <CornersOut size={22} weight="bold" style={{ color: 'white' }} />
                 }
-                label={isFullscreen ? 'Exit' : 'Full'}
+                label={isFullscreen ? t('actions.exitFullscreen') : t('actions.fullscreen')}
               />
             </div>
           </div>
@@ -1922,7 +1924,7 @@ export default function SparkMode({
                       color: 'white', fontSize: 12, fontWeight: 600, cursor: 'pointer',
                       fontVariantNumeric: 'tabular-nums',
                     }}
-                    aria-label={`Playback speed ${playbackRate}x`}
+                    aria-label={t('controls.playbackSpeed', { rate: playbackRate })}
                   >
                     {playbackRate}x
                   </button>
@@ -1950,7 +1952,7 @@ export default function SparkMode({
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           cursor: 'pointer',
                         }}
-                        aria-label="Rotate to landscape"
+                        aria-label={t('controls.rotateToLandscape')}
                       >
                         <DeviceRotate size={16} weight="bold" style={{ color: 'white' }} />
                       </button>
@@ -1984,14 +1986,14 @@ export default function SparkMode({
                 <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/25" />
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-white">
-                    Comments · {formatCompactNumber(liveCommentsCount)}
+                    {t('comments.titleWithCount', { count: formatCompactNumber(liveCommentsCount) })}
                   </p>
                   <button
                     onClick={() => setMobileCommentsOpen(false)}
                     className="text-white/60 hover:text-white text-sm cursor-pointer px-2"
-                    aria-label="Close comments"
+                    aria-label={t('comments.close')}
                   >
-                    Done
+                    {t('comments.done')}
                   </button>
                 </div>
               </div>
@@ -2017,11 +2019,11 @@ export default function SparkMode({
                 {currentUserId ? (
                   <CommentComposer
                     busy={commentsApi.posting}
-                    placeholder="Say something..."
+                    placeholder={t('comments.placeholder')}
                     onSubmit={async (body, mentions) => { await commentsApi.post(body, null, null, mentions); }}
                   />
                 ) : (
-                  <p className="text-center text-white/50 text-sm py-2">登录后参与评论</p>
+                  <p className="text-center text-white/50 text-sm py-2">{t('comments.signInToComment')}</p>
                 )}
               </div>
             </div>
@@ -2147,7 +2149,7 @@ export default function SparkMode({
           {onBack && (
             <OverlayCtrlBtn
               onClick={onBack}
-              ariaLabel="Close Spark"
+              ariaLabel={t('controls.closeSpark')}
               className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full"
               style={{
                 opacity: showControls ? 1 : 0,
@@ -2169,7 +2171,7 @@ export default function SparkMode({
             <button
               onClick={togglePlay}
               className="absolute inset-0 flex items-center justify-center cursor-pointer"
-              aria-label="Play"
+              aria-label={t('controls.play')}
             >
               {/* T0 hero — .glass-hero utility (Phase 1 refactor 2026-05-06).
                * Spec 详见 glass.css + decision doc 2026-05-03-liquid-glass-
@@ -2249,12 +2251,12 @@ export default function SparkMode({
                   disabled={!item.artistId || !onUserProfile}
                   className="flex items-center gap-3 flex-1 min-w-0 group cursor-pointer disabled:cursor-default text-left"
                   type="button"
-                  aria-label={`View ${item.artist ?? 'creator'} profile`}
+                  aria-label={t('author.viewProfile', { name: item.artist ?? t('author.fallbackName') })}
                 >
                   <AuthorAvatar url={item.artistAvatarUrl} name={item.artist} className="w-10 h-10 group-hover:opacity-80 transition-opacity" iconSize={24} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-vision-primary truncate group-hover:underline underline-offset-2">
-                      {item.artist ?? 'Anonymous Creator'}
+                      {item.artist ?? t('author.anonymous')}
                     </p>
                     <p className="text-xs text-vision-secondary truncate">
                       @{(item.artist ?? 'creator').toLowerCase().replace(/\s+/g, '')}
@@ -2281,7 +2283,7 @@ export default function SparkMode({
                           : 'bg-accent text-white hover:bg-accent/90'
                       }`}
                     >
-                      {isFollowing ? 'Following' : '+ Follow'}
+                      {isFollowing ? t('actions.following') : t('actions.follow')}
                     </button>
                   );
                 })()}
@@ -2311,7 +2313,7 @@ export default function SparkMode({
               {/* Comments section — 真实数据(useComments / commentService) */}
               <div className="border-t border-white/8 pt-4">
                 <p className="text-xs text-vision-secondary mb-4">
-                  Comments · {formatCompactNumber(liveCommentsCount)}
+                  {t('comments.titleWithCount', { count: formatCompactNumber(liveCommentsCount) })}
                 </p>
                 <CommentList
                   comments={commentsApi.comments}
@@ -2335,7 +2337,7 @@ export default function SparkMode({
                 <CommentComposer
                   autoFocus
                   busy={commentsApi.posting}
-                  placeholder="Say something..."
+                  placeholder={t('comments.placeholder')}
                   onSubmit={async (body, mentions) => {
                     await commentsApi.post(body, null, null, mentions);
                     setCommentExpanded(false);
@@ -2349,18 +2351,18 @@ export default function SparkMode({
                     disabled={!currentUserId}
                     className="surface-sunken flex-1 min-w-0 h-9 rounded-full px-3 text-left text-sm text-vision-tertiary transition-colors cursor-pointer disabled:cursor-not-allowed"
                     type="button"
-                    aria-label="Open comment editor"
+                    aria-label={t('comments.openEditor')}
                   >
-                    {currentUserId ? 'Say something...' : '登录后参与评论'}
+                    {currentUserId ? t('comments.placeholder') : t('comments.signInToComment')}
                   </button>
                   <CountActionBtn Icon={Heart} active={isLiked} activeColor="text-red-500"
                     count={item.likesCount} onClick={() => toggleLike?.(item.id)}
-                    ariaLabel={isLiked ? 'Unlike' : 'Like'} />
+                    ariaLabel={isLiked ? t('actions.unlike') : t('actions.like')} />
                   <CountActionBtn Icon={BookmarkSimple} active={isSaved} activeColor="text-amber-400"
                     count={item.savesCount} onClick={() => toggleSave?.(item.id)}
-                    ariaLabel={isSaved ? 'Unsave' : 'Save'} />
+                    ariaLabel={isSaved ? t('actions.unsave') : t('actions.save')} />
                   <CountActionBtn Icon={ShareFat} hasCount={false}
-                    onClick={handleShare} ariaLabel="Share" />
+                    onClick={handleShare} ariaLabel={t('actions.share')} />
                 </div>
               )}
             </div>
@@ -2373,7 +2375,7 @@ export default function SparkMode({
       {isLoadingBranch && isSmallScreen && (
         <div className="absolute z-[100] flex items-center gap-2 bg-black/70 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/20 animate-fade-in shadow-2xl bottom-24 right-4">
           <CircleNotch size={18} className="text-white animate-spin" />
-          <span className="text-white text-sm font-medium tracking-wide">下段视频加载中...</span>
+          <span className="text-white text-sm font-medium tracking-wide">{t('loading.nextVideo')}</span>
         </div>
       )}
 
@@ -2398,13 +2400,14 @@ export default function SparkMode({
  * 旧实现 onError 只 display:none → 留空洞。这里失败/缺失统一回退到渐变占位。
  * URL 变化(切视频)自动重置 error 态。 */
 function AuthorAvatar({ url, name, className = '', iconSize = 22 }) {
+  const { t } = useTranslation('spark');
   const [errored, setErrored] = useState(false);
   useEffect(() => { setErrored(false); }, [url]);
   if (url && !errored) {
     return (
       <img
         src={url}
-        alt={name ?? 'avatar'}
+        alt={name ?? t('author.avatarAlt')}
         className={`rounded-full object-cover flex-shrink-0 bg-white/6 ${className}`}
         referrerPolicy="no-referrer"
         onError={() => setErrored(true)}

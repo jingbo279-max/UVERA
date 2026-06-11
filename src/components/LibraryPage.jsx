@@ -15,6 +15,7 @@ import { downloadVideo } from '../utils/downloadVideo';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { isLoopSelf } from '../utils/contentType';
 import InlineCharacterCreator from './InlineCharacterCreator';
+import { useTranslation } from 'react-i18next';
 
 /*
  * LibraryPage — IA-v2 §3.2
@@ -29,11 +30,11 @@ import InlineCharacterCreator from './InlineCharacterCreator';
  * §2026-05-29 Leon round-105 — Recasts tab 完全删除 (Recast 产品功能取消)。
  */
 const TABS = [
-  { value: 'avatars',     label: 'Avatars',     icon: Smiley       },
-  { value: 'works',       label: 'Works',       icon: FilmSlate    },
-  { value: 'series',      label: 'Series',      icon: FilmStrip    },
-  { value: 'uploads',     label: 'Uploads',     icon: CloudArrowUp },
-  { value: 'drafts',      label: 'Drafts',      icon: PencilSimple },
+  { value: 'avatars',     labelKey: 'tabs.avatars',     icon: Smiley       },
+  { value: 'works',       labelKey: 'tabs.works',       icon: FilmSlate    },
+  { value: 'series',      labelKey: 'tabs.series',      icon: FilmStrip    },
+  { value: 'uploads',     labelKey: 'tabs.uploads',     icon: CloudArrowUp },
+  { value: 'drafts',      labelKey: 'tabs.drafts',      icon: PencilSimple },
 ];
 
 const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
@@ -98,6 +99,7 @@ const SeriesTreeNode = ({ node, allNodes, onPlay }) => {
  * 浏览器原生破图占位 "Avatar" alt-text(甲方报)。img 不直接放 div 里裸跑,
  * 抽出本组件维持每卡独立 loading/error state。 */
 function AvatarThumbCard({ char, onClick, onDelete }) {
+  const { t } = useTranslation('library');
   const [imgReady, setImgReady] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   return (
@@ -118,7 +120,7 @@ function AvatarThumbCard({ char, onClick, onDelete }) {
       {char.photo_url && !imgFailed && (
         <img
           src={char.photo_url}
-          alt="Avatar"
+          alt={t('avatarCard.alt')}
           loading="lazy"
           decoding="async"
           onLoad={() => setImgReady(true)}
@@ -130,7 +132,7 @@ function AvatarThumbCard({ char, onClick, onDelete }) {
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-4">
         <div className="flex justify-between items-start">
           <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-            Base Actor
+            {t('avatarCard.baseActor')}
           </span>
           <button onClick={onDelete} className="p-1.5 bg-black/40 hover:bg-red-500/80 rounded-full text-white backdrop-blur-md transition-colors">
             <Trash size={14} weight="fill" />
@@ -138,7 +140,7 @@ function AvatarThumbCard({ char, onClick, onDelete }) {
         </div>
         <div>
           <p className="text-white text-sm font-medium">#{char.id.substring(0, 5)}</p>
-          <p className="text-white/70 text-xs mt-1">Tap to view derived Characters</p>
+          <p className="text-white/70 text-xs mt-1">{t('avatarCard.tapToView')}</p>
         </div>
       </div>
     </div>
@@ -146,6 +148,7 @@ function AvatarThumbCard({ char, onClick, onDelete }) {
 }
 
 export default function LibraryPage({ sidebarMode, isSmallScreen }) {
+  const { t } = useTranslation('library');
   const navigate = useNavigate();
   /* 2026-05-14 Leon — tab ↔ URL 双向同步 (修「Library/Works 刷新回上一级」)。
      之前 tab 纯 local state,刷新 /library/works 落回默认 avatars,用户感知像
@@ -227,13 +230,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleDeleteCharacter = async (charId, e) => {
     e.stopPropagation();
-    if (!confirm('Delete this avatar? Avatar quota is limited and this cannot be undone.')) return;
+    if (!confirm(t('avatars.deleteConfirm'))) return;
     try {
       const { error } = await supabase.from('characters').delete().eq('id', charId);
       if (error) throw error;
       setAvatars(prev => prev.filter(c => c.id !== charId));
     } catch(err) {
-      alert('Delete failed: ' + err.message);
+      alert(t('errors.deleteFailed', { message: err.message }));
     }
   };
 
@@ -372,13 +375,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
     if (!selectedWork?.video) return;
     try {
       await downloadVideo(selectedWork.video, selectedWork.title, {
-        onPrepare:  () => setDownloadStatus('准备视频中...'),
-        onProgress: (pct) => setDownloadStatus(`Cloudflare Stream 正在生成 MP4… ${pct}%`),
-        onDownload: () => setDownloadStatus('下载中...'),
+        onPrepare:  () => setDownloadStatus(t('download.preparing')),
+        onProgress: (pct) => setDownloadStatus(t('download.generating', { pct })),
+        onDownload: () => setDownloadStatus(t('download.downloading')),
       });
     } catch (e) {
       console.error('Download failed:', e);
-      alert('下载失败：' + (e.message || '未知错误') + '\n\n如果一直失败，可以右键视频画面 → Save Video As 作为兜底。');
+      alert(t('download.failed', { message: e.message || t('download.unknownError') }));
     } finally {
       setDownloadStatus(null);
     }
@@ -569,7 +572,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       }
     } catch (err) {
       console.error('Toggle error:', err);
-      alert('Action failed: ' + err.message);
+      alert(t('errors.actionFailed', { message: err.message }));
     } finally {
       setIsToggling(false);
     }
@@ -615,7 +618,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       }
     } catch (err) {
       console.error('[allow_download] toggle error:', err);
-      alert('Update failed: ' + err.message);
+      alert(t('errors.updateFailed', { message: err.message }));
     } finally {
       setIsTogglingAllowDownload(false);
     }
@@ -627,14 +630,14 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const handleDeleteWork = async () => {
     if (!selectedWork) return;
     if (selectedWork.published) {
-      alert('Cannot delete a public work. Make it Private first.');
+      alert(t('deleteWork.publicBlocked'));
       return;
     }
     if (selectedWork.type === 'series') {
-      alert('Series deletion is not yet supported. Delete individual episodes instead.');
+      alert(t('deleteWork.seriesBlocked'));
       return;
     }
-    if (!confirm(`Delete "${selectedWork.title || 'Untitled'}"? This cannot be undone.`)) return;
+    if (!confirm(t('deleteWork.confirm', { title: selectedWork.title || t('works.untitled') }))) return;
     setIsDeletingWork(true);
     try {
       const { error } = await supabase
@@ -646,7 +649,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       setSelectedWork(null);
     } catch (err) {
       console.error('Delete work error:', err);
-      alert('Delete failed: ' + err.message);
+      alert(t('errors.deleteFailed', { message: err.message }));
     } finally {
       setIsDeletingWork(false);
     }
@@ -673,7 +676,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
 
   const handleBulkDeleteWorks = async () => {
     if (selectedWorksForDelete.length === 0) return;
-    if (!confirm(`Delete ${selectedWorksForDelete.length} Private work${selectedWorksForDelete.length > 1 ? 's' : ''}? This cannot be undone.`)) return;
+    if (!confirm(t('bulkDelete.confirm', { count: selectedWorksForDelete.length }))) return;
     setIsBulkDeletingWorks(true);
     try {
       const { error } = await supabase
@@ -686,7 +689,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       setIsWorksBulkDeleteMode(false);
     } catch (err) {
       console.error('Bulk delete works error:', err);
-      alert('Bulk delete failed: ' + err.message);
+      alert(t('errors.bulkDeleteFailed', { message: err.message }));
     } finally {
       setIsBulkDeletingWorks(false);
     }
@@ -695,19 +698,19 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
   const handleShare = async () => {
     if (!selectedWork) return;
     try {
-      const shareText = `Check out this cinematic video I made: ${selectedWork.title} - ${selectedWork.video}`;
+      const shareText = t('share.text', { title: selectedWork.title, url: selectedWork.video });
       if (navigator.share) {
         await navigator.share({ title: selectedWork.title, text: shareText, url: selectedWork.video });
       } else {
         await navigator.clipboard.writeText(shareText);
-        alert('Share link copied to clipboard.');
+        alert(t('share.copied'));
       }
-      
+
       const res = await handleShareCredits();
       if (res.success) {
-        alert(`Shared! +10 credits awarded. (Today: ${res.newCount}/3)`);
+        alert(t('share.rewarded', { n: res.newCount }));
       } else if (res.reason === 'daily_limit_reached') {
-        alert('Daily share limit reached (3/3). Come back tomorrow.');
+        alert(t('share.dailyLimit'));
       }
     } catch (err) {
       console.log('Share canceled or failed', err);
@@ -833,9 +836,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
       >
         {/* Page title */}
         <div className="mb-6">
-          <h1 className="text-3xl font-semibold text-label">Library</h1>
+          <h1 className="text-3xl font-semibold text-label">{t('title')}</h1>
           <p className="text-sm text-label-secondary mt-1">
-            Manage your Avatars, Works, and Drafts.
+            {t('subtitle')}
           </p>
         </div>
 
@@ -846,17 +849,17 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         {isSmallScreen ? (
           <div className="overflow-x-auto -mx-4 px-4 mb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex gap-2 w-max">
-              {TABS.map(t => (
+              {TABS.map(tb => (
                 <button
-                  key={t.value}
-                  onClick={() => setTab(t.value)}
+                  key={tb.value}
+                  onClick={() => setTab(tb.value)}
                   className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    tab === t.value
+                    tab === tb.value
                       ? 'bg-label text-background'
                       : 'bg-background-tertiary text-label-secondary hover:text-label'
                   }`}
                 >
-                  {t.label}
+                  {t(tb.labelKey)}
                 </button>
               ))}
             </div>
@@ -864,7 +867,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         ) : (
           <div className="flex justify-center mb-10">
             <SegmentedControl
-              segments={TABS}
+              segments={TABS.map(tb => ({ ...tb, label: t(tb.labelKey) }))}
               value={tab}
               onChange={setTab}
               className="w-[500px]"
@@ -899,15 +902,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <Smiley size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">No Actors yet</p>
+                <p className="text-xl font-medium text-label mb-2">{t('avatars.empty.title')}</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  Open the camera or upload a photo to build your first Actor.
+                  {t('avatars.empty.description')}
                 </p>
                 <button
                   onClick={() => setIsAddingActor(true)}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
                 >
-                  Open camera to create Actor
+                  {t('avatars.empty.cta')}
                 </button>
               </div>
             ) : sourceAvatars.length === 0 ? null : (
@@ -946,25 +949,26 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     return (
                       <div
                         className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary/50 bg-background-secondary/30 flex flex-col items-center justify-center gap-2 px-3 py-4 text-center"
-                        title={`You've reached your ${tierLabel} plan limit (${actorLimit} Actor${actorLimit > 1 ? 's' : ''})`}
+                        title={t('avatars.locked.limitTitle', { tier: tierLabel, count: actorLimit })}
                       >
                         <div className="w-10 h-10 rounded-full bg-fill-secondary flex items-center justify-center mb-1">
                           <Lock size={20} weight="fill" className="text-label-tertiary" />
                         </div>
                         <span className="text-[10px] font-semibold text-label-tertiary tracking-widest uppercase leading-none">
-                          {nextLabel ? `Locked · Upgrade to ${nextLabel}` : 'Locked · Highest tier'}
+                          {nextLabel ? t('avatars.locked.upgradeTo', { tier: nextLabel }) : t('avatars.locked.highestTier')}
                         </span>
-                        <span className="text-sm font-medium text-label">New Actor</span>
+                        <span className="text-sm font-medium text-label">{t('avatars.newActor')}</span>
                         <span className="text-[11px] text-label-secondary leading-snug px-1">
-                          Your {tierLabel} plan includes {actorLimit} Actor{actorLimit > 1 ? 's' : ''}
-                          {nextLabel ? `. Upgrade for more slots.` : ' — this is the highest tier.'}
+                          {nextLabel
+                            ? t('avatars.locked.planIncludesUpgrade', { tier: tierLabel, count: actorLimit })
+                            : t('avatars.locked.planIncludesHighest', { tier: tierLabel, count: actorLimit })}
                         </span>
                         {nextTier && (
                           <button
                             onClick={handleUpgrade}
                             className="mt-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent hover:bg-accent/90 text-white text-[11px] font-medium transition-colors cursor-pointer"
                           >
-                            Upgrade Plan
+                            {t('avatars.locked.upgradePlan')}
                             <ArrowRight size={11} />
                           </button>
                         )}
@@ -978,10 +982,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       onClick={() => setIsAddingActor(true)}
                       disabled={isAddingActor}
                       className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-tertiary hover:text-accent hover:border-accent/50 hover:bg-accent/5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                      title={isAddingActor ? 'Creator already open above' : 'Create a new Actor from a photo'}
+                      title={isAddingActor ? t('avatars.creatorOpenTitle') : t('avatars.newActorTitle')}
                     >
                       <Plus size={24} className="mb-2" />
-                      <span className="text-sm font-medium">New Actor</span>
+                      <span className="text-sm font-medium">{t('avatars.newActor')}</span>
                       <span className="text-[10px] opacity-70 mt-1">({sourceAvatars.length}/{actorLimit})</span>
                     </button>
                   );
@@ -1004,7 +1008,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     disabled={isBulkDeletingWorks}
                     className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary disabled:opacity-50 transition-colors"
                   >
-                    Cancel
+                    {t('actions.cancel')}
                   </button>
                   <button
                     onClick={handleBulkDeleteWorks}
@@ -1012,9 +1016,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     className="px-3 py-1.5 rounded-full text-xs text-white bg-red-500 hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-colors"
                   >
                     {isBulkDeletingWorks ? (
-                      <><CircleNotch size={12} className="animate-spin" /> Deleting…</>
+                      <><CircleNotch size={12} className="animate-spin" /> {t('bulkDelete.deleting')}</>
                     ) : (
-                      <><Trash size={12} weight="fill" /> Delete {selectedWorksForDelete.length || ''}</>
+                      <><Trash size={12} weight="fill" /> {t('actions.delete')} {selectedWorksForDelete.length || ''}</>
                     )}
                   </button>
                 </>
@@ -1024,19 +1028,19 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     onClick={() => setWorksRefreshSeq(s => s + 1)}
                     disabled={isLoadingWorks}
                     className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                    title="Reload works list"
+                    title={t('works.refreshTitle')}
                   >
                     {isLoadingWorks
-                      ? <><CircleNotch size={12} className="animate-spin" /> Loading…</>
-                      : <><ArrowsClockwise size={12} /> Refresh</>}
+                      ? <><CircleNotch size={12} className="animate-spin" /> {t('loading')}</>
+                      : <><ArrowsClockwise size={12} /> {t('works.refresh')}</>}
                   </button>
                   {works.some(w => !w.published && w.type !== 'series') && (
                     <button
                       onClick={enterBulkDeleteMode}
                       className="px-3 py-1.5 rounded-full text-xs text-label-secondary border border-background-tertiary hover:bg-background-secondary hover:text-red-500 flex items-center gap-1.5 transition-colors"
-                      title="Bulk delete Private works"
+                      title={t('bulkDelete.enterTitle')}
                     >
-                      <Trash size={12} /> Bulk delete
+                      <Trash size={12} /> {t('bulkDelete.enter')}
                     </button>
                   )}
                 </>
@@ -1051,15 +1055,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <FilmSlate size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">No video works yet</p>
+                <p className="text-xl font-medium text-label mb-2">{t('works.empty.title')}</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  You haven't generated any video stories yet.
+                  {t('works.empty.description')}
                 </p>
                 <button
                   onClick={() => window.location.href='/create'}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition"
                 >
-                  Generate a story
+                  {t('works.empty.cta')}
                 </button>
               </div>
             ) : (
@@ -1108,7 +1112,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}
-                          alt="Work thumbnail"
+                          alt={t('works.thumbnailAlt')}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 group-hover:opacity-100"
                           onError={(e) => { e.currentTarget.style.display = 'none'; }}
                         />
@@ -1132,27 +1136,27 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                         <div className="flex justify-end items-start gap-2">
                           {work.type === 'series' && (
                             <span className="px-2 py-1 bg-accent/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1 absolute top-4 left-4 shadow-lg border border-accent/20">
-                              <TreeStructure size={14} weight="bold" /> Series
+                              <TreeStructure size={14} weight="bold" /> {t('badges.series')}
                             </span>
                           )}
                           {isFreeSegment && (
                             <span className="px-2 py-1 bg-emerald-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                              Free Mode
+                              {t('badges.freeMode')}
                             </span>
                           )}
                           {work.published ? (
                             <span className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                              Public
+                              {t('badges.public')}
                             </span>
                           ) : (
                             <span className="px-2 py-1 bg-background-tertiary/80 backdrop-blur-md rounded text-[10px] font-bold text-white uppercase tracking-wider">
-                              Private
+                              {t('badges.private')}
                             </span>
                           )}
                         </div>
 
                         <div>
-                          <p className="text-white text-base font-bold line-clamp-1">{work.title || 'Untitled'}</p>
+                          <p className="text-white text-base font-bold line-clamp-1">{work.title || t('works.untitled')}</p>
                           <p className="text-white/80 text-xs font-medium mt-0.5">#{work.id.substring(0, 5)}</p>
                         </div>
                       </div>
@@ -1172,20 +1176,20 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="animate-fade-in">
             {seriesLoading ? (
               <div className="min-h-[40vh] flex items-center justify-center text-label-secondary">
-                <CircleNotch size={20} className="animate-spin mr-2" /> Loading…
+                <CircleNotch size={20} className="animate-spin mr-2" /> {t('loading')}
               </div>
             ) : seriesError ? (
               <div className="min-h-[40vh] flex items-center justify-center text-red-500 text-sm">
-                Failed to load series: {seriesError}
+                {t('series.loadError', { error: seriesError })}
               </div>
             ) : seriesItems.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <FilmStrip size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">No series yet</p>
+                <p className="text-xl font-medium text-label mb-2">{t('series.empty.title')}</p>
                 <p className="text-sm text-label-secondary mb-6 max-w-md">
-                  Build a multi-episode story with a recurring cast. Save drafts and publish when ready.
+                  {t('series.empty.description')}
                 </p>
                 {/* 2026-05-13 Leon — 深链到 Create 频道的 Series mode
                     (/create/series 是已存在 creationLevel='series' 的 URL,
@@ -1195,23 +1199,23 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   to="/create/series"
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                 >
-                  <Plus size={14} /> Create a Series
+                  <Plus size={14} /> {t('series.empty.cta')}
                 </Link>
               </div>
             ) : (
               <div>
                 {/* Status counts header */}
                 <div className="flex items-center gap-4 mb-4 text-xs text-label-tertiary">
-                  <span>{seriesItems.length} total</span>
+                  <span>{t('counts.total', { n: seriesItems.length })}</span>
                   <span className="inline-flex items-center gap-1">
-                    <PencilSimple size={11} /> {seriesItems.filter(s => s.status === 'draft').length} draft
+                    <PencilSimple size={11} /> {t('series.counts.draft', { count: seriesItems.filter(s => s.status === 'draft').length })}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <CheckCircle size={11} /> {seriesItems.filter(s => s.status === 'published').length} published
+                    <CheckCircle size={11} /> {t('series.counts.published', { n: seriesItems.filter(s => s.status === 'published').length })}
                   </span>
                   {seriesItems.filter(s => s.status === 'archived').length > 0 && (
                     <span className="inline-flex items-center gap-1">
-                      <Archive size={11} /> {seriesItems.filter(s => s.status === 'archived').length} archived
+                      <Archive size={11} /> {t('series.counts.archived', { n: seriesItems.filter(s => s.status === 'archived').length })}
                     </span>
                   )}
                 </div>
@@ -1225,7 +1229,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     // updated and re-saved (republish updates the same Discover
                     // card via series:<id> tag lookup).
                     const isEditable = true;
-                    const editLabel = s.status === 'published' ? 'Edit' : 'Continue';
+                    const editLabel = s.status === 'published' ? t('actions.edit') : t('actions.continue');
                     return (
                       <div
                         key={s.id}
@@ -1251,11 +1255,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                               </div>
                             )}
                             <div className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-black/70 text-white border border-white/10">
-                              {s.status}
+                              {t(`series.status.${s.status}`, { defaultValue: s.status })}
                             </div>
                             {epCount > 0 && (
                               <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-[10px] font-medium bg-black/70 text-white">
-                                {epCount} ep{epCount === 1 ? '' : 's'}
+                                {t('series.epCount', { count: epCount })}
                               </div>
                             )}
                           </div>
@@ -1263,7 +1267,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                         <div className="p-4">
                           <Link to={`/series/${s.id}`} className="block">
                             <h3 className="text-base font-medium text-label mb-1 hover:text-accent transition-colors line-clamp-1">
-                              {s.title || 'Untitled series'}
+                              {s.title || t('series.untitled')}
                             </h3>
                           </Link>
                           {s.description && (
@@ -1272,8 +1276,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                           <div className="flex items-center justify-between text-[11px] text-label-tertiary mb-3">
                             <span>
                               {totalEp > 0 && epCount < totalEp
-                                ? `${epCount}/${totalEp} ready`
-                                : `${epCount} episode${epCount === 1 ? '' : 's'}`}
+                                ? t('series.readyOf', { ready: epCount, total: totalEp })
+                                : t('series.episodes', { count: epCount })}
                             </span>
                             <span>{new Date(s.updated_at).toLocaleDateString()}</span>
                           </div>
@@ -1282,7 +1286,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                               to={`/series/${s.id}`}
                               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-background hover:bg-background-tertiary rounded-full text-xs font-medium text-label transition-colors border border-background-tertiary"
                             >
-                              <Eye size={12} /> View
+                              <Eye size={12} /> {t('actions.view')}
                             </Link>
                             {isEditable && (
                               <Link
@@ -1304,7 +1308,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     to="/create"
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-label-secondary hover:text-accent transition-colors"
                   >
-                    <Plus size={14} /> Create another series
+                    <Plus size={14} /> {t('series.createAnother')}
                   </Link>
                 </div>
               </div>
@@ -1320,20 +1324,20 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
           <div className="animate-fade-in">
             {uploadsLoading ? (
               <div className="min-h-[40vh] flex items-center justify-center text-label-secondary">
-                <CircleNotch size={20} className="animate-spin mr-2" /> Loading…
+                <CircleNotch size={20} className="animate-spin mr-2" /> {t('loading')}
               </div>
             ) : uploadsError ? (
               <div className="min-h-[40vh] flex items-center justify-center text-red-500 text-sm">
-                Failed to load uploads: {uploadsError}
+                {t('uploads.loadError', { error: uploadsError })}
               </div>
             ) : uploadsItems.length === 0 ? (
               <div className="min-h-[50vh] flex flex-col items-center justify-center text-center">
                 <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <CloudArrowUp size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">Nothing uploaded yet</p>
+                <p className="text-xl font-medium text-label mb-2">{t('uploads.empty.title')}</p>
                 <p className="text-sm text-label-secondary mb-6 max-w-md">
-                  Upload your own videos for review and publishing to Discover. We review submissions within 48 hours.
+                  {t('uploads.empty.description')}
                 </p>
                 {/* 2026-05-13 Leon — 深链到 Create 频道的 Upload Video 模式
                     (而不是落地 quick mode 让用户再切 tab)。StoryGeneratorPage
@@ -1342,23 +1346,23 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   to="/create/short/upload"
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                 >
-                  <CloudArrowUp size={14} /> Upload a video
+                  <CloudArrowUp size={14} /> {t('uploads.empty.cta')}
                 </Link>
               </div>
             ) : (
               <div>
                 {/* Status counts header */}
                 <div className="flex items-center gap-4 mb-4 text-xs text-label-tertiary flex-wrap">
-                  <span>{uploadsItems.length} total</span>
+                  <span>{t('counts.total', { n: uploadsItems.length })}</span>
                   <span className="inline-flex items-center gap-1">
-                    <Hourglass size={11} /> {uploadsItems.filter(u => u.status === 'pending_review').length} pending
+                    <Hourglass size={11} /> {t('uploads.counts.pending', { n: uploadsItems.filter(u => u.status === 'pending_review').length })}
                   </span>
                   <span className="inline-flex items-center gap-1 text-emerald-600">
-                    <CheckCircle size={11} /> {uploadsItems.filter(u => u.status === 'approved').length} approved
+                    <CheckCircle size={11} /> {t('uploads.counts.approved', { n: uploadsItems.filter(u => u.status === 'approved').length })}
                   </span>
                   {uploadsItems.filter(u => u.status === 'rejected').length > 0 && (
                     <span className="inline-flex items-center gap-1 text-red-500">
-                      <XCircle size={11} /> {uploadsItems.filter(u => u.status === 'rejected').length} rejected
+                      <XCircle size={11} /> {t('uploads.counts.rejected', { n: uploadsItems.filter(u => u.status === 'rejected').length })}
                     </span>
                   )}
                 </div>
@@ -1367,10 +1371,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   {uploadsItems.map(u => {
                     const sizeMB = u.file_size_bytes ? (u.file_size_bytes / 1024 / 1024).toFixed(1) : null;
                     const statusBadge = {
-                      uploading:      { label: 'Uploading',     cls: 'bg-blue-500/15 text-blue-600 border-blue-500/30',          icon: CloudArrowUp },
-                      pending_review: { label: 'In Review',     cls: 'bg-amber-500/15 text-amber-600 border-amber-500/30',       icon: Hourglass },
-                      approved:       { label: 'Approved · Live', cls: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30', icon: CheckCircle },
-                      rejected:       { label: 'Rejected',      cls: 'bg-red-500/15 text-red-500 border-red-500/30',             icon: XCircle },
+                      uploading:      { label: t('uploads.status.uploading'),    cls: 'bg-blue-500/15 text-blue-600 border-blue-500/30',          icon: CloudArrowUp },
+                      pending_review: { label: t('uploads.status.inReview'),     cls: 'bg-amber-500/15 text-amber-600 border-amber-500/30',       icon: Hourglass },
+                      approved:       { label: t('uploads.status.approvedLive'), cls: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30', icon: CheckCircle },
+                      rejected:       { label: t('uploads.status.rejected'),     cls: 'bg-red-500/15 text-red-500 border-red-500/30',             icon: XCircle },
                     }[u.status] || { label: u.status, cls: 'bg-zinc-500/15 text-label border-zinc-500/30', icon: FilmStrip };
                     const StatusIcon = statusBadge.icon;
                     return (
@@ -1402,7 +1406,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                         </div>
                         <div className="p-4">
                           <h3 className="text-base font-medium text-label mb-1 line-clamp-1">
-                            {u.title || 'Untitled upload'}
+                            {u.title || t('uploads.untitled')}
                           </h3>
                           {u.description && (
                             <p className="text-xs text-label-secondary line-clamp-2 mb-3">{u.description}</p>
@@ -1413,12 +1417,12 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                           </div>
                           {u.status === 'rejected' && u.rejection_reason && (
                             <div className="mt-2 p-2 rounded-lg bg-red-500/10 border border-red-500/30 text-[11px] text-red-500">
-                              <strong>Rejection reason:</strong> {u.rejection_reason}
+                              <strong>{t('uploads.rejectionReason')}</strong> {u.rejection_reason}
                             </div>
                           )}
                           {u.status === 'pending_review' && (
                             <p className="text-[11px] text-label-tertiary italic">
-                              We typically review within 48 hours. You'll be notified when this is approved or rejected.
+                              {t('uploads.pendingNote')}
                             </p>
                           )}
                           {u.status === 'approved' && u.recommended_content_id && (
@@ -1426,7 +1430,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                               to="/"
                               className="mt-2 inline-flex items-center gap-1 text-[11px] text-accent hover:opacity-80"
                             >
-                              <Eye size={11} /> View on Discover
+                              <Eye size={11} /> {t('uploads.viewOnDiscover')}
                             </Link>
                           )}
                         </div>
@@ -1442,7 +1446,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     to="/create/short/upload"
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm text-label-secondary hover:text-accent transition-colors"
                   >
-                    <CloudArrowUp size={14} /> Upload another video
+                    <CloudArrowUp size={14} /> {t('uploads.uploadAnother')}
                   </Link>
                 </div>
               </div>
@@ -1456,15 +1460,15 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 <div className="w-20 h-20 rounded-full glass-regular flex items-center justify-center mb-6 text-label-secondary">
                   <PencilSimple size={36} weight="regular" />
                 </div>
-                <p className="text-xl font-medium text-label mb-2">No drafts yet</p>
+                <p className="text-xl font-medium text-label mb-2">{t('drafts.empty.title')}</p>
                 <p className="text-sm text-label-tertiary max-w-xs mb-6">
-                  You don't have any unfinished story drafts.
+                  {t('drafts.empty.description')}
                 </p>
                 <button
                   onClick={() => window.location.href='/create'}
                   className="px-6 py-2.5 bg-label text-background font-medium rounded-full text-sm hover:opacity-90 transition cursor-pointer"
                 >
-                  Go to Create
+                  {t('drafts.empty.cta')}
                 </button>
               </div>
             ) : (
@@ -1498,23 +1502,23 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   const displayStep = Math.max(draft.step || 0, inferredStep);
 
                   const STEP_LABELS = {
-                    1: '剧本输入',
-                    2: '风格选择',
-                    3: '剧本审阅',
-                    4: '渲染中',
+                    1: t('drafts.steps.scriptInput'),
+                    2: t('drafts.steps.styleSelection'),
+                    3: t('drafts.steps.scriptReview'),
+                    4: t('drafts.steps.rendering'),
                   };
 
                   // §2026-05-24 fei: derive label + title to handle both
                   //   Free Mode (no transcript, has freePrompt/freeSegments)
                   //   and Quick Mode (transcript + script + step) drafts.
                   const badge = isFree
-                    ? `Free Mode · ${draft.freeSegments?.length || 0} 段`
+                    ? t('drafts.badge.free', { count: draft.freeSegments?.length || 0 })
                     : isUpload
-                    ? 'Upload Mode'
-                    : `Quick Mode · ${STEP_LABELS[displayStep] || `Step ${displayStep}`}`;
+                    ? t('drafts.badge.upload')
+                    : t('drafts.badge.quick', { step: STEP_LABELS[displayStep] || t('drafts.badge.step', { n: displayStep }) });
                   const title = isFree
-                    ? (draft.freePrompt || (draft.freeSegments?.length ? `${draft.freeSegments.length} 段视频草稿` : 'Free Mode 草稿'))
-                    : (draft.generatedScript?.summary || draft.transcript || 'Untitled draft');
+                    ? (draft.freePrompt || (draft.freeSegments?.length ? t('drafts.freeSegmentsTitle', { count: draft.freeSegments.length }) : t('drafts.freeModeDraft')))
+                    : (draft.generatedScript?.summary || draft.transcript || t('drafts.untitled'));
 
                   return (
                     <div key={idx} onClick={() => window.location.href = continueHref} className="group relative rounded-2xl overflow-hidden border border-background-secondary bg-background-secondary shadow-sm hover:shadow-md transition-all cursor-pointer p-5 flex flex-col justify-between aspect-video">
@@ -1533,11 +1537,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                           {title}
                         </h3>
                         {!isFree && draft.styleName && (
-                          <p className="text-sm text-label-secondary mb-1">Style: {draft.styleName}</p>
+                          <p className="text-sm text-label-secondary mb-1">{t('drafts.style', { name: draft.styleName })}</p>
                         )}
                         {isFree && draft.freeAssets?.length > 0 && (
                           <p className="text-xs text-label-tertiary mb-1">
-                            {draft.freeAssets.length} 张参考素材
+                            {t('drafts.referenceAssets', { count: draft.freeAssets.length })}
                           </p>
                         )}
                       </div>
@@ -1546,9 +1550,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                           {/* §2026-05-25 fei: prefer server _updatedAt over the
                               legacy draft.timestamp — server is authoritative
                               now. localStorage-only fallback still works. */}
-                          Last edited: {(draft._updatedAt || draft.timestamp)
+                          {t('drafts.lastEdited', { time: (draft._updatedAt || draft.timestamp)
                             ? new Date(draft._updatedAt || draft.timestamp).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-                            : '—'}
+                            : '—' })}
                         </p>
                         <div className="flex gap-2">
                           {/* Per-mode delete — only shown when this is a
@@ -1559,18 +1563,18 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                             <button
                               onClick={async (e) => {
                                 e.stopPropagation();
-                                if (!window.confirm(`Delete this ${draft._serverMode} draft? This cannot be undone.`)) return;
+                                if (!window.confirm(t('drafts.deleteConfirm', { mode: draft._serverMode }))) return;
                                 await deleteServerDraft(draft._serverMode);
                                 setDrafts(prev => prev.filter(d => d._serverId !== draft._serverId));
                               }}
                               className="px-3 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium text-label-secondary hover:text-red-500 hover:border-red-500 transition-colors"
-                              title="Delete draft"
+                              title={t('drafts.deleteTitle')}
                             >
                               <Trash size={14} />
                             </button>
                           )}
                           <button className="px-4 py-1.5 bg-background border border-background-tertiary rounded-full text-xs font-medium group-hover:bg-accent group-hover:text-white transition-colors">
-                            Continue
+                            {t('actions.continue')}
                           </button>
                         </div>
                       </div>
@@ -1586,10 +1590,10 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               <Icon size={36} weight="regular" className="text-label-secondary" />
             </div>
             <p className="text-xl font-medium text-label mb-2">
-              {current.label}
+              {t(current.labelKey)}
             </p>
             <p className="text-sm text-label-tertiary max-w-xs">
-              Coming soon. Your {current.label} will show up here.
+              {t('comingSoon', { tab: t(current.labelKey) })}
             </p>
           </div>
         )}
@@ -1606,7 +1610,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     <TreeStructure size={24} className="text-accent" />
                     {selectedSeries.title}
                   </h2>
-                  <p className="text-sm text-label-secondary mt-1">All branching episodes within this series</p>
+                  <p className="text-sm text-label-secondary mt-1">{t('seriesOverlay.subtitle')}</p>
                 </div>
                 <button onClick={() => setSelectedSeries(null)} className="w-10 h-10 rounded-full hover:bg-background-secondary flex items-center justify-center text-label-secondary transition-colors">
                   <X size={24} />
@@ -1760,8 +1764,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     aria-expanded={segmentMenuOpen}
                   >
                     {selectedSegmentIdx === null
-                      ? '合并版'
-                      : `分段 ${selectedSegmentIdx + 1} / ${segments.length}`}
+                      ? t('player.merged')
+                      : t('player.segmentOf', { n: selectedSegmentIdx + 1, total: segments.length })}
                     <span className="text-[10px] opacity-70">▾</span>
                   </button>
                   {segmentMenuOpen && (
@@ -1777,8 +1781,8 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                           onClick={() => { setSelectedSegmentIdx(null); setSegmentMenuOpen(false); }}
                           className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 ${selectedSegmentIdx === null ? 'text-accent font-medium' : ''}`}
                         >
-                          {selectedSegmentIdx === null ? '✓ ' : '  '}合并版
-                          <span className="ml-1 text-[10px] opacity-60">(完整)</span>
+                          {selectedSegmentIdx === null ? '✓ ' : '  '}{t('player.merged')}
+                          <span className="ml-1 text-[10px] opacity-60">{t('player.full')}</span>
                         </button>
                         {segments.map((seg, i) => (
                           <button
@@ -1787,7 +1791,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                             onClick={() => { setSelectedSegmentIdx(i); setSegmentMenuOpen(false); }}
                             className={`w-full text-left px-3 py-2 text-xs hover:bg-white/10 ${selectedSegmentIdx === i ? 'text-accent font-medium' : ''}`}
                           >
-                            {selectedSegmentIdx === i ? '✓ ' : '  '}分段 {i + 1}
+                            {selectedSegmentIdx === i ? '✓ ' : '  '}{t('player.segment', { n: i + 1 })}
                             {seg.duration_sec && <span className="ml-1 text-[10px] opacity-60">({seg.duration_sec}s)</span>}
                           </button>
                         ))}
@@ -1802,7 +1806,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   与 chrome 联动淡入淡出。 */}
               <OverlayCtrlBtn
                 onClick={() => setSelectedWork(null)}
-                ariaLabel="Back"
+                ariaLabel={t('player.back')}
                 className="absolute top-4 left-4 z-10 w-10 h-10 rounded-full"
                 style={{
                   opacity: (!isPlaying || isHoveringVideo || isVideoEnded) ? 1 : 0,
@@ -1865,7 +1869,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
               {/* Header: title + id (2026-05-15 Leon: X close 已移到视频左上 CaretLeft) */}
               <div className="rounded-xl bg-black/4 dark:bg-white/5 px-4 py-3 mb-2">
                 <h2 className="text-lg font-bold text-label mb-1 line-clamp-2">{selectedWork.title}</h2>
-                <p className="text-[11px] text-label-tertiary font-mono">ID: {selectedWork.id}</p>
+                <p className="text-[11px] text-label-tertiary font-mono">{t('detail.id', { id: selectedWork.id })}</p>
               </div>
 
               {/* Actions row — 2026-05-14 Leon:
@@ -1884,9 +1888,9 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                 {/* Left: Visibility toggle (label + switch) */}
                 <div className="flex items-center gap-2 mr-auto">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-label leading-tight">Visibility</p>
+                    <p className="text-xs font-medium text-label leading-tight">{t('detail.visibility')}</p>
                     <p className="text-[10px] text-label-tertiary leading-tight">
-                      {selectedWork.published ? 'On Discover' : 'Only you'}
+                      {selectedWork.published ? t('detail.onDiscover') : t('detail.onlyYou')}
                     </p>
                   </div>
                   {isToggling ? (
@@ -1907,11 +1911,11 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   * toggle controls whether OTHER viewers see it too. */}
                 <div className="flex items-center gap-2 mr-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-label leading-tight">Allow download</p>
+                    <p className="text-xs font-medium text-label leading-tight">{t('detail.allowDownload')}</p>
                     <p className="text-[10px] text-label-tertiary leading-tight">
                       {selectedWork.allow_download
-                        ? 'Viewers can download'
-                        : 'Owner only'}
+                        ? t('detail.viewersCanDownload')
+                        : t('detail.ownerOnly')}
                     </p>
                   </div>
                   {isTogglingAllowDownload ? (
@@ -1937,7 +1941,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     className="inline-flex items-center justify-center gap-2 py-2 px-4 text-label-secondary hover:text-red-500 hover:bg-red-500/10 rounded-full font-medium transition text-sm disabled:opacity-50"
                   >
                     {isDeletingWork ? <CircleNotch size={16} className="animate-spin" /> : <Trash size={16} />}
-                    Delete
+                    {t('actions.delete')}
                   </button>
                 )}
 
@@ -1946,7 +1950,7 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                     Sparkle "+10" reward 仍内显（不靠 tooltip）。 */}
                 <button
                   onClick={handleShare}
-                  title="Share +10"
+                  title={t('detail.shareTitle')}
                   className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium transition text-sm"
                 >
                   <ShareNetwork size={16} />

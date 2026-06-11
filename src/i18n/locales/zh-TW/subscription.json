@@ -1,0 +1,83 @@
+{
+  "header": {
+    "eyebrow": "賬戶",
+    "subscriptionTitle": "訂閱",
+    "subscriptionSubtitle": "管理你的套餐與代幣",
+    "topupTitle": "充值代幣",
+    "topupSubtitle": "充值代幣,解鎖付費短劇劇集"
+  },
+  "tabs": {
+    "subscription": "訂閱",
+    "topup": "充值"
+  },
+  "modal": {
+    "close": "關閉"
+  },
+  "balance": {
+    "currentBalance": "當前餘額",
+    "tokensUnit": "代幣",
+    "topUp": "充值"
+  },
+  "plans": {
+    "choosePlan": "選擇套餐",
+    "monthly": "按月",
+    "yearly": "按年",
+    "yearlyOff": "8 折",
+    "popular": "熱門",
+    "currentPlan": "當前套餐",
+    "priceFree": "免費",
+    "oneTime": "一次性",
+    "perMonthSuffix": "/月",
+    "saveYr": "每年省 ${{n}}",
+    "upgradeTo": "升級到 {{name}}",
+    "downgradeTo": "降級到 {{name}}",
+    "getPlan": "獲取 {{name}}",
+    "freeDesc": "免費使用基礎功能",
+    "credits": {
+      "perDay": "{{n}} 代幣 / 天",
+      "perMonth": "{{n}} 代幣 / 月"
+    },
+    "features": {
+      "res480": "480p 視頻輸出",
+      "res720": "720p 視頻輸出",
+      "res1080": "1080p 視頻輸出",
+      "res1080Upscale": "現支持 1080p 視頻輸出 · 4K 超分管線開發中",
+      "actors_one": "{{count}} 個 Actor",
+      "actors_other": "{{count}} 個 Actor",
+      "modelFast": "Seedance 2.0 Fast 模型",
+      "modelPro": "Seedance 2.0 Pro 模型",
+      "watermarked": "輸出帶水印(uvera.ai)",
+      "noWatermark": "無水印",
+      "seriesCreation": "支持創建劇集系列",
+      "seriesFlow": "劇集系列 + Flow 編輯器(完整創作控制)",
+      "dramaMembership": "短劇會員:免費觀看「會員免費」劇集",
+      "freeTokens": "每日登錄 6 代幣 + 註冊贈送 20 代幣",
+      "monthlyTokens": "每月 {{n}} 代幣 + 每日登錄 6 代幣"
+    }
+  },
+  "checkout": {
+    "pleaseSignIn": "請先登錄。",
+    "existingSubscription": "你已有生效中的訂閱。即將打開客戶門戶(Customer Portal)切換套餐 — 降級將在當前計費週期結束後生效。",
+    "failed": "發起支付失敗",
+    "failedWithReason": "發起支付失敗:{{message}}"
+  },
+  "banner": {
+    "paymentReceived": "已收到付款",
+    "addingTokens": "正在向你的賬戶添加代幣…",
+    "paymentConfirmed": "付款已確認",
+    "tokensAdded": "+{{n}} 代幣已到賬 · 檔位:{{tier}}",
+    "stillProcessing": "仍在處理中",
+    "timeoutHint": "代幣應會在幾分鐘內到賬。請刷新頁面,或前往 設置 → 錢包 查看。"
+  },
+  "topup": {
+    "waiting": "付款已確認 — 代幣正在到賬(≤30 秒)…",
+    "credited": "✅ 充值成功 — 代幣已計入你的餘額。",
+    "cancelled": "充值已取消 — 選擇一個檔位重試。",
+    "noSessionUrl": "未獲取到支付鏈接",
+    "buyTokens": "購買代幣",
+    "firstTimeBadge": "首充 2×",
+    "tokensUnit": "代幣",
+    "bonus": "+{{n}} 贈送",
+    "rateNote": "$1 = 20 代幣 · 通過 Stripe 安全支付。"
+  }
+}

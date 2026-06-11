@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, Lock, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
 import ReportContentModal from './ReportContentModal';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
@@ -163,13 +164,14 @@ function HeroCard({ item, isSmallScreen }) {
  * 点击：整卡或 CTA btn 都调 `onUpgrade?.()`（父页传入 setActiveSection('subscription')）
  * ─────────────────────────────────────────────────────────────────── */
 function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
+  const { t } = useTranslation('discover');
   const SERIF = "'Crimson Pro', 'Georgia', serif";
   return (
     <div
       className="group cursor-pointer transition-all duration-300"
       onClick={onUpgrade}
       role="button"
-      aria-label="Upgrade plan"
+      aria-label={t('upgrade.ariaLabel')}
     >
       <div
         className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
@@ -231,7 +233,7 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
               marginBottom: isSmallScreen ? '6px' : '8px',
             }}
           >
-            Unlimited AI generation
+            {t('upgrade.subtitle')}
           </div>
 
           {/* Title — 大字 display，Crimson Pro，发光效果 */}
@@ -247,7 +249,7 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
               textShadow: '0 0 12px rgba(255,255,255,0.55), 0 0 28px rgba(167,139,250,0.45), 0 0 48px rgba(99,102,241,0.35)',
             }}
           >
-            Upgrade Plan
+            {t('upgrade.title')}
           </div>
 
           {/* CTA — 带 .upgrade-glow rainbow 动画，与桌面 NavigationBar 统一 */}
@@ -267,7 +269,7 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
             }}
           >
             <RocketLaunch size={isSmallScreen ? 14 : 16} weight="fill" style={{ color: '#ffffff' }} />
-            <span style={{ letterSpacing: '0.02em' }}>Upgrade</span>
+            <span style={{ letterSpacing: '0.02em' }}>{t('upgrade.cta')}</span>
           </button>
         </div>
       </div>
@@ -277,6 +279,7 @@ function UpgradePromoCard({ onUpgrade, isSmallScreen }) {
 
 /* ─── Chips row with inline search ─── */
 function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmallScreen, onSearch, allItems, hideSearch }) {
+  const { t } = useTranslation('discover');
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
@@ -493,7 +496,7 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
                   minWidth: 0,
                   lineHeight: '22px',
                 }}
-                placeholder="Search"
+                placeholder={t('search.placeholder')}
               />
               {/* Clear button — shown when there's text */}
               {searchQuery && (
@@ -509,7 +512,7 @@ function ChipsWithSearch({ chips, activeFilter, setActiveFilter, isDark, isSmall
                     fontSize: '13px',
                     fontWeight: 600,
                   }}
-                  aria-label="Clear search"
+                  aria-label={t('search.clear')}
                 >✕</button>
               )}
             </div>
@@ -624,6 +627,7 @@ export default function MasonryGrid({
   onLoadMore,
   onRefreshMobile,
 }) {
+  const { t } = useTranslation('discover');
   const navigate = useNavigate();
 
   /* ── Report-content modal state ──
@@ -814,7 +818,7 @@ export default function MasonryGrid({
                   {coverErrors[item.id] && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/35 text-white/85 pointer-events-none">
                       <FilmSlate size={isSmallScreen ? 22 : 28} weight="duotone" />
-                      <span className="text-[10px] font-medium tracking-wide">Video unavailable</span>
+                      <span className="text-[10px] font-medium tracking-wide">{t('card.videoUnavailable')}</span>
                     </div>
                   )}
                 </div>
@@ -922,7 +926,7 @@ export default function MasonryGrid({
                       width:  isSmallScreen ? '40px' : '48px',
                       height: isSmallScreen ? '40px' : '48px',
                     }}
-                    title="Play"
+                    title={t('card.play')}
                   >
                     <Monitor size={isSmallScreen ? 16 : 20} color="white" />
                   </GlassSurface>
@@ -942,7 +946,7 @@ export default function MasonryGrid({
                       if (isSeries) {
                         const epTag = item.tags?.find(t => typeof t === 'string' && t.startsWith('episodes:'));
                         const count = epTag ? Number(epTag.split(':')[1]) : null;
-                        return count ? `Series · ${count} ep${count === 1 ? '' : 's'}` : 'Series';
+                        return count ? t('card.seriesEps', { count }) : t('card.series');
                       }
                       return item.tags?.[0] || item.mediaKind;
                     })()}
@@ -1006,7 +1010,7 @@ export default function MasonryGrid({
                       }}
                       className="flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer group/priv"
                       style={{ width: 36, padding: '2px 4px' }}
-                      title={item.published !== false ? 'Public — click to make private' : 'Private — click to make public'}
+                      title={item.published !== false ? t('card.publicTooltip') : t('card.privateTooltip')}
                     >
                       {item.published !== false ? (
                         <Globe
@@ -1045,8 +1049,8 @@ export default function MasonryGrid({
                     }}
                     className="flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer group/flag opacity-0 group-hover:opacity-90 md:opacity-90 transition-opacity"
                     style={{ width: 36, padding: '2px 4px' }}
-                    aria-label="Report this content"
-                    title="Report content"
+                    aria-label={t('card.reportAria')}
+                    title={t('card.reportTooltip')}
                   >
                     <Flag
                       size={16}
@@ -1080,7 +1084,7 @@ export default function MasonryGrid({
                     return (
                       <button
                         onClick={(e) => handleCtaClick(e, url, item.ctaTarget, navigate)}
-                        aria-label={`CTA: ${item.ctaLabel}`}
+                        aria-label={t('card.ctaAria', { label: item.ctaLabel })}
                         className="opacity-0 group-hover:opacity-100 flex items-center flex-shrink-0 cursor-pointer transition-all duration-200 hover:scale-105 active:scale-95"
                         style={{
                           padding: '4px 10px',
@@ -1119,10 +1123,10 @@ export default function MasonryGrid({
                         whiteSpace: 'nowrap',
                         lineHeight: '1',
                       }}
-                      title="What's next? Create a sequel"
+                      title={t('card.whatsNextTooltip')}
                     >
                       <ArrowElbowRight size={12} weight="bold" />
-                      What's next?
+                      {t('card.whatsNext')}
                     </button>
                   )}
                 </div>
@@ -1148,7 +1152,7 @@ export default function MasonryGrid({
               onClick={onLoadMore}
               className="px-5 py-2.5 rounded-full text-sm font-medium bg-white/10 hover:bg-white/15 text-white border border-white/15 backdrop-blur-md transition-colors"
             >
-              加载更多
+              {t('pagination.loadMore')}
             </button>
           )}
           {!hasMoreMobile && onRefreshMobile && (
@@ -1156,7 +1160,7 @@ export default function MasonryGrid({
               onClick={onRefreshMobile}
               className="px-5 py-2.5 rounded-full text-sm font-medium bg-white/10 hover:bg-white/15 text-white border border-white/15 backdrop-blur-md transition-colors"
             >
-              已加载全部 · 点击换一批
+              {t('pagination.allLoadedRefresh')}
             </button>
           )}
           {hasMoreMobile && onRefreshMobile && (
@@ -1164,7 +1168,7 @@ export default function MasonryGrid({
               onClick={onRefreshMobile}
               className="text-xs text-white/55 hover:text-white/80 transition-colors"
             >
-              换一批
+              {t('pagination.refresh')}
             </button>
           )}
         </div>

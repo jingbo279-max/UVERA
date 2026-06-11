@@ -1,0 +1,198 @@
+{
+  "title": "作品库",
+  "subtitle": "管理你的 Avatar、作品和草稿。",
+  "loading": "加载中…",
+  "comingSoon": "即将上线。你的{{tab}}将显示在这里。",
+  "tabs": {
+    "avatars": "Avatar",
+    "works": "作品",
+    "series": "剧集",
+    "uploads": "上传",
+    "drafts": "草稿"
+  },
+  "actions": {
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "continue": "继续",
+    "view": "查看"
+  },
+  "counts": {
+    "total": "共 {{n}} 个"
+  },
+  "errors": {
+    "deleteFailed": "删除失败:{{message}}",
+    "actionFailed": "操作失败:{{message}}",
+    "updateFailed": "更新失败:{{message}}",
+    "bulkDeleteFailed": "批量删除失败:{{message}}"
+  },
+  "avatarCard": {
+    "alt": "Avatar",
+    "baseActor": "Base Actor",
+    "tapToView": "点按查看派生角色"
+  },
+  "avatars": {
+    "deleteConfirm": "确定删除这个 Avatar 吗?Avatar 配额有限,此操作无法撤销。",
+    "empty": {
+      "title": "还没有 Actor",
+      "description": "打开相机或上传一张照片,创建你的第一个 Actor。",
+      "cta": "打开相机创建 Actor"
+    },
+    "newActor": "新建 Actor",
+    "newActorTitle": "用照片创建一个新 Actor",
+    "creatorOpenTitle": "创建面板已在上方打开",
+    "locked": {
+      "limitTitle_one": "你已达到 {{tier}} 套餐上限({{count}} 个 Actor)",
+      "limitTitle_other": "你已达到 {{tier}} 套餐上限({{count}} 个 Actor)",
+      "upgradeTo": "已锁定 · 升级至 {{tier}}",
+      "highestTier": "已锁定 · 最高档位",
+      "planIncludesUpgrade_one": "你的 {{tier}} 套餐包含 {{count}} 个 Actor,升级可获得更多名额。",
+      "planIncludesUpgrade_other": "你的 {{tier}} 套餐包含 {{count}} 个 Actor,升级可获得更多名额。",
+      "planIncludesHighest_one": "你的 {{tier}} 套餐包含 {{count}} 个 Actor——已是最高档位。",
+      "planIncludesHighest_other": "你的 {{tier}} 套餐包含 {{count}} 个 Actor——已是最高档位。",
+      "upgradePlan": "升级套餐"
+    }
+  },
+  "works": {
+    "refresh": "刷新",
+    "refreshTitle": "重新加载作品列表",
+    "empty": {
+      "title": "还没有视频作品",
+      "description": "你还没有生成过任何视频故事。",
+      "cta": "生成一个故事"
+    },
+    "thumbnailAlt": "作品缩略图",
+    "untitled": "未命名"
+  },
+  "badges": {
+    "series": "剧集",
+    "freeMode": "Free Mode",
+    "public": "公开",
+    "private": "私密"
+  },
+  "bulkDelete": {
+    "enter": "批量删除",
+    "enterTitle": "批量删除私密作品",
+    "deleting": "删除中…",
+    "confirm_one": "确定删除 {{count}} 个私密作品吗?此操作无法撤销。",
+    "confirm_other": "确定删除 {{count}} 个私密作品吗?此操作无法撤销。"
+  },
+  "deleteWork": {
+    "publicBlocked": "无法删除公开作品,请先将其设为私密。",
+    "seriesBlocked": "暂不支持删除整个剧集,请逐集删除。",
+    "confirm": "确定删除「{{title}}」吗?此操作无法撤销。"
+  },
+  "share": {
+    "text": "来看看我制作的电影感视频:{{title}} - {{url}}",
+    "copied": "分享链接已复制到剪贴板。",
+    "rewarded": "分享成功!获得 +10 积分。(今日 {{n}}/3)",
+    "dailyLimit": "今日分享次数已达上限(3/3),明天再来吧。"
+  },
+  "download": {
+    "preparing": "准备视频中…",
+    "generating": "Cloudflare Stream 正在生成 MP4… {{pct}}%",
+    "downloading": "下载中…",
+    "failed": "下载失败:{{message}}\n\n如果一直失败,可以右键视频画面 → Save Video As 作为兜底。",
+    "unknownError": "未知错误"
+  },
+  "series": {
+    "loadError": "剧集加载失败:{{error}}",
+    "empty": {
+      "title": "还没有剧集",
+      "description": "用固定班底打造多集故事。可以先存草稿,准备好后再发布。",
+      "cta": "创建剧集"
+    },
+    "counts": {
+      "draft_one": "{{count}} 个草稿",
+      "draft_other": "{{count}} 个草稿",
+      "published": "{{n}} 个已发布",
+      "archived": "{{n}} 个已归档"
+    },
+    "status": {
+      "draft": "草稿",
+      "published": "已发布",
+      "archived": "已归档"
+    },
+    "untitled": "未命名剧集",
+    "epCount_one": "{{count}} 集",
+    "epCount_other": "{{count}} 集",
+    "readyOf": "{{ready}}/{{total}} 已就绪",
+    "episodes_one": "{{count}} 集",
+    "episodes_other": "{{count}} 集",
+    "createAnother": "再创建一部剧集"
+  },
+  "uploads": {
+    "loadError": "上传内容加载失败:{{error}}",
+    "empty": {
+      "title": "还没有上传内容",
+      "description": "上传你自己的视频,审核通过后发布到发现页。我们会在 48 小时内完成审核。",
+      "cta": "上传视频"
+    },
+    "counts": {
+      "pending": "{{n}} 个待审核",
+      "approved": "{{n}} 个已通过",
+      "rejected": "{{n}} 个已拒绝"
+    },
+    "status": {
+      "uploading": "上传中",
+      "inReview": "审核中",
+      "approvedLive": "已通过 · 已上线",
+      "rejected": "已拒绝"
+    },
+    "untitled": "未命名上传",
+    "rejectionReason": "拒绝原因:",
+    "pendingNote": "我们通常会在 48 小时内完成审核,结果出来后会通知你。",
+    "viewOnDiscover": "在发现页查看",
+    "uploadAnother": "再上传一个视频"
+  },
+  "drafts": {
+    "empty": {
+      "title": "还没有草稿",
+      "description": "你没有未完成的故事草稿。",
+      "cta": "前往创作"
+    },
+    "steps": {
+      "scriptInput": "剧本输入",
+      "styleSelection": "风格选择",
+      "scriptReview": "剧本审阅",
+      "rendering": "渲染中"
+    },
+    "badge": {
+      "free_one": "Free Mode · {{count}} 段",
+      "free_other": "Free Mode · {{count}} 段",
+      "upload": "Upload Mode",
+      "quick": "Quick Mode · {{step}}",
+      "step": "第 {{n}} 步"
+    },
+    "freeSegmentsTitle_one": "{{count}} 段视频草稿",
+    "freeSegmentsTitle_other": "{{count}} 段视频草稿",
+    "freeModeDraft": "Free Mode 草稿",
+    "untitled": "未命名草稿",
+    "style": "风格:{{name}}",
+    "referenceAssets_one": "{{count}} 张参考素材",
+    "referenceAssets_other": "{{count}} 张参考素材",
+    "lastEdited": "最近编辑:{{time}}",
+    "deleteConfirm": "确定删除这个 {{mode}} 草稿吗?此操作无法撤销。",
+    "deleteTitle": "删除草稿"
+  },
+  "seriesOverlay": {
+    "subtitle": "这部剧集内的所有分支剧集"
+  },
+  "player": {
+    "back": "返回",
+    "merged": "合并版",
+    "full": "(完整)",
+    "segmentOf": "分段 {{n}} / {{total}}",
+    "segment": "分段 {{n}}"
+  },
+  "detail": {
+    "id": "ID:{{id}}",
+    "visibility": "可见性",
+    "onDiscover": "已发布到发现页",
+    "onlyYou": "仅自己可见",
+    "allowDownload": "允许下载",
+    "viewersCanDownload": "观众可下载",
+    "ownerOnly": "仅作者可下载",
+    "shareTitle": "分享 +10"
+  }
+}

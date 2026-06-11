@@ -668,7 +668,9 @@
 //       docs overview) added to admin delivery-docs viewer, product group.
 // v126 (2026-06-11): site-wide i18n P0 — react-i18next infra (zh-TW built
 //       from zh-CN at build time), nav/TabBar/Auth/Settings extracted.
-const CACHE_NAME = 'uvera-v126';
+// v127 (2026-06-11): i18n P1 — subscription/library/discover/spark/series
+//       namespaces (321 keys); legacy hardcoded-Chinese strings normalized.
+const CACHE_NAME = 'uvera-v127';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

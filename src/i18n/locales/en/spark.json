@@ -1,0 +1,66 @@
+{
+  "time": {
+    "justNow": "Just now",
+    "minutesAgo": "{{n}}m ago",
+    "hoursAgo": "{{n}}h ago",
+    "daysAgo": "{{n}}d ago"
+  },
+  "author": {
+    "fallbackName": "Creator",
+    "anonymous": "Anonymous Creator",
+    "viewProfile": "View {{name}} profile",
+    "avatarAlt": "avatar"
+  },
+  "actions": {
+    "follow": "+ Follow",
+    "following": "Following",
+    "like": "Like",
+    "liked": "Liked",
+    "unlike": "Unlike",
+    "save": "Save",
+    "saved": "Saved",
+    "unsave": "Unsave",
+    "share": "Share",
+    "comment": "Comment",
+    "more": "More",
+    "sound": "Sound",
+    "muted": "Muted",
+    "fullscreen": "Full",
+    "exitFullscreen": "Exit"
+  },
+  "controls": {
+    "play": "Play",
+    "playbackSpeed": "Playback speed {{rate}}x",
+    "rotateToLandscape": "Rotate to landscape",
+    "closeSpark": "Close Spark"
+  },
+  "endOfFeed": {
+    "title": "You're all caught up",
+    "subtitle": "You've watched everything in this feed. Refresh to pull the latest, or jump back to the top.",
+    "refresh": "🔄 Refresh for more",
+    "backToTop": "⬆ Back to top"
+  },
+  "comments": {
+    "titleWithCount": "Comments · {{count}}",
+    "done": "Done",
+    "close": "Close comments",
+    "placeholder": "Say something...",
+    "signInToComment": "Sign in to comment",
+    "openEditor": "Open comment editor"
+  },
+  "share": {
+    "checkOut": "Check out this video on Uvera: {{title}}",
+    "linkCopied": "Link copied to clipboard",
+    "copyPrompt": "Copy this link:"
+  },
+  "download": {
+    "preparing": "Preparing MP4…",
+    "generating": "Generating MP4 via Cloudflare Stream… {{pct}}%",
+    "downloading": "Downloading…",
+    "failed": "Download failed: {{message}}",
+    "unknownError": "Unknown error"
+  },
+  "loading": {
+    "nextVideo": "Loading next video..."
+  }
+}

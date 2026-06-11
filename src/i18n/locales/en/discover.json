@@ -1,0 +1,54 @@
+{
+  "tabs": {
+    "follow": "Follow",
+    "discover": "Discover"
+  },
+  "backToTop": "Back to top",
+  "closeImmersive": "Close immersive view",
+  "empty": {
+    "noFollowing": "No following yet",
+    "noFollowingHint": "Follow creators you like, and their work will appear here."
+  },
+  "error": {
+    "couldNotLoad": "Could not load content",
+    "loadFailedTitle": "Couldn't load content",
+    "loadFailedFallback": "Something went wrong reaching our servers.",
+    "commonCauses": "Common causes: ad blocker / privacy extension blocking <code>supabase.co</code>, unstable network, or device clock significantly out of sync. Try disabling extensions or refreshing.",
+    "tryAgain": "Try again",
+    "hardReload": "Hard reload",
+    "pageError": "Something went wrong loading this page.",
+    "retry": "Retry"
+  },
+  "upgrade": {
+    "ariaLabel": "Upgrade plan",
+    "subtitle": "Unlimited AI generation",
+    "title": "Upgrade Plan",
+    "cta": "Upgrade"
+  },
+  "search": {
+    "placeholder": "Search",
+    "clear": "Clear search"
+  },
+  "card": {
+    "videoUnavailable": "Video unavailable",
+    "play": "Play",
+    "series": "Series",
+    "seriesEps_one": "Series · {{count}} ep",
+    "seriesEps_other": "Series · {{count}} eps",
+    "publicTooltip": "Public — click to make private",
+    "privateTooltip": "Private — click to make public",
+    "reportAria": "Report this content",
+    "reportTooltip": "Report content",
+    "ctaAria": "CTA: {{label}}",
+    "whatsNext": "What's next?",
+    "whatsNextTooltip": "What's next? Create a sequel"
+  },
+  "pagination": {
+    "loadMore": "Load more",
+    "allLoadedRefresh": "All loaded · Tap for a new batch",
+    "refresh": "New batch"
+  },
+  "player": {
+    "qualityUnknown": "Unknown"
+  }
+}

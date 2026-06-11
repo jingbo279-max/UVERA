@@ -1,0 +1,66 @@
+{
+  "time": {
+    "justNow": "剛剛",
+    "minutesAgo": "{{n}} 分鐘前",
+    "hoursAgo": "{{n}} 小時前",
+    "daysAgo": "{{n}} 天前"
+  },
+  "author": {
+    "fallbackName": "創作者",
+    "anonymous": "匿名創作者",
+    "viewProfile": "查看 {{name}} 的主頁",
+    "avatarAlt": "頭像"
+  },
+  "actions": {
+    "follow": "+ 關注",
+    "following": "已關注",
+    "like": "點贊",
+    "liked": "已點贊",
+    "unlike": "取消點贊",
+    "save": "收藏",
+    "saved": "已收藏",
+    "unsave": "取消收藏",
+    "share": "分享",
+    "comment": "評論",
+    "more": "更多",
+    "sound": "聲音",
+    "muted": "已靜音",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出"
+  },
+  "controls": {
+    "play": "播放",
+    "playbackSpeed": "播放速度 {{rate}}x",
+    "rotateToLandscape": "旋轉橫屏觀看",
+    "closeSpark": "關閉"
+  },
+  "endOfFeed": {
+    "title": "已看完所有視頻",
+    "subtitle": "這條推薦流裡的視頻你都看完了。刷新拉取最新內容,或者回到頂部再看看。",
+    "refresh": "🔄 刷新看更多",
+    "backToTop": "⬆ 返回頂部"
+  },
+  "comments": {
+    "titleWithCount": "評論 · {{count}}",
+    "done": "完成",
+    "close": "關閉評論",
+    "placeholder": "說點什麼…",
+    "signInToComment": "登錄後參與評論",
+    "openEditor": "打開評論輸入框"
+  },
+  "share": {
+    "checkOut": "來 Uvera 看看這個視頻:{{title}}",
+    "linkCopied": "鏈接已複製到剪貼板",
+    "copyPrompt": "複製此鏈接:"
+  },
+  "download": {
+    "preparing": "準備 MP4 中…",
+    "generating": "Cloudflare Stream 生成 MP4… {{pct}}%",
+    "downloading": "下載中…",
+    "failed": "下載失敗:{{message}}",
+    "unknownError": "未知錯誤"
+  },
+  "loading": {
+    "nextVideo": "下段視頻加載中..."
+  }
+}

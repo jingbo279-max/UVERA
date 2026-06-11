@@ -1,4 +1,5 @@
 import React, { forwardRef, useRef, useEffect, useState } from 'react';
+import i18n from '../i18n';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
 import { PlayerActionBar } from '../design-system/primitives/PlayerActionBar';
 import ActivityIndicator from '../design-system/primitives/ActivityIndicator';
@@ -39,7 +40,7 @@ export function labelForLevel(level) {
   const tier = levelShortEdge(level);
   if (!tier) {
     const kbps = Math.round((level?.bitrate || 0) / 1000);
-    return kbps ? `${kbps}kbps` : 'Unknown';
+    return kbps ? `${kbps}kbps` : i18n.t('discover:player.qualityUnknown');
   }
   return `${tier}p`;
 }

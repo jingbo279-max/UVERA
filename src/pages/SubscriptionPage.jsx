@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase, getUserProfile } from '../api/supabaseClient';
 import {
   Crown, RocketLaunch, Lightning, Star, Sparkle,
@@ -40,6 +41,9 @@ const CARD_BADGE_CLASS = 'absolute -top-2 right-4 z-10 px-2.5 py-0.5 rounded-ful
  * Real tier gates are: video resolution, AI model access (Seedance Fast
  * vs Pro), Actor allowance, watermark, Series/Flow editor.
  */
+/* §2026-06-11 i18n — 所有用户可见文案存 i18n key(namespace `subscription`),
+ * 渲染处 t(key, opts)。credits = { k, opts },features = [{ k, opts? }]。
+ * 档位名(Free/Starter/Creator/Studio)是专名,保留英文不提取。 */
 const PLANS = [
   {
     id: 'free',
@@ -48,15 +52,15 @@ const PLANS = [
     color: 'text-label-secondary',
     accent: 'stone',
     isFree: true,
-    credits: '6 tokens / day',
+    credits: { k: 'plans.credits.perDay', opts: { n: '6' } },
     gen: null,
-    desc: 'Free access to basic features',
+    desc: 'plans.freeDesc',
     features: [
-      '480p video output',
-      '1 Actor',
-      'Seedance 2.0 Fast model',
-      'Watermarked output (uvera.ai)',
-      '6 daily login tokens + 20 welcome tokens',
+      { k: 'plans.features.res480' },
+      { k: 'plans.features.actors', opts: { count: 1 } },
+      { k: 'plans.features.modelFast' },
+      { k: 'plans.features.watermarked' },
+      { k: 'plans.features.freeTokens' },
     ],
   },
   /* §2026-06-09 — Lite 一次性 token top-up 方案已删除:Tokens 充值(token packs)
@@ -68,19 +72,19 @@ const PLANS = [
     color: 'text-blue-600 dark:text-blue-400',
     accent: 'blue',
     isFree: false,
-    credits: '500 tokens / month',
+    credits: { k: 'plans.credits.perMonth', opts: { n: '500' } },
     gen: null,
     desc: null,
     features: [
-      '720p video output',
-      '2 Actors',
-      'Seedance 2.0 Pro model',
-      'No watermark',
-      '500 monthly tokens + 6 daily login tokens',
+      { k: 'plans.features.res720' },
+      { k: 'plans.features.actors', opts: { count: 2 } },
+      { k: 'plans.features.modelPro' },
+      { k: 'plans.features.noWatermark' },
+      { k: 'plans.features.monthlyTokens', opts: { n: '500' } },
       // §2026-05-25 fei Phase 2 — drama membership benefit. Per
       //   system_settings.drama_member_tiers, starter+ counts as drama
       //   member: free access to series where member_free=true.
-      'Drama membership: watch "member-free" episodes at no cost',
+      { k: 'plans.features.dramaMembership' },
     ],
   },
   {
@@ -90,18 +94,18 @@ const PLANS = [
     color: 'text-violet-600 dark:text-violet-400',
     accent: 'violet',
     isFree: false,
-    credits: '1,500 tokens / month',
+    credits: { k: 'plans.credits.perMonth', opts: { n: '1,500' } },
     gen: null,
     desc: null,
     popular: true,
     features: [
-      '1080p video output',
-      '3 Actors',
-      'Seedance 2.0 Pro model',
-      'No watermark',
-      'Series creation enabled',
-      '1,500 monthly tokens + 6 daily login tokens',
-      'Drama membership: watch "member-free" episodes at no cost',
+      { k: 'plans.features.res1080' },
+      { k: 'plans.features.actors', opts: { count: 3 } },
+      { k: 'plans.features.modelPro' },
+      { k: 'plans.features.noWatermark' },
+      { k: 'plans.features.seriesCreation' },
+      { k: 'plans.features.monthlyTokens', opts: { n: '1,500' } },
+      { k: 'plans.features.dramaMembership' },
     ],
   },
   {
@@ -111,17 +115,17 @@ const PLANS = [
     color: 'text-amber-600 dark:text-amber-400',
     accent: 'amber',
     isFree: false,
-    credits: '5,000 tokens / month',
+    credits: { k: 'plans.credits.perMonth', opts: { n: '5,000' } },
     gen: null,
     desc: null,
     features: [
-      '1080p video output today · 4K upscale pipeline in development',
-      '4 Actors',
-      'Seedance 2.0 Pro model',
-      'No watermark',
-      'Series + Flow editor (full creative control)',
-      '5,000 monthly tokens + 6 daily login tokens',
-      'Drama membership: watch "member-free" episodes at no cost',
+      { k: 'plans.features.res1080Upscale' },
+      { k: 'plans.features.actors', opts: { count: 4 } },
+      { k: 'plans.features.modelPro' },
+      { k: 'plans.features.noWatermark' },
+      { k: 'plans.features.seriesFlow' },
+      { k: 'plans.features.monthlyTokens', opts: { n: '5,000' } },
+      { k: 'plans.features.dramaMembership' },
     ],
   },
 ];
@@ -131,6 +135,7 @@ const PLANS = [
 
 /* ─── Component ─── */
 export default function SubscriptionPage({ isSmallScreen, currentTier: initialTier = 'free', embedded = false, modal = false, onClose }) {
+  const { t } = useTranslation('subscription');
   const [billing, setBilling] = useState('monthly');
   const [selectedPlan, setSelectedPlan] = useState('creator');
   const [credits, setCredits] = useState(0);
@@ -271,7 +276,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        alert('Please sign in first.');
+        alert(t('checkout.pleaseSignIn'));
         setIsProcessing(false);
         return;
       }
@@ -296,17 +301,17 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         // doesn't look like a random Stripe page they didn't ask for.
         alert(
           data.message ||
-          'You already have an active subscription. Opening the Customer Portal to switch plans — downgrades take effect at the end of your current billing period.'
+          t('checkout.existingSubscription')
         );
         window.location.href = data.portalUrl;
         return;
       }
 
-      if (!data.success) throw new Error(data.errMessage || 'Checkout failed');
+      if (!data.success) throw new Error(data.errMessage || t('checkout.failed'));
       // Hand off to Stripe — Stripe handles payment, redirects back to /subscription
       window.location.href = data.url;
     } catch (e) {
-      alert('Checkout failed: ' + e.message);
+      alert(t('checkout.failedWithReason', { message: e.message }));
       setIsProcessing(false);
     }
   };
@@ -329,12 +334,12 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
   const planSelector = (
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <span className="text-xs font-medium text-label-secondary uppercase tracking-wider">Choose a plan</span>
+          <span className="text-xs font-medium text-label-secondary uppercase tracking-wider">{t('plans.choosePlan')}</span>
           <div className="flex bg-background-secondary border border-background-tertiary rounded-full p-[3px]">
-            <button onClick={() => setBilling('monthly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer ${billing === 'monthly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>Monthly</button>
+            <button onClick={() => setBilling('monthly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer ${billing === 'monthly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>{t('plans.monthly')}</button>
             <button onClick={() => setBilling('yearly')} className={`px-3 py-1 rounded-full text-xs transition-all cursor-pointer flex items-center gap-1.5 ${billing === 'yearly' ? 'bg-background text-label font-medium shadow-sm' : 'text-label-secondary hover:text-label'}`}>
-              Yearly
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">20% OFF</span>
+              {t('plans.yearly')}
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">{t('plans.yearlyOff')}</span>
             </button>
           </div>
         </div>
@@ -350,7 +355,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                     `.material-* > *` 规则会把直接子元素强制 position:relative,绝对定位
                     徽标会被打回相对流跑到左上(折叠态 bug)。外层不带 material → 正常。 */}
                 {plan.popular && (
-                  <span className={CARD_BADGE_CLASS}>Popular</span>
+                  <span className={CARD_BADGE_CLASS}>{t('plans.popular')}</span>
                 )}
                 {/* §2026-06-09 (Leon)— selected fill 亮度提一档:accent-bg/30→/20
                     (dark /15→/10),紫调更淡更亮;紫来自品牌 token --color-accent-bg
@@ -366,11 +371,11 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                       {/* §2026-06-09 (Leon)— Current plan 是「状态」,改中性灰;绿色专留给
                           「省钱」语义(Save $/yr、20% OFF),消除色彩语义冲突。 */}
                       {isCurrent && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">Current plan</span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-background-tertiary text-label-secondary whitespace-nowrap">{t('plans.currentPlan')}</span>
                       )}
                     </div>
                     {plan.credits && (
-                      <span className="text-[11px] font-medium text-label-secondary">{plan.credits}</span>
+                      <span className="text-[11px] font-medium text-label-secondary">{t(plan.credits.k, plan.credits.opts)}</span>
                     )}
                   </div>
                   {/* 右:价格 + caret;下方 Save(yearly)与左栏额度 subline 等高对齐;
@@ -379,16 +384,16 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                   <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
                     <div className="flex items-center gap-2">
                       {plan.isFree ? (
-                        <span className="text-lg font-medium text-label-secondary">Free</span>
+                        <span className="text-lg font-medium text-label-secondary">{t('plans.priceFree')}</span>
                       ) : plan.isOneTime ? (
-                        <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}<span className="text-xs font-normal text-label-secondary"> one-time</span></span>
+                        <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{liteNextPrice.priceUsd.toFixed(2)}<span className="text-xs font-normal text-label-secondary">{' '}{t('plans.oneTime')}</span></span>
                       ) : (
-                        <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{priceData.price}<span className="text-xs font-normal">/mo</span></span>
+                        <span className="text-lg font-medium text-label"><span className="text-sm">$</span>{priceData.price}<span className="text-xs font-normal">{t('plans.perMonthSuffix')}</span></span>
                       )}
                       <CaretDown size={16} weight="bold" className={`transition-transform duration-300 ${isSelected ? 'rotate-180 text-accent' : 'text-label-tertiary'}`} />
                     </div>
                     {billing === 'yearly' && priceData?.save && (
-                      <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Save ${priceData.save}/yr</span>
+                      <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{t('plans.saveYr', { n: priceData.save })}</span>
                     )}
                     {/* CTA:折叠不显示;展开(isSelected)且非当前/非免费时,显示在价格下方 */}
                     {isSelected && !isCurrent && !plan.isFree && (
@@ -396,8 +401,8 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                         {isProcessing
                           ? '…'
                           : plan.isOneTime
-                            ? `Get ${plan.name}`
-                            : `${(TIER_ORDER[plan.id] ?? 0) < (TIER_ORDER[currentTier] ?? 0) ? 'Downgrade' : 'Upgrade'} to ${plan.name}`}
+                            ? t('plans.getPlan', { name: plan.name })
+                            : t((TIER_ORDER[plan.id] ?? 0) < (TIER_ORDER[currentTier] ?? 0) ? 'plans.downgradeTo' : 'plans.upgradeTo', { name: plan.name })}
                       </button>
                     )}
                   </div>
@@ -406,13 +411,13 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
                   <div className="overflow-hidden min-h-0">
                     <div className="px-4 pb-4 flex flex-col">
                       {/* §2026-06-09 — credits 已提到卡头 subline,展开 body 不再重复。 */}
-                      {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{plan.desc}</div>}
+                      {plan.desc && <div className="text-[11px] text-label-secondary mb-2 leading-relaxed">{t(plan.desc)}</div>}
                       <div className="h-px bg-label-quaternary/60 my-2" />
                       <ul className="flex flex-col gap-1">
                         {plan.features.map((f, i) => (
                           <li key={i} className="flex items-start gap-1.5 text-[11px] text-label-secondary leading-relaxed">
                             <span className={`w-1 h-1 rounded-full mt-[5px] flex-shrink-0 ${isSelected ? 'bg-accent' : 'bg-label-quaternary'}`} />
-                            {f}
+                            {t(f.k, f.opts)}
                           </li>
                         ))}
                       </ul>
@@ -457,25 +462,25 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
               <div className="flex-1">
                 {checkoutSuccess.phase === 'pending' && (
                   <>
-                    <div className="font-medium text-sm">Payment received</div>
-                    <div className="text-xs mt-1 opacity-90">Adding tokens to your account…</div>
+                    <div className="font-medium text-sm">{t('banner.paymentReceived')}</div>
+                    <div className="text-xs mt-1 opacity-90">{t('banner.addingTokens')}</div>
                   </>
                 )}
                 {checkoutSuccess.phase === 'confirmed' && (
                   <>
                     <div className="font-medium text-sm flex items-center gap-1.5">
-                      <Check size={14} weight="bold" /> Payment confirmed
+                      <Check size={14} weight="bold" /> {t('banner.paymentConfirmed')}
                     </div>
                     <div className="text-xs mt-1 opacity-90">
-                      +{checkoutSuccess.addedTokens} tokens added · tier: {checkoutSuccess.tier}
+                      {t('banner.tokensAdded', { n: checkoutSuccess.addedTokens, tier: checkoutSuccess.tier })}
                     </div>
                   </>
                 )}
                 {checkoutSuccess.phase === 'timeout' && (
                   <>
-                    <div className="font-medium text-sm">Still processing</div>
+                    <div className="font-medium text-sm">{t('banner.stillProcessing')}</div>
                     <div className="text-xs mt-1 opacity-90">
-                      Your tokens should appear within a few minutes. Refresh the page or check Settings → Wallet.
+                      {t('banner.timeoutHint')}
                     </div>
                   </>
                 )}
@@ -498,17 +503,17 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         {!modal && (
           <>
             <BackButton className="mb-4" />
-            <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Account</p>
+            <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">{t('header.eyebrow')}</p>
             <h2
               className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
               style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
             >
-              {activeTab === 'ucoins' ? 'Top up Tokens' : 'Subscription'}
+              {activeTab === 'ucoins' ? t('header.topupTitle') : t('header.subscriptionTitle')}
             </h2>
             <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
               {activeTab === 'ucoins'
-                ? 'Top up Tokens to unlock paid drama episodes'
-                : 'Manage your plan and tokens'}
+                ? t('header.topupSubtitle')
+                : t('header.subscriptionSubtitle')}
             </p>
           </>
         )}
@@ -519,8 +524,8 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           <SegmentedControl
             className="w-full max-w-[280px]"
             segments={[
-              { value: 'subscription', label: 'Subscription' },
-              { value: 'ucoins', label: 'Top up' },
+              { value: 'subscription', label: t('tabs.subscription') },
+              { value: 'ucoins', label: t('tabs.topup') },
             ]}
             value={activeTab}
             onChange={setActiveTab}
@@ -591,7 +596,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('modal.close')}
             className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full flex items-center justify-center text-label-tertiary hover:text-label hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X size={18} weight="bold" />
@@ -619,6 +624,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
  * and shows a "充值成功" banner + polls for balance change for ~30s.
  * ────────────────────────────────────────────────────────────────────── */
 export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
+  const { t } = useTranslation('subscription');
   // 共享缓存 + SWR:切 tab / 重进页不再每次全屏 spinner 重拉(见 useUcoinsWallet)
   const { wallet, packages, loading, setWallet } = useUcoinsWallet();
   const [checkingOut, setCheckingOut] = React.useState(null);
@@ -663,7 +669,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
       if (res.session_url) {
         window.location.href = res.session_url;
       } else {
-        throw new Error('No session URL');
+        throw new Error(t('topup.noSessionUrl'));
       }
     } catch (e) {
       setError(e.message);
@@ -704,19 +710,19 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
       {postCheckoutStatus === 'waiting' && (
         <div className="px-4 py-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-3">
           <CircleNotch size={18} className="animate-spin text-blue-500" />
-          <p className="text-sm text-label">Payment confirmed — Tokens arriving (≤30s)…</p>
+          <p className="text-sm text-label">{t('topup.waiting')}</p>
         </div>
       )}
       {postCheckoutStatus === 'credited' && (
         <div className="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3">
           <Check size={18} weight="bold" className="text-emerald-500" />
-          <p className="text-sm text-label">✅ Top-up successful — Tokens credited to your balance.</p>
+          <p className="text-sm text-label">{t('topup.credited')}</p>
         </div>
       )}
       {postCheckoutStatus === 'cancelled' && (
         <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-3">
           <X size={18} weight="bold" className="text-amber-500" />
-          <p className="text-sm text-label">Top-up cancelled — pick a package to try again.</p>
+          <p className="text-sm text-label">{t('topup.cancelled')}</p>
         </div>
       )}
 
@@ -743,7 +749,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
 
       {/* Top-up packages (right, col2 spans both rows) */}
       <div className="md:col-start-2 md:row-start-1 md:row-span-2 min-w-0">
-        <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">Buy Tokens</h3>
+        <h3 className="text-sm font-semibold text-label uppercase tracking-wider mb-3">{t('topup.buyTokens')}</h3>
         {/* §2026-06-09 — compact(modal/Wallet)单列(1/行,Leon「不要分两列」);
             独立页两列。 */}
         <div className={compact ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
@@ -762,7 +768,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {isFirstChargeOnly && (
-                  <span className={CARD_BADGE_CLASS}>First-time 2×</span>
+                  <span className={CARD_BADGE_CLASS}>{t('topup.firstTimeBadge')}</span>
                 )}
                 {/* §2026-06-09 (Leon)— pack 卡布局参照 plan 折叠卡:左栏 数量+Tokens、
                     下方 +bonus subline;右栏 价格。一行内呈现。 */}
@@ -770,10 +776,10 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
                   <div className="flex items-center gap-1.5">
                     <Coin size={18} weight="fill" className="text-accent" />
                     <span className="text-lg font-semibold text-label tabular-nums">{pkg.ucoins}</span>
-                    <span className="text-xs text-label-secondary">Tokens</span>
+                    <span className="text-xs text-label-secondary">{t('topup.tokensUnit')}</span>
                   </div>
                   {pkg.bonus > 0 && (
-                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">+{pkg.bonus} bonus</span>
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">{t('topup.bonus', { n: pkg.bonus })}</span>
                   )}
                 </div>
                 <div className="flex-shrink-0 flex items-center">
@@ -791,7 +797,7 @@ export function UcoinsTopupTab({ px, compact = false, showBalance = true }) {
           })}
         </div>
         <p className="text-[11px] text-label-tertiary mt-3">
-          $1 = 20 Tokens · Secure payment via Stripe.
+          {t('topup.rateNote')}
         </p>
       </div>
 
