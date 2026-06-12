@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   House,
   CardsThree,
@@ -12,10 +13,12 @@ import {
  * icon 语义：
  *   House = Discover（immerse home）；PlusCircle = Create（原 MagicWand 小白识别困难）；
  *   UserCircle = Profile。*/
+/* labelKey:Discover/Library 复用 common ns 既有 nav.* key;Profile 为新文案,
+ * 放 system ns(见 src/i18n/locales/<lng>/system.json)。 */
 const TAB_ITEMS = [
-  { id: 'discover', icon: House,       label: 'Discover' },
-  { id: 'library',  icon: CardsThree,  label: 'Library'  },
-  { id: 'profile',  icon: UserCircle,  label: 'Profile'  },
+  { id: 'discover', icon: House,       labelKey: 'common:nav.discover'  },
+  { id: 'library',  icon: CardsThree,  labelKey: 'common:nav.library'   },
+  { id: 'profile',  icon: UserCircle,  labelKey: 'system:tabbar.profile' },
 ];
 
 /* Active color: indigo-600 (project brand), inactive: adaptive label color */
@@ -40,9 +43,10 @@ const OUTER_SIZE = 54;   // Create 独立圆 & 左 pill 高度对齐
 const INNER_SIZE = 46;   // 左 pill 内每个 tab 圆按钮直径（capsule 4px 内距两边 + 46 = 54）
 
 export default function BottomTabBar({ activeTab, onTabChange }) {
+  const { t } = useTranslation(['system', 'common']);
   return (
     <nav
-      aria-label="Main navigation"
+      aria-label={t('system:tabbar.mainNav')}
       className="fixed left-0 right-0 z-[60] flex items-center justify-between px-3 pt-[10px]"
       style={{ bottom: 0, paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 10px)' }}
     >
@@ -51,14 +55,14 @@ export default function BottomTabBar({ activeTab, onTabChange }) {
         className="glass-nav-pill rounded-full flex items-center"
         style={{ padding: 4, gap: 4, height: OUTER_SIZE }}
       >
-        {TAB_ITEMS.map(({ id, icon: Icon, label }) => {
+        {TAB_ITEMS.map(({ id, icon: Icon, labelKey }) => {
           const isActive = activeTab === id;
           return (
             <button
               key={id}
               type="button"
               onClick={() => onTabChange(id)}
-              aria-label={label}
+              aria-label={t(labelKey)}
               aria-current={isActive ? 'page' : undefined}
               className="relative rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer select-none transition-opacity duration-150 active:opacity-70"
               style={{ width: INNER_SIZE, height: INNER_SIZE, background: isActive ? ACTIVE_BG : 'transparent' }}
@@ -84,7 +88,7 @@ export default function BottomTabBar({ activeTab, onTabChange }) {
       <button
         type="button"
         onClick={() => onTabChange('create')}
-        aria-label="Create"
+        aria-label={t('common:nav.create')}
         aria-current={activeTab === 'create' ? 'page' : undefined}
         className="glass-nav-pill rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer select-none transition-opacity duration-150 active:opacity-70"
         style={{ width: OUTER_SIZE, height: OUTER_SIZE }}

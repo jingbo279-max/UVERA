@@ -1,0 +1,123 @@
+{
+  "paywall": {
+    "close": "关闭",
+    "title": "解锁第 {{n}} 集",
+    "episodeFallback": "第 {{n}} 集",
+    "priceLabel": "本集价格",
+    "balanceLabel": "当前余额",
+    "tokensAmount": "{{count}} 代币",
+    "unlockCta": "花 {{count}} 代币解锁本集",
+    "bundleCta": "整剧买断 ${{price}} 永久解锁",
+    "rateNote": "付费前请确认价格。代币与美元的兑换比例：$1 = 20 代币。",
+    "needMore": "还需 {{count}} 代币，充值后自动解锁。",
+    "pickPack": "选一档充值",
+    "bonus": "+{{count}} 赠",
+    "firstCharge": "首充",
+    "orBundle": "或整剧买断 ${{price}}",
+    "redirecting": "正在跳转支付…",
+    "processing": "处理中…",
+    "unlockFailed": "解锁失败",
+    "checkoutFailed": "支付下单失败",
+    "bundleCheckoutFailed": "买断下单失败",
+    "agreePrefix": "支付即视为接受",
+    "agreeTerms": "用户协议",
+    "agreeSuffix": "。自动续费默认关闭。如需退款请联系客服。"
+  },
+  "paywallSettings": {
+    "title": "定价设置",
+    "notSignedIn": "尚未登录。",
+    "saveFailed": "保存失败",
+    "freeLabel": "免费集数",
+    "freeLabelHint": "（前 N 集）",
+    "freeDesc": "前 {{free}} 集所有用户免费观看，从第 {{from}} 集起需付费/订阅",
+    "perEpLabel": "每集售价",
+    "perEpLabelHint": "（代币）",
+    "tokensUnit": "代币",
+    "bundleLabel": "整剧买断价",
+    "bundleLabelHint": "（USD，留空 = 不提供买断）",
+    "hintNoBundle": "单买全部 {{count}} 集 ≈ {{tokens}} 代币（约 ${{usd}}）",
+    "hintWithBundle": "单买全部 {{count}} 集 ≈ ${{usd}} · 买断省 {{save}}",
+    "hintSaveNone": "0%（持平/更贵）",
+    "memberFreeTitle": "订阅会员免费观看",
+    "memberFreeDesc": "开启后，Starter/Creator/Studio 订阅会员无需代币即可观看本剧所有集",
+    "repriceNote": "提示：已经付费解锁过的用户不受改价影响，继续按之前的解锁记录观看。",
+    "cancel": "取消",
+    "saving": "保存中",
+    "save": "保存"
+  },
+  "report": {
+    "title": "举报内容",
+    "close": "关闭",
+    "errPickReason": "请选择举报原因。",
+    "errOtherDetail": "选择「其他」时，请至少用 10 个字符描述问题。",
+    "errSubmitHttp": "提交失败（HTTP {{status}}）",
+    "errSubmit": "提交失败",
+    "successTitle": "举报已提交",
+    "successBody": "感谢反馈。我们的团队通常会在 48 小时内审核举报，若内容违反平台政策将进行处理。涉及版权的举报，我们可能会通过邮件与你跟进。",
+    "reportingPrefix": "举报对象：",
+    "whyTitle": "你为什么要举报这条内容？",
+    "reasons": {
+      "copyright": {
+        "label": "版权侵权",
+        "blurb": "我拥有该内容的版权（或代表版权方）。"
+      },
+      "inappropriate": {
+        "label": "不当 / 有害内容",
+        "blurb": "色情、暴力或其他违反平台规则的有害内容。"
+      },
+      "impersonation": {
+        "label": "冒充他人",
+        "blurb": "该内容未经许可使用了我的肖像或身份。"
+      },
+      "spam": {
+        "label": "垃圾信息或诈骗",
+        "blurb": "误导性内容、诈骗或商业垃圾信息。"
+      },
+      "dangerous": {
+        "label": "危险行为",
+        "blurb": "鼓动现实世界伤害、危险挑战或违法行为。"
+      },
+      "other": {
+        "label": "其他",
+        "blurb": "请在下方详情框中说明。"
+      }
+    },
+    "detailsLabel": "详细说明",
+    "detailsOptional": "（其他原因可选填）",
+    "phCopyright": "请描述你的版权作品，以及该内容如何构成侵权。如有原作链接请一并附上。",
+    "phOther": "请说明遇到的问题。",
+    "phDefault": "补充任何有助于审核的背景信息。",
+    "disclosure": "我们会记录你的 IP 地址和浏览器信息，用于滥用调查与 DMCA 往来。提交即表示你确认本举报出于善意；虚假举报可能导致账号处理。",
+    "cancel": "取消",
+    "sending": "提交中…",
+    "submit": "提交举报"
+  },
+  "tree": {
+    "watched": "已看",
+    "new": "新",
+    "title": "剧集分支树",
+    "subtitle": "浏览所有分支剧情，从任意节点创建你自己的分支！",
+    "createBranch": "创建新分支",
+    "loading": "分支树加载中…",
+    "rootNotFound": "未找到根节点。"
+  },
+  "actorCreator": {
+    "camError": "相机权限被拒绝或不可用。",
+    "createFailed": "演员创建失败，请重试。",
+    "successTitle": "演员创建成功",
+    "successBody": "特征提取完成，正在自动带入向导…",
+    "lookAtCamera": "请看镜头",
+    "cancel": "取消录入",
+    "previewAlt": "预览",
+    "shutter": "拍照",
+    "registering": "正在注册演员特征…",
+    "confirmPhoto": "确认使用此照片"
+  },
+  "legal": {
+    "fallbackTitle": "法律文书",
+    "openNewTab": "在新标签页打开",
+    "close": "关闭",
+    "loadFailed": "文档加载失败：{{error}}",
+    "loading": "加载中…"
+  }
+}

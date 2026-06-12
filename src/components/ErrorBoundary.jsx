@@ -1,5 +1,8 @@
 import React from 'react';
 import * as Sentry from '@sentry/react';
+// class component 无法用 useTranslation hook → 直接用 i18n 单例 t()
+// (崩溃兜底页,语言切换不重渲可接受)
+import i18n from '../i18n';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -46,9 +49,9 @@ export default class ErrorBoundary extends React.Component {
       }
       return (
         <div style={{ padding: '20px', background: '#220000', color: '#ffaaaa', minHeight: '100vh', fontFamily: 'monospace' }}>
-          <h2>Something went wrong in the component tree.</h2>
+          <h2>{i18n.t('system:errorBoundary.title')}</h2>
           <details style={{ whiteSpace: 'pre-wrap', marginTop: '10px' }}>
-            <summary>Click to view error details</summary>
+            <summary>{i18n.t('system:errorBoundary.viewDetails')}</summary>
             {this.state.error && this.state.error.toString()}
             <br />
             {this.state.errorInfo?.componentStack}
@@ -57,7 +60,7 @@ export default class ErrorBoundary extends React.Component {
             onClick={() => window.location.href = '/'}
             style={{ marginTop: '20px', padding: '10px', background: '#ffaaaa', color: '#220000', border: 'none', cursor: 'pointer' }}
           >
-            Go back to Home
+            {i18n.t('system:errorBoundary.goHome')}
           </button>
         </div>
       );

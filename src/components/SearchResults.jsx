@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CaretLeft, MagnifyingGlass } from '@phosphor-icons/react';
 import MasonryGrid from './MasonryGrid';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
@@ -26,6 +27,7 @@ export default function SearchResults({
   setHoveredCard,
   visibleCards,
 }) {
+  const { t } = useTranslation('discover');
   const [typeFilter, setTypeFilter] = useState(null);
   const [isDark, setIsDark] = useState(false);
   const [hoveredChip, setHoveredChip] = useState(null);
@@ -74,10 +76,10 @@ export default function SearchResults({
           <div className="flex items-center gap-2" style={{ color: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.40)' }}>
             <MagnifyingGlass size={18} />
             <span style={{ fontSize: '22px', fontWeight: 600, color: isDark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)' }}>
-              "{query}"
+              {t('search.queryQuoted', { query })}
             </span>
             <span style={{ fontSize: '14px', marginLeft: '8px' }}>
-              {searchResults.length} results
+              {t('search.results', { count: searchResults.length })}
             </span>
           </div>
         </div>
@@ -141,7 +143,7 @@ export default function SearchResults({
                     </>
                   )}
                 </span>
-                <span className="relative">{chip}</span>
+                <span className="relative">{t(`search.chips.${chip.toLowerCase()}`)}</span>
               </button>
             );
           })}
@@ -173,8 +175,8 @@ export default function SearchResults({
       ) : (
         <div className="flex flex-col items-center justify-center py-20" style={{ color: isDark ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.35)' }}>
           <MagnifyingGlass size={48} style={{ marginBottom: '16px', opacity: 0.5 }} />
-          <p style={{ fontSize: '16px', fontWeight: 500 }}>No results found for "{query}"</p>
-          <p style={{ fontSize: '14px', marginTop: '8px', opacity: 0.7 }}>Try a different search term</p>
+          <p style={{ fontSize: '16px', fontWeight: 500 }}>{t('search.noResults', { query })}</p>
+          <p style={{ fontSize: '14px', marginTop: '8px', opacity: 0.7 }}>{t('search.tryDifferent')}</p>
         </div>
       )}
     </div>

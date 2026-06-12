@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '../api/supabaseClient';
 import { CaretLeft, UserCircle, CircleNotch } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
@@ -38,6 +39,7 @@ export default function UserProfilePage({
   followingUsers,   // Set<string> — 当前登录用户已关注的 userIds
   toggleFollow,     // (userId: string) => Promise<void>
 }) {
+  const { t } = useTranslation('profile');
   const [profile, setProfile] = useState(null);
   const [profileTab, setProfileTab] = useState('works'); // 'works' (round-105: recasts tab 删除)
   const [stats, setStats] = useState({ works: 0, followers: 0, following: 0, likes: 0 });
@@ -96,7 +98,7 @@ export default function UserProfilePage({
           likes: totalLikes,
         });
       } catch (e) {
-        if (!cancelled) setError(e?.message || 'Failed to load profile');
+        if (!cancelled) setError(e?.message || t('errors.loadProfileFailed'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -117,7 +119,7 @@ export default function UserProfilePage({
       setStats(s => ({ ...s, followers: s.followers + (isFollowing ? -1 : 1) }));
     } catch (err) {
       console.error('Follow toggle failed:', err);
-      alert(err?.message || 'Follow failed');
+      alert(err?.message || t('errors.followFailed'));
     } finally {
       setFollowBusy(false);
     }
@@ -141,23 +143,23 @@ export default function UserProfilePage({
         <div className="w-20 h-20 rounded-full bg-background-secondary flex items-center justify-center mb-4">
           <UserCircle size={48} className="text-label-tertiary" />
         </div>
-        <h2 className="text-lg font-medium text-label mb-1">User not found</h2>
+        <h2 className="text-lg font-medium text-label mb-1">{t('notFound.title')}</h2>
         <p className="text-sm text-label-secondary mb-6 max-w-xs">
-          {error || 'This profile is unavailable or has been removed.'}
+          {error || t('notFound.message')}
         </p>
         {onBack && (
           <button
             onClick={onBack}
             className="px-5 py-2.5 rounded-full border border-background-tertiary bg-background hover:bg-background-secondary text-[14px] font-medium text-label transition-colors"
           >
-            Back
+            {t('actions.back')}
           </button>
         )}
       </div>
     );
   }
 
-  const displayName = profile.username || 'Creator';
+  const displayName = profile.username || t('fallbackName');
 
   return (
     /* 2026-05-08 Leon — desktop 主内容区 padding 与 Discover MasonryGrid /
@@ -175,7 +177,7 @@ export default function UserProfilePage({
         {onBack && (
           <GlassButton
             onClick={onBack}
-            aria-label="Back"
+            aria-label={t('actions.back')}
             variant="prominent"
             size="regular"
             className="absolute top-2 left-4 text-label-secondary hover:text-label transition-colors"
@@ -189,7 +191,7 @@ export default function UserProfilePage({
           {profile.avatar_url ? (
             <img
               src={profile.avatar_url}
-              alt={`Profile picture of ${displayName}`}
+              alt={t('profilePictureOf', { name: displayName })}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -213,22 +215,22 @@ export default function UserProfilePage({
         <div className="flex items-center gap-6 mt-5 text-center">
           <div className="flex flex-col">
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.works)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Works</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.works')}</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.followers)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Followers</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.followers')}</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.following)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.following')}</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <div className="flex flex-col">
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.likes)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Likes</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.likes')}</span>
           </div>
         </div>
 
@@ -243,7 +245,7 @@ export default function UserProfilePage({
                 : 'bg-accent text-white hover:opacity-90'
             }`}
           >
-            {followBusy ? '…' : isFollowing ? 'Following' : 'Follow'}
+            {followBusy ? '…' : isFollowing ? t('follow.following') : t('follow.follow')}
           </button>
         )}
       </div>
@@ -290,7 +292,7 @@ export default function UserProfilePage({
           {/* §2026-05-29 Leon round-105 — Recast tab 删除,只剩 Works 单 segment。
             * SegmentedControl 仍渲染保持视觉一致性 (label 化)。 */}
           <SegmentedControl
-            segments={[{ value: 'works', label: 'Works' }]}
+            segments={[{ value: 'works', label: t('tabs.works') }]}
             value={profileTab}
             onChange={setProfileTab}
             className="pointer-events-auto w-[300px] mx-4"
@@ -304,8 +306,8 @@ export default function UserProfilePage({
       <div className="flex-1 pt-4">
         {activeItems.length === 0 ? (
           <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
-            <p className="text-label text-base font-medium mb-1">No works yet</p>
-            <p className="text-label-secondary text-sm">This creator hasn’t shared anything yet.</p>
+            <p className="text-label text-base font-medium mb-1">{t('empty.noWorks')}</p>
+            <p className="text-label-secondary text-sm">{t('empty.userNoWorksHint')}</p>
           </div>
         ) : (
           <MasonryGrid

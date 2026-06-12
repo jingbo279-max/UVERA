@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Play, Pause, SkipForward, SkipBack, SpeakerHigh, SpeakerSlash, Heart, ShareNetwork, DotsThreeVertical } from '@phosphor-icons/react';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
 
@@ -22,6 +23,7 @@ const onHoverOut = (e) => { e.currentTarget.style.backgroundColor = 'rgba(255,25
 const DEFAULT_GRADIENT = 'linear-gradient(135deg, #7C3AED 0%, #9333EA 50%, #4338CA 100%)';
 
 export default function Remote({ isSmallScreen, sidebar, isPlaying, setIsPlaying, isMuted, setIsMuted, currentItem, channel }) {
+  const { t } = useTranslation('system');
   /* Left offset matches getMainPaddingLeft: pl-60=240px / pl-16=64px / pl-0=0 */
   const leftOffset =
     sidebar.mode === SIDEBAR_MODE.FULL ? '240px'
@@ -70,7 +72,7 @@ export default function Remote({ isSmallScreen, sidebar, isPlaying, setIsPlaying
                     {currentItem?.title ?? channel?.label ?? '—'}
                   </h4>
                   <p className="text-xs text-white/60 truncate">
-                    {currentItem?.artist ?? 'Hover a card to preview'}
+                    {currentItem?.artist ?? t('remote.hoverHint')}
                   </p>
                 </div>
               </div>

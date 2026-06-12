@@ -18,10 +18,12 @@
  * needed.
  */
 import { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, CircleNotch, Coin, Info } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
 export default function PaywallSettingsModal({ series, episodeCount = 0, onClose, onSaved }) {
+  const { t } = useTranslation('modals');
   const [form, setForm] = useState({
     free_episodes_count: series.free_episodes_count ?? 1,
     ucoins_per_episode: series.ucoins_per_episode ?? 40,
@@ -52,11 +54,15 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
     const totalUsdApprox = (totalUcoins / 20).toFixed(2);   // $1 = 20 Tokens(Token = 5¢)
     const bundlePrice = parseFloat(form.bundle_price_usd) || 0;
     if (bundlePrice <= 0) {
-      return `单买全部 ${epCount} 集 ≈ ${totalUcoins} Tokens (~$${totalUsdApprox})`;
+      return t('paywallSettings.hintNoBundle', { count: epCount, tokens: totalUcoins, usd: totalUsdApprox });
     }
     const discountPct = Math.round((1 - bundlePrice / Number(totalUsdApprox)) * 100);
-    return `单买全部 ${epCount} 集 ≈ $${totalUsdApprox} · 买断省 ${discountPct > 0 ? discountPct + '%' : '0% (持平/更贵)'}`;
-  }, [form.ucoins_per_episode, form.bundle_price_usd, episodeCount]);
+    return t('paywallSettings.hintWithBundle', {
+      count: epCount,
+      usd: totalUsdApprox,
+      save: discountPct > 0 ? discountPct + '%' : t('paywallSettings.hintSaveNone'),
+    });
+  }, [form.ucoins_per_episode, form.bundle_price_usd, episodeCount, t]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -75,7 +81,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
       // by the policy WITH CHECK clause — we still scope explicitly with .eq
       // for defense in depth.
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not signed in.');
+      if (!user) throw new Error(t('paywallSettings.notSignedIn'));
 
       const { error: updErr } = await supabase
         .from('series')
@@ -88,7 +94,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
       onClose?.();
     } catch (err) {
       console.error('[PaywallSettingsModal] save failed:', err);
-      setError(err.message || 'Save failed');
+      setError(err.message || t('paywallSettings.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -108,7 +114,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
           <div className="min-w-0">
             <h3 className="text-base font-medium text-label flex items-center gap-2">
               <Coin size={18} weight="fill" className="text-amber-500" />
-              定价设置
+              {t('paywallSettings.title')}
             </h3>
             <p className="text-xs text-label-tertiary mt-0.5 truncate">{series.title}</p>
           </div>
@@ -122,7 +128,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
           {/* Free episodes count */}
           <div>
             <label className="block text-xs font-medium text-label-secondary mb-1.5">
-              免费集数 <span className="text-label-tertiary">(前 N 集)</span>
+              {t('paywallSettings.freeLabel')} <span className="text-label-tertiary">{t('paywallSettings.freeLabelHint')}</span>
             </label>
             <input
               type="number"
@@ -133,14 +139,14 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
               className="w-full bg-background-secondary border border-background-tertiary rounded-lg px-3 py-2 text-label text-sm focus:outline-none focus:border-accent"
             />
             <p className="text-[11px] text-label-tertiary mt-1">
-              前 {form.free_episodes_count || 0} 集所有用户免费观看,从第 {(parseInt(form.free_episodes_count, 10) || 0) + 1} 集起需付费/订阅
+              {t('paywallSettings.freeDesc', { free: form.free_episodes_count || 0, from: (parseInt(form.free_episodes_count, 10) || 0) + 1 })}
             </p>
           </div>
 
           {/* Per-episode price */}
           <div>
             <label className="block text-xs font-medium text-label-secondary mb-1.5">
-              每集售价 <span className="text-label-tertiary">(Tokens)</span>
+              {t('paywallSettings.perEpLabel')} <span className="text-label-tertiary">{t('paywallSettings.perEpLabelHint')}</span>
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -150,14 +156,14 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
                 onChange={e => update('ucoins_per_episode', e.target.value)}
                 className="flex-1 bg-background-secondary border border-background-tertiary rounded-lg px-3 py-2 text-label text-sm focus:outline-none focus:border-accent"
               />
-              <span className="text-xs text-label-tertiary">Tokens</span>
+              <span className="text-xs text-label-tertiary">{t('paywallSettings.tokensUnit')}</span>
             </div>
           </div>
 
           {/* Bundle price */}
           <div>
             <label className="block text-xs font-medium text-label-secondary mb-1.5">
-              整剧买断价 <span className="text-label-tertiary">(USD,留空 = 不提供买断)</span>
+              {t('paywallSettings.bundleLabel')} <span className="text-label-tertiary">{t('paywallSettings.bundleLabelHint')}</span>
             </label>
             <div className="flex items-center gap-2">
               <span className="text-label-tertiary text-sm">$</span>
@@ -180,9 +186,9 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
           {/* Member free toggle */}
           <div className="flex items-start justify-between gap-3 py-2 border-t border-background-tertiary">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-label">订阅会员免费观看</p>
+              <p className="text-xs font-medium text-label">{t('paywallSettings.memberFreeTitle')}</p>
               <p className="text-[11px] text-label-tertiary mt-0.5">
-                开启后,Starter/Creator/Studio 订阅会员无需 Tokens 即可观看本剧所有集
+                {t('paywallSettings.memberFreeDesc')}
               </p>
             </div>
             <button
@@ -203,7 +209,7 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
 
           {/* Heads-up: already-paid users not affected */}
           <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-700 dark:text-amber-400">
-            提示:已经付费解锁过的用户不受改价影响,继续按之前的解锁记录观看。
+            {t('paywallSettings.repriceNote')}
           </div>
 
           {error && (
@@ -219,14 +225,14 @@ export default function PaywallSettingsModal({ series, episodeCount = 0, onClose
             onClick={onClose}
             className="px-4 py-2 text-sm text-label-secondary hover:text-label"
           >
-            取消
+            {t('paywallSettings.cancel')}
           </button>
           <button
             onClick={handleSave}
             disabled={saving}
             className="px-4 py-2 bg-accent hover:bg-accent/90 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
           >
-            {saving ? <><CircleNotch size={14} className="animate-spin" /> 保存中</> : '保存'}
+            {saving ? <><CircleNotch size={14} className="animate-spin" /> {t('paywallSettings.saving')}</> : t('paywallSettings.save')}
           </button>
         </div>
       </div>

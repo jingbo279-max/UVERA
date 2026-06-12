@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   SquaresFour, CardsThree, PlusCircle, StarFour, UserCircle, Sparkle,
   /* Tools section */
@@ -9,25 +10,26 @@ import { useAutoColorExtraction } from '../hooks/useAutoColorExtraction';
 /* ─── Nav icons — 对齐当前 app 生产导航（Sidebar 3 + BottomTabBar mobile 5 + Studio 自指代）
  * 2026-04-23 — 从旧 4 频道（clips/story/sound/live）下线后的第一版刷新 */
 const NAV_ICONS = [
-  { id: 'explore', Icon: SquaresFour, name: 'Explore', fillColor: '#292524', glowCls: '',               indicatorColor: '#a8a29e' },
-  { id: 'library', Icon: CardsThree,  name: 'Library', fillColor: '#8B5CF6', glowCls: 'fx-glow-violet', indicatorColor: '#8B5CF6' },
-  { id: 'create',  Icon: PlusCircle,  name: 'Create',  fillColor: '#F59E0B', glowCls: 'fx-glow-amber',  indicatorColor: '#F59E0B' },
-  { id: 'spark',   Icon: StarFour,    name: 'Spark',   fillColor: '#EF4444', glowCls: 'fx-glow-red',    indicatorColor: '#EF4444' },
-  { id: 'profile', Icon: UserCircle,  name: 'Profile', fillColor: '#F43F5E', glowCls: 'fx-glow-rose',   indicatorColor: '#F43F5E' },
-  { id: 'studio',  Icon: Sparkle,     name: 'Studio',  fillColor: '#a78bfa', glowCls: 'fx-glow-violet', indicatorColor: '#a78bfa' },
+  { id: 'explore', Icon: SquaresFour, nameKey: 'studioPage.nav.explore', fillColor: '#292524', glowCls: '',               indicatorColor: '#a8a29e' },
+  { id: 'library', Icon: CardsThree,  nameKey: 'studioPage.nav.library', fillColor: '#8B5CF6', glowCls: 'fx-glow-violet', indicatorColor: '#8B5CF6' },
+  { id: 'create',  Icon: PlusCircle,  nameKey: 'studioPage.nav.create',  fillColor: '#F59E0B', glowCls: 'fx-glow-amber',  indicatorColor: '#F59E0B' },
+  { id: 'spark',   Icon: StarFour,    nameKey: 'studioPage.nav.spark',   fillColor: '#EF4444', glowCls: 'fx-glow-red',    indicatorColor: '#EF4444' },
+  { id: 'profile', Icon: UserCircle,  nameKey: 'studioPage.nav.profile', fillColor: '#F43F5E', glowCls: 'fx-glow-rose',   indicatorColor: '#F43F5E' },
+  { id: 'studio',  Icon: Sparkle,     nameKey: 'studioPage.nav.studio',  fillColor: '#a78bfa', glowCls: 'fx-glow-violet', indicatorColor: '#a78bfa' },
 ];
 
 /* ─── Tool registry ─── */
 const TOOLS = [
-  { id: 'color-extractor', label: 'Color Extractor', desc: 'Extract Tailwind color tokens from a cover image.' },
+  { id: 'color-extractor', labelKey: 'studioPage.tools.colorExtractor.label', desc: 'Extract Tailwind color tokens from a cover image.' },
 ];
 
 /* ─── EffectLabel sub-component ─── */
 function EffectLabel({ number, title, note, grad }) {
+  const { t } = useTranslation('studio');
   return (
     <div className="flex items-center gap-3 mb-4">
       <span className={`px-3 py-0.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r ${grad} shadow-sm flex-shrink-0`}>
-        Effect {number}
+        {t('studioPage.gallery.effectBadge', { number })}
       </span>
       <span className="text-sm font-medium text-label-secondary">{title}</span>
       <div className="flex-1 border-t border-background-secondary" />
@@ -37,6 +39,7 @@ function EffectLabel({ number, title, note, grad }) {
 }
 
 export default function StudioPage({ isSmallScreen }) {
+  const { t } = useTranslation('studio');
   /* ── Tool state ── */
   const [activeTool,      setActiveTool]      = useState('color-extractor');
   const [imagePreview,    setImagePreview]     = useState(null);
@@ -105,15 +108,15 @@ export default function StudioPage({ isSmallScreen }) {
 
       {/* ── Page header ── */}
       <div className={`${isSmallScreen ? 'px-4 pt-6 pb-6' : 'px-8 pt-6 pb-8'}`}>
-        <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">Internal Tools</p>
+        <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-2">{t('studioPage.eyebrow')}</p>
         <h2
           className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight`}
           style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
         >
-          Studio
+          {t('studioPage.title')}
         </h2>
         <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
-          Design tools &amp; component library for the UVERA platform.
+          {t('studioPage.subtitle')}
         </p>
       </div>
 
@@ -121,9 +124,9 @@ export default function StudioPage({ isSmallScreen }) {
           Section 1 — Icon Animation Gallery
          ═══════════════════════════════════════════ */}
       <div className={`${isSmallScreen ? 'px-4' : 'px-8'} mb-14`}>
-        <h3 className="text-base font-semibold text-label mb-1">Icon Animation Gallery</h3>
+        <h3 className="text-base font-semibold text-label mb-1">{t('studioPage.gallery.title')}</h3>
         <p className="text-xs text-label-tertiary mb-6">
-          5 种 Phosphor 图标动效方案 — 点击 / Hover 预览。
+          {t('studioPage.gallery.subtitle')}
         </p>
 
         {/* Scoped keyframes + effect CSS */}
@@ -182,10 +185,10 @@ export default function StudioPage({ isSmallScreen }) {
           <div>
             <EffectLabel
               number="01" grad="from-slate-500 to-stone-700"
-              title="Regular → Fill 切换" note="推荐用于 Active 激活态 · 点击切换"
+              title={t('studioPage.gallery.effect01.title')} note={t('studioPage.gallery.effect01.note')}
             />
             <div className="flex flex-wrap gap-3">
-              {NAV_ICONS.map(({ id, Icon, name, fillColor }) => {
+              {NAV_ICONS.map(({ id, Icon, nameKey, fillColor }) => {
                 const isActive = activeWeights.has(id);
                 return (
                   <button
@@ -221,7 +224,7 @@ export default function StudioPage({ isSmallScreen }) {
                         <Icon size={20} weight="fill" />
                       </span>
                     </div>
-                    <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{name}</span>
+                    <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{t(nameKey)}</span>
                   </button>
                 );
               })}
@@ -232,10 +235,10 @@ export default function StudioPage({ isSmallScreen }) {
           <div>
             <EffectLabel
               number="02" grad="from-violet-400 to-purple-600"
-              title="Spring Bounce" note="Hover 弹性回弹 · cubic-bezier(0.34,1.56,0.64,1)"
+              title={t('studioPage.gallery.effect02.title')} note={t('studioPage.gallery.effect02.note')}
             />
             <div className="flex flex-wrap gap-3">
-              {NAV_ICONS.map(({ id, Icon, name }) => (
+              {NAV_ICONS.map(({ id, Icon, nameKey }) => (
                 <button
                   key={id}
                   className="fx-spring flex flex-col items-center gap-2 p-3 rounded-2xl bg-background-secondary border border-background-tertiary cursor-default select-none"
@@ -244,7 +247,7 @@ export default function StudioPage({ isSmallScreen }) {
                   <div className="w-10 h-10 flex items-center justify-center">
                     <Icon size={20} weight="regular" className="fx-icon text-label-tertiary" />
                   </div>
-                  <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{name}</span>
+                  <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{t(nameKey)}</span>
                 </button>
               ))}
             </div>
@@ -254,10 +257,10 @@ export default function StudioPage({ isSmallScreen }) {
           <div>
             <EffectLabel
               number="03" grad="from-amber-400 to-orange-500"
-              title="Channel Color Glow" note="频道识别色高光 · Hover"
+              title={t('studioPage.gallery.effect03.title')} note={t('studioPage.gallery.effect03.note')}
             />
             <div className="flex flex-wrap gap-3">
-              {NAV_ICONS.map(({ id, Icon, name, glowCls }) => (
+              {NAV_ICONS.map(({ id, Icon, nameKey, glowCls }) => (
                 <button
                   key={id}
                   className={`fx-glow ${glowCls} flex flex-col items-center gap-2 p-3 rounded-2xl bg-background-secondary border border-background-tertiary cursor-default select-none`}
@@ -266,7 +269,7 @@ export default function StudioPage({ isSmallScreen }) {
                   <div className="w-10 h-10 flex items-center justify-center">
                     <Icon size={20} weight="regular" className="fx-icon text-label-tertiary" />
                   </div>
-                  <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{name}</span>
+                  <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{t(nameKey)}</span>
                 </button>
               ))}
             </div>
@@ -276,7 +279,7 @@ export default function StudioPage({ isSmallScreen }) {
           <div>
             <EffectLabel
               number="04" grad="from-rose-400 to-red-500"
-              title="Tap Ripple & Shake" note="点击特效"
+              title={t('studioPage.gallery.effect04.title')} note={t('studioPage.gallery.effect04.note')}
             />
             <div className="flex flex-wrap gap-3 items-start">
               {/* Ripple — first 3 icons */}
@@ -291,7 +294,7 @@ export default function StudioPage({ isSmallScreen }) {
                     <Icon size={20} weight="regular" className="text-label-secondary" />
                   </div>
                   <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight relative z-10">
-                    Ripple
+                    {t('studioPage.gallery.ripple')}
                   </span>
                   {ripples.filter(r => r.containerId === id).map(r => (
                     <span
@@ -324,7 +327,7 @@ export default function StudioPage({ isSmallScreen }) {
                       <Icon size={20} weight="regular" className="text-label-secondary" />
                     </span>
                   </div>
-                  <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">Shake</span>
+                  <span className="text-[9px] text-label-tertiary font-medium text-center leading-tight">{t('studioPage.gallery.shake')}</span>
                 </button>
               ))}
             </div>
@@ -334,7 +337,7 @@ export default function StudioPage({ isSmallScreen }) {
           <div>
             <EffectLabel
               number="05" grad="from-cyan-400 to-blue-500"
-              title="完整侧边导航模拟" note="Weight Switch + Color Indicator · 点击切换"
+              title={t('studioPage.gallery.effect05.title')} note={t('studioPage.gallery.effect05.note')}
             />
             <div className="flex gap-4 items-stretch">
 
@@ -343,13 +346,13 @@ export default function StudioPage({ isSmallScreen }) {
                 className="flex flex-col gap-1 p-2 rounded-[28px] bg-background-secondary border border-background-tertiary"
                 style={{ width: '60px', flexShrink: 0 }}
               >
-                {NAV_ICONS.map(({ id, Icon, name, fillColor, indicatorColor }) => {
+                {NAV_ICONS.map(({ id, Icon, nameKey, fillColor, indicatorColor }) => {
                   const isActive = activeNav === id;
                   return (
                     <button
                       key={id}
                       onClick={() => setActiveNav(id)}
-                      title={name}
+                      title={t(nameKey)}
                       className="relative flex items-center justify-center rounded-[14px] cursor-pointer transition-colors duration-200"
                       style={{
                         height: '44px', width: '100%',
@@ -412,11 +415,11 @@ export default function StudioPage({ isSmallScreen }) {
                 )}
                 {/* Channel label */}
                 <div className="text-center relative z-10">
-                  {NAV_ICONS.filter(n => n.id === activeNav).map(({ name, indicatorColor }) => (
-                    <div key={name}>
-                      <div className="text-xl font-bold text-label mb-2" style={{ transition: 'color 0.3s' }}>{name}</div>
+                  {NAV_ICONS.filter(n => n.id === activeNav).map(({ nameKey, indicatorColor }) => (
+                    <div key={nameKey}>
+                      <div className="text-xl font-bold text-label mb-2" style={{ transition: 'color 0.3s' }}>{t(nameKey)}</div>
                       <div className="w-8 h-[3px] rounded-full mx-auto" style={{ background: indicatorColor, transition: 'background 0.3s' }} />
-                      <p className="text-[11px] text-label-tertiary mt-3">点击左侧导航切换频道</p>
+                      <p className="text-[11px] text-label-tertiary mt-3">{t('studioPage.gallery.switchHint')}</p>
                     </div>
                   ))}
                 </div>
@@ -435,24 +438,24 @@ export default function StudioPage({ isSmallScreen }) {
           Section 2 — Tool Tabs + Active Tool
          ═══════════════════════════════════════════ */}
       <div className={`${isSmallScreen ? 'px-4' : 'px-8'}`}>
-        <h3 className="text-base font-semibold text-label mb-1">Tools</h3>
+        <h3 className="text-base font-semibold text-label mb-1">{t('studioPage.tools.title')}</h3>
         <p className="text-xs text-label-tertiary mb-5">
-          Platform internal utilities. More tools will be added here.
+          {t('studioPage.tools.subtitle')}
         </p>
 
         {/* Tool tab bar */}
         <div className="flex items-center gap-2 mb-6 flex-wrap">
-          {TOOLS.map((t) => (
+          {TOOLS.map((tool) => (
             <button
-              key={t.id}
-              onClick={() => setActiveTool(t.id)}
+              key={tool.id}
+              onClick={() => setActiveTool(tool.id)}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 cursor-pointer ${
-                activeTool === t.id
+                activeTool === tool.id
                   ? 'bg-stone-900 text-white shadow-sm'
                   : 'bg-background-secondary text-label-secondary hover:bg-background-tertiary'
               }`}
             >
-              {t.label}
+              {t(tool.labelKey)}
             </button>
           ))}
         </div>
@@ -476,26 +479,26 @@ export default function StudioPage({ isSmallScreen }) {
                 <div className="space-y-3">
                   <img
                     src={imagePreview}
-                    alt="Preview"
+                    alt={t('studioPage.tools.previewAlt')}
                     className="w-32 h-32 object-cover rounded-xl mx-auto shadow-md"
                   />
                   {isProcessing ? (
                     <div className="flex items-center justify-center gap-2 text-accent text-sm">
                       <CircleNotch size={16} className="animate-spin" />
-                      <span>Analysing…</span>
+                      <span>{t('studioPage.tools.analysing')}</span>
                     </div>
                   ) : extractedColors ? (
                     <div className="flex items-center justify-center gap-2 text-emerald-600 text-sm">
                       <Check size={16} />
-                      <span>Done — click to replace</span>
+                      <span>{t('studioPage.tools.done')}</span>
                     </div>
                   ) : null}
                 </div>
               ) : (
                 <>
                   <UploadSimple size={32} className="text-label-quaternary mx-auto mb-2" />
-                  <p className="text-sm text-label-secondary font-medium">Drop cover image here or click to browse</p>
-                  <p className="text-xs text-label-quaternary mt-1">JPG · PNG · WebP</p>
+                  <p className="text-sm text-label-secondary font-medium">{t('studioPage.tools.dropHint')}</p>
+                  <p className="text-xs text-label-quaternary mt-1">{t('studioPage.tools.formats')}</p>
                 </>
               )}
             </label>
@@ -544,14 +547,14 @@ export default function StudioPage({ isSmallScreen }) {
                 {/* Code block */}
                 <div className="bg-stone-900 rounded-xl overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5">
-                    <span className="text-xs text-label-secondary font-mono">mediaItem snippet</span>
+                    <span className="text-xs text-label-secondary font-mono">{t('studioPage.tools.snippetLabel')}</span>
                     <button
                       onClick={copyCode}
                       className="flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer px-2 py-1 rounded hover:bg-white/10"
                       style={{ color: copied ? '#34d399' : '#9ca3af' }}
                     >
                       <Check size={12} />
-                      {copied ? 'Copied!' : 'Copy'}
+                      {copied ? t('studioPage.tools.copied') : t('studioPage.tools.copy')}
                     </button>
                   </div>
                   <pre className="px-4 py-4 text-sm font-mono overflow-x-auto" style={{ color: '#86efac' }}>

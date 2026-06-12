@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 
 /**
@@ -19,13 +20,14 @@ import { MagnifyingGlass } from '@phosphor-icons/react';
  * @param {string} className - Additional CSS classes
  */
 export default function SearchField({
-  placeholder = 'Search...',
+  placeholder,
   categories = ['All'],
   overDark = false,
   variant = 'clear',
   onSearch,
   className = '',
 }) {
+  const { t } = useTranslation('discover');
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState(categories[0]);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -107,7 +109,7 @@ export default function SearchField({
             type="text"
             className="flex-1 bg-transparent outline-none border-none"
             style={{ fontSize: '14px', color: textColor, caretColor: textColor, padding: 0, minWidth: 0 }}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('search.fieldPlaceholder')}
             onChange={(e) => onSearch?.(e.target.value)}
             onBlur={(e) => {
               if (!e.target.value && !e.relatedTarget?.closest('.sf-filter-area')) close();
@@ -179,7 +181,7 @@ export default function SearchField({
             onClick={close}
             className="flex items-center justify-center cursor-pointer"
             style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'transparent', border: 'none', color: subtleColor, fontSize: '18px', lineHeight: 1 }}
-            aria-label="Clear search"
+            aria-label={t('search.clear')}
           >×</button>
         </div>
       )}

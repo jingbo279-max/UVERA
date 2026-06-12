@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation, Trans } from 'react-i18next';
 import { DownloadSimple, X, ShareNetwork, PlusSquare } from '@phosphor-icons/react';
 import usePWAInstall from '../hooks/usePWAInstall';
 
@@ -11,6 +12,7 @@ import usePWAInstall from '../hooks/usePWAInstall';
  *   - User dismissed it (stored in localStorage for 7 days)
  */
 export default function InstallAppBanner() {
+  const { t } = useTranslation('system');
   const { canInstall, isInstalled, isIOSSafari, promptInstall } = usePWAInstall();
   const [dismissed, setDismissed] = useState(true); // default hidden until check
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -82,10 +84,10 @@ export default function InstallAppBanner() {
         {/* Text */}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ color: 'white', fontSize: 14, fontWeight: 700, lineHeight: 1.3 }}>
-            Install UVERA
+            {t('install.title')}
           </div>
           <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: 500, lineHeight: 1.3, marginTop: 2 }}>
-            {isIOSSafari ? 'Add to Home Screen for the best experience' : 'Install as app for a faster, full-screen experience'}
+            {isIOSSafari ? t('install.subtitleIOS') : t('install.subtitle')}
           </div>
         </div>
 
@@ -106,13 +108,13 @@ export default function InstallAppBanner() {
           onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
         >
           <DownloadSimple size={16} weight="bold" />
-          Install
+          {t('install.install')}
         </button>
 
         {/* Close button */}
         <button
           onClick={handleDismiss}
-          aria-label="Dismiss"
+          aria-label={t('install.dismiss')}
           style={{
             width: 28, height: 28, borderRadius: '50%',
             background: 'rgba(255,255,255,0.15)',
@@ -157,7 +159,7 @@ export default function InstallAppBanner() {
             }}
           >
             <h3 style={{ color: 'white', fontSize: 18, fontWeight: 700, margin: 0, marginBottom: 20, textAlign: 'center' }}>
-              Install UVERA
+              {t('install.guide.title')}
             </h3>
 
             {/* Step 1 */}
@@ -170,9 +172,13 @@ export default function InstallAppBanner() {
                 <ShareNetwork size={22} weight="bold" style={{ color: '#818cf8' }} />
               </div>
               <div>
-                <div style={{ color: 'white', fontSize: 14, fontWeight: 600 }}>1. Tap the Share button</div>
+                <div style={{ color: 'white', fontSize: 14, fontWeight: 600 }}>{t('install.guide.step1Title')}</div>
                 <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 2 }}>
-                  Find the <ShareNetwork size={12} weight="bold" style={{ color: '#818cf8', verticalAlign: 'middle' }} /> icon at the bottom of Safari
+                  <Trans
+                    t={t}
+                    i18nKey="install.guide.step1Desc"
+                    components={{ icon: <ShareNetwork size={12} weight="bold" style={{ color: '#818cf8', verticalAlign: 'middle' }} /> }}
+                  />
                 </div>
               </div>
             </div>
@@ -187,9 +193,9 @@ export default function InstallAppBanner() {
                 <PlusSquare size={22} weight="bold" style={{ color: '#818cf8' }} />
               </div>
               <div>
-                <div style={{ color: 'white', fontSize: 14, fontWeight: 600 }}>2. Select "Add to Home Screen"</div>
+                <div style={{ color: 'white', fontSize: 14, fontWeight: 600 }}>{t('install.guide.step2Title')}</div>
                 <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 2 }}>
-                  Scroll down in the share menu to find it
+                  {t('install.guide.step2Desc')}
                 </div>
               </div>
             </div>
@@ -204,9 +210,9 @@ export default function InstallAppBanner() {
                 <DownloadSimple size={22} weight="bold" style={{ color: '#818cf8' }} />
               </div>
               <div>
-                <div style={{ color: 'white', fontSize: 14, fontWeight: 600 }}>3. Tap "Add"</div>
+                <div style={{ color: 'white', fontSize: 14, fontWeight: 600 }}>{t('install.guide.step3Title')}</div>
                 <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 2 }}>
-                  UVERA will appear on your Home Screen
+                  {t('install.guide.step3Desc')}
                 </div>
               </div>
             </div>
@@ -220,7 +226,7 @@ export default function InstallAppBanner() {
                 border: 'none', cursor: 'pointer',
               }}
             >
-              Got it
+              {t('install.guide.gotIt')}
             </button>
           </div>
         </div>

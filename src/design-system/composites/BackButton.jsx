@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { CaretLeft } from '@phosphor-icons/react';
 
 /**
@@ -23,8 +24,10 @@ import { CaretLeft } from '@phosphor-icons/react';
  *   onClick  — 显式覆盖默认导航行为(传了就只跑它)
  *   className/style — 透传到 <button>
  */
-export default function BackButton({ label = 'Back', fallback = '/discover', onClick, className = '', style }) {
+export default function BackButton({ label, fallback = '/discover', onClick, className = '', style }) {
+  const { t } = useTranslation('system');
   const navigate = useNavigate();
+  const finalLabel = label ?? t('back');
 
   const handleClick = () => {
     if (onClick) { onClick(); return; }
@@ -36,12 +39,12 @@ export default function BackButton({ label = 'Back', fallback = '/discover', onC
     <button
       type="button"
       onClick={handleClick}
-      aria-label={label}
+      aria-label={finalLabel}
       className={`flex items-center gap-1.5 text-sm text-label-secondary hover:text-label transition-colors cursor-pointer ${className}`}
       style={style}
     >
       <CaretLeft size={18} weight="bold" />
-      <span>{label}</span>
+      <span>{finalLabel}</span>
     </button>
   );
 }

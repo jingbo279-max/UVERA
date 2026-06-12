@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Play, Plus, X, TreeStructure, CheckCircle } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
 const SeriesTreeNode = ({ node, allNodes, onPlay, watchedIds }) => {
+  const { t } = useTranslation('modals');
   if (!node) return null;
   const children = allNodes.filter(n => n.parentId === node.id);
   const isWatched = watchedIds.has(node.id);
@@ -22,11 +24,11 @@ const SeriesTreeNode = ({ node, allNodes, onPlay, watchedIds }) => {
         {isWatched ? (
           <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded flex items-center gap-1">
             <CheckCircle size={12} weight="fill" className="text-gray-400" />
-            <span className="text-[9px] font-bold text-gray-300 uppercase">Watched</span>
+            <span className="text-[9px] font-bold text-gray-300 uppercase">{t('tree.watched')}</span>
           </div>
         ) : (
           <div className="absolute top-1.5 right-1.5 bg-accent/90 backdrop-blur-md px-1.5 py-0.5 rounded flex items-center gap-1 shadow-lg">
-            <span className="text-[9px] font-bold text-white uppercase tracking-wider">New</span>
+            <span className="text-[9px] font-bold text-white uppercase tracking-wider">{t('tree.new')}</span>
           </div>
         )}
         
@@ -53,6 +55,7 @@ const SeriesTreeNode = ({ node, allNodes, onPlay, watchedIds }) => {
 };
 
 export default function SeriesTreeOverlay({ seriesId, rootId, onClose, onPlay, onCreateBranch }) {
+  const { t } = useTranslation('modals');
   const [nodes, setNodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [watchedIds, setWatchedIds] = useState(new Set());
@@ -100,9 +103,9 @@ export default function SeriesTreeOverlay({ seriesId, rootId, onClose, onPlay, o
           <div>
             <h2 className="text-2xl font-bold text-label flex items-center gap-2">
               <TreeStructure size={24} className="text-accent" />
-              Series Branch Tree
+              {t('tree.title')}
             </h2>
-            <p className="text-sm text-label-secondary mt-1">Explore all branching episodes. Create your own branch from any node!</p>
+            <p className="text-sm text-label-secondary mt-1">{t('tree.subtitle')}</p>
           </div>
           <div className="flex items-center gap-4">
             {onCreateBranch && (
@@ -111,7 +114,7 @@ export default function SeriesTreeOverlay({ seriesId, rootId, onClose, onPlay, o
                 className="px-4 py-2 bg-accent text-white rounded-full font-medium flex items-center gap-2 hover:bg-accent/90 transition-colors"
               >
                 <Plus size={18} weight="bold" />
-                Create New Branch
+                {t('tree.createBranch')}
               </button>
             )}
             <button onClick={onClose} className="w-10 h-10 rounded-full hover:bg-background-secondary flex items-center justify-center text-label-secondary transition-colors">
@@ -124,14 +127,14 @@ export default function SeriesTreeOverlay({ seriesId, rootId, onClose, onPlay, o
           <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(255,255,255,0.15) 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
           {loading ? (
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-white">Loading tree...</span>
+              <span className="text-white">{t('tree.loading')}</span>
             </div>
           ) : (
             <div className="inline-block relative z-10 pt-4 pb-20">
               {rootNode ? (
                 <SeriesTreeNode node={rootNode} allNodes={nodes} onPlay={onPlay} watchedIds={watchedIds} />
               ) : (
-                <p className="text-white/50">Root node not found.</p>
+                <p className="text-white/50">{t('tree.rootNotFound')}</p>
               )}
             </div>
           )}

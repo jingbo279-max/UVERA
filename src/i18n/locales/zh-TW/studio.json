@@ -1,0 +1,219 @@
+{
+  "studioPage": {
+    "eyebrow": "內部工具",
+    "title": "Studio",
+    "subtitle": "UVERA 平臺的設計工具與組件庫。",
+    "nav": {
+      "explore": "發現",
+      "library": "媒體庫",
+      "create": "創作",
+      "spark": "Spark",
+      "profile": "我的",
+      "studio": "Studio"
+    },
+    "gallery": {
+      "title": "圖標動效畫廊",
+      "subtitle": "5 種 Phosphor 圖標動效方案 — 點擊 / Hover 預覽。",
+      "effectBadge": "Effect {{number}}",
+      "effect01": {
+        "title": "Regular → Fill 切換",
+        "note": "推薦用於 Active 激活態 · 點擊切換"
+      },
+      "effect02": {
+        "title": "Spring Bounce",
+        "note": "Hover 彈性回彈 · cubic-bezier(0.34,1.56,0.64,1)"
+      },
+      "effect03": {
+        "title": "Channel Color Glow",
+        "note": "頻道識別色高光 · Hover"
+      },
+      "effect04": {
+        "title": "Tap Ripple & Shake",
+        "note": "點擊特效"
+      },
+      "effect05": {
+        "title": "完整側邊導航模擬",
+        "note": "Weight Switch + Color Indicator · 點擊切換"
+      },
+      "ripple": "Ripple",
+      "shake": "Shake",
+      "switchHint": "點擊左側導航切換頻道"
+    },
+    "tools": {
+      "title": "工具",
+      "subtitle": "平臺內部實用工具,後續會陸續添加更多。",
+      "colorExtractor": {
+        "label": "取色器"
+      },
+      "previewAlt": "預覽",
+      "analysing": "分析中…",
+      "done": "完成 — 點擊可替換",
+      "dropHint": "拖入封面圖片,或點擊選擇文件",
+      "formats": "JPG · PNG · WebP",
+      "snippetLabel": "mediaItem 代碼片段",
+      "copy": "複製",
+      "copied": "已複製!"
+    }
+  },
+  "mySeries": {
+    "back": "返回",
+    "newSeries": "新建劇集",
+    "myEarnings": "我的收益",
+    "myEarningsTitle": "查看你的劇集分成結算",
+    "eyebrow": "媒體庫",
+    "title": "我的劇集",
+    "subtitle": "你創建或已發佈的劇集。點擊任意一部查看;點「編輯」繼續完善草稿。",
+    "filters": {
+      "all": "全部",
+      "draft": "草稿",
+      "published": "已發佈",
+      "archived": "已歸檔"
+    },
+    "loading": "加載中…",
+    "loadFailed": "加載失敗:{{message}}",
+    "status": {
+      "draft": "草稿",
+      "published": "已發佈",
+      "archived": "已歸檔"
+    },
+    "badges": {
+      "premiere": "★ 首發",
+      "recommended": "♥ 推薦"
+    },
+    "epBadge_one": "{{count}} 集",
+    "epBadge_other": "{{count}} 集",
+    "readyCount": "{{ready}}/{{total}} 集就緒",
+    "episodes_one": "{{count}} 集",
+    "episodes_other": "{{count}} 集",
+    "updated": "更新於 {{date}}",
+    "view": "查看",
+    "edit": "編輯",
+    "continue": "繼續創作",
+    "empty": {
+      "allTitle": "還沒有劇集",
+      "draftTitle": "沒有草稿劇集",
+      "publishedTitle": "沒有已發佈的劇集",
+      "archivedTitle": "沒有已歸檔的劇集",
+      "allDesc": "開啟你的第一部連載故事 — 多集結構,角色貫穿全劇。",
+      "filteredDesc": "換個篩選條件,或新建一部劇集。",
+      "cta": "創建劇集"
+    },
+    "paywall": {
+      "pillTitle": "編輯本劇的免費集數 / 單集價 / 買斷價 / 會員免費",
+      "label": "定價",
+      "freeAndPrice_one": "前 {{count}} 集免費 · {{price}} U-Coin/集",
+      "freeAndPrice_other": "前 {{count}} 集免費 · {{price}} U-Coin/集",
+      "bundle": " · 買斷 {{price}}",
+      "memberFree": " · 會員免費"
+    }
+  },
+  "earnings": {
+    "status": {
+      "pendingConfirm": "待我確認",
+      "creatorConfirmed": "已確認",
+      "paid": "已打款",
+      "disputed": "爭議中",
+      "cancelled": "已取消"
+    },
+    "signInTitle": "登錄以查看創作者收益",
+    "signInCta": "去登錄",
+    "back": "返回",
+    "title": "創作者收益",
+    "subtitle": "您發佈的劇集每月分成結算明細",
+    "exportCsv": "導出 CSV",
+    "summary": {
+      "lifetimePaid": "累計已打款",
+      "seriesCount_one": "{{count}} 部劇",
+      "seriesCount_other": "{{count}} 部劇",
+      "confirmedUnpaid": "已確認待打款",
+      "confirmedUnpaidHint": "等平臺支付",
+      "pending": "待我確認",
+      "pendingCount_one": "{{count}} 筆結算單",
+      "pendingCount_other": "{{count}} 筆結算單",
+      "thisMonth": "本月 ({{period}})",
+      "thisMonthHint": "該月度結算合計"
+    },
+    "listTitle": "結算明細",
+    "empty": {
+      "title": "暫無結算單",
+      "desc": "您的劇集產生收入後,管理員每月生成結算單後會出現在這裡。",
+      "cta": "去管理我的劇集"
+    },
+    "rowMeta": "GMV {{gmv}} · 分成 {{pct}}%",
+    "footer": "結算單按 Uvera 標準模型計算 (GMV − 渠道手續費 − 平臺技術服務費 − 投流成本 = 可分配收入 × 分成比例)。如對數據有疑問可點擊單條進入詳情後選擇\"標記異議\"通知運營。",
+    "detail": {
+      "title": "{{period}} 結算單",
+      "confirmPrompt": "確認本期結算金額無誤?確認後將提交平臺打款。",
+      "signInFirst": "請先登錄",
+      "confirmFailed": "確認失敗",
+      "gmvSection": "GMV (總流水)",
+      "tokenUnlocks": "Tokens 單集解鎖",
+      "tokenUnlocksMeta_one": "{{count}} 單 · {{tokens}} Tokens",
+      "tokenUnlocksMeta_other": "{{count}} 單 · {{tokens}} Tokens",
+      "bundle": "整劇買斷",
+      "bundleMeta_one": "{{count}} 筆訂單",
+      "bundleMeta_other": "{{count}} 筆訂單",
+      "gmvTotal": "GMV 合計",
+      "deductions": "平臺扣除",
+      "channelFee": "渠道支付手續費 ({{pct}}%)",
+      "serviceFee": "平臺技術服務費 ({{pct}}%)",
+      "adSpend": "投流成本",
+      "distributable": "可分配收入",
+      "yourShare": "您的分成 ({{pct}}%)",
+      "thisPeriodEarnings": "本期應得",
+      "timeline": "進度",
+      "generatedAt": "生成時間",
+      "confirmedAt": "您確認時間",
+      "paidAt": "平臺打款時間",
+      "paidReference": "打款流水",
+      "notes": "備註",
+      "confirmSection": "確認結算",
+      "confirmHelp": "請仔細核對上面的金額。確認後將通知平臺進入打款流程,確認後金額不可修改。",
+      "notePlaceholder": "可選備註 (例:請按合同條款打款到 Stripe Connect xxx)",
+      "confirming": "確認中…",
+      "confirmCta": "確認本期結算"
+    }
+  },
+  "videoEditor": {
+    "title": "Seedance 2.0 視頻編輯器",
+    "sourceVideo": "原視頻",
+    "tabs": {
+      "element": "元素增刪改",
+      "extend": "視頻延長",
+      "track": "軌道補齊"
+    },
+    "element": {
+      "add": "增加元素",
+      "delete": "刪除元素",
+      "modify": "修改元素",
+      "timePlaceholder": "時間位置 (例: 第0-2秒)",
+      "spacePlaceholder": "空間位置 (例: 左下角)",
+      "descPlaceholder": "理想元素描述 (例: 一隻發光史萊姆)",
+      "deleteTargetPlaceholder": "被刪除元素",
+      "modifyTargetPlaceholder": "被更換元素描述",
+      "modifyDescPlaceholder": "理想元素描述"
+    },
+    "extend": {
+      "forward": "向前延長 (生成前傳)",
+      "backward": "向後延長 (生成後續)",
+      "descPlaceholder": "需延長的視頻描述..."
+    },
+    "track": {
+      "hint": "提供多個視頻時,系統將智能截取銜接部分。",
+      "video1": "視頻 1: {{title}}",
+      "videoN": "視頻 {{n}} (可填入視頻URL)",
+      "transitionPlaceholder": "過渡畫面描述 {{n}}"
+    },
+    "submitting": "處理中...",
+    "submit": "提交編輯",
+    "pipeline": {
+      "title": "處理流程",
+      "step1": "1. 解析編輯指令",
+      "step2": "2. 提交 Seedance 2.0 任務",
+      "step3": "3. 渲染融合終端成片",
+      "step4": "4. 全球 CDN 部署",
+      "done": "編輯完成"
+    },
+    "editFailed": "編輯失敗:{{message}}"
+  }
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { CaretRight } from '@phosphor-icons/react';
 import Footer from '../components/Footer.jsx';
 import GlobalLangSwitch from '../components/GlobalLangSwitch.jsx';
@@ -15,6 +16,7 @@ import { ZhText } from '../utils/zhConvert';
  * so the Footer "Legal" link has a public, login-free destination.
  */
 export default function LegalIndexPage() {
+  const { t } = useTranslation('system');
   const [groups, setGroups] = useState(null);
   const [error, setError] = useState(null);
   // §2026-06-11 — 语言跟全局,列表单语标题(zh-TW 实时繁化)
@@ -26,7 +28,7 @@ export default function LegalIndexPage() {
       .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then((d) => {
         if (cancelled) return;
-        if (!d.success) throw new Error(d.errMessage || 'Failed to load');
+        if (!d.success) throw new Error(d.errMessage || t('legal.loadFailed'));
         // Group en/zh rows by slug, keep doc_no order from the API.
         const map = new Map();
         for (const doc of d.docs || []) {
@@ -50,7 +52,7 @@ export default function LegalIndexPage() {
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <Link to="/" className="text-lg font-semibold tracking-wide">UVERA</Link>
           <div className="flex items-center gap-3">
-            <span className="text-sm text-zinc-500">Terms & Legal</span>
+            <span className="text-sm text-zinc-500">{t('legal.indexTitle')}</span>
             <GlobalLangSwitch className="flex-shrink-0" />
           </div>
         </div>
@@ -58,17 +60,17 @@ export default function LegalIndexPage() {
 
       <main className="flex-1">
         <div className="max-w-3xl mx-auto px-6 py-8">
-          <h1 className="text-2xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100">Terms & Legal</h1>
+          <h1 className="text-2xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100">{t('legal.indexTitle')}</h1>
           <p className="text-sm text-zinc-500 mb-6">
-            Platform policies and legal documents.
+            {t('legal.indexSubtitle')}
           </p>
 
           {error && (
             <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-red-700 dark:text-red-300">
-              Failed to load documents: {error}
+              {t('legal.loadListFailed', { error })}
             </div>
           )}
-          {!error && !groups && <div className="text-zinc-500">Loading…</div>}
+          {!error && !groups && <div className="text-zinc-500">{t('legal.loading')}</div>}
 
           {groups && (
             <div className="divide-y divide-zinc-100 dark:divide-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">

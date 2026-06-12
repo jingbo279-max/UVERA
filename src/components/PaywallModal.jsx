@@ -28,10 +28,12 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Coin, CircleNotch, ShieldCheck, ArrowRight, CheckCircle } from '@phosphor-icons/react';
 import { unlockEpisode, createUcoinsCheckout, createBundleCheckout, fetchUcoinsPackages, fetchWalletBalance } from '../api/dramaPayService';
 
 export default function PaywallModal({ open, onClose, episode, series, locked, onUnlocked }) {
+  const { t } = useTranslation('modals');
   const [packages, setPackages] = useState([]);
   const [phase, setPhase] = useState('decide');  // 'decide' | 'unlocking' | 'topup' | 'bundleCheckout'
   const [error, setError] = useState(null);
@@ -93,7 +95,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
         setError(err.message);
         setPhase('topup');
       } else {
-        setError(err.message || 'Unlock failed');
+        setError(err.message || t('paywall.unlockFailed'));
         setPhase('decide');
       }
     }
@@ -111,7 +113,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
       }
     } catch (err) {
       console.warn('[PaywallModal] checkout failed:', err);
-      setError(err.message || 'Checkout failed');
+      setError(err.message || t('paywall.checkoutFailed'));
       setPhase(insufficient ? 'topup' : 'decide');
     }
   };
@@ -133,7 +135,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
         // Race: another tab bought it — refresh
         onUnlocked && onUnlocked({ via_bundle: true });
       } else {
-        setError(err.message || 'Bundle checkout failed');
+        setError(err.message || t('paywall.bundleCheckoutFailed'));
         setPhase('decide');
       }
     }
@@ -153,16 +155,16 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
           <button
             onClick={onClose}
             className="absolute top-4 right-4 text-label-tertiary hover:text-label transition-colors"
-            aria-label="关闭"
+            aria-label={t('paywall.close')}
           >
             <X size={20} />
           </button>
           <h2 className="text-lg font-medium text-label flex items-center gap-2">
             <Coin size={22} weight="fill" className="text-amber-500" />
-            解锁第 {episode?.episode_no} 集
+            {t('paywall.title', { n: episode?.episode_no })}
           </h2>
           <p className="text-xs text-label-tertiary mt-1 truncate">
-            {series?.title} · {episode?.title || `Episode ${episode?.episode_no}`}
+            {series?.title} · {episode?.title || t('paywall.episodeFallback', { n: episode?.episode_no })}
           </p>
         </div>
 
@@ -170,17 +172,17 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
         <div className="px-6 py-5 space-y-4">
           {/* Balance + price summary */}
           <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-background-secondary border border-background-tertiary">
-            <div className="text-xs text-label-secondary">本集价格</div>
+            <div className="text-xs text-label-secondary">{t('paywall.priceLabel')}</div>
             <div className="flex items-center gap-1.5 font-semibold text-label">
               <Coin size={14} weight="fill" className="text-amber-500" />
-              {price} Tokens
+              {t('paywall.tokensAmount', { count: price })}
             </div>
           </div>
           <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-background-secondary border border-background-tertiary">
-            <div className="text-xs text-label-secondary">当前余额</div>
+            <div className="text-xs text-label-secondary">{t('paywall.balanceLabel')}</div>
             <div className={`flex items-center gap-1.5 font-semibold ${insufficient ? 'text-amber-600 dark:text-amber-400' : 'text-label'}`}>
               <Coin size={14} weight="fill" className="text-amber-500" />
-              {currentBalance} Tokens
+              {t('paywall.tokensAmount', { count: currentBalance })}
             </div>
           </div>
 
@@ -198,7 +200,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                 className="w-full px-4 py-3 rounded-xl bg-accent text-white font-medium flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
               >
                 <CheckCircle size={18} weight="fill" />
-                花 {price} Tokens 解锁本集
+                {t('paywall.unlockCta', { count: price })}
               </button>
               {bundleCents && (
                 <button
@@ -206,11 +208,11 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                   className="w-full px-4 py-3 rounded-xl border border-accent/40 text-label font-medium flex items-center justify-center gap-2 hover:bg-accent/5 transition-colors"
                 >
                   <ShieldCheck size={18} weight="fill" className="text-accent" />
-                  整剧买断 ${(bundleCents / 100).toFixed(2)} 永久解锁
+                  {t('paywall.bundleCta', { price: (bundleCents / 100).toFixed(2) })}
                 </button>
               )}
               <p className="text-[11px] text-label-tertiary text-center">
-                付费前请确认价格。Tokens 与美元的兑换比例:$1 = 20 Tokens。
+                {t('paywall.rateNote')}
               </p>
             </>
           )}
@@ -220,8 +222,8 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
             <>
               <p className="text-xs text-label-secondary">
                 {insufficient
-                  ? `还需 ${price - currentBalance} Tokens。充值后自动解锁。`
-                  : '选一档充值'}
+                  ? t('paywall.needMore', { count: price - currentBalance })
+                  : t('paywall.pickPack')}
               </p>
               <div className="space-y-2 max-h-72 overflow-y-auto">
                 {packages.map(pkg => (
@@ -233,15 +235,15 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                     <div>
                       <div className="text-sm font-medium text-label flex items-center gap-2">
                         <Coin size={14} weight="fill" className="text-amber-500" />
-                        {pkg.ucoins} Tokens
+                        {t('paywall.tokensAmount', { count: pkg.ucoins })}
                         {pkg.bonus > 0 && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">
-                            +{pkg.bonus} 赠
+                            {t('paywall.bonus', { count: pkg.bonus })}
                           </span>
                         )}
                         {pkg.first_charge && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/15 text-accent font-medium">
-                            首充
+                            {t('paywall.firstCharge')}
                           </span>
                         )}
                       </div>
@@ -259,7 +261,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
                   className="w-full mt-2 px-4 py-3 rounded-xl border border-accent/40 text-label font-medium flex items-center justify-center gap-2 hover:bg-accent/5 transition-colors"
                 >
                   <ShieldCheck size={18} weight="fill" className="text-accent" />
-                  或整剧买断 ${(bundleCents / 100).toFixed(2)}
+                  {t('paywall.orBundle', { price: (bundleCents / 100).toFixed(2) })}
                 </button>
               )}
             </>
@@ -269,7 +271,7 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
           {(phase === 'unlocking' || phase === 'bundleCheckout') && (
             <div className="flex items-center justify-center gap-3 py-6 text-label-secondary">
               <CircleNotch size={20} className="animate-spin text-accent" />
-              <span className="text-sm">{phase === 'bundleCheckout' ? '正在跳转支付…' : '处理中…'}</span>
+              <span className="text-sm">{phase === 'bundleCheckout' ? t('paywall.redirecting') : t('paywall.processing')}</span>
             </div>
           )}
         </div>
@@ -277,9 +279,9 @@ export default function PaywallModal({ open, onClose, episode, series, locked, o
         {/* Footer: compliance reminder per PDF §2.4 红线 */}
         <div className="px-6 py-3 border-t border-background-tertiary bg-background-secondary/40">
           <p className="text-[10px] text-label-tertiary text-center leading-relaxed">
-            支付即视为接受
-            {' '}<a href="/legal" className="underline hover:text-accent">用户协议</a>。
-            自动续费默认关闭。如需退款请联系客服。
+            {t('paywall.agreePrefix')}
+            {' '}<a href="/legal" className="underline hover:text-accent">{t('paywall.agreeTerms')}</a>
+            {t('paywall.agreeSuffix')}
           </p>
         </div>
       </div>

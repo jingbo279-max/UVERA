@@ -1,0 +1,123 @@
+{
+  "paywall": {
+    "close": "Close",
+    "title": "Unlock Episode {{n}}",
+    "episodeFallback": "Episode {{n}}",
+    "priceLabel": "Episode price",
+    "balanceLabel": "Current balance",
+    "tokensAmount": "{{count}} Tokens",
+    "unlockCta": "Unlock this episode for {{count}} Tokens",
+    "bundleCta": "Buy the whole series for ${{price}} — unlock forever",
+    "rateNote": "Please confirm the price before paying. Exchange rate: $1 = 20 Tokens.",
+    "needMore": "You need {{count}} more Tokens. The episode unlocks automatically after top-up.",
+    "pickPack": "Choose a top-up pack",
+    "bonus": "+{{count}} bonus",
+    "firstCharge": "First top-up",
+    "orBundle": "Or buy the whole series for ${{price}}",
+    "redirecting": "Redirecting to payment…",
+    "processing": "Processing…",
+    "unlockFailed": "Unlock failed",
+    "checkoutFailed": "Checkout failed",
+    "bundleCheckoutFailed": "Bundle checkout failed",
+    "agreePrefix": "By paying, you agree to the",
+    "agreeTerms": "Terms of Service",
+    "agreeSuffix": ". Auto-renewal is off by default. Contact support if you need a refund."
+  },
+  "paywallSettings": {
+    "title": "Pricing settings",
+    "notSignedIn": "Not signed in.",
+    "saveFailed": "Save failed",
+    "freeLabel": "Free episodes",
+    "freeLabelHint": "(first N episodes)",
+    "freeDesc": "The first {{free}} episode(s) are free for everyone; from episode {{from}} viewers must pay or subscribe",
+    "perEpLabel": "Price per episode",
+    "perEpLabelHint": "(Tokens)",
+    "tokensUnit": "Tokens",
+    "bundleLabel": "Series bundle price",
+    "bundleLabelHint": "(USD — leave blank to not offer a bundle)",
+    "hintNoBundle": "Buying all {{count}} episodes separately ≈ {{tokens}} Tokens (~${{usd}})",
+    "hintWithBundle": "Buying all {{count}} episodes separately ≈ ${{usd}} · bundle saves {{save}}",
+    "hintSaveNone": "0% (same price or more)",
+    "memberFreeTitle": "Free for subscribers",
+    "memberFreeDesc": "When on, Starter/Creator/Studio subscribers can watch every episode of this series without spending Tokens",
+    "repriceNote": "Note: viewers who already paid to unlock are not affected by price changes — their existing unlocks remain valid.",
+    "cancel": "Cancel",
+    "saving": "Saving",
+    "save": "Save"
+  },
+  "report": {
+    "title": "Report content",
+    "close": "Close",
+    "errPickReason": "Please pick a reason.",
+    "errOtherDetail": "When choosing \"Something else\", please describe the problem in at least 10 characters.",
+    "errSubmitHttp": "Submit failed (HTTP {{status}})",
+    "errSubmit": "Submit failed",
+    "successTitle": "Report submitted",
+    "successBody": "Thanks. Our team typically reviews reports within 48 hours and will take action if the content violates our policies. For copyright claims, we may follow up by email.",
+    "reportingPrefix": "Reporting:",
+    "whyTitle": "Why are you reporting this?",
+    "reasons": {
+      "copyright": {
+        "label": "Copyright violation",
+        "blurb": "I own the rights to this content (or represent the rights holder)."
+      },
+      "inappropriate": {
+        "label": "Inappropriate / harmful content",
+        "blurb": "Sexual, violent, or otherwise harmful material that breaks the rules."
+      },
+      "impersonation": {
+        "label": "Impersonation",
+        "blurb": "This content uses my likeness or identity without permission."
+      },
+      "spam": {
+        "label": "Spam or scam",
+        "blurb": "Misleading content, scams, or commercial spam."
+      },
+      "dangerous": {
+        "label": "Dangerous activity",
+        "blurb": "Encourages real-world harm, dangerous challenges, or illegal acts."
+      },
+      "other": {
+        "label": "Something else",
+        "blurb": "Use the detail box below to explain."
+      }
+    },
+    "detailsLabel": "Details",
+    "detailsOptional": " (optional for other reasons)",
+    "phCopyright": "Describe your copyrighted work and how this content infringes. Include URLs to your originals if possible.",
+    "phOther": "Please explain the problem.",
+    "phDefault": "Add any context that would help our reviewers.",
+    "disclosure": "We log your IP address and browser to assist with abuse investigation and DMCA correspondence. By submitting, you confirm the report is made in good faith. False reports may result in account action.",
+    "cancel": "Cancel",
+    "sending": "Sending…",
+    "submit": "Submit report"
+  },
+  "tree": {
+    "watched": "Watched",
+    "new": "New",
+    "title": "Series Branch Tree",
+    "subtitle": "Explore all branching episodes. Create your own branch from any node!",
+    "createBranch": "Create New Branch",
+    "loading": "Loading tree...",
+    "rootNotFound": "Root node not found."
+  },
+  "actorCreator": {
+    "camError": "Camera access denied or unavailable.",
+    "createFailed": "Failed to create Actor. Please try again.",
+    "successTitle": "Actor created",
+    "successBody": "Features extracted — taking you back to the wizard…",
+    "lookAtCamera": "Look at the camera",
+    "cancel": "Cancel",
+    "previewAlt": "Preview",
+    "shutter": "Take photo",
+    "registering": "Registering Actor features…",
+    "confirmPhoto": "Use this photo"
+  },
+  "legal": {
+    "fallbackTitle": "Legal document",
+    "openNewTab": "Open in new tab",
+    "close": "Close",
+    "loadFailed": "Failed to load document: {{error}}",
+    "loading": "Loading…"
+  }
+}

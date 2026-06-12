@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowClockwise, CheckCircle, WarningCircle, Code, Camera } from '@phosphor-icons/react';
 import { uploadToSecureOSS, saveCharacterToDB } from '../api/neoaiService';
 import { supabase } from '../api/supabaseClient';
 
 export default function InlineCharacterCreator({ onCancel, onSuccess }) {
+  const { t } = useTranslation('modals');
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -31,7 +33,7 @@ export default function InlineCharacterCreator({ onCancel, onSuccess }) {
       setCameraError('');
     } catch (err) {
       console.error(err);
-      setCameraError('Camera access denied or unavailable.');
+      setCameraError(t('actorCreator.camError'));
     }
   };
 
@@ -121,7 +123,7 @@ export default function InlineCharacterCreator({ onCancel, onSuccess }) {
     } catch (err) {
       console.error(err);
       setStatus('error');
-      setErrorMsg(err.message || 'Failed to create character. Please try again.');
+      setErrorMsg(err.message || t('actorCreator.createFailed'));
     }
   };
 
@@ -133,15 +135,15 @@ export default function InlineCharacterCreator({ onCancel, onSuccess }) {
             <CheckCircle size={32} weight="fill" />
           </div>
           <div>
-            <h2 className="text-xl font-semibold mb-2 text-label">角色建立成功</h2>
-            <p className="text-label-secondary text-sm">特征提取完成，正自动带入向导...</p>
+            <h2 className="text-xl font-semibold mb-2 text-label">{t('actorCreator.successTitle')}</h2>
+            <p className="text-label-secondary text-sm">{t('actorCreator.successBody')}</p>
           </div>
         </div>
       ) : (
         <div className="flex flex-col w-full text-center animate-fade-in">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-base font-semibold text-label">请看镜头</h3>
-            <button onClick={onCancel} className="text-sm font-medium text-label-secondary hover:text-label transition-colors">取消录入</button>
+            <h3 className="text-base font-semibold text-label">{t('actorCreator.lookAtCamera')}</h3>
+            <button onClick={onCancel} className="text-sm font-medium text-label-secondary hover:text-label transition-colors">{t('actorCreator.cancel')}</button>
           </div>
 
           {/* Viewport */}
@@ -149,7 +151,7 @@ export default function InlineCharacterCreator({ onCancel, onSuccess }) {
             {/* 1. Preview State */}
             {previewUrl && (
               <>
-                <img src={previewUrl} alt="Preview" className="w-full h-full object-cover opacity-90" />
+                <img src={previewUrl} alt={t('actorCreator.previewAlt')} className="w-full h-full object-cover opacity-90" />
                 <div className="absolute inset-x-0 bottom-4 flex justify-center gap-3">
                   <button 
                     onClick={handleRetake}
@@ -183,7 +185,7 @@ export default function InlineCharacterCreator({ onCancel, onSuccess }) {
                     <button 
                       onClick={capturePhoto} 
                       className="w-16 h-16 rounded-full border-[3px] border-white/80 bg-white/20 backdrop-blur-md hover:bg-white/40 transition-colors shadow-2xl"
-                      aria-label="Take Photo"
+                      aria-label={t('actorCreator.shutter')}
                     />
                   </div>
                 )}
@@ -202,9 +204,9 @@ export default function InlineCharacterCreator({ onCancel, onSuccess }) {
                className="w-full py-3.5 bg-label text-background font-semibold rounded-xl disabled:opacity-50 flex justify-center items-center gap-2 hover:opacity-90 transition-all shadow-md hover:shadow-lg disabled:hover:shadow-none"
              >
                {status === 'uploading' || status === 'saving' ? (
-                 <span className="flex items-center gap-2"><ArrowClockwise className="animate-spin" size={18} /> 注册角色特征中...</span>
+                 <span className="flex items-center gap-2"><ArrowClockwise className="animate-spin" size={18} /> {t('actorCreator.registering')}</span>
                ) : (
-                 '确认使用此张照'
+                 t('actorCreator.confirmPhoto')
                )}
             </button>
           </div>

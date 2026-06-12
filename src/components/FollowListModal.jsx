@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, UserCircle, ArrowsClockwise } from '@phosphor-icons/react';
 import { fetchFollowingList, fetchFollowerList } from '../api/followService';
 
@@ -20,6 +21,7 @@ import { fetchFollowingList, fetchFollowerList } from '../api/followService';
  * uses to navigate to UserProfilePage `/u/:userId`.
  */
 export default function FollowListModal({ mode, onClose, onUserClick, followingUsers, toggleFollow }) {
+  const { t } = useTranslation('profile');
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -35,7 +37,7 @@ export default function FollowListModal({ mode, onClose, onUserClick, followingU
         const list = await fn();
         if (!cancelled) setUsers(list);
       } catch (e) {
-        if (!cancelled) setError(e.message || 'Failed to load');
+        if (!cancelled) setError(e.message || t('followList.loadFailed'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -43,13 +45,13 @@ export default function FollowListModal({ mode, onClose, onUserClick, followingU
     return () => { cancelled = true; };
   }, [mode]);
 
-  const title = mode === 'followers' ? 'Followers' : 'Following';
+  const title = mode === 'followers' ? t('followList.followers') : t('followList.following');
   const emptyText = mode === 'followers'
-    ? 'No followers yet.'
-    : 'Not following anyone yet.';
+    ? t('followList.noFollowers')
+    : t('followList.noFollowing');
   const emptyHint = mode === 'followers'
-    ? 'Share your work — others will discover and follow you.'
-    : 'Find creators you like and tap Follow to see their work in your feed.';
+    ? t('followList.noFollowersHint')
+    : t('followList.noFollowingHint');
 
   const handleToggle = async (e, userId) => {
     e.stopPropagation();
@@ -91,7 +93,7 @@ export default function FollowListModal({ mode, onClose, onUserClick, followingU
         <div className="flex-1 overflow-y-auto">
           {loading && (
             <div className="flex items-center justify-center py-12 text-label-secondary text-sm gap-2">
-              <ArrowsClockwise size={14} className="animate-spin" /> Loading…
+              <ArrowsClockwise size={14} className="animate-spin" /> {t('followList.loading')}
             </div>
           )}
 
@@ -130,7 +132,7 @@ export default function FollowListModal({ mode, onClose, onUserClick, followingU
                         {u.username || u.id.substring(0, 8) + '…'}
                       </div>
                       <div className="text-[11px] text-label-tertiary">
-                        {mode === 'followers' ? 'Follows you' : 'You follow them'}
+                        {mode === 'followers' ? t('follow.followsYou') : t('follow.youFollowThem')}
                       </div>
                     </div>
 
@@ -148,7 +150,7 @@ export default function FollowListModal({ mode, onClose, onUserClick, followingU
                       >
                         {isActing
                           ? '…'
-                          : isCurrentlyFollowing ? 'Unfollow' : 'Follow back'}
+                          : isCurrentlyFollowing ? t('follow.unfollow') : t('follow.followBack')}
                       </button>
                     )}
                   </li>

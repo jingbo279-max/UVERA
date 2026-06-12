@@ -1,0 +1,62 @@
+{
+  "fallbackName": "Creator",
+  "actions": {
+    "wallet": "Wallet",
+    "settings": "Settings",
+    "signOut": "Sign Out",
+    "back": "Back",
+    "changeProfilePicture": "Change profile picture",
+    "viewFollowers": "View followers",
+    "viewFollowing": "View following"
+  },
+  "profilePictureOf": "Profile picture of {{name}}",
+  "stats": {
+    "works": "Works",
+    "followers": "Followers",
+    "following": "Following",
+    "likes": "Likes"
+  },
+  "tabs": {
+    "works": "Works",
+    "liked": "Liked",
+    "saved": "Saved"
+  },
+  "follow": {
+    "follow": "Follow",
+    "following": "Following",
+    "unfollow": "Unfollow",
+    "followBack": "Follow back",
+    "followsYou": "Follows you",
+    "youFollowThem": "You follow them"
+  },
+  "empty": {
+    "noWorks": "No works yet",
+    "noWorksHint": "Capture some magic to see it here.",
+    "noLiked": "No liked works",
+    "noLikedHint": "Tap the heart on works to save them here.",
+    "noSaved": "No saved works",
+    "noSavedHint": "Bookmark works to revisit them later.",
+    "nothingHere": "Nothing here",
+    "userNoWorksHint": "This creator hasn’t shared anything yet."
+  },
+  "notFound": {
+    "title": "User not found",
+    "message": "This profile is unavailable or has been removed."
+  },
+  "followList": {
+    "followers": "Followers",
+    "following": "Following",
+    "loading": "Loading…",
+    "loadFailed": "Failed to load",
+    "noFollowers": "No followers yet.",
+    "noFollowersHint": "Share your work — others will discover and follow you.",
+    "noFollowing": "Not following anyone yet.",
+    "noFollowingHint": "Find creators you like and tap Follow to see their work in your feed."
+  },
+  "errors": {
+    "profilePictureUpdateFailed": "Failed to update profile picture",
+    "visibilityUpdateFailed": "Failed to update visibility: {{message}}",
+    "loadProfileFailed": "Failed to load profile",
+    "followFailed": "Follow failed"
+  }
+}

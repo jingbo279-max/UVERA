@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { DownloadSimple, X, CaretDown, CaretUp } from '@phosphor-icons/react';
 
 const LOCAL_STORAGE_KEY_DISMISSED = 'uvera_dismissed_version';
@@ -17,6 +18,7 @@ const POLL_INTERVAL_MS = 10 * 60 * 1000;
 const INITIAL_CHECK_DELAY_MS = 4000;
 
 export default function VersionUpdater() {
+  const { t } = useTranslation('system');
   const [show, setShow] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState(null);
   const [latestRelease, setLatestRelease] = useState(null);
@@ -99,7 +101,7 @@ export default function VersionUpdater() {
             </div>
             <div className="min-w-0">
               <h4 className="text-sm font-medium text-label">
-                {latestRelease?.title || 'New version available'}
+                {latestRelease?.title || t('update.newVersion')}
               </h4>
               <p className="text-xs text-label-tertiary mt-0.5">
                 v{remoteVersion} {latestRelease?.date && `· ${latestRelease.date}`}
@@ -121,7 +123,7 @@ export default function VersionUpdater() {
                     onClick={() => setExpanded(true)}
                     className="text-xs text-accent hover:opacity-80 inline-flex items-center gap-1 mt-1"
                   >
-                    Show {highlights.length - collapsedHighlights.length} more <CaretDown size={11} weight="bold" />
+                    {t('update.showMore', { count: highlights.length - collapsedHighlights.length })} <CaretDown size={11} weight="bold" />
                   </button>
                 </li>
               )}
@@ -131,7 +133,7 @@ export default function VersionUpdater() {
                     onClick={() => setExpanded(false)}
                     className="text-xs text-label-tertiary hover:text-label inline-flex items-center gap-1 mt-1"
                   >
-                    Show less <CaretUp size={11} weight="bold" />
+                    {t('update.showLess')} <CaretUp size={11} weight="bold" />
                   </button>
                 </li>
               )}
@@ -143,13 +145,13 @@ export default function VersionUpdater() {
               onClick={handleUpdate}
               className="px-4 py-2 bg-accent hover:opacity-90 transition-opacity text-white text-xs font-medium rounded-lg cursor-pointer shadow-sm"
             >
-              Update now
+              {t('update.updateNow')}
             </button>
             <button
               onClick={handleDismiss}
               className="px-4 py-2 text-label-secondary hover:text-label hover:bg-background-tertiary transition-colors text-xs font-medium rounded-lg cursor-pointer"
             >
-              Later
+              {t('update.later')}
             </button>
           </div>
         </div>
@@ -158,7 +160,7 @@ export default function VersionUpdater() {
         <button
           onClick={handleDismiss}
           className="absolute top-3 right-3 p-1.5 text-label-tertiary hover:text-label hover:bg-background-tertiary transition-colors rounded-full cursor-pointer z-10"
-          aria-label="Dismiss update"
+          aria-label={t('update.dismiss')}
         >
           <X size={14} weight="bold" />
         </button>

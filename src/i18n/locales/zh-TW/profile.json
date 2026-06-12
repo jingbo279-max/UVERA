@@ -1,0 +1,62 @@
+{
+  "fallbackName": "創作者",
+  "actions": {
+    "wallet": "錢包",
+    "settings": "設置",
+    "signOut": "退出登錄",
+    "back": "返回",
+    "changeProfilePicture": "更換頭像",
+    "viewFollowers": "查看粉絲",
+    "viewFollowing": "查看關注"
+  },
+  "profilePictureOf": "{{name}} 的頭像",
+  "stats": {
+    "works": "作品",
+    "followers": "粉絲",
+    "following": "關注",
+    "likes": "獲贊"
+  },
+  "tabs": {
+    "works": "作品",
+    "liked": "點贊",
+    "saved": "收藏"
+  },
+  "follow": {
+    "follow": "關注",
+    "following": "已關注",
+    "unfollow": "取消關注",
+    "followBack": "回關",
+    "followsYou": "關注了你",
+    "youFollowThem": "你已關注"
+  },
+  "empty": {
+    "noWorks": "還沒有作品",
+    "noWorksHint": "去創作一些精彩內容,它們會出現在這裡。",
+    "noLiked": "還沒有點讚的作品",
+    "noLikedHint": "給喜歡的作品點個贊,它們會收進這裡。",
+    "noSaved": "還沒有收藏的作品",
+    "noSavedHint": "收藏作品,方便日後隨時回看。",
+    "nothingHere": "這裡還什麼都沒有",
+    "userNoWorksHint": "這位創作者還沒有發佈任何作品。"
+  },
+  "notFound": {
+    "title": "未找到該用戶",
+    "message": "該主頁不可用或已被刪除。"
+  },
+  "followList": {
+    "followers": "粉絲",
+    "following": "關注",
+    "loading": "加載中…",
+    "loadFailed": "加載失敗",
+    "noFollowers": "還沒有粉絲。",
+    "noFollowersHint": "分享你的作品,讓更多人發現並關注你。",
+    "noFollowing": "還沒有關注任何人。",
+    "noFollowingHint": "找到喜歡的創作者,點擊關注,他們的作品會出現在你的信息流裡。"
+  },
+  "errors": {
+    "profilePictureUpdateFailed": "頭像更新失敗",
+    "visibilityUpdateFailed": "可見性更新失敗:{{message}}",
+    "loadProfileFailed": "主頁加載失敗",
+    "followFailed": "關注操作失敗"
+  }
+}

@@ -27,7 +27,19 @@
   },
   "search": {
     "placeholder": "Search",
-    "clear": "Clear search"
+    "clear": "Clear search",
+    "fieldPlaceholder": "Search...",
+    "queryQuoted": "\"{{query}}\"",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "chips": {
+      "all": "All",
+      "video": "Video",
+      "image": "Image",
+      "live": "Live"
+    },
+    "noResults": "No results found for \"{{query}}\"",
+    "tryDifferent": "Try a different search term"
   },
   "card": {
     "videoUnavailable": "Video unavailable",

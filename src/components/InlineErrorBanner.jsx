@@ -8,8 +8,9 @@
  * Props:
  *   error      — Error | string | null. Null hides the banner.
  *   onDismiss  — () => void. Called when user clicks the X.
- *   onRetry    — () => void. Optional. Renders a "重试" button next to dismiss.
- *   retryLabel — string. Override the retry button label (default "重试").
+ *   onRetry    — () => void. Optional. Renders a retry button next to dismiss.
+ *   retryLabel — string. Override the retry button label (default
+ *                t('system:inlineError.retry'),en "Retry" / zh "重试").
  *   kind       — 'error' | 'warning' | 'info' (default 'error')
  *   title      — Optional one-line title above the error message. Use for
  *                user-facing context like "段 3 生成失败" — the raw error
@@ -31,6 +32,7 @@
  */
 
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Warning, WarningCircle, Info, X, ArrowsClockwise } from '@phosphor-icons/react';
 
 const KIND_STYLES = {
@@ -75,11 +77,12 @@ export default function InlineErrorBanner({
   error,
   onDismiss,
   onRetry,
-  retryLabel = '重试',
+  retryLabel,
   kind = 'error',
   title,
   help,
 }) {
+  const { t } = useTranslation('system');
   const style = KIND_STYLES[kind] || KIND_STYLES.error;
   const { Icon } = style;
   const msg = normalizeError(error);
@@ -116,13 +119,13 @@ export default function InlineErrorBanner({
             onClick={onRetry}
             className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium ${style.btnBg}`}
           >
-            <ArrowsClockwise size={12} weight="bold" /> {retryLabel}
+            <ArrowsClockwise size={12} weight="bold" /> {retryLabel ?? t('inlineError.retry')}
           </button>
         )}
         {onDismiss && (
           <button
             onClick={onDismiss}
-            aria-label="关闭"
+            aria-label={t('inlineError.dismiss')}
             className={`${style.icon} hover:opacity-70 p-1`}
           >
             <X size={16} weight="bold" />

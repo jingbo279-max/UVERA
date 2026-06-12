@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Footer from '../components/Footer.jsx';
@@ -17,6 +18,7 @@ import { useZhText } from '../utils/zhConvert';
  * redirect here; bare /legal lists the library.
  */
 export default function LegalDocPage() {
+  const { t } = useTranslation('system');
   const { slug } = useParams();
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState(null);
@@ -48,7 +50,7 @@ export default function LegalDocPage() {
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-4">
           <Link to="/" className="text-lg font-semibold tracking-wide">UVERA</Link>
           <div className="flex items-center gap-3 min-w-0">
-            <span className="text-sm text-zinc-500 truncate">{title || 'Legal'}</span>
+            <span className="text-sm text-zinc-500 truncate">{title || t('legal.fallbackTitle')}</span>
             <GlobalLangSwitch className="flex-shrink-0" />
           </div>
         </div>
@@ -58,10 +60,10 @@ export default function LegalDocPage() {
         <div className="max-w-3xl mx-auto px-6 py-8">
           {error && (
             <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-red-700 dark:text-red-300">
-              Failed to load document: {error}
+              {t('legal.loadDocFailed', { error })}
             </div>
           )}
-          {!error && !doc && <div className="text-zinc-500">Loading…</div>}
+          {!error && !doc && <div className="text-zinc-500">{t('legal.loading')}</div>}
           {doc && (
             <>
               <h1 className="text-2xl font-semibold mb-6 text-zinc-900 dark:text-zinc-100">{title}</h1>

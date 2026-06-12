@@ -1,0 +1,73 @@
+{
+  "cookie": {
+    "noticeAria": "Cookie notice",
+    "title": "A note on cookies",
+    "body": "We use essential cookies and local storage to keep you signed in and to detect crashes. We don't use marketing trackers or sell your data. <privacyLink>Read our Privacy Policy</privacyLink>.",
+    "ok": "OK, got it",
+    "privacyPolicy": "Privacy Policy",
+    "dismiss": "Dismiss"
+  },
+  "update": {
+    "newVersion": "New version available",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "showLess": "Show less",
+    "updateNow": "Update now",
+    "later": "Later",
+    "dismiss": "Dismiss update"
+  },
+  "errorBoundary": {
+    "title": "Something went wrong in the component tree.",
+    "viewDetails": "Click to view error details",
+    "goHome": "Go back to Home"
+  },
+  "install": {
+    "title": "Install UVERA",
+    "subtitleIOS": "Add to Home Screen for the best experience",
+    "subtitle": "Install as app for a faster, full-screen experience",
+    "install": "Install",
+    "dismiss": "Dismiss",
+    "guide": {
+      "title": "Install UVERA",
+      "step1Title": "1. Tap the Share button",
+      "step1Desc": "Find the <icon /> icon at the bottom of Safari",
+      "step2Title": "2. Select \"Add to Home Screen\"",
+      "step2Desc": "Scroll down in the share menu to find it",
+      "step3Title": "3. Tap \"Add\"",
+      "step3Desc": "UVERA will appear on your Home Screen",
+      "gotIt": "Got it"
+    }
+  },
+  "inlineError": {
+    "retry": "Retry",
+    "dismiss": "Close"
+  },
+  "footer": {
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "legal": "Legal"
+  },
+  "remote": {
+    "hoverHint": "Hover a card to preview"
+  },
+  "legal": {
+    "fallbackTitle": "Legal",
+    "loading": "Loading…",
+    "loadDocFailed": "Failed to load document: {{error}}",
+    "indexTitle": "Terms & Legal",
+    "indexSubtitle": "Platform policies and legal documents.",
+    "loadListFailed": "Failed to load documents: {{error}}",
+    "loadFailed": "Failed to load"
+  },
+  "tabbar": {
+    "mainNav": "Main navigation",
+    "profile": "Profile"
+  },
+  "back": "Back",
+  "video": {
+    "replay": "Replay"
+  },
+  "tagChip": {
+    "filterBy": "Filter by {{tag}}"
+  }
+}

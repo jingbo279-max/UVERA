@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-// §2026-06-12 i18n — react-i18next 'create' namespace. The component-level
-//   `const { t } = useTranslation('create')` SHADOWS the legacy
-//   `import { t } from '../utils/i18n'` (line ~43) inside the component;
-//   the legacy keys (videoFailTitle / creditsRefunded / segmentFailTitle /
+// §2026-06-12 i18n — react-i18next 'create' namespace. The legacy
+//   utils/i18n keys (videoFailTitle / creditsRefunded / segmentFailTitle /
 //   reconcileRefunded / imageFailTitle / refundNoticeTitle) were ported
-//   into locales/<lng>/create.json (top-level) so existing call sites keep
-//   working unchanged. `i18n` instance import is for module-level helpers
-//   (formatError) that can't use hooks.
+//   into locales/<lng>/create.json (top-level) — call sites unchanged,
+//   resolved via useTranslation('create'). Legacy import retired (P3).
+//   `i18n` instance import is for module-level helpers (formatError)
+//   that can't use hooks.
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
@@ -47,7 +46,6 @@ import { fetchFile } from '@ffmpeg/util';
 import * as tus from 'tus-js-client';
 
 import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
-import { t } from '../utils/i18n';
 import { extractStreamUid } from '../utils/streamUrl';
 import { inferRecommendedContentAspectRatio } from '../utils/aspectRatio';
 

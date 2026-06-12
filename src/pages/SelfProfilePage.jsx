@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '../api/supabaseClient';
 import { UserCircle, Wallet, GearSix, SignOut } from '@phosphor-icons/react';
 import MasonryGrid from '../components/MasonryGrid';
@@ -42,7 +43,8 @@ export default function SelfProfilePage({
   followingUsers,
   toggleFollow,
 }) {
-  const [username, setUsername] = useState('Creator');
+  const { t } = useTranslation('profile');
+  const [username, setUsername] = useState(t('fallbackName'));
   const [email, setEmail]       = useState('');
   const [selfId, setSelfId]     = useState(null);
   const [profileTab, setProfileTab] = useState('works'); // 'works' | 'liked' | 'saved' (round-105: recasts 删除)
@@ -85,7 +87,7 @@ export default function SelfProfilePage({
       const u = data?.user;
       if (!u || cancelled) return;
 
-      const myUsername = u.user_metadata?.username || u.email?.split('@')[0] || 'Creator';
+      const myUsername = u.user_metadata?.username || u.email?.split('@')[0] || t('fallbackName');
 
       setSelfId(u.id);
       setUsername(myUsername);
@@ -141,7 +143,7 @@ export default function SelfProfilePage({
       } else if (event === 'SIGNED_OUT') {
         if (cancelled) return;
         setSelfId(null);
-        setUsername('Creator');
+        setUsername(t('fallbackName'));
         setEmail('');
         setProfilePictureUrl('');
         setUserWorks([]);
@@ -195,7 +197,7 @@ export default function SelfProfilePage({
       if (url) setProfilePictureUrl(url);
     } catch (err) {
       console.error('Failed to update profile picture:', err);
-      alert(err?.message || 'Failed to update profile picture');
+      alert(err?.message || t('errors.profilePictureUpdateFailed'));
     } finally {
       setUploadingPicture(false);
     }
@@ -221,21 +223,21 @@ export default function SelfProfilePage({
         <button
           onClick={() => setActiveSection('wallet')}
           className="w-11 h-11 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
-          aria-label="Wallet"
+          aria-label={t('actions.wallet')}
         >
           <Wallet size={20} />
         </button>
         <button
           onClick={() => setActiveSection('settings')}
           className="w-11 h-11 flex items-center justify-center rounded-full bg-background-secondary border border-background-tertiary text-label-secondary hover:text-label transition-colors cursor-pointer"
-          aria-label="Settings"
+          aria-label={t('actions.settings')}
         >
           <GearSix size={20} />
         </button>
         <button
           onClick={handleLogout}
           className="w-11 h-11 flex items-center justify-center rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
-          aria-label="Sign Out"
+          aria-label={t('actions.signOut')}
         >
           <SignOut size={20} />
         </button>
@@ -249,7 +251,7 @@ export default function SelfProfilePage({
           type="button"
           onClick={handleChangeProfilePicture}
           disabled={uploadingPicture}
-          aria-label="Change profile picture"
+          aria-label={t('actions.changeProfilePicture')}
           className="relative w-24 h-24 rounded-full mt-2 overflow-hidden shadow-[0_4px_16px_rgba(99,102,241,0.3)] border-2 border-background cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-60"
         >
           {profilePictureUrl ? (
@@ -280,27 +282,27 @@ export default function SelfProfilePage({
         <div className="flex items-center gap-6 mt-5 text-center">
           <div className="flex flex-col">
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.works)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Works</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.works')}</span>
           </div>
           <div className="w-px h-8 bg-background-tertiary" />
           <button
             type="button"
             onClick={() => setFollowListMode('followers')}
             className="flex flex-col cursor-pointer hover:opacity-80 transition-opacity"
-            aria-label="View followers"
+            aria-label={t('actions.viewFollowers')}
           >
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.followers)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Followers</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.followers')}</span>
           </button>
           <div className="w-px h-8 bg-background-tertiary" />
           <button
             type="button"
             onClick={() => setFollowListMode('following')}
             className="flex flex-col cursor-pointer hover:opacity-80 transition-opacity"
-            aria-label="View following"
+            aria-label={t('actions.viewFollowing')}
           >
             <span className="text-[17px] font-bold text-label">{formatCompactNumber(stats.following)}</span>
-            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">Following</span>
+            <span className="text-[11px] font-medium text-label-tertiary uppercase tracking-wider">{t('stats.following')}</span>
           </button>
         </div>
 
@@ -317,9 +319,9 @@ export default function SelfProfilePage({
       <div className="sticky top-[40px] z-[40] w-full py-3 flex justify-center pointer-events-none">
         <SegmentedControl
           segments={[
-            { value: 'works', label: 'Works' },
-            { value: 'liked', label: 'Liked' },
-            { value: 'saved', label: 'Saved' },
+            { value: 'works', label: t('tabs.works') },
+            { value: 'liked', label: t('tabs.liked') },
+            { value: 'saved', label: t('tabs.saved') },
           ]}
           value={profileTab}
           onChange={setProfileTab}
@@ -352,15 +354,15 @@ export default function SelfProfilePage({
         {activeItems.length === 0 ? (
           <div className={`flex flex-col items-center justify-center h-48 text-center ${isSmallScreen ? 'px-4' : ''}`}>
             <p className="text-label text-base font-medium mb-1">
-              {profileTab === 'works' ? 'No works yet'
-                : profileTab === 'liked' ? 'No liked works'
-                : profileTab === 'saved' ? 'No saved works'
-                : 'Nothing here'}
+              {profileTab === 'works' ? t('empty.noWorks')
+                : profileTab === 'liked' ? t('empty.noLiked')
+                : profileTab === 'saved' ? t('empty.noSaved')
+                : t('empty.nothingHere')}
             </p>
             <p className="text-label-secondary text-sm">
-              {profileTab === 'works' ? 'Capture some magic to see it here.'
-                : profileTab === 'liked' ? 'Tap the heart on works to save them here.'
-                : profileTab === 'saved' ? 'Bookmark works to revisit them later.'
+              {profileTab === 'works' ? t('empty.noWorksHint')
+                : profileTab === 'liked' ? t('empty.noLikedHint')
+                : profileTab === 'saved' ? t('empty.noSavedHint')
                 : ''}
             </p>
           </div>
@@ -404,7 +406,7 @@ export default function SelfProfilePage({
                   w.id === item.id ? { ...w, published: !makePublished } : w
                 );
                 setUserWorks(revert);
-                alert(`Failed to update visibility: ${e.message}`);
+                alert(t('errors.visibilityUpdateFailed', { message: e.message }));
               }
             }}
           />

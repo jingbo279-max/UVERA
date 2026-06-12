@@ -1,0 +1,62 @@
+{
+  "fallbackName": "创作者",
+  "actions": {
+    "wallet": "钱包",
+    "settings": "设置",
+    "signOut": "退出登录",
+    "back": "返回",
+    "changeProfilePicture": "更换头像",
+    "viewFollowers": "查看粉丝",
+    "viewFollowing": "查看关注"
+  },
+  "profilePictureOf": "{{name}} 的头像",
+  "stats": {
+    "works": "作品",
+    "followers": "粉丝",
+    "following": "关注",
+    "likes": "获赞"
+  },
+  "tabs": {
+    "works": "作品",
+    "liked": "点赞",
+    "saved": "收藏"
+  },
+  "follow": {
+    "follow": "关注",
+    "following": "已关注",
+    "unfollow": "取消关注",
+    "followBack": "回关",
+    "followsYou": "关注了你",
+    "youFollowThem": "你已关注"
+  },
+  "empty": {
+    "noWorks": "还没有作品",
+    "noWorksHint": "去创作一些精彩内容,它们会出现在这里。",
+    "noLiked": "还没有点赞的作品",
+    "noLikedHint": "给喜欢的作品点个赞,它们会收进这里。",
+    "noSaved": "还没有收藏的作品",
+    "noSavedHint": "收藏作品,方便日后随时回看。",
+    "nothingHere": "这里还什么都没有",
+    "userNoWorksHint": "这位创作者还没有发布任何作品。"
+  },
+  "notFound": {
+    "title": "未找到该用户",
+    "message": "该主页不可用或已被删除。"
+  },
+  "followList": {
+    "followers": "粉丝",
+    "following": "关注",
+    "loading": "加载中…",
+    "loadFailed": "加载失败",
+    "noFollowers": "还没有粉丝。",
+    "noFollowersHint": "分享你的作品,让更多人发现并关注你。",
+    "noFollowing": "还没有关注任何人。",
+    "noFollowingHint": "找到喜欢的创作者,点击关注,他们的作品会出现在你的信息流里。"
+  },
+  "errors": {
+    "profilePictureUpdateFailed": "头像更新失败",
+    "visibilityUpdateFailed": "可见性更新失败:{{message}}",
+    "loadProfileFailed": "主页加载失败",
+    "followFailed": "关注操作失败"
+  }
+}

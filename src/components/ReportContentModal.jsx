@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Warning, Check, CircleNotch } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
 
@@ -27,40 +28,19 @@ import { supabase } from '../api/supabaseClient';
  * Three states: editing → submitting → submitted.
  */
 
+/* id = API enum value (do not translate); labelKey/blurbKey resolve in the
+ * `modals` namespace at render time. */
 const REASONS = [
-  {
-    id: 'copyright',
-    label: 'Copyright violation',
-    blurb: 'I own the rights to this content (or represent the rights holder).',
-  },
-  {
-    id: 'inappropriate',
-    label: 'Inappropriate / harmful content',
-    blurb: 'Sexual, violent, or otherwise harmful material that breaks the rules.',
-  },
-  {
-    id: 'impersonation',
-    label: 'Impersonation',
-    blurb: 'This content uses my likeness or identity without permission.',
-  },
-  {
-    id: 'spam',
-    label: 'Spam or scam',
-    blurb: 'Misleading content, scams, or commercial spam.',
-  },
-  {
-    id: 'dangerous',
-    label: 'Dangerous activity',
-    blurb: 'Encourages real-world harm, dangerous challenges, or illegal acts.',
-  },
-  {
-    id: 'other',
-    label: 'Something else',
-    blurb: 'Use the detail box below to explain.',
-  },
+  { id: 'copyright', labelKey: 'report.reasons.copyright.label', blurbKey: 'report.reasons.copyright.blurb' },
+  { id: 'inappropriate', labelKey: 'report.reasons.inappropriate.label', blurbKey: 'report.reasons.inappropriate.blurb' },
+  { id: 'impersonation', labelKey: 'report.reasons.impersonation.label', blurbKey: 'report.reasons.impersonation.blurb' },
+  { id: 'spam', labelKey: 'report.reasons.spam.label', blurbKey: 'report.reasons.spam.blurb' },
+  { id: 'dangerous', labelKey: 'report.reasons.dangerous.label', blurbKey: 'report.reasons.dangerous.blurb' },
+  { id: 'other', labelKey: 'report.reasons.other.label', blurbKey: 'report.reasons.other.blurb' },
 ];
 
 export default function ReportContentModal({ open, onClose, contentType, contentId, contentTitle }) {
+  const { t } = useTranslation('modals');
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -84,11 +64,11 @@ export default function ReportContentModal({ open, onClose, contentType, content
 
   const handleSubmit = async () => {
     if (!reason) {
-      setError('Please pick a reason.');
+      setError(t('report.errPickReason'));
       return;
     }
     if (reason === 'other' && (!detail || detail.trim().length < 10)) {
-      setError('When choosing "Something else", please describe the problem in at least 10 characters.');
+      setError(t('report.errOtherDetail'));
       return;
     }
     setError(null);
@@ -116,11 +96,11 @@ export default function ReportContentModal({ open, onClose, contentType, content
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.errMessage || `Submit failed (HTTP ${res.status})`);
+        throw new Error(data.errMessage || t('report.errSubmitHttp', { status: res.status }));
       }
       setDone(true);
     } catch (err) {
-      setError(err.message || 'Submit failed');
+      setError(err.message || t('report.errSubmit'));
     } finally {
       setSubmitting(false);
     }
@@ -132,7 +112,7 @@ export default function ReportContentModal({ open, onClose, contentType, content
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Report content"
+      aria-label={t('report.title')}
     >
       <div
         className="relative bg-background-secondary border border-background-tertiary rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
@@ -141,13 +121,13 @@ export default function ReportContentModal({ open, onClose, contentType, content
         <div className="sticky top-0 bg-background-secondary border-b border-background-tertiary px-5 py-3 flex items-center justify-between rounded-t-2xl">
           <div className="flex items-center gap-2">
             <Warning size={18} weight="fill" className="text-amber-500" />
-            <h3 className="text-sm font-medium text-label">Report content</h3>
+            <h3 className="text-sm font-medium text-label">{t('report.title')}</h3>
           </div>
           <button
             onClick={handleClose}
             disabled={submitting}
             className="p-1.5 text-label-tertiary hover:text-label hover:bg-background-tertiary rounded-full transition-colors disabled:opacity-50"
-            aria-label="Close"
+            aria-label={t('report.close')}
           >
             <X size={14} weight="bold" />
           </button>
@@ -159,17 +139,15 @@ export default function ReportContentModal({ open, onClose, contentType, content
             <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 mx-auto flex items-center justify-center text-emerald-500 mb-4">
               <Check size={28} weight="bold" />
             </div>
-            <h4 className="text-base font-medium text-label mb-2">Report submitted</h4>
+            <h4 className="text-base font-medium text-label mb-2">{t('report.successTitle')}</h4>
             <p className="text-sm text-label-secondary mb-5 leading-relaxed">
-              Thanks. Our team typically reviews reports within 48 hours and will
-              take action if the content violates our policies. For copyright
-              claims, we may follow up by email.
+              {t('report.successBody')}
             </p>
             <button
               onClick={handleClose}
               className="px-5 py-2 bg-accent hover:opacity-90 text-white rounded-xl text-sm font-medium transition-opacity"
             >
-              Close
+              {t('report.close')}
             </button>
           </div>
         ) : (
@@ -177,12 +155,12 @@ export default function ReportContentModal({ open, onClose, contentType, content
           <div className="p-5 space-y-4">
             {contentTitle && (
               <div className="text-xs text-label-tertiary">
-                Reporting: <span className="text-label-secondary">{contentTitle}</span>
+                {t('report.reportingPrefix')} <span className="text-label-secondary">{contentTitle}</span>
               </div>
             )}
 
             <div>
-              <p className="text-sm text-label mb-3">Why are you reporting this?</p>
+              <p className="text-sm text-label mb-3">{t('report.whyTitle')}</p>
               <div className="space-y-2">
                 {REASONS.map((r) => (
                   <label
@@ -202,8 +180,8 @@ export default function ReportContentModal({ open, onClose, contentType, content
                       className="mt-1 accent-accent"
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-label">{r.label}</div>
-                      <div className="text-xs text-label-secondary mt-0.5 leading-relaxed">{r.blurb}</div>
+                      <div className="text-sm font-medium text-label">{t(r.labelKey)}</div>
+                      <div className="text-xs text-label-secondary mt-0.5 leading-relaxed">{t(r.blurbKey)}</div>
                     </div>
                   </label>
                 ))}
@@ -212,8 +190,8 @@ export default function ReportContentModal({ open, onClose, contentType, content
 
             <div>
               <label className="block text-xs text-label-secondary mb-1.5">
-                Details {reason === 'other' && <span className="text-red-500">*</span>}
-                <span className="text-label-tertiary"> (optional for other reasons)</span>
+                {t('report.detailsLabel')} {reason === 'other' && <span className="text-red-500">*</span>}
+                <span className="text-label-tertiary">{t('report.detailsOptional')}</span>
               </label>
               <textarea
                 value={detail}
@@ -222,10 +200,10 @@ export default function ReportContentModal({ open, onClose, contentType, content
                 maxLength={4000}
                 placeholder={
                   reason === 'copyright'
-                    ? 'Describe your copyrighted work and how this content infringes. Include URLs to your originals if possible.'
+                    ? t('report.phCopyright')
                     : reason === 'other'
-                    ? 'Please explain the problem.'
-                    : 'Add any context that would help our reviewers.'
+                    ? t('report.phOther')
+                    : t('report.phDefault')
                 }
                 disabled={submitting}
                 className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50 resize-none"
@@ -240,9 +218,7 @@ export default function ReportContentModal({ open, onClose, contentType, content
             )}
 
             <p className="text-[11px] text-label-tertiary leading-relaxed">
-              We log your IP address and browser to assist with abuse investigation
-              and DMCA correspondence. By submitting, you confirm the report is
-              made in good faith. False reports may result in account action.
+              {t('report.disclosure')}
             </p>
 
             <div className="flex gap-2 justify-end pt-2 border-t border-background-tertiary">
@@ -251,7 +227,7 @@ export default function ReportContentModal({ open, onClose, contentType, content
                 disabled={submitting}
                 className="px-4 py-2 text-label-secondary hover:text-label hover:bg-background-tertiary rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
               >
-                Cancel
+                {t('report.cancel')}
               </button>
               <button
                 onClick={handleSubmit}
@@ -259,9 +235,9 @@ export default function ReportContentModal({ open, onClose, contentType, content
                 className="px-4 py-2 bg-red-600 hover:bg-red-500 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 min-w-[110px] justify-center"
               >
                 {submitting ? (
-                  <><CircleNotch size={14} className="animate-spin" /> Sending…</>
+                  <><CircleNotch size={14} className="animate-spin" /> {t('report.sending')}</>
                 ) : (
-                  <>Submit report</>
+                  <>{t('report.submit')}</>
                 )}
               </button>
             </div>

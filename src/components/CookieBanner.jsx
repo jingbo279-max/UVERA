@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation, Trans } from 'react-i18next';
 import { Cookie, X } from '@phosphor-icons/react';
 
 const STORAGE_KEY = 'uvera_cookie_acknowledged_v1';
@@ -28,6 +29,7 @@ const STORAGE_KEY = 'uvera_cookie_acknowledged_v1';
  * updated text.
  */
 export default function CookieBanner() {
+  const { t } = useTranslation('system');
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function CookieBanner() {
   return (
     <div
       role="dialog"
-      aria-label="Cookie notice"
+      aria-label={t('cookie.noticeAria')}
       className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-md z-[90] animate-in slide-in-from-bottom-5 fade-in duration-500"
     >
       <div className="relative bg-background-secondary border border-background-tertiary rounded-2xl shadow-2xl p-4 pr-10">
@@ -67,15 +69,13 @@ export default function CookieBanner() {
             <Cookie size={18} weight="bold" />
           </div>
           <div className="min-w-0 pt-0.5">
-            <h4 className="text-sm font-medium text-label">A note on cookies</h4>
+            <h4 className="text-sm font-medium text-label">{t('cookie.title')}</h4>
             <p className="text-xs text-label-secondary mt-1 leading-relaxed">
-              We use essential cookies and local storage to keep you signed in
-              and to detect crashes. We don't use marketing trackers or sell
-              your data.{' '}
-              <Link to="/privacy" className="text-accent hover:opacity-80 underline">
-                Read our Privacy Policy
-              </Link>
-              .
+              <Trans
+                t={t}
+                i18nKey="cookie.body"
+                components={{ privacyLink: <Link to="/privacy" className="text-accent hover:opacity-80 underline" /> }}
+              />
             </p>
           </div>
         </div>
@@ -85,21 +85,21 @@ export default function CookieBanner() {
             onClick={dismiss}
             className="px-4 py-2 bg-accent hover:opacity-90 transition-opacity text-white text-xs font-medium rounded-lg shadow-sm"
           >
-            OK, got it
+            {t('cookie.ok')}
           </button>
           <Link
             to="/privacy"
             onClick={dismiss}
             className="px-4 py-2 text-label-secondary hover:text-label hover:bg-background-tertiary transition-colors text-xs font-medium rounded-lg flex items-center"
           >
-            Privacy Policy
+            {t('cookie.privacyPolicy')}
           </Link>
         </div>
 
         <button
           onClick={dismiss}
           className="absolute top-3 right-3 p-1.5 text-label-tertiary hover:text-label hover:bg-background-tertiary transition-colors rounded-full z-10"
-          aria-label="Dismiss"
+          aria-label={t('cookie.dismiss')}
         >
           <X size={14} weight="bold" />
         </button>

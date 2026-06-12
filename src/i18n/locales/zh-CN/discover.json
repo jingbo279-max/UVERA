@@ -27,7 +27,18 @@
   },
   "search": {
     "placeholder": "搜索",
-    "clear": "清除搜索"
+    "clear": "清除搜索",
+    "fieldPlaceholder": "搜索…",
+    "queryQuoted": "“{{query}}”",
+    "results_other": "{{count}} 条结果",
+    "chips": {
+      "all": "全部",
+      "video": "视频",
+      "image": "图片",
+      "live": "实况"
+    },
+    "noResults": "没有找到与“{{query}}”相关的结果",
+    "tryDifferent": "换个关键词试试"
   },
   "card": {
     "videoUnavailable": "视频不可用",

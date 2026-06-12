@@ -1,0 +1,219 @@
+{
+  "studioPage": {
+    "eyebrow": "内部工具",
+    "title": "Studio",
+    "subtitle": "UVERA 平台的设计工具与组件库。",
+    "nav": {
+      "explore": "发现",
+      "library": "媒体库",
+      "create": "创作",
+      "spark": "Spark",
+      "profile": "我的",
+      "studio": "Studio"
+    },
+    "gallery": {
+      "title": "图标动效画廊",
+      "subtitle": "5 种 Phosphor 图标动效方案 — 点击 / Hover 预览。",
+      "effectBadge": "Effect {{number}}",
+      "effect01": {
+        "title": "Regular → Fill 切换",
+        "note": "推荐用于 Active 激活态 · 点击切换"
+      },
+      "effect02": {
+        "title": "Spring Bounce",
+        "note": "Hover 弹性回弹 · cubic-bezier(0.34,1.56,0.64,1)"
+      },
+      "effect03": {
+        "title": "Channel Color Glow",
+        "note": "频道识别色高光 · Hover"
+      },
+      "effect04": {
+        "title": "Tap Ripple & Shake",
+        "note": "点击特效"
+      },
+      "effect05": {
+        "title": "完整侧边导航模拟",
+        "note": "Weight Switch + Color Indicator · 点击切换"
+      },
+      "ripple": "Ripple",
+      "shake": "Shake",
+      "switchHint": "点击左侧导航切换频道"
+    },
+    "tools": {
+      "title": "工具",
+      "subtitle": "平台内部实用工具,后续会陆续添加更多。",
+      "colorExtractor": {
+        "label": "取色器"
+      },
+      "previewAlt": "预览",
+      "analysing": "分析中…",
+      "done": "完成 — 点击可替换",
+      "dropHint": "拖入封面图片,或点击选择文件",
+      "formats": "JPG · PNG · WebP",
+      "snippetLabel": "mediaItem 代码片段",
+      "copy": "复制",
+      "copied": "已复制!"
+    }
+  },
+  "mySeries": {
+    "back": "返回",
+    "newSeries": "新建剧集",
+    "myEarnings": "我的收益",
+    "myEarningsTitle": "查看你的剧集分成结算",
+    "eyebrow": "媒体库",
+    "title": "我的剧集",
+    "subtitle": "你创建或已发布的剧集。点击任意一部查看;点「编辑」继续完善草稿。",
+    "filters": {
+      "all": "全部",
+      "draft": "草稿",
+      "published": "已发布",
+      "archived": "已归档"
+    },
+    "loading": "加载中…",
+    "loadFailed": "加载失败:{{message}}",
+    "status": {
+      "draft": "草稿",
+      "published": "已发布",
+      "archived": "已归档"
+    },
+    "badges": {
+      "premiere": "★ 首发",
+      "recommended": "♥ 推荐"
+    },
+    "epBadge_one": "{{count}} 集",
+    "epBadge_other": "{{count}} 集",
+    "readyCount": "{{ready}}/{{total}} 集就绪",
+    "episodes_one": "{{count}} 集",
+    "episodes_other": "{{count}} 集",
+    "updated": "更新于 {{date}}",
+    "view": "查看",
+    "edit": "编辑",
+    "continue": "继续创作",
+    "empty": {
+      "allTitle": "还没有剧集",
+      "draftTitle": "没有草稿剧集",
+      "publishedTitle": "没有已发布的剧集",
+      "archivedTitle": "没有已归档的剧集",
+      "allDesc": "开启你的第一部连载故事 — 多集结构,角色贯穿全剧。",
+      "filteredDesc": "换个筛选条件,或新建一部剧集。",
+      "cta": "创建剧集"
+    },
+    "paywall": {
+      "pillTitle": "编辑本剧的免费集数 / 单集价 / 买断价 / 会员免费",
+      "label": "定价",
+      "freeAndPrice_one": "前 {{count}} 集免费 · {{price}} U-Coin/集",
+      "freeAndPrice_other": "前 {{count}} 集免费 · {{price}} U-Coin/集",
+      "bundle": " · 买断 {{price}}",
+      "memberFree": " · 会员免费"
+    }
+  },
+  "earnings": {
+    "status": {
+      "pendingConfirm": "待我确认",
+      "creatorConfirmed": "已确认",
+      "paid": "已打款",
+      "disputed": "争议中",
+      "cancelled": "已取消"
+    },
+    "signInTitle": "登录以查看创作者收益",
+    "signInCta": "去登录",
+    "back": "返回",
+    "title": "创作者收益",
+    "subtitle": "您发布的剧集每月分成结算明细",
+    "exportCsv": "导出 CSV",
+    "summary": {
+      "lifetimePaid": "累计已打款",
+      "seriesCount_one": "{{count}} 部剧",
+      "seriesCount_other": "{{count}} 部剧",
+      "confirmedUnpaid": "已确认待打款",
+      "confirmedUnpaidHint": "等平台支付",
+      "pending": "待我确认",
+      "pendingCount_one": "{{count}} 笔结算单",
+      "pendingCount_other": "{{count}} 笔结算单",
+      "thisMonth": "本月 ({{period}})",
+      "thisMonthHint": "该月度结算合计"
+    },
+    "listTitle": "结算明细",
+    "empty": {
+      "title": "暂无结算单",
+      "desc": "您的剧集产生收入后,管理员每月生成结算单后会出现在这里。",
+      "cta": "去管理我的剧集"
+    },
+    "rowMeta": "GMV {{gmv}} · 分成 {{pct}}%",
+    "footer": "结算单按 Uvera 标准模型计算 (GMV − 渠道手续费 − 平台技术服务费 − 投流成本 = 可分配收入 × 分成比例)。如对数据有疑问可点击单条进入详情后选择\"标记异议\"通知运营。",
+    "detail": {
+      "title": "{{period}} 结算单",
+      "confirmPrompt": "确认本期结算金额无误?确认后将提交平台打款。",
+      "signInFirst": "请先登录",
+      "confirmFailed": "确认失败",
+      "gmvSection": "GMV (总流水)",
+      "tokenUnlocks": "Tokens 单集解锁",
+      "tokenUnlocksMeta_one": "{{count}} 单 · {{tokens}} Tokens",
+      "tokenUnlocksMeta_other": "{{count}} 单 · {{tokens}} Tokens",
+      "bundle": "整剧买断",
+      "bundleMeta_one": "{{count}} 笔订单",
+      "bundleMeta_other": "{{count}} 笔订单",
+      "gmvTotal": "GMV 合计",
+      "deductions": "平台扣除",
+      "channelFee": "渠道支付手续费 ({{pct}}%)",
+      "serviceFee": "平台技术服务费 ({{pct}}%)",
+      "adSpend": "投流成本",
+      "distributable": "可分配收入",
+      "yourShare": "您的分成 ({{pct}}%)",
+      "thisPeriodEarnings": "本期应得",
+      "timeline": "进度",
+      "generatedAt": "生成时间",
+      "confirmedAt": "您确认时间",
+      "paidAt": "平台打款时间",
+      "paidReference": "打款流水",
+      "notes": "备注",
+      "confirmSection": "确认结算",
+      "confirmHelp": "请仔细核对上面的金额。确认后将通知平台进入打款流程,确认后金额不可修改。",
+      "notePlaceholder": "可选备注 (例:请按合同条款打款到 Stripe Connect xxx)",
+      "confirming": "确认中…",
+      "confirmCta": "确认本期结算"
+    }
+  },
+  "videoEditor": {
+    "title": "Seedance 2.0 视频编辑器",
+    "sourceVideo": "原视频",
+    "tabs": {
+      "element": "元素增删改",
+      "extend": "视频延长",
+      "track": "轨道补齐"
+    },
+    "element": {
+      "add": "增加元素",
+      "delete": "删除元素",
+      "modify": "修改元素",
+      "timePlaceholder": "时间位置 (例: 第0-2秒)",
+      "spacePlaceholder": "空间位置 (例: 左下角)",
+      "descPlaceholder": "理想元素描述 (例: 一只发光史莱姆)",
+      "deleteTargetPlaceholder": "被删除元素",
+      "modifyTargetPlaceholder": "被更换元素描述",
+      "modifyDescPlaceholder": "理想元素描述"
+    },
+    "extend": {
+      "forward": "向前延长 (生成前传)",
+      "backward": "向后延长 (生成后续)",
+      "descPlaceholder": "需延长的视频描述..."
+    },
+    "track": {
+      "hint": "提供多个视频时,系统将智能截取衔接部分。",
+      "video1": "视频 1: {{title}}",
+      "videoN": "视频 {{n}} (可填入视频URL)",
+      "transitionPlaceholder": "过渡画面描述 {{n}}"
+    },
+    "submitting": "处理中...",
+    "submit": "提交编辑",
+    "pipeline": {
+      "title": "处理流程",
+      "step1": "1. 解析编辑指令",
+      "step2": "2. 提交 Seedance 2.0 任务",
+      "step3": "3. 渲染融合终端成片",
+      "step4": "4. 全球 CDN 部署",
+      "done": "编辑完成"
+    },
+    "editFailed": "编辑失败:{{message}}"
+  }
+}

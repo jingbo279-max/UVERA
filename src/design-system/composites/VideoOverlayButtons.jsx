@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
 
 /**
@@ -26,12 +27,13 @@ import { ArrowCounterClockwise } from '@phosphor-icons/react';
  *   80×80 round, ArrowCounterClockwise size 32 weight bold white.
  * The "play again from start" hero CTA used by every video end-overlay.
  */
-export function VideoReplayButton({ onClick, ariaLabel = 'Replay', className = '', style }) {
+export function VideoReplayButton({ onClick, ariaLabel, className = '', style }) {
+  const { t } = useTranslation('system');
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('video.replay')}
       className={`glass-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer ${className}`}
       style={style}
     >

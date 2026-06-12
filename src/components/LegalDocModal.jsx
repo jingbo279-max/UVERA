@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useTranslation } from 'react-i18next';
 import { X, ArrowSquareOut, CircleNotch } from '@phosphor-icons/react';
 import { useUserLang } from '../utils/i18n';
 import { useZhText } from '../utils/zhConvert';
@@ -70,6 +71,7 @@ export const LEGAL_MD_COMPONENTS = {
 };
 
 export function LegalDocModal({ slug, onClose }) {
+  const { t } = useTranslation('modals');
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState(null);
   const lang = useLegalLang();
@@ -103,7 +105,7 @@ export function LegalDocModal({ slug, onClose }) {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={title || 'Legal document'}
+      aria-label={title || t('legal.fallbackTitle')}
     >
       <div
         className="w-full max-w-2xl max-h-[85vh] bg-background border border-background-tertiary rounded-2xl shadow-2xl overflow-hidden flex flex-col"
@@ -112,13 +114,13 @@ export function LegalDocModal({ slug, onClose }) {
         {/* Header: title · open-in-tab · close(语言跟全局,无局部切换) */}
         <div className="px-5 py-3.5 border-b border-background-tertiary flex items-center gap-3 flex-shrink-0">
           <h3 className="text-sm font-medium text-label flex-1 min-w-0 truncate">
-            {title || 'Legal document'}
+            {title || t('legal.fallbackTitle')}
           </h3>
           <a
             href={`/legal/${slug}`}
             target="_blank"
             rel="noopener noreferrer"
-            title="Open in new tab"
+            title={t('legal.openNewTab')}
             className="p-1.5 text-label-tertiary hover:text-label rounded-lg hover:bg-background-secondary transition-colors"
           >
             <ArrowSquareOut size={16} />
@@ -127,7 +129,7 @@ export function LegalDocModal({ slug, onClose }) {
             type="button"
             onClick={onClose}
             className="p-1.5 text-label-tertiary hover:text-label rounded-lg hover:bg-background-secondary transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('legal.close')}
           >
             <X size={16} weight="bold" />
           </button>
@@ -137,12 +139,12 @@ export function LegalDocModal({ slug, onClose }) {
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {error && (
             <div className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 p-4 text-sm text-red-700 dark:text-red-300">
-              Failed to load document: {error}
+              {t('legal.loadFailed', { error })}
             </div>
           )}
           {!error && !doc && (
             <div className="flex items-center gap-2 text-sm text-label-tertiary py-8 justify-center">
-              <CircleNotch size={16} className="animate-spin" /> Loading…
+              <CircleNotch size={16} className="animate-spin" /> {t('legal.loading')}
             </div>
           )}
           {/* remark-gfm: 律师文书里的裸邮箱(support@uvera.ai)autolink 成

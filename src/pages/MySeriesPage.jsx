@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, Link } from 'react-router-dom';
 import { CaretLeft, Plus, FilmStrip, Eye, PencilSimple, CircleNotch, House, CheckCircle, Archive, Coin } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
@@ -18,6 +19,7 @@ import PaywallSettingsModal from '../components/PaywallSettingsModal';
  * Access: requires login. Anonymous users get redirected to /auth.
  */
 export default function MySeriesPage() {
+  const { t } = useTranslation('studio');
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -75,10 +77,10 @@ export default function MySeriesPage() {
   };
 
   const FILTERS = [
-    { id: 'all', label: 'All' },
-    { id: 'draft', label: 'Drafts', icon: PencilSimple },
-    { id: 'published', label: 'Published', icon: CheckCircle },
-    { id: 'archived', label: 'Archived', icon: Archive },
+    { id: 'all', label: t('mySeries.filters.all') },
+    { id: 'draft', label: t('mySeries.filters.draft'), icon: PencilSimple },
+    { id: 'published', label: t('mySeries.filters.published'), icon: CheckCircle },
+    { id: 'archived', label: t('mySeries.filters.archived'), icon: Archive },
   ];
 
   return (
@@ -90,21 +92,21 @@ export default function MySeriesPage() {
             onClick={() => navigate('/')}
             className="flex items-center gap-2 text-label-secondary hover:text-label transition-colors text-sm"
           >
-            <CaretLeft size={20} weight="bold" /> Back
+            <CaretLeft size={20} weight="bold" /> {t('mySeries.back')}
           </button>
           <Link
             to="/create"
             className="flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
           >
-            <Plus size={14} /> New series
+            <Plus size={14} /> {t('mySeries.newSeries')}
           </Link>
           {/* §2026-05-25 fei Phase 3 — link to creator earnings dashboard */}
           <Link
             to="/creator/earnings"
             className="flex items-center gap-1.5 px-3 py-1.5 border border-background-tertiary hover:bg-background-secondary text-label rounded-lg text-xs font-medium transition-colors"
-            title="查看你的剧集分成结算"
+            title={t('mySeries.myEarningsTitle')}
           >
-            <Coin size={14} weight="fill" className="text-amber-500" /> 我的收益
+            <Coin size={14} weight="fill" className="text-amber-500" /> {t('mySeries.myEarnings')}
           </Link>
         </div>
       </div>
@@ -112,15 +114,15 @@ export default function MySeriesPage() {
       <div className="max-w-5xl mx-auto px-4 py-6 md:py-10">
         {/* ─── Header ──────────────────────────────────────────────────── */}
         <div className="mb-6">
-          <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">Library</span>
+          <span className="text-[11px] uppercase tracking-[0.18em] text-accent font-medium">{t('mySeries.eyebrow')}</span>
           <h1
             className="text-3xl md:text-4xl font-medium tracking-tight mt-2 mb-2"
             style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
           >
-            My Series
+            {t('mySeries.title')}
           </h1>
           <p className="text-sm text-label-secondary">
-            Series you've started or published. Click any to view; click Edit to keep working on a draft.
+            {t('mySeries.subtitle')}
           </p>
         </div>
 
@@ -148,27 +150,27 @@ export default function MySeriesPage() {
         {/* ─── List ────────────────────────────────────────────────────── */}
         {loading && (
           <div className="text-label-secondary p-6 text-sm flex items-center gap-2">
-            <CircleNotch size={16} className="animate-spin" /> Loading…
+            <CircleNotch size={16} className="animate-spin" /> {t('mySeries.loading')}
           </div>
         )}
-        {error && <div className="text-red-500 p-6 text-sm">Failed: {error}</div>}
+        {error && <div className="text-red-500 p-6 text-sm">{t('mySeries.loadFailed', { message: error })}</div>}
 
         {!loading && !error && filtered.length === 0 && (
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-10 text-center">
             <FilmStrip size={40} className="mx-auto text-label-tertiary mb-4" />
             <p className="text-label mb-2">
-              {filter === 'all' ? 'No series yet' : `No ${filter} series`}
+              {t(`mySeries.empty.${filter}Title`)}
             </p>
             <p className="text-sm text-label-secondary mb-6">
               {filter === 'all'
-                ? 'Start your first connected story — multi-episode, with a recurring cast.'
-                : `Try a different filter or start a new series.`}
+                ? t('mySeries.empty.allDesc')
+                : t('mySeries.empty.filteredDesc')}
             </p>
             <Link
               to="/create"
               className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-sm font-medium transition-colors"
             >
-              <Plus size={14} /> Create a Series
+              <Plus size={14} /> {t('mySeries.empty.cta')}
             </Link>
           </div>
         )}
@@ -204,23 +206,23 @@ export default function MySeriesPage() {
                       )}
                       <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
                         <div className="px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-black/70 text-white border border-white/10">
-                          {s.status}
+                          {t(`mySeries.status.${s.status}`, { defaultValue: s.status })}
                         </div>
                         {/* §2026-05-25 fei Phase 3 — 首发/推荐 curation badges */}
                         {s.is_premiere && (
                           <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-md">
-                            ★ 首发
+                            {t('mySeries.badges.premiere')}
                           </div>
                         )}
                         {s.is_recommended && (
                           <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500 text-white shadow-md">
-                            ♥ 推荐
+                            {t('mySeries.badges.recommended')}
                           </div>
                         )}
                       </div>
                       {epCount > 0 && (
                         <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded text-[10px] font-medium bg-black/70 text-white">
-                          {epCount} ep{epCount === 1 ? '' : 's'}
+                          {t('mySeries.epBadge', { count: epCount })}
                         </div>
                       )}
                     </div>
@@ -237,23 +239,23 @@ export default function MySeriesPage() {
                     <div className="flex items-center justify-between text-[11px] text-label-tertiary">
                       <span>
                         {totalEp > 0 && epCount < totalEp
-                          ? `${epCount}/${totalEp} ready`
-                          : `${epCount} episode${epCount === 1 ? '' : 's'}`}
+                          ? t('mySeries.readyCount', { ready: epCount, total: totalEp })
+                          : t('mySeries.episodes', { count: epCount })}
                       </span>
-                      <span>Updated {new Date(s.updated_at).toLocaleDateString()}</span>
+                      <span>{t('mySeries.updated', { date: new Date(s.updated_at).toLocaleDateString() })}</span>
                     </div>
                     <div className="mt-4 flex gap-2">
                       <Link
                         to={`/series/${s.id}`}
                         className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-background hover:bg-background-tertiary rounded-lg text-xs font-medium text-label transition-colors border border-background-tertiary"
                       >
-                        <Eye size={12} /> View
+                        <Eye size={12} /> {t('mySeries.view')}
                       </Link>
                       <Link
                         to={`/create?series=${s.id}`}
                         className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-xs font-medium transition-colors"
                       >
-                        <PencilSimple size={12} /> {s.status === 'published' ? 'Edit' : 'Continue'}
+                        <PencilSimple size={12} /> {s.status === 'published' ? t('mySeries.edit') : t('mySeries.continue')}
                       </Link>
                     </div>
                     {/* §2026-05-26 fei — Creator paywall settings (audit #3 fix).
@@ -267,16 +269,16 @@ export default function MySeriesPage() {
                         type="button"
                         onClick={() => setPaywallEditing(s)}
                         className="mt-2 w-full flex items-center justify-between px-3 py-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 rounded-lg text-xs text-label transition-colors group"
-                        title="编辑本剧的免费集数 / 单集价 / 买断价 / 会员免费"
+                        title={t('mySeries.paywall.pillTitle')}
                       >
                         <span className="flex items-center gap-1.5">
                           <Coin size={12} weight="fill" className="text-amber-500" />
-                          <span className="font-medium">定价</span>
+                          <span className="font-medium">{t('mySeries.paywall.label')}</span>
                         </span>
                         <span className="text-label-tertiary group-hover:text-label">
-                          前 {s.free_episodes_count ?? 1} 集免费 · {s.ucoins_per_episode ?? 40} Ucoin/集
-                          {s.bundle_price_usd_cents != null && ` · 买断 $${(s.bundle_price_usd_cents / 100).toFixed(2)}`}
-                          {s.member_free && ' · 会员免费'}
+                          {t('mySeries.paywall.freeAndPrice', { count: s.free_episodes_count ?? 1, price: s.ucoins_per_episode ?? 40 })}
+                          {s.bundle_price_usd_cents != null && t('mySeries.paywall.bundle', { price: `$${(s.bundle_price_usd_cents / 100).toFixed(2)}` })}
+                          {s.member_free && t('mySeries.paywall.memberFree')}
                         </span>
                       </button>
                     )}

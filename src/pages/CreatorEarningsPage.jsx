@@ -20,6 +20,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, CircleNotch, Coin, DownloadSimple, CheckCircle, ClockClockwise,
@@ -28,11 +29,11 @@ import {
 import { supabase } from '../api/supabaseClient';
 
 const STATUS_LABEL = {
-  pending_confirm:   { label: '待我确认', color: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
-  creator_confirmed: { label: '已确认',   color: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
-  paid:              { label: '已打款',   color: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
-  disputed:          { label: '争议中',   color: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
-  cancelled:         { label: '已取消',   color: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400' },
+  pending_confirm:   { labelKey: 'earnings.status.pendingConfirm',   color: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
+  creator_confirmed: { labelKey: 'earnings.status.creatorConfirmed', color: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
+  paid:              { labelKey: 'earnings.status.paid',             color: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
+  disputed:          { labelKey: 'earnings.status.disputed',         color: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
+  cancelled:         { labelKey: 'earnings.status.cancelled',        color: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400' },
 };
 
 const formatUsdCents = (c) => `$${((c || 0) / 100).toFixed(2)}`;
@@ -42,6 +43,7 @@ const currentPeriod = () => {
 };
 
 export default function CreatorEarningsPage() {
+  const { t } = useTranslation('studio');
   const navigate = useNavigate();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -152,12 +154,12 @@ export default function CreatorEarningsPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <Wallet size={48} className="text-accent mb-4" weight="fill" />
-        <h2 className="text-xl font-medium text-label mb-2">登录以查看创作者收益</h2>
+        <h2 className="text-xl font-medium text-label mb-2">{t('earnings.signInTitle')}</h2>
         <button
           onClick={() => navigate('/login?next=/creator/earnings')}
           className="px-6 py-2.5 bg-accent text-white rounded-full font-medium hover:opacity-90 transition-opacity"
         >
-          去登录
+          {t('earnings.signInCta')}
         </button>
       </div>
     );
@@ -169,20 +171,20 @@ export default function CreatorEarningsPage() {
         onClick={() => navigate(-1)}
         className="inline-flex items-center gap-1.5 text-sm text-label-secondary hover:text-label mb-4"
       >
-        <ArrowLeft size={16} /> 返回
+        <ArrowLeft size={16} /> {t('earnings.back')}
       </button>
 
       <div className="flex items-end justify-between flex-wrap gap-3 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-medium text-label mb-1">创作者收益</h1>
-          <p className="text-sm text-label-tertiary">您发布的剧集每月分成结算明细</p>
+          <h1 className="text-2xl md:text-3xl font-medium text-label mb-1">{t('earnings.title')}</h1>
+          <p className="text-sm text-label-tertiary">{t('earnings.subtitle')}</p>
         </div>
         {settlements.length > 0 && (
           <button
             onClick={handleExportCsv}
             className="flex items-center gap-2 px-4 py-2 bg-background-secondary border border-background-tertiary text-label rounded-lg text-sm hover:bg-background-tertiary transition-colors"
           >
-            <DownloadSimple size={14} /> 导出 CSV
+            <DownloadSimple size={14} /> {t('earnings.exportCsv')}
           </button>
         )}
       </div>
@@ -198,49 +200,49 @@ export default function CreatorEarningsPage() {
         <SummaryCard
           icon={Bank}
           color="emerald"
-          label="累计已打款"
+          label={t('earnings.summary.lifetimePaid')}
           value={formatUsdCents(summary.lifetimePaidCents)}
-          hint={`${summary.seriesCount} 部剧`}
+          hint={t('earnings.summary.seriesCount', { count: summary.seriesCount })}
         />
         <SummaryCard
           icon={CheckCircle}
           color="blue"
-          label="已确认待打款"
+          label={t('earnings.summary.confirmedUnpaid')}
           value={formatUsdCents(summary.confirmedUnpaidCents)}
-          hint="等平台支付"
+          hint={t('earnings.summary.confirmedUnpaidHint')}
         />
         <SummaryCard
           icon={ClockClockwise}
           color="amber"
-          label="待我确认"
+          label={t('earnings.summary.pending')}
           value={formatUsdCents(summary.pendingCents)}
-          hint={`${summary.pendingCount} 笔结算单`}
+          hint={t('earnings.summary.pendingCount', { count: summary.pendingCount })}
           highlight={summary.pendingCount > 0}
         />
         <SummaryCard
           icon={Coin}
           color="violet"
-          label={`本月 (${currentPeriod()})`}
+          label={t('earnings.summary.thisMonth', { period: currentPeriod() })}
           value={formatUsdCents(summary.thisMonthCents)}
-          hint="该月度结算合计"
+          hint={t('earnings.summary.thisMonthHint')}
         />
       </div>
 
       {/* Settlements list */}
       <h2 className="text-base font-medium text-label mb-3 flex items-center gap-2">
-        <Trophy size={18} className="text-accent" /> 结算明细
+        <Trophy size={18} className="text-accent" /> {t('earnings.listTitle')}
       </h2>
 
       {settlements.length === 0 ? (
         <div className="border border-dashed border-background-tertiary rounded-xl p-12 text-center">
           <FilmReel size={36} className="text-label-tertiary mx-auto mb-3" />
-          <p className="text-sm text-label-secondary">暂无结算单</p>
-          <p className="text-xs text-label-tertiary mt-1">您的剧集产生收入后,管理员每月生成结算单后会出现在这里。</p>
+          <p className="text-sm text-label-secondary">{t('earnings.empty.title')}</p>
+          <p className="text-xs text-label-tertiary mt-1">{t('earnings.empty.desc')}</p>
           <Link
             to="/my-series"
             className="inline-flex items-center gap-1.5 mt-4 text-sm text-accent hover:underline"
           >
-            去管理我的剧集 <ArrowRight size={14} />
+            {t('earnings.empty.cta')} <ArrowRight size={14} />
           </Link>
         </div>
       ) : (
@@ -257,7 +259,7 @@ export default function CreatorEarningsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-label truncate">{seriesById[s.series_id] || s.series_id.slice(0, 8) + '…'}</div>
                   <div className="text-[11px] text-label-tertiary mt-0.5">
-                    GMV {formatUsdCents(s.gmv_cents)} · 分成 {s.revenue_share_pct}%
+                    {t('earnings.rowMeta', { gmv: formatUsdCents(s.gmv_cents), pct: s.revenue_share_pct })}
                   </div>
                 </div>
                 <div className="text-right">
@@ -265,7 +267,7 @@ export default function CreatorEarningsPage() {
                     {formatUsdCents(s.creator_earnings_cents)}
                   </div>
                   <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${status.color}`}>
-                    {status.label}
+                    {t(status.labelKey)}
                   </span>
                 </div>
                 <ArrowRight size={16} className="text-label-tertiary shrink-0" />
@@ -286,8 +288,7 @@ export default function CreatorEarningsPage() {
 
       {/* Compliance footer */}
       <p className="mt-8 text-[11px] text-label-tertiary text-center">
-        结算单按 Uvera 标准模型计算 (GMV − 渠道手续费 − 平台技术服务费 − 投流成本 = 可分配收入 × 分成比例)。
-        如对数据有疑问可点击单条进入详情后选择"标记异议"通知运营。
+        {t('earnings.footer')}
       </p>
     </div>
   );
@@ -321,6 +322,7 @@ function SummaryCard({ icon: Icon, color, label, value, hint, highlight }) {
 /* ── Creator-facing settlement detail modal ─────────────────────────── */
 
 function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }) {
+  const { t } = useTranslation('studio');
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null);
   const [note, setNote] = useState('');
@@ -329,12 +331,12 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
   const canConfirm = settlement.status === 'pending_confirm';
 
   const handleConfirm = async () => {
-    if (!window.confirm('确认本期结算金额无误?确认后将提交平台打款。')) return;
+    if (!window.confirm(t('earnings.detail.confirmPrompt'))) return;
     setConfirming(true);
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('请先登录');
+      if (!session) throw new Error(t('earnings.detail.signInFirst'));
       const resp = await fetch(`/api/creator/settlements/${settlement.id}/confirm`, {
         method: 'POST',
         headers: {
@@ -344,7 +346,7 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
         body: JSON.stringify({ notes: note.trim() || undefined }),
       });
       const json = await resp.json();
-      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || 'Confirm failed');
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || t('earnings.detail.confirmFailed'));
       onConfirmed();
     } catch (e) {
       console.error('[CreatorEarningsPage] confirm failed:', e);
@@ -366,52 +368,52 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
         {/* Header */}
         <div className="sticky top-0 bg-background border-b border-background-tertiary px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-medium text-label">{settlement.period} 结算单</h3>
+            <h3 className="text-base font-medium text-label">{t('earnings.detail.title', { period: settlement.period })}</h3>
             <p className="text-xs text-label-tertiary mt-0.5 truncate max-w-md">{seriesTitle || settlement.series_id}</p>
           </div>
           <div className="flex items-center gap-3">
-            <span className={`px-2.5 py-0.5 rounded text-[10px] font-medium ${status.color}`}>{status.label}</span>
+            <span className={`px-2.5 py-0.5 rounded text-[10px] font-medium ${status.color}`}>{t(status.labelKey)}</span>
             <button onClick={onClose} className="text-label-tertiary hover:text-label"><X size={20} /></button>
           </div>
         </div>
 
         <div className="p-6 space-y-5">
           {/* GMV breakdown */}
-          <Section title="GMV (总流水)">
-            <Row label="Tokens 单集解锁">
+          <Section title={t('earnings.detail.gmvSection')}>
+            <Row label={t('earnings.detail.tokenUnlocks')}>
               <div className="text-right">
                 <div className="text-emerald-600 dark:text-emerald-400 tabular-nums">{formatUsdCents(settlement.ucoins_gmv_cents)}</div>
-                <div className="text-[10px] text-label-tertiary">{settlement.unlock_count} 单 · {settlement.ucoins_consumed} Tokens</div>
+                <div className="text-[10px] text-label-tertiary">{t('earnings.detail.tokenUnlocksMeta', { count: settlement.unlock_count, tokens: settlement.ucoins_consumed })}</div>
               </div>
             </Row>
-            <Row label="整剧买断">
+            <Row label={t('earnings.detail.bundle')}>
               <div className="text-right">
                 <div className="text-emerald-600 dark:text-emerald-400 tabular-nums">{formatUsdCents(settlement.bundle_gmv_cents)}</div>
-                <div className="text-[10px] text-label-tertiary">{settlement.bundle_orders_count} 笔订单</div>
+                <div className="text-[10px] text-label-tertiary">{t('earnings.detail.bundleMeta', { count: settlement.bundle_orders_count })}</div>
               </div>
             </Row>
-            <Row label="GMV 合计" emphasize>
+            <Row label={t('earnings.detail.gmvTotal')} emphasize>
               <span className="text-emerald-600 dark:text-emerald-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.gmv_cents)}</span>
             </Row>
           </Section>
 
-          <Section title="平台扣除">
-            <Row label={`渠道支付手续费 (${settlement.channel_fee_pct}%)`}>
+          <Section title={t('earnings.detail.deductions')}>
+            <Row label={t('earnings.detail.channelFee', { pct: settlement.channel_fee_pct })}>
               <span className="text-label-tertiary tabular-nums">− {formatUsdCents(settlement.channel_fee_cents)}</span>
             </Row>
-            <Row label={`平台技术服务费 (${settlement.service_fee_pct}%)`}>
+            <Row label={t('earnings.detail.serviceFee', { pct: settlement.service_fee_pct })}>
               <span className="text-label-tertiary tabular-nums">− {formatUsdCents(settlement.service_fee_cents)}</span>
             </Row>
-            <Row label="投流成本">
+            <Row label={t('earnings.detail.adSpend')}>
               <span className="text-label-tertiary tabular-nums">− {formatUsdCents(settlement.acquisition_cost_cents)}</span>
             </Row>
-            <Row label="可分配收入" emphasize>
+            <Row label={t('earnings.detail.distributable')} emphasize>
               <span className="text-blue-600 dark:text-blue-400 tabular-nums font-semibold">{formatUsdCents(settlement.distributable_cents)}</span>
             </Row>
           </Section>
 
-          <Section title={`您的分成 (${settlement.revenue_share_pct}%)`}>
-            <Row label="本期应得" emphasize>
+          <Section title={t('earnings.detail.yourShare', { pct: settlement.revenue_share_pct })}>
+            <Row label={t('earnings.detail.thisPeriodEarnings')} emphasize>
               <span className="text-emerald-600 dark:text-emerald-400 tabular-nums font-bold text-xl">
                 {formatUsdCents(settlement.creator_earnings_cents)}
               </span>
@@ -419,39 +421,39 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
           </Section>
 
           {/* Timeline */}
-          <Section title="进度">
-            <Row label="生成时间">
+          <Section title={t('earnings.detail.timeline')}>
+            <Row label={t('earnings.detail.generatedAt')}>
               <span className="text-label-secondary text-xs">{settlement.generated_at ? new Date(settlement.generated_at).toLocaleString('zh-CN') : '—'}</span>
             </Row>
-            <Row label="您确认时间">
+            <Row label={t('earnings.detail.confirmedAt')}>
               <span className="text-label-secondary text-xs">{settlement.confirmed_at ? new Date(settlement.confirmed_at).toLocaleString('zh-CN') : '—'}</span>
             </Row>
-            <Row label="平台打款时间">
+            <Row label={t('earnings.detail.paidAt')}>
               <span className="text-label-secondary text-xs">{settlement.paid_at ? new Date(settlement.paid_at).toLocaleString('zh-CN') : '—'}</span>
             </Row>
             {settlement.paid_reference && (
-              <Row label="打款流水">
+              <Row label={t('earnings.detail.paidReference')}>
                 <span className="text-label-secondary text-xs font-mono">{settlement.paid_reference}</span>
               </Row>
             )}
             {settlement.notes && (
-              <Row label="备注">
+              <Row label={t('earnings.detail.notes')}>
                 <span className="text-label-secondary text-xs">{settlement.notes}</span>
               </Row>
             )}
           </Section>
 
           {canConfirm && (
-            <Section title="确认结算">
+            <Section title={t('earnings.detail.confirmSection')}>
               <div className="p-4 space-y-3">
                 <p className="text-xs text-label-secondary leading-relaxed">
-                  请仔细核对上面的金额。确认后将通知平台进入打款流程,确认后金额不可修改。
+                  {t('earnings.detail.confirmHelp')}
                 </p>
                 <textarea
                   value={note}
                   onChange={e => setNote(e.target.value)}
                   rows={2}
-                  placeholder="可选备注 (例:请按合同条款打款到 Stripe Connect xxx)"
+                  placeholder={t('earnings.detail.notePlaceholder')}
                   className="w-full bg-background-secondary border border-background-tertiary rounded-lg px-3 py-2 text-sm text-label resize-none placeholder:text-label-tertiary"
                 />
                 {error && (
@@ -462,7 +464,7 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
                   disabled={confirming}
                   className="w-full px-4 py-2.5 bg-accent text-white rounded-lg font-medium hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {confirming ? <><CircleNotch size={14} className="animate-spin" /> 确认中…</> : <><CheckCircle size={14} weight="fill" /> 确认本期结算</>}
+                  {confirming ? <><CircleNotch size={14} className="animate-spin" /> {t('earnings.detail.confirming')}</> : <><CheckCircle size={14} weight="fill" /> {t('earnings.detail.confirmCta')}</>}
                 </button>
               </div>
             </Section>

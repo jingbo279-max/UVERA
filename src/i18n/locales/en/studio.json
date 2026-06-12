@@ -1,0 +1,219 @@
+{
+  "studioPage": {
+    "eyebrow": "Internal Tools",
+    "title": "Studio",
+    "subtitle": "Design tools & component library for the UVERA platform.",
+    "nav": {
+      "explore": "Explore",
+      "library": "Library",
+      "create": "Create",
+      "spark": "Spark",
+      "profile": "Profile",
+      "studio": "Studio"
+    },
+    "gallery": {
+      "title": "Icon Animation Gallery",
+      "subtitle": "5 Phosphor icon animation styles — click / hover to preview.",
+      "effectBadge": "Effect {{number}}",
+      "effect01": {
+        "title": "Regular → Fill toggle",
+        "note": "Recommended for active states · click to toggle"
+      },
+      "effect02": {
+        "title": "Spring Bounce",
+        "note": "Springy hover bounce · cubic-bezier(0.34,1.56,0.64,1)"
+      },
+      "effect03": {
+        "title": "Channel Color Glow",
+        "note": "Channel accent highlight · hover"
+      },
+      "effect04": {
+        "title": "Tap Ripple & Shake",
+        "note": "Tap effects"
+      },
+      "effect05": {
+        "title": "Full sidebar nav simulation",
+        "note": "Weight switch + color indicator · click to toggle"
+      },
+      "ripple": "Ripple",
+      "shake": "Shake",
+      "switchHint": "Click the nav on the left to switch channels"
+    },
+    "tools": {
+      "title": "Tools",
+      "subtitle": "Platform internal utilities. More tools will be added here.",
+      "colorExtractor": {
+        "label": "Color Extractor"
+      },
+      "previewAlt": "Preview",
+      "analysing": "Analysing…",
+      "done": "Done — click to replace",
+      "dropHint": "Drop cover image here or click to browse",
+      "formats": "JPG · PNG · WebP",
+      "snippetLabel": "mediaItem snippet",
+      "copy": "Copy",
+      "copied": "Copied!"
+    }
+  },
+  "mySeries": {
+    "back": "Back",
+    "newSeries": "New series",
+    "myEarnings": "My Earnings",
+    "myEarningsTitle": "View your series revenue share settlements",
+    "eyebrow": "Library",
+    "title": "My Series",
+    "subtitle": "Series you've started or published. Click any to view; click Edit to keep working on a draft.",
+    "filters": {
+      "all": "All",
+      "draft": "Drafts",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "loading": "Loading…",
+    "loadFailed": "Failed: {{message}}",
+    "status": {
+      "draft": "draft",
+      "published": "published",
+      "archived": "archived"
+    },
+    "badges": {
+      "premiere": "★ Premiere",
+      "recommended": "♥ Recommended"
+    },
+    "epBadge_one": "{{count}} ep",
+    "epBadge_other": "{{count}} eps",
+    "readyCount": "{{ready}}/{{total}} ready",
+    "episodes_one": "{{count}} episode",
+    "episodes_other": "{{count}} episodes",
+    "updated": "Updated {{date}}",
+    "view": "View",
+    "edit": "Edit",
+    "continue": "Continue",
+    "empty": {
+      "allTitle": "No series yet",
+      "draftTitle": "No draft series",
+      "publishedTitle": "No published series",
+      "archivedTitle": "No archived series",
+      "allDesc": "Start your first connected story — multi-episode, with a recurring cast.",
+      "filteredDesc": "Try a different filter or start a new series.",
+      "cta": "Create a Series"
+    },
+    "paywall": {
+      "pillTitle": "Edit this series' free episodes / per-episode price / bundle price / member-free",
+      "label": "Pricing",
+      "freeAndPrice_one": "First episode free · {{price}} U-Coin/ep",
+      "freeAndPrice_other": "First {{count}} episodes free · {{price}} U-Coin/ep",
+      "bundle": " · Bundle {{price}}",
+      "memberFree": " · Free for members"
+    }
+  },
+  "earnings": {
+    "status": {
+      "pendingConfirm": "Awaiting my confirmation",
+      "creatorConfirmed": "Confirmed",
+      "paid": "Paid",
+      "disputed": "In dispute",
+      "cancelled": "Cancelled"
+    },
+    "signInTitle": "Sign in to view your creator earnings",
+    "signInCta": "Sign in",
+    "back": "Back",
+    "title": "Creator Earnings",
+    "subtitle": "Monthly revenue share settlements for your published series",
+    "exportCsv": "Export CSV",
+    "summary": {
+      "lifetimePaid": "Total paid out",
+      "seriesCount_one": "{{count}} series",
+      "seriesCount_other": "{{count}} series",
+      "confirmedUnpaid": "Confirmed, awaiting payout",
+      "confirmedUnpaidHint": "Pending platform payout",
+      "pending": "Awaiting my confirmation",
+      "pendingCount_one": "{{count}} settlement",
+      "pendingCount_other": "{{count}} settlements",
+      "thisMonth": "This month ({{period}})",
+      "thisMonthHint": "Total settled for this month"
+    },
+    "listTitle": "Settlements",
+    "empty": {
+      "title": "No settlements yet",
+      "desc": "Once your series earn revenue, monthly settlement statements will appear here.",
+      "cta": "Manage my series"
+    },
+    "rowMeta": "GMV {{gmv}} · {{pct}}% share",
+    "footer": "Settlements follow the standard Uvera model (GMV − payment channel fees − platform service fee − ad spend = distributable revenue × your share). If anything looks off, open a settlement and choose \"Dispute\" to notify operations.",
+    "detail": {
+      "title": "{{period}} settlement",
+      "confirmPrompt": "Confirm this settlement amount is correct? Once confirmed it will be submitted for payout.",
+      "signInFirst": "Please sign in first",
+      "confirmFailed": "Confirm failed",
+      "gmvSection": "GMV (gross revenue)",
+      "tokenUnlocks": "Per-episode unlocks (Tokens)",
+      "tokenUnlocksMeta_one": "{{count}} unlock · {{tokens}} Tokens",
+      "tokenUnlocksMeta_other": "{{count}} unlocks · {{tokens}} Tokens",
+      "bundle": "Series bundle purchases",
+      "bundleMeta_one": "{{count}} order",
+      "bundleMeta_other": "{{count}} orders",
+      "gmvTotal": "Total GMV",
+      "deductions": "Platform deductions",
+      "channelFee": "Payment channel fee ({{pct}}%)",
+      "serviceFee": "Platform service fee ({{pct}}%)",
+      "adSpend": "Ad spend",
+      "distributable": "Distributable revenue",
+      "yourShare": "Your share ({{pct}}%)",
+      "thisPeriodEarnings": "Earnings this period",
+      "timeline": "Timeline",
+      "generatedAt": "Generated",
+      "confirmedAt": "Confirmed by you",
+      "paidAt": "Paid out",
+      "paidReference": "Payment reference",
+      "notes": "Notes",
+      "confirmSection": "Confirm settlement",
+      "confirmHelp": "Please double-check the amounts above. Confirming notifies the platform to start the payout — the amount cannot be changed afterwards.",
+      "notePlaceholder": "Optional note (e.g. pay out to Stripe Connect xxx per contract terms)",
+      "confirming": "Confirming…",
+      "confirmCta": "Confirm this settlement"
+    }
+  },
+  "videoEditor": {
+    "title": "Seedance 2.0 Video Editor",
+    "sourceVideo": "Source Video",
+    "tabs": {
+      "element": "Edit Elements",
+      "extend": "Extend Video",
+      "track": "Track Fill"
+    },
+    "element": {
+      "add": "Add element",
+      "delete": "Remove element",
+      "modify": "Modify element",
+      "timePlaceholder": "Time range (e.g. seconds 0–2)",
+      "spacePlaceholder": "Position (e.g. bottom left)",
+      "descPlaceholder": "Describe the element you want (e.g. a glowing slime)",
+      "deleteTargetPlaceholder": "Element to remove",
+      "modifyTargetPlaceholder": "Element to replace",
+      "modifyDescPlaceholder": "Describe the new element"
+    },
+    "extend": {
+      "forward": "Extend before (prequel)",
+      "backward": "Extend after (sequel)",
+      "descPlaceholder": "Describe the extended footage..."
+    },
+    "track": {
+      "hint": "When you provide multiple videos, the system intelligently trims and stitches the transitions.",
+      "video1": "Video 1: {{title}}",
+      "videoN": "Video {{n}} (paste a video URL)",
+      "transitionPlaceholder": "Transition description {{n}}"
+    },
+    "submitting": "Processing...",
+    "submit": "Submit edit",
+    "pipeline": {
+      "title": "Processing Pipeline",
+      "step1": "1. Parse edit instructions",
+      "step2": "2. Submit Seedance 2.0 task",
+      "step3": "3. Render the final video",
+      "step4": "4. Deploy to global CDN",
+      "done": "Edit complete"
+    },
+    "editFailed": "Edit failed: {{message}}"
+  }
+}

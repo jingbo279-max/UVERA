@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CaretLeft, VideoCamera, MagicWand, Plus, Trash, ArrowsLeftRight, ArrowsSplit, CheckCircle, CircleNotch } from '@phosphor-icons/react';
 import { generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
 import { supabase } from '../api/supabaseClient';
 import { inferRecommendedContentAspectRatio } from '../utils/aspectRatio';
 
 export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
+  const { t } = useTranslation('studio');
   const [draft, setDraft] = useState(null);
   
   const [activeTab, setActiveTab] = useState('element'); // 'element' | 'extend' | 'track'
@@ -118,7 +120,7 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
       setRenderProgress(4);
     } catch(err) {
       console.error(err);
-      alert('Edit failed: ' + err.message);
+      alert(t('videoEditor.editFailed', { message: err.message }));
       setIsGenerating(false);
       setRenderProgress(0);
     }
@@ -132,7 +134,7 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
         <button onClick={onBack} className="p-2 -ml-2 rounded-full hover:bg-background-secondary transition">
           <CaretLeft size={22} weight="bold" />
         </button>
-        <h1 className="text-lg font-bold">Seedance 2.0 Video Editor</h1>
+        <h1 className="text-lg font-bold">{t('videoEditor.title')}</h1>
       </div>
       
       <div className="max-w-4xl mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -140,13 +142,13 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
         <div className="space-y-6">
           <div className="aspect-video bg-black rounded-xl overflow-hidden border border-background-tertiary shadow-lg relative">
              <video src={draft.videoUrl} poster={draft.coverUrl} controls className="w-full h-full object-contain" />
-             <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-1 rounded text-[10px] text-white font-medium">Source Video</div>
+             <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2 py-1 rounded text-[10px] text-white font-medium">{t('videoEditor.sourceVideo')}</div>
           </div>
           
           <div className="flex bg-background-secondary rounded-lg p-1 gap-1">
-             <button onClick={() => setActiveTab('element')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${activeTab === 'element' ? 'bg-background shadow text-accent' : 'text-label-secondary'}`}>元素增删改</button>
-             <button onClick={() => setActiveTab('extend')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${activeTab === 'extend' ? 'bg-background shadow text-accent' : 'text-label-secondary'}`}>视频延长</button>
-             <button onClick={() => setActiveTab('track')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${activeTab === 'track' ? 'bg-background shadow text-accent' : 'text-label-secondary'}`}>轨道补齐</button>
+             <button onClick={() => setActiveTab('element')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${activeTab === 'element' ? 'bg-background shadow text-accent' : 'text-label-secondary'}`}>{t('videoEditor.tabs.element')}</button>
+             <button onClick={() => setActiveTab('extend')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${activeTab === 'extend' ? 'bg-background shadow text-accent' : 'text-label-secondary'}`}>{t('videoEditor.tabs.extend')}</button>
+             <button onClick={() => setActiveTab('track')} className={`flex-1 py-2 text-sm font-medium rounded-md transition ${activeTab === 'track' ? 'bg-background shadow text-accent' : 'text-label-secondary'}`}>{t('videoEditor.tabs.track')}</button>
           </div>
           
           <div className="bg-white border border-background-tertiary rounded-xl p-5 shadow-sm space-y-4">
@@ -155,27 +157,27 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
                  <div className="flex gap-2 mb-4">
                    {['add', 'delete', 'modify'].map(a => (
                      <button key={a} onClick={() => setElementAction(a)} className={`flex-1 py-2 text-sm rounded-lg border ${elementAction === a ? 'border-accent bg-accent/10 text-accent font-medium' : 'border-background-tertiary text-label-secondary'}`}>
-                       {a === 'add' ? '增加元素' : a === 'delete' ? '删除元素' : '修改元素'}
+                       {a === 'add' ? t('videoEditor.element.add') : a === 'delete' ? t('videoEditor.element.delete') : t('videoEditor.element.modify')}
                      </button>
                    ))}
                  </div>
                  
                  {elementAction === 'add' && (
                    <div className="space-y-3">
-                     <input value={elementTime} onChange={e=>setElementTime(e.target.value)} placeholder="时间位置 (例: 第0-2秒)" className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
-                     <input value={elementSpace} onChange={e=>setElementSpace(e.target.value)} placeholder="空间位置 (例: 左下角)" className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
-                     <textarea value={elementDesc} onChange={e=>setElementDesc(e.target.value)} placeholder="理想元素描述 (例: 一只发光史莱姆)" className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm h-24 resize-none" />
+                     <input value={elementTime} onChange={e=>setElementTime(e.target.value)} placeholder={t('videoEditor.element.timePlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
+                     <input value={elementSpace} onChange={e=>setElementSpace(e.target.value)} placeholder={t('videoEditor.element.spacePlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
+                     <textarea value={elementDesc} onChange={e=>setElementDesc(e.target.value)} placeholder={t('videoEditor.element.descPlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm h-24 resize-none" />
                    </div>
                  )}
                  {elementAction === 'delete' && (
                    <div className="space-y-3">
-                     <input value={elementTarget} onChange={e=>setElementTarget(e.target.value)} placeholder="被删除元素" className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
+                     <input value={elementTarget} onChange={e=>setElementTarget(e.target.value)} placeholder={t('videoEditor.element.deleteTargetPlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
                    </div>
                  )}
                  {elementAction === 'modify' && (
                    <div className="space-y-3">
-                     <input value={elementTarget} onChange={e=>setElementTarget(e.target.value)} placeholder="被更换元素描述" className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
-                     <textarea value={elementDesc} onChange={e=>setElementDesc(e.target.value)} placeholder="理想元素描述" className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm h-24 resize-none" />
+                     <input value={elementTarget} onChange={e=>setElementTarget(e.target.value)} placeholder={t('videoEditor.element.modifyTargetPlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm" />
+                     <textarea value={elementDesc} onChange={e=>setElementDesc(e.target.value)} placeholder={t('videoEditor.element.modifyDescPlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm h-24 resize-none" />
                    </div>
                  )}
                </>
@@ -184,23 +186,23 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
              {activeTab === 'extend' && (
                <>
                  <div className="flex gap-2 mb-4">
-                   <button onClick={() => setExtendDir('forward')} className={`flex-1 py-2 text-sm rounded-lg border ${extendDir === 'forward' ? 'border-accent bg-accent/10 text-accent font-medium' : 'border-background-tertiary text-label-secondary'}`}>向前延长 (生成前传)</button>
-                   <button onClick={() => setExtendDir('backward')} className={`flex-1 py-2 text-sm rounded-lg border ${extendDir === 'backward' ? 'border-accent bg-accent/10 text-accent font-medium' : 'border-background-tertiary text-label-secondary'}`}>向后延长 (生成后续)</button>
+                   <button onClick={() => setExtendDir('forward')} className={`flex-1 py-2 text-sm rounded-lg border ${extendDir === 'forward' ? 'border-accent bg-accent/10 text-accent font-medium' : 'border-background-tertiary text-label-secondary'}`}>{t('videoEditor.extend.forward')}</button>
+                   <button onClick={() => setExtendDir('backward')} className={`flex-1 py-2 text-sm rounded-lg border ${extendDir === 'backward' ? 'border-accent bg-accent/10 text-accent font-medium' : 'border-background-tertiary text-label-secondary'}`}>{t('videoEditor.extend.backward')}</button>
                  </div>
-                 <textarea value={extendDesc} onChange={e=>setExtendDesc(e.target.value)} placeholder="需延长的视频描述..." className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm h-24 resize-none" />
+                 <textarea value={extendDesc} onChange={e=>setExtendDesc(e.target.value)} placeholder={t('videoEditor.extend.descPlaceholder')} className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm h-24 resize-none" />
                </>
              )}
              
              {activeTab === 'track' && (
                <div className="space-y-4">
-                 <p className="text-xs text-label-secondary">提供多个视频时，系统将智能截取衔接部分。</p>
+                 <p className="text-xs text-label-secondary">{t('videoEditor.track.hint')}</p>
                  <div className="p-3 border border-background-tertiary rounded-lg bg-background flex flex-col gap-2 text-sm">
-                   <div className="font-medium text-accent">视频 1: {draft.title}</div>
-                   <input value={trackPrompts[0]} onChange={e => { const a = [...trackPrompts]; a[0] = e.target.value; setTrackPrompts(a); }} placeholder="过渡画面描述 1" className="w-full px-3 py-2 border border-background-secondary rounded-md" />
-                   <div className="font-medium text-blue-500">视频 2 (可填入视频URL)</div>
+                   <div className="font-medium text-accent">{t('videoEditor.track.video1', { title: draft.title })}</div>
+                   <input value={trackPrompts[0]} onChange={e => { const a = [...trackPrompts]; a[0] = e.target.value; setTrackPrompts(a); }} placeholder={t('videoEditor.track.transitionPlaceholder', { n: 1 })} className="w-full px-3 py-2 border border-background-secondary rounded-md" />
+                   <div className="font-medium text-blue-500">{t('videoEditor.track.videoN', { n: 2 })}</div>
                    <input placeholder="https://..." onChange={e => { const a = [...trackVideos]; a[1] = e.target.value; setTrackVideos(a); }} className="w-full px-3 py-2 border border-background-secondary rounded-md" />
-                   <input value={trackPrompts[1] || ''} onChange={e => { const a = [...trackPrompts]; a[1] = e.target.value; setTrackPrompts(a); }} placeholder="过渡画面描述 2" className="w-full px-3 py-2 border border-background-secondary rounded-md" />
-                   <div className="font-medium text-purple-500">视频 3 (可填入视频URL)</div>
+                   <input value={trackPrompts[1] || ''} onChange={e => { const a = [...trackPrompts]; a[1] = e.target.value; setTrackPrompts(a); }} placeholder={t('videoEditor.track.transitionPlaceholder', { n: 2 })} className="w-full px-3 py-2 border border-background-secondary rounded-md" />
+                   <div className="font-medium text-purple-500">{t('videoEditor.track.videoN', { n: 3 })}</div>
                    <input placeholder="https://..." onChange={e => { const a = [...trackVideos]; a[2] = e.target.value; setTrackVideos(a); }} className="w-full px-3 py-2 border border-background-secondary rounded-md" />
                  </div>
                </div>
@@ -213,7 +215,7 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
              className="w-full py-3.5 bg-label text-background rounded-xl font-medium flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50 transition"
           >
              {isGenerating ? <CircleNotch size={18} className="animate-spin" /> : <MagicWand size={18} />}
-             {isGenerating ? '处理中...' : '提交编辑'}
+             {isGenerating ? t('videoEditor.submitting') : t('videoEditor.submit')}
           </button>
         </div>
         
@@ -221,29 +223,29 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
         <div className="space-y-6">
           {renderProgress > 0 && (
              <div className="bg-white border border-background-secondary rounded-xl p-6 shadow-sm">
-               <h3 className="font-bold mb-4">Processing Pipeline</h3>
+               <h3 className="font-bold mb-4">{t('videoEditor.pipeline.title')}</h3>
                <div className="space-y-4">
                  <div className={`flex items-start gap-3 ${renderProgress >= 1 ? 'opacity-100' : 'opacity-30'}`}>
                    {renderProgress > 1 ? <CheckCircle size={20} weight="fill" className="text-green-500" /> : <CircleNotch size={20} className="text-accent animate-spin" />}
-                   <div className="text-sm font-medium">1. 解析编辑指令</div>
+                   <div className="text-sm font-medium">{t('videoEditor.pipeline.step1')}</div>
                  </div>
                  <div className={`flex items-start gap-3 ${renderProgress >= 2 ? 'opacity-100' : 'opacity-30'}`}>
                    {renderProgress > 2 ? <CheckCircle size={20} weight="fill" className="text-green-500" /> : renderProgress === 2 ? <CircleNotch size={20} className="text-accent animate-spin" /> : <div className="w-5 h-5 border-2 rounded-full border-background-tertiary" />}
-                   <div className="text-sm font-medium">2. 提交 Seedance 2.0 任务</div>
+                   <div className="text-sm font-medium">{t('videoEditor.pipeline.step2')}</div>
                  </div>
                  <div className={`flex items-start gap-3 ${renderProgress >= 3 ? 'opacity-100' : 'opacity-30'}`}>
                    {renderProgress > 3 ? <CheckCircle size={20} weight="fill" className="text-green-500" /> : renderProgress === 3 ? <CircleNotch size={20} className="text-accent animate-spin" /> : <div className="w-5 h-5 border-2 rounded-full border-background-tertiary" />}
-                   <div className="text-sm font-medium">3. 渲染融合终端成片</div>
+                   <div className="text-sm font-medium">{t('videoEditor.pipeline.step3')}</div>
                  </div>
                  <div className={`flex items-start gap-3 ${renderProgress >= 3.5 ? 'opacity-100' : 'opacity-30'}`}>
                    {renderProgress >= 4 ? <CheckCircle size={20} weight="fill" className="text-green-500" /> : renderProgress === 3.5 ? <CircleNotch size={20} className="text-accent animate-spin" /> : <div className="w-5 h-5 border-2 rounded-full border-background-tertiary" />}
-                   <div className="text-sm font-medium">4. 全球 CDN 部署</div>
+                   <div className="text-sm font-medium">{t('videoEditor.pipeline.step4')}</div>
                  </div>
                </div>
                
                {renderProgress === 4 && previewVideoUrl && (
                  <div className="mt-6 pt-6 border-t border-background-tertiary animate-fade-in">
-                   <h3 className="font-bold mb-3 text-green-600 flex items-center gap-2"><CheckCircle size={20} weight="fill" /> 编辑完成</h3>
+                   <h3 className="font-bold mb-3 text-green-600 flex items-center gap-2"><CheckCircle size={20} weight="fill" /> {t('videoEditor.pipeline.done')}</h3>
                    <div className="aspect-video bg-black rounded-xl overflow-hidden shadow-lg border border-background-tertiary">
                      <video src={previewVideoUrl} controls autoPlay className="w-full h-full object-contain" />
                    </div>
