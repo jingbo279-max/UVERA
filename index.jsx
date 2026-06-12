@@ -126,6 +126,9 @@ export default function App() {
    * 或 SDK 发 PASSWORD_RECOVERY 事件(旧 hash 模板)→ 置位,ResetPasswordPage
    * updateUser 成功后解除。 */
   const [recoveryMode,    setRecoveryMode]   = useState(false);
+  /* recovery 链接过期/已使用 → verifyOtp 失败,无 session 落 AuthPage。
+   * 置位后传给 AuthPage 预置"链接已失效"提示,避免用户点完链接毫无反馈。 */
+  const [recoveryExpired, setRecoveryExpired] = useState(false);
 
   useEffect(() => {
     if (devPreview) return;
@@ -152,8 +155,10 @@ export default function App() {
       if (tokenHash && otpType) {
         try {
           const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
-          if (error) console.error('[auth] verifyOtp failed:', error.message);
-          else if (otpType === 'recovery') setRecoveryMode(true);
+          if (error) {
+            console.error('[auth] verifyOtp failed:', error.message);
+            if (otpType === 'recovery') setRecoveryExpired(true);
+          } else if (otpType === 'recovery') setRecoveryMode(true);
           // Clean up the verification params so a refresh doesn't re-fire.
           url.searchParams.delete('token_hash');
           url.searchParams.delete('type');
@@ -212,7 +217,7 @@ export default function App() {
   }, []);
 
   if (!authChecked) return <div className="fixed inset-0" style={{ background: '#0c0c1d' }} />;
-  if (!isAuthenticated) return <AuthPage onLogin={() => setIsAuthenticated(true)} />;
+  if (!isAuthenticated) return <AuthPage onLogin={() => setIsAuthenticated(true)} recoveryExpired={recoveryExpired} />;
   if (recoveryMode) {
     return (
       <Suspense fallback={<div className="fixed inset-0" style={{ background: '#0c0c1d' }} />}>

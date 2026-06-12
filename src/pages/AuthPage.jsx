@@ -212,10 +212,12 @@ function TurnstilePlaceholder() {
 /*  Main AuthPage component                                     */
 /* ─────────────────────────────────────────────────────────── */
 
-export default function AuthPage({ onLogin }) {
+/* recoveryExpired — index.jsx 在 ?type=recovery 的 verifyOtp 失败(链接过期/
+ * 已使用)时传 true:直接落登录视图并预置失效提示,引导重新发起忘记密码。 */
+export default function AuthPage({ onLogin, recoveryExpired = false }) {
   const { t } = useTranslation('auth');
   /* view: 'welcome' | 'login' | 'signup' | 'verify-email' | 'reset-sent' */
-  const [view,            setView]           = useState('welcome');
+  const [view,            setView]           = useState(recoveryExpired ? 'login' : 'welcome');
   const [email,           setEmail]          = useState('');
   const [username,        setUsername]       = useState('');
   const [password,        setPassword]       = useState('');
@@ -226,7 +228,7 @@ export default function AuthPage({ onLogin }) {
   const [lang,            setLang]           = useState('en');
   const [videoError,      setVideoError]     = useState(false);
   const [resendCooldown,  setResendCooldown] = useState(0);
-  const [authError,       setAuthError]      = useState('');
+  const [authError,       setAuthError]      = useState(() => (recoveryExpired ? t('errors.recoveryLinkExpired') : ''));
   const [loading,         setLoading]        = useState(false);
 
   const isSignup = view === 'signup';
