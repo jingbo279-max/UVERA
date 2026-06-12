@@ -1,10 +1,10 @@
 {
   "title": "作品库",
-  "subtitle": "管理你的 Avatar、作品和草稿。",
+  "subtitle": "管理你的演员、作品和草稿。",
   "loading": "加载中…",
   "comingSoon": "即将上线。你的{{tab}}将显示在这里。",
   "tabs": {
-    "avatars": "Avatar",
+    "avatars": "演员",
     "works": "作品",
     "series": "剧集",
     "uploads": "上传",
@@ -27,29 +27,29 @@
     "bulkDeleteFailed": "批量删除失败:{{message}}"
   },
   "avatarCard": {
-    "alt": "Avatar",
-    "baseActor": "Base Actor",
+    "alt": "演员",
+    "baseActor": "基础演员",
     "tapToView": "点按查看派生角色"
   },
   "avatars": {
-    "deleteConfirm": "确定删除这个 Avatar 吗?Avatar 配额有限,此操作无法撤销。",
+    "deleteConfirm": "确定删除这个演员吗?演员配额有限,此操作无法撤销。",
     "empty": {
-      "title": "还没有 Actor",
-      "description": "打开相机或上传一张照片,创建你的第一个 Actor。",
-      "cta": "打开相机创建 Actor"
+      "title": "还没有演员",
+      "description": "打开相机或上传一张照片,创建你的第一个演员。",
+      "cta": "打开相机创建演员"
     },
-    "newActor": "新建 Actor",
-    "newActorTitle": "用照片创建一个新 Actor",
+    "newActor": "新建演员",
+    "newActorTitle": "用照片创建一个新演员",
     "creatorOpenTitle": "创建面板已在上方打开",
     "locked": {
-      "limitTitle_one": "你已达到 {{tier}} 套餐上限({{count}} 个 Actor)",
-      "limitTitle_other": "你已达到 {{tier}} 套餐上限({{count}} 个 Actor)",
+      "limitTitle_one": "你已达到 {{tier}} 套餐上限({{count}} 个演员)",
+      "limitTitle_other": "你已达到 {{tier}} 套餐上限({{count}} 个演员)",
       "upgradeTo": "已锁定 · 升级至 {{tier}}",
       "highestTier": "已锁定 · 最高档位",
-      "planIncludesUpgrade_one": "你的 {{tier}} 套餐包含 {{count}} 个 Actor,升级可获得更多名额。",
-      "planIncludesUpgrade_other": "你的 {{tier}} 套餐包含 {{count}} 个 Actor,升级可获得更多名额。",
-      "planIncludesHighest_one": "你的 {{tier}} 套餐包含 {{count}} 个 Actor——已是最高档位。",
-      "planIncludesHighest_other": "你的 {{tier}} 套餐包含 {{count}} 个 Actor——已是最高档位。",
+      "planIncludesUpgrade_one": "你的 {{tier}} 套餐包含 {{count}} 个演员,升级可获得更多名额。",
+      "planIncludesUpgrade_other": "你的 {{tier}} 套餐包含 {{count}} 个演员,升级可获得更多名额。",
+      "planIncludesHighest_one": "你的 {{tier}} 套餐包含 {{count}} 个演员——已是最高档位。",
+      "planIncludesHighest_other": "你的 {{tier}} 套餐包含 {{count}} 个演员——已是最高档位。",
       "upgradePlan": "升级套餐"
     }
   },
@@ -66,7 +66,7 @@
   },
   "badges": {
     "series": "剧集",
-    "freeMode": "Free Mode",
+    "freeMode": "自由创作",
     "public": "公开",
     "private": "私密"
   },
@@ -158,15 +158,15 @@
       "rendering": "渲染中"
     },
     "badge": {
-      "free_one": "Free Mode · {{count}} 段",
-      "free_other": "Free Mode · {{count}} 段",
-      "upload": "Upload Mode",
-      "quick": "Quick Mode · {{step}}",
+      "free_one": "自由创作 · {{count}} 段",
+      "free_other": "自由创作 · {{count}} 段",
+      "upload": "上传视频",
+      "quick": "快速生成 · {{step}}",
       "step": "第 {{n}} 步"
     },
     "freeSegmentsTitle_one": "{{count}} 段视频草稿",
     "freeSegmentsTitle_other": "{{count}} 段视频草稿",
-    "freeModeDraft": "Free Mode 草稿",
+    "freeModeDraft": "自由创作草稿",
     "untitled": "未命名草稿",
     "style": "风格:{{name}}",
     "referenceAssets_one": "{{count}} 张参考素材",

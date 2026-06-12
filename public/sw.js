@@ -673,7 +673,9 @@
 // v128 (2026-06-12): delivery-docs viewer — 3 engineering 技术参考 added
 //       (api-and-integrations / seedance / credit-enforcement-design) to
 //       the admin 技术 group. New bundle so admin sees the added docs.
-const CACHE_NAME = 'uvera-v128';
+// v129 (2026-06-12): terminology — Library "Avatars" tab → "Actors"
+//       (zh 演员); mode names zh: 快速生成/自由创作/上传视频 (Leon 定稿).
+const CACHE_NAME = 'uvera-v129';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

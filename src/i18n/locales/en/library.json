@@ -1,10 +1,10 @@
 {
   "title": "Library",
-  "subtitle": "Manage your Avatars, Works, and Drafts.",
+  "subtitle": "Manage your Actors, Works, and Drafts.",
   "loading": "Loading…",
   "comingSoon": "Coming soon. Your {{tab}} will show up here.",
   "tabs": {
-    "avatars": "Avatars",
+    "avatars": "Actors",
     "works": "Works",
     "series": "Series",
     "uploads": "Uploads",
@@ -27,12 +27,12 @@
     "bulkDeleteFailed": "Bulk delete failed: {{message}}"
   },
   "avatarCard": {
-    "alt": "Avatar",
+    "alt": "Actor",
     "baseActor": "Base Actor",
     "tapToView": "Tap to view derived Characters"
   },
   "avatars": {
-    "deleteConfirm": "Delete this avatar? Avatar quota is limited and this cannot be undone.",
+    "deleteConfirm": "Delete this Actor? Actor quota is limited and this cannot be undone.",
     "empty": {
       "title": "No Actors yet",
       "description": "Open the camera or upload a photo to build your first Actor.",
