@@ -697,8 +697,8 @@ export default function SparkMode({
 
     const safariNative = canPlayHlsNatively();
 
-    // 10-deep lookahead. Skip 0 (active) and -1 (prev, already rendered).
-    const lookaheadOffsets = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    // Keep lookahead shallow so the active video owns the network budget.
+    const lookaheadOffsets = isSmallScreen ? [1, 2] : [1, 2, 3];
     const toFetch = [];
     for (const off of lookaheadOffsets) {
       const next = feed[index + off];
@@ -716,9 +716,9 @@ export default function SparkMode({
       const uid = isStream ? extractStreamUid(src) : null;
       const fetchUrl = (isStream && uid) ? streamUidToHlsUrl(uid) : src;
 
-      // For direct mp4 on Safari: skip the Range fetch (HTTP/2 contention
-      // risk on iOS). Manifest fetches for Stream URLs are tiny + safe.
-      const shouldFetchVideo = !(safariNative && !isStream);
+      // Stream manifests are tiny; direct-mp4 Range warms only on desktop to
+      // avoid mobile HTTP contention with the active video.
+      const shouldFetchVideo = isStream || (!safariNative && !isSmallScreen);
       if (shouldFetchVideo) {
         const ac = new AbortController();
         controllers.push(ac);
@@ -1484,16 +1484,10 @@ export default function SparkMode({
                            previews; showing a pill there would visually
                            clutter the swipe feed. */
                         showQualitySelector={isActive}
-                        /* §2026-05-23 fei: aggressive pre-buffer for next slot.
-                           Active (pos=1) gets 'auto' (full buffer).
-                           Next   (pos=2) gets 'auto' too — by the time the
-                             user swipes down, the actual first .ts segment
-                             is already in the browser buffer, not just the
-                             m3u8 manifest. play() starts decoding immediately
-                             instead of round-tripping for segments first.
-                           Prev   (pos=0) stays 'metadata' — less likely to
-                             be swiped to, save the bandwidth. */
-                        preload={(isActive || pos === 2) ? 'auto' : 'metadata'}
+                        /* Active owns segment prefetch; prev/next keep metadata
+                           and poster warm so they don't starve current playback. */
+                        preload={isActive ? 'auto' : 'metadata'}
+                        prefetchFirstFragment={isActive}
                         style={boxStyle}
                         onEnded={isActive ? handleEnded : undefined}
                         onLoadedMetadata={(e) => {

@@ -104,6 +104,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     loop,
     playsInline = true,
     preload,
+    prefetchFirstFragment,
     className,
     style,
     onEnded,
@@ -252,6 +253,9 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
     };
   }, []);
   const useCustomControls = customControls && isPointerFine;
+  const shouldPrefetchFirstFragment = prefetchFirstFragment !== undefined
+    ? prefetchFirstFragment
+    : !!autoPlay || preload === 'auto';
 
   /* §2026-05-27 fei — quality selector state.
    *
@@ -417,6 +421,13 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       const video = internalRef.current;
       if (!video) return;
 
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      const isConstrainedNetwork = !!conn?.saveData || ['slow-2g', '2g', '3g'].includes(conn?.effectiveType);
+      const isCoarsePointer = typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(pointer: coarse)').matches;
+      const initialStartLevel = (isConstrainedNetwork || isCoarsePointer) ? 2 : 3;
+
       const hls = new Hls({
         // §2026-05-23 fei: swipe-smoothness tuning.
         maxBufferLength: 30,      // 30s ahead buffer (default 30)
@@ -427,7 +438,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         // slot: when user swipes, the slot's <video> already has data
         // buffered, so play() can start frame decode immediately instead
         // of round-tripping for the first segment first.
-        startFragPrefetch: true,
+        startFragPrefetch: shouldPrefetchFirstFragment,
         // Lower buffer-start threshold so we play sooner (default 10s).
         maxBufferHole: 0.5,
         // Don't wait for an extra-large buffer to start playback —
@@ -458,7 +469,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         //   240p probe segment; abrEwmaDefaultEstimate seeds post-seg0 ABR high.
         //   Note: hls.js browsers only (Chrome/Firefox/Edge). Safari uses native
         //   HLS with Apple's own ABR — not tunable here (separate item).
-        startLevel: 3,            // explicit: 720p (or ladder top) — NOT auto
+        startLevel: initialStartLevel, // 480p on constrained/mobile, 720p otherwise
         testBandwidth: false,
         abrEwmaDefaultEstimate: 5_000_000,
         // §2026-05-23: be aggressive about back-buffer eviction to free
@@ -545,7 +556,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       // / disable its button while between videos).
       if (typeof onLevelsChange === 'function') onLevelsChange([]);
     };
-  }, [hlsUrl, useHlsJs]);
+  }, [hlsUrl, useHlsJs, shouldPrefetchFirstFragment]);
 
   /* §2026-05-27 fei — apply caller-controlled qualityLevel prop.
    *

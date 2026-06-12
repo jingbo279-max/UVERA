@@ -864,8 +864,10 @@ export default function MasonryGrid({
                     to be a CF Stream / direct-mp4 branch into a single
                     native <video> path. Same lifecycle for both URL flavors,
                     no iframe mount cost on hover. */}
-                {item.video && visibleCards.has(item.id) && (
-                  <UnifiedVideoPlayer
+                {item.video && visibleCards.has(item.id) && (() => {
+                  const shouldWarmVideo = hoveredCard === item.id;
+                  return (
+                    <UnifiedVideoPlayer
                     ref={el => {
                       videoRefs.current[item.id] = el;
                       if (el) el.muted = isMuted;
@@ -879,9 +881,10 @@ export default function MasonryGrid({
                     }`}
                     loop
                     playsInline
-                    preload="auto"
+                    preload={shouldWarmVideo ? 'auto' : 'metadata'}
+                    prefetchFirstFragment={shouldWarmVideo}
                     muted={isMuted}
-                    autoPlay={hoveredCard === item.id}
+                    autoPlay={shouldWarmVideo}
                     /* §2026-05-25 fei — fallback AR detection for items
                        without a cover image (Stream URL-only rows). Video
                        metadata gives us videoWidth/videoHeight. Same drift
@@ -904,15 +907,16 @@ export default function MasonryGrid({
                         );
                       }
                     }}
-                  />
-                )}
+                    />
+                  );
+                })()}
 
                 {/* Hidden audio element */}
                 {item.audio && visibleCards.has(item.id) && (
                   <audio
                     ref={el => { audioRefs.current[item.id] = el; }}
                     src={item.audio}
-                    preload="auto"
+                    preload="metadata"
                   />
                 )}
 
