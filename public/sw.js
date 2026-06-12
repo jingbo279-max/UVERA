@@ -675,7 +675,9 @@
 //       the admin 技术 group. New bundle so admin sees the added docs.
 // v129 (2026-06-12): terminology — Library "Avatars" tab → "Actors"
 //       (zh 演员); mode names zh: 快速生成/自由创作/上传视频 (Leon 定稿).
-const CACHE_NAME = 'uvera-v129';
+// v130 (2026-06-12): i18n P2 — StoryGeneratorPage create namespace
+//       (504 keys): mode names, Select Actor, render/publish flows.
+const CACHE_NAME = 'uvera-v130';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [

@@ -1,5 +1,15 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+// §2026-06-12 i18n — react-i18next 'create' namespace. The component-level
+//   `const { t } = useTranslation('create')` SHADOWS the legacy
+//   `import { t } from '../utils/i18n'` (line ~43) inside the component;
+//   the legacy keys (videoFailTitle / creditsRefunded / segmentFailTitle /
+//   reconcileRefunded / imageFailTitle / refundNoticeTitle) were ported
+//   into locales/<lng>/create.json (top-level) so existing call sites keep
+//   working unchanged. `i18n` instance import is for module-level helpers
+//   (formatError) that can't use hooks.
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
 import { openSubscriptionModal } from '../utils/subscriptionModal';
@@ -64,26 +74,30 @@ function ensureStreamPoster(uidOrUrl, accessToken, pct) {
    support more genre variety. Each videoType drives camera + motion
    presets in buildStoryboardPrompt (worker) and the Seedance motion
    prompt (handleGenerateVideo). New options first, original 4 after. */
+// §2026-06-12 i18n — display labels live in create.json (quick.videoTypes.*);
+//   render sites use t(vt.nameKey). The old inline `name` field was dropped
+//   once all render sites switched over.
 const VIDEO_TYPES = [
-  { id: 'trailer', name: 'Trailer' },
-  { id: 'vlog', name: 'Vlog' },
-  { id: 'mv', name: 'Music Video' },
-  { id: 'short-drama', name: 'Short Drama' },
-  { id: 'art-film', name: 'Art Film' },
-  { id: 'product', name: 'Product' },
+  { id: 'trailer', nameKey: 'quick.videoTypes.trailer' },
+  { id: 'vlog', nameKey: 'quick.videoTypes.vlog' },
+  { id: 'mv', nameKey: 'quick.videoTypes.mv' },
+  { id: 'short-drama', nameKey: 'quick.videoTypes.shortDrama' },
+  { id: 'art-film', nameKey: 'quick.videoTypes.artFilm' },
+  { id: 'product', nameKey: 'quick.videoTypes.product' },
 ];
 
-/* §2026-05-27 Leon round-79 — Video aspect ratio options (i18n-ready data shape).
- * `en` / `zh` 两套 label 共存,当前 UI 用 `en` (English-first codebase);未来加
- * i18n hook 时切到 `zh` 不需要重写 option list,只 swap label 字段。 */
+/* §2026-05-27 Leon round-79 — Video aspect ratio options. */
+// §2026-06-12 i18n — labels live in create.json (free.ratios.*); render sites
+//   use t(r.key). The old inline en/zh fields were dropped once all render
+//   sites switched over.
 const RATIO_OPTIONS = [
-  { value: '16:9', en: 'Landscape',   zh: '横屏' },
-  { value: '9:16', en: 'Portrait',    zh: '竖屏' },
-  { value: '1:1',  en: 'Square',      zh: '方形' },
-  { value: '21:9', en: 'Ultrawide',   zh: '超宽' },
-  { value: '9:21', en: 'Tall',        zh: '超长竖' },
-  { value: '4:3',  en: 'Classic',     zh: '老电视' },
-  { value: '3:4',  en: 'Vertical',    zh: '竖向' },
+  { value: '16:9', key: 'free.ratios.landscape' },
+  { value: '9:16', key: 'free.ratios.portrait' },
+  { value: '1:1',  key: 'free.ratios.square' },
+  { value: '21:9', key: 'free.ratios.ultrawide' },
+  { value: '9:21', key: 'free.ratios.tall' },
+  { value: '4:3',  key: 'free.ratios.classic' },
+  { value: '3:4',  key: 'free.ratios.vertical' },
 ];
 
 /* §2026-05-25 fei (Leon ask): single source of truth for the genre tag
@@ -285,7 +299,11 @@ const buildAssetReference = (asset, allAssets) => {
  * Categorize errors into user-friendly English messages.
  * Used at every alert() site to give actionable hints instead of raw exceptions.
  */
-const formatError = (err, fallback = 'Something went wrong') => {
+// §2026-06-12 i18n — messages moved to create.json (errors.*), looked up via
+//   the module-level i18n instance (this is not a component, hooks unusable).
+//   `fallback` default only applies when the arg is undefined — call sites
+//   passing '' keep getting '' (intentional, e.g. handleGenerateAsset).
+const formatError = (err, fallback = i18n.t('create:errors.somethingWentWrong')) => {
   const msg = err?.message || String(err);
   if (msg.includes('SensitiveContent') || msg.includes('PrivacyInformation')) {
     // §2026-05-22 fei: surface BytePlus Asset Library upload diagnostic if
@@ -297,30 +315,28 @@ const formatError = (err, fallback = 'Something went wrong') => {
     //   actionable diagnostic — they can't fix what they can't see.
     const assetErrMatch = msg.match(/\[Asset Library fallback also failed: ([^\]]+)\]/);
     if (assetErrMatch) {
-      return 'Your reference media triggered our safety filter. We tried uploading to the BytePlus trusted asset library as a fallback, but that ALSO failed:\n\n' +
-        assetErrMatch[1].slice(0, 400) +
-        '\n\n👉 Likely fix: check admin → System Settings → "BytePlus Asset Library project name" matches the IAM project your AK/SK is authorized on.';
+      return i18n.t('create:errors.safetyFilterAssetFallback', { detail: assetErrMatch[1].slice(0, 400) });
     }
-    return 'Your reference media triggered our safety filter. Please try again with material that does not contain real-person likenesses.';
+    return i18n.t('create:errors.safetyFilter');
   }
   // Worker / DB still call them 'credits' internally (column name in
   // user_metadata) — match both spellings in the matcher so future
   // renames don't break this branch silently.
   if (msg.toLowerCase().includes('insufficient') || /credits?|tokens? required/i.test(msg)) {
-    return 'Not enough tokens for this action. Upgrade your plan or share to earn more.';
+    return i18n.t('create:errors.insufficientTokens');
   }
   if (msg.includes('429') || msg.toLowerCase().includes('rate limit')) {
-    return 'Too many requests right now. Please wait a moment and try again.';
+    return i18n.t('create:errors.rateLimit');
   }
   if (msg.toLowerCase().includes('network') || msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-    return 'Network error. Check your connection and try again.';
+    return i18n.t('create:errors.network');
   }
   // §2026-05-25 fei: BytePlus output-audio safety filter rejection.
   //   The video CAN be re-rendered without audio (we already auto-retry
   //   in renderSegmentVideo + handleFreeSegmentGenerate). This branch
   //   covers callers that don't auto-retry — surface clear instruction.
   if (/output audio.*sensitive|audio.*sensitive information/i.test(msg)) {
-    return '音频被 BytePlus 安全过滤器拒绝：生成的音频内容被审核认为含敏感信息（通常是台词/旁白触发）。请重试 —— 这次会自动用无声模式生成，画面不受影响。';
+    return i18n.t('create:errors.audioBlocked');
   }
   // §2026-05-25 fei: OpenAI 地区限制 — worker 已经抛出干净的中文消息
   //   并加了 [unsupported_country_region_territory] 末尾 marker。检测
@@ -331,8 +347,8 @@ const formatError = (err, fallback = 'Something went wrong') => {
       // 剥掉末尾 marker 让用户看到干净文案
       return msg.replace(/\s*\[unsupported_country_region_territory\]\s*$/, '').trim();
     }
-    // 兜底：worker 旧版（v53 及之前）会返回原始 OpenAI JSON，包装成中文
-    return 'OpenAI 在当前地区不可用：本次请求被路由到了 OpenAI 不支持的出口节点。请等 1-2 分钟后重试 —— Cloudflare 会换出口路由，下一次通常就能成功。';
+    // 兜底：worker 旧版（v53 及之前）会返回原始 OpenAI JSON，包装成本地化文案
+    return i18n.t('create:errors.openaiRegionFallback');
   }
   return `${fallback} (${msg})`;
 };
@@ -471,6 +487,9 @@ const normalizeMultiSegmentScript = (raw, segmentCount) => {
 };
 
 export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
+  // §2026-06-12 i18n — shadows the legacy utils/i18n `t` import on purpose
+  //   (see note at the top imports). Namespace: locales/<lng>/create.json.
+  const { t } = useTranslation('create');
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -1537,7 +1556,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // Global restart (cancel button — guards against accidental data loss)
   const handleRestartWorkflow = () => {
-    if (!window.confirm("Discard current work and start a new creation? Your progress will be lost.")) return;
+    if (!window.confirm(t('common.discardConfirm'))) return;
     resetWorkflowState();
   };
 
@@ -1640,7 +1659,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert('Please sign in first to request access.');
+        alert(t('landing.signInToRequest'));
         return;
       }
       const { error } = await supabase
@@ -1650,15 +1669,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         // Postgres unique-violation code; user already has a pending request.
         if (error.code === '23505') {
           setCreativeCanvasRequested(true);
-          alert("You've already requested access. We'll reach out when Creative Canvas is ready.");
+          alert(t('landing.alreadyRequested'));
           return;
         }
         throw error;
       }
       setCreativeCanvasRequested(true);
-      alert('Request submitted — thanks! We\'ll email you when Creative Canvas is open for testing.');
+      alert(t('landing.requestSubmitted'));
     } catch (err) {
-      alert(formatError(err, 'Could not submit your request.'));
+      alert(formatError(err, t('landing.requestFailed')));
     } finally {
       setIsRequestingBeta(false);
     }
@@ -1810,7 +1829,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         styleName,
       });
       if (!expanded) {
-        setSeedExpandError('AI expand failed — please fill the fields manually below.');
+        setSeedExpandError(t('quick.seedExpandFailedManual'));
         return;
       }
       setCharacterSeed({
@@ -1823,7 +1842,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
       setShowCharacterSeedPanel(true);  // auto-expand the panel so user sees the result
     } catch (err) {
-      setSeedExpandError(err.message || 'AI expand failed.');
+      // err.message 为 API 透传诊断,保持原文不翻
+      setSeedExpandError(err.message || t('quick.seedExpandFailed'));
     } finally {
       setIsExpandingSeed(false);
     }
@@ -1914,7 +1934,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // §2026-06-05 — 不再用 blocking alert + 回弹 step2(失败后会渲染成 `: null`
       //   空白 → 卡死/死循环)。改为记录错误态,停在 step 3 显示「失败 + 重试/改提示」
       //   卡片,用户可受控重试(等后端 BUG-006 恢复)或回去改提示。
-      setScriptGenError(formatError(err, 'Script generation failed.'));
+      setScriptGenError(formatError(err, t('quick.scriptGenFailed')));
       if (!isAuto) setStep(3);
     } finally {
       setIsGeneratingScript(false);
@@ -1941,7 +1961,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setTokenAlert({
         required: cost,
         current: credits,
-        context: `storyboard + ${(generatedScript?.totalDuration) || 5}s ${videoResolution} video`,
+        context: t('errors.ctxStoryboardVideo', { duration: (generatedScript?.totalDuration) || 5, resolution: videoResolution }),
       });
       return;
     }
@@ -1954,7 +1974,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setTokenAlert({
         required: storyboardCost,
         current: credits,
-        context: 'storyboard regeneration',
+        context: t('errors.ctxStoryboardRegen'),
       });
       return;
     }
@@ -1979,8 +1999,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         required: cost,
         current: credits,
         context: confirmInfo.kind === 'entry'
-          ? `storyboard + ${(generatedScript?.totalDuration) || 5}s ${videoResolution} video`
-          : 'storyboard regeneration',
+          ? t('errors.ctxStoryboardVideo', { duration: (generatedScript?.totalDuration) || 5, resolution: videoResolution })
+          : t('errors.ctxStoryboardRegen'),
       });
       return;
     }
@@ -2003,12 +2023,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           required: err.required ?? cost,
           current: err.current ?? credits,
           context: confirmInfo.kind === 'entry'
-            ? `storyboard + ${(generatedScript?.totalDuration) || 5}s ${videoResolution} video`
-            : 'storyboard regeneration',
+            ? t('errors.ctxStoryboardVideo', { duration: (generatedScript?.totalDuration) || 5, resolution: videoResolution })
+            : t('errors.ctxStoryboardRegen'),
         });
         return;
       }
-      alert(formatError(err, confirmInfo.kind === 'entry' ? 'Failed to enter render station.' : 'Storyboard regeneration failed.'));
+      alert(formatError(err, confirmInfo.kind === 'entry' ? t('errors.renderEntryFailed') : t('errors.storyboardRegenFailed')));
     }
   };
 
@@ -2153,15 +2173,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       //   so they're not surprised when the character looks different.
       if (conceptRes?.safetyFallbackTriggered) {
         const reasonMap = {
-          openai_safety_filter: 'OpenAI rejected the reference photo (real-person likeness in the source image). We generated the storyboard from the script alone — character may not perfectly match your reference.',
-          openai_prompt_moderation: 'OpenAI flagged some script content as sensitive (violence, real names, mature themes). We rendered a generic key visual based on style + character + mood, without the specific story beats.',
-          reference_fetch_failed_403: 'Reference photo URL was inaccessible (403). We generated from the script alone.',
-          reference_fetch_failed_404: 'Reference photo URL was not found (404). We generated from the script alone.',
+          openai_safety_filter: t('errors.safetyRefLikeness'),
+          openai_prompt_moderation: t('errors.safetyPromptModeration'),
+          reference_fetch_failed_403: t('errors.safetyRef403'),
+          reference_fetch_failed_404: t('errors.safetyRef404'),
         };
         const msg = reasonMap[conceptRes.safetyFallbackReason] ||
-          `Reference photo could not be used (${conceptRes.safetyFallbackReason}). Storyboard was generated from the script alone.`;
+          t('errors.safetyRefGenericFallback', { reason: conceptRes.safetyFallbackReason });
         // Non-blocking — toast-style alert. User can still proceed to video.
-        try { alert('Heads up: ' + msg); } catch (_) {}
+        try { alert(t('errors.headsUp', { message: msg })); } catch (_) {}
       }
 
       // §2026-05-22 fei: previously we INSERTed a Character row with
@@ -2180,8 +2200,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.error('Render pipeline error:', err);
       // §2026-05-25 fei — inline banner; user returns to Step 3 review.
       setRenderError({
-        title: '渲染管线失败',
-        message: formatError(err, '已回到剧本审阅页,可点击 Render Station 重试。'),
+        title: t('errors.renderPipelineFailedTitle'),
+        message: formatError(err, t('errors.backToScriptReview')),
       });
       setRenderProgress(0);
       setStep(3); // Go back on error
@@ -2307,7 +2327,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         setTokenAlert({
           required: err.required ?? quickModeVideoCost,
           current: err.current ?? credits,
-          context: `${generatedScript?.totalDuration || 5}s ${videoResolution} video`,
+          context: t('errors.ctxVideo', { duration: generatedScript?.totalDuration || 5, resolution: videoResolution }),
         });
         setRenderProgress(1.5);
         clearPendingTask();
@@ -2317,7 +2337,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // §2026-06-06 fei — 提交失败且已退款 → 三语「积分已返还」置顶
       setRenderError({
         title: t('videoFailTitle'),
-        message: (err?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, '请检查参考素材后再点 Generate。'),
+        message: (err?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, t('errors.checkRefMedia')),
         retry: () => { setRenderError(null); handleGenerateVideo(); },
       });
       setRenderProgress(1.5); // Go back to image confirmation on video error
@@ -2475,11 +2495,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     const segments = generatedScript?.segments || [];
     const seg = segments[segIdx];
     if (!seg) {
-      alert(`Segment ${segIdx + 1} not found in script.`);
+      alert(t('errors.segmentNotFound', { n: segIdx + 1 }));
       return;
     }
     if (!finalConceptUrl) {
-      alert('Storyboard image not ready yet. Please wait for the storyboard to finish generating.');
+      alert(t('errors.storyboardNotReady'));
       return;
     }
 
@@ -2489,7 +2509,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setTokenAlert({
         required: cost,
         current: credits,
-        context: `Segment ${segIdx + 1} · ${seg.targetDurationSec || 12}s ${videoResolution} video`,
+        context: t('errors.ctxSegmentVideo', { n: segIdx + 1, duration: seg.targetDurationSec || 12, resolution: videoResolution }),
       });
       return;
     }
@@ -2590,7 +2610,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           videoUrl = await trySubmitAndPoll(false);
           // Use timeout so the alert doesn't block the polling promise resolution
           setTimeout(() => {
-            alert('⚠️ 音频被 BytePlus 安全过滤器拒绝（输出音频含敏感内容）。已自动重新生成「无声版本」—— 视频画面正常，没有声音。');
+            alert(t('errors.audioBlockedSilentRetry'));
           }, 0);
         } else {
           throw initialErr;
@@ -2624,7 +2644,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         setTokenAlert({
           required: err.required ?? cost,
           current: err.current ?? credits,
-          context: `Segment ${segIdx + 1} · ${seg.targetDurationSec || 12}s ${videoResolution} video`,
+          context: t('errors.ctxSegmentVideo', { n: segIdx + 1, duration: seg.targetDurationSec || 12, resolution: videoResolution }),
         });
         return;
       }
@@ -2634,7 +2654,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       //   readable. Retry re-runs the per-segment render.
       setRenderError({
         title: t('segmentFailTitle', { n: segIdx + 1 }),
-        message: (err?.segRefunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, '点击 重试 重新跑该段;其他段不受影响。'),
+        message: (err?.segRefunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, t('errors.segmentRetryHint')),
         retry: () => { setRenderError(null); renderSegmentVideo(segIdx); },
       });
     }
@@ -2653,7 +2673,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       .filter(r => r && r.status === 'ready' && r.videoUrl);
 
     if (ready.length < 2) {
-      alert('需要至少 2 段已渲染的视频才能合并。');
+      alert(t('errors.needTwoSegmentsToMerge'));
       return;
     }
     setIsCombining(true);
@@ -2728,7 +2748,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         const insertPayload = {
           artist: authData.session.user.id,
-          title: generatedScript?.title || generatedScript?.summary?.substring(0, 30) + '...' || 'Multi-segment story',
+          title: generatedScript?.title || generatedScript?.summary?.substring(0, 30) + '...' || t('quick.defaultMultiSegmentTitle'),
           video: combinedUrl,
           cover: ready[0]?.coverUrl || finalConceptUrl || 'https://uvera.ai/icon-uvera.png',
           media_kind: 'Video',
@@ -2743,18 +2763,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             .from('recommended_content').insert([insertPayload]).select();
           if (insE) {
             setLibrarySaveError({
-              title: '合并视频保存到 Library 失败',
+              title: t('errors.mergedSaveFailedTitle'),
               message: insE.message || JSON.stringify(insE),
-              help: '合并视频 URL 还有效(在预览处仍可播)。点「重试保存」可以直接写入 Library,不重新合并。',
+              help: t('errors.mergedSaveFailedHelp'),
               retry: async () => { setLibrarySaveError(null); await attemptCombinedInsert(); },
             });
             return null;
           }
           if (!ins || ins.length === 0) {
             setLibrarySaveError({
-              title: '合并视频保存被拒绝',
-              message: 'RLS 拒绝(空 rows,通常 session 失效)。',
-              help: '请刷新登录后点「重试保存」。',
+              title: t('errors.mergedSaveRejectedTitle'),
+              message: t('errors.mergedSaveRejectedMessage'),
+              help: t('errors.mergedSaveRejectedHelp'),
               retry: async () => { setLibrarySaveError(null); await attemptCombinedInsert(); },
             });
             return null;
@@ -2770,19 +2790,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         // No session → still surface a banner so user can recover
         console.warn('[combine] No session — INSERT skipped, banner shown');
         setLibrarySaveError({
-          title: '合并视频保存暂停 — 登录已失效',
-          message: '合并已成功(预览处可播),但写入 Library 跳过(session 失效)。',
-          help: '刷新页面或重新登录后,点「重试保存」即可写入 Library 而不重做合并。',
+          title: t('errors.mergedSavePausedTitle'),
+          message: t('errors.mergedSavePausedMessage'),
+          help: t('errors.mergedSavePausedHelp'),
           retry: async () => {
             const { data: freshAuth } = await supabase.auth.getSession();
             if (!freshAuth?.session) {
-              alert('仍未检测到登录,请先重新登录。');
+              alert(t('errors.stillNotSignedIn'));
               return;
             }
             // Inline retry — single-shot, payload identical
             const retryPayload = {
               artist: freshAuth.session.user.id,
-              title: generatedScript?.title || 'Multi-segment story',
+              title: generatedScript?.title || t('quick.defaultMultiSegmentTitle'),
               video: combinedUrl,
               cover: ready[0]?.coverUrl || finalConceptUrl || 'https://uvera.ai/icon-uvera.png',
               media_kind: 'Video',
@@ -2794,7 +2814,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             if (ins && ins[0]) {
               setInsertedWorkId(ins[0].id);
               setLibrarySaveError(null);
-              alert('✅ 已保存到 Library。');
+              alert(t('common.savedToLibrary'));
             }
           },
         });
@@ -2828,8 +2848,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.error('[handleCombineSegments] failed:', err);
       // §2026-05-25 fei — inline merge error banner; retry just re-runs concat.
       setMergeError({
-        title: '多段合并失败',
-        message: formatError(err, '所有单段视频还在,可重试合并。第一次失败常是 ffmpeg-core wasm 加载问题,等几秒再试通常 ok。'),
+        title: t('errors.mergeFailedTitle'),
+        message: formatError(err, t('errors.mergeFailedHint')),
         retry: () => { setMergeError(null); handleCombineSegments(); },
       });
     } finally {
@@ -2958,7 +2978,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         .from('recommended_content')
         .insert([{
           artist: authData.session.user.id,
-          title: (prompt || 'Free Mode image').substring(0, 50),
+          title: (prompt || t('free.defaultImageTitle')).substring(0, 50),
           cover: imageUrl,
           video: imageUrl,           // 图片无视频;同填便于 Works 缩略图/点开预览
           media_kind: 'Image',
@@ -3078,7 +3098,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setIsPromptOptimized(true);
     } catch (err) {
       console.error(err);
-      alert('Could not optimize the prompt. Please try again.');
+      alert(t('free.optimizeFailed'));
     } finally {
       setIsOptimizingPrompt(false);
     }
@@ -3110,7 +3130,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (err) {
       console.error('[handleCertifyAsset] failed:', err);
       setFreeAssets(prev => prev.map(a =>
-        a.id === assetId ? { ...a, certifying: false, certifyError: err.message || 'Certification failed' } : a
+        a.id === assetId ? { ...a, certifying: false, certifyError: err.message || t('free.certifyFailed') } : a
       ));
     }
   };
@@ -3139,9 +3159,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       const { data: authData } = await supabase.auth.getSession();
       if (!authData?.session) {
-        const msg = '未登录 — 请先登录再保存。';
+        const msg = t('errors.notSignedInSave');
         setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
-        alert('视频已生成，但你未登录所以未保存到 Library。\n\n请先登录，然后在 Segment Timeline 中点击对应片段的「重试保存」按钮。');
+        alert(t('errors.saveNotSignedInAlert'));
         return false;
       }
 
@@ -3157,7 +3177,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       const insertRow = {
         artist: authData.session.user.id,
-        title: (prompt || 'Free Mode segment').substring(0, 50),
+        title: (prompt || t('free.defaultSegmentTitle')).substring(0, 50),
         video: permanentUrl,
         cover: coverUrl,
         media_kind: 'Video',
@@ -3175,10 +3195,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         console.error('[freeSegment] DB insert failed:', insertErr, 'row=', insertRow);
         const msg = insertErr.message || JSON.stringify(insertErr);
         setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
-        alert(
-          '保存到 Library 失败：\n\n' + msg +
-          '\n\n视频本身仍可在 Segment Timeline 中播放。点击片段卡上的「重试保存」按钮可以再试一次。'
-        );
+        // msg = Supabase 错误透传(不翻),外壳文案走 i18n 插值
+        alert(t('errors.librarySaveFailed', { message: msg }));
         return false;
       }
 
@@ -3186,9 +3204,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         // RLS denial with no error is the typical case here. Supabase
         //   returns empty rows when the policy blocks the insert silently.
         console.warn('[freeSegment] insert returned empty rows (no error) — likely RLS denial');
-        const msg = '数据库权限拒绝（RLS 政策阻止了写入，但没有返回错误信息）';
+        const msg = t('errors.rlsDeniedNoError');
         setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
-        alert('保存到 Library 没返回任何记录 — 可能是权限问题。\n\n请把这条消息截图发给开发者，并尝试重新登录后再点击片段卡的「重试保存」按钮。');
+        alert(t('errors.librarySaveEmpty'));
         return false;
       }
 
@@ -3200,14 +3218,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.log(`[freeSegment] ✅ ${isAutoSave ? 'auto-saved' : 'manually saved'} segment ${segId} → recommended_content.id=${inserted[0].id}`);
       if (!isAutoSave) {
         // Manual retry succeeded — give the user a small confirmation toast
-        try { alert('✅ 已保存到 Library。'); } catch (_) {}
+        try { alert(t('common.savedToLibrary')); } catch (_) {}
       }
       return true;
     } catch (err) {
       console.error('[freeSegment] persist exception:', err);
       const msg = err?.message || String(err);
       setFreeSegments(prev => prev.map(s => s.id === segId ? { ...s, dbSaveStatus: 'failed', dbSaveError: msg } : s));
-      alert('保存到 Library 出现网络错误：\n\n' + msg + '\n\n点击片段卡上的「重试保存」按钮可以再试一次。');
+      alert(t('errors.librarySaveNetwork', { message: msg }));
       return false;
     }
   };
@@ -3216,7 +3234,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleFreeSegmentGenerate = async (referenceVideoUrl = null) => {
     if (freeSegmentGenerating) return; // guard against double-click
     if (!freePrompt && freeAssets.length === 0 && !referenceVideoUrl) {
-      alert('Please enter a prompt or upload reference material first.');
+      alert(t('free.enterPromptFirst'));
       return;
     }
 
@@ -3225,13 +3243,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     
     const cost = freeModeCost;
     if (credits < cost) {
-      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
+      setTokenAlert({ required: cost, current: credits, context: t('errors.ctxVideo', { duration: freeDuration, resolution: videoResolution }) });
       setFreeSegmentGenerating(false);
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      setTokenAlert({ required: res.required ?? cost, current: res.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
+      setTokenAlert({ required: res.required ?? cost, current: res.current ?? credits, context: t('errors.ctxVideo', { duration: freeDuration, resolution: videoResolution }) });
       setFreeSegmentGenerating(false);
       return;
     }
@@ -3298,7 +3316,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           console.warn('[freeSegment] audio blocked by BytePlus — auto-retrying with audio off');
           ({ videoUrl: outVideoUrl, taskId } = await trySubmitAndPoll(false));
           setTimeout(() => {
-            alert('⚠️ 音频被 BytePlus 安全过滤器拒绝（输出音频含敏感内容）。已自动重新生成「无声版本」—— 视频画面正常，没有声音。');
+            alert(t('errors.audioBlockedSilentRetry'));
           }, 0);
         } else {
           throw initialErr;
@@ -3341,7 +3359,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Server already refunded its own charge on failure; re-read truth.
       try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
       if (err?.status === 402 || err?.insufficient) {
-        setTokenAlert({ required: err.required ?? cost, current: err.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
+        setTokenAlert({ required: err.required ?? cost, current: err.current ?? credits, context: t('errors.ctxVideo', { duration: freeDuration, resolution: videoResolution }) });
         setFreeSegments(prev => prev.filter(s => s.id !== segId));
         setFreeSegmentGenerating(false);
         return;
@@ -3357,8 +3375,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
        *   blocking the page. */
       if (msg.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
         setFreeSegmentError({
-          title: '参考素材含真人面孔,被安全过滤器拒绝',
-          message: refundPrefix + '点击每张素材卡下方的「认证」按钮,将素材上传到 BytePlus 私有素材库,绕过安全过滤器后再 Generate。',
+          title: t('errors.refRealFaceTitle'),
+          message: refundPrefix + t('errors.certifyAssetsHint'),
           retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
         });
       } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && !hasAnyAssets) {
@@ -3367,19 +3385,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         //   BytePlus surfaces this as "Invalid video_url" which is
         //   confusing — translate to actionable instruction.
         setFreeSegmentError({
-          title: '当前视频模型需要参考素材',
-          message: refundPrefix + '请在上方点 [+ Upload] 至少上传一张图片或一段视频,然后再点 Generate。\n\n如果上传的是真人照片,建议先点素材上的「认证」按钮做安全过滤旁路。',
+          title: t('errors.needRefMediaTitle'),
+          message: refundPrefix + t('errors.needRefMediaMessage'),
         });
       } else if (/invalid.*video_url|invalid.*image_url/i.test(msg) && hasAnyAssets) {
         setFreeSegmentError({
-          title: '参考素材被 BytePlus 安全过滤器拒绝',
-          message: refundPrefix + '点击每个素材卡上的「认证」按钮,将素材上传到 BytePlus 私有素材库后再 Generate。这能让真人照片或敏感内容通过审核。',
+          title: t('errors.refRejectedTitle'),
+          message: refundPrefix + t('errors.refRejectedMessage'),
           retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
         });
       } else {
         setFreeSegmentError({
           title: t('videoFailTitle'),
-          message: refundPrefix + formatError(err, '请检查 prompt + 参考素材后重试。'),
+          message: refundPrefix + formatError(err, t('errors.checkPromptRetry')),
           retry: () => { setFreeSegmentError(null); handleFreeSegmentGenerate(referenceVideoUrl); },
         });
       }
@@ -3394,7 +3412,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setFreeSegments(prev => [...prev, {
       id: Date.now(),
       url: video.video,
-      prompt: video.title || 'Existing video',
+      prompt: video.title || t('free.existingVideoTitle'),
       duration: null,
       status: 'ready'
     }]);
@@ -3436,7 +3454,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleMergeSegments = async () => {
     const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
     if (readySegments.length < 2) {
-      alert('You need at least 2 video segments to merge.');
+      alert(t('errors.needTwoSegmentsToMerge'));
       return;
     }
 
@@ -3519,7 +3537,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
         const mergePayload = {
           artist: authData.session.user.id,
-          title: (freeSegments[0]?.prompt || 'Multi-segment video').substring(0, 50),
+          title: (freeSegments[0]?.prompt || t('free.defaultMergedTitle')).substring(0, 50),
           video: mergedR2Url,
           media_kind: 'Video',
           published: false,
@@ -3535,9 +3553,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (error) {
             console.error('[merge] Library save failed:', error, 'payload=', mergePayload);
             setLibrarySaveError({
-              title: '合并视频保存到 Library 失败',
+              title: t('errors.mergedSaveFailedTitle'),
               message: error.message || JSON.stringify(error),
-              help: '合并后的视频可以在预览处继续播放(URL 仍有效)。点「重试保存」可以直接写入 Library,不需要重新合并。',
+              help: t('errors.mergedSaveFailedHelp'),
               retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
             });
             return null;
@@ -3545,9 +3563,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           if (!insertedData || insertedData.length === 0) {
             console.warn('[merge] insert returned empty rows — likely RLS denial');
             setLibrarySaveError({
-              title: '合并视频保存被拒绝',
-              message: '数据库权限拒绝 (无错误信息,通常 session 失效)。',
-              help: '请刷新页面或重新登录后,点「重试保存」。',
+              title: t('errors.mergedSaveRejectedTitle'),
+              message: t('errors.mergedSaveRejectedMessage'),
+              help: t('errors.mergedSaveRejectedHelp'),
               retry: async () => { setLibrarySaveError(null); await attemptMergeInsert(); },
             });
             return null;
@@ -3598,8 +3616,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.error('FFmpeg merge error:', err);
       // §2026-05-25 fei — inline merge banner (Free Mode multi-segment merge)
       setMergeError({
-        title: 'Free Mode 合并失败',
-        message: formatError(err, '请确认每段视频都是 ready 状态;然后再点合并。'),
+        title: t('errors.freeMergeFailedTitle'),
+        message: formatError(err, t('errors.mergeCheckReady')),
         retry: () => { setMergeError(null); handleMergeSegments(); },
       });
     } finally {
@@ -3610,7 +3628,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleDownloadAll = () => {
     const readySegments = freeSegments.filter(s => s.status === 'ready' && s.url);
     if (readySegments.length === 0) {
-      alert('No video segments available to download.');
+      alert(t('errors.noSegmentsToDownload'));
       return;
     }
     readySegments.forEach((seg, index) => {
@@ -3623,7 +3641,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   };
 
   const handleCreateNewClip = () => {
-    if (freeSegments.length > 0 && !confirm('Discard current segments and start a new short?')) return;
+    if (freeSegments.length > 0 && !confirm(t('free.discardSegmentsConfirm'))) return;
     setFreeSegments([]);
     setFreePrompt('');
     setFreeAssets([]);
@@ -3653,25 +3671,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    */
   const handleVideoSubmitForReview = async () => {
     if (!uploadFile) {
-      setUploadResult({ ok: false, message: 'Please select a video file first.' });
+      setUploadResult({ ok: false, message: t('upload.selectFileFirst') });
       return;
     }
     if (!uploadTitle || uploadTitle.trim().length < 1) {
-      setUploadResult({ ok: false, message: 'Title is required.' });
+      setUploadResult({ ok: false, message: t('upload.titleRequired') });
       return;
     }
     if (!uploadCopyrightChecked) {
-      setUploadResult({ ok: false, message: 'You must acknowledge the copyright statement to upload.' });
+      setUploadResult({ ok: false, message: t('upload.copyrightRequired') });
       return;
     }
     if (uploadFile.size > UPLOAD_MAX_BYTES) {
       const sizeMB = (uploadFile.size / 1024 / 1024).toFixed(0);
       const maxMB = (UPLOAD_MAX_BYTES / 1024 / 1024).toFixed(0);
-      setUploadResult({ ok: false, message: `File too large (${sizeMB} MB). Max ${maxMB} MB.` });
+      setUploadResult({ ok: false, message: t('upload.fileTooLarge', { size: sizeMB, max: maxMB }) });
       return;
     }
     if (!uploadFile.type.startsWith('video/')) {
-      setUploadResult({ ok: false, message: 'File must be a video (mp4, webm, mov, etc.).' });
+      setUploadResult({ ok: false, message: t('upload.mustBeVideo') });
       return;
     }
 
@@ -3837,7 +3855,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setUploadProgress(0);
     } catch (err) {
       console.error('[handleVideoSubmitForReview]', err);
-      setUploadResult({ ok: false, message: err.message || 'Upload failed' });
+      setUploadResult({ ok: false, message: err.message || t('upload.uploadFailed') });
     } finally {
       setUploadIsSubmitting(false);
     }
@@ -3845,19 +3863,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleFreeModeGenerate = async () => {
     if (!freePrompt && freeAssets.length === 0) {
-      alert('Please enter a prompt or upload reference material first.');
+      alert(t('free.enterPromptFirst'));
       return;
     }
     
     // Deduct credits (dynamic cost)
     const cost = freeModeCost;
     if (credits < cost) {
-      setTokenAlert({ required: cost, current: credits, context: `${freeDuration}s ${videoResolution} video` });
+      setTokenAlert({ required: cost, current: credits, context: t('errors.ctxVideo', { duration: freeDuration, resolution: videoResolution }) });
       return;
     }
     const res = await handleDeductCredits();
     if (!res.success) {
-      setTokenAlert({ required: res.required ?? cost, current: res.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
+      setTokenAlert({ required: res.required ?? cost, current: res.current ?? credits, context: t('errors.ctxVideo', { duration: freeDuration, resolution: videoResolution }) });
       return;
     }
 
@@ -3899,7 +3917,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Server already refunded its own charge on failure; re-read truth.
       try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
       if (err?.status === 402 || err?.insufficient) {
-        setTokenAlert({ required: err.required ?? cost, current: err.current ?? credits, context: `${freeDuration}s ${videoResolution} video` });
+        setTokenAlert({ required: err.required ?? cost, current: err.current ?? credits, context: t('errors.ctxVideo', { duration: freeDuration, resolution: videoResolution }) });
         setStep(0);
         setRenderProgress(0);
         return;
@@ -3909,13 +3927,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       //   bucket so it shares the Free Mode card's banner area.
       if (err.message && err.message.includes('InputVideoSensitiveContentDetected.PrivacyInformation')) {
         setFreeSegmentError({
-          title: '参考素材含真人面孔,被安全过滤器拒绝',
-          message: '请换不含明显真人面孔的素材,或点素材上的「认证」按钮把素材上传到 BytePlus 私有库再重试。',
+          title: t('errors.refRealFaceTitle'),
+          message: t('errors.refRealFaceSwapHint'),
         });
       } else {
         setFreeSegmentError({
-          title: '生成失败',
-          message: formatError(err, '请稍后重试。'),
+          title: t('errors.generationFailedTitle'),
+          message: formatError(err, t('errors.tryAgainLater')),
         });
       }
       setStep(0);
@@ -4041,9 +4059,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               const { data: freshAuth } = await supabase.auth.getSession();
               if (!freshAuth?.session) {
                 setLibrarySaveError({
-                  title: '仍未检测到登录',
-                  message: '请刷新页面或重新登录后再点「重试保存」。',
-                  help: '视频已渲染成功(预览处仍可播)。登录恢复后点重试即写入 Library,无需重新生成。',
+                  title: t('errors.stillNotSignedIn'),
+                  message: t('errors.refreshAndRetrySave'),
+                  help: t('errors.signInRecoverHelp'),
                   retry: tryInsertAfterAuth,
                 });
                 return;
@@ -4071,17 +4089,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 .from('recommended_content').insert([payload]).select();
               if (insE) {
                 setLibrarySaveError({
-                  title: '重试保存失败',
+                  title: t('errors.retrySaveFailedTitle'),
                   message: insE.message || JSON.stringify(insE),
-                  help: '可以再点一次重试。',
+                  help: t('errors.retrySaveAgainHelp'),
                   retry: tryInsertAfterAuth,
                 });
                 return;
               }
               if (!ins || ins.length === 0) {
                 setLibrarySaveError({
-                  title: 'RLS 拒绝',
-                  message: '权限被拒(空 rows)。请确认登录账户与渲染时一致。',
+                  title: t('errors.rlsRejectedTitle'),
+                  message: t('errors.rlsRejectedMessage'),
                   retry: tryInsertAfterAuth,
                 });
                 return;
@@ -4092,9 +4110,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               console.log(`[background] ✅ recovered, inserted recommended_content.id=${insertedRowId}`);
             };
             setLibrarySaveError({
-              title: '保存到 Library 暂停 — 登录已失效',
-              message: '渲染时拿不到登录 session,Library 写入被跳过。视频本身已渲染成功(预览处可播)。',
-              help: '请刷新页面或重新登录后,点「重试保存」即可写入 Library — 无需重新生成视频。',
+              title: t('errors.librarySavePausedTitle'),
+              message: t('errors.librarySavePausedMessage'),
+              help: t('errors.librarySavePausedHelp'),
               retry: tryInsertAfterAuth,
             });
             return;  // exit the inner background promise; insert path resumes via banner retry
@@ -4138,9 +4156,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               if (insertErr) {
                 console.error('[background] Failed to insert works row:', insertErr, 'payload=', insertPayload);
                 setLibrarySaveError({
-                  title: '保存到 Library 失败',
+                  title: t('errors.librarySaveFailedTitle'),
                   message: insertErr.message || JSON.stringify(insertErr),
-                  help: '视频本身已渲染成功(在预览处可以播放)。点「重试保存」可以直接把它写到 Library,不需要重新渲染。',
+                  help: t('errors.librarySaveFailedHelp'),
                   retry: async () => { setLibrarySaveError(null); await attemptInsert(); },
                 });
                 return null;
@@ -4151,9 +4169,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 // (auth.uid() returns null → artist != auth.uid() check fails).
                 console.warn('[background] insert returned empty rows — likely RLS denial (session expired?)');
                 setLibrarySaveError({
-                  title: '保存到 Library 被拒绝',
-                  message: '数据库权限拒绝 (没有返回错误信息,通常是登录 session 失效)。',
-                  help: '请刷新页面或重新登录后,点「重试保存」。视频已渲染成功,刷新不会丢。',
+                  title: t('errors.librarySaveRejectedTitle'),
+                  message: t('errors.librarySaveRejectedMessage'),
+                  help: t('errors.librarySaveRejectedHelp'),
                   retry: async () => { setLibrarySaveError(null); await attemptInsert(); },
                 });
                 return null;
@@ -4169,9 +4187,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         } catch (insertExn) {
           console.error('[background] DB insert exception:', insertExn);
           setLibrarySaveError({
-            title: '保存到 Library 出错',
+            title: t('errors.librarySaveErrorTitle'),
             message: insertExn.message || String(insertExn),
-            help: '视频已渲染成功。刷新页面或检查网络后,点「重试保存」可以重新写入 Library。',
+            help: t('errors.librarySaveErrorHelp'),
           });
         }
 
@@ -4236,8 +4254,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // §2026-05-25 fei — inline render error banner (post-Seedance pipeline)
       // §2026-06-06 fei — 视频失败且已退款 → 三语「积分已返还」置顶
       setRenderError({
-        title: err?.videoFailed ? t('videoFailTitle') : 'Seedance 渲染管线失败',
-        message: (err?.videoFailed && err?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, '已回到图片确认页。点击确认图后可重试整段渲染。'),
+        title: err?.videoFailed ? t('videoFailTitle') : t('errors.seedancePipelineFailedTitle'),
+        message: (err?.videoFailed && err?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(err, t('errors.backToImageConfirm')),
       });
       setRenderProgress(1.5); // Go back to image confirmation on video error
       clearPendingTask();
@@ -4246,21 +4264,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handleShare = async () => {
     try {
-      const shareText = `Check out the cinematic video I generated on UVERA.ai: ${previewVideoUrl || window.location.href}`;
+      const shareText = t('share.text', { url: previewVideoUrl || window.location.href });
       if (navigator.share) {
-        await navigator.share({ title: 'UVERA.ai Video', text: shareText, url: previewVideoUrl || window.location.href });
+        await navigator.share({ title: t('share.title'), text: shareText, url: previewVideoUrl || window.location.href });
       } else {
         await navigator.clipboard.writeText(shareText);
-        alert('Share link copied to clipboard.');
+        alert(t('share.linkCopied'));
       }
       
       const res = await handleShareCredits();
       if (res.success) {
         setCredits(res.newCredits);
         setDailyShareCount(res.newCount);
-        alert(`Share successful — +10 tokens! (${res.newCount}/3 shares today)`);
+        alert(t('share.success', { count: res.newCount }));
       } else if (res.reason === 'daily_limit_reached') {
-        alert('Daily share reward limit reached (3/3). Come back tomorrow.');
+        alert(t('share.dailyLimit'));
       }
     } catch (err) {
       console.log('Share canceled or failed', err);
@@ -4269,7 +4287,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   const handlePublishToFeed = async () => {
     if (!insertedWorkId) {
-      alert("No work ID found. The video might not be saved yet.");
+      alert(t('errors.noWorkId'));
       return;
     }
 
@@ -4325,7 +4343,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setInsertedWorkId(null); // Prevent re-publishing
     } catch (err) {
       console.error('Publish error:', err);
-      alert('Publish failed: ' + err.message);
+      alert(t('errors.publishFailed', { message: err.message }));
     } finally {
       setIsPublishing(false);
     }
@@ -4342,7 +4360,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    */
   const handleSaveSeries = async () => {
     if (!seriesTitle.trim()) {
-      setSeriesSaveError('Please give your series a title before saving.');
+      setSeriesSaveError(t('series.titleRequiredSave'));
       return;
     }
     setSeriesSaveError(null);
@@ -4377,7 +4395,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setLastSavedAt(new Date());
     } catch (err) {
       console.error('[handleSaveSeries]', err);
-      setSeriesSaveError(err.message || 'Save failed');
+      setSeriesSaveError(err.message || t('series.saveFailed'));
     } finally {
       setIsSavingSeries(false);
     }
@@ -4397,19 +4415,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    */
   const handlePublishSeries = async () => {
     if (!seriesTitle.trim()) {
-      setSeriesSaveError('Please give your series a title before publishing.');
+      setSeriesSaveError(t('series.titleRequiredPublish'));
       return;
     }
     const readyCount = seriesEpisodes.filter(ep => ep.status === 'ready' && ep.url).length;
     if (readyCount === 0) {
-      setSeriesSaveError('Add at least one episode with a video before publishing.');
+      setSeriesSaveError(t('series.needEpisodeToPublish'));
       return;
     }
-    if (!window.confirm(
-      `Publish "${seriesTitle.trim()}" to Discover?\n\n` +
-      `${readyCount} episode${readyCount === 1 ? '' : 's'} will be visible.\n` +
-      `You can edit and republish later — viewers will see the latest version.`
-    )) {
+    if (!window.confirm(t('series.publishConfirm', { title: seriesTitle.trim(), count: readyCount }))) {
       return;
     }
 
@@ -4481,7 +4495,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setLastSavedAt(new Date());
     } catch (err) {
       console.error('[handlePublishSeries]', err);
-      setSeriesSaveError(err.message || 'Publish failed');
+      setSeriesSaveError(err.message || t('series.publishFailed'));
     } finally {
       setIsPublishingSeries(false);
     }
@@ -4494,10 +4508,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    */
   const handleArchiveSeries = async () => {
     if (!currentSeriesId) return;
-    if (!window.confirm(
-      `Unpublish "${seriesTitle.trim()}" from Discover?\n\n` +
-      `Viewers will no longer see this series. You can republish anytime.`
-    )) {
+    if (!window.confirm(t('series.unpublishConfirm', { title: seriesTitle.trim() }))) {
       return;
     }
     setSeriesSaveError(null);
@@ -4521,7 +4532,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       setLastSavedAt(new Date());
     } catch (err) {
       console.error('[handleArchiveSeries]', err);
-      setSeriesSaveError(err.message || 'Archive failed');
+      setSeriesSaveError(err.message || t('series.archiveFailed'));
     } finally {
       setIsPublishingSeries(false);
     }
@@ -4557,12 +4568,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const handleUploadEpisodeVideo = async (idx, file) => {
     if(!file) return;
     if (!file.type.startsWith('video/')) {
-      alert('Please select a video file (mp4 / webm / mov).');
+      alert(t('series.selectVideoFile'));
       return;
     }
     const HARD_MAX = 500 * 1024 * 1024;
     if (file.size > HARD_MAX) {
-      alert(`File too large (${(file.size / 1024 / 1024).toFixed(0)} MB). Max 500 MB.`);
+      alert(t('upload.fileTooLarge', { size: (file.size / 1024 / 1024).toFixed(0), max: 500 }));
       return;
     }
     const newEps = [...seriesEpisodes];
@@ -4640,8 +4651,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     } catch (e) {
       // §2026-05-25 fei — inline upload banner (series episode upload site)
       setUploadError({
-        title: 'Episode 上传失败',
-        message: formatError(e, '请重新点上传按钮选择文件。'),
+        title: t('series.episodeUploadFailedTitle'),
+        message: formatError(e, t('series.episodeUploadRetryHint')),
       });
       const updatedEps = [...seriesEpisodes];
       updatedEps[idx].status = 'empty';
@@ -4656,33 +4667,33 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const cards = [
     {
       key: 'short',
-      title: 'Short',
-      label: 'INSTANT',
+      title: t('modes.shortTitle'),
+      label: t('modes.shortLabel'),
       icon: Sparkle,
       accent: 'accent',
-      description: 'One-shot generation. Use Free mode or the guided wizard to spin up a standalone short video in a single pass.',
+      description: t('modes.shortDesc'),
       onSelect: () => setCreationLevel('quick'),
     },
     {
       key: 'series',
-      title: 'Series',
-      label: 'EPISODIC',
+      title: t('modes.seriesTitle'),
+      label: t('modes.seriesLabel'),
       icon: FilmStrip,
       accent: 'accent',
-      description: 'Build a full story arc with a recurring cast. Generate or upload episode by episode for an immersive serialized experience.',
+      description: t('modes.seriesDesc'),
       onSelect: () => setCreationLevel('series'),
     },
     {
       key: 'flow',
-      title: 'Flow',
-      label: 'PRO',
+      title: t('modes.flowTitle'),
+      label: t('modes.flowLabel'),
       icon: FlowArrow,
       accent: 'purple',
-      badge: creativeCanvasRequested ? 'Requested' : 'Beta',
-      description: 'Infinite canvas with node-based AI workflow. Chain generation cards through multi-input connections to compose complex creations.',
+      badge: creativeCanvasRequested ? t('modes.requestedBadge') : 'Beta',
+      description: t('modes.flowDesc'),
       statusNote: creativeCanvasRequested
-        ? "We've recorded your request and will reach out when it's ready."
-        : 'Beta not yet open — pin this card to request access.',
+        ? t('modes.flowRequestedNote')
+        : t('modes.flowBetaNote'),
       /* Flow click 不再直接 submit beta,改成 toggle pin → 展示详情。
          beta 请求改在 panel 内的 CTA 触发(only-when-pinned,避免 hover 丢失)。 */
       onSelect: () => {
@@ -4763,28 +4774,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     <Lock size={24} weight="fill" className="text-label-tertiary" />
                   </div>
                   <p className="text-xs font-semibold text-label-tertiary tracking-widest uppercase mb-1 leading-none">
-                    Locked · Available on {TIER_DISPLAY[tierUnlocking('flow')]?.label}
+                    {t('modes.lockedOn', { tier: TIER_DISPLAY[tierUnlocking('flow')]?.label })}
                   </p>
                   <h2
                     className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
                     style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
                   >
-                    {activeCard.title} mode
+                    {t('modes.modeTitle', { mode: activeCard.title })}
                   </h2>
                   <p className="text-label-secondary mt-3 text-base leading-relaxed">
                     {activeCard.description}
                   </p>
                   <ul className="text-sm text-label-secondary space-y-2 mt-6 mb-2 text-left mx-auto max-w-sm">
-                    <li className="flex gap-2"><span className="text-accent">✓</span><span>Infinite canvas, no linear constraint</span></li>
-                    <li className="flex gap-2"><span className="text-accent">✓</span><span>Node-based AI workflow composition</span></li>
-                    <li className="flex gap-2"><span className="text-accent">✓</span><span>4 Actors, 1080p output (4K upscale in development)</span></li>
-                    <li className="flex gap-2"><span className="text-accent">✓</span><span>All Series features included</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.flowFeature1')}</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.flowFeature2')}</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.flowFeature3')}</span></li>
+                    <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.flowFeature4')}</span></li>
                   </ul>
                   <button
                     onClick={() => openSubscriptionModal()}
                     className="mt-6 inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer"
                   >
-                    Upgrade to {TIER_DISPLAY[tierUnlocking('flow')]?.label}
+                    {t('modes.upgradeTo', { tier: TIER_DISPLAY[tierUnlocking('flow')]?.label })}
                     <ArrowRight size={16} />
                   </button>
                 </>
@@ -4815,7 +4826,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       disabled={isRequestingBeta}
                       className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-label-tertiary hover:bg-label-tertiary/80 text-background text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      {isRequestingBeta ? 'Submitting…' : 'Request Beta access'}
+                      {isRequestingBeta ? t('modes.submitting') : t('modes.requestBeta')}
                       <ArrowRight size={16} />
                     </button>
                   )}
@@ -4824,15 +4835,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             </div>
           ) : (
             <div className="max-w-xl">
-              <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-1 leading-none">Create</p>
+              <p className="text-xs font-semibold text-accent tracking-widest uppercase mb-1 leading-none">{t('modes.createEyebrow')}</p>
               <h2
                 className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none`}
                 style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
               >
-                Start your creation
+                {t('modes.startCreation')}
               </h2>
               <p className="text-label-tertiary mt-2 text-sm leading-relaxed">
-                Choose a flow that fits the work you have in mind.
+                {t('modes.chooseFlow')}
               </p>
             </div>
           )}
@@ -4844,28 +4855,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <Lock size={24} weight="fill" className="text-label-tertiary" />
           </div>
           <p className="text-xs font-semibold text-label-tertiary tracking-widest uppercase mb-1 leading-none">
-            Locked · Available on {TIER_DISPLAY[tierUnlocking('series')]?.label}
+            {t('modes.lockedOn', { tier: TIER_DISPLAY[tierUnlocking('series')]?.label })}
           </p>
           <h2
             className={`${isSmallScreen ? 'text-3xl' : 'text-4xl'} font-medium text-label tracking-tight leading-none mb-4`}
             style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}
           >
-            Series mode
+            {t('modes.modeTitle', { mode: t('modes.seriesTitle') })}
           </h2>
           <p className="text-base text-label-secondary leading-relaxed max-w-md mb-6">
-            Build a full story arc with a recurring cast. Generate or upload episode by episode for an immersive serialized experience.
+            {t('modes.seriesDesc')}
           </p>
           <ul className="text-sm text-label-secondary space-y-2 mb-8 text-left max-w-sm">
-            <li className="flex gap-2"><span className="text-accent">✓</span><span>Connect episodes into a coherent narrative</span></li>
-            <li className="flex gap-2"><span className="text-accent">✓</span><span>Reuse Actors across the whole series</span></li>
-            <li className="flex gap-2"><span className="text-accent">✓</span><span>Bigger Avatar quotas (3 Actors × 8 Chars)</span></li>
-            <li className="flex gap-2"><span className="text-accent">✓</span><span>1080p output, no watermark</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.seriesFeature1')}</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.seriesFeature2')}</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.seriesFeature3')}</span></li>
+            <li className="flex gap-2"><span className="text-accent">✓</span><span>{t('modes.seriesFeature4')}</span></li>
           </ul>
           <button
             onClick={() => openSubscriptionModal()}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer"
           >
-            Upgrade to {TIER_DISPLAY[tierUnlocking('series')]?.label}
+            {t('modes.upgradeTo', { tier: TIER_DISPLAY[tierUnlocking('series')]?.label })}
             <ArrowRight size={16} />
           </button>
         </div>
@@ -4876,28 +4887,28 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
           <div className="bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7 space-y-6">
              <div>
-               <label className="block text-sm font-medium text-label mb-2">Series title</label>
+               <label className="block text-sm font-medium text-label mb-2">{t('series.titleLabel')}</label>
                <input 
                  type="text" 
                  value={seriesTitle}
                  onChange={e => setSeriesTitle(e.target.value)}
-                 placeholder="Give your series a memorable name"
+                 placeholder={t('series.titlePlaceholder')}
                  className="w-full rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                />
              </div>
              <div>
-               <label className="block text-sm font-medium text-label mb-2">Series description</label>
+               <label className="block text-sm font-medium text-label mb-2">{t('series.descLabel')}</label>
                <textarea
                  value={seriesDescription}
                  onChange={e => setSeriesDescription(e.target.value)}
-                 placeholder="Briefly describe the world or central storyline of this series…"
+                 placeholder={t('series.descPlaceholder')}
                  rows={3}
                  className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                />
              </div>
              
              <div>
-               <label className="block text-sm font-medium text-label mb-2">Cast (Actors)</label>
+               <label className="block text-sm font-medium text-label mb-2">{t('series.castLabel')}</label>
                <div className="flex flex-wrap gap-4">
                   {seriesCastIds.map(id => {
                      const char = characters.find(c => c.id === id);
@@ -4913,7 +4924,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   })}
                   <button onClick={() => setShowCastPicker(true)} className="aspect-[3/4] w-20 rounded-xl border-2 border-dashed border-background-tertiary flex flex-col items-center justify-center text-label-secondary hover:border-accent hover:text-accent transition-colors">
                      <Plus size={24} />
-                     <span className="text-[10px] mt-1">Pick Avatar</span>
+                     <span className="text-[10px] mt-1">{t('common.pickActor')}</span>
                   </button>
                </div>
              </div>
@@ -4921,7 +4932,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
              {showCastPicker && (
                <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                  <div className="flex justify-between items-center mb-4">
-                   <h4 className="text-sm font-medium text-label">Choose Actors</h4>
+                   <h4 className="text-sm font-medium text-label">{t('series.chooseActors')}</h4>
                    <button onClick={() => setShowCastPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                  </div>
                  <div className="flex flex-wrap gap-3">
@@ -4954,16 +4965,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
              <div className="pt-6 border-t border-background-secondary">
                 <div className="flex items-center justify-between mb-4">
-                   <h3 className="text-lg font-medium text-label">Episodes</h3>
-                   <button onClick={() => setSeriesEpisodes(prev => [...prev, { id: Date.now(), title: `Episode ${prev.length + 1}`, status: 'empty' }])} className="text-accent text-sm font-medium flex items-center gap-1 hover:opacity-80 transition-opacity">
-                      <Plus size={16} /> Add episode
+                   <h3 className="text-lg font-medium text-label">{t('series.episodes')}</h3>
+                   <button onClick={() => setSeriesEpisodes(prev => [...prev, { id: Date.now(), title: t('series.episodeDefaultTitle', { n: prev.length + 1 }), status: 'empty' }])} className="text-accent text-sm font-medium flex items-center gap-1 hover:opacity-80 transition-opacity">
+                      <Plus size={16} /> {t('series.addEpisode')}
                    </button>
                 </div>
                 
                 <div className="space-y-4">
                    {seriesEpisodes.length === 0 ? (
                       <div className="text-center py-8 text-label-secondary text-sm bg-background-secondary rounded-xl border border-background-tertiary">
-                         No episodes yet — tap the button at the top right to add one.
+                         {t('series.noEpisodes')}
                       </div>
                    ) : (
                       seriesEpisodes.map((ep, idx) => (
@@ -4984,7 +4995,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                      className="font-medium text-label bg-transparent border-none outline-none focus:border-b focus:border-accent w-full max-w-sm"
                                   />
                                   <div className="text-xs text-label-secondary mt-1">
-                                     {ep.status === 'empty' ? 'No content added' : ep.status === 'uploading' ? 'Processing video…' : 'Content ready'}
+                                     {ep.status === 'empty' ? t('series.statusEmpty') : ep.status === 'uploading' ? t('series.statusProcessing') : t('series.statusReady')}
                                   </div>
                                </div>
                             </div>
@@ -4993,19 +5004,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   <>
                                      <label className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors cursor-pointer text-center">
                                         <input type="file" className="hidden" accept="video/mp4" onChange={(e) => handleUploadEpisodeVideo(idx, e.target.files[0])} />
-                                        Upload video
+                                        {t('series.uploadVideo')}
                                      </label>
-                                     <button 
-                                       onClick={() => alert("Coming soon. For now, please choose a published video from the home Library.")}
+                                     <button
+                                       onClick={() => alert(t('series.pickVideoComingSoon'))}
                                        className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors"
                                      >
-                                        Pick video
+                                        {t('series.pickVideo')}
                                      </button>
                                      <button 
                                        onClick={() => setCreationLevel('quick')}
                                        className="px-3 py-1.5 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors flex items-center gap-1"
                                      >
-                                        <Sparkle size={14} /> AI generate
+                                        <Sparkle size={14} /> {t('series.aiGenerate')}
                                      </button>
                                   </>
                                ) : ep.status === 'ready' && ep.url ? (
@@ -5014,7 +5025,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   ep.streamUid ? (
                                     <img
                                       src={ep.thumbnailUrl}
-                                      alt="Episode thumbnail"
+                                      alt={t('series.episodeThumbAlt')}
                                       className="h-10 w-16 object-cover rounded bg-black"
                                       onError={(e) => {
                                         // Stream thumbnail can 404 for ~30s while video is processing.
@@ -5030,7 +5041,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   )
                                ) : ep.status === 'uploading' ? (
                                   <div className="px-3 py-1.5 bg-background-secondary rounded-lg text-sm font-medium text-label-tertiary flex items-center gap-2">
-                                     <CircleNotch size={14} className="animate-spin" /> Uploading
+                                     <CircleNotch size={14} className="animate-spin" /> {t('series.uploading')}
                                   </div>
                                ) : null}
                                {/* Reorder + delete controls. Up/down disabled at list edges.
@@ -5040,7 +5051,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                      onClick={() => moveEpisode(idx, -1)}
                                      disabled={idx === 0}
                                      className="p-1.5 text-label-secondary hover:text-label disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                                     title="Move up"
+                                     title={t('series.moveUp')}
                                   >
                                      <CaretUp size={14} weight="bold" />
                                   </button>
@@ -5048,18 +5059,18 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                      onClick={() => moveEpisode(idx, 1)}
                                      disabled={idx === seriesEpisodes.length - 1}
                                      className="p-1.5 text-label-secondary hover:text-label disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                                     title="Move down"
+                                     title={t('series.moveDown')}
                                   >
                                      <CaretDown size={14} weight="bold" />
                                   </button>
                                   <button
                                      onClick={() => {
                                        const hasContent = ep.url || ep.streamUid;
-                                       if (hasContent && !window.confirm('Remove this episode? The uploaded video will be detached but not deleted from storage.')) return;
+                                       if (hasContent && !window.confirm(t('series.removeEpisodeConfirm'))) return;
                                        setSeriesEpisodes(prev => prev.filter((_, i) => i !== idx));
                                      }}
                                      className="p-2 text-label-secondary hover:text-red-500 transition-colors"
-                                     title="Remove episode"
+                                     title={t('series.removeEpisode')}
                                   >
                                      <X size={16} />
                                   </button>
@@ -5085,23 +5096,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 )}
                 {seriesStatus === 'published' && (
                   <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700">
-                    ⚠️ This series is currently <strong>published on Discover</strong>. Saving / republishing will update what viewers see immediately. To temporarily hide it, use Unpublish.
+                    {t('series.publishedNotice1')}<strong>{t('series.publishedNoticeStrong')}</strong>{t('series.publishedNotice2')}
                   </div>
                 )}
                 <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-3 flex-wrap">
                    <div className="flex-1 text-xs text-label-tertiary">
                       {seriesStatus === 'published' ? (
                         <span className="inline-flex items-center gap-1.5 text-emerald-600">
-                          <CheckCircle size={14} weight="fill" /> Published to Discover · {lastSavedAt?.toLocaleTimeString()}
+                          <CheckCircle size={14} weight="fill" /> {t('series.publishedToDiscover', { time: lastSavedAt?.toLocaleTimeString() })}
                         </span>
                       ) : seriesStatus === 'archived' ? (
                         <span className="inline-flex items-center gap-1.5 text-label-tertiary">
-                          <Archive size={14} /> Archived · republish anytime
+                          <Archive size={14} /> {t('series.archivedNote')}
                         </span>
                       ) : lastSavedAt ? (
-                        <>Saved as draft · {lastSavedAt.toLocaleTimeString()}</>
+                        <>{t('series.savedDraftAt', { time: lastSavedAt.toLocaleTimeString() })}</>
                       ) : (
-                        <>Drafts save to your account — come back later to finish.</>
+                        <>{t('series.draftsHint')}</>
                       )}
                    </div>
                    {seriesStatus === 'published' && (
@@ -5109,9 +5120,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         onClick={handleArchiveSeries}
                         disabled={isPublishingSeries || isSavingSeries}
                         className="px-4 py-2.5 bg-background-secondary hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 disabled:opacity-50 disabled:cursor-not-allowed text-label-secondary rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-1.5 border border-background-tertiary"
-                        title="Remove this series from Discover (you can republish later)"
+                        title={t('series.unpublishTitle')}
                      >
-                        <Archive size={14} /> Unpublish
+                        <Archive size={14} /> {t('series.unpublish')}
                      </button>
                    )}
                    <button
@@ -5120,26 +5131,26 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       className="px-5 py-2.5 bg-background-secondary hover:bg-background-tertiary disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-label rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 min-w-[140px] border border-background-tertiary"
                    >
                       {isSavingSeries
-                        ? <><CircleNotch size={14} className="animate-spin" /> Saving…</>
+                        ? <><CircleNotch size={14} className="animate-spin" /> {t('series.saving')}</>
                         : currentSeriesId
-                          ? <>Update draft</>
-                          : <>Save draft</>}
+                          ? <>{t('series.updateDraft')}</>
+                          : <>{t('series.saveDraft')}</>}
                    </button>
                    <button
                       onClick={handlePublishSeries}
                       disabled={isPublishingSeries || isSavingSeries || !seriesTitle.trim() || seriesEpisodes.filter(e => e.status === 'ready').length === 0}
                       title={seriesEpisodes.filter(e => e.status === 'ready').length === 0
-                        ? 'Add at least one episode with a video to publish'
-                        : 'Publish this series to Discover'}
+                        ? t('series.publishDisabledHint')
+                        : t('series.publishTitle')}
                       className="px-5 py-2.5 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2 min-w-[140px]"
                    >
                       {isPublishingSeries
-                        ? <><CircleNotch size={14} className="animate-spin" /> Publishing…</>
+                        ? <><CircleNotch size={14} className="animate-spin" /> {t('series.publishing')}</>
                         : seriesStatus === 'published'
-                          ? <>Republish</>
+                          ? <>{t('series.republish')}</>
                           : seriesStatus === 'archived'
-                            ? <>Republish to Discover</>
-                            : <>Publish to Discover</>}
+                            ? <>{t('series.republishToDiscover')}</>
+                            : <>{t('series.publishToDiscover')}</>}
                    </button>
                 </div>
              </div>
@@ -5153,12 +5164,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             <FilmStrip size={36} weight="duotone" className="animate-pulse" />
           </div>
           <h2 className="text-2xl md:text-3xl font-medium mb-3 text-label tracking-tight" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
-            {isRecast ? 'Recasting' : 'Making sequel of'} {sequelTitle ? `“${sequelTitle}”` : 'your story'}…
+            {isRecast
+              ? t('sequel.recasting', { title: sequelTitle ? `“${sequelTitle}”` : t('sequel.yourStory') })
+              : t('sequel.makingSequel', { title: sequelTitle ? `“${sequelTitle}”` : t('sequel.yourStory') })}
           </h2>
           <p className="text-sm text-label-secondary mb-8">
             {isGeneratingScript
-               ? 'AI is sketching where the story heads next…'
-               : (generatedScript ? 'Preparing video assets…' : 'Script generation did not finish — please retry.')}
+               ? t('sequel.aiSketching')
+               : (generatedScript ? t('sequel.preparingAssets') : t('sequel.scriptNotFinished'))}
           </p>
           <div className="w-full max-w-md bg-background-secondary h-2 rounded-full overflow-hidden">
             <div 
@@ -5175,7 +5188,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               }}
               className="mt-6 px-6 py-2 bg-background-secondary hover:bg-background-tertiary rounded-full text-label-secondary text-sm font-medium transition flex items-center gap-2"
             >
-              <ArrowsClockwise size={16} /> Retry script generation
+              <ArrowsClockwise size={16} /> {t('sequel.retryScript')}
             </button>
           )}
 
@@ -5191,7 +5204,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               }}
               className="mt-6 px-6 py-2 bg-accent hover:bg-accent/90 rounded-full text-white text-sm font-medium transition flex items-center gap-2"
             >
-              Start render now
+              {t('sequel.startRenderNow')}
             </button>
           )}
         </div>
@@ -5207,9 +5220,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         <div className="flex justify-center mb-2">
           <SegmentedControl
             segments={[
-              { value: 'quick',  label: 'Quick Mode' },
-              { value: 'free',   label: 'Free Mode' },
-              { value: 'upload', label: 'Upload Video' },
+              { value: 'quick',  label: t('modes.quick') },
+              { value: 'free',   label: t('modes.free') },
+              { value: 'upload', label: t('modes.upload') },
             ]}
             value={generationMode}
             onChange={(v) => {
@@ -5266,15 +5279,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="w-full max-w-[1100px] h-[90vh] flex flex-col rounded-2xl bg-background shadow-2xl border border-black/8 dark:border-white/12 overflow-hidden">
                   <div className="flex items-center justify-between px-5 py-3 border-b border-black/8 dark:border-white/10 shrink-0">
                     <div className="flex items-center gap-2.5">
-                      <span className="text-sm font-semibold text-label">Edit prompt</span>
-                      <span className="text-xs text-label-tertiary tabular-nums">{freePrompt.length} chars</span>
+                      <span className="text-sm font-semibold text-label">{t('free.editPrompt')}</span>
+                      <span className="text-xs text-label-tertiary tabular-nums">{t('free.charCount', { count: freePrompt.length })}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setPromptFullscreen(false)}
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors bg-accent text-white hover:opacity-90 shadow-sm shadow-accent/20"
                     >
-                      <Check size={14} weight="bold" /> Done
+                      <Check size={14} weight="bold" /> {t('common.done')}
                     </button>
                   </div>
                   <textarea
@@ -5284,7 +5297,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       setFreePrompt(e.target.value);
                       if (isPromptOptimized && e.target.value !== freePrompt) setIsPromptOptimized(false);
                     }}
-                    placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
+                    placeholder={t('free.promptPlaceholder')}
                     className="flex-1 w-full resize-none px-6 py-5 bg-transparent text-label text-[16px] leading-relaxed outline-none placeholder:text-label-tertiary"
                   />
                 </div>
@@ -5302,13 +5315,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <>
                     {/* Header: eyebrow + h2 (顶部固定,不 grow) */}
                     <div className="text-center shrink-0">
-                      <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
-                      <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Free Mode</h2>
+                      <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">{t('free.submitYourWork')}</span>
+                      <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('modes.free')}</h2>
                     </div>
                     {/* Description: 垂直 center 在 header bottom 跟 上块底之间剩余空间
                       * (Leon round-79 — flex-1 + items-center,empty state 视觉 spacious)。 */}
                     <div className="flex-1 flex items-center justify-center">
-                      <p className="text-sm text-label-secondary text-center max-w-md">Type a prompt, upload references, skip the storyboard step, and generate a video directly with the Seedance 2.0 model.</p>
+                      <p className="text-sm text-label-secondary text-center max-w-md">{t('free.description')}</p>
                     </div>
                   </>
                 )}
@@ -5361,12 +5374,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <ShieldWarning size={22} weight="fill" className="text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-1">
-                      真人参考？先认证素材
+                      {t('free.certifyNoticeTitle')}
                     </p>
                     <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                      如果素材包含真人面孔，BytePlus 安全过滤器可能直接拒绝生成。
-                      点击每张素材下方的 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800/60 text-amber-900 dark:text-amber-100 font-medium align-middle"><ShieldWarning size={10} weight="fill" /> 认证</span> 按钮，
-                      上传到私有素材库（仅你账号可见，绕过过滤器）。
+                      {t('free.certifyNoticeBody1')} <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800/60 text-amber-900 dark:text-amber-100 font-medium align-middle"><ShieldWarning size={10} weight="fill" /> {t('free.certify')}</span> {t('free.certifyNoticeBody2')}
                     </p>
                   </div>
                 </div>
@@ -5392,7 +5403,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <button
                         onClick={(e) => { e.stopPropagation(); setFreeAssets(prev => prev.filter(a => a.id !== asset.id)); }}
                         className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="删除"
+                        title={t('common.delete')}
                       >
                         <X size={12} weight="bold" />
                       </button>
@@ -5401,7 +5412,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           amber warning when needs attention. Click region is the
                           big button BELOW the card. */}
                       {asset.certifiedUri && (
-                        <div className="absolute top-1 left-1 bg-emerald-500 text-white rounded-full p-1 shadow-md" title="已认证">
+                        <div className="absolute top-1 left-1 bg-emerald-500 text-white rounded-full p-1 shadow-md" title={t('free.certified')}>
                           <ShieldCheck size={12} weight="fill" />
                         </div>
                       )}
@@ -5415,10 +5426,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       onClick={(e) => { e.stopPropagation(); handleCertifyAsset(asset.id); }}
                       disabled={!!asset.certifiedUri || !!asset.certifying}
                       title={
-                        asset.certifiedUri ? '已认证 — 可放心使用真人参考'
-                        : asset.certifying ? '认证中... (5-15 秒)'
-                        : asset.certifyError ? `认证失败 — 点击重试 (${asset.certifyError.slice(0, 60)})`
-                        : '认证素材到 BytePlus 私有库，绕过安全过滤器'
+                        asset.certifiedUri ? t('free.certifiedTitle')
+                        : asset.certifying ? t('free.certifyingTitle')
+                        : asset.certifyError ? t('free.certifyFailedTitle', { reason: asset.certifyError.slice(0, 60) })
+                        : t('free.certifyHintTitle')
                       }
                       className={`mt-1.5 w-24 px-2 py-1.5 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 transition-colors ${
                         asset.certifiedUri ? 'bg-emerald-500 text-white cursor-default' :
@@ -5428,13 +5439,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       }`}
                     >
                       {asset.certifying ? (
-                        <><CircleNotch size={11} className="animate-spin" /> 认证中</>
+                        <><CircleNotch size={11} className="animate-spin" /> {t('free.certifying')}</>
                       ) : asset.certifiedUri ? (
-                        <><ShieldCheck size={11} weight="fill" /> 已认证</>
+                        <><ShieldCheck size={11} weight="fill" /> {t('free.certified')}</>
                       ) : asset.certifyError ? (
-                        <><ArrowsClockwise size={11} weight="bold" /> 重试认证</>
+                        <><ArrowsClockwise size={11} weight="bold" /> {t('free.recertify')}</>
                       ) : (
-                        <><ShieldWarning size={11} weight="fill" /> 认证</>
+                        <><ShieldWarning size={11} weight="fill" /> {t('free.certify')}</>
                       )}
                     </button>
                   </div>
@@ -5465,7 +5476,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showGenerateAssetPanel && (
                 <div className="w-full animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><MagicWand size={16} className="text-accent" /> AI-generate reference image</h4>
+                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><MagicWand size={16} className="text-accent" /> {t('assets.aiGenerateTitle')}</h4>
                     <button onClick={() => setShowGenerateAssetPanel(false)} className="text-label-secondary hover:text-label cursor-pointer"><X size={16} /></button>
                   </div>
                   <div className="flex gap-2">
@@ -5474,7 +5485,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       value={generateAssetPrompt}
                       onChange={e => setGenerateAssetPrompt(e.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter' && !isGeneratingAsset && generateAssetPrompt.trim()) handleGenerateAsset(); }}
-                      placeholder="Describe the image you want to generate — e.g. a girl smiling in a garden"
+                      placeholder={t('assets.promptPlaceholder')}
                       className="flex-1 px-3 py-2 text-sm border border-background-tertiary rounded-lg bg-white dark:bg-background-secondary text-label focus:outline-none focus:ring-2 focus:ring-accent"
                       disabled={isGeneratingAsset}
                     />
@@ -5483,16 +5494,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       disabled={isGeneratingAsset || !generateAssetPrompt.trim()}
                       className="px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-lg text-sm font-medium shadow-md shadow-accent/20 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:shadow-none cursor-pointer disabled:cursor-not-allowed transition flex items-center gap-1.5 shrink-0"
                     >
-                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> Generating</> : <><MagicWand size={14} /> Generate · {generateAssetCost}</>}
+                      {isGeneratingAsset ? <><CircleNotch size={14} className="animate-spin" /> {t('assets.generating')}</> : <><MagicWand size={14} /> {t('assets.generate')} · {generateAssetCost}</>}
                     </button>
                   </div>
 
                   {/* §2026-06-06 fei — 画质 + 分辨率(影响出图精度与价格 3→6 credit) */}
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
                     <div>
-                      <p className="text-[11px] text-label-tertiary mb-2">画质 Quality</p>
+                      <p className="text-[11px] text-label-tertiary mb-2">{t('assets.qualityLabel')}</p>
                       <div className="flex gap-1.5">
-                        {[{ v: 'low', label: '经济' }, { v: 'medium', label: '标准' }, { v: 'high', label: '高清' }].map(o => (
+                        {[{ v: 'low', label: t('assets.qualityLow') }, { v: 'medium', label: t('assets.qualityMedium') }, { v: 'high', label: t('assets.qualityHigh') }].map(o => (
                           <button
                             key={o.v}
                             onClick={() => setGenerateAssetQuality(o.v)}
@@ -5505,9 +5516,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </div>
                     </div>
                     <div>
-                      <p className="text-[11px] text-label-tertiary mb-2">比例 Resolution</p>
+                      <p className="text-[11px] text-label-tertiary mb-2">{t('assets.resolutionLabel')}</p>
                       <div className="flex gap-1.5">
-                        {[{ v: 'auto', label: '自动' }, { v: '1536x1024', label: '横版' }, { v: '1024x1024', label: '方形' }, { v: '1024x1536', label: '竖版' }].map(o => {
+                        {[{ v: 'auto', label: t('assets.sizeAuto') }, { v: '1536x1024', label: t('free.ratios.landscape') }, { v: '1024x1024', label: t('free.ratios.square') }, { v: '1024x1536', label: t('free.ratios.portrait') }].map(o => {
                           // 「自动」= 跟随单张参考图比例;仅恰好 1 张参考图时可选,0 张或多张置灰
                           const autoDisabled = o.v === 'auto' && generateAssetRefUrls.length !== 1;
                           return (
@@ -5515,7 +5526,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               key={o.v}
                               onClick={() => setGenerateAssetSize(o.v)}
                               disabled={isGeneratingAsset || autoDisabled}
-                              title={o.v === 'auto' ? '跟随参考图比例(需恰好 1 张参考图)' : undefined}
+                              title={o.v === 'auto' ? t('assets.autoSizeHint') : undefined}
                               className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${generateAssetSize === o.v ? 'border-transparent bg-accent text-white' : 'border-background-tertiary bg-white dark:bg-background-secondary text-label-secondary hover:bg-black/8 dark:hover:bg-white/10'}`}
                             >
                               {o.label}
@@ -5525,11 +5536,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </div>
                     </div>
                   </div>
-                  <p className="text-[11px] text-label-tertiary mt-2">本次扣费 <span className="font-semibold text-label-secondary">{generateAssetCost}</span> credits{generateAssetSize === 'auto' ? `(自动 → ${effectiveAssetSize === '1024x1024' ? '方形' : effectiveAssetSize === '1024x1536' ? '竖版' : '横版'})` : '(画质×分辨率,最高 6)'}</p>
+                  <p className="text-[11px] text-label-tertiary mt-2">{t('assets.costPrefix')} <span className="font-semibold text-label-secondary">{generateAssetCost}</span> {t('assets.costUnit')}{generateAssetSize === 'auto' ? t('assets.costAutoSuffix', { size: effectiveAssetSize === '1024x1024' ? t('free.ratios.square') : effectiveAssetSize === '1024x1536' ? t('free.ratios.portrait') : t('free.ratios.landscape') }) : t('assets.costFormulaSuffix')}</p>
 
                   {/* Reference Image */}
                   <div className="mt-3">
-                    <p className="text-[11px] text-label-tertiary mb-2">参考图 Reference(可选,可多张 — 最多 4 张)</p>
+                    <p className="text-[11px] text-label-tertiary mb-2">{t('assets.referenceLabel')}</p>
                     <div className="flex items-center gap-2 flex-wrap">
                       {generateAssetRefUrls.map(url => (
                         <div key={url} className="relative w-16 h-16 rounded-lg overflow-hidden border border-background-tertiary shrink-0 group">
@@ -5540,7 +5551,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       {generateAssetRefUrls.length < 4 && (
                         <div className="relative w-16 h-16 border-2 border-dashed border-background-tertiary rounded-lg flex flex-col items-center justify-center bg-white dark:bg-background-secondary cursor-pointer hover:border-accent transition shrink-0">
                           <Plus size={15} className="text-label-tertiary" />
-                          <span className="text-[9px] text-label-tertiary mt-0.5">Upload</span>
+                          <span className="text-[9px] text-label-tertiary mt-0.5">{t('assets.upload')}</span>
                           <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (!file) return;
@@ -5550,8 +5561,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             } catch (err) {
                               // §2026-05-25 fei — inline upload banner (reference image)
                               setUploadError({
-                                title: '参考图上传失败',
-                                message: formatError(err, '请检查文件后重试。'),
+                                title: t('assets.refUploadFailedTitle'),
+                                message: formatError(err, t('assets.checkFileRetry')),
                               });
                             } finally { e.target.value = ''; }
                           }} />
@@ -5572,7 +5583,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           onClick={() => setShowGenerateAssetCharPicker(!showGenerateAssetCharPicker)}
                         >
                           <UserCircle size={15} className={showGenerateAssetCharPicker ? "text-accent" : "text-label-tertiary"} />
-                          <span className="text-[9px] mt-0.5">Pick Actor</span>
+                          <span className="text-[9px] mt-0.5">{t('common.pickActor')}</span>
                         </div>
                       )}
 
@@ -5602,7 +5613,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       if (avatarsOnly.length === 0) return null;
                       return (
                         <div className="mt-3 p-3 bg-white dark:bg-background-secondary border border-background-tertiary rounded-xl animate-fade-in">
-                          <p className="text-[10px] text-label-secondary mb-2">选 Avatar 作参考(可多选,最多 4 张):</p>
+                          <p className="text-[10px] text-label-secondary mb-2">{t('assets.pickActorRefHint')}</p>
                           <div className="flex gap-2 overflow-x-auto pb-1">
                             {avatarsOnly.map(char => {
                               const picked = generateAssetRefUrls.includes(char.photo_url);
@@ -5625,7 +5636,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {/* §2026-06-06 fei — 历史生成的图片(Works),点选作参考图(跨会话) */}
                   {savedImages.length > 0 && (
                     <div className="mt-3">
-                      <p className="text-[11px] text-label-tertiary mb-2">已生成的图(点选作参考,最多 4 张)</p>
+                      <p className="text-[11px] text-label-tertiary mb-2">{t('assets.generatedImagesLabel')}</p>
                       <div className="flex gap-1.5 overflow-x-auto pb-1">
                         {savedImages.map(img => {
                           const picked = generateAssetRefUrls.includes(img.url);
@@ -5644,7 +5655,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </div>
                   )}
 
-                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">用 GPT-image-2 按你的提示词(可带多张参考图)多模态出图,自动存入素材库。下次还能在「已生成的图」里选它作参考。</p>
+                  <p className="text-[11px] text-label-tertiary mt-3 leading-relaxed">{t('assets.gptImageHint')}</p>
                 </div>
               )}
 
@@ -5663,16 +5674,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 return (
                 <div className="w-full animate-fade-in">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><UserCirclePlus size={16} className="text-accent" /> Pick Actor</h4>
+                    <h4 className="text-sm font-medium text-label flex items-center gap-1.5"><UserCirclePlus size={16} className="text-accent" /> {t('common.pickActor')}</h4>
                     <button onClick={() => setShowCharacterAssetPicker(false)} className="text-label-secondary hover:text-label cursor-pointer"><X size={16} /></button>
                   </div>
                   {avatarsOnly.length === 0 ? (
                     <p className="text-sm text-label-secondary text-center py-4">
-                      No Avatar yet —{' '}
+                      {t('assets.noActorPrefix')}{' '}
                       <button onClick={() => navigate('/library')} className="text-accent underline hover:opacity-80">
-                        create one in Library
+                        {t('assets.createInLibrary')}
                       </button>{' '}
-                      first.
+                      {t('assets.noActorSuffix')}
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-3">
@@ -5708,7 +5719,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {/* History Asset Shortcuts — 子 panel open 时同样隐藏(让 panel 独占) */}
               {!showGenerateAssetPanel && !showCharacterAssetPicker && historyAssets.length > 0 && (
                 <div className="w-full">
-                  <p className="text-[11px] text-label-tertiary mb-2">Recent assets (tap to add)</p>
+                  <p className="text-[11px] text-label-tertiary mb-2">{t('assets.recentAssets')}</p>
                   <div className="flex flex-wrap gap-2">
                     {historyAssets.map(asset => {
                       const alreadyAdded = freeAssets.some(a => a.url === asset.url);
@@ -5777,13 +5788,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         setShowAssetPicker(false);
                       }
                     }}
-                    placeholder="Write a prompt — tap @ to reference an asset, e.g. [@Image1] mimics motion of [@Video1] …"
+                    placeholder={t('free.promptPlaceholder')}
                   />
                   {/* Floating Expand + Optimize buttons (bg-opaque + backdrop-blur 让
                     * text scroll 透过仍 button 可读)。 */}
                   <div className="absolute bottom-2 right-2 flex items-center gap-1.5 pointer-events-none">
                     {/* §round-106 — 全屏编辑器入口(大 prompt 用) */}
-                    <Tooltip content="Open full-screen editor">
+                    <Tooltip content={t('free.openFullscreenEditor')}>
                       <button
                         type="button"
                         onClick={() => setPromptFullscreen(true)}
@@ -5805,17 +5816,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       }`}
                     >
                       {isOptimizingPrompt ? (
-                        <><CircleNotch size={12} className="animate-spin" /> Optimizing</>
+                        <><CircleNotch size={12} className="animate-spin" /> {t('free.optimizing')}</>
                       ) : isPromptOptimized ? (
-                        <><CheckCircle size={12} /> Optimized</>
+                        <><CheckCircle size={12} /> {t('free.optimized')}</>
                       ) : (
-                        <><MagicWand size={12} /> Optimize</>
+                        <><MagicWand size={12} /> {t('free.optimize')}</>
                       )}
                     </button>
                   </div>
                   {showAssetPicker && freeAssets.length > 0 && (
                     <div className="absolute left-0 right-0 top-full mt-2 bg-white border border-background-tertiary shadow-lg rounded-xl p-2 z-50 max-h-[260px] overflow-y-auto flex flex-col gap-1">
-                      <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1 sticky top-0 bg-white">Choose an asset to reference</div>
+                      <div className="text-xs text-label-secondary px-2 pb-1 border-b border-background-tertiary mb-1 sticky top-0 bg-white">{t('free.chooseAssetToReference')}</div>
                       {freeAssets.map(asset => {
                         const refLabel = buildAssetReference(asset, freeAssets);
                         return (
@@ -5869,7 +5880,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   *             appearance-none outline-none cursor-pointer pr-3 text-xs text-center"
                   *             value={videoType} onChange={e => setVideoType(e.target.value)}>
                   *       {VIDEO_TYPES.map(vt => (
-                  *         <option key={vt.id} value={vt.id}>{vt.name}</option>
+                  *         <option key={vt.id} value={vt.id}>{t(vt.nameKey)}</option>
                   *       ))}
                   *     </select>
                   *   </div>
@@ -5957,7 +5968,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         {videoRatio === r.value && (
                           <Check size={12} weight="bold" className="absolute left-2 top-1/2 -translate-y-1/2 text-white" />
                         )}
-                        {r.value} · {r.en}
+                        {r.value} · {t(r.key)}
                       </button>
                     ))}
                   </div>,
@@ -5988,9 +5999,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {hasWatermark(userTier) && (
                 <p className="text-xs text-label-tertiary -mt-2 flex items-center gap-1.5">
                   <Lock size={12} weight="fill" className="text-label-tertiary" />
-                  Output includes Uvera watermark.{' '}
+                  {t('free.watermarkNotice')}{' '}
                   <button onClick={() => openSubscriptionModal()} className="text-accent hover:underline cursor-pointer">
-                    Upgrade to remove
+                    {t('free.watermarkUpgrade')}
                   </button>
                 </p>
               )}
@@ -6005,7 +6016,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* Left: 3 圆形 icon-only button (round-78 v2) — 高度 40px match
                   * Generate CTA。Label 通过 <Tooltip> hover 显示,精简空间。 */}
                 <div className="flex items-center gap-1.5">
-                  <Tooltip content="Pick Actor">
+                  <Tooltip content={t('common.pickActor')}>
                     <button
                       onClick={() => { setShowCharacterAssetPicker(prev => !prev); setShowGenerateAssetPanel(false); }}
                       disabled={freeAssets.length >= 12}
@@ -6014,7 +6025,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <UserCirclePlus size={18}/>
                     </button>
                   </Tooltip>
-                  <Tooltip content="Upload">
+                  <Tooltip content={t('assets.upload')}>
                     <label
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition bg-black/8 dark:bg-white/10 text-label-secondary hover:bg-black/12 dark:hover:bg-white/15 hover:text-label ${freeAssets.length >= 12 || isUploadingRef ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
@@ -6049,8 +6060,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             }
                           } catch(err) {
                             setUploadError({
-                              title: '素材上传失败',
-                              message: formatError(err, '检查文件大小 (<50MB) 和格式 (图片或 mp4) 后重试。'),
+                              title: t('free.assetUploadFailedTitle'),
+                              message: formatError(err, t('free.assetUploadFailedHelp')),
                             });
                           } finally {
                             setIsUploadingRef(false);
@@ -6060,7 +6071,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       />
                     </label>
                   </Tooltip>
-                  <Tooltip content="AI Generate image">
+                  <Tooltip content={t('free.aiGenerateImage')}>
                     <button
                       onClick={() => { setShowGenerateAssetPanel(prev => !prev); setShowCharacterAssetPicker(false); }}
                       disabled={freeAssets.length >= 12}
@@ -6082,8 +6093,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       const base = RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6;
                       const m = getModelMultiplier(videoModel);
                       return m === 1
-                        ? `(${base} credits/sec × ${freeDuration}s)`
-                        : `(${base} × ${m}× × ${freeDuration}s)`;
+                        ? t('free.creditsPerSec', { base, duration: freeDuration })
+                        : t('free.creditsPerSecMultiplier', { base, m, duration: freeDuration });
                     })()}
                   </span>
                 </div>
@@ -6091,13 +6102,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* Right: Generate CTA — round-78 wrapped with Tooltip
                   * showing full action description on hover (button label
                   * itself stays 1-word concise). */}
-                <Tooltip content={freeSegmentGenerating ? null : (freeSegments.length > 0 ? 'Continue next segment' : 'Generate segment')}>
+                <Tooltip content={freeSegmentGenerating ? null : (freeSegments.length > 0 ? t('free.continueNextSegment') : t('free.generateSegment'))}>
                   <button
                     onClick={() => { handleFreeSegmentGenerate(freeSegments.length > 0 ? freeSegments[freeSegments.length - 1]?.url : null); }}
                     disabled={freeSegmentGenerating || (!freePrompt && freeAssets.length === 0)}
                     className="bg-accent hover:bg-accent/90 disabled:bg-background-tertiary text-white disabled:text-label-tertiary cursor-pointer disabled:cursor-not-allowed px-6 py-2.5 rounded-full font-medium transition-colors shadow-md shadow-accent/20 disabled:shadow-none flex items-center gap-2"
                   >
-                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> Generating…</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? 'Continue' : 'Generate'}</>}
+                    {freeSegmentGenerating ? <><CircleNotch size={16} className="animate-spin" /> {t('common.generating')}</> : <><FilmSlate size={16} /> {freeSegments.length > 0 ? t('common.continue') : t('common.generate')}</>}
                   </button>
                 </Tooltip>
               </div>
@@ -6117,23 +6128,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 onRetry={mergeError?.retry}
               />
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> Segment timeline ({freeSegments.length})</h3>
+                <h3 className="text-lg font-medium text-label flex items-center gap-2"><FilmStrip size={22} className="text-accent" /> {t('timeline.title', { count: freeSegments.length })}</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <button onClick={() => { loadLibraryVideos(); setShowLibraryPicker(true); }} className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5">
-                    <ListPlus size={16} /> Add from library
+                    <ListPlus size={16} /> {t('timeline.addFromLibrary')}
                   </button>
                   <button
                     onClick={handleDownloadAll}
                     className="px-4 py-2 bg-background-secondary hover:bg-background-tertiary rounded-lg text-sm font-medium text-label transition-colors flex items-center gap-1.5"
                   >
-                    <DownloadSimple size={16} /> Download all
+                    <DownloadSimple size={16} /> {t('timeline.downloadAll')}
                   </button>
                   <button
                     onClick={handleMergeSegments}
                     disabled={isMergingSegments || freeSegments.filter(s => s.status === 'ready').length < 2}
                     className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 transition flex items-center gap-1.5"
                   >
-                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> Merging {mergeProgress}%</> : <><MagicWand size={16} /> Merge into video</>}
+                    {isMergingSegments ? <><CircleNotch size={14} className="animate-spin" /> {t('timeline.merging', { percent: mergeProgress })}</> : <><MagicWand size={16} /> {t('timeline.mergeIntoVideo')}</>}
                   </button>
                 </div>
               </div>
@@ -6142,20 +6153,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {showLibraryPicker && (
                 <div className="p-4 border border-background-tertiary rounded-xl bg-background-secondary animate-fade-in">
                   <div className="flex justify-between items-center mb-4">
-                    <h4 className="text-sm font-medium text-label">Pick from existing videos</h4>
+                    <h4 className="text-sm font-medium text-label">{t('timeline.pickFromExisting')}</h4>
                     <button onClick={() => setShowLibraryPicker(false)} className="text-label-secondary hover:text-label"><X size={16} /></button>
                   </div>
                   {isLoadingLibrary ? (
                     <div className="py-8 flex justify-center"><CircleNotch size={24} className="animate-spin text-accent" /></div>
                   ) : libraryVideos.length === 0 ? (
-                    <p className="text-sm text-label-secondary text-center py-6">No saved videos yet.</p>
+                    <p className="text-sm text-label-secondary text-center py-6">{t('timeline.noSavedVideos')}</p>
                   ) : (
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto">
                       {libraryVideos.map(v => (
                         <button key={v.id} onClick={() => handleAddLibrarySegment(v)} className="relative aspect-video rounded-lg overflow-hidden border-2 border-transparent hover:border-accent transition-colors bg-black group">
                           {v.cover ? <img src={v.cover} className="w-full h-full object-cover" /> : <video src={v.video} className="w-full h-full object-cover" />}
                           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"><Plus size={20} className="text-white" /></div>
-                          <div className="absolute bottom-0 inset-x-0 bg-black/60 p-1"><p className="text-[9px] text-white truncate">{v.title || 'Untitled'}</p></div>
+                          <div className="absolute bottom-0 inset-x-0 bg-black/60 p-1"><p className="text-[9px] text-white truncate">{v.title || t('timeline.untitled')}</p></div>
                         </button>
                       ))}
                     </div>
@@ -6200,11 +6211,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       </div>
                     )}
                     <div className="p-2">
-                      <p className="text-[11px] text-label-secondary truncate">#{idx + 1} {seg.prompt || 'Segment'}</p>
+                      <p className="text-[11px] text-label-secondary truncate">#{idx + 1} {seg.prompt || t('timeline.segmentFallback')}</p>
                       <div className="flex items-center justify-between">
-                        <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? 'Generating…' : 'Ready'}</p>
+                        <p className="text-[10px] text-label-quaternary">{seg.duration ? `${seg.duration}s` : ''} {seg.status === 'generating' ? t('common.generating') : t('timeline.ready')}</p>
                         {seg.status === 'ready' && seg.assets?.length > 0 && (
-                          <span className="text-[9px] text-accent">{seg.assets.length} ref{seg.assets.length === 1 ? '' : 's'}</span>
+                          <span className="text-[9px] text-accent">{t('timeline.refCount', { count: seg.assets.length })}</span>
                         )}
                       </div>
                       {/* §2026-05-25 fei: per-segment DB save state.
@@ -6214,12 +6225,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       {seg.status === 'ready' && (
                         <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px]">
                           {seg.dbSaveStatus === 'saved' ? (
-                            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400" title="已保存到 Library">
-                              <CheckCircle size={11} weight="fill" /> 已入库
+                            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400" title={t('timeline.savedTitle')}>
+                              <CheckCircle size={11} weight="fill" /> {t('timeline.savedShort')}
                             </span>
                           ) : seg.dbSaveStatus === 'pending' || (!seg.dbSaveStatus && !seg.dbSaveError) ? (
-                            <span className="flex items-center gap-1 text-label-tertiary" title="正在保存到 Library">
-                              <CircleNotch size={11} className="animate-spin" /> 保存中
+                            <span className="flex items-center gap-1 text-label-tertiary" title={t('timeline.savingTitle')}>
+                              <CircleNotch size={11} className="animate-spin" /> {t('timeline.savingShort')}
                             </span>
                           ) : (
                             <button
@@ -6233,10 +6244,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   isAutoSave: false,
                                 });
                               }}
-                              title={seg.dbSaveError || '点击重试保存到 Library'}
+                              title={seg.dbSaveError || t('timeline.retrySaveTitle')}
                               className="flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:text-amber-700 transition-colors"
                             >
-                              <ArrowsClockwise size={11} weight="bold" /> 重试保存
+                              <ArrowsClockwise size={11} weight="bold" /> {t('timeline.retrySave')}
                             </button>
                           )}
                         </div>
@@ -6252,9 +6263,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
           {/* ── Saved Segments History ── */}
           <GlassPane className="max-w-[720px] mx-auto animate-fade-in" radius={24} contentClassName="relative z-[3] p-6">
-            <h3 className="text-base font-medium text-label mb-4 flex items-center gap-2"><FilmStrip size={20} className="text-accent" /> Recent segments</h3>
+            <h3 className="text-base font-medium text-label mb-4 flex items-center gap-2"><FilmStrip size={20} className="text-accent" /> {t('timeline.recentTitle')}</h3>
             {savedSegments.length === 0 && !isLoadingSavedSegments ? (
-              <p className="text-sm text-label-secondary text-center py-6">No recent segments yet — once you generate a video it will appear here automatically.</p>
+              <p className="text-sm text-label-secondary text-center py-6">{t('timeline.noRecent')}</p>
             ) : (
               <div className="space-y-3">
                 {savedSegments.map(seg => (
@@ -6273,7 +6284,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-label truncate">{seg.title || 'Segment'}</p>
+                      <p className="text-sm font-medium text-label truncate">{seg.title || t('timeline.segmentFallback')}</p>
                       <p className="text-[11px] text-label-quaternary mt-0.5">{new Date(seg.createdAt).toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                     </div>
                     <button
@@ -6283,7 +6294,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           setFreeSegments(prev => [...prev, {
                             id: Date.now(),
                             url: seg.video,
-                            prompt: seg.title || 'Recent segment',
+                            prompt: seg.title || t('timeline.recentSegmentFallback'),
                             duration: null,
                             status: 'ready',
                             assets: []
@@ -6292,7 +6303,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       }}
                       className="px-3 py-1.5 bg-background-secondary hover:bg-background-tertiary rounded-lg text-xs font-medium text-label transition-colors shrink-0"
                     >
-                      Add to timeline
+                      {t('timeline.addToTimeline')}
                     </button>
                   </div>
                 ))}
@@ -6306,7 +6317,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 onClick={() => loadSavedSegments(savedSegmentsPage + 1, true)}
                 className="w-full mt-4 py-2.5 bg-background-secondary hover:bg-background-tertiary rounded-xl text-sm font-medium text-label-secondary transition-colors"
               >
-                Load more
+                {t('timeline.loadMore')}
               </button>
             )}
           </GlassPane>
@@ -6351,15 +6362,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   radius={32}
                 >
                   <CheckCircle size={48} className="mx-auto text-emerald-500" weight="fill" />
-                  <h3 className="text-lg font-medium text-label mt-3">Submitted for review</h3>
+                  <h3 className="text-lg font-medium text-label mt-3">{t('upload.submittedTitle')}</h3>
                   <p className="text-sm text-label-secondary max-w-md mx-auto mt-5">
-                    Your video is in our admin queue. We'll review it within 48 hours and notify you of the result.
+                    {t('upload.submittedBody')}
                   </p>
                   <button
                     onClick={() => setUploadResult(null)}
                     className="mt-5 px-5 py-2 bg-accent hover:bg-accent/90 text-white rounded-full text-sm font-medium transition-colors"
                   >
-                    Upload another
+                    {t('upload.uploadAnother')}
                   </button>
                 </GlassPane>
               </div>
@@ -6435,8 +6446,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       >
                         {/* Top: Header (Submit your work + Upload Video) — 水平居中 */}
                         <div className="text-center">
-                          <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">Submit your work</span>
-                          <h2 className="text-lg md:text-xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Upload Video</h2>
+                          <span className="text-[10px] uppercase tracking-[0.18em] text-accent font-medium">{t('free.submitYourWork')}</span>
+                          <h2 className="text-lg md:text-xl font-medium text-label tracking-tight mt-0.5" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('modes.upload')}</h2>
                         </div>
 
                         {/* Center fill: Cloud icon + file info / empty hint.
@@ -6466,7 +6477,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                * 2026-05-20 round-64 — 字号 11 → text-sm (14) font-medium,
                                * 与 "Select a video" 空态文字同级; icon 同比升到 14。 */}
                               <span className="inline-flex items-center gap-1 text-sm font-medium text-label mt-2">
-                                <ArrowsClockwise size={14} weight="bold" /> Click to change
+                                <ArrowsClockwise size={14} weight="bold" /> {t('upload.clickToChange')}
                               </span>
                             </>
                           ) : (
@@ -6488,7 +6499,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   </span>
                                 ))}
                               </div>
-                              <span className="text-sm font-medium text-label">Select a video</span>
+                              <span className="text-sm font-medium text-label">{t('upload.selectVideo')}</span>
                             </>
                           )}
                         </div>
@@ -6536,7 +6547,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           onChange={(e) => setUploadTitle(e.target.value)}
                           maxLength={200}
                           disabled={uploadIsSubmitting}
-                          placeholder="Title * (≤200)"
+                          placeholder={t('upload.titlePlaceholder')}
                         />
                         {/* Description — placeholder 含字数上限说明 (≤2000),
                          * multiline + flex-1 + min-h-0 让 textarea 高度 fill 剩余
@@ -6549,7 +6560,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           onChange={(e) => setUploadDescription(e.target.value)}
                           maxLength={2000}
                           disabled={uploadIsSubmitting}
-                          placeholder="Description (optional, ≤2000)"
+                          placeholder={t('upload.descPlaceholder')}
                           className="flex-1 min-h-0"
                         />
                       </div>
@@ -6584,7 +6595,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       className="gap-3"
                     >
                       <span className="text-xs text-label-secondary leading-relaxed">
-                        <span className="font-medium text-label block mb-1">Copyright Acknowledgement (required)</span>
+                        <span className="font-medium text-label block mb-1">{t('upload.copyrightLabel')}</span>
                         {COPYRIGHT_TEXT}
                       </span>
                     </Checkbox>
@@ -6594,7 +6605,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {uploadIsSubmitting && (
                     <div className="px-4 pt-1 space-y-2">
                       <div className="flex items-center justify-between text-xs text-label-secondary">
-                        <span>Uploading…</span>
+                        <span>{t('upload.uploading')}</span>
                         <span className="font-medium text-label">{uploadProgress}%</span>
                       </div>
                       <div className="w-full h-1.5 bg-black/8 dark:bg-white/10 rounded-full overflow-hidden">
@@ -6639,7 +6650,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         {/* 2026-06-11 — 旧链接 /legal/terms 与 /legal/content-license
                          * 都是不存在的 slug(404)。Content License DRAFT 已退役,
                          * 许可条款在 ToS §8 → 统一指向 terms-of-service。 */}
-                        By submitting you agree to our <a href="/legal/terms-of-service" target="_blank" className="underline hover:text-label">Terms of Service</a>. <span className="font-medium">~48h review before publishing.</span>
+                        {t('upload.agreePrefix')} <a href="/legal/terms-of-service" target="_blank" className="underline hover:text-label">{t('upload.tosLinkText')}</a>{t('upload.agreeSuffix')} <span className="font-medium">{t('upload.reviewNote')}</span>
                       </p>
                     </div>
                     <button
@@ -6648,9 +6659,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       className="inline-flex items-center justify-center gap-2 py-2 px-4 bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary cursor-pointer disabled:cursor-not-allowed text-white rounded-full text-sm font-medium transition-colors flex-shrink-0"
                     >
                       {uploadIsSubmitting ? (
-                        <><CircleNotch size={16} className="animate-spin" /> Uploading…</>
+                        <><CircleNotch size={16} className="animate-spin" /> {t('upload.uploading')}</>
                       ) : (
-                        <>Submit for review</>
+                        <>{t('upload.submitForReview')}</>
                       )}
                     </button>
                   </div>
@@ -6677,7 +6688,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   </button>
                 )}
                 <p className="text-[10px] font-semibold text-accent tracking-widest uppercase leading-none">
-                  {step === 4 ? 'Render' : `Step ${step + 1} of 4`}
+                  {step === 4 ? t('quick.renderLabel') : t('quick.stepOf', { n: step + 1, total: 4 })}
                 </p>
               </div>
               <div className="flex items-center gap-3 flex-shrink-0">
@@ -6687,7 +6698,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   ))}
                 </div>
                 {step > 0 && renderProgress !== 4 && (
-                  <button onClick={handleRestartWorkflow} className="p-1.5 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors cursor-pointer" title="Cancel and restart">
+                  <button onClick={handleRestartWorkflow} className="p-1.5 rounded-full hover:bg-red-50 text-label-secondary hover:text-red-500 transition-colors cursor-pointer" title={t('quick.cancelRestart')}>
                     <X size={16} />
                   </button>
                 )}
@@ -6699,15 +6710,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Select Avatar</h2>
-                <p className="text-sm text-label-secondary">We'll extract the identity features and use them to bring the story to life.</p>
+                {/* §2026-06-12 i18n — was "Select Avatar"; terminology定稿 Avatar→Actor (用户可见一律 Actor/演员)。 */}
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('quick.selectActor')}</h2>
+                <p className="text-sm text-label-secondary">{t('quick.selectActorDesc')}</p>
               </div>
               <button
                 onClick={handleNextToIdea}
                 disabled={!selectedCharacterId}
                 className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
               >
-                Next: Story Idea <ArrowRight size={14} />
+                {t('quick.nextStoryIdea')} <ArrowRight size={14} />
               </button>
             </div>
             
@@ -6716,15 +6728,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
             ) : characters.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-background-tertiary rounded-2xl bg-background-secondary">
                 <ImageIcon size={48} className="text-label-quaternary mb-4" />
-                <h3 className="text-lg font-medium text-label mb-2">No Actor yet</h3>
+                <h3 className="text-lg font-medium text-label mb-2">{t('quick.noActorTitle')}</h3>
                 <p className="text-sm text-label-secondary mb-6 max-w-sm">
-                  Create your first Actor in the Library — capture a photo or upload one. You'll need an Actor before you can generate a story.
+                  {t('quick.noActorBody')}
                 </p>
                 <button
                   onClick={() => navigate('/library')}
                   className="px-6 py-3 bg-label text-background rounded-full font-medium"
                 >
-                  Go to Library to create Actor
+                  {t('quick.goLibraryCreate')}
                 </button>
               </div>
             ) : (
@@ -6746,7 +6758,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       onClick={() => setSelectedCharacterId(char.id)}
                       className={`relative aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all ${selectedCharacterId === char.id ? 'border-accent ring-4 ring-accent/20' : 'border-transparent hover:border-accent/50'}`}
                     >
-                      <img src={char.photo_url} alt="Avatar" className="w-full h-full object-cover" />
+                      <img src={char.photo_url} alt={t('quick.actorAlt')} className="w-full h-full object-cover" />
                       {selectedCharacterId === char.id && (
                         <div className="absolute top-2 right-2 bg-accent text-white rounded-full p-1 shadow-md">
                           <CheckCircle weight="fill" size={20} />
@@ -6786,25 +6798,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       return (
                         <div
                           className="aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary/50 bg-background-secondary/30 flex flex-col items-center justify-center gap-2 px-3 py-4 text-center"
-                          title={`You've reached your ${tierLabel} plan limit (${actorLimit} Actor${actorLimit > 1 ? 's' : ''})`}
+                          title={t('quick.actorLimitTitle', { tier: tierLabel, count: actorLimit })}
                         >
                           <div className="w-10 h-10 rounded-full bg-fill-secondary flex items-center justify-center mb-1">
                             <Lock size={20} weight="fill" className="text-label-tertiary" />
                           </div>
                           <span className="text-[10px] font-semibold text-label-tertiary tracking-widest uppercase leading-none">
-                            {nextLabel ? `Locked · Upgrade to ${nextLabel}` : 'Locked · Highest tier'}
+                            {nextLabel ? t('quick.lockedUpgradeTo', { tier: nextLabel }) : t('quick.lockedHighestTier')}
                           </span>
-                          <span className="text-sm font-medium text-label">New Actor</span>
+                          <span className="text-sm font-medium text-label">{t('quick.newActor')}</span>
                           <span className="text-[11px] text-label-secondary leading-snug px-1">
-                            Your {tierLabel} plan includes {actorLimit} Actor{actorLimit > 1 ? 's' : ''}
-                            {nextLabel ? `. Upgrade for more slots.` : ' — this is the highest tier.'}
+                            {t('quick.planIncludes', { tier: tierLabel, count: actorLimit })}
+                            {nextLabel ? t('quick.upgradeForSlots') : t('quick.highestTierSuffix')}
                           </span>
                           {nextTier && (
                             <button
                               onClick={handleUpgrade}
                               className="mt-1 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent hover:bg-accent/90 text-white text-[11px] font-medium transition-colors cursor-pointer"
                             >
-                              Upgrade Plan
+                              {t('quick.upgradePlan')}
                               <ArrowRight size={11} />
                             </button>
                           )}
@@ -6819,13 +6831,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <button
                         onClick={() => navigate('/library')}
                         className="flex flex-col items-center justify-center gap-2 aspect-[3/4] rounded-2xl border-2 border-dashed border-background-tertiary hover:border-accent/50 hover:bg-background-secondary text-label-secondary hover:text-accent cursor-pointer transition-colors"
-                        title="Create new Actor in Library"
+                        title={t('quick.createActorInLibrary')}
                       >
                         <div className="w-10 h-10 rounded-full bg-background-tertiary flex items-center justify-center mb-1">
                           <span className="text-xl leading-none font-medium">+</span>
                         </div>
-                        <span className="text-sm font-medium">New Actor</span>
-                        <span className="text-[10px] opacity-70 block mt-1">({baseCharacters.length}/{actorLimit}) · in Library</span>
+                        <span className="text-sm font-medium">{t('quick.newActor')}</span>
+                        <span className="text-[10px] opacity-70 block mt-1">{t('quick.actorCountInLibrary', { count: baseCharacters.length, limit: actorLimit })}</span>
                       </button>
                     );
                   })()}
@@ -6851,17 +6863,17 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         <Sparkle size={16} weight="fill" className="text-accent flex-shrink-0" />
                         <div className="min-w-0">
                           <h3 className="text-sm font-medium text-label">
-                            Character role <span className="text-label-tertiary text-xs font-normal">(optional · for this story)</span>
+                            {t('quick.characterRole')} <span className="text-label-tertiary text-xs font-normal">{t('quick.characterRoleOptional')}</span>
                           </h3>
                           <p className="text-xs text-label-secondary mt-0.5">
                             {Object.values(characterSeed).some(v => (v || '').trim())
-                              ? `Custom seed set${characterSeed.name ? ` — ${characterSeed.name}` : ''}`
-                              : 'Describe who this actor plays. AI fills the details, or you edit by hand.'}
+                              ? (characterSeed.name ? t('quick.customSeedSetNamed', { name: characterSeed.name }) : t('quick.customSeedSet'))
+                              : t('quick.seedDescribeHint')}
                           </p>
                         </div>
                       </div>
                       <span className="text-label-tertiary text-xs flex-shrink-0">
-                        {showCharacterSeedPanel ? '收起 ▴' : '展开 ▾'}
+                        {showCharacterSeedPanel ? t('quick.collapse') : t('quick.expand')}
                       </span>
                     </button>
 
@@ -6870,12 +6882,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         {/* Quick describe + AI Expand */}
                         <div>
                           <label className="block text-xs font-medium text-label-secondary mb-1.5">
-                            Quick describe
+                            {t('quick.quickDescribe')}
                           </label>
                           <textarea
                             value={characterSeedHint}
                             onChange={e => setCharacterSeedHint(e.target.value)}
-                            placeholder="e.g. Seralya Veil, a mythic ribbon dancer whose body dissolves into flowing motion."
+                            placeholder={t('quick.seedHintPlaceholder')}
                             rows={2}
                             className="w-full px-3 py-2.5 bg-background border border-background-tertiary rounded-xl text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent transition-colors resize-none"
                           />
@@ -6887,9 +6899,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               className="px-4 py-2 bg-accent text-white rounded-full text-xs font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                             >
                               {isExpandingSeed ? (
-                                <><CircleNotch size={12} className="animate-spin" /> AI 扩写中...</>
+                                <><CircleNotch size={12} className="animate-spin" /> {t('quick.expanding')}</>
                               ) : (
-                                <><Sparkle size={12} weight="fill" /> ✨ AI 扩写为 5 个字段</>
+                                <><Sparkle size={12} weight="fill" /> {t('quick.expandTo5Fields')}</>
                               )}
                             </button>
                             {(characterSeed.name || characterSeed.seed) && (
@@ -6898,7 +6910,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                 onClick={() => setCharacterSeed({ name: '', seed: '', ageBody: '', visualMedium: '', style: '', otherDetails: '' })}
                                 className="px-3 py-2 text-label-secondary hover:text-label text-xs transition-colors"
                               >
-                                清空
+                                {t('quick.clear')}
                               </button>
                             )}
                           </div>
@@ -6911,25 +6923,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
-                              Name
+                              {t('quick.fieldName')}
                             </label>
                             <input
                               type="text"
                               value={characterSeed.name}
                               onChange={e => setCharacterSeed(s => ({ ...s, name: e.target.value }))}
-                              placeholder="Seralya Veil"
+                              placeholder={t('quick.phName')}
                               className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent"
                             />
                           </div>
                           <div>
                             <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
-                              Visual medium
+                              {t('quick.fieldVisualMedium')}
                             </label>
                             <input
                               type="text"
                               value={characterSeed.visualMedium}
                               onChange={e => setCharacterSeed(s => ({ ...s, visualMedium: e.target.value }))}
-                              placeholder="Stylized 3D animation character design..."
+                              placeholder={t('quick.phVisualMedium')}
                               className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent"
                             />
                           </div>
@@ -6937,12 +6949,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                         <div>
                           <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
-                            Character seed <span className="text-label-tertiary normal-case font-normal">— role + identity</span>
+                            {t('quick.fieldSeed')} <span className="text-label-tertiary normal-case font-normal">{t('quick.fieldSeedHint')}</span>
                           </label>
                           <textarea
                             value={characterSeed.seed}
                             onChange={e => setCharacterSeed(s => ({ ...s, seed: e.target.value }))}
-                            placeholder="e.g. Seralya Veil, mythic ribbon dancer and living choreography performer. An unearthly elegant woman whose body and costume dissolve into flowing motion."
+                            placeholder={t('quick.phSeed')}
                             rows={2}
                             className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
                           />
@@ -6950,12 +6962,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                         <div>
                           <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
-                            Age / body type
+                            {t('quick.fieldAgeBody')}
                           </label>
                           <textarea
                             value={characterSeed.ageBody}
                             onChange={e => setCharacterSeed(s => ({ ...s, ageBody: e.target.value }))}
-                            placeholder="e.g. Appears mid-20s. Tall and slender with elongated graceful proportions, lightweight presence, weightless dancer physique."
+                            placeholder={t('quick.phAgeBody')}
                             rows={2}
                             className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
                           />
@@ -6963,12 +6975,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                         <div>
                           <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
-                            Style <span className="text-label-tertiary normal-case font-normal">— costume + aesthetic mood</span>
+                            {t('quick.fieldStyle')} <span className="text-label-tertiary normal-case font-normal">{t('quick.fieldStyleHint')}</span>
                           </label>
                           <textarea
                             value={characterSeed.style}
                             onChange={e => setCharacterSeed(s => ({ ...s, style: e.target.value }))}
-                            placeholder="e.g. Poetic mythic fantasy, elegant living-performance aesthetic, ethereal ceremonial costume design, silk-and-wind visual language."
+                            placeholder={t('quick.phStyle')}
                             rows={2}
                             className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
                           />
@@ -6976,12 +6988,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
                         <div>
                           <label className="block text-[11px] font-semibold tracking-wider text-label-secondary mb-1 uppercase">
-                            Other details <span className="text-label-tertiary normal-case font-normal">— optional · face / hair / accessories</span>
+                            {t('quick.fieldOtherDetails')} <span className="text-label-tertiary normal-case font-normal">{t('quick.fieldOtherDetailsHint')}</span>
                           </label>
                           <textarea
                             value={characterSeed.otherDetails}
                             onChange={e => setCharacterSeed(s => ({ ...s, otherDetails: e.target.value }))}
-                            placeholder="e.g. Soft asymmetrical facial features, captivating beauty, long flowing hair partially merging with ribbon structures."
+                            placeholder={t('quick.phOtherDetails')}
                             rows={2}
                             className="w-full px-3 py-2 bg-background border border-background-tertiary rounded-lg text-sm text-label placeholder-label-tertiary focus:outline-none focus:border-accent resize-none"
                           />
@@ -7002,25 +7014,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>One sentence · one universe</h2>
-                <p className="text-sm text-label-secondary">We just need your seed concept — the screenwriter model takes it from there.</p>
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('quick.step1Title')}</h2>
+                <p className="text-sm text-label-secondary">{t('quick.step1Desc')}</p>
               </div>
               <button
                 onClick={handleNextToStyle}
                 disabled={!transcript.trim()}
                 className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
               >
-                Next: Visual Style <ArrowRight size={14} />
+                {t('quick.nextVisualStyle')} <ArrowRight size={14} />
               </button>
             </div>
 
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-medium text-label mb-2">Story description (Transcript)</label>
+                <label className="block text-sm font-medium text-label mb-2">{t('quick.transcriptLabel')}</label>
                 <textarea
                   value={transcript}
                   onChange={e => setTranscript(e.target.value)}
-                  placeholder="e.g. A barista pulls a perfect espresso in the afternoon sunlight, then looks up and smiles…"
+                  placeholder={t('quick.transcriptPlaceholder')}
                   rows={4}
                   className="w-full resize-none rounded-2xl border border-background-tertiary bg-background px-4 py-3 text-base text-label placeholder-label-quaternary focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent/50 transition-all"
                 />
@@ -7042,7 +7054,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-label mb-2">Video type</label>
+                <label className="block text-sm font-medium text-label mb-2">{t('quick.videoTypeLabel')}</label>
                 <div className="grid grid-cols-2 gap-3">
                   {VIDEO_TYPES.map(vt => (
                     <button
@@ -7063,7 +7075,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       }}
                       className={`p-3 rounded-xl border text-left transition-all ${videoType === vt.id ? 'bg-accent/5 text-accent border-accent/50 ring-1 ring-accent/20' : 'bg-background border-background-tertiary text-label-secondary hover:border-accent/30 hover:bg-background-secondary'}`}
                     >
-                      <span className="text-sm font-medium">{vt.name}</span>
+                      <span className="text-sm font-medium">{t(vt.nameKey)}</span>
                     </button>
                   ))}
                 </div>
@@ -7075,9 +7087,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   so picking 5 here doesn't lock them into rendering all 5. */}
               <div>
                 <label className="block text-sm font-medium text-label mb-2">
-                  Story length
+                  {t('quick.storyLengthLabel')}
                   <span className="ml-2 text-xs font-normal text-label-tertiary">
-                    Each segment = 10-15s · render one at a time
+                    {t('quick.storyLengthHint')}
                   </span>
                 </label>
                 <div className="grid grid-cols-5 gap-2">
@@ -7100,9 +7112,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
                 {segmentCount > 1 && (
                   <p className="mt-2 text-xs text-label-tertiary leading-relaxed">
-                    AI 会把故事拆成 <span className="text-accent font-medium">{segmentCount} 段</span>，每段 10-15 秒的连续视频。
-                    渲染时<span className="text-label-secondary font-medium">一段一段来</span>，每段单独扣费，可中途停。
-                    所有段共享同一张大故事板图作为视觉参考。
+                    {t('quick.multiSegSplit1')}<span className="text-accent font-medium">{t('quick.multiSegSplitCount', { count: segmentCount })}</span>{t('quick.multiSegSplit2')}<span className="text-label-secondary font-medium">{t('quick.multiSegOneAtATime')}</span>{t('quick.multiSegSplit3')}
                   </p>
                 )}
               </div>
@@ -7117,8 +7127,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
             <div className="flex items-start justify-between gap-4 mb-8">
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Choose your visual style</h2>
-                <p className="text-sm text-label-secondary">We'll use this style to generate concept art and the final video. (Photorealistic styles may trigger live-person safety review.)</p>
+                <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('quick.step2Title')}</h2>
+                <p className="text-sm text-label-secondary">{t('quick.step2Desc')}</p>
               </div>
 
               {/* §2026-05-27 fei — language picker + Next button group.
@@ -7150,15 +7160,15 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   const currentLangRaw = outputLanguage || detectInputLanguage(transcript || '');
                   const currentEntry = SCRIPT_LANG_OPTIONS.find(([, val]) => val === currentLangRaw);
                   const pillLabel = outputLanguage
-                    ? (currentEntry ? currentEntry[0] : '自定义')
-                    : `自动 · ${currentEntry ? currentEntry[0] : (currentLangRaw.split(/[\s(]/)[0] || 'English')}`;
+                    ? (currentEntry ? currentEntry[0] : t('quick.langCustom'))
+                    : t('quick.langAutoPrefix', { lang: currentEntry ? currentEntry[0] : (currentLangRaw.split(/[\s(]/)[0] || 'English') });
                   return (
                     <>
                       <button
                         type="button"
                         onClick={() => setLangMenuOpen(s => !s)}
                         className="px-3 py-1.5 rounded-full bg-background border border-background-tertiary hover:border-accent/50 text-label-secondary hover:text-label text-xs font-medium flex items-center gap-1.5 transition-colors"
-                        title="输出脚本的语言。默认从输入文本自动检测,点这里可手动覆盖。"
+                        title={t('quick.langPickerTitle')}
                       >
                         🌐 <span>{pillLabel}</span>
                         <span className="opacity-60">▾</span>
@@ -7175,7 +7185,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               onClick={() => { setOutputLanguage(null); setLangMenuOpen(false); }}
                               className={`w-full text-left px-3 py-2 text-xs hover:bg-background-secondary ${!outputLanguage ? 'text-accent font-medium' : 'text-label'}`}
                             >
-                              {!outputLanguage ? '✓ ' : '  '}自动检测 <span className="text-[10px] opacity-60">(根据输入文字)</span>
+                              {!outputLanguage ? '✓ ' : '  '}{t('quick.langAutoDetect')} <span className="text-[10px] opacity-60">{t('quick.langAutoDetectHint')}</span>
                             </button>
                             <div className="my-1 border-t border-background-tertiary" />
                             {SCRIPT_LANG_OPTIONS.map(([label, val]) => {
@@ -7202,7 +7212,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   disabled={!selectedStyle}
                   className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
                 >
-                  Next: Summon AI <Sparkle size={14} weight="fill" />
+                  {t('quick.nextSummonAI')} <Sparkle size={14} weight="fill" />
                 </button>
               </div>
             </div>
@@ -7227,9 +7237,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               if (customStyle && !curatedStyles.find(s => s.id === 'custom')) {
                 curatedStyles.push(customStyle);
               }
+              const curatedVt = VIDEO_TYPES.find(v => v.id === videoType);
               const curatedLabel = videoType
-                ? `Curated for ${VIDEO_TYPES.find(v => v.id === videoType)?.name || videoType}`
-                : `All styles`;
+                ? t('quick.curatedFor', { type: curatedVt ? t(curatedVt.nameKey) : videoType })
+                : t('quick.allStyles');
               return (
                 <>
                   <div className="mb-5 flex items-center gap-2 text-xs text-label-tertiary">
@@ -7237,7 +7248,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       {curatedLabel}
                     </span>
                     <span className="text-label-quaternary">
-                      ({curatedStyles.length} {curatedStyles.length === 1 ? 'style' : 'styles'} matched to your video type)
+                      {t('quick.stylesMatched', { count: curatedStyles.length })}
                     </span>
                   </div>
 
@@ -7300,11 +7311,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       <div className="flex items-start gap-3 mb-3">
                         <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent flex items-center justify-center text-base shrink-0">✏️</div>
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-sm font-medium text-label">自定义风格</h4>
+                          <h4 className="text-sm font-medium text-label">{t('quick.customStyleTitle')}</h4>
                           <p className="text-xs text-label-tertiary mt-0.5 leading-relaxed">
-                            写一段英文 (或中文 / 中英混排都行) 描述你想要的视觉风格。
-                            高效写法:具体光线词 + 镜头/构图 + 渲染媒介 + 文化参照。
-                            例如 "1980s Tokyo neon-noir, soft volumetric haze, Wong Kar-wai handheld energy, 16mm grain, jewel-tone palette"。
+                            {t('quick.customStyleHint')}
                           </p>
                         </div>
                       </div>
@@ -7313,16 +7322,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         onChange={e => setCustomStylePrompt(e.target.value)}
                         rows={4}
                         maxLength={1500}
-                        placeholder="例:Studio Ghibli watercolor backgrounds with Kodak Portra 400 film grain on characters, golden-hour rim light, Wes Anderson symmetrical framing…"
+                        placeholder={t('quick.customStylePlaceholder')}
                         className="w-full rounded-xl border border-background-tertiary bg-background p-3 text-sm text-label placeholder:text-label-tertiary focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 resize-y min-h-[100px]"
                       />
                       <div className="flex items-center justify-between mt-2 text-[11px] text-label-tertiary">
                         <span>
                           {customStylePrompt.trim().length === 0
-                            ? '⚠️ 留空会用通用 fallback,效果不可控,建议写 30 字以上'
+                            ? t('quick.customStyleEmpty')
                             : customStylePrompt.trim().length < 30
-                              ? '📝 太短,GPT 难以把握风格 — 至少 30 字'
-                              : '✓ 长度合适'}
+                              ? t('quick.customStyleTooShort')
+                              : t('quick.customStyleLengthOk')}
                         </span>
                         <span className="tabular-nums">{customStylePrompt.length} / 1500</span>
                       </div>
@@ -7355,8 +7364,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <Sparkle size={48} className="text-accent animate-spin-slow relative z-10" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-medium text-label mb-2">Screenwriter model is drafting your script…</h3>
-                  <p className="text-sm text-label-secondary">Expanding your one-line idea into professional shots, camera moves, and rendering prompts.</p>
+                  <h3 className="text-lg font-medium text-label mb-2">{t('quick.draftingTitle')}</h3>
+                  <p className="text-sm text-label-secondary">{t('quick.draftingDesc')}</p>
                 </div>
               </div>
             ) : generatedScript ? (
@@ -7365,9 +7374,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-xs font-semibold uppercase tracking-wider rounded-full mb-3">
-                       <CheckCircle size={14} /> Script ready
+                       <CheckCircle size={14} /> {t('quick.scriptReady')}
                     </div>
-                    <h2 className="text-xl font-medium text-label mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Story summary</h2>
+                    <h2 className="text-xl font-medium text-label mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('quick.storySummary')}</h2>
                     <p className="text-sm text-label-secondary leading-relaxed p-4 bg-background-secondary rounded-xl border border-background-tertiary">
                       {generatedScript.summary}
                     </p>
@@ -7376,7 +7385,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     onClick={handleRequestRenderEntry}
                     className="flex-shrink-0 px-4 py-2 bg-accent text-white rounded-full text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
                   >
-                    Render ({quickModeCost} Tokens) <VideoCamera size={14} />
+                    {t('quick.renderWithCost', { cost: quickModeCost })} <VideoCamera size={14} />
                   </button>
                 </div>
 
@@ -7392,7 +7401,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     // Single-segment view (legacy)
                     return (
                       <div>
-                        <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Generated shots</h2>
+                        <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('quick.generatedShots')}</h2>
                         <div className="space-y-3">
                           {(generatedScript.shots || []).map((shot, i) => (
                             <div key={shot.number || i} className="flex gap-4 p-4 rounded-xl border border-background-tertiary hover:border-accent/30 transition-colors">
@@ -7417,9 +7426,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   return (
                     <div>
                       <h2 className="text-lg font-medium text-label mb-4" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>
-                        Segments
+                        {t('quick.segments')}
                         <span className="ml-2 text-sm font-normal text-label-tertiary">
-                          {segments.length} segments · ~{generatedScript.totalDuration || segments.length * 12}s total
+                          {t('quick.segmentsMeta', { count: segments.length, seconds: generatedScript.totalDuration || segments.length * 12 })}
                         </span>
                       </h2>
                       {/* §2026-05-23 fei: LLM returned zero shot data → warn user.
@@ -7428,9 +7437,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                           User should click Regenerate. */}
                       {generatedScript._llmReturnedNoShots && (
                         <div className="mb-4 p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 text-sm text-amber-200">
-                          ⚠️ <span className="font-medium">剧本生成不完整</span> ——
-                          AI 返回了空 shot 数据。请点下方 "Regenerate script" 重新生成。
-                          如果重复出现，可以减少段数（5 段 → 3 段）让 AI 更稳定。
+                          ⚠️ <span className="font-medium">{t('quick.noShotsTitle')}</span> {t('quick.noShotsBody')}
                         </div>
                       )}
                       <div className="space-y-4">
@@ -7449,10 +7456,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <p className="text-sm font-semibold text-label leading-tight truncate">
-                                    Segment {segNumber} of {segments.length}
+                                    {t('quick.segmentOf', { n: segNumber, total: segments.length })}
                                   </p>
                                   <p className="text-xs text-label-secondary mt-0.5">
-                                    {shotCount} shot{shotCount === 1 ? '' : 's'} · ~{seg.targetDurationSec || 12}s
+                                    {t('quick.shotsMeta', { count: shotCount, seconds: seg.targetDurationSec || 12 })}
                                   </p>
                                 </div>
                               </div>
@@ -7487,7 +7494,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                         })}
                       </div>
                       <p className="mt-3 text-xs text-label-tertiary">
-                        Step 4 will render one segment at a time. You pay per segment and can stop after any segment.
+                        {t('quick.perSegmentNote')}
                       </p>
                     </div>
                   );
@@ -7496,10 +7503,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 {/* Secondary actions only — primary "Next: Render" moved to top-right header. */}
                 <div className="mt-8 flex justify-end flex-wrap gap-4">
                   <button onClick={() => setStep(2)} className="px-5 py-2 text-sm text-label-secondary hover:text-label transition-colors cursor-pointer">
-                    Adjust again
+                    {t('quick.adjustAgain')}
                   </button>
                   <button onClick={() => handleGenerateScript(true)} className="px-5 py-2 text-sm text-label-secondary hover:text-label transition-colors flex items-center gap-1.5 cursor-pointer">
-                    <ArrowsClockwise size={14} /> Regenerate script
+                    <ArrowsClockwise size={14} /> {t('quick.regenerateScript')}
                   </button>
                 </div>
               </div>
@@ -7511,7 +7518,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   <ShieldWarning size={28} weight="bold" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-medium text-label mb-2">Couldn't generate the script</h3>
+                  <h3 className="text-lg font-medium text-label mb-2">{t('quick.scriptFailTitle')}</h3>
                   <p className="text-sm text-label-secondary max-w-md mx-auto leading-snug">{scriptGenError}</p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -7519,13 +7526,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     onClick={() => setStep(2)}
                     className="px-5 py-2.5 rounded-full bg-background-secondary hover:bg-background-tertiary text-label text-sm font-medium transition cursor-pointer"
                   >
-                    Edit prompt
+                    {t('free.editPrompt')}
                   </button>
                   <button
                     onClick={() => handleGenerateScript(false)}
                     className="px-5 py-2.5 rounded-full bg-accent text-white text-sm font-medium flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer shadow-md shadow-accent/20"
                   >
-                    <ArrowsClockwise size={16} weight="bold" /> Try again
+                    <ArrowsClockwise size={16} weight="bold" /> {t('common.tryAgain')}
                   </button>
                 </div>
               </div>
@@ -7538,8 +7545,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         {/* ── STEP 4: RENDER STATION ── */}
         {step === 4 && (
           <div className="animate-fade-in bg-background-secondary border border-background-tertiary rounded-2xl p-6 md:p-7">
-            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>Render station</h2>
-            <p className="text-sm text-label-secondary mb-10">The video engine is taking over from here — please bear with us.</p>
+            <h2 className="text-2xl md:text-3xl font-medium text-label tracking-tight mb-2" style={{ fontFamily: "'Crimson Pro', 'Georgia', serif" }}>{t('render.title')}</h2>
+            <p className="text-sm text-label-secondary mb-10">{t('render.subtitle')}</p>
 
             {/* §2026-05-25 fei — inline error banners for Seedance + merge + upload */}
             <InlineErrorBanner
@@ -7584,8 +7591,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {renderProgress > 1 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 1 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>1. Generate concept art</h4>
-                  <p className="text-xs text-label-secondary mt-1">Fusing your Actor with the {selectedStyle} style.</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 1 ? 'text-label' : 'text-label-tertiary'}`}>{t('render.step1')}</h4>
+                  <p className="text-xs text-label-secondary mt-1">{t('render.step1Desc', { style: selectedStyle })}</p>
                 </div>
               </div>
 
@@ -7596,10 +7603,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      <CheckCircle size={24} weight="fill" />
                    </div>
                    <h3 className="text-lg font-bold text-label mb-2">
-                     {isSequel ? 'Ready to generate sequel video' : 'Concept image ready'}
+                     {isSequel ? t('render.sequelReadyTitle') : t('render.conceptReadyTitle')}
                    </h3>
                    <p className="text-sm text-label-secondary mb-6">
-                     {isSequel ? 'Configure your video generation options, then start the automated render pipeline.' : 'Preview the first-frame reference. When you\'re happy, start the automated render pipeline.'}
+                     {isSequel ? t('render.sequelReadyDesc') : t('render.conceptReadyDesc')}
                    </p>
                    
                    {finalConceptUrl && (
@@ -7614,21 +7621,21 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            skip the column entirely if generation failed. */}
                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          <div className="text-left">
-                           <p className="text-xs text-label-tertiary mb-2 font-medium uppercase tracking-wider">Storyboard</p>
-                           <img src={finalConceptUrl} alt="Storyboard" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                           <p className="text-xs text-label-tertiary mb-2 font-medium uppercase tracking-wider">{t('render.storyboard')}</p>
+                           <img src={finalConceptUrl} alt={t('render.storyboard')} className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
                          </div>
                          <div className="text-left">
-                           <p className="text-xs text-label-tertiary mb-2 font-medium uppercase tracking-wider">Character Identity Board</p>
+                           <p className="text-xs text-label-tertiary mb-2 font-medium uppercase tracking-wider">{t('render.characterBoard')}</p>
                            {characterBoardUrl ? (
-                             <img src={characterBoardUrl} alt="Character Identity Board" className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
+                             <img src={characterBoardUrl} alt={t('render.characterBoard')} className="w-full max-h-72 object-contain rounded-xl shadow-lg border border-background-tertiary bg-black/5" />
                            ) : characterBoardGenerating ? (
                              <div className="w-full h-72 rounded-xl border border-background-tertiary bg-background-secondary flex flex-col items-center justify-center gap-3">
                                <CircleNotch size={28} className="animate-spin text-accent" />
-                               <p className="text-xs text-label-tertiary">生成中… (10-30s)</p>
+                               <p className="text-xs text-label-tertiary">{t('render.boardGenerating')}</p>
                              </div>
                            ) : (
                              <div className="w-full h-72 rounded-xl border border-dashed border-background-tertiary bg-background-secondary flex items-center justify-center">
-                               <p className="text-xs text-label-tertiary px-4 text-center">设定图未生成（不影响视频渲染）</p>
+                               <p className="text-xs text-label-tertiary px-4 text-center">{t('render.boardNotGenerated')}</p>
                              </div>
                            )}
                          </div>
@@ -7642,29 +7649,29 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        summary of what they confirmed). */}
                    <div className="mb-6 bg-background-secondary/50 rounded-xl p-4 text-left border border-background-tertiary">
                      <h4 className="text-sm font-semibold text-label mb-3 flex items-center gap-2">
-                       <Sparkle size={16} className="text-accent" /> Video specs (locked)
+                       <Sparkle size={16} className="text-accent" /> {t('render.specsLocked')}
                      </h4>
                      <div className="grid grid-cols-2 gap-4 text-sm">
                        <div>
-                         <div className="text-xs text-label-secondary mb-1">Resolution</div>
+                         <div className="text-xs text-label-secondary mb-1">{t('render.resolution')}</div>
                          <div className="font-medium text-label">{videoResolution}</div>
                        </div>
                        <div>
-                         <div className="text-xs text-label-secondary mb-1">Model engine</div>
+                         <div className="text-xs text-label-secondary mb-1">{t('render.modelEngine')}</div>
                          <div className="font-medium text-label">
                            {videoModelOptions.find(m => m.id === videoModel)?.label || videoModel}
                          </div>
                        </div>
                      </div>
                      <p className="text-[11px] text-label-tertiary mt-3">
-                       Specs were set when you confirmed the render. To change, cancel and start a new render.
+                       {t('render.specsNote')}
                      </p>
                      {hasWatermark(userTier) && (
                        <p className="text-xs text-label-tertiary mt-3 flex items-center gap-1.5">
                          <Lock size={12} weight="fill" className="text-label-tertiary" />
-                         Output includes Uvera watermark.{' '}
+                         {t('free.watermarkNotice')}{' '}
                          <button onClick={() => openSubscriptionModal()} className="text-accent hover:underline cursor-pointer">
-                           Upgrade to remove
+                           {t('free.watermarkUpgrade')}
                          </button>
                        </p>
                      )}
@@ -7681,11 +7688,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        return (
                          <>
                            <button onClick={handleGenerateVideo} className="px-6 py-3 mt-2 bg-accent text-white rounded-xl text-sm font-medium w-full flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer">
-                             {isSequel ? 'Confirm settings & generate video' : 'Confirm image & generate video'} <VideoCamera size={18} />
+                             {isSequel ? t('render.confirmSettingsGenerate') : t('render.confirmImageGenerate')} <VideoCamera size={18} />
                            </button>
                            {!isSequel && (
                              <button onClick={handleRequestRegenerateStoryboard} className="px-8 py-3 bg-transparent text-label-secondary rounded-xl font-medium w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
-                               <ArrowsClockwise size={18} /> Not quite right — regenerate ({STORYBOARD_TOKEN_COST} Tokens)
+                               <ArrowsClockwise size={18} /> {t('render.regenerateStoryboard', { cost: STORYBOARD_TOKEN_COST })}
                              </button>
                            )}
                          </>
@@ -7698,7 +7705,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                      return (
                        <div className="space-y-3 text-left">
                          <div className="text-xs text-label-tertiary text-center mb-3">
-                           渲染时一段一段来，每段单独扣费。可以中途停。
+                           {t('render.perSegmentBilling')}
                          </div>
                          {segments.map((seg, segIdx) => {
                            const rendered = renderedSegments[segIdx];
@@ -7731,9 +7738,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                  </div>
                                  <div className="min-w-0 flex-1">
                                    <p className="text-sm font-medium text-label">
-                                     Segment {segIdx + 1} / {segments.length}
+                                     {t('render.segmentN', { n: segIdx + 1, total: segments.length })}
                                      <span className="ml-2 text-xs font-normal text-label-tertiary">
-                                       ~{seg.targetDurationSec || 12}s · {cost} tokens
+                                       {t('render.segmentMeta', { seconds: seg.targetDurationSec || 12, cost })}
                                      </span>
                                    </p>
                                    {seg.summary && (
@@ -7757,7 +7764,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                {/* Per-segment failure */}
                                {status === 'failed' && (
                                  <div className="text-xs text-red-300 mt-2 mb-2">
-                                   ✘ {rendered?.error || 'unknown error'}
+                                   ✘ {rendered?.error || t('render.unknownError')}
                                  </div>
                                )}
 
@@ -7773,20 +7780,20 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                    }`}
                                  >
                                    {!isPrevReady ? (
-                                     <><Lock size={14} /> 等待前一段渲染完成</>
+                                     <><Lock size={14} /> {t('render.waitPrevSegment')}</>
                                    ) : anyRendering ? (
-                                     <><CircleNotch size={14} className="animate-spin" /> Other segment rendering...</>
+                                     <><CircleNotch size={14} className="animate-spin" /> {t('render.otherSegmentRendering')}</>
                                    ) : status === 'failed' ? (
-                                     <><ArrowsClockwise size={14} /> 重试 Segment {segIdx + 1} ({cost} tokens)</>
+                                     <><ArrowsClockwise size={14} /> {t('render.retrySegment', { n: segIdx + 1, cost })}</>
                                    ) : (
-                                     <><VideoCamera size={14} /> 渲染 Segment {segIdx + 1} ({cost} tokens)</>
+                                     <><VideoCamera size={14} /> {t('render.renderSegment', { n: segIdx + 1, cost })}</>
                                    )}
                                  </button>
                                )}
 
                                {status === 'rendering' && (
                                  <div className="text-xs text-accent flex items-center gap-2 mt-2">
-                                   <CircleNotch size={12} className="animate-spin" /> Rendering... (~30s-3min)
+                                   <CircleNotch size={12} className="animate-spin" /> {t('render.renderingEta')}
                                  </div>
                                )}
                              </div>
@@ -7797,10 +7804,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          {allReady && (
                            <div className="mt-6 p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/30 text-center">
                              <div className="text-emerald-400 text-2xl mb-2">🎬</div>
-                             <p className="text-sm font-medium text-label mb-1">All {segments.length} segments rendered</p>
+                             <p className="text-sm font-medium text-label mb-1">{t('render.allSegmentsRendered', { count: segments.length })}</p>
                              <p className="text-xs text-label-secondary mb-4">
-                               Combine them into one continuous {generatedScript.totalDuration}s video,
-                               or publish each segment separately.
+                               {t('render.combineHint', { seconds: generatedScript.totalDuration })}
                              </p>
                              {combinedVideoUrl ? (
                                <UnifiedVideoPlayer
@@ -7816,8 +7822,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                  className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-full text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
                                >
                                  {isCombining
-                                   ? <><CircleNotch size={14} className="animate-spin" /> Combining…(ffmpeg.wasm)</>
-                                   : <><VideoCamera size={14} /> Combine into one {generatedScript.totalDuration}s video</>}
+                                   ? <><CircleNotch size={14} className="animate-spin" /> {t('render.combining')}</>
+                                   : <><VideoCamera size={14} /> {t('render.combineCta', { seconds: generatedScript.totalDuration })}</>}
                                </button>
                              )}
                            </div>
@@ -7826,7 +7832,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          {/* Regenerate storyboard (multi-segment) */}
                          {!anyRendering && !allReady && (
                            <button onClick={handleRequestRegenerateStoryboard} className="px-6 py-2.5 mt-4 bg-transparent text-label-secondary rounded-lg text-xs w-full flex items-center justify-center gap-2 hover:bg-background-secondary transition">
-                             <ArrowsClockwise size={14} /> Storyboard 不满意 — 重新生成 ({STORYBOARD_TOKEN_COST} Tokens)
+                             <ArrowsClockwise size={14} /> {t('render.regenerateStoryboard', { cost: STORYBOARD_TOKEN_COST })}
                            </button>
                          )}
                        </div>
@@ -7841,8 +7847,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {renderProgress > 2 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 2 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div>
-                  <h4 className={`text-base font-medium ${renderProgress >= 2 ? 'text-label' : 'text-label-tertiary'}`}>2. Live-person safety review</h4>
-                  <p className="text-xs text-label-secondary mt-1">Submitting the concept image to the Ark platform for compliance verification.</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 2 ? 'text-label' : 'text-label-tertiary'}`}>{t('render.step2')}</h4>
+                  <p className="text-xs text-label-secondary mt-1">{t('render.step2Desc')}</p>
                 </div>
               </div>
 
@@ -7852,12 +7858,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                   {renderProgress > 3 ? <CheckCircle size={24} className="text-green-500" weight="fill" /> : renderProgress === 3 ? <CircleNotch size={24} className="text-accent animate-spin" /> : <div className="w-6 h-6 border-2 border-background-tertiary rounded-full" />}
                 </div>
                 <div className="flex-1">
-                  <h4 className={`text-base font-medium ${renderProgress >= 3 ? 'text-label' : 'text-label-tertiary'}`}>3. Render the final video</h4>
-                  <p className="text-xs text-label-secondary mt-1">Composing the storyboard into a finished cut. Typically takes 30 seconds to 3 minutes.</p>
+                  <h4 className={`text-base font-medium ${renderProgress >= 3 ? 'text-label' : 'text-label-tertiary'}`}>{t('render.step3')}</h4>
+                  <p className="text-xs text-label-secondary mt-1">{t('render.step3Desc')}</p>
                   {renderProgress === 3 && (
                     <div className="mt-2 flex items-center gap-3">
                       <span className="text-xs font-mono text-accent tabular-nums">
-                        {Math.floor(renderElapsedSec / 60)}:{String(renderElapsedSec % 60).padStart(2, '0')} elapsed
+                        {t('render.elapsed', { time: `${Math.floor(renderElapsedSec / 60)}:${String(renderElapsedSec % 60).padStart(2, '0')}` })}
                       </span>
                       <div className="flex-1 max-w-[180px] h-1 bg-background-tertiary rounded-full overflow-hidden">
                         {/* Visual feedback so the static spinner doesn't read as frozen.
@@ -7885,9 +7891,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 </div>
                 <div>
                   <h4 className={`text-base font-medium ${renderProgress >= 4 ? 'text-label-secondary' : 'text-label-tertiary'}`}>
-                    4. Backing up to global CDN <span className="text-[11px] text-label-tertiary font-normal">(background)</span>
+                    {t('render.step4')} <span className="text-[11px] text-label-tertiary font-normal">{t('render.background')}</span>
                   </h4>
-                  <p className="text-xs text-label-tertiary mt-1">Syncing to Cloudflare Stream's edge network for permanent storage. You can preview / publish / share now — no need to wait.</p>
+                  <p className="text-xs text-label-tertiary mt-1">{t('render.step4Desc')}</p>
                 </div>
               </div>
 
@@ -7896,8 +7902,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    <div className="inline-flex w-16 h-16 bg-green-500/10 text-green-500 rounded-full items-center justify-center mb-4">
                      <CheckCircle size={32} weight="fill" />
                    </div>
-                   <h3 className="text-lg font-bold text-label mb-2">Generation complete</h3>
-                  <p className="text-sm text-label-secondary mb-6">Your video is ready. We're syncing it to the global edge CDN for permanent hosting.</p>
+                   <h3 className="text-lg font-bold text-label mb-2">{t('render.completeTitle')}</h3>
+                  <p className="text-sm text-label-secondary mb-6">{t('render.completeDesc')}</p>
                    
                    {previewVideoUrl && (
                      <div className="my-6">
@@ -7968,7 +7974,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                    });
                                  }
                                }}
-                               aria-label="Replay"
+                               aria-label={t('render.replay')}
                                className="w-16 h-16 rounded-full bg-black/60 backdrop-blur-md flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors relative z-10"
                              >
                                <ArrowLeft size={28} weight="bold" className="text-white transform rotate-[180deg]" /> 
@@ -7992,7 +7998,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                  border: '1px solid rgba(255,255,255,0.3)',
                                }}
                              >
-                               Continue this story
+                               {t('render.continueStory')}
                              </button>
                            </div>
                          )}
@@ -8004,7 +8010,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                        </div>
                        <p className="mt-3 text-[11px] text-label-quaternary flex items-center justify-center gap-1">
                          <CheckCircle size={12} weight="fill" className="text-green-500/70" />
-                         MP4 plays instantly; Cloudflare Stream adaptive transcode finishes in the background.
+                         {t('render.mp4Note')}
                        </p>
                      </div>
                    )}
@@ -8018,9 +8024,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            <Confetti size={20} weight="fill" className="text-emerald-600 dark:text-emerald-400" />
                          </div>
                          <div>
-                           <h4 className="text-base font-medium text-label mb-1">Published to the World Feed</h4>
+                           <h4 className="text-base font-medium text-label mb-1">{t('publish.successTitle')}</h4>
                            <p className="text-sm text-label-secondary leading-relaxed">
-                             Your work is now discoverable by other UVERA users. You can keep creating, or head home to see how it looks in the feed.
+                             {t('publish.successBody')}
                            </p>
                          </div>
                        </div>
@@ -8029,13 +8035,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                            onClick={() => navigate('/')}
                            className="px-5 py-2.5 bg-accent text-white rounded-xl text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-1.5"
                          >
-                           <House size={16} weight="fill" /> Go home
+                           <House size={16} weight="fill" /> {t('publish.goHome')}
                          </button>
                          <button
                            onClick={resetWorkflowState}
                            className="px-5 py-2.5 bg-background border border-background-tertiary text-label rounded-xl text-sm font-medium hover:bg-background-secondary transition-colors cursor-pointer flex items-center gap-1.5"
                          >
-                           <Plus size={16} /> Continue creating
+                           <Plus size={16} /> {t('publish.continueCreating')}
                          </button>
                        </div>
                      </div>
@@ -8048,7 +8054,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    {insertedWorkId && !publishComplete && (
                      <div className="mt-6 mb-6 max-w-lg mx-auto text-left glass-regular rounded-2xl p-5">
                        <h4 className="text-[11px] font-semibold text-label-secondary uppercase tracking-wider mb-4">
-                         Publishing Settings
+                         {t('publish.settingsTitle')}
                        </h4>
 
                        {/* §2026-06-05 #2 — 创作者自助设封面(从视频选帧)。拖滑块 seek
@@ -8058,10 +8064,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          <div className="mb-5 pb-5 border-b border-white/10">
                            <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
                              <ImageIcon size={16} weight="bold" />
-                             Cover frame
+                             {t('publish.coverFrame')}
                            </span>
                            <span className="block text-[12px] text-label-tertiary leading-snug mt-1 mb-3">
-                             Drag to pick the frame shown as your cover. Defaults to 10% in, which skips a black intro.
+                             {t('publish.coverFrameHint')}
                            </span>
                            <div className="relative aspect-video bg-black rounded-lg overflow-hidden border border-white/10">
                              <video
@@ -8101,7 +8107,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                              style={{ accentColor: 'var(--color-accent)' }}
                            />
                            <div className="flex justify-between text-[11px] text-label-tertiary mt-1">
-                             <span>Drag to choose the cover frame</span>
+                             <span>{t('publish.coverDragHint')}</span>
                              <span>{coverDuration ? `${(coverPct * coverDuration).toFixed(1)}s / ${coverDuration.toFixed(1)}s` : '…'}</span>
                            </div>
                          </div>
@@ -8118,10 +8124,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          <span className="flex-1">
                            <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
                              <TreeStructure size={16} weight="bold" />
-                             Allow Branch
+                             {t('publish.allowBranch')}
                            </span>
                            <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
-                             Let others continue your story in new directions while keeping the style, setting, and characters.
+                             {t('publish.allowBranchDesc')}
                            </span>
                          </span>
                        </label>
@@ -8143,25 +8149,25 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                          <span className="flex-1">
                            <span className="flex items-center gap-1.5 text-[15px] font-medium text-label">
                              <DownloadSimple size={16} weight="bold" />
-                             Allow viewers to download
+                             {t('publish.allowDownload')}
                            </span>
                            <span className="block text-[12px] text-label-tertiary leading-snug mt-1">
-                             Show a Download button in the player for everyone who watches. You can change this later in Library.
+                             {t('publish.allowDownloadDesc')}
                            </span>
                          </span>
                        </label>
 
                        <p className="mt-4 text-[11px] text-label-quaternary">
-                         By publishing, you agree to the{' '}
+                         {t('publish.agreePrefix')}{' '}
                          <a
                            href="#"
                            onClick={(e) => e.preventDefault()}
                            className="inline-flex items-center gap-0.5 text-accent hover:opacity-80"
                          >
-                           Content License Terms
+                           {t('publish.contentLicense')}
                            <ArrowSquareOut size={10} weight="bold" />
                          </a>
-                         .
+                         {t('publish.agreeSuffix')}
                        </p>
                      </div>
                    )}
@@ -8171,11 +8177,11 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                    {!publishComplete && (
                      <div className="flex flex-wrap justify-center gap-4">
                        <button onClick={() => { localStorage.removeItem('uvera_story_draft'); deleteDraft(generationMode || 'quick').catch(() => {}); window.location.reload(); }} className="px-6 py-2.5 bg-background-secondary hover:bg-background-tertiary text-label rounded-xl font-medium transition">
-                         Start a new creation
+                         {t('publish.startNew')}
                        </button>
                        {insertedWorkId && (
                          <button onClick={handlePublishToFeed} disabled={isPublishing} className="px-6 py-2.5 flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium transition disabled:opacity-50">
-                           {isPublishing ? 'Publishing…' : 'Publish to World Feed'} <ArrowRight size={18} />
+                           {isPublishing ? t('publish.publishing') : t('publish.publishCta')} <ArrowRight size={18} />
                          </button>
                        )}
                      </div>
@@ -8206,23 +8212,23 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 <Coin size={20} weight="fill" className="text-amber-600 dark:text-amber-400" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-base font-semibold text-label">Not enough tokens</h3>
+                <h3 className="text-base font-semibold text-label">{t('tokens.notEnoughTitle')}</h3>
                 <p className="text-sm text-label-secondary mt-1">
-                  {tokenAlert.context} requires {tokenAlert.required} tokens — your balance is short.
+                  {t('tokens.requiresBody', { context: tokenAlert.context, required: tokenAlert.required })}
                 </p>
               </div>
             </div>
             <div className="bg-background border border-background-tertiary rounded-xl p-3 mb-5 space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-label-secondary">Required</span>
+                <span className="text-label-secondary">{t('tokens.required')}</span>
                 <span className="font-semibold text-label tabular-nums">{tokenAlert.required}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-label-secondary">Your balance</span>
+                <span className="text-label-secondary">{t('tokens.balance')}</span>
                 <span className="font-semibold text-label tabular-nums">{tokenAlert.current}</span>
               </div>
               <div className="flex items-center justify-between pt-1.5 border-t border-background-tertiary">
-                <span className="text-label-secondary">Short by</span>
+                <span className="text-label-secondary">{t('tokens.shortBy')}</span>
                 <span className="font-semibold text-amber-600 dark:text-amber-400 tabular-nums">{Math.max(0, tokenAlert.required - tokenAlert.current)}</span>
               </div>
             </div>
@@ -8231,13 +8237,13 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 onClick={() => setTokenAlert(null)}
                 className="flex-1 px-4 py-2.5 rounded-full border border-background-tertiary text-sm font-medium text-label-secondary hover:bg-background-tertiary transition-colors cursor-pointer"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={() => { setTokenAlert(null); openSubscriptionModal(); }}
                 className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
-                Top up
+                {t('tokens.topUp')}
                 <ArrowRight size={14} />
               </button>
             </div>
@@ -8275,12 +8281,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="text-base font-semibold text-label">
-                  {isEntry ? 'Confirm render' : 'Regenerate storyboard?'}
+                  {isEntry ? t('confirm.renderTitle') : t('confirm.regenTitle')}
                 </h3>
                 <p className="text-sm text-label-secondary mt-1">
                   {isEntry
-                    ? 'Adjust video specs below — cost updates live. Tokens are deducted on confirm; refunded if pipeline fails before video starts.'
-                    : 'A new storyboard image costs tokens each attempt. Tokens are deducted now; if generation fails, they are refunded.'}
+                    ? t('confirm.renderBody')
+                    : t('confirm.regenBody')}
                 </p>
               </div>
             </div>
@@ -8290,10 +8296,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 price lock, not after. */}
             {isEntry && (
               <div className="bg-background border border-background-tertiary rounded-xl p-3 mb-3 space-y-3">
-                <div className="text-xs text-label-tertiary uppercase tracking-wider">Video specs</div>
+                <div className="text-xs text-label-tertiary uppercase tracking-wider">{t('confirm.videoSpecs')}</div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-label-secondary mb-1">Resolution</label>
+                    <label className="block text-xs text-label-secondary mb-1">{t('render.resolution')}</label>
                     <select
                       value={videoResolution}
                       onChange={e => setVideoResolution(e.target.value)}
@@ -8317,7 +8323,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-label-secondary mb-1">Model engine</label>
+                    <label className="block text-xs text-label-secondary mb-1">{t('render.modelEngine')}</label>
                     <select
                       value={videoModel}
                       onChange={e => setVideoModel(e.target.value)}
@@ -8336,12 +8342,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               {isEntry ? (
                 <>
                   <div className="flex items-center justify-between">
-                    <span className="text-label-secondary">Storyboard image</span>
-                    <span className="font-semibold text-label tabular-nums">{storyboardCost} Tokens</span>
+                    <span className="text-label-secondary">{t('confirm.storyboardImage')}</span>
+                    <span className="font-semibold text-label tabular-nums">{t('common.tokensAmount', { count: storyboardCost })}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-label-secondary">Video ({durationSec}s @ {videoResolution})</span>
-                    <span className="font-semibold text-label tabular-nums">{videoCost} Tokens</span>
+                    <span className="text-label-secondary">{t('confirm.videoLine', { seconds: durationSec, resolution: videoResolution })}</span>
+                    <span className="font-semibold text-label tabular-nums">{t('common.tokensAmount', { count: videoCost })}</span>
                   </div>
                   {/* §2026-05-25 fei — show effective rate including model
                       multiplier so user sees WHY Standard costs more than
@@ -8351,27 +8357,27 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                       const base = RESOLUTION_CREDITS_PER_SEC[videoResolution] || 6;
                       const m = getModelMultiplier(videoModel);
                       const eff = Math.ceil(base * m);
-                      const modelLabel = videoModelOptions.find(o => o.id === videoModel)?.label || 'Model';
+                      const modelLabel = videoModelOptions.find(o => o.id === videoModel)?.label || t('confirm.modelFallback');
                       return m === 1
-                        ? `rate: ${base} tokens/sec × ${durationSec}s = ${videoCost}`
-                        : `rate: ${base} × ${m}× (${modelLabel}) ≈ ${eff} tokens/sec`;
+                        ? t('confirm.rateSimple', { base, seconds: durationSec, total: videoCost })
+                        : t('confirm.rateMultiplier', { base, m, model: modelLabel, eff });
                     })()}
                   </div>
                 </>
               ) : (
                 <div className="flex items-center justify-between">
-                  <span className="text-label-secondary">New storyboard image</span>
-                  <span className="font-semibold text-label tabular-nums">{storyboardCost} Tokens</span>
+                  <span className="text-label-secondary">{t('confirm.newStoryboardImage')}</span>
+                  <span className="font-semibold text-label tabular-nums">{t('common.tokensAmount', { count: storyboardCost })}</span>
                 </div>
               )}
               <div className="flex items-center justify-between pt-1.5 border-t border-background-tertiary">
-                <span className="text-label-secondary">Total cost</span>
-                <span className="font-semibold text-accent tabular-nums">{totalCost} Tokens</span>
+                <span className="text-label-secondary">{t('confirm.totalCost')}</span>
+                <span className="font-semibold text-accent tabular-nums">{t('common.tokensAmount', { count: totalCost })}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-label-secondary">Balance after</span>
+                <span className="text-label-secondary">{t('confirm.balanceAfter')}</span>
                 <span className={`font-semibold tabular-nums ${insufficient ? 'text-red-500' : 'text-label'}`}>
-                  {credits - totalCost}{insufficient && ' (insufficient!)'}
+                  {credits - totalCost}{insufficient && t('confirm.insufficientSuffix')}
                 </span>
               </div>
             </div>
@@ -8380,14 +8386,14 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 onClick={() => setPendingRenderConfirm(null)}
                 className="flex-1 px-4 py-2.5 rounded-full border border-background-tertiary text-sm font-medium text-label-secondary hover:bg-background-tertiary transition-colors cursor-pointer"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 onClick={runConfirmedRenderEntry}
                 disabled={insufficient}
                 className="flex-1 px-4 py-2.5 rounded-full bg-accent hover:bg-accent/90 disabled:bg-background-tertiary disabled:text-label-tertiary disabled:cursor-not-allowed text-white text-sm font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
-                {isEntry ? 'Confirm & render' : 'Confirm & regenerate'}
+                {isEntry ? t('confirm.confirmRender') : t('confirm.confirmRegen')}
                 <ArrowRight size={14} />
               </button>
             </div>
