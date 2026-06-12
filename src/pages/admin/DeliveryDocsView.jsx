@@ -9,9 +9,11 @@ import { MagnifyingGlass, FileText, BookOpen, Wrench, Package } from '@phosphor-
  * 单一来源：直接 `?raw` 引入 repo 里的 markdown（构建即最新，零同步脚本）。
  * docs md 改 → 下次部署本 viewer 自动最新。维护纪律见 CLAUDE.md「交付文档维护」。
  *
- * 暴露范围（Leon 2026-06-11 定）：onboarding 全量 + product 全量 +
- * engineering 概览（TECH-STACK / DEPLOY-POLICY / BACKEND-STYLE-GUIDE）。
- * engineering 内部细节（credit-enforcement / known-issues / seedance）不进 viewer。
+ * 暴露范围：onboarding 全量 + product 全量 +
+ * engineering 概览（TECH-STACK / DEPLOY-POLICY / BACKEND-STYLE-GUIDE）
+ *   + 技术参考（api-and-integrations / seedance / credit-enforcement-design，
+ *     §2026-06-12 fei 加入，已 secret 扫描确认无凭据真值）。
+ * engineering 内部工作文档（credit-enforcement-plan 实施计划 / known-issues bug 表）仍不进 viewer。
  * legal（合规）2026-06-11 Leon 决定移出 viewer（仍在 docs/legal/，App /terms 等页照常）。
  *
  * 新增一篇文档 = 这里加一行 `?raw` import + 塞进对应分组。
@@ -34,6 +36,10 @@ import pLegal     from '../../../docs/product/TERMS-LEGAL-OVERVIEW.md?raw';
 import eTech      from '../../../docs/engineering/TECH-STACK.md?raw';
 import eDeploy    from '../../../docs/engineering/DEPLOY-POLICY.md?raw';
 import eStyle     from '../../../docs/engineering/BACKEND-STYLE-GUIDE.md?raw';
+// — Engineering（技术参考，§2026-06-12 fei 加入）—
+import eApi       from '../../../docs/engineering/api-and-integrations.md?raw';
+import eSeedance  from '../../../docs/engineering/seedance-private-asset-library.md?raw';
+import eCredit    from '../../../docs/engineering/credit-enforcement-design.md?raw';
 
 /** 剥掉 YAML frontmatter，返回 { title, body }。title 取 frontmatter 的 title:，
  *  缺失时回退到首个 # 标题，再缺失用传入的 fallback。 */
@@ -83,6 +89,9 @@ const GROUPS = [
       ['e-tech', eTech, '技术栈'],
       ['e-deploy', eDeploy, '部署策略'],
       ['e-style', eStyle, '后端契约风格'],
+      ['e-api', eApi, '前后端 API 与第三方接口'],
+      ['e-seedance', eSeedance, 'Seedance 私有资产库'],
+      ['e-credit', eCredit, '生成积分服务端化设计'],
     ],
   },
 ];

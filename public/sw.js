@@ -670,7 +670,10 @@
 //       from zh-CN at build time), nav/TabBar/Auth/Settings extracted.
 // v127 (2026-06-11): i18n P1 — subscription/library/discover/spark/series
 //       namespaces (321 keys); legacy hardcoded-Chinese strings normalized.
-const CACHE_NAME = 'uvera-v127';
+// v128 (2026-06-12): delivery-docs viewer — 3 engineering 技术参考 added
+//       (api-and-integrations / seedance / credit-enforcement-design) to
+//       the admin 技术 group. New bundle so admin sees the added docs.
+const CACHE_NAME = 'uvera-v128';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
