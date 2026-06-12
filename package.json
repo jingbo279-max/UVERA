@@ -11,6 +11,7 @@
     "deploy": "node scripts/check-deploy-branch.mjs && npm run build && wrangler deploy",
     "preview:cloud": "npx wrangler pages dev dist",
     "release": "node scripts/release.mjs",
+    "backfill:aspect-ratio": "node scripts/backfill-aspect-ratio.mjs",
     "docs:lint": "node scripts/docs/lint.mjs",
     "docs:index": "node scripts/docs/index.mjs",
     "docs:dev": "vitepress dev docs",

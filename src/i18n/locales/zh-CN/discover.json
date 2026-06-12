@@ -44,6 +44,7 @@
   },
   "pagination": {
     "loadMore": "加载更多",
+    "loadingMore": "继续上滑加载",
     "allLoadedRefresh": "已加载全部 · 点击换一批",
     "refresh": "换一批"
   },

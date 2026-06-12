@@ -39,6 +39,7 @@ import * as tus from 'tus-js-client';
 import { STYLES, VIDEO_TYPE_STYLES } from '../data/styles';
 import { t } from '../utils/i18n';
 import { extractStreamUid } from '../utils/streamUrl';
+import { inferRecommendedContentAspectRatio } from '../utils/aspectRatio';
 
 /* §2026-06-05 #1 — 给 CF Stream 视频设默认 poster 帧 = 时长 10%(跳过纯黑首帧)。
  *   create/short 各流程直接写 recommended_content,cover 来自 Stream thumbnail.jpg
@@ -2735,6 +2736,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           tags: baseTags,
           segment_videos: segmentVideos,
         };
+        insertPayload.aspect_ratio = await inferRecommendedContentAspectRatio(insertPayload);
 
         const attemptCombinedInsert = async () => {
           const { data: ins, error: insE } = await supabase
@@ -2778,7 +2780,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               return;
             }
             // Inline retry — single-shot, payload identical
-            const { data: ins } = await supabase.from('recommended_content').insert([{
+            const retryPayload = {
               artist: freshAuth.session.user.id,
               title: generatedScript?.title || 'Multi-segment story',
               video: combinedUrl,
@@ -2786,7 +2788,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               media_kind: 'Video',
               published: false,
               tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
-            }]).select();
+            };
+            retryPayload.aspect_ratio = await inferRecommendedContentAspectRatio(retryPayload);
+            const { data: ins } = await supabase.from('recommended_content').insert([retryPayload]).select();
             if (ins && ins[0]) {
               setInsertedWorkId(ins[0].id);
               setLibrarySaveError(null);
@@ -2958,6 +2962,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           cover: imageUrl,
           video: imageUrl,           // 图片无视频;同填便于 Works 缩略图/点开预览
           media_kind: 'Image',
+          aspect_ratio: await inferRecommendedContentAspectRatio({
+            cover: imageUrl,
+            video: imageUrl,
+            media_kind: 'Image',
+            tags: ['#FreeImage'],
+          }),
           published: false,
           tags: ['#FreeImage'],
         }])
@@ -3154,6 +3164,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         published: false,
         tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#FreeSegment'],
       };
+      insertRow.aspect_ratio = await inferRecommendedContentAspectRatio(insertRow);
 
       const { data: inserted, error: insertErr } = await supabase
         .from('recommended_content')
@@ -3515,6 +3526,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           tags: [VIDEO_TYPE_TAG[videoType] || '#Trailer', '#MultiSegment'],
           segment_videos: freeSegmentVideos,
         };
+        mergePayload.aspect_ratio = await inferRecommendedContentAspectRatio(mergePayload);
         const attemptMergeInsert = async () => {
           const { data: insertedData, error } = await supabase
             .from('recommended_content')
@@ -4003,24 +4015,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           video.src = url;
           video.load();
         });
-        const probeAspectRatio = (videoUrl) => new Promise((resolve) => {
-          try {
-            const v = document.createElement('video');
-            v.preload = 'metadata';
-            v.muted = true;
-            const cleanup = () => { v.src = ''; };
-            v.onloadedmetadata = () => {
-              const w = v.videoWidth;
-              const h = v.videoHeight;
-              cleanup();
-              resolve(w > 0 && h > 0 ? `${w}/${h}` : null);
-            };
-            v.onerror = () => { cleanup(); resolve(null); };
-            setTimeout(() => { cleanup(); resolve(null); }, 5000);
-            v.src = videoUrl;
-          } catch { resolve(null); }
-        });
-
         // §2026-05-22 fei round-2: insert DB row IMMEDIATELY with TOS URL
         //   so Publish flow works even before upload completes. We PATCH
         //   the row's video field after upload succeeds.
@@ -4057,7 +4051,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               // Have session now → re-enter the main insert path. Easiest =
               // recursive call into this whole resumeVideoPolling closure is
               // overkill; just build the payload inline + insert.
-              const probedAR = await probeAspectRatio(outVideoUrl);
               const draftStr = localStorage.getItem('uvera_story_draft');
               const draftData = draftStr ? JSON.parse(draftStr) : {};
               const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
@@ -4070,10 +4063,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                 video: outVideoUrl,
                 cover: currentConceptUrl,
                 media_kind: 'Video',
-                aspect_ratio: probedAR,
                 published: false,
                 tags: baseTags,
               };
+              payload.aspect_ratio = await inferRecommendedContentAspectRatio(payload);
               const { data: ins, error: insE } = await supabase
                 .from('recommended_content').insert([payload]).select();
               if (insE) {
@@ -4108,7 +4101,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
           }
 
           if (authData?.session) {
-            const probedAR = await probeAspectRatio(outVideoUrl);
             const draftStr = localStorage.getItem('uvera_story_draft');
             const draftData = draftStr ? JSON.parse(draftStr) : {};
             const baseTags = [VIDEO_TYPE_TAG[videoType] || '#Trailer'];
@@ -4134,10 +4126,10 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
               video: outVideoUrl,  // initially TOS URL — patched after upload
               cover: currentConceptUrl,  // initially storyboard image — patched after frame capture
               media_kind: 'Video',
-              aspect_ratio: probedAR,
               published: false,
               tags: baseTags,
             };
+            insertPayload.aspect_ratio = await inferRecommendedContentAspectRatio(insertPayload);
             const attemptInsert = async () => {
               const { data: insertedData, error: insertErr } = await supabase
                 .from('recommended_content')

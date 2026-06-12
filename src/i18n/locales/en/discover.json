@@ -45,6 +45,7 @@
   },
   "pagination": {
     "loadMore": "Load more",
+    "loadingMore": "Loading more...",
     "allLoadedRefresh": "All loaded · Tap for a new batch",
     "refresh": "New batch"
   },

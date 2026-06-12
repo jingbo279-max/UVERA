@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CaretLeft, VideoCamera, MagicWand, Plus, Trash, ArrowsLeftRight, ArrowsSplit, CheckCircle, CircleNotch } from '@phosphor-icons/react';
 import { generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream } from '../api/neoaiService';
 import { supabase } from '../api/supabaseClient';
+import { inferRecommendedContentAspectRatio } from '../utils/aspectRatio';
 
 export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
   const [draft, setDraft] = useState(null);
@@ -101,7 +102,7 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
       // Save to recommended_content
       const { data: authData } = await supabase.auth.getSession();
       if (authData?.session) {
-         await supabase.from('recommended_content').insert([{
+         const insertRow = {
            artist: authData.session.user.id,
            title: `[Edited] ${draft.title || 'Video'}`,
            video: permanentVideoUrl,
@@ -109,7 +110,9 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
            media_kind: 'Video',
            published: false,
            tags: ['#Edited']
-         }]);
+         };
+         insertRow.aspect_ratio = await inferRecommendedContentAspectRatio(insertRow);
+         await supabase.from('recommended_content').insert([insertRow]);
       }
       
       setRenderProgress(4);

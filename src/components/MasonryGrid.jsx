@@ -650,6 +650,8 @@ export default function MasonryGrid({
   //   显示"视频不可用"兜底,而不是只剩一块底色 + 点击无反应。video 元数据
   //   成功加载时会清掉该标记(避免"封面挂了但视频其实能播"的误判)。
   const [coverErrors, setCoverErrors] = useState({});
+  const loadMoreSentinelRef = useRef(null);
+  const loadingMoreRef = useRef(false);
 
   /* ── Dark-mode awareness ── */
   const [systemDark, setSystemDark] = useState(false);
@@ -687,6 +689,30 @@ export default function MasonryGrid({
   const hasMoreMobile = isSmallScreen
     && typeof mobilePageLimit === 'number'
     && baseGridItems.length > baseGridItemsLimited.length;
+
+  useEffect(() => {
+    if (!isSmallScreen || typeof mobilePageLimit !== 'number' || !hasMoreMobile || !onLoadMore) return;
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      if (loadingMoreRef.current) return;
+      loadingMoreRef.current = true;
+      onLoadMore();
+    }, {
+      root: null,
+      rootMargin: '480px 0px',
+      threshold: 0,
+    });
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [isSmallScreen, mobilePageLimit, hasMoreMobile, onLoadMore]);
+
+  useEffect(() => {
+    loadingMoreRef.current = false;
+  }, [mobilePageLimit]);
 
   const gridItems = showUpgradePromo
     ? [{ id: '__upgrade_promo__', __isPromo: true }, ...baseGridItemsLimited]
@@ -1144,20 +1170,18 @@ export default function MasonryGrid({
         })()}
       </div>
 
-      {/* §2026-05-23 fei: mobile pagination footer. Renders only on small
-       *   screens when mobilePageLimit is set. "加载更多" extends by another
-       *   page; "换一批" reshuffles the source feed and resets the limit.
-       *   When everything's been loaded, the Load more button becomes a
-       *   "换一批" call-to-action so the user always has a fresh option. */}
+      {/* Mobile infinite scroll footer. The sentinel auto-loads the next page
+       * as users swipe upward near the bottom; refresh remains explicit. */}
       {isSmallScreen && typeof mobilePageLimit === 'number' && (onLoadMore || onRefreshMobile) && (
         <div className="flex flex-col items-center gap-2 mt-5 mb-3">
-          {hasMoreMobile && onLoadMore && (
-            <button
-              onClick={onLoadMore}
-              className="px-5 py-2.5 rounded-full text-sm font-medium bg-white/10 hover:bg-white/15 text-white border border-white/15 backdrop-blur-md transition-colors"
+          {hasMoreMobile && (
+            <div
+              ref={loadMoreSentinelRef}
+              className="h-10 flex items-center justify-center text-xs text-white/45"
+              aria-live="polite"
             >
-              {t('pagination.loadMore')}
-            </button>
+              {t('pagination.loadingMore')}
+            </div>
           )}
           {!hasMoreMobile && onRefreshMobile && (
             <button

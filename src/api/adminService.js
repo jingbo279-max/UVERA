@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { inferRecommendedContentAspectRatio } from '../utils/aspectRatio';
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * 视觉池：沿用既有的 5 色 fallback，映射到 `...item` 之前是 additive —
@@ -175,6 +176,7 @@ export const addRecommendedContent = async (newItem) => {
     media_kind:   newItem.media_kind   || null,
     tags:         tagsArr,
   };
+  payload.aspect_ratio = await inferRecommendedContentAspectRatio(payload);
 
   const { data, error } = await supabase
     .from('recommended_content')
