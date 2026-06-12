@@ -2,7 +2,7 @@
 title: 前后端 API 与第三方接口 参考
 type: reference
 status: active
-owner: Claude
+owner: fei
 created: 2026-06-11
 updated: 2026-06-11
 tags: [api, integrations, backend, third-party, worker]

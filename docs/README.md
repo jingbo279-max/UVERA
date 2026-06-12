@@ -18,7 +18,7 @@
 | 文档 | 状态 | 负责人 | 更新 |
 |------|------|--------|------|
 | [Tech Stack（技术栈）](./engineering/TECH-STACK.md) | 🟢 active | fei | 2026-06-11 |
-| [前后端 API 与第三方接口 参考](./engineering/api-and-integrations.md) | 🟢 active | Claude | 2026-06-11 |
+| [前后端 API 与第三方接口 参考](./engineering/api-and-integrations.md) | 🟢 active | fei | 2026-06-11 |
 | [Seedance 2.0 私有资产库 — 审核上传 + 生成调用 流程与方法](./engineering/seedance-private-asset-library.md) | 🟢 active | Claude | 2026-06-07 |
 | [已知问题 / Bug 临时记录](./engineering/known-issues.md) | 🟢 active | Claude | 2026-06-02 |
 | [生成积分服务端化 + 鉴权 — Design Spec](./engineering/credit-enforcement-design.md) | 🟢 active | fei | 2026-05-30 |
