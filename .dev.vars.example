@@ -23,6 +23,14 @@ SUPABASE_URL=https://wjhdsodlxekvhpahascs.supabase.co
 #   POST /api/admin/team-chat/set-status                       (status flip)
 CLAUDE_ADMIN_API_TOKEN=
 
+# Lark alert bot for production API 5xx / unhandled exception notifications.
+# Configure in Cloudflare as secrets; do not commit real values here:
+#   wrangler secret put LARK_ALERT_WEBHOOK
+# Optional only if the Lark bot enables "签名校验":
+#   wrangler secret put LARK_ALERT_SECRET
+LARK_ALERT_WEBHOOK=
+LARK_ALERT_SECRET=
+
 # (deprecated — not needed by current scripts; kept here only as reference
 # for legacy migrations that might run psql directly via Supabase REST API.
 # If you need direct DB access, Supabase Dashboard → Project Settings →
