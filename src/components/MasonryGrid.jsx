@@ -6,7 +6,6 @@ import ReportContentModal from './ReportContentModal';
 import UnifiedVideoPlayer, { warmHls } from './UnifiedVideoPlayer';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
-import { prewarmStreamPlayback } from '../utils/streamUrl';
 
 /* ─── SPA-safe CTA navigate (used by Hero card + regular card CTA buttons) ─
  * 内部路由（/ 开头且不是 // 协议相对）→ react-router navigate()，避免整页刷新
@@ -704,7 +703,7 @@ export default function MasonryGrid({
       onLoadMore();
     }, {
       root: null,
-      rootMargin: '480px 0px',
+      rootMargin: '720px 0px',
       threshold: 0,
     });
 
@@ -720,15 +719,6 @@ export default function MasonryGrid({
     ? [{ id: '__upgrade_promo__', __isPromo: true }, ...baseGridItemsLimited]
     : baseGridItemsLimited;
   const desktopWarmVisibleIds = new Set();
-  if (!isSmallScreen) {
-    let budget = 0;
-    for (const candidate of gridItems) {
-      if (budget >= 4) break;
-      if (candidate?.__isPromo || !candidate?.video || !visibleCards.has(candidate.id)) continue;
-      desktopWarmVisibleIds.add(candidate.id);
-      budget += 1;
-    }
-  }
 
   return (
     <section className={`${isSmallScreen ? 'px-4 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
@@ -795,45 +785,16 @@ export default function MasonryGrid({
               if (!item.video) return;
               onPrimePlay?.(item);
               warmHls();
-              prewarmStreamPlayback(item.video);
             }}
           >
             <div
               className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
               onMouseEnter={() => {
                 onPrimePlay?.(item);
-                if (item.video) {
-                  warmHls();
-                  prewarmStreamPlayback(item.video);
-                }
                 setHoveredCard(item.id);
-                if (item.video && videoRefs.current[item.id]) {
-                  try {
-                    const video = videoRefs.current[item.id];
-                    if (typeof video.currentTime !== 'undefined') video.currentTime = 0;
-                    if (typeof video.play === 'function') video.play()?.catch?.(() => {});
-                  } catch(e) {}
-                }
-                if (item.audio && audioRefs.current[item.id]) {
-                  const audio = audioRefs.current[item.id];
-                  audio.currentTime = 0;
-                  audio.play();
-                }
               }}
               onMouseLeave={() => {
                 setHoveredCard(null);
-                if (item.video && videoRefs.current[item.id]) {
-                  try {
-                    const video = videoRefs.current[item.id];
-                    if (typeof video.pause === 'function') video.pause();
-                    if (typeof video.currentTime !== 'undefined') video.currentTime = 0;
-                  } catch(e) {}
-                }
-                if (item.audio && audioRefs.current[item.id]) {
-                  const audio = audioRefs.current[item.id];
-                  audio.pause();
-                  audio.currentTime = 0;
-                }
               }}
             >
               {/* Media area
@@ -914,7 +875,15 @@ export default function MasonryGrid({
                     native <video> path. Same lifecycle for both URL flavors,
                     no iframe mount cost on hover. */}
                 {item.video && visibleCards.has(item.id) && (() => {
-                  const shouldWarmVideo = hoveredCard === item.id || desktopWarmVisibleIds.has(item.id);
+                  // §2026-06-15 fei: hover-then-play, cold-keep-metadata. The old
+                  //   `desktopWarmVisibleIds` Set was dead code (declared empty,
+                  //   never populated) so all cards stayed at `preload="metadata"`
+                  //   + `prefetchFirstFragment={false}` even on hover — user had
+                  //   to wait 500-1500ms for the first segment AFTER hovering,
+                  //   which is exactly the "video slow on hover" complaint.
+                  //   New policy: hover ⇒ full auto-prefetch + autoplay; otherwise
+                  //   keep metadata only. Mobile (no hover) stays at metadata.
+                  const shouldWarmVideo = hoveredCard === item.id;
                   return (
                     <UnifiedVideoPlayer
                     ref={el => {

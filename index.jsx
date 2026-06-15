@@ -497,6 +497,7 @@ function IndexPage() {
   );
   const [sparkItemId,         setSparkItemId]        = useState(pathImmerseId);
   const [primedImmerseItemId, setPrimedImmerseItemId] = useState(pathImmerseId);
+  const [instantImmerseItemId, setInstantImmerseItemId] = useState(null);
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Discover grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
@@ -740,9 +741,12 @@ function IndexPage() {
      * lazy 多半未加载,提前 import 让浮层挂载即就绪,消除"先闪 Discover"。 */
     importSparkMode();
     setPrimedImmerseItemId(itemId || null);
+    setInstantImmerseItemId(itemId || null);
     setDiscoverView('immerse');
     setSparkItemId(itemId);
-    if (itemId) navigate(`/discover/s/${itemId}`);
+    if (itemId) {
+      requestAnimationFrame(() => navigate(`/discover/s/${itemId}`));
+    }
   }, [navigate]);
 
   useEffect(() => {
@@ -760,6 +764,21 @@ function IndexPage() {
     }
     const t = window.setTimeout(run, 150);
     return () => window.clearTimeout(t);
+  }, [activeSection, discoverView]);
+
+  useEffect(() => {
+    if (activeSection !== 'discover' || discoverView !== 'browse') return;
+    const ensurePreconnect = (href) => {
+      if (document.head.querySelector(`link[data-uvera-preconnect="${href}"]`)) return;
+      const link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = href;
+      link.crossOrigin = 'anonymous';
+      link.dataset.uveraPreconnect = href;
+      document.head.appendChild(link);
+    };
+    ensurePreconnect('https://videodelivery.net');
+    ensurePreconnect('https://iframe.cloudflarestream.com');
   }, [activeSection, discoverView]);
 
   const exitImmerse = useCallback(() => {
@@ -897,6 +916,9 @@ function IndexPage() {
     : shuffledMediaItems;
   const primedImmerseItem = primedImmerseItemId
     ? shuffledMediaItems.find(i => i.id === primedImmerseItemId)
+    : null;
+  const instantImmerseItem = instantImmerseItemId
+    ? shuffledMediaItems.find(i => i.id === instantImmerseItemId)
     : null;
 
   /* Discover "关注" Tab — show works whose author is in the user's
@@ -1599,8 +1621,35 @@ function IndexPage() {
                   poster={primedImmerseItem.cover}
                   muted
                   playsInline
-                  preload="auto"
-                  prefetchFirstFragment
+                  preload="metadata"
+                  />
+              </div>
+            )}
+
+            {isImmerseOpen && instantImmerseItem?.video && (
+              <div
+                aria-hidden="true"
+                className="dark"
+                style={{
+                  position: 'fixed',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  zIndex: 101,
+                  background: 'var(--create-bg)',
+                  pointerEvents: 'none',
+                }}
+              >
+                <UnifiedVideoPlayer
+                  key={`instant-${instantImmerseItem.id}`}
+                  src={instantImmerseItem.video}
+                  poster={instantImmerseItem.cover}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  showLoadingOverlay
+                  className="absolute inset-0 w-full h-full object-contain"
                 />
               </div>
             )}
@@ -1636,7 +1685,7 @@ function IndexPage() {
                   style={{
                     position: 'fixed',
                     top: 0, right: 0, bottom: 0, left: 0,
-                    zIndex: 100,
+                    zIndex: 102,
                   }}
                 >
                   <div
@@ -1725,6 +1774,10 @@ function IndexPage() {
                     followingUsers={followingUsers}
                     onToggleFollow={toggleFollow}
                     currentUserId={currentUserId}
+                    onReadyForHandoff={() => {
+                      if (!instantImmerseItemId) return;
+                      setTimeout(() => setInstantImmerseItemId(null), 120);
+                    }}
                   />
 
                   {/* Mobile 退出按钮 — 固定在模态左上角（mobile 视频区 = viewport，

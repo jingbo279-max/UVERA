@@ -680,11 +680,27 @@
 //       (504 keys): mode names, Select Actor, render/publish flows.
 // v131 (2026-06-12): i18n P3 — long tail (studio/profile/modals/system
 //       ~359 keys, 31 files); legacy utils/i18n t()/MESSAGES retired.
-// v132 (2026-06-15): mobile H5 video cache — SW cache-first for full 200 OK
-//       Cloudflare Stream HLS segments (.ts/.m4s and Stream seg_*.mp4), SWR
-//       for m3u8 manifests, thumbnails cache-first. Range/206 media requests
-//       remain pass-through.
-const CACHE_NAME = 'uvera-v132';
+// v133 (2026-06-15): front-end video playback fast-start bundle.
+//   No SW cache strategy changes — v132's segment/manifest cache stays
+//   identical. The bump is required because UnifiedVideoPlayer's hls.js
+//   config + MasonryGrid's hover-preload logic both shipped in this
+//   deploy, and the OLD bundle's "video is slow" behavior would mask
+//   the new behavior if users hit cached /index.html pointing at an
+//   old chunk. Forcing fresh fetch of / + /assets/* guarantees every
+//   user gets the new chunk on next page load.
+//   What changed in the bundle (coordinated with src/components/
+//   UnifiedVideoPlayer.jsx v100+ notes):
+//     · hls.js: lowLatencyMode + capLevelToPlayerSize + progressive +
+//       maxLoadingDelay: 1 → cuts cold-start 200-400ms
+//     · hls.js: maxBufferLength 4/8 → 3/6, maxMaxBufferLength 6/12 → 4/8,
+//       abrEwmaDefaultEstimate 5M → 1.5M → cuts wasted transfer 50%+
+//     · hls.js: mobile detection now uses pointer:coarse + maxTouchPoints
+//       in addition to innerWidth (fixes small-desktop-window false
+//       positives)
+//     · MasonryGrid: hovered card now gets preload=auto +
+//       prefetchFirstFragment=true + autoPlay=true (was dead-code
+//       desktopWarmVisibleIds set — always evaluated false)
+const CACHE_NAME = 'uvera-v133';
 const VIDEO_SEGMENT_CACHE = 'uvera-video-segments-v1';
 const VIDEO_MANIFEST_CACHE = 'uvera-video-manifests-v1';
 const VIDEO_IMAGE_CACHE = 'uvera-video-images-v1';

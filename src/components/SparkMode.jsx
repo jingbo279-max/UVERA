@@ -83,6 +83,7 @@ export default function SparkMode({
   onRefreshFeed,         // §2026-05-23 fei: () => void — called from "all caught up" overlay
                          //   when user reaches end of feed. Parent should re-fetch and pass
                          //   updated allItems. If omitted, the refresh button is hidden.
+  onReadyForHandoff,
 }) {
   const { t } = useTranslation('spark');
   /* ── Feed ─────────────────────────────────────────────────────────────────
@@ -486,6 +487,7 @@ export default function SparkMode({
    * 切 item 自动重拉;total 实时驱动 action row / pane 顶的 Comments·N。 */
   const commentsApi = useComments(item?.id, { initialCount: item?.commentsCount || 0 });
   const [mobileCommentsOpen, setMobileCommentsOpen] = useState(false);
+  const handoffReadyItemRef = useRef(null);
   // action row / pane 显示的评论数:优先用 hook 实时 total,初始回退 feed 静态值
   const liveCommentsCount = commentsApi.total;
 
@@ -543,6 +545,16 @@ export default function SparkMode({
     setPlaybackRate(1); // 倍速不跨 item 持久（Leon 2026-04-25）
     setIsPlaying(true); // 保证切换视频时自动播放
   }, [item?.id, item?.video, readStoredPosition]);
+  useEffect(() => {
+    handoffReadyItemRef.current = null;
+  }, [item?.id]);
+
+  const signalReadyForHandoff = useCallback(() => {
+    if (!item?.id) return;
+    if (handoffReadyItemRef.current === item.id) return;
+    handoffReadyItemRef.current = item.id;
+    onReadyForHandoff?.();
+  }, [item?.id, onReadyForHandoff]);
 
 
   /* ── Scrubbing (drag progress bar to seek) ─────────────────────────────── */
@@ -1562,10 +1574,12 @@ export default function SparkMode({
                           // §2026-06-04 — 不再 recordMeasuredAR(已废弃 JS box,改 object-contain
                           // 让浏览器按 intrinsic AR letterbox)。仅 active slot 取 duration。
                           if (isActive) {
+                            signalReadyForHandoff();
                             const d = e.currentTarget.duration;
                             if (d && isFinite(d)) setDuration(d);
                           }
                         }}
+                        onPlay={isActive ? signalReadyForHandoff : undefined}
                         onTimeUpdate={isActive ? ((t) => handleUnifiedTimeUpdate(t, mobileVideoRef)) : undefined}
                         /* §2026-05-23 fei: sync React isMuted ↔ actual video.muted.
                            UnifiedVideoPlayer's iOS-autoplay fallback flips
@@ -2175,6 +2189,8 @@ export default function SparkMode({
                     onAutoplayChange={setAutoPlayEnabled}
                     className="absolute inset-0 w-full h-full object-contain"
                     onEnded={handleEnded}
+                    onPlay={signalReadyForHandoff}
+                    onLoadedMetadata={signalReadyForHandoff}
                     onTimeUpdate={(t) => handleUnifiedTimeUpdate(t, videoRef)}
                     /* §2026-05-23 fei: sync isMuted with actual video.muted —
                        see mobile branch for the why. */
