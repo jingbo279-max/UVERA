@@ -2,11 +2,12 @@
    UVERA Service Worker — PWA offline shell + cache strategy
    ───────────────────────────────────────────────────────────────────────────
    Strategy: Network-first for navigation & API, Cache-first for static assets.
-   Critical: NEVER intercept video/audio/Range requests — browsers issue
-   HTTP Range requests for media playback and the server returns 206 Partial
-   Content; Cache API rejects 206 responses with TypeError, which then takes
-   down the entire FetchEvent. This SW used to do that and broke playback
-   for every user-uploaded video on Discover.
+   Critical: NEVER cache Range/206 media responses — browsers issue HTTP Range
+   requests for media playback and the server returns 206 Partial Content;
+   Cache API rejects 206 responses with TypeError, which then takes down the
+   entire FetchEvent. This SW used to do that and broke playback for every
+   user-uploaded video on Discover. Full 200 OK HLS manifests/segments are
+   cached explicitly below; Range requests still pass straight through.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 // Bump on each policy change so old SW + caches get evicted.
@@ -679,7 +680,14 @@
 //       (504 keys): mode names, Select Actor, render/publish flows.
 // v131 (2026-06-12): i18n P3 — long tail (studio/profile/modals/system
 //       ~359 keys, 31 files); legacy utils/i18n t()/MESSAGES retired.
-const CACHE_NAME = 'uvera-v131';
+// v132 (2026-06-15): mobile H5 video cache — SW cache-first for full 200 OK
+//       Cloudflare Stream HLS segments (.ts/.m4s and Stream seg_*.mp4), SWR
+//       for m3u8 manifests, thumbnails cache-first. Range/206 media requests
+//       remain pass-through.
+const CACHE_NAME = 'uvera-v132';
+const VIDEO_SEGMENT_CACHE = 'uvera-video-segments-v1';
+const VIDEO_MANIFEST_CACHE = 'uvera-video-manifests-v1';
+const VIDEO_IMAGE_CACHE = 'uvera-video-images-v1';
 
 // Shell files to pre-cache on install (lightweight — just the app shell)
 const PRECACHE_URLS = [
@@ -767,6 +775,84 @@ const MEDIA_HOSTS = [
 
 // Path-extension match for media files served from any host.
 const MEDIA_EXT_RE = /\.(mp4|webm|mov|m3u8|ts|mp3|wav|ogg|aac|flac)(\?|$)/i;
+const HLS_SEGMENT_RE = /(?:\.(?:ts|m4s)(?:\?|$)|\/(?:video|audio)\/[^/]+\/seg_[^/?]+\.mp4(?:\?|$))/i;
+const HLS_MANIFEST_RE = /\.m3u8(\?|$)/i;
+
+const isStreamDeliveryHost = (url) => (
+  url.hostname === 'videodelivery.net'
+  || url.hostname === 'iframe.cloudflarestream.com'
+  || url.hostname.endsWith('.cloudflarestream.com')
+);
+
+const isStreamThumbnail = (url) => (
+  isStreamDeliveryHost(url)
+  && (url.pathname.includes('/thumbnails/') || /\.(jpg|jpeg|png|webp)(\?|$)/i.test(url.pathname))
+);
+
+const cacheableVideoRequestKind = (request) => {
+  if (request.method !== 'GET') return null;
+  // Range responses are partial media state. Let the browser/CDN handle them.
+  if (request.headers.get('range')) return null;
+  try {
+    const url = new URL(request.url);
+    if (!isStreamDeliveryHost(url)) return null;
+    if (HLS_SEGMENT_RE.test(url.pathname)) return 'segment';
+    if (HLS_MANIFEST_RE.test(url.pathname)) return 'manifest';
+    if (isStreamThumbnail(url)) return 'image';
+  } catch { /* ignore malformed URLs */ }
+  return null;
+};
+
+const handleCacheFirst = async (request, cacheName) => {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+
+  try {
+    const response = await fetch(request);
+    // Only persist complete, inspectable responses. Never cache 206/opaque.
+    if (response && response.status === 200 && response.type !== 'opaque') {
+      cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch {
+    return new Response('', { status: 504, statusText: 'Offline' });
+  }
+};
+
+const handleManifestSWR = async (request) => {
+  const cache = await caches.open(VIDEO_MANIFEST_CACHE);
+  const cached = await cache.match(request);
+  const networkPromise = fetch(request)
+    .then((response) => {
+      if (response && response.status === 200 && response.type !== 'opaque') {
+        cache.put(request, response.clone()).catch(() => {});
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    networkPromise.catch(() => {});
+    return cached;
+  }
+
+  const fresh = await networkPromise;
+  return fresh || new Response('#EXTM3U\n', {
+    status: 504,
+    statusText: 'Offline',
+    headers: { 'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8' },
+  });
+};
+
+const handleVideoCache = (request) => {
+  const kind = cacheableVideoRequestKind(request);
+  if (!kind) return null;
+  if (kind === 'segment') return handleCacheFirst(request, VIDEO_SEGMENT_CACHE);
+  if (kind === 'manifest') return handleManifestSWR(request);
+  if (kind === 'image') return handleCacheFirst(request, VIDEO_IMAGE_CACHE);
+  return null;
+};
 
 const isMediaRequest = (request) => {
   if (request.headers.get('range')) return true;
@@ -815,8 +901,14 @@ self.addEventListener('activate', (event) => {
 
     if (hasShell) {
       const keys = await caches.keys();
+      const keep = new Set([
+        CACHE_NAME,
+        VIDEO_SEGMENT_CACHE,
+        VIDEO_MANIFEST_CACHE,
+        VIDEO_IMAGE_CACHE,
+      ]);
       await Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))
       );
     }
     // else: keep old caches as a fallback; next install pass will retry.
@@ -833,11 +925,15 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   if (!request.url.startsWith('http')) return;
 
-  // ── Bail out for media requests ──
-  // Video/audio playback issues HTTP Range requests; the server returns
-  // 206 Partial Content; cache.put() rejects 206 with TypeError. Skip
-  // these entirely so the browser's HTTP stack handles streaming +
-  // caching natively. This was the actual bug behind the May-9 report.
+  const videoCacheResponse = handleVideoCache(request);
+  if (videoCacheResponse) {
+    event.respondWith(videoCacheResponse);
+    return;
+  }
+
+  // ── Bail out for other media requests ──
+  // Range / non-HLS media playback stays in the browser's HTTP stack. The
+  // video cache branch above only handles complete 200 OK HLS resources.
   if (isMediaRequest(request)) return;
 
   // API / Supabase calls — always network, never cache

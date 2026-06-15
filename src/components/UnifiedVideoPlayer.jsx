@@ -430,8 +430,8 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
 
       const hls = new Hls({
         // §2026-05-23 fei: swipe-smoothness tuning.
-        maxBufferLength: 30,      // 30s ahead buffer (default 30)
-        maxMaxBufferLength: 60,   // hard ceiling
+        maxBufferLength: isCoarsePointer ? 60 : 30,      // mobile gets a larger forward buffer
+        maxMaxBufferLength: isCoarsePointer ? 120 : 60,  // hard ceiling
         enableWorker: true,       // off-main-thread parsing
         // Fetch first fragment immediately on attach — don't wait for
         // play() to be called. Critical for SparkMode pre-rendered next
@@ -440,7 +440,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         // of round-tripping for the first segment first.
         startFragPrefetch: shouldPrefetchFirstFragment,
         // Lower buffer-start threshold so we play sooner (default 10s).
-        maxBufferHole: 0.5,
+        maxBufferHole: isCoarsePointer ? 0.3 : 0.5,
         // Don't wait for an extra-large buffer to start playback —
         // half a segment is enough.
         // §2026-06-03 fei — fix "videos start at 240p, only climb to HD after
@@ -475,7 +475,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         // §2026-05-23: be aggressive about back-buffer eviction to free
         // memory on iOS where multiple pre-rendered slots compete for the
         // ~4-6 simultaneous decoder slots.
-        backBufferLength: 10,
+        backBufferLength: isCoarsePointer ? 5 : 10,
       });
       hlsInstanceRef.current = hls;
 
@@ -502,6 +502,18 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
           width: l.width,
           bitrate: l.bitrate,
         }));
+        /* §2026-06-15 fei — mobile H5 smoothness: keep ABR auto, but cap the
+         * highest automatic rung on coarse-pointer devices to 720p when the
+         * ladder has that tier. Users can still manually choose a level where
+         * a caller exposes quality controls; this only stops auto from burning
+         * bandwidth/decoder budget on 1080p while swiping. */
+        if (isCoarsePointer && ls.length > 1) {
+          const capIdx = ls.reduce((best, level) => {
+            const tier = levelShortEdge(level);
+            return tier && tier <= 720 ? level.index : best;
+          }, 0);
+          try { hls.autoLevelCapping = capIdx; } catch { /* ignore */ }
+        }
         // §2026-05-28 Leon round-89 — diagnostic log:让 Leon 看 hls.js 实际
         // 给的 levels。CF Stream 单 ladder 视频会只给 1 个 level,Resolution
         // dropdown tier 切不了不是 frontend bug 是 CF Stream 转码没生成多档。

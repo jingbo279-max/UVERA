@@ -55,6 +55,8 @@ const AXIS_LOCK_PX      = 12;   // px of movement before axis is locked
 const RUBBER_COEFF      = 0.18; // resistance coefficient at boundaries
 const TAP_MAX_MS        = 300;  // finger lift-off within this window = tap
 const TAP_MAX_DRIFT     = 14;   // total finger drift tolerance for a tap
+const SPARK_POSITION_CACHE_KEY = 'uvera:spark:positions:v1';
+const SPARK_POSITION_CACHE_LIMIT = 20;
 
 export default function SparkMode({
   allItems = [],
@@ -327,6 +329,8 @@ export default function SparkMode({
   const [currentTime,  setCurrentTime]  = useState(0);
   const [duration,     setDuration]     = useState(0);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const currentTimeRef = useRef(0);
+  useEffect(() => { currentTimeRef.current = currentTime; }, [currentTime]);
   const PLAYBACK_RATES = [1, 1.25, 1.5, 2, 0.75];
   const cyclePlaybackRate = useCallback(() => {
     setPlaybackRate((rate) => {
@@ -378,6 +382,61 @@ export default function SparkMode({
    *       这里先保留 onContinue placeholder，等 API 就位再接线。*/
   const [endedIds, setEndedIds] = useState(() => new Set());
   const positionMap = useRef(new Map());
+  const lastPositionPersistAt = useRef(0);
+
+  const readStoredPosition = useCallback((itemId, src) => {
+    if (!itemId) return undefined;
+    const memoryHit = positionMap.current.get(itemId);
+    if (typeof memoryHit === 'number') return memoryHit;
+    if (typeof window === 'undefined') return undefined;
+    try {
+      const raw = sessionStorage.getItem(SPARK_POSITION_CACHE_KEY);
+      if (!raw) return undefined;
+      const entries = JSON.parse(raw);
+      const rec = entries?.[itemId];
+      if (!rec) return undefined;
+      if (rec.src && src && rec.src !== src) return undefined;
+      const time = Number(rec.time);
+      if (!Number.isFinite(time) || time <= 0) return undefined;
+      positionMap.current.set(itemId, time);
+      return time;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const persistStoredPosition = useCallback((itemId, src, time, { force = false } = {}) => {
+    if (!itemId || !Number.isFinite(time) || time < 0) return;
+    positionMap.current.set(itemId, time);
+    if (typeof window === 'undefined') return;
+    const now = Date.now();
+    if (!force && now - lastPositionPersistAt.current < 2000) return;
+    lastPositionPersistAt.current = now;
+    try {
+      const raw = sessionStorage.getItem(SPARK_POSITION_CACHE_KEY);
+      const entries = raw ? JSON.parse(raw) : {};
+      entries[itemId] = { src: src || null, time, updatedAt: now };
+      const trimmed = Object.entries(entries)
+        .sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0))
+        .slice(0, SPARK_POSITION_CACHE_LIMIT);
+      sessionStorage.setItem(SPARK_POSITION_CACHE_KEY, JSON.stringify(Object.fromEntries(trimmed)));
+    } catch {
+      // sessionStorage may be unavailable in private mode; memory map still works.
+    }
+  }, []);
+
+  const clearStoredPosition = useCallback((itemId) => {
+    if (!itemId) return;
+    positionMap.current.delete(itemId);
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = sessionStorage.getItem(SPARK_POSITION_CACHE_KEY);
+      if (!raw) return;
+      const entries = JSON.parse(raw);
+      delete entries[itemId];
+      sessionStorage.setItem(SPARK_POSITION_CACHE_KEY, JSON.stringify(entries));
+    } catch { /* ignore */ }
+  }, []);
 
   /* ── Desktop video ref ────────────────────────────────────────────────── */
   const videoRef = useRef(null);
@@ -478,11 +537,12 @@ export default function SparkMode({
 
   /* ── Reset video time / duration / playback rate on item change ────────── */
   useEffect(() => {
-    setCurrentTime(0);
+    const saved = item ? readStoredPosition(item.id, item.video) : undefined;
+    setCurrentTime(saved ?? 0);
     setDuration(0);
     setPlaybackRate(1); // 倍速不跨 item 持久（Leon 2026-04-25）
     setIsPlaying(true); // 保证切换视频时自动播放
-  }, [item?.id]);
+  }, [item?.id, item?.video, readStoredPosition]);
 
 
   /* ── Scrubbing (drag progress bar to seek) ─────────────────────────────── */
@@ -530,9 +590,9 @@ export default function SparkMode({
   /* ── Desktop: restore position / reset on video change ──────────────── */
   useEffect(() => {
     if (isSmallScreen || !videoRef.current || !item) return;
-    const saved = positionMap.current.get(item.id);
+    const saved = readStoredPosition(item.id, item.video);
     try { videoRef.current.currentTime = saved ?? 0; } catch { /* noop */ }
-  }, [item?.id, isSmallScreen]);
+  }, [item?.id, item?.video, isSmallScreen, readStoredPosition]);
 
   /* ── Desktop: play / pause (ended 时不 auto-play，等用户选「重播/接龙」) */
   useEffect(() => {
@@ -545,9 +605,9 @@ export default function SparkMode({
   const mobileVideoRef = useRef(null);
   useEffect(() => {
     if (!isSmallScreen || !mobileVideoRef.current || !item) return;
-    const saved = positionMap.current.get(item.id);
+    const saved = readStoredPosition(item.id, item.video);
     try { mobileVideoRef.current.currentTime = saved ?? 0; } catch { /* noop */ }
-  }, [item?.id, isSmallScreen]);
+  }, [item?.id, item?.video, isSmallScreen, readStoredPosition]);
 
   /* ── §2026-06-11 isPlaying ← video 事件单向同步(video 为事实来源)─────────
    * isPlaying 此前是"愿望状态",video 实际可背离(iOS NotAllowedError 拒播、
@@ -826,7 +886,7 @@ export default function SparkMode({
 
   const handleUnifiedTimeUpdate = useCallback((t, sourceRef) => {
     if (!item) return;
-    positionMap.current.set(item.id, t);
+    persistStoredPosition(item.id, item.video, t);
     setCurrentTime(t);
     const d = sourceRef.current?.duration;
     if (d && isFinite(d)) {
@@ -834,7 +894,15 @@ export default function SparkMode({
     }
     /* §2026-05-30 round-106 增量C — 删 dead Branch prefetch 触发(原 d-t<=1.5
        时 query #Parent;Branch round-105 已停,短视频改原生 loop self,无需 prefetch)。 */
-  }, [item, index]);
+  }, [item, persistStoredPosition]);
+
+  useEffect(() => {
+    return () => {
+      if (item?.id && currentTimeRef.current > 0) {
+        persistStoredPosition(item.id, item.video, currentTimeRef.current, { force: true });
+      }
+    };
+  }, [item?.id, item?.video, persistStoredPosition]);
 
   const handleQuickBranch = useCallback(() => {
     if (!item) return;
@@ -922,7 +990,7 @@ export default function SparkMode({
   const togglePlay = useCallback(() => {
     if (item && endedIds.has(item.id)) {
       setEndedIds((prev) => { const n = new Set(prev); n.delete(item.id); return n; });
-      positionMap.current.delete(item.id);
+      clearStoredPosition(item.id);
       const ref = isSmallScreen ? mobileVideoRef.current : videoRef.current;
       if (ref) {
         try { ref.currentTime = 0; } catch { /* CF Stream 偶发抛错，忽略 */ }
@@ -946,7 +1014,7 @@ export default function SparkMode({
       return;
     }
     setIsPlaying((v) => !v);
-  }, [item?.id, endedIds, isSmallScreen]);
+  }, [item?.id, endedIds, isSmallScreen, clearStoredPosition]);
   const goPrev = useCallback(() => canPrev && setIndex((i) => i - 1), [canPrev]);
   const goNext = useCallback(() => canNext && setIndex((i) => i + 1), [canNext]);
 
