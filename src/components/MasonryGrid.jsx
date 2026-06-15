@@ -871,7 +871,7 @@ export default function MasonryGrid({
                       }
                     }}
                     className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-                      hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
+                      !isSmallScreen && hoveredCard === item.id && item.video && visibleCards.has(item.id) ? 'opacity-0' : 'opacity-100'
                     }`}
                   />
                 )}
@@ -880,8 +880,14 @@ export default function MasonryGrid({
                     §2026-05-23 fei: UnifiedVideoPlayer collapses what used
                     to be a CF Stream / direct-mp4 branch into a single
                     native <video> path. Same lifecycle for both URL flavors,
-                    no iframe mount cost on hover. */}
-                {item.video && visibleCards.has(item.id) && (() => {
+                    no iframe mount cost on hover.
+
+                    §2026-06-15 fei: H5/small-screen browse cards stay cover-only.
+                    Mounting UnifiedVideoPlayer for every visible card creates many
+                    hls.js instances + manifest parses behind the immerse player.
+                    Mobile users do not get hover preview, so defer video creation
+                    until the actual immerse player opens. */}
+                {!isSmallScreen && item.video && visibleCards.has(item.id) && (() => {
                   // §2026-06-15 fei (round 2 — viewport-wide prewarm):
                   //   Old `shouldWarmVideo = hoveredCard` only triggered for
                   //   hovered cards. Mobile (no hover event ever fires) and

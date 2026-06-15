@@ -1487,9 +1487,11 @@ export default function SparkMode({
                    line ~1438)。视频之外的 letterbox 空白自然继承同款 ambient。 */
                 style={{ position: 'relative', height: SH, background: 'transparent', overflow: 'hidden' }}
               >
-                {/* 图片条目（无 video，仅 cover）静态显示 — 多图横滑 carousel 为后续任务。
-                 * 与 video 分支互斥：有 video 走下面的 CF/native branch；纯图片走此处。 */}
-                {slotItem && !slotItem.video && slotItem.cover && (
+                {/* Non-active H5 slots stay poster-only.
+                 *   Mounting hls.js for prev/next with preload="metadata" can still
+                 *   trigger fragment fetches on Chrome, which competes with the
+                 *   active video. Keep only the active slot as a real player. */}
+                {slotItem && (!slotItem.video || !isActive) && slotItem.cover && (
                   <img
                     src={slotItem.cover}
                     alt=""
@@ -1501,23 +1503,8 @@ export default function SparkMode({
                     draggable={false}
                   />
                 )}
-                {/* §2026-05-22 fei: include prev slot (pos===0) in the pre-render.
-                 *
-                 *   Original policy: render active (pos=1) + next (pos=2), skip prev (pos=0)
-                 *   to save bandwidth.
-                 *   Bug fei reported: swipe-down (to PREVIOUS video) caused "卡在黑屏"
-                 *   on iOS Safari — video element wasn't pre-mounted, so swipe forced
-                 *   fresh mount + metadata fetch from scratch (~1-3s of black on iOS).
-                 *
-                 *   New policy: pre-render all 3 slots (prev / active / next). Non-active
-                 *   slots use preload="metadata" (only ~50KB per video, just enough for
-                 *   duration + first frame), so bandwidth cost is minimal compared to
-                 *   the active video's full stream. Trade ~50KB per swipe-back for
-                 *   smooth UX.
-                 *
-                 *   non-active slot: autoplay=false, muted, no handlers — browser
-                 *   downloads metadata only. */}
-                {slotItem && slotItem.video && (isActive || pos === 0 || pos === 2) && (() => {
+                {/* Active slot only: one real HLS player in H5 immerse. */}
+                {slotItem && slotItem.video && isActive && (() => {
                   /* §2026-05-22 fei: 双 player 时代结束。
                    *   之前 Stream URL → <Stream> iframe, 直链 mp4 → <video>,
                    *   两个 player 各有各的 lifecycle, iframe 在 iOS swipe-back
@@ -1598,17 +1585,6 @@ export default function SparkMode({
                           }
                         }) : undefined}
                       />
-                      {/* Prefetched branch (hidden) — uses UnifiedVideoPlayer too.
-                          Metadata-only preload so it doesn't fight active for bandwidth. */}
-                      {isActive && prefetchedBranch && prefetchedBranch.parentId === slotItem.id && prefetchedBranch.branch.video && (
-                        <div style={{ display: 'none' }}>
-                          <UnifiedVideoPlayer
-                            src={prefetchedBranch.branch.video}
-                            preload="metadata"
-                            muted
-                          />
-                        </div>
-                      )}
                     </>
                   );
                 })()}
