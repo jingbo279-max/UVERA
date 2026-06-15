@@ -691,6 +691,13 @@ export default function MasonryGrid({
     && typeof mobilePageLimit === 'number'
     && baseGridItems.length > baseGridItemsLimited.length;
 
+  /* §2026-06-15 fei (round 2): viewport-prewarm dedup set. Tracks which
+   *   visible cards have already triggered prewarmStreamPlayback + warmHls
+   *   in this render pass, so the IIFE inside the card JSX only fires the
+   *   side-effect once per item per session. A useRef (not useState) because
+   *   we never need to re-render on this; it's a side-effect latch. */
+  const shouldWarmVideoRef = useRef(new Set());
+
   useEffect(() => {
     if (!isSmallScreen || typeof mobilePageLimit !== 'number' || !hasMoreMobile || !onLoadMore) return;
     const sentinel = loadMoreSentinelRef.current;
@@ -875,14 +882,31 @@ export default function MasonryGrid({
                     native <video> path. Same lifecycle for both URL flavors,
                     no iframe mount cost on hover. */}
                 {item.video && visibleCards.has(item.id) && (() => {
-                  // §2026-06-15 fei: hover-then-play, cold-keep-metadata. The old
-                  //   `desktopWarmVisibleIds` Set was dead code (declared empty,
-                  //   never populated) so all cards stayed at `preload="metadata"`
-                  //   + `prefetchFirstFragment={false}` even on hover — user had
-                  //   to wait 500-1500ms for the first segment AFTER hovering,
-                  //   which is exactly the "video slow on hover" complaint.
-                  //   New policy: hover ⇒ full auto-prefetch + autoplay; otherwise
-                  //   keep metadata only. Mobile (no hover) stays at metadata.
+                  // §2026-06-15 fei (round 2 — viewport-wide prewarm):
+                  //   Old `shouldWarmVideo = hoveredCard` only triggered for
+                  //   hovered cards. Mobile (no hover event ever fires) and
+                  //   desktop cold-tap users stayed on `preload="metadata"` +
+                  //   no `prefetchFirstFragment` until the user actually
+                  //   tapped — meaning the FIRST tap paid full cold-start
+                  //   (~1-1.4s m3u8 + hls.js 523KB chunk download). New policy:
+                  //   any card in the visible viewport prewarms both m3u8 (via
+                  //   prewarmStreamPlayback, deduped per-page in streamUrl.js)
+                  //   AND triggers hls.js modulepreload via warmHls() ONCE per
+                  //   session. Cost: ~4-8 m3u8 prefetches in flight on a
+                  //   populated Discover viewport (~1-3KB each, 6-25KB total).
+                  //   Benefit: first tap on any visible card = 0ms m3u8, ~30ms
+                  //   hls.js attach. Falls back gracefully on miss.
+                  if (!shouldWarmVideoRef.current.has(item.id)) {
+                    shouldWarmVideoRef.current.add(item.id);
+                    try {
+                      if (typeof prewarmStreamPlayback === 'function') {
+                        prewarmStreamPlayback(item.video);
+                      }
+                      if (typeof warmHls === 'function') {
+                        warmHls();
+                      }
+                    } catch { /* best-effort — never break render */ }
+                  }
                   const shouldWarmVideo = hoveredCard === item.id;
                   return (
                     <UnifiedVideoPlayer

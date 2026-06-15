@@ -22,6 +22,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="UVERA" />
     <link rel="apple-touch-icon" href="/icons/icon-180x180.png" />
+    <!-- §2026-06-15 fei: cold-start preconnect for HLS manifest + segment fetches.
+         The runtime-side preconnect in index.jsx mounts AFTER JS bundle parses
+         + React hydrates (~200-500ms after first byte). For users in mainland
+         China hitting uvera.ai, CF Stream RTT is 200-400ms; saving the TLS
+         handshake (~150-250ms) on the very first m3u8 fetch shaves the cold
+         start for unhovered clicks. Static <link rel="preconnect"> is honored
+         by the browser on first parse, no JS needed. crossorigin="anonymous"
+         required so the connection is reused for fetch() / Range requests. -->
+    <link rel="preconnect" href="https://videodelivery.net" crossorigin="anonymous" />
+    <link rel="dns-prefetch" href="https://videodelivery.net" />
   </head>
   <body>
     <div id="root"></div>

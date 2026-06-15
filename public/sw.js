@@ -700,7 +700,26 @@
 //     · MasonryGrid: hovered card now gets preload=auto +
 //       prefetchFirstFragment=true + autoPlay=true (was dead-code
 //       desktopWarmVisibleIds set — always evaluated false)
-const CACHE_NAME = 'uvera-v133';
+// v134 (2026-06-15): viewport-wide prewarm for Discover.
+//   No SW cache strategy changes — v132/v133 cache stays identical.
+//   The bump is required because MasonryGrid.jsx and index.html both
+//   shipped in this deploy:
+//     · index.html: static <link rel="preconnect" href="https://
+//       videodelivery.net" crossorigin="anonymous"> + <link rel="dns-prefetch">
+//       in <head>. Saves the ~150-250ms TLS handshake on the first
+//       unhovered tap. Previously the runtime preconnect in index.jsx
+//       mounted AFTER JS bundle parse + React hydrate (~200-500ms after
+//       first byte), so cold-tap users paid the handshake penalty.
+//     · MasonryGrid.jsx: cards in the visible viewport now eagerly call
+//       prewarmStreamPlayback(item.video) + warmHls() (was hover-only).
+//       Mobile (no hover event) and desktop cold-tap users both benefit:
+//       m3u8 lands in SW cache while user is reading/scrolling the
+//       Discover grid, so the first tap's hls.js loadSource is a 0ms
+//       SW cache hit instead of a 1.0-1.4s network round-trip.
+//   SW bump is required to force every user to re-fetch /index.html +
+//   /assets/* — otherwise the cached old index.html would point at
+//   old chunk hashes and mask all of the above.
+const CACHE_NAME = 'uvera-v134';
 const VIDEO_SEGMENT_CACHE = 'uvera-video-segments-v1';
 const VIDEO_MANIFEST_CACHE = 'uvera-video-manifests-v1';
 const VIDEO_IMAGE_CACHE = 'uvera-video-images-v1';
