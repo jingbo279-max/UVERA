@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Lightning, Broadcast, FilmSlate, Heart, BookmarkSimple, Monitor, MusicNote, Disc, PlayCircle, FilmStrip, Globe, Lock, MagnifyingGlass, ArrowElbowRight, ArrowUpRight, RocketLaunch, Flag } from '@phosphor-icons/react';
 import ReportContentModal from './ReportContentModal';
-import UnifiedVideoPlayer from './UnifiedVideoPlayer';
+import UnifiedVideoPlayer, { warmHls } from './UnifiedVideoPlayer';
 import GlassSurface from './GlassSurface';
 import { formatCompactNumber } from '../utils/formatNumber';
+import { prewarmStreamPlayback } from '../utils/streamUrl';
 
 /* ─── SPA-safe CTA navigate (used by Hero card + regular card CTA buttons) ─
  * 内部路由（/ 开头且不是 // 协议相对）→ react-router navigate()，避免整页刷新
@@ -626,6 +627,7 @@ export default function MasonryGrid({
   mobilePageLimit,
   onLoadMore,
   onRefreshMobile,
+  onPrimePlay,
 }) {
   const { t } = useTranslation('discover');
   const navigate = useNavigate();
@@ -717,6 +719,16 @@ export default function MasonryGrid({
   const gridItems = showUpgradePromo
     ? [{ id: '__upgrade_promo__', __isPromo: true }, ...baseGridItemsLimited]
     : baseGridItemsLimited;
+  const desktopWarmVisibleIds = new Set();
+  if (!isSmallScreen) {
+    let budget = 0;
+    for (const candidate of gridItems) {
+      if (budget >= 4) break;
+      if (candidate?.__isPromo || !candidate?.video || !visibleCards.has(candidate.id)) continue;
+      desktopWarmVisibleIds.add(candidate.id);
+      budget += 1;
+    }
+  }
 
   return (
     <section className={`${isSmallScreen ? 'px-4 pb-8' : 'pb-6'}`} style={isSmallScreen ? undefined : { paddingLeft: '92px', paddingRight: '56px' }}>
@@ -779,10 +791,21 @@ export default function MasonryGrid({
             className="group cursor-pointer transition-all duration-300"
             style={{ animationDelay: `${index * 50}ms` }}
             onClick={() => onPlay(item)}
+            onPointerDown={() => {
+              if (!item.video) return;
+              onPrimePlay?.(item);
+              warmHls();
+              prewarmStreamPlayback(item.video);
+            }}
           >
             <div
               className={`relative ${isSmallScreen ? 'rounded-md' : 'rounded-lg'} overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 hover:-translate-y-1`}
               onMouseEnter={() => {
+                onPrimePlay?.(item);
+                if (item.video) {
+                  warmHls();
+                  prewarmStreamPlayback(item.video);
+                }
                 setHoveredCard(item.id);
                 if (item.video && videoRefs.current[item.id]) {
                   try {
@@ -891,7 +914,7 @@ export default function MasonryGrid({
                     native <video> path. Same lifecycle for both URL flavors,
                     no iframe mount cost on hover. */}
                 {item.video && visibleCards.has(item.id) && (() => {
-                  const shouldWarmVideo = hoveredCard === item.id;
+                  const shouldWarmVideo = hoveredCard === item.id || desktopWarmVisibleIds.has(item.id);
                   return (
                     <UnifiedVideoPlayer
                     ref={el => {

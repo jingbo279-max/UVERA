@@ -100,3 +100,30 @@ export function canPlayHlsNatively() {
   }
   return _hlsNativeCache;
 }
+
+const _streamPrewarmCache = new Set();
+
+/**
+ * Best-effort Stream warm-up for "click to play" surfaces.
+ *
+ * We intentionally keep this lightweight:
+ *   - manifest fetch warms the browser/SW cache
+ *   - caller-specific hidden players can decide whether to prefetch media
+ *     fragments more aggressively
+ *
+ * Dedupe is per-page-session to avoid refetch storms while scrolling.
+ */
+export function prewarmStreamPlayback(url) {
+  if (!isStreamUrl(url) || typeof fetch === 'undefined') return;
+  const uid = extractStreamUid(url);
+  const hlsUrl = uid ? streamUidToHlsUrl(uid) : null;
+  if (!hlsUrl || _streamPrewarmCache.has(hlsUrl)) return;
+
+  _streamPrewarmCache.add(hlsUrl);
+  fetch(hlsUrl, {
+    cache: 'default',
+    priority: 'high',
+  }).catch(() => {
+    _streamPrewarmCache.delete(hlsUrl);
+  });
+}

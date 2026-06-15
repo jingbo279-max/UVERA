@@ -62,6 +62,10 @@ function loadHls() {
   return _hlsPromise;
 }
 
+export function warmHls() {
+  return loadHls().catch(() => null);
+}
+
 /**
  * UnifiedVideoPlayer — §2026-05-22 fei
  *

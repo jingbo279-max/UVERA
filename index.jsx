@@ -20,6 +20,8 @@ import { fetchUserFollowing, toggleFollowStatus } from './src/api/followService'
 import Sidebar        from './src/components/Sidebar';
 import Hero, { HeroBackdrop, HeroContent } from './src/components/Hero';
 import MasonryGrid    from './src/components/MasonryGrid';
+import UnifiedVideoPlayer, { warmHls } from './src/components/UnifiedVideoPlayer';
+import { prewarmStreamPlayback } from './src/utils/streamUrl';
 import ErrorBoundary  from './src/components/ErrorBoundary';
 import SeriesTreeOverlay from './src/components/SeriesTreeOverlay';
 import StudioPage        from './src/components/StudioPage';
@@ -494,6 +496,7 @@ function IndexPage() {
     : (initialIsMobile ? 'immerse' : 'browse')
   );
   const [sparkItemId,         setSparkItemId]        = useState(pathImmerseId);
+  const [primedImmerseItemId, setPrimedImmerseItemId] = useState(pathImmerseId);
   const [scrollToTabsPending, setScrollToTabsPending] = useState(false); // on Spark→discover return
   const [backToTopVisible,    setBackToTopVisible]    = useState(false); // floating FAB on Discover grid
   const [chainSource,         setChainSource]         = useState(null);  // item that triggered "然后呢？"
@@ -736,10 +739,28 @@ function IndexPage() {
     /* §2026-06-10 — 预热 SparkMode chunk:从 profile 等非-discover section 进时
      * lazy 多半未加载,提前 import 让浮层挂载即就绪,消除"先闪 Discover"。 */
     importSparkMode();
+    setPrimedImmerseItemId(itemId || null);
     setDiscoverView('immerse');
     setSparkItemId(itemId);
     if (itemId) navigate(`/discover/s/${itemId}`);
   }, [navigate]);
+
+  useEffect(() => {
+    if (activeSection !== 'discover' || discoverView !== 'browse') return;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn?.saveData || ['slow-2g', '2g'].includes(conn?.effectiveType)) return;
+
+    const run = () => {
+      importSparkMode();
+      warmHls();
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: 800 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(run, 150);
+    return () => window.clearTimeout(t);
+  }, [activeSection, discoverView]);
 
   const exitImmerse = useCallback(() => {
     setDiscoverView('browse');
@@ -874,6 +895,9 @@ function IndexPage() {
   const filteredMediaItems = (activeFilter && activeFilter !== '#All')
     ? shuffledMediaItems.filter(i => i.tags?.includes(activeFilter))
     : shuffledMediaItems;
+  const primedImmerseItem = primedImmerseItemId
+    ? shuffledMediaItems.find(i => i.id === primedImmerseItemId)
+    : null;
 
   /* Discover "关注" Tab — show works whose author is in the user's
    * `followingUsers` Set (populated by /api/follows on mount via
@@ -1542,12 +1566,44 @@ function IndexPage() {
                     mobilePageLimit={isSmallScreen && activeSection === 'discover' ? mobileGridLimit : undefined}
                     onLoadMore={() => setMobileGridLimit(n => n + MOBILE_PAGE_SIZE)}
                     onRefreshMobile={handleMobileRefresh}
+                    onPrimePlay={(item) => {
+                      importSparkMode();
+                      warmHls();
+                      setPrimedImmerseItemId(item?.id || null);
+                      if (item?.video) prewarmStreamPlayback(item.video);
+                    }}
                   />
                   </ErrorBoundary>
                   </>
                 )}
               </div>
             </div>
+
+            {activeSection === 'discover' && discoverView === 'browse' && primedImmerseItem?.video && (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'fixed',
+                  left: '-9999px',
+                  top: '-9999px',
+                  width: '2px',
+                  height: '2px',
+                  opacity: 0,
+                  pointerEvents: 'none',
+                  overflow: 'hidden',
+                }}
+              >
+                <UnifiedVideoPlayer
+                  key={primedImmerseItem.id}
+                  src={primedImmerseItem.video}
+                  poster={primedImmerseItem.cover}
+                  muted
+                  playsInline
+                  preload="auto"
+                  prefetchFirstFragment
+                />
+              </div>
+            )}
 
             {/* ── SparkMode 模态遮罩（2026-04-27 Leon Phase 1）─────────────────
              * Discover 永久挂载在上面，SparkMode 浮在 viewport 之上 z-100。
