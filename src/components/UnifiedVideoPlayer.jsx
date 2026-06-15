@@ -441,7 +441,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
       //   bump on desktop was needed for stable non-240p start, but on
       //   compact/touch the 240p first segment is ~3x smaller than 360p and gives
       //   the largest wall-clock win on the first-frame paint.
-      const initialStartLevel = preferLowLatencyProfile ? 0 : 1;
+      const initialStartLevel = preferLowLatencyProfile ? 2 : 3;
 
       const hls = new Hls({
         // §2026-06-15 fei: buffer cap lowered. Old 4/8 + 6/12 = 12s window on
@@ -514,7 +514,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
         //   240p probe segment; abrEwmaDefaultEstimate seeds post-seg0 ABR high.
         //   Note: hls.js browsers only (Chrome/Firefox/Edge). Safari uses native
         //   HLS with Apple's own ABR — not tunable here (separate item).
-        startLevel: initialStartLevel, // 240p first on touch/compact, 360p otherwise
+        startLevel: initialStartLevel, // 480p first on compact/weak links, 720p otherwise
         testBandwidth: false,
         // §2026-06-15 fei: lowered from 5M → 1.5M. Old seed (5M/s) made ABR
         //   ramp to 1080p after 1-2 segments on any network that delivered
@@ -559,7 +559,7 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
          * a caller exposes quality controls; this only stops auto from burning
          * bandwidth/decoder budget on 1080p while swiping. */
         if (ls.length > 1) {
-          const preferredCap = preferLowLatencyProfile ? 360 : 480;
+          const preferredCap = isConstrainedNetwork ? 480 : 720;
           const capIdx = ls.reduce((best, level) => {
             const tier = levelShortEdge(level);
             return tier && tier <= preferredCap ? level.index : best;
