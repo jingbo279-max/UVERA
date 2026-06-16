@@ -61,5 +61,21 @@
       "react": "^19.2.4",
       "react-dom": "^19.2.4"
     }
-  }
+  },
+  "description": "> 面向独立创作者的 **AI 短视频生成与发布平台** —— 让\"会讲故事但不会拍\"的人，用一句话故事换来一段镜头清晰、角色一致、风格可控的短视频，并能作为**短剧 / 系列**发布、付费解锁。 > > 生产环境：[uvera.ai](https://uvera.ai)（纯 Web，无 iOS / Android 客户端）。公司主体：美国 longVV ltd。",
+  "main": "vite.config.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/feifeixp/uvera.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/feifeixp/uvera/issues"
+  },
+  "homepage": "https://github.com/feifeixp/uvera#readme"
 }

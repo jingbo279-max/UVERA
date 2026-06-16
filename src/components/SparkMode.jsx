@@ -769,8 +769,12 @@ export default function SparkMode({
 
     const safariNative = canPlayHlsNatively();
 
-    // Keep lookahead shallow so the active video owns the network budget.
-    const lookaheadOffsets = isSmallScreen ? [1, 2] : [1, 2, 3];
+    // §2026-06-16 fei — H5 lookahead 2 → 5。手机沉浸式上下滑只预加载 2 条,
+    //   滑到第 3 条就冷加载卡顿;PC 端有 3 条体感流畅,手机对齐/超过它。
+    //   每 item 只取 manifest(1-3KB)+封面图(~25KB),5×≈125KB/次 index change,
+    //   WiFi 可忽略;蜂窝由上方 saveData/slow-2g 门控自动跳过,安全。
+    //   PC 维持 3 不变(用户未要求改且带宽充裕,3 已够)。
+    const lookaheadOffsets = isSmallScreen ? [1, 2, 3, 4, 5] : [1, 2, 3];
     const toFetch = [];
     for (const off of lookaheadOffsets) {
       const next = feed[index + off];
@@ -1406,6 +1410,16 @@ export default function SparkMode({
      * tabbar 之上"。 */
     const TABBAR_OFFSET = 'calc(env(safe-area-inset-bottom, 0px) + 64px)';
 
+    /* §2026-06-16 fei — next 槽位 player 的弱网门控。复用 lookahead effect 同款
+     *   navigator.connection 判断(见 766-768):saveData 或 2g/slow-2g 时不给 next
+     *   预热首段(退化为 preload=metadata、不 prefetch),避免和 current 抢网;
+     *   正常网络才 startFragPrefetch 预热,上滑秒开。 */
+    const _netConn = typeof navigator !== 'undefined'
+      ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection)
+      : null;
+    const shouldPrefetchNext = !(_netConn?.saveData
+      || (_netConn?.effectiveType && ['slow-2g', '2g'].includes(_netConn.effectiveType)));
+
     /* Three feed items to render as slots: [prev, current, next] */
     const slotItems = [
       index > 0              ? feed[index - 1] : null,
@@ -1487,10 +1501,12 @@ export default function SparkMode({
                    line ~1438)。视频之外的 letterbox 空白自然继承同款 ambient。 */
                 style={{ position: 'relative', height: SH, background: 'transparent', overflow: 'hidden' }}
               >
-                {/* Non-active H5 slots stay poster-only.
-                 *   Mounting hls.js for prev/next with preload="metadata" can still
-                 *   trigger fragment fetches on Chrome, which competes with the
-                 *   active video. Keep only the active slot as a real player. */}
+                {/* §2026-06-16 fei — prev 槽位(pos=0)仍 poster-only;next 槽位(pos=2)
+                 *   现在预挂一个静音 player 藏在封面背后预热首段(见下方 player 分支),
+                 *   上滑复用为 current 时首段已 buffer、秒开。封面图 zIndex:10 盖住 next
+                 *   player,等 isActive 变 true(滑到 current)才移除 img 让 player 显现。
+                 *   旧顾虑"prev/next 挂 hls.js 会和 active 抢网"已由 UnifiedVideoPlayer 的
+                 *   maxBufferLength 3/6 cap + shouldPrefetchNext 弱网门控控制。 */}
                 {slotItem && (!slotItem.video || !isActive) && slotItem.cover && (
                   <img
                     src={slotItem.cover}
@@ -1499,12 +1515,17 @@ export default function SparkMode({
                     /* §2026-06-04 BUG-007 — 封面图按视频同款适配标准:object-contain
                      * (横屏图→适配视口宽、竖屏图→适配视口高,letterbox 留白),
                      * 而非 cover 撑满高度把横屏图裁成满屏。 */
-                    style={{ objectFit: 'contain', objectPosition: 'center' }}
+                    style={{ objectFit: 'contain', objectPosition: 'center', zIndex: 10 }}
                     draggable={false}
                   />
                 )}
-                {/* Active slot only: one real HLS player in H5 immerse. */}
-                {slotItem && slotItem.video && isActive && (() => {
+                {/* §2026-06-16 fei — current + next 都挂 player(prev 仍封面)。
+                 *   next 槽位 isActive=false:静音 + 预热首段(startFragPrefetch) +
+                 *   不 autoPlay,被上方封面图(zIndex:10)遮挡不可见。上滑时该 player 按
+                 *   key=feedIdx 复用为 current(autoPlay false→true 触发 play、首段已 buffer);
+                 *   UnifiedVideoPlayer 的 autoPlay effect + iOS pre-play(querySelector
+                 *   [data-slot-pos="2"] video)都已为此就绪,无需额外改动。 */}
+                {slotItem && slotItem.video && (isActive || pos === 2) && (() => {
                   /* §2026-05-22 fei: 双 player 时代结束。
                    *   之前 Stream URL → <Stream> iframe, 直链 mp4 → <video>,
                    *   两个 player 各有各的 lifecycle, iframe 在 iOS swipe-back
@@ -1551,10 +1572,11 @@ export default function SparkMode({
                            previews; showing a pill there would visually
                            clutter the swipe feed. */
                         showQualitySelector={isActive}
-                        /* Active owns segment prefetch; prev/next keep metadata
-                           and poster warm so they don't starve current playback. */
-                        preload={isActive ? 'auto' : 'metadata'}
-                        prefetchFirstFragment={isActive}
+                        /* §2026-06-16 fei — next 槽位也预热首段:preload=auto +
+                           prefetchFirstFragment=shouldPrefetchNext(弱网门控),让上滑
+                           复用为 current 时首段已 buffer。prev 不挂 player,走不到这。 */
+                        preload={isActive ? 'auto' : (shouldPrefetchNext ? 'auto' : 'metadata')}
+                        prefetchFirstFragment={isActive ? true : shouldPrefetchNext}
                         style={boxStyle}
                         onEnded={isActive ? handleEnded : undefined}
                         onLoadedMetadata={(e) => {
