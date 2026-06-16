@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { supabase, getUserProfile, handleShareCredits } from '../api/supabaseClient';
+import { supabase, getUserProfile } from '../api/supabaseClient';
 import { openSubscriptionModal } from '../utils/subscriptionModal';
 import { generateConceptDesign, generateImageAsset, generateCharacterBoard, generateVolcengineVideo, pollVolcengineVideoStatus, uploadUrlToCloudflareStream, uploadToSecureOSS, describeAsset, generateRandomIdeas, optimizePrompt, expandCharacterSeed, generateMultiSegmentScript, certifyAsset, extractPhotoDemographics, reconcileStuckVideos } from '../api/neoaiService';
 import UnifiedVideoPlayer from '../components/UnifiedVideoPlayer';
@@ -1067,7 +1067,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   const coverVideoRef = useRef(null); // §2026-06-05 #2 — 封面选帧用的独立 picker video
   const [credits, setCredits] = useState(0);
   const [tier, setTier] = useState('free');
-  const [dailyShareCount, setDailyShareCount] = useState(0);
   const [isVideoEnded, setIsVideoEnded] = useState(false);
 
   // Load Profile on Mount
@@ -1075,7 +1074,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     getUserProfile().then(async profile => {
       setCredits(profile.credits);
       setTier(profile.tier);
-      setDailyShareCount(profile.dailyShareCount || 0);
 
       // Auto-cap resolution to the tier ceiling via plans.js.
       //   FREE: 480p / STARTER: 720p / CREATOR & STUDIO: 1080p (4K not built).
@@ -2212,6 +2210,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     //   video cost (and self-refunds on task failure via video/status).
     //   No client-side deduct here; we refresh balance from user_credits
     //   after submit and surface 402 as the paywall.
+    setRenderError(null);
     try {
       // 2. Review Phase
       setRenderProgress(2);
@@ -2289,7 +2288,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         finalPrompt = refsHint + protagonistLock + supportLock + styleLine + finalPrompt;
       }
 
-      const taskId = await generateVolcengineVideo({
+      const submitLegacyVideo = (audioOn) => generateVolcengineVideo({
         prompt: finalPrompt,
         imageUrl: isSequel ? null : (legacyRefImages[0] || finalConceptUrl),
         imageUrls: isSequel ? null : (legacyRefImages.length > 0 ? legacyRefImages : null),
@@ -2298,10 +2297,12 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         ratio: '16:9',
         resolution: videoResolution,
         model: videoModel,
-        generateAudio: true,
+        generateAudio: audioOn,
         watermark: tier === 'free',
         renderSessionId: currentRenderSessionId,                    // §2026-05-30 Bug 4
       });
+
+      const taskId = await submitLegacyVideo(true);
 
       // Refresh balance from the authoritative source after the server charge.
       try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
@@ -2315,7 +2316,19 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }));
 
       // Non-blocking handoff to the resilient polling function
-      resumeVideoPolling(taskId, generatedScript, finalConceptUrl);
+      resumeVideoPolling(taskId, generatedScript, finalConceptUrl, {
+        retryWithoutAudio: async () => {
+          const silentTaskId = await submitLegacyVideo(false);
+          try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+          localStorage.setItem('uvera_pending_video_task', JSON.stringify({
+            taskId: silentTaskId,
+            generatedScript,
+            finalConceptUrl,
+            timestamp: Date.now()
+          }));
+          return silentTaskId;
+        },
+      });
 
     } catch (err) {
       console.error('Render pipeline error:', err);
@@ -3943,7 +3956,8 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
    * Separated, idempotent polling func that checks task.
    * Runs in background loop. Saves output or recovers failure.
    */
-  const resumeVideoPolling = async (taskId, currentScript, currentConceptUrl) => {
+  const resumeVideoPolling = async (taskId, currentScript, currentConceptUrl, opts = {}) => {
+    const { retryWithoutAudio = null, audioRetryAttempted = false } = opts;
     try {
       let isDone = false;
       let outVideoUrl = '';
@@ -3993,6 +4007,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       //   永远工作。
       setPreviewVideoUrl(outVideoUrl);
       setFinalVideoUrl(outVideoUrl);  // immediately give user playable TOS URL
+      setRenderError(null);
       setRenderProgress(4);  // mark visually done — user can interact NOW
       setStep(4);
       clearPendingTask();  // Seedance succeeded; pending-task storage no longer needed
@@ -4249,6 +4264,31 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       console.error('Render pipeline error:', err);
       // Server refunds async video failures (video/status path); re-read truth.
       try { const { credits: bal } = await getUserProfile(); if (typeof bal === 'number') setCredits(bal); } catch { /* non-fatal */ }
+      if (!audioRetryAttempted && retryWithoutAudio && isAudioBlockedError(err?.message)) {
+        try {
+          console.warn('[quickRender] audio blocked by BytePlus — auto-retrying with audio off');
+          setRenderError(null);
+          setRenderProgress(3);
+          setRenderStartedAt(Date.now());
+          const silentTaskId = await retryWithoutAudio();
+          setTimeout(() => {
+            alert(t('errors.audioBlockedSilentRetry'));
+          }, 0);
+          resumeVideoPolling(silentTaskId, currentScript, currentConceptUrl, {
+            audioRetryAttempted: true,
+          });
+          return;
+        } catch (retryErr) {
+          console.error('[quickRender] silent retry failed:', retryErr);
+          setRenderError({
+            title: retryErr?.videoFailed ? t('videoFailTitle') : t('errors.seedancePipelineFailedTitle'),
+            message: (retryErr?.videoFailed && retryErr?.refunded ? t('creditsRefunded') + '\n\n' : '') + formatError(retryErr, t('errors.backToImageConfirm')),
+          });
+          setRenderProgress(1.5);
+          clearPendingTask();
+          return;
+        }
+      }
       // §2026-05-25 fei — inline render error banner (post-Seedance pipeline)
       // §2026-06-06 fei — 视频失败且已退款 → 三语「积分已返还」置顶
       setRenderError({
@@ -4268,15 +4308,6 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       } else {
         await navigator.clipboard.writeText(shareText);
         alert(t('share.linkCopied'));
-      }
-      
-      const res = await handleShareCredits();
-      if (res.success) {
-        setCredits(res.newCredits);
-        setDailyShareCount(res.newCount);
-        alert(t('share.success', { count: res.newCount }));
-      } else if (res.reason === 'daily_limit_reached') {
-        alert(t('share.dailyLimit'));
       }
     } catch (err) {
       console.log('Share canceled or failed', err);

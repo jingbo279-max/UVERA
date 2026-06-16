@@ -190,7 +190,7 @@
     "somethingWentWrong": "Something went wrong",
     "safetyFilter": "Your reference media triggered our safety filter. Please try again with material that does not contain real-person likenesses.",
     "safetyFilterAssetFallback": "Your reference media triggered our safety filter. We tried uploading to the BytePlus trusted asset library as a fallback, but that ALSO failed:\n\n{{detail}}\n\n👉 Likely fix: check admin → System Settings → \"BytePlus Asset Library project name\" matches the IAM project your AK/SK is authorized on.",
-    "insufficientTokens": "Not enough tokens for this action. Upgrade your plan or share to earn more.",
+    "insufficientTokens": "Not enough tokens for this action. Upgrade your plan or buy more tokens.",
     "rateLimit": "Too many requests right now. Please wait a moment and try again.",
     "network": "Network error. Check your connection and try again.",
     "audioBlocked": "The audio was rejected by the BytePlus safety filter: the generated audio was flagged as containing sensitive content (usually triggered by dialogue/narration). Please retry — the next attempt will automatically render without audio, and the visuals are unaffected.",
@@ -325,8 +325,8 @@
     "text": "Check out the cinematic video I generated on UVERA.ai: {{url}}",
     "title": "UVERA.ai Video",
     "linkCopied": "Share link copied to clipboard.",
-    "success": "Share successful — +10 tokens! ({{count}}/3 shares today)",
-    "dailyLimit": "Daily share reward limit reached (3/3). Come back tomorrow."
+    "success": "Share successful.",
+    "dailyLimit": "Share successful."
   },
   "series": {
     "titleRequiredSave": "Please give your series a title before saving.",

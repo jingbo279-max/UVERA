@@ -85,8 +85,8 @@
   "share": {
     "text": "Check out this cinematic video I made: {{title}} - {{url}}",
     "copied": "Share link copied to clipboard.",
-    "rewarded": "Shared! +10 credits awarded. (Today: {{n}}/3)",
-    "dailyLimit": "Daily share limit reached (3/3). Come back tomorrow."
+    "rewarded": "Shared.",
+    "dailyLimit": "Shared."
   },
   "download": {
     "preparing": "Preparing video…",
@@ -193,6 +193,6 @@
     "allowDownload": "Allow download",
     "viewersCanDownload": "Viewers can download",
     "ownerOnly": "Owner only",
-    "shareTitle": "Share +10"
+    "shareTitle": "Share"
   }
 }

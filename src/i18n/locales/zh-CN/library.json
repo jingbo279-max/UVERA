@@ -85,8 +85,8 @@
   "share": {
     "text": "来看看我制作的电影感视频:{{title}} - {{url}}",
     "copied": "分享链接已复制到剪贴板。",
-    "rewarded": "分享成功!获得 +10 积分。(今日 {{n}}/3)",
-    "dailyLimit": "今日分享次数已达上限(3/3),明天再来吧。"
+    "rewarded": "分享成功。",
+    "dailyLimit": "分享成功。"
   },
   "download": {
     "preparing": "准备视频中…",
@@ -193,6 +193,6 @@
     "allowDownload": "允许下载",
     "viewersCanDownload": "观众可下载",
     "ownerOnly": "仅作者可下载",
-    "shareTitle": "分享 +10"
+    "shareTitle": "分享"
   }
 }

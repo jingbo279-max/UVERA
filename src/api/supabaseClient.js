@@ -134,32 +134,10 @@ export const claimDailyCredits = async () => {
 };
 
 /**
- * Handle share to get credits (+10, max 3 per day).
- *
- * §2026-05-29 — was a client-side supabase.auth.updateUser({data:{credits}})
- * write, which is user-writable → anyone could forge balance. Now POSTs to
- * the server-authoritative /api/credits/claim-share (grant_credits + per-day
- * rate limit on credit_tx). Server returns {success, newCredits, newCount} or
- * {success:false, reason:'daily_limit_reached'}.
- *
- * Refresh local session on success so the worker-mirrored user_metadata
- * (cold-path rollback copy) is visible to subsequent getSession() reads.
+ * @deprecated Share rewards were removed on 2026-06-16. Keep this no-op
+ * export temporarily so any stale imports fail closed instead of minting
+ * credits.
  */
 export const handleShareCredits = async () => {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return { success: false, errMessage: 'Not signed in' };
-  try {
-    const res = await fetch('/api/credits/claim-share', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${session.access_token}` },
-    });
-    const body = await res.json();
-    if (body?.success) {
-      try { await supabase.auth.refreshSession(); }
-      catch (e) { console.warn('[handleShareCredits] refreshSession failed:', e?.message); }
-    }
-    return body;
-  } catch (err) {
-    return { success: false, errMessage: err.message };
-  }
+  return { success: false, reason: 'share_rewards_disabled' };
 };

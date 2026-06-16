@@ -190,7 +190,7 @@
     "somethingWentWrong": "出了點問題",
     "safetyFilter": "你的參考素材觸發了安全過濾器。請改用不包含真人形象的素材後重試。",
     "safetyFilterAssetFallback": "你的參考素材觸發了安全過濾器。我們嘗試回退上傳到 BytePlus 可信資產庫，但也失敗了：\n\n{{detail}}\n\n👉 可能的修復：檢查 admin → System Settings →「BytePlus Asset Library project name」是否與你 AK/SK 授權的 IAM project 一致。",
-    "insufficientTokens": "代幣不足，無法執行此操作。升級套餐或分享獲取更多代幣。",
+    "insufficientTokens": "代幣不足，無法執行此操作。請升級套餐或購買更多代幣。",
     "rateLimit": "當前請求過多，請稍候再試。",
     "network": "網絡錯誤，請檢查網絡連接後重試。",
     "audioBlocked": "音頻被 BytePlus 安全過濾器拒絕：生成的音頻內容被審核認為含敏感信息（通常是臺詞/旁白觸發）。請重試 —— 這次會自動用無聲模式生成，畫面不受影響。",
@@ -325,8 +325,8 @@
     "text": "來看我在 UVERA.ai 生成的電影感視頻：{{url}}",
     "title": "UVERA.ai 視頻",
     "linkCopied": "分享鏈接已複製到剪貼板。",
-    "success": "分享成功 — +10 代幣！（今日 {{count}}/3 次）",
-    "dailyLimit": "今日分享獎勵已達上限（3/3），明天再來吧。"
+    "success": "分享成功。",
+    "dailyLimit": "分享成功。"
   },
   "series": {
     "titleRequiredSave": "保存前請先給劇集起個標題。",

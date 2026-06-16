@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, Sparkle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn, ArrowsClockwise } from '@phosphor-icons/react';
+import { CardsThree, Smiley, FilmSlate, VideoCamera, PencilSimple, CircleNotch, Plus, X, Lock, LockKey, Globe, ShareNetwork, Trash, TreeStructure, CaretLeft, ArrowRight, Check, ArrowsLeftRight, FilmStrip, Eye, Archive, CheckCircle, CloudArrowUp, Hourglass, XCircle, UserCircle, PictureInPicture, DownloadSimple, Play, Pause, SpeakerHigh, SpeakerSlash, CornersOut, CornersIn, ArrowsClockwise } from '@phosphor-icons/react';
 import OverlayCtrlBtn from '../design-system/composites/OverlayCtrlBtn';
 import { openSubscriptionModal } from '../utils/subscriptionModal';
 import { VideoReplayButton } from '../design-system/composites/VideoOverlayButtons';
 import SegmentedControl from '../design-system/composites/SegmentedControl';
 import Toggle from '../design-system/primitives/Toggle';
 import { SIDEBAR_MODE } from '../hooks/useSidebarState';
-import { supabase, handleShareCredits, getUserProfile } from '../api/supabaseClient';
+import { supabase, getUserProfile } from '../api/supabaseClient';
 import { canCreateActor, getTierLimits, getNextTier, TIER_DISPLAY } from '../data/plans';
 import { listDrafts, deleteDraft as deleteServerDraft } from '../api/draftService';
 import { COVER_PLACEHOLDER } from '../utils/coverPlaceholder';
@@ -706,12 +706,6 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
         alert(t('share.copied'));
       }
 
-      const res = await handleShareCredits();
-      if (res.success) {
-        alert(t('share.rewarded', { n: res.newCount }));
-      } else if (res.reason === 'daily_limit_reached') {
-        alert(t('share.dailyLimit'));
-      }
     } catch (err) {
       console.log('Share canceled or failed', err);
     }
@@ -1945,19 +1939,13 @@ export default function LibraryPage({ sidebarMode, isSmallScreen }) {
                   </button>
                 )}
 
-                {/* 2026-05-13 Leon — Share 缩成 icon + pill（去 "Share" 文字），
-                    避免 4-button row 在 detail panel 宽度内换行。capsule 形态保留，
-                    Sparkle "+10" reward 仍内显（不靠 tooltip）。 */}
+                {/* 2026-06-16 fei — 分享只做分享/复制,不再奖励积分。 */}
                 <button
                   onClick={handleShare}
                   title={t('detail.shareTitle')}
                   className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-background-secondary hover:bg-background-tertiary text-label rounded-full font-medium transition text-sm"
                 >
                   <ShareNetwork size={16} />
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-semibold">
-                    <Sparkle size={10} weight="fill" />
-                    <span className="tabular-nums">+10</span>
-                  </span>
                 </button>
 
                 {/* §2026-05-25 fei — Sequel button removed per product decision
