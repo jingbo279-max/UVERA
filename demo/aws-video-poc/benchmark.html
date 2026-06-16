@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HLS 分片 TTFB 对比 — CF Stream vs AWS CloudFront</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+         background: #0b0d10; color: #e6e8eb; padding: 20px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: #8b929b; margin: 0 0 16px; font-size: 13px; }
+  .controls { display: grid; grid-template-columns: 90px 1fr; gap: 8px 12px; align-items: center;
+              max-width: 1100px; margin-bottom: 14px; }
+  .controls label { color: #aab1ba; font-size: 13px; }
+  .controls input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #2a2f37;
+                    background: #14171c; color: #e6e8eb; font: 12px ui-monospace, monospace; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 6px 0 16px; flex-wrap: wrap; }
+  button { padding: 9px 16px; border-radius: 8px; border: 0; background: #f25f3a; color: #fff;
+           font-weight: 600; cursor: pointer; }
+  button.secondary { background: #2a2f37; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1100px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .panel { border: 1px solid #232830; border-radius: 12px; overflow: hidden; background: #101317; }
+  .panel h2 { font-size: 14px; margin: 0; padding: 10px 14px; border-bottom: 1px solid #232830;
+              display: flex; justify-content: space-between; align-items: center; }
+  .panel .tag { font: 11px ui-monospace, monospace; color: #8b929b; }
+  video { width: 100%; aspect-ratio: 16/9; background: #000; display: block; }
+  .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: #232830; }
+  .metrics div { background: #101317; padding: 8px 12px; }
+  .metrics .k { color: #8b929b; font-size: 11px; }
+  .metrics .v { font: 16px ui-monospace, monospace; font-weight: 600; }
+  .metrics .v small { font-size: 11px; color: #8b929b; font-weight: 400; }
+  .seglog { max-height: 200px; overflow-y: auto; font: 11px ui-monospace, monospace; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: right; padding: 3px 10px; border-bottom: 1px solid #1a1e24; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #14171c; color: #8b929b; font-weight: 500; }
+  td.sn, th.sn { text-align: left; }
+  .ttfb-hi { color: #ff7a7a; }
+  .ttfb-mid { color: #ffcf6b; }
+  .ttfb-lo { color: #7ee0a0; }
+  .note { max-width: 1100px; margin-top: 18px; color: #8b929b; font-size: 12px; }
+  code { background: #14171c; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+  <h1>HLS 分片 TTFB 对比 · CF Stream vs AWS CloudFront</h1>
+  <p class="sub">同一个视频，左右各播一遍，逐分片测「首字节等待时间（TTFB）」+ 首帧时间。TTFB 是之前 DevTools 里 1.26s 的那个值。</p>
+
+  <div class="controls">
+    <label for="urlA">A · CF Stream</label>
+    <input id="urlA" placeholder="https://videodelivery.net/&lt;uid&gt;/manifest/video.m3u8" />
+    <label for="urlB">B · AWS CloudFront</label>
+    <input id="urlB" placeholder="https://dxxxx.cloudfront.net/&lt;id&gt;/master.m3u8" />
+  </div>
+  <div class="row">
+    <button id="run">▶︎ 同时跑两边</button>
+    <button id="reload" class="secondary">↻ 清缓存重测（加随机串绕过浏览器缓存）</button>
+    <span id="hint" class="sub" style="margin:0"></span>
+  </div>
+
+  <div class="grid">
+    <section class="panel" data-side="A">
+      <h2>A · CF Stream <span class="tag" data-host>—</span></h2>
+      <video muted playsinline controls></video>
+      <div class="metrics">
+        <div><div class="k">首帧时间</div><div class="v" data-firstframe>—</div></div>
+        <div><div class="k">Manifest 加载</div><div class="v" data-manifest>—</div></div>
+        <div><div class="k">分片 TTFB 中位数</div><div class="v" data-p50>—</div></div>
+        <div><div class="k">分片 TTFB p95 / 最大</div><div class="v" data-p95>—</div></div>
+      </div>
+      <div class="seglog"><table><thead><tr>
+        <th class="sn">分片</th><th>档位</th><th>TTFB</th><th>下载</th><th>大小</th></tr></thead>
+        <tbody data-rows></tbody></table></div>
+    </section>
+
+    <section class="panel" data-side="B">
+      <h2>B · AWS CloudFront <span class="tag" data-host>—</span></h2>
+      <video muted playsinline controls></video>
+      <div class="metrics">
+        <div><div class="k">首帧时间</div><div class="v" data-firstframe>—</div></div>
+        <div><div class="k">Manifest 加载</div><div class="v" data-manifest>—</div></div>
+        <div><div class="k">分片 TTFB 中位数</div><div class="v" data-p50>—</div></div>
+        <div><div class="k">分片 TTFB p95 / 最大</div><div class="v" data-p95>—</div></div>
+      </div>
+      <div class="seglog"><table><thead><tr>
+        <th class="sn">分片</th><th>档位</th><th>TTFB</th><th>下载</th><th>大小</th></tr></thead>
+        <tbody data-rows></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="note">
+    <p><b>怎么读：</b>TTFB（首字节等待）= hls.js 自己测的 <code>frag.stats.loading.first − loading.start</code>，就是「服务器思考时间」。下载 = 字节传输时间。
+    冷缓存（第一次播某视频）会偏高；点「清缓存重测」可观察冷/热差异。</p>
+    <p><b>公平对比要点：</b>① 两个 URL 应是<b>同一条视频</b>、相近清晰度阶梯；② 第一次跑两边都可能是冷的，重复跑看热缓存稳定值；③ 你在国内测会被「中国→远端 PoP」污染——两边都受影响，但<b>真实结论要用海外节点</b>（WebPageTest 选 Virginia/London）跑本页或直接对比线上。</p>
+    <p><b>用法：</b>把 A 填成现在线上的 CF Stream manifest（DevTools Network 里随便点一个视频，复制 <code>...manifest/video.m3u8</code>），B 填你用 <code>transcode-to-hls.sh</code> 转码后传到 S3+CloudFront 的 <code>master.m3u8</code>。同一视频两边都备一份。</p>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js"></script>
+<script>
+const Hls = window.Hls;
+const sides = {
+  A: document.querySelector('[data-side="A"]'),
+  B: document.querySelector('[data-side="B"]'),
+};
+const hlsInstances = { A: null, B: null };
+
+function fmtMs(ms) {
+  if (ms == null || isNaN(ms)) return '—';
+  if (ms >= 1000) return (ms / 1000).toFixed(2) + ' s';
+  return Math.round(ms) + ' ms';
+}
+function fmtKB(bytes) {
+  if (!bytes) return '—';
+  return bytes >= 1024 * 1024 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.round(bytes / 1024) + ' KB';
+}
+function ttfbClass(ms) { return ms >= 800 ? 'ttfb-hi' : ms >= 300 ? 'ttfb-mid' : 'ttfb-lo'; }
+function pctile(arr, p) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(p * s.length))];
+}
+function hostOf(u) { try { return new URL(u).host; } catch { return '—'; } }
+
+function teardown(side) {
+  if (hlsInstances[side]) { try { hlsInstances[side].destroy(); } catch {} hlsInstances[side] = null; }
+  const el = sides[side];
+  el.querySelector('[data-rows]').innerHTML = '';
+  ['firstframe', 'manifest', 'p50', 'p95'].forEach(k => el.querySelector('[data-' + k + ']').textContent = '—');
+  const v = el.querySelector('video');
+  v.removeAttribute('src'); v.load();
+}
+
+function start(side, url) {
+  teardown(side);
+  if (!url) return;
+  const el = sides[side];
+  el.querySelector('[data-host]').textContent = hostOf(url);
+  const video = el.querySelector('video');
+  const ttfbs = [];
+  const t0 = performance.now();
+  let firstFrameMarked = false;
+
+  video.addEventListener('loadeddata', () => {
+    if (firstFrameMarked) return;
+    firstFrameMarked = true;
+    el.querySelector('[data-firstframe]').textContent = fmtMs(performance.now() - t0);
+  });
+
+  if (!Hls.isSupported()) {
+    // Safari native HLS fallback — no per-segment stats, only first-frame.
+    video.src = url; video.play().catch(() => {});
+    el.querySelector('[data-manifest]').innerHTML = 'native HLS <small>（无逐片统计）</small>';
+    return;
+  }
+
+  const hls = new Hls({ enableWorker: true, lowLatencyMode: false, testBandwidth: false });
+  hlsInstances[side] = hls;
+
+  hls.on(Hls.Events.MANIFEST_LOADED, (_e, data) => {
+    const st = data?.stats;
+    if (st) el.querySelector('[data-manifest]').textContent = fmtMs((st.loading?.end || 0) - (st.loading?.start || 0));
+  });
+
+  hls.on(Hls.Events.FRAG_LOADED, (_e, data) => {
+    const f = data.frag, st = data.frag?.stats || data.stats;
+    if (!st || !st.loading) return;
+    const ttfb = st.loading.first - st.loading.start;
+    const dl = st.loading.end - st.loading.first;
+    const bytes = st.total || st.loaded || 0;
+    if (f.type === 'main' && ttfb >= 0) ttfbs.push(ttfb);
+
+    const tbody = el.querySelector('[data-rows]');
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td class="sn">#' + f.sn + (f.type !== 'main' ? ' <span style="color:#5b626b">' + f.type + '</span>' : '') + '</td>' +
+      '<td>' + (f.level != null ? 'L' + f.level : '—') + '</td>' +
+      '<td class="' + ttfbClass(ttfb) + '">' + fmtMs(ttfb) + '</td>' +
+      '<td>' + fmtMs(dl) + '</td>' +
+      '<td>' + fmtKB(bytes) + '</td>';
+    tbody.prepend(tr);
+
+    el.querySelector('[data-p50]').textContent = fmtMs(pctile(ttfbs, 0.5));
+    el.querySelector('[data-p95]').textContent =
+      fmtMs(pctile(ttfbs, 0.95)) + ' / ' + fmtMs(Math.max(...ttfbs));
+  });
+
+  hls.on(Hls.Events.ERROR, (_e, data) => {
+    if (data.fatal) {
+      el.querySelector('[data-manifest]').innerHTML =
+        '<span class="ttfb-hi">ERROR</span> <small>' + (data.details || data.type) + '</small>';
+    }
+  });
+
+  hls.loadSource(url);
+  hls.attachMedia(video);
+  video.play().catch(() => {});
+}
+
+function bust(url) {
+  if (!url) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return url + sep + '_cb=' + Math.floor(performance.now()) + Math.random().toString(36).slice(2, 7);
+}
+
+document.getElementById('run').onclick = () => {
+  start('A', document.getElementById('urlA').value.trim());
+  start('B', document.getElementById('urlB').value.trim());
+  document.getElementById('hint').textContent = '跑第一遍多为冷缓存；点「清缓存重测」再跑几遍看稳定值。';
+};
+document.getElementById('reload').onclick = () => {
+  start('A', bust(document.getElementById('urlA').value.trim()));
+  start('B', bust(document.getElementById('urlB').value.trim()));
+  document.getElementById('hint').textContent = '已加随机串绕过浏览器缓存（注意：也可能绕过 CDN 边缘缓存→偏冷）。';
+};
+</script>
+</body>
+</html>

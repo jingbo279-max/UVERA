@@ -1,0 +1,1139 @@
+{
+  "brand": "Uvera Admin",
+  "header": {
+    "refresh": "Refresh Data",
+    "language": "Language"
+  },
+  "nav": {
+    "admins": "Admins",
+    "users": "Users",
+    "orders": "Payments & Orders",
+    "works": "User Works",
+    "videos": "User Videos (Review)",
+    "reports": "Reports",
+    "logs": "Generation Logs",
+    "config": "Homepage Feed",
+    "dramaRevenue": "Drama Revenue",
+    "dramaSeries": "Drama Series",
+    "dramaSettlements": "Settlements",
+    "dramaLedger": "Payment Ledger",
+    "dramaAcquisition": "Acquisition ROI",
+    "credits": "Credit Grants",
+    "beta": "Beta Requests",
+    "help": "Help Articles",
+    "system": "System Settings",
+    "signOut": "Sign Out"
+  },
+  "stats": {
+    "totalUsers": "Total Users",
+    "activeSubscribers": "Active Subscribers",
+    "mrr": "MRR (last 30d)",
+    "totalRevenue": "Total Revenue",
+    "totalAssets": "Total Assets",
+    "feedItems": "Feed Items"
+  },
+  "common": {
+    "loading": "Loading…",
+    "failed": "Failed",
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search",
+    "notSignedIn": "Not signed in",
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "page": "Page {{page}} of {{totalPages}}",
+      "firstPage": "First page",
+      "lastPage": "Last page",
+      "prev": "Prev",
+      "next": "Next"
+    }
+  },
+  "credits": {
+    "grantFailed": "Grant failed",
+    "alert": {
+      "cannotResolve": "Cannot auto-resolve tier from subject \"{{subject}}\". Use the form above to grant manually."
+    },
+    "confirm": {
+      "autoFix": "Grant {{credits}} credits + set tier={{tier}} for invoice {{invoice}}?"
+    },
+    "msg": {
+      "fixed": "✅ Fixed {{invoice}}: granted {{credits}} credits to {{email}}.",
+      "granted": "✅ Granted {{credits}} credits to {{email}}. New balance: {{balance}}.",
+      "tierSet": "Tier set to {{tier}}."
+    },
+    "form": {
+      "title": "Grant credits",
+      "subtitle": "Adds credits to a user's balance and (optionally) sets their tier. Every grant is logged below for reconciliation against Stripe.",
+      "userEmail": "User email",
+      "creditsToAdd": "Credits to add",
+      "tier": "Tier",
+      "optional": "(optional)",
+      "dontChangeTier": "— Don't change tier —",
+      "stripeInvoiceId": "Stripe invoice ID",
+      "optionalReconciliation": "(optional, for reconciliation)",
+      "reason": "Reason",
+      "reasonPlaceholder": "Compensating Starter Monthly $25 — webhook missed (Stripe live mode webhook not configured at the time)",
+      "granting": "Granting…",
+      "grantBtn": "Grant credits"
+    },
+    "recon": {
+      "title": "Reconciliation",
+      "missing": "{{count}} missing",
+      "allClear": "All clear",
+      "subtitlePre": "Stripe payments without a corresponding credit grant. Click",
+      "autoFix": "Auto-fix",
+      "subtitlePost": "to issue the matching credits + tier in one step.",
+      "refresh": "Refresh reconciliation",
+      "checking": "Checking…",
+      "empty": "✓ Every payment has a matching credit grant. Nothing to reconcile.",
+      "manual": "Manual (subject not parsable)",
+      "fixing": "Fixing…",
+      "autoFixBtn": "Auto-fix (+{{credits}})",
+      "autoFixTitle": "Grant {{credits}} credits + set tier={{tier}}",
+      "paginationLabel": "unreconciled orders",
+      "th": {
+        "invoice": "Stripe invoice",
+        "subject": "Subject",
+        "user": "User",
+        "paid": "Paid",
+        "when": "When",
+        "action": "Action"
+      }
+    },
+    "audit": {
+      "title": "Recent grants",
+      "subtitle": "Audit log — {{count}} entries shown",
+      "empty": "No grants yet. Use the form above to issue your first.",
+      "paginationLabel": "grants",
+      "th": {
+        "when": "When",
+        "user": "User",
+        "credits": "+Credits",
+        "tier": "Tier",
+        "invoice": "Stripe invoice",
+        "reason": "Reason"
+      }
+    }
+  },
+  "beta": {
+    "paginationLabel": "beta requests",
+    "alert": {
+      "updateFailed": "Could not update status:"
+    },
+    "empty": {
+      "title": "No beta requests yet.",
+      "hint": "Users can request access from the Create page → Creative Canvas card."
+    },
+    "th": {
+      "userId": "User ID",
+      "feature": "Feature",
+      "requested": "Requested",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "action": {
+      "approve": "Approve",
+      "decline": "Decline",
+      "reset": "Reset",
+      "resetTitle": "Reset to pending"
+    }
+  },
+  "videos": {
+    "paginationLabel": "user videos",
+    "prompt": {
+      "rejectReason": "Reason for rejection (visible to the user):"
+    },
+    "alert": {
+      "reasonTooShort": "Reason must be at least 5 characters.",
+      "reviewFailed": "Review failed: {{message}}"
+    },
+    "confirm": {
+      "approve": "Approve this video and publish it to Discover?"
+    },
+    "filter": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "all": "All"
+    },
+    "empty": "No videos in this queue.",
+    "noStreamUid": "(Stream UID not yet assigned)",
+    "meta": {
+      "submitter": "Submitter:",
+      "size": "Size:",
+      "filename": "Filename:",
+      "submitted": "Submitted:",
+      "copyrightAck": "Copyright ack:",
+      "ip": "IP:",
+      "rejection": "Rejection:"
+    },
+    "action": {
+      "approvePublish": "Approve & Publish",
+      "reject": "Reject"
+    }
+  },
+  "logs": {
+    "paginationLabel": "generation logs",
+    "exportCsv": "Export CSV ({{count}})",
+    "emailFilterPlaceholder": "Filter by user email…",
+    "footerNote": "{{count}} rows fetched from server (cap: {{cap}}) · click any row for full request/response detail · \"Export CSV\" for the entire batch",
+    "csv": {
+      "startedAt": "Started At",
+      "finishedAt": "Finished At",
+      "durationMs": "Duration (ms)",
+      "status": "Status",
+      "httpStatus": "HTTP Status",
+      "userEmail": "User Email",
+      "type": "Type",
+      "endpoint": "Endpoint",
+      "vendor": "Vendor",
+      "model": "Model",
+      "taskId": "Task ID",
+      "resolution": "Resolution",
+      "durationS": "Duration (s)",
+      "ratio": "Ratio",
+      "refImages": "Ref Images",
+      "hasVideoRef": "Has Video Ref",
+      "tokensCharged": "Tokens Charged",
+      "refunded": "Refunded",
+      "refundedCredits": "Refunded Credits",
+      "costUsd": "Cost USD",
+      "costBasis": "Cost Basis",
+      "actualTokens": "Actual Tokens",
+      "actualDurationS": "Actual Duration (s)",
+      "renderSession": "Render Session",
+      "inputTokens": "Input Tokens",
+      "outputTokens": "Output Tokens",
+      "responseBytes": "Response Bytes",
+      "promptLength": "Prompt Length",
+      "prompt": "Prompt",
+      "requestParams": "Request Params (JSON)",
+      "outputUrl": "Output URL",
+      "error": "Error",
+      "ip": "IP",
+      "userAgent": "User Agent"
+    },
+    "statusFilter": {
+      "all": "All",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "timeout": "Timeout"
+    },
+    "typeFilter": {
+      "all": "All types",
+      "video": "Video gen",
+      "storyboard": "Storyboard (GPT-image-2)",
+      "conceptImage": "Concept img (Gemini legacy)",
+      "describe": "Describe",
+      "optimizePrompt": "Optimize prompt",
+      "ideas": "Ideas",
+      "script": "Script",
+      "userUpload": "User upload"
+    },
+    "summary": {
+      "totalGenerations": "Total Generations",
+      "successBreakdown": "{{ok}} ✓ · {{fail}} ✗ · {{rate}}% success",
+      "cost": "Cost (USD)",
+      "costNote": "estimated, hard rates",
+      "tokensCharged": "Tokens Charged",
+      "totalRender": "{{seconds}}s total render",
+      "avgRenderTime": "Avg Render Time",
+      "succeededOnly": "succeeded only"
+    },
+    "daysFilter": {
+      "allTime": "All time",
+      "lastDays": "Last {{days}}d"
+    },
+    "empty": {
+      "title": "No generation logs in this window.",
+      "hint": "Try widening the date range or removing filters."
+    },
+    "table": {
+      "started": "Started",
+      "status": "Status",
+      "type": "Type",
+      "endpoint": "Endpoint",
+      "user": "User",
+      "model": "Model",
+      "usd": "USD",
+      "render": "Render",
+      "promptParams": "Prompt / Params"
+    },
+    "row": {
+      "refundedTitle": "Failed — refunded {{credits}} credits",
+      "refundedBadge": "Refunded {{credits}}",
+      "anon": "anon",
+      "actual": "Actual",
+      "actualTitle": "cost_usd reconciled from BytePlus actual_completion_tokens × per-million rate",
+      "estimate": "Estimate",
+      "estimateTitle": "cost_usd is estimated from rate table × requested duration × model multiplier. Not yet reconciled with BytePlus actual usage.",
+      "actualUsageTitle": "Actual BytePlus usage from task status response",
+      "subsidized": "Subsidized",
+      "subsidizedTitle": "Platform pays vendor; user not charged (intentional subsidy)",
+      "renderSessionTitle": "Render session: {{id}}\n(All rows with this ID came from one Quick Mode render — char board + storyboard + video segments.)",
+      "tokensTitle": "User Tokens deducted for this generation (credits_charged), distinct from vendor compute tokens (input/output/completion)",
+      "tokensCharged": "{{count}} Tokens"
+    },
+    "detail": {
+      "title": "API call detail",
+      "started": "Started",
+      "finished": "Finished",
+      "duration": "Duration",
+      "costTokens": "Cost / Tokens",
+      "creditsChargedTitle": "User Tokens deducted for this generation (credits_charged)",
+      "actualBadge": "actual",
+      "actualBadgeTitle": "Reconciled from BytePlus actual_completion_tokens × token rate",
+      "estimateBadge": "estimate",
+      "estimateBadgeTitle": "Pre-render rate-table estimate, not yet reconciled with BytePlus",
+      "inOut": "in: {{in}} · out: {{out}} tok",
+      "bytePlusTokens": "BytePlus tokens: {{count}}",
+      "bytePlusTokensTitle": "BytePlus usage.completion_tokens",
+      "bytePlusDuration": "actual {{seconds}}s",
+      "bytePlusDurationTitle": "BytePlus content.duration (rendered video length)",
+      "bytePlusRaw": "BytePlus raw response",
+      "caller": "Caller:",
+      "anonymous": "anonymous",
+      "ip": "IP:",
+      "vendor": "Vendor:",
+      "model": "Model:",
+      "taskId": "Task ID:",
+      "responseSize": "Response size:",
+      "bytes": "{{count}} bytes",
+      "promptHeader": "Prompt ({{count}} chars)",
+      "requestParams": "Request params",
+      "output": "Output",
+      "error": "Error",
+      "logId": "Log id:"
+    }
+  },
+  "reports": {
+    "paginationLabel": "reports",
+    "viewContent": "view content",
+    "prompt": {
+      "actionTaken": "What action did you take? (e.g. unpublished, archived, no_action)",
+      "resolutionNote": "Resolution note (optional, visible to reporter):",
+      "dismissReason": "Why dismissing? (optional, visible to reporter):"
+    },
+    "alert": {
+      "actionFailed": "Action failed: {{message}}"
+    },
+    "filter": {
+      "open": "Open",
+      "investigating": "Investigating",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed",
+      "all": "All"
+    },
+    "reason": {
+      "copyright": "Copyright",
+      "inappropriate": "Inappropriate",
+      "impersonation": "Impersonation",
+      "spam": "Spam",
+      "dangerous": "Dangerous",
+      "other": "Other"
+    },
+    "empty": "No reports in this queue.",
+    "meta": {
+      "reporter": "Reporter:",
+      "anonymous": "anonymous",
+      "ip": "IP:",
+      "from": "From:",
+      "resolution": "Resolution:",
+      "action": "Action:"
+    },
+    "action": {
+      "investigating": "Investigating",
+      "resolve": "Resolve",
+      "dismiss": "Dismiss"
+    }
+  },
+  "users": {
+    "paginationLabel": "users",
+    "loading": "Loading users…",
+    "empty": "No users in this filter.",
+    "searchPlaceholder": "Search email / name / id…",
+    "fetchCapNote": "Server fetch capped at 200 — refine search if a specific user is missing.",
+    "error": {
+      "sessionExpired": "Session expired — please sign out and sign back in.",
+      "nonSuccess": "API returned non-success status"
+    },
+    "role": {
+      "superAdmin": "super admin",
+      "admin": "admin",
+      "regularUser": "regular user"
+    },
+    "confirm": {
+      "setRole": "Set this user's role to \"{{role}}\"?\n\nNote: the user must log out and log back in to refresh their session token before the change takes effect.",
+      "banTemporary": "Ban this user for {{hours}} hours?",
+      "banPermanent": "Ban this user permanently?",
+      "banSuffix": "\n\nThe user will be unable to log in. Existing sessions remain valid until JWT expiry (~1h). Existing content is NOT removed — handle takedown separately if needed.",
+      "unban": "Unban this user? They will be able to log in again."
+    },
+    "prompt": {
+      "banReason": "Reason for ban (visible to ops; not shown to the user):",
+      "banDuration": "Ban duration in hours (leave empty for permanent):"
+    },
+    "alert": {
+      "roleChangeFailed": "Role change failed: {{message}}",
+      "banFailed": "{{action}} failed: {{message}}"
+    },
+    "timeAgo": {
+      "minutes": "{{count}}m ago",
+      "hours": "{{count}}h ago",
+      "days": "{{count}}d ago"
+    },
+    "filter": {
+      "allAdmins": "All admins",
+      "super": "Super",
+      "admin": "Admin",
+      "all": "All",
+      "paid": "Paid",
+      "admins": "Admins",
+      "banned": "Banned"
+    },
+    "th": {
+      "user": "User",
+      "tier": "Tier",
+      "tokens": "Tokens",
+      "registered": "Registered",
+      "lastLogin": "Last Login",
+      "videos": "Videos",
+      "orders": "Orders",
+      "roleStatus": "Role / Status",
+      "actions": "Actions"
+    },
+    "badge": {
+      "super": "Super",
+      "admin": "Admin",
+      "banned": "Banned",
+      "active": "active"
+    },
+    "action": {
+      "changeRole": "Change user role",
+      "adjustTokensTitle": "Adjust this user's tokens / tier (audit-logged)",
+      "tokens": "Tokens",
+      "refuseSelfBan": "Refusing to ban yourself",
+      "unbanTitle": "Unban this user",
+      "banTitle": "Ban this user",
+      "unban": "Unban",
+      "ban": "Ban"
+    },
+    "roleOption": {
+      "user": "User",
+      "admin": "Admin",
+      "superAdmin": "Super Admin"
+    },
+    "detail": {
+      "title": "User detail",
+      "tier": "Tier",
+      "tokens": "Tokens",
+      "adjustTokensTitle": "Adjust tokens / tier",
+      "videos": "Videos",
+      "orders": "Orders",
+      "userId": "User ID:",
+      "provider": "Provider:",
+      "emailConfirmed": "Email confirmed:",
+      "registered": "Registered:",
+      "lastLogin": "Last login:",
+      "lastGeneration": "Last generation:",
+      "never": "— never",
+      "bannedUntil": "Banned until:",
+      "reason": "Reason:"
+    },
+    "tokenModal": {
+      "title": "Adjust tokens",
+      "presetStarter": "Starter ($25)",
+      "presetCreator": "Creator ($69)",
+      "presetStudio": "Studio ($189)",
+      "presetPromo": "Promo",
+      "presetGoodwill": "Goodwill",
+      "errorPositive": "Enter a positive number of tokens.",
+      "current": "Current",
+      "tier": "tier",
+      "tokens": "tokens",
+      "quickPresets": "Quick presets",
+      "amountLabel": "Amount (tokens to add)",
+      "amountPlaceholder": "e.g. 500",
+      "afterGrantPre": "After grant:",
+      "afterGrantPost": "tokens",
+      "setTierLabel": "Set tier (optional)",
+      "dontChangeTier": "— don't change ({{tier}}) —",
+      "reasonLabel": "Reason (audit log)",
+      "reasonPlaceholder": "e.g. Stripe webhook failed — manual reconciliation",
+      "invoiceLabel": "Stripe invoice ID (optional)",
+      "invoicePlaceholder": "in_1ABC… (links this grant to a Stripe payment)",
+      "granting": "Granting…",
+      "grantBtn": "Grant tokens"
+    }
+  },
+  "orders": {
+    "loading": "Loading orders…",
+    "empty": "No orders match these filters.",
+    "searchPlaceholder": "Search orderNo / subject / email…",
+    "dateRangeTo": "to",
+    "dateFromTitle": "Start date",
+    "dateToTitle": "End date",
+    "clearDate": "Clear date",
+    "showVoided": "Show voided",
+    "reconcileBtn": "Reconcile w/ Stripe",
+    "reconcileBtnTitle": "Find Stripe payments missing from this list and one-click import them",
+    "exportBtn": "Export Excel",
+    "exportBtnTitle": "Export all orders matching the current filters as Excel (CSV/UTF-8)",
+    "exporting": "Exporting…",
+    "exportFailed": "Export failed:",
+    "openDetailTitle": "Open order detail",
+    "openInStripeTitle": "Open in Stripe Dashboard",
+    "refundAction": "Refund",
+    "refundBtnTitle": "Issue a Stripe refund for this payment",
+    "restoreAction": "Restore",
+    "voidAction": "Void",
+    "restoreTitle": "Restore this order (re-count in KPIs)",
+    "voidTitle": "Void this order (soft-delete with audit trail — does NOT touch Stripe)",
+    "voidTitleRefunded": "Refunded orders cannot be voided (refund is the source of truth)",
+    "voidedTitle": "Voided {{when}}",
+    "refundedTitle": "Refunded ${{amount}} on {{when}}",
+    "byUser": "by {{user}}",
+    "tokensDeductedSuffix": "{{count}} tokens deducted",
+    "footerSummary": "Showing {{count}} of {{total}} · {{active}} active, {{voided}} voided on this page",
+    "paidThisPage": "paid this page",
+    "confirm": {
+      "restore": "Restore order {{orderNo}}?\n\nIt will be re-counted in revenue and KPIs."
+    },
+    "prompt": {
+      "void": "Void order {{orderNo}}?\n\nThis is a soft-delete: the row stays in the database (audit trail) but is excluded from revenue and KPIs.\n\nReason (required, e.g. \"test charge\", \"duplicate\", \"refunded out-of-band\"):"
+    },
+    "alert": {
+      "reasonRequired": "A reason is required.",
+      "restoreFailed": "Restore failed: {{message}}",
+      "voidFailed": "Void failed: {{message}}"
+    },
+    "filter": {
+      "all": "All",
+      "paid": "Paid",
+      "pending": "Pending",
+      "refunded": "Refunded"
+    },
+    "th": {
+      "order": "Order",
+      "payer": "Payer",
+      "subject": "Subject",
+      "amount": "Amount",
+      "status": "Status",
+      "date": "Date",
+      "actions": "Actions"
+    },
+    "csv": {
+      "orderNo": "Order No",
+      "date": "Date",
+      "payerName": "Payer Name",
+      "payerEmail": "Payer Email",
+      "userId": "User ID",
+      "subjectPlan": "Subject / Plan",
+      "amountUsd": "Amount (USD)",
+      "status": "Status",
+      "source": "Source",
+      "refundedUsd": "Refunded (USD)",
+      "refundedAt": "Refunded At",
+      "refundReason": "Refund Reason",
+      "refundedBy": "Refunded By",
+      "voidedAt": "Voided At",
+      "voidReason": "Void Reason",
+      "voidedBy": "Voided By",
+      "tokensDeducted": "Tokens Deducted"
+    },
+    "detail": {
+      "title": "Order detail",
+      "loadFailed": "Failed to load detail",
+      "manual": "Manual",
+      "refunded": "Refunded",
+      "refundedPartial": "Refunded (partial)",
+      "voided": "Voided",
+      "paid": "Paid",
+      "pending": "Pending",
+      "piStatus": "PI:",
+      "customer": "Customer",
+      "name": "Name",
+      "email": "Email",
+      "uveraTier": "UVERA tier",
+      "tokensBalance": "Tokens balance",
+      "userId": "User ID",
+      "stripeCustomer": "Stripe customer",
+      "stripeEmail": "Stripe email",
+      "money": "Money",
+      "subject": "Subject",
+      "amountPaid": "Amount paid",
+      "refundedLabel": "Refunded",
+      "net": "Net",
+      "creditsDeducted": "Credits deducted",
+      "tokensUnit": "tokens",
+      "created": "Created",
+      "paymentMethod": "Payment method",
+      "type": "Type",
+      "card": "Card",
+      "expires": "Expires",
+      "country": "Country",
+      "funding": "Funding",
+      "receipt": "Receipt",
+      "viewReceipt": "View receipt",
+      "stripeRefunds": "Stripe refunds ({{count}})",
+      "statusLabel": "Status:",
+      "reasonLabel": "Reason:",
+      "uveraReasonLabel": "UVERA reason:",
+      "adminActions": "Admin actions",
+      "voidedAt": "Voided at",
+      "voidedBy": "Voided by",
+      "reasonRow": "Reason",
+      "refundedAt": "Refunded at",
+      "refundedBy": "Refunded by",
+      "refundId": "Refund ID",
+      "refundPaymentBtn": "Refund payment",
+      "voidOrderBtn": "Void order",
+      "restoreOrderBtn": "Restore voided order",
+      "openInStripe": "Open in Stripe Dashboard",
+      "rawStripeData": "Raw Stripe data (for debugging)"
+    },
+    "refund": {
+      "title": "Refund payment",
+      "errorManual": "This is a manual order — use Void instead of Refund.",
+      "errorReasonRequired": "Reason is required for the audit log.",
+      "errorPositive": "Amount must be a positive number.",
+      "errorExceeds": "Amount exceeds order total (${{total}}).",
+      "manualWarning": "Manual orders (ORD-xxx) have no Stripe payment to refund. Use the <strong>Void</strong> action instead — it removes the order from KPIs without touching payment systems.",
+      "loadingSignals": "Loading usage signals…",
+      "riskHigh": "High refund-abuse risk",
+      "riskMedium": "Review carefully",
+      "riskLow": "Low risk — safe to refund",
+      "usedPct": "{{pct}}% used",
+      "grantedByOrder": "Granted by this order",
+      "tokensWithTier": "{{count}} tokens ({{tier}})",
+      "usedSincePurchase": "Used since purchase",
+      "usageBreakdown": "{{tokens}} tokens · {{gens}} generations",
+      "currentBalance": "Current balance",
+      "tokensCount": "{{count}} tokens",
+      "priorRefunds": "Prior refunds by this user",
+      "useSuggested": "Use suggested refund: ${{amount}} (unused portion only)",
+      "customer": "Customer",
+      "subject": "Subject",
+      "totalPaid": "Total paid",
+      "amountLabel": "Refund amount (USD) — leave empty for full refund",
+      "amountPlaceholder": "Default: ${{amount}} (full)",
+      "fullRefund": "Full refund:",
+      "partialRefund": "Partial refund:",
+      "ofTotal": "of ${{total}} ({{pct}}%)",
+      "stripeReasonLabel": "Stripe-side reason (for chargeback protection)",
+      "stripeReason": {
+        "requested": "Requested by customer",
+        "duplicate": "Duplicate charge",
+        "fraudulent": "Fraudulent"
+      },
+      "internalReasonLabel": "Internal reason (audit log)",
+      "internalReasonPlaceholder": "e.g. Customer reported double-charge from old account",
+      "alsoDeduct": "Also deduct tokens from this user",
+      "suggestedDeduct": "Suggested: {{amount}} (full {{tier}} grant {{pct}})",
+      "cantDetectTier": "Couldn't auto-detect tier from subject",
+      "clampedNote": "Clamped to >= 0 — never makes the user's balance go negative.",
+      "refunding": "Refunding…",
+      "refundBtn": "Refund ${{amount}}"
+    },
+    "reconcile": {
+      "title": "Reconcile with Stripe",
+      "subtitle": "Find paid Stripe payments not yet in this database, then one-click import.",
+      "lookBack": "Look back:",
+      "days7": "7 days",
+      "days30": "30 days",
+      "days90": "90 days",
+      "days180": "180 days (max)",
+      "reload": "Reload",
+      "importAll": "Import all ({{count}})",
+      "importAllLeft": "Import all ({{count}} left)",
+      "summaryOneTime": "Stripe one-time",
+      "summaryInvoices": "Stripe invoices",
+      "summaryMatched": "Matched in DB",
+      "summaryMissing": "Missing",
+      "scanning": "Scanning Stripe (last {{days}} days)…",
+      "allCaughtUp": "All caught up.",
+      "allCaughtUpHint": "No paid Stripe charges in the last {{days}} days are missing from this database.",
+      "badgeOneTime": "one-time",
+      "badgeSub": "sub",
+      "unknownCustomer": "unknown",
+      "retry": "Retry",
+      "importing": "Importing…",
+      "import": "Import",
+      "footerNote": "Idempotent — already-imported orders are skipped. Receipt emails are sent on first import.",
+      "alreadyInDb": "Already in DB",
+      "importedResult": "+{{credits}} tokens, balance {{balance}}",
+      "confirmImportAll": "Import all {{count}} missing orders? Each will grant tokens and email the user. Idempotent — safe to re-run if interrupted.",
+      "th": {
+        "date": "Date",
+        "type": "Type",
+        "id": "ID",
+        "amount": "Amount",
+        "customer": "Customer",
+        "action": "Action"
+      }
+    }
+  },
+  "works": {
+    "paginationLabel": "works",
+    "empty": "No works match the current search / filter.",
+    "searchPlaceholder": "Search title / user / ID…",
+    "clearSearch": "Clear search",
+    "dateRangeTo": "to",
+    "createdFromTitle": "Created from",
+    "createdToTitle": "Created to",
+    "clearDateRange": "Clear date range",
+    "untitled": "Untitled Work",
+    "unknownUser": "Unknown User",
+    "workFallback": "Work",
+    "deleteTitle": "Delete {{type}}",
+    "deleteTitleZh": "Delete {{type}}",
+    "play": "Play",
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "publishTitle": "Publish (post to Discover)",
+    "unpublishTitle": "Unpublish (hide from Discover)",
+    "closeVideo": "Close video",
+    "confirmDelete": "Are you sure you want to completely delete this character/work? This cannot be undone.",
+    "deleteFailed": "Failed to delete character:",
+    "togglePublishFailed": "Failed to update publish status:",
+    "typeFilter": {
+      "all": "All Works",
+      "images": "Images",
+      "videos": "Videos"
+    },
+    "statusFilter": {
+      "all": "All Status",
+      "published": "Published",
+      "draft": "Draft"
+    },
+    "viewMode": {
+      "grid": "Thumbnails",
+      "list": "File list",
+      "suffix": "{{mode}} mode"
+    },
+    "th": {
+      "cover": "Cover",
+      "id": "Work ID",
+      "name": "Name",
+      "creator": "Creator",
+      "type": "Type",
+      "status": "Status",
+      "createdAt": "Created at",
+      "actions": "Actions"
+    },
+    "uploader": {
+      "title": "Upload to Cloudflare Stream",
+      "subtitle": "Directly bypass server limits for large video files",
+      "selectVideo": "Select Video (.mp4, .mov)",
+      "uploading": "Uploading...",
+      "startUpload": "Start Upload",
+      "success": "Upload Successful",
+      "streamUid": "Stream UID",
+      "iframeUrl": "Iframe HLS URL",
+      "errorTicket": "Failed to obtain secure Stream upload ticket",
+      "errorStatus": "Upload failed with status: {{status}}",
+      "errorNetwork": "Network error during upload"
+    }
+  },
+  "help": {
+    "title": "Help articles",
+    "subtitle": "CRUD knowledge base entries shown in user Settings → Support.",
+    "addArticle": "Add article",
+    "loading": "Loading articles…",
+    "paginationLabel": "articles",
+    "hidden": "Hidden",
+    "updated": "Updated {{when}}",
+    "deleteHardTitle": "Delete (hard)",
+    "empty": {
+      "title": "No help articles yet.",
+      "hint": "Click \"Add article\" to create the first one."
+    },
+    "confirm": {
+      "delete": "Delete help article \"{{title}}\"?\n\nThis is a hard delete — there's no undo. If you just want to hide it, edit and uncheck \"Published\" instead."
+    },
+    "alert": {
+      "saveFailed": "Save failed: {{message}}",
+      "deleteFailed": "Delete failed: {{message}}"
+    },
+    "editor": {
+      "editTitle": "Edit help article",
+      "newTitle": "New help article",
+      "requiredAlert": "Category, title and body are all required.",
+      "category": "Category",
+      "categoryPlaceholder": "e.g. getting-started, billing, troubleshooting",
+      "categoryHint": "Free-text. Lowercase + hyphens. Articles are grouped by this.",
+      "sortOrder": "Sort order",
+      "sortOrderHint": "Lower = higher in list.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "e.g. How do I cancel my subscription?",
+      "body": "Body",
+      "bodyHint": "(markdown — **bold**, [link](url), bullet lists, paragraphs)",
+      "bodyPlaceholder": "Step 1. ...\\n\\nStep 2. ...",
+      "publishedLabel": "Published (visible to users)",
+      "hiddenLabel": "Hidden (admin only)",
+      "saving": "Saving…",
+      "update": "Update",
+      "create": "Create"
+    }
+  },
+  "legal": {
+    "title": "Terms & Legal documents",
+    "subtitle": "Lawyer doc library (en/zh pairs share a slug) — shown in user Settings → Support → Terms & Legal and at /legal/<slug>. Traditional Chinese is not maintained separately: the frontend converts the Simplified version with OpenCC in real time (edit the zh version to sync).",
+    "addDocument": "Add document",
+    "loading": "Loading legal docs…",
+    "hidden": "Hidden",
+    "viewAsUser": "View as user",
+    "charsUpdated": "{{chars}} chars · Updated {{when}}",
+    "deleteHardTitle": "Delete (hard)",
+    "empty": {
+      "title": "No legal documents yet.",
+      "hint": "Seed via scripts/seed-legal-docs.mjs or click \"Add document\"."
+    },
+    "confirm": {
+      "delete": "Delete legal doc \"{{title}}\"?\n\nThis is a hard delete — no undo. To hide it from users instead, edit and uncheck \"Published\"."
+    },
+    "alert": {
+      "saveFailed": "Save failed: {{message}}",
+      "deleteFailed": "Delete failed: {{message}}"
+    },
+    "editor": {
+      "editTitle": "Edit legal document",
+      "newTitle": "New legal document",
+      "slugAlert": "Slug is required: lowercase letters, digits and hyphens only (e.g. privacy-policy).",
+      "titleBodyAlert": "Title and body are required.",
+      "slug": "Slug",
+      "slugPlaceholder": "e.g. privacy-policy",
+      "slugHint": "Stable link key — en/zh pair must share it. Changing it breaks existing links.",
+      "language": "Language",
+      "docNo": "Doc №",
+      "docNoHint": "Lawyer numbering — list order.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "e.g. Uvera Privacy Policy",
+      "body": "Body",
+      "bodyHint": "(markdown)",
+      "publishedLabel": "Published (visible to users)",
+      "hiddenLabel": "Hidden (admin only)",
+      "saving": "Saving…",
+      "update": "Update",
+      "create": "Create"
+    }
+  },
+  "config": {
+    "heading": "Frontend Feed Content ({{count}})",
+    "addNew": "Add New Content",
+    "paginationLabel": "feed items",
+    "confirm": {
+      "delete": "Delete this item completely from the database?"
+    },
+    "alert": {
+      "deleteFailed": "Failed to delete:",
+      "ctaLabelNoUrl": "CTA Label is set but CTA URL is empty. Please fill both or clear both.",
+      "ctaUrlNoLabel": "CTA URL is set but CTA Label is empty. Please fill both or clear both.",
+      "saveFailed": "Failed to save:",
+      "coverUploadFailed": "Cover upload failed:",
+      "videoUploadFailed": "Video upload failed:"
+    },
+    "upload": {
+      "uploadFailed": "Upload failed",
+      "networkError": "Network error",
+      "noTicket": "Could not get upload ticket"
+    },
+    "card": {
+      "noTag": "no tag",
+      "noTagTitle": "This card has no #tag set — click to open the editor and add one",
+      "untitled": "Untitled",
+      "unknownUser": "Unknown User",
+      "idLabel": "ID:"
+    },
+    "modal": {
+      "editTitle": "Edit Content",
+      "newTitle": "Add New Content"
+    },
+    "field": {
+      "title": "Title",
+      "titlePlaceholder": "e.g. Cyberpunk City Walk",
+      "artist": "Artist / User Name",
+      "artistPlaceholder": "e.g. Studio_K",
+      "coverImage": "Cover Image",
+      "uploadingCover": "Uploading Cover...",
+      "changeCover": "Change Cover Image",
+      "selectCover": "Select Cover Image",
+      "coverUrlPlaceholder": "Or paste Direct Image URL...",
+      "extractFrame": "Extract Frame at:",
+      "seconds": "seconds",
+      "sourceVideo": "Source Video (Optional)",
+      "streamingToCloudflare": "Streaming to Cloudflare...",
+      "changeVideo": "Change Source Video",
+      "uploadVideo": "Upload Video to Stream",
+      "videoUrlPlaceholder": "Or paste M3U8 / MP4 URL...",
+      "displayAr": "Display AR",
+      "arLocked": "· locked to 16:9 (hero slot)",
+      "arOptional": "(Optional override)",
+      "heroArHint": "Hero cards (pin_order=1) are uniformly 16:9 to match the top-of-feed banner geometry. To use other ratios, first un-pin or change pin_order.",
+      "classification": "Classification (v2)",
+      "mediaKind": "Media Kind",
+      "tags": "Tags (optional)",
+      "tagsHint": "first one is the card badge (drag to reorder)"
+    },
+    "ar": {
+      "default": "Default — Match source",
+      "horizontal": "16:9 Horizontal (PC/TV)",
+      "vertical": "9:16 Vertical (Mobile)",
+      "square": "1:1 Square (Posts)",
+      "portrait": "3:4 Portrait",
+      "desktop": "4:3 Desktop"
+    },
+    "tag": {
+      "primaryTitle": "Primary tag (shown on the card badge) — drag to reorder",
+      "secondaryTitle": "Drag to the front to make it the primary tag",
+      "remove": "Remove {{tag}}",
+      "empty": "No tags yet — click below to add",
+      "allAdded": "All tags added"
+    },
+    "cta": {
+      "heading": "CTA (v2)",
+      "headingNote": "— optional, Video/Image only",
+      "label": "CTA Label",
+      "labelPlaceholder": "e.g. Watch Now",
+      "url": "CTA URL",
+      "target": "CTA Target",
+      "targetSelf": "Current tab (_self)",
+      "targetBlank": "New tab (_blank)"
+    },
+    "pin": {
+      "pinToTop": "Pin to top (v2)",
+      "pinOrder": "Pin Order",
+      "pinOrderHint": "(lower = earlier)",
+      "pinOrderPlaceholder": "e.g. 1"
+    },
+    "publish": {
+      "published": "Published (v2)",
+      "publishedNote": "— unchecked rows only visible to admin",
+      "firstPublishedAt": "First published at:"
+    },
+    "submit": {
+      "saving": "Saving to Database...",
+      "update": "Update Feed Item",
+      "add": "Add to Feed Engine"
+    },
+    "openaiTest": {
+      "title": "🎨 OpenAI GPT-image-2 connectivity",
+      "subtitle": "Verifies the configured <code>openai_api_key</code> + model + size combo works before you flip <code>use_storyboard_pipeline</code> in production. Real OpenAI call — consumes ~$0.04 (standard) to ~$0.17 (HD) per click.",
+      "calling": "Calling OpenAI Images API…",
+      "networkError": "Network error: {{message}}",
+      "customPrompt": "Custom test prompt (optional)",
+      "customPromptPlaceholder": "Leave blank to use the default minimalist prompt (red apple on wooden table). Override here to test a specific scene description.",
+      "generating": "Generating…",
+      "testBtn": "🚀 Test OpenAI image gen",
+      "usesLive": "Uses your live configured model + size + quality.",
+      "model": "Model:",
+      "size": "Size:",
+      "quality": "Quality:",
+      "latency": "Latency:",
+      "fileSize": "File size:",
+      "cost": "Cost:",
+      "preview": "Preview",
+      "revisedPrompt": "▶ Revised prompt (OpenAI rewrites prompts internally)",
+      "safeToFlip": "💡 Safe to flip <code>use_storyboard_pipeline = true</code> in Runtime configuration now.",
+      "hintLabel": "Hint:"
+    },
+    "byteplusTest": {
+      "title": "🗂️ BytePlus Trusted Asset Library",
+      "subtitle": "Verifies the configured <code>byteplus_ark_ak</code> / <code>byteplus_ark_sk</code> / <code>byteplus_asset_project</code> combo works. Run this after switching BytePlus accounts — the most common failure is \"AK rotated but project name still pointing at the old account\".",
+      "roundTripping": "Round-tripping BytePlus Asset Library (ListGroups → CreateAsset → poll Active)…",
+      "networkError": "Network error: {{message}}",
+      "customImage": "Custom test image URL (optional)",
+      "customImagePlaceholder": "https://... (must be publicly fetchable by BytePlus servers). Default: uvera.ai/styles/ghibli.jpg",
+      "testing": "Testing…",
+      "testBtn": "🚀 Test asset library upload",
+      "usesLive": "Uses your live AK/SK + project name.",
+      "project": "Project:",
+      "ak": "AK:",
+      "latency": "Latency:",
+      "assetId": "Asset ID:",
+      "assetUri": "▶ Asset URI (use as image_url in Seedance API)",
+      "fallbackNote": "💡 Real-person reference fallback path will work — when Seedance rejects a raw URL, worker auto-uploads to this library and retries with <code>asset://</code> URI.",
+      "hintLabel": "Hint:"
+    }
+  },
+  "runtime": {
+    "title": "⚙️ Runtime configuration",
+    "subtitle": "Values stored in <code>public.system_settings</code>. Changes take effect within ~1 minute globally (Worker isolate cache TTL).",
+    "empty": "No settings yet. Run migration <code>20260514_system_settings.up.sql</code> to seed defaults.",
+    "configured": "✓ configured",
+    "notSet": "⚠ not set (using Cloudflare env fallback)",
+    "current": "Current:",
+    "setOn": "(set {{date}})",
+    "saving": "Saving…",
+    "saved": "✓ Saved",
+    "rotate": "Rotate",
+    "saveFailed": "Save failed for {{key}}: {{message}}",
+    "lastUpdated": "Last updated {{when}}",
+    "byUser": "· by {{user}}",
+    "groupLabel": {
+      "litePricing": "Lite pricing",
+      "videoOutput": "Video output",
+      "bytePlusSecrets": "BytePlus secrets",
+      "openaiStoryboard": "OpenAI storyboard",
+      "dramaPaywall": "Drama paywall",
+      "other": "Other"
+    },
+    "settings": {
+      "lite_price_cooldown_hours": {
+        "title": "Lite price cooldown",
+        "suffix": "hours",
+        "help": "After this many hours of no Lite purchases, the price decays one tier ($7.99 → $5.99 → $3.99). Set to 0 to disable decay (price only ever goes up, capped at $7.99)."
+      },
+      "stream_watermark_uid": {
+        "title": "CF Stream watermark UID",
+        "help": "Cloudflare Stream watermark UID applied to free/lite tier video output (burn-in). 32-char lowercase hex. Generate via scripts/setup-stream-watermark.mjs.",
+        "placeholder": "32-char hex UID"
+      },
+      "seedance_fast_endpoint": {
+        "title": "Seedance 2.0 Fast endpoint",
+        "help": "BytePlus model endpoint ID for the Fast model. Free tier is locked to this. Form: ep-<14-digit-timestamp>-<hash>."
+      },
+      "seedance_standard_endpoint": {
+        "title": "Seedance 2.0 Standard endpoint",
+        "help": "BytePlus model endpoint ID for the Standard / Pro model. Paid tier opt-in. Form: ep-<14-digit-timestamp>-<hash>."
+      },
+      "byteplus_ark_api_key": {
+        "title": "BytePlus ARK API key",
+        "help": "Bearer token for ark.ap-southeast.bytepluses.com (video gen). Get from BytePlus console → API Keys. Falls back to Cloudflare env ARK_API_KEY if unset here.",
+        "placeholder": "Paste new key to rotate"
+      },
+      "byteplus_ark_ak": {
+        "title": "BytePlus Trusted Asset Library — AK",
+        "help": "Access Key ID for Trusted Asset Library (real-person upload bypass). Get from BytePlus console → IAM → Access Keys. Falls back to Cloudflare env ARK_AK.",
+        "placeholder": "Paste new AK to rotate"
+      },
+      "byteplus_ark_sk": {
+        "title": "BytePlus Trusted Asset Library — SK",
+        "help": "Secret Access Key for Trusted Asset Library. Pairs with AK above. Falls back to Cloudflare env ARK_SK.",
+        "placeholder": "Paste new SK to rotate"
+      },
+      "byteplus_asset_project": {
+        "title": "BytePlus Asset Library project name",
+        "help": "BytePlus IAM project name the AK/SK has scope on (the trn:iam::project/<name> resource). Default HKBAIZE-005. If real-person fallback fails with \"AccessDenied on resource trn:iam::project/X\", change this to match the X in the error."
+      },
+      "openai_api_key": {
+        "title": "OpenAI API key (GPT-image-2 storyboard)",
+        "help": "Bearer token for OpenAI Images API. Get from https://platform.openai.com/api-keys with permissions: Models:Read + Image generation. Required for the new storyboard pipeline (image-to-video short flow).",
+        "placeholder": "Paste OpenAI sk-... key to rotate"
+      },
+      "openai_image_model": {
+        "title": "OpenAI image model",
+        "help": "Model name passed to OpenAI Images API. Default: gpt-image-2. Fallback: gpt-image-1, dall-e-3. Switch here for instant rollback if the chosen model returns \"model not found\"."
+      },
+      "openai_image_quality": {
+        "title": "OpenAI image quality",
+        "help": "gpt-image-2 enum: low ($0.011) | medium ($0.042) | high ($0.167) | auto (model picks). Use \"high\" for cinematic — matches the old \"hd\" intent and aligns with 草帽小蔡 wide-format bias. (Legacy gpt-image-1 used \"standard\"/\"hd\" — those will error against gpt-image-2.)"
+      },
+      "openai_image_size": {
+        "title": "OpenAI image size",
+        "suffix": "pixels",
+        "help": "Output dimensions. 1792x1024 (wide cinematic) is default — triggers cinematic bias per 草帽小蔡. Other options: 1024x1024, 1024x1792 (vertical for shorts)."
+      },
+      "use_storyboard_pipeline": {
+        "title": "Use storyboard pipeline (feature flag)",
+        "help": "true (default since 2026-05-22) → GPT-image-2 storyboard pipeline = canonical flow. false → legacy Gemini concept-image rollback path. Flip to false if OpenAI quota / key has issues and you need instant rollback to the old Gemini flow."
+      },
+      "default_revenue_share_pct": {
+        "title": "Creator revenue share default %",
+        "help": "Default percentage of distributable revenue paid to content creators in monthly settlements. Per-series override available via DramaAdminViews → Edit series config → revenue share. Range 0-100."
+      },
+      "default_channel_fee_pct_web": {
+        "title": "Channel fee % (Web/Stripe)",
+        "help": "Channel processing fee deducted from GMV before split. Stripe ≈ 3% (default). iOS App Store would be 30%; configure a separate key per channel when shipping mobile."
+      },
+      "default_platform_service_pct": {
+        "title": "Platform service fee %",
+        "help": "Platform service fee skimmed from GMV (separate from channel fee + revenue share). Goes entirely to platform_earnings_cents in each settlement row."
+      },
+      "ucoins_to_usd_cents": {
+        "title": "Tokens → USD rate (cents)",
+        "suffix": "cents per Token",
+        "help": "Conversion rate for settlement math (gmv_cents = tokens_consumed × rate). §2026-06-09 currency merge: current value 5 = 1 Token is worth 5¢, i.e. $1 = 20 Tokens. Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time."
+      },
+      "default_include_acquisition_cost": {
+        "title": "Deduct acquisition cost at settlement (true/false)",
+        "help": "When true, monthly settlements deduct series_acquisition_costs.amount_usd_cents from distributable. When false, acquisition costs are tracked only for ROI reporting. Default true since 2026-05-25."
+      },
+      "ucoins_packages": {
+        "title": "Tokens top-up tiers (JSON)",
+        "help": "JSON array of {id, price_cents, ucoins, bonus?, first_charge?, label?} (field names keep ucoins, but the values are now Tokens, $1 = 20 Tokens). Each becomes a Stripe checkout button in Wallet「Top up」. Example: [{\"id\":\"pkg_099\",\"price_cents\":99,\"ucoins\":40,\"bonus\":20,\"first_charge\":true,\"label\":\"$0.99 first-charge double\"}]"
+      },
+      "drama_member_tiers": {
+        "title": "Member free viewing — tier whitelist (JSON)",
+        "help": "JSON array of tier names that get free access when a series has member_free=true. Default [\"starter\",\"creator\",\"studio\"]. Tiers outside this list still need Tokens."
+      },
+      "llm_token_prices": {
+        "title": "LLM token unit price (JSON, per million)",
+        "help": "JSON map of model → {input_per_million_usd, output_per_million_usd}. Used by Generation Logs cost_usd. Update when vendor prices change. Example: {\"gemini-3-flash-preview\":{\"input_per_million_usd\":0.075,\"output_per_million_usd\":0.30}}"
+      }
+    }
+  },
+  "migrate": {
+    "title": "🎬 Migrate legacy videos → Cloudflare Stream",
+    "subtitle": "Pulls all <code>recommended_content</code> rows whose <code>video</code> field is on R2 (<codePlain>asset.uvera.ai</codePlain>) or Volcengine (<codePlain>volces.com</codePlain>) and migrates them to Cloudflare Stream via Stream's copy-from-URL API. CF Stream pulls the source directly — zero bandwidth through this worker. DB <code>video</code> column gets updated to the <codePlain>iframe.cloudflarestream.com/&lt;uid&gt;</codePlain> URL immediately. Stream transcodes async (1-3 min); old playback URLs return \"processing\" until ready.",
+    "notLoggedIn": "Not logged in or session expired. Please refresh and re-login.",
+    "previewBtn": "🔍 Preview candidates (dry-run)",
+    "startBtn": "▶️ Start migration",
+    "diagnoseBtn": "🏥 Diagnose Stream URLs",
+    "diagnoseTitle": "Check which of the already-migrated Stream URLs are actually playable right now",
+    "checkingStatus": "Checking Stream status for migrated videos...",
+    "statusChecked": "Checked:",
+    "statusReady": "✓ Ready:",
+    "statusProcessing": "⏳ Processing:",
+    "statusErrored": "✘ Errored:",
+    "noTitle": "(no title)",
+    "loadingCandidates": "Loading candidates...",
+    "migratingBatch": "Migrating batch {{batch}}... ({{done}} done, {{failed}} failed)",
+    "elapsed": "· {{seconds}}s elapsed",
+    "tooLong": "· batch taking longer than expected",
+    "previewNone": "✓ Preview: <b>0 candidates</b> — all videos are already on Cloudflare Stream, nothing to migrate.",
+    "previewSkipped": "({{count}} already-on-Stream rows skipped.)",
+    "candidatesFound": "candidates found",
+    "skippedOnStream": "· {{count}} already on Stream (skipped)",
+    "moreItems": "+{{count}} more...",
+    "migrateCount": "▶️ Migrate {{count}} videos",
+    "dismiss": "Dismiss",
+    "completeNone": "✓ Migration complete — <b>0 videos migrated</b>. All videos are already on Cloudflare Stream, nothing left to do.",
+    "batchesLabel": "Batches:",
+    "migratedLabel": "✓ Migrated:",
+    "failedLabel": "✘ Failed:",
+    "transcoding": "(transcoding...)",
+    "doneRunAgain": "Done · Run again"
+  },
+  "system": {
+    "arkTest": {
+      "title": "🔑 BytePlus ARK API Key",
+      "subtitle": "The key is stored only as a Cloudflare Worker secret. It cannot be viewed or edited here — that's intentional, to keep the secret out of any admin session. To rotate, run <code>npx wrangler secret put ARK_API_KEY</code> from the project root.",
+      "submitting": "⏳ Submitting a tiny test task to BytePlus Dreamina Seedance 2.0…",
+      "success": "✅ Worker secret is configured and BytePlus accepted the task. Task ID: {{taskId}}",
+      "failed": "❌ Test failed: {{error}}",
+      "networkError": "❌ Network error: {{message}}",
+      "testing": "Testing…",
+      "testBtn": "🚀 Test connectivity",
+      "note": "Submits a 5s 480p test render to verify the deployed key works."
+    },
+    "configInfo": {
+      "title": "Current video generation config",
+      "model": "Model",
+      "resolution": "Resolution",
+      "duration": "Duration",
+      "aspectRatio": "Aspect ratio",
+      "audio": "Audio",
+      "imageModel": "Image model",
+      "imageRelay": "Image relay",
+      "videoStorage": "Video storage",
+      "editNote": "To change resolution / duration / etc., edit <code>StoryGeneratorPage.jsx</code> and <code>_worker.js</code> directly."
+    }
+  }
+}

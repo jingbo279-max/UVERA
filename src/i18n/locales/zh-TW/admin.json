@@ -1,0 +1,1139 @@
+{
+  "brand": "Uvera 管理後臺",
+  "header": {
+    "refresh": "刷新數據",
+    "language": "語言"
+  },
+  "nav": {
+    "admins": "管理員",
+    "users": "用戶",
+    "orders": "支付與訂單",
+    "works": "用戶作品",
+    "videos": "用戶視頻(審核)",
+    "reports": "舉報",
+    "logs": "生成日誌",
+    "config": "首頁信息流",
+    "dramaRevenue": "劇集收益",
+    "dramaSeries": "劇集管理",
+    "dramaSettlements": "分成結算",
+    "dramaLedger": "付費流水",
+    "dramaAcquisition": "投流 ROI",
+    "credits": "積分發放",
+    "beta": "Beta 申請",
+    "help": "幫助文章",
+    "system": "系統設置",
+    "signOut": "退出登錄"
+  },
+  "stats": {
+    "totalUsers": "總用戶數",
+    "activeSubscribers": "活躍訂閱",
+    "mrr": "月經常性收入(近30天)",
+    "totalRevenue": "總收入",
+    "totalAssets": "總資產數",
+    "feedItems": "信息流條目"
+  },
+  "common": {
+    "loading": "加載中…",
+    "failed": "失敗",
+    "refresh": "刷新",
+    "cancel": "取消",
+    "save": "保存",
+    "close": "關閉",
+    "delete": "刪除",
+    "edit": "編輯",
+    "search": "搜索",
+    "notSignedIn": "未登錄",
+    "pagination": {
+      "showing": "顯示",
+      "of": "/ 共",
+      "page": "第 {{page}} / {{totalPages}} 頁",
+      "firstPage": "首頁",
+      "lastPage": "末頁",
+      "prev": "上一頁",
+      "next": "下一頁"
+    }
+  },
+  "credits": {
+    "grantFailed": "發放失敗",
+    "alert": {
+      "cannotResolve": "無法從訂單主題 \"{{subject}}\" 自動推斷等級。請用上方表單手動發放。"
+    },
+    "confirm": {
+      "autoFix": "為發票 {{invoice}} 發放 {{credits}} 積分並設置等級={{tier}}?"
+    },
+    "msg": {
+      "fixed": "✅ 已修復 {{invoice}}:向 {{email}} 發放了 {{credits}} 積分。",
+      "granted": "✅ 已向 {{email}} 發放 {{credits}} 積分。新余額:{{balance}}。",
+      "tierSet": "等級已設為 {{tier}}。"
+    },
+    "form": {
+      "title": "發放積分",
+      "subtitle": "向用戶餘額增加積分並(可選)設置其等級。每次發放都會記錄在下方,用於與 Stripe 對賬。",
+      "userEmail": "用戶郵箱",
+      "creditsToAdd": "發放積分數",
+      "tier": "等級",
+      "optional": "(可選)",
+      "dontChangeTier": "— 不修改等級 —",
+      "stripeInvoiceId": "Stripe 發票 ID",
+      "optionalReconciliation": "(可選,用於對賬)",
+      "reason": "原因",
+      "reasonPlaceholder": "補償 Starter 月費 $25 — webhook 遺漏(當時 Stripe 正式模式 webhook 未配置)",
+      "granting": "發放中…",
+      "grantBtn": "發放積分"
+    },
+    "recon": {
+      "title": "對賬",
+      "missing": "缺失 {{count}} 條",
+      "allClear": "全部正常",
+      "subtitlePre": "沒有對應積分發放記錄的 Stripe 付款。點擊",
+      "autoFix": "自動修復",
+      "subtitlePost": "一步發放匹配的積分和等級。",
+      "refresh": "刷新對賬",
+      "checking": "檢查中…",
+      "empty": "✓ 每筆付款都有對應的積分發放記錄,無需對賬。",
+      "manual": "手動(主題無法解析)",
+      "fixing": "修復中…",
+      "autoFixBtn": "自動修復 (+{{credits}})",
+      "autoFixTitle": "發放 {{credits}} 積分並設置等級={{tier}}",
+      "paginationLabel": "未對賬訂單",
+      "th": {
+        "invoice": "Stripe 發票",
+        "subject": "主題",
+        "user": "用戶",
+        "paid": "已付",
+        "when": "時間",
+        "action": "操作"
+      }
+    },
+    "audit": {
+      "title": "最近發放",
+      "subtitle": "審計日誌 — 顯示 {{count}} 條記錄",
+      "empty": "暫無發放記錄。請用上方表單發放第一筆。",
+      "paginationLabel": "發放記錄",
+      "th": {
+        "when": "時間",
+        "user": "用戶",
+        "credits": "+積分",
+        "tier": "等級",
+        "invoice": "Stripe 發票",
+        "reason": "原因"
+      }
+    }
+  },
+  "beta": {
+    "paginationLabel": "Beta 申請",
+    "alert": {
+      "updateFailed": "無法更新狀態:"
+    },
+    "empty": {
+      "title": "暫無 Beta 申請。",
+      "hint": "用戶可從創作頁 → Creative Canvas 卡片申請訪問權限。"
+    },
+    "th": {
+      "userId": "用戶 ID",
+      "feature": "功能",
+      "requested": "申請時間",
+      "status": "狀態",
+      "actions": "操作"
+    },
+    "action": {
+      "approve": "通過",
+      "decline": "拒絕",
+      "reset": "重置",
+      "resetTitle": "重置為待處理"
+    }
+  },
+  "videos": {
+    "paginationLabel": "用戶視頻",
+    "prompt": {
+      "rejectReason": "拒絕原因(用戶可見):"
+    },
+    "alert": {
+      "reasonTooShort": "原因至少需要 5 個字符。",
+      "reviewFailed": "審核失敗:{{message}}"
+    },
+    "confirm": {
+      "approve": "通過此視頻併發布到 Discover?"
+    },
+    "filter": {
+      "pending": "待審核",
+      "approved": "已通過",
+      "rejected": "已拒絕",
+      "all": "全部"
+    },
+    "empty": "此隊列暫無視頻。",
+    "noStreamUid": "(尚未分配 Stream UID)",
+    "meta": {
+      "submitter": "提交者:",
+      "size": "大小:",
+      "filename": "文件名:",
+      "submitted": "提交時間:",
+      "copyrightAck": "版權確認:",
+      "ip": "IP:",
+      "rejection": "拒絕原因:"
+    },
+    "action": {
+      "approvePublish": "通過併發布",
+      "reject": "拒絕"
+    }
+  },
+  "logs": {
+    "paginationLabel": "生成日誌",
+    "exportCsv": "導出 CSV ({{count}})",
+    "emailFilterPlaceholder": "按用戶郵箱篩選…",
+    "footerNote": "已從服務器獲取 {{count}} 行(上限:{{cap}})· 點擊任意行查看完整請求/響應詳情 · 「導出 CSV」可導出全部",
+    "csv": {
+      "startedAt": "開始時間",
+      "finishedAt": "結束時間",
+      "durationMs": "耗時(毫秒)",
+      "status": "狀態",
+      "httpStatus": "HTTP 狀態",
+      "userEmail": "用戶郵箱",
+      "type": "類型",
+      "endpoint": "端點",
+      "vendor": "廠商",
+      "model": "模型",
+      "taskId": "任務 ID",
+      "resolution": "分辨率",
+      "durationS": "時長(秒)",
+      "ratio": "比例",
+      "refImages": "參考圖數",
+      "hasVideoRef": "含視頻參考",
+      "tokensCharged": "扣除 Tokens",
+      "refunded": "已退款",
+      "refundedCredits": "退款積分",
+      "costUsd": "成本 USD",
+      "costBasis": "成本依據",
+      "actualTokens": "實際 Tokens",
+      "actualDurationS": "實際時長(秒)",
+      "renderSession": "渲染會話",
+      "inputTokens": "輸入 Tokens",
+      "outputTokens": "輸出 Tokens",
+      "responseBytes": "響應字節數",
+      "promptLength": "Prompt 長度",
+      "prompt": "Prompt",
+      "requestParams": "請求參數(JSON)",
+      "outputUrl": "輸出 URL",
+      "error": "錯誤",
+      "ip": "IP",
+      "userAgent": "User Agent"
+    },
+    "statusFilter": {
+      "all": "全部",
+      "running": "運行中",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "timeout": "超時"
+    },
+    "typeFilter": {
+      "all": "全部類型",
+      "video": "視頻生成",
+      "storyboard": "分鏡 (GPT-image-2)",
+      "conceptImage": "概念圖 (Gemini 舊版)",
+      "describe": "描述",
+      "optimizePrompt": "優化 Prompt",
+      "ideas": "創意",
+      "script": "劇本",
+      "userUpload": "用戶上傳"
+    },
+    "summary": {
+      "totalGenerations": "總生成數",
+      "successBreakdown": "{{ok}} ✓ · {{fail}} ✗ · {{rate}}% 成功率",
+      "cost": "成本 (USD)",
+      "costNote": "估算,硬費率",
+      "tokensCharged": "扣除 Tokens",
+      "totalRender": "總渲染 {{seconds}} 秒",
+      "avgRenderTime": "平均渲染時長",
+      "succeededOnly": "僅成功項"
+    },
+    "daysFilter": {
+      "allTime": "全部時間",
+      "lastDays": "近 {{days}} 天"
+    },
+    "empty": {
+      "title": "此時間窗內無生成日誌。",
+      "hint": "嘗試擴大日期範圍或移除篩選條件。"
+    },
+    "table": {
+      "started": "開始",
+      "status": "狀態",
+      "type": "類型",
+      "endpoint": "端點",
+      "user": "用戶",
+      "model": "模型",
+      "usd": "USD",
+      "render": "渲染",
+      "promptParams": "Prompt / 參數"
+    },
+    "row": {
+      "refundedTitle": "失敗已退還 {{credits}} 積分",
+      "refundedBadge": "已退款 {{credits}}",
+      "anon": "匿名",
+      "actual": "實際",
+      "actualTitle": "cost_usd 由 BytePlus actual_completion_tokens × 每百萬費率對賬得出",
+      "estimate": "估算",
+      "estimateTitle": "cost_usd 由費率表 × 請求時長 × 模型係數估算得出。尚未與 BytePlus 實際用量對賬。",
+      "actualUsageTitle": "來自任務狀態響應的 BytePlus 實際用量",
+      "subsidized": "已補貼",
+      "subsidizedTitle": "平臺支付廠商費用;用戶未被扣費(有意補貼)",
+      "renderSessionTitle": "渲染會話:{{id}}\n(具有相同 ID 的所有行來自一次 Quick Mode 渲染 — 角色板 + 分鏡 + 視頻片段。)",
+      "tokensTitle": "本次生成扣除的用戶 Tokens(credits_charged),區別於廠商算力 token(input/output/completion)",
+      "tokensCharged": "{{count}} Tokens"
+    },
+    "detail": {
+      "title": "API 調用詳情",
+      "started": "開始",
+      "finished": "結束",
+      "duration": "耗時",
+      "costTokens": "成本 / Tokens",
+      "creditsChargedTitle": "本次生成扣除的用戶 Tokens(credits_charged)",
+      "actualBadge": "實際",
+      "actualBadgeTitle": "由 BytePlus actual_completion_tokens × token 費率對賬得出",
+      "estimateBadge": "估算",
+      "estimateBadgeTitle": "渲染前費率表估算,尚未與 BytePlus 對賬",
+      "inOut": "輸入:{{in}} · 輸出:{{out}} tok",
+      "bytePlusTokens": "BytePlus tokens:{{count}}",
+      "bytePlusTokensTitle": "BytePlus usage.completion_tokens",
+      "bytePlusDuration": "實際 {{seconds}} 秒",
+      "bytePlusDurationTitle": "BytePlus content.duration(渲染後視頻長度)",
+      "bytePlusRaw": "BytePlus 原始響應",
+      "caller": "調用者:",
+      "anonymous": "匿名",
+      "ip": "IP:",
+      "vendor": "廠商:",
+      "model": "模型:",
+      "taskId": "任務 ID:",
+      "responseSize": "響應大小:",
+      "bytes": "{{count}} 字節",
+      "promptHeader": "Prompt({{count}} 字符)",
+      "requestParams": "請求參數",
+      "output": "輸出",
+      "error": "錯誤",
+      "logId": "日誌 ID:"
+    }
+  },
+  "reports": {
+    "paginationLabel": "舉報",
+    "viewContent": "查看內容",
+    "prompt": {
+      "actionTaken": "你採取了什麼操作?(如 unpublished、archived、no_action)",
+      "resolutionNote": "處理備註(可選,舉報人可見):",
+      "dismissReason": "為何駁回?(可選,舉報人可見):"
+    },
+    "alert": {
+      "actionFailed": "操作失敗:{{message}}"
+    },
+    "filter": {
+      "open": "待處理",
+      "investigating": "調查中",
+      "resolved": "已處理",
+      "dismissed": "已駁回",
+      "all": "全部"
+    },
+    "reason": {
+      "copyright": "版權",
+      "inappropriate": "不當內容",
+      "impersonation": "冒充",
+      "spam": "垃圾信息",
+      "dangerous": "危險內容",
+      "other": "其他"
+    },
+    "empty": "此隊列暫無舉報。",
+    "meta": {
+      "reporter": "舉報人:",
+      "anonymous": "匿名",
+      "ip": "IP:",
+      "from": "來自:",
+      "resolution": "處理:",
+      "action": "操作:"
+    },
+    "action": {
+      "investigating": "調查中",
+      "resolve": "處理",
+      "dismiss": "駁回"
+    }
+  },
+  "users": {
+    "paginationLabel": "用戶",
+    "loading": "加載用戶中…",
+    "empty": "此篩選條件下無用戶。",
+    "searchPlaceholder": "搜索郵箱 / 名稱 / ID…",
+    "fetchCapNote": "服務器獲取上限 200 條 — 如某個用戶未顯示,請細化搜索。",
+    "error": {
+      "sessionExpired": "會話已過期 — 請退出後重新登錄。",
+      "nonSuccess": "API 返回非成功狀態"
+    },
+    "role": {
+      "superAdmin": "超級管理員",
+      "admin": "管理員",
+      "regularUser": "普通用戶"
+    },
+    "confirm": {
+      "setRole": "將此用戶角色設為「{{role}}」?\n\n注意:用戶必須退出並重新登錄以刷新會話令牌,改動才會生效。",
+      "banTemporary": "封禁此用戶 {{hours}} 小時?",
+      "banPermanent": "永久封禁此用戶?",
+      "banSuffix": "\n\n該用戶將無法登錄。現有會話在 JWT 過期前(約 1 小時)仍有效。現有內容不會被刪除 — 如需下架請單獨處理。",
+      "unban": "解封此用戶?其將可再次登錄。"
+    },
+    "prompt": {
+      "banReason": "封禁原因(運營可見;不展示給用戶):",
+      "banDuration": "封禁時長(小時,留空為永久):"
+    },
+    "alert": {
+      "roleChangeFailed": "修改角色失敗:{{message}}",
+      "banFailed": "{{action}}失敗:{{message}}"
+    },
+    "timeAgo": {
+      "minutes": "{{count}} 分鐘前",
+      "hours": "{{count}} 小時前",
+      "days": "{{count}} 天前"
+    },
+    "filter": {
+      "allAdmins": "全部管理員",
+      "super": "超級",
+      "admin": "管理員",
+      "all": "全部",
+      "paid": "付費",
+      "admins": "管理員",
+      "banned": "已封禁"
+    },
+    "th": {
+      "user": "用戶",
+      "tier": "等級",
+      "tokens": "Tokens",
+      "registered": "註冊時間",
+      "lastLogin": "最近登錄",
+      "videos": "視頻數",
+      "orders": "訂單數",
+      "roleStatus": "角色 / 狀態",
+      "actions": "操作"
+    },
+    "badge": {
+      "super": "超級",
+      "admin": "管理員",
+      "banned": "已封禁",
+      "active": "活躍"
+    },
+    "action": {
+      "changeRole": "修改用戶角色",
+      "adjustTokensTitle": "調整此用戶的 Tokens / 等級(已審計記錄)",
+      "tokens": "Tokens",
+      "refuseSelfBan": "不能封禁自己",
+      "unbanTitle": "解封此用戶",
+      "banTitle": "封禁此用戶",
+      "unban": "解封",
+      "ban": "封禁"
+    },
+    "roleOption": {
+      "user": "用戶",
+      "admin": "管理員",
+      "superAdmin": "超級管理員"
+    },
+    "detail": {
+      "title": "用戶詳情",
+      "tier": "等級",
+      "tokens": "Tokens",
+      "adjustTokensTitle": "調整 Tokens / 等級",
+      "videos": "視頻數",
+      "orders": "訂單數",
+      "userId": "用戶 ID:",
+      "provider": "登錄方式:",
+      "emailConfirmed": "郵箱確認:",
+      "registered": "註冊時間:",
+      "lastLogin": "最近登錄:",
+      "lastGeneration": "最近生成:",
+      "never": "— 從未",
+      "bannedUntil": "封禁至:",
+      "reason": "原因:"
+    },
+    "tokenModal": {
+      "title": "調整 Tokens",
+      "presetStarter": "Starter ($25)",
+      "presetCreator": "Creator ($69)",
+      "presetStudio": "Studio ($189)",
+      "presetPromo": "促銷",
+      "presetGoodwill": "善意補償",
+      "errorPositive": "請輸入正數的 Tokens。",
+      "current": "當前",
+      "tier": "等級",
+      "tokens": "Tokens",
+      "quickPresets": "快捷預設",
+      "amountLabel": "數量(要增加的 Tokens)",
+      "amountPlaceholder": "如 500",
+      "afterGrantPre": "發放後:",
+      "afterGrantPost": "Tokens",
+      "setTierLabel": "設置等級(可選)",
+      "dontChangeTier": "— 不修改(當前 {{tier}})—",
+      "reasonLabel": "原因(審計日誌)",
+      "reasonPlaceholder": "如 Stripe webhook 失敗 — 手動對賬",
+      "invoiceLabel": "Stripe 發票 ID(可選)",
+      "invoicePlaceholder": "in_1ABC…(將此次發放關聯到一筆 Stripe 付款)",
+      "granting": "發放中…",
+      "grantBtn": "發放 Tokens"
+    }
+  },
+  "orders": {
+    "loading": "加載訂單中…",
+    "empty": "沒有符合這些篩選條件的訂單。",
+    "searchPlaceholder": "搜索訂單號 / 主題 / 郵箱…",
+    "dateRangeTo": "至",
+    "dateFromTitle": "起始日期",
+    "dateToTitle": "結束日期",
+    "clearDate": "清除日期",
+    "showVoided": "顯示已作廢",
+    "reconcileBtn": "與 Stripe 對賬",
+    "reconcileBtnTitle": "查找此列表中缺失的 Stripe 付款並一鍵導入",
+    "exportBtn": "導出 Excel",
+    "exportBtnTitle": "按當前篩選條件導出全部訂單為 Excel(CSV/UTF-8)",
+    "exporting": "導出中…",
+    "exportFailed": "導出失敗:",
+    "openDetailTitle": "打開訂單詳情",
+    "openInStripeTitle": "在 Stripe Dashboard 中打開",
+    "refundAction": "退款",
+    "refundBtnTitle": "為此付款發起 Stripe 退款",
+    "restoreAction": "恢復",
+    "voidAction": "作廢",
+    "restoreTitle": "恢復此訂單(重新計入 KPI)",
+    "voidTitle": "作廢此訂單(帶審計記錄的軟刪除 — 不影響 Stripe)",
+    "voidTitleRefunded": "已退款訂單無法作廢(退款為準)",
+    "voidedTitle": "已作廢 {{when}}",
+    "refundedTitle": "已於 {{when}} 退款 ${{amount}}",
+    "byUser": "由 {{user}}",
+    "tokensDeductedSuffix": "已扣除 {{count}} Tokens",
+    "footerSummary": "顯示 {{count}} / 共 {{total}} · 本頁 {{active}} 有效,{{voided}} 已作廢",
+    "paidThisPage": "本頁已付",
+    "confirm": {
+      "restore": "恢復訂單 {{orderNo}}?\n\n它將重新計入收入和 KPI。"
+    },
+    "prompt": {
+      "void": "作廢訂單 {{orderNo}}?\n\n這是軟刪除:該行仍保留在數據庫中(審計記錄),但會從收入和 KPI 中排除。\n\n原因(必填,如「測試扣款」「重複」「線下已退款」):"
+    },
+    "alert": {
+      "reasonRequired": "必須填寫原因。",
+      "restoreFailed": "恢復失敗:{{message}}",
+      "voidFailed": "作廢失敗:{{message}}"
+    },
+    "filter": {
+      "all": "全部",
+      "paid": "已付",
+      "pending": "待付",
+      "refunded": "已退款"
+    },
+    "th": {
+      "order": "訂單",
+      "payer": "付款人",
+      "subject": "主題",
+      "amount": "金額",
+      "status": "狀態",
+      "date": "日期",
+      "actions": "操作"
+    },
+    "csv": {
+      "orderNo": "訂單號",
+      "date": "日期",
+      "payerName": "付款人姓名",
+      "payerEmail": "付款人郵箱",
+      "userId": "用戶 ID",
+      "subjectPlan": "主題 / 套餐",
+      "amountUsd": "金額 (USD)",
+      "status": "狀態",
+      "source": "來源",
+      "refundedUsd": "已退款 (USD)",
+      "refundedAt": "退款時間",
+      "refundReason": "退款原因",
+      "refundedBy": "退款操作人",
+      "voidedAt": "作廢時間",
+      "voidReason": "作廢原因",
+      "voidedBy": "作廢操作人",
+      "tokensDeducted": "扣除 Tokens"
+    },
+    "detail": {
+      "title": "訂單詳情",
+      "loadFailed": "加載詳情失敗",
+      "manual": "手動",
+      "refunded": "已退款",
+      "refundedPartial": "已退款(部分)",
+      "voided": "已作廢",
+      "paid": "已付",
+      "pending": "待付",
+      "piStatus": "PI:",
+      "customer": "客戶",
+      "name": "姓名",
+      "email": "郵箱",
+      "uveraTier": "UVERA 等級",
+      "tokensBalance": "Tokens 餘額",
+      "userId": "用戶 ID",
+      "stripeCustomer": "Stripe 客戶",
+      "stripeEmail": "Stripe 郵箱",
+      "money": "金額",
+      "subject": "主題",
+      "amountPaid": "已付金額",
+      "refundedLabel": "已退款",
+      "net": "淨額",
+      "creditsDeducted": "扣除積分",
+      "tokensUnit": "Tokens",
+      "created": "創建時間",
+      "paymentMethod": "支付方式",
+      "type": "類型",
+      "card": "卡",
+      "expires": "有效期",
+      "country": "國家/地區",
+      "funding": "卡類型",
+      "receipt": "收據",
+      "viewReceipt": "查看收據",
+      "stripeRefunds": "Stripe 退款 ({{count}})",
+      "statusLabel": "狀態:",
+      "reasonLabel": "原因:",
+      "uveraReasonLabel": "UVERA 原因:",
+      "adminActions": "管理操作",
+      "voidedAt": "作廢時間",
+      "voidedBy": "作廢操作人",
+      "reasonRow": "原因",
+      "refundedAt": "退款時間",
+      "refundedBy": "退款操作人",
+      "refundId": "退款 ID",
+      "refundPaymentBtn": "退款",
+      "voidOrderBtn": "作廢訂單",
+      "restoreOrderBtn": "恢復已作廢訂單",
+      "openInStripe": "在 Stripe Dashboard 中打開",
+      "rawStripeData": "原始 Stripe 數據(用於調試)"
+    },
+    "refund": {
+      "title": "退款",
+      "errorManual": "這是手動訂單 — 請用「作廢」而非「退款」。",
+      "errorReasonRequired": "審計日誌需要填寫原因。",
+      "errorPositive": "金額必須為正數。",
+      "errorExceeds": "金額超過訂單總額(${{total}})。",
+      "manualWarning": "手動訂單(ORD-xxx)沒有可退款的 Stripe 付款。請改用<strong>作廢</strong>操作 — 它會將訂單從 KPI 中移除而不影響支付系統。",
+      "loadingSignals": "加載使用信號中…",
+      "riskHigh": "退款濫用風險高",
+      "riskMedium": "請仔細審核",
+      "riskLow": "風險低 — 可安全退款",
+      "usedPct": "已使用 {{pct}}%",
+      "grantedByOrder": "此訂單發放",
+      "tokensWithTier": "{{count}} Tokens ({{tier}})",
+      "usedSincePurchase": "購買後已使用",
+      "usageBreakdown": "{{tokens}} Tokens · {{gens}} 次生成",
+      "currentBalance": "當前餘額",
+      "tokensCount": "{{count}} Tokens",
+      "priorRefunds": "該用戶此前退款次數",
+      "useSuggested": "使用建議退款額:${{amount}}(僅未使用部分)",
+      "customer": "客戶",
+      "subject": "主題",
+      "totalPaid": "已付總額",
+      "amountLabel": "退款金額 (USD) — 留空為全額退款",
+      "amountPlaceholder": "默認:${{amount}}(全額)",
+      "fullRefund": "全額退款:",
+      "partialRefund": "部分退款:",
+      "ofTotal": "/ 共 ${{total}}({{pct}}%)",
+      "stripeReasonLabel": "Stripe 側原因(用於拒付保護)",
+      "stripeReason": {
+        "requested": "客戶要求",
+        "duplicate": "重複扣款",
+        "fraudulent": "欺詐"
+      },
+      "internalReasonLabel": "內部原因(審計日誌)",
+      "internalReasonPlaceholder": "如 客戶反映從舊賬號被重複扣款",
+      "alsoDeduct": "同時從該用戶扣除 Tokens",
+      "suggestedDeduct": "建議:{{amount}}(完整 {{tier}} 發放 {{pct}})",
+      "cantDetectTier": "無法從主題自動識別等級",
+      "clampedNote": "限制到 >= 0 — 絕不讓用戶餘額變為負數。",
+      "refunding": "退款中…",
+      "refundBtn": "退款 ${{amount}}"
+    },
+    "reconcile": {
+      "title": "與 Stripe 對賬",
+      "subtitle": "查找尚未進入此數據庫的已付 Stripe 付款,然後一鍵導入。",
+      "lookBack": "回溯:",
+      "days7": "7 天",
+      "days30": "30 天",
+      "days90": "90 天",
+      "days180": "180 天(上限)",
+      "reload": "重新加載",
+      "importAll": "全部導入 ({{count}})",
+      "importAllLeft": "全部導入(剩 {{count}})",
+      "summaryOneTime": "Stripe 一次性",
+      "summaryInvoices": "Stripe 發票",
+      "summaryMatched": "數據庫已匹配",
+      "summaryMissing": "缺失",
+      "scanning": "掃描 Stripe(近 {{days}} 天)…",
+      "allCaughtUp": "已全部同步。",
+      "allCaughtUpHint": "近 {{days}} 天沒有缺失於此數據庫的已付 Stripe 扣款。",
+      "badgeOneTime": "一次性",
+      "badgeSub": "訂閱",
+      "unknownCustomer": "未知",
+      "retry": "重試",
+      "importing": "導入中…",
+      "import": "導入",
+      "footerNote": "冪等 — 已導入的訂單會被跳過。收據郵件僅在首次導入時發送。",
+      "alreadyInDb": "已在數據庫中",
+      "importedResult": "+{{credits}} Tokens,餘額 {{balance}}",
+      "confirmImportAll": "導入全部 {{count}} 筆缺失訂單?每筆都會發放 Tokens 並向用戶發送郵件。冪等 — 中斷後可安全重跑。",
+      "th": {
+        "date": "日期",
+        "type": "類型",
+        "id": "ID",
+        "amount": "金額",
+        "customer": "客戶",
+        "action": "操作"
+      }
+    }
+  },
+  "works": {
+    "paginationLabel": "作品",
+    "empty": "沒有符合當前搜索 / 篩選的作品。",
+    "searchPlaceholder": "搜索標題 / 用戶 / ID…",
+    "clearSearch": "清除搜索",
+    "dateRangeTo": "至",
+    "createdFromTitle": "創建時間起",
+    "createdToTitle": "創建時間止",
+    "clearDateRange": "清除時間範圍",
+    "untitled": "未命名作品",
+    "unknownUser": "未知用戶",
+    "workFallback": "作品",
+    "deleteTitle": "刪除{{type}}",
+    "deleteTitleZh": "刪除{{type}}",
+    "play": "播放",
+    "publish": "上架",
+    "unpublish": "下架",
+    "publishTitle": "上架(發佈到 Discover)",
+    "unpublishTitle": "下架(從 Discover 隱藏)",
+    "closeVideo": "關閉視頻",
+    "confirmDelete": "確定要徹底刪除此角色/作品嗎?此操作無法撤銷。",
+    "deleteFailed": "刪除角色失敗:",
+    "togglePublishFailed": "更新上架狀態失敗:",
+    "typeFilter": {
+      "all": "全部作品",
+      "images": "圖片",
+      "videos": "視頻"
+    },
+    "statusFilter": {
+      "all": "全部狀態",
+      "published": "已上架",
+      "draft": "草稿"
+    },
+    "viewMode": {
+      "grid": "縮略圖",
+      "list": "文件列表",
+      "suffix": "{{mode}}模式"
+    },
+    "th": {
+      "cover": "封面",
+      "id": "作品ID",
+      "name": "名稱",
+      "creator": "創建者",
+      "type": "類型",
+      "status": "狀態",
+      "createdAt": "創建時間",
+      "actions": "操作"
+    },
+    "uploader": {
+      "title": "上傳到 Cloudflare Stream",
+      "subtitle": "直接繞過服務器限制處理大視頻文件",
+      "selectVideo": "選擇視頻(.mp4、.mov)",
+      "uploading": "上傳中...",
+      "startUpload": "開始上傳",
+      "success": "上傳成功",
+      "streamUid": "Stream UID",
+      "iframeUrl": "Iframe HLS URL",
+      "errorTicket": "無法獲取安全的 Stream 上傳票據",
+      "errorStatus": "上傳失敗,狀態碼:{{status}}",
+      "errorNetwork": "上傳過程中網絡錯誤"
+    }
+  },
+  "help": {
+    "title": "幫助文章",
+    "subtitle": "增刪改查顯示在用戶「設置 → 支持」中的知識庫條目。",
+    "addArticle": "添加文章",
+    "loading": "加載文章中…",
+    "paginationLabel": "文章",
+    "hidden": "已隱藏",
+    "updated": "更新於 {{when}}",
+    "deleteHardTitle": "刪除(硬刪除)",
+    "empty": {
+      "title": "暫無幫助文章。",
+      "hint": "點擊「添加文章」創建第一篇。"
+    },
+    "confirm": {
+      "delete": "刪除幫助文章「{{title}}」?\n\n這是硬刪除 — 無法撤銷。如果只是想隱藏它,請編輯並取消勾選「已發佈」。"
+    },
+    "alert": {
+      "saveFailed": "保存失敗:{{message}}",
+      "deleteFailed": "刪除失敗:{{message}}"
+    },
+    "editor": {
+      "editTitle": "編輯幫助文章",
+      "newTitle": "新建幫助文章",
+      "requiredAlert": "分類、標題和正文均為必填。",
+      "category": "分類",
+      "categoryPlaceholder": "如 getting-started、billing、troubleshooting",
+      "categoryHint": "自由文本。小寫 + 連字符。文章按此分組。",
+      "sortOrder": "排序",
+      "sortOrderHint": "越小越靠前。",
+      "titleLabel": "標題",
+      "titlePlaceholder": "如 如何取消訂閱?",
+      "body": "正文",
+      "bodyHint": "(markdown — **加粗**、[鏈接](url)、項目符號列表、段落)",
+      "bodyPlaceholder": "第 1 步. ...\\n\\n第 2 步. ...",
+      "publishedLabel": "已發佈(用戶可見)",
+      "hiddenLabel": "已隱藏(僅管理員)",
+      "saving": "保存中…",
+      "update": "更新",
+      "create": "創建"
+    }
+  },
+  "legal": {
+    "title": "條款與法律文檔",
+    "subtitle": "律師文檔庫(en/zh 配對共用一個 slug)— 顯示在用戶「設置 → 支持 → 條款與法律」及 /legal/<slug>。繁體中文不單獨維護:前臺由簡體版 OpenCC 實時轉換(改 zh 版即同步生效)。",
+    "addDocument": "添加文檔",
+    "loading": "加載法律文檔中…",
+    "hidden": "已隱藏",
+    "viewAsUser": "以用戶視角查看",
+    "charsUpdated": "{{chars}} 字符 · 更新於 {{when}}",
+    "deleteHardTitle": "刪除(硬刪除)",
+    "empty": {
+      "title": "暫無法律文檔。",
+      "hint": "通過 scripts/seed-legal-docs.mjs 初始化,或點擊「添加文檔」。"
+    },
+    "confirm": {
+      "delete": "刪除法律文檔「{{title}}」?\n\n這是硬刪除 — 無法撤銷。如果只是想對用戶隱藏,請編輯並取消勾選「已發佈」。"
+    },
+    "alert": {
+      "saveFailed": "保存失敗:{{message}}",
+      "deleteFailed": "刪除失敗:{{message}}"
+    },
+    "editor": {
+      "editTitle": "編輯法律文檔",
+      "newTitle": "新建法律文檔",
+      "slugAlert": "Slug 為必填:僅限小寫字母、數字和連字符(如 privacy-policy)。",
+      "titleBodyAlert": "標題和正文為必填。",
+      "slug": "Slug",
+      "slugPlaceholder": "如 privacy-policy",
+      "slugHint": "穩定的鏈接鍵 — en/zh 配對必須共用。修改會破壞現有鏈接。",
+      "language": "語言",
+      "docNo": "文檔編號",
+      "docNoHint": "律師編號 — 列表順序。",
+      "titleLabel": "標題",
+      "titlePlaceholder": "如 Uvera 隱私政策",
+      "body": "正文",
+      "bodyHint": "(markdown)",
+      "publishedLabel": "已發佈(用戶可見)",
+      "hiddenLabel": "已隱藏(僅管理員)",
+      "saving": "保存中…",
+      "update": "更新",
+      "create": "創建"
+    }
+  },
+  "config": {
+    "heading": "前端信息流內容({{count}})",
+    "addNew": "添加新內容",
+    "paginationLabel": "信息流條目",
+    "confirm": {
+      "delete": "從數據庫中徹底刪除此條目?"
+    },
+    "alert": {
+      "deleteFailed": "刪除失敗:",
+      "ctaLabelNoUrl": "已設置 CTA 文案但 CTA URL 為空。請同時填寫或同時清空。",
+      "ctaUrlNoLabel": "已設置 CTA URL 但 CTA 文案為空。請同時填寫或同時清空。",
+      "saveFailed": "保存失敗:",
+      "coverUploadFailed": "封面上傳失敗:",
+      "videoUploadFailed": "視頻上傳失敗:"
+    },
+    "upload": {
+      "uploadFailed": "上傳失敗",
+      "networkError": "網絡錯誤",
+      "noTicket": "無法獲取上傳票據"
+    },
+    "card": {
+      "noTag": "無標籤",
+      "noTagTitle": "此卡片未設置 #tag — 點擊進入編輯器添加",
+      "untitled": "未命名",
+      "unknownUser": "未知用戶",
+      "idLabel": "ID:"
+    },
+    "modal": {
+      "editTitle": "編輯內容",
+      "newTitle": "添加新內容"
+    },
+    "field": {
+      "title": "標題",
+      "titlePlaceholder": "如 Cyberpunk City Walk",
+      "artist": "藝術家 / 用戶名",
+      "artistPlaceholder": "如 Studio_K",
+      "coverImage": "封面圖",
+      "uploadingCover": "封面上傳中...",
+      "changeCover": "更換封面圖",
+      "selectCover": "選擇封面圖",
+      "coverUrlPlaceholder": "或粘貼圖片直鏈 URL...",
+      "extractFrame": "提取幀位置:",
+      "seconds": "秒",
+      "sourceVideo": "源視頻(可選)",
+      "streamingToCloudflare": "正在推流到 Cloudflare...",
+      "changeVideo": "更換源視頻",
+      "uploadVideo": "上傳視頻到 Stream",
+      "videoUrlPlaceholder": "或粘貼 M3U8 / MP4 URL...",
+      "displayAr": "顯示比例",
+      "arLocked": "· 鎖定為 16:9(Hero 位)",
+      "arOptional": "(可選覆蓋)",
+      "heroArHint": "Hero 卡(pin_order=1)統一 16:9,與瀑布流頂部 banner 幾何一致。需其他比例請先取消 pin 或改 pin_order。",
+      "classification": "分類 (v2)",
+      "mediaKind": "媒體類型",
+      "tags": "標籤(可選)",
+      "tagsHint": "首個為卡片徽章(可拖拽重排)"
+    },
+    "ar": {
+      "default": "默認 — 匹配源",
+      "horizontal": "16:9 橫向 (PC/TV)",
+      "vertical": "9:16 豎向 (移動端)",
+      "square": "1:1 正方形 (帖子)",
+      "portrait": "3:4 豎版",
+      "desktop": "4:3 桌面"
+    },
+    "tag": {
+      "primaryTitle": "主標籤(顯示在卡片徽章上)— 拖拽可重排",
+      "secondaryTitle": "拖到最前可設為主標籤",
+      "remove": "移除 {{tag}}",
+      "empty": "暫無標籤 — 從下方點擊添加",
+      "allAdded": "全部標籤已添加"
+    },
+    "cta": {
+      "heading": "CTA (v2)",
+      "headingNote": "— 可選,僅 Video/Image",
+      "label": "CTA 文案",
+      "labelPlaceholder": "如 立即觀看",
+      "url": "CTA URL",
+      "target": "CTA 打開方式",
+      "targetSelf": "當前標籤頁 (_self)",
+      "targetBlank": "新標籤頁 (_blank)"
+    },
+    "pin": {
+      "pinToTop": "置頂 (v2)",
+      "pinOrder": "置頂順序",
+      "pinOrderHint": "(越小越靠前)",
+      "pinOrderPlaceholder": "如 1"
+    },
+    "publish": {
+      "published": "已發佈 (v2)",
+      "publishedNote": "— 未勾選的行僅管理員可見",
+      "firstPublishedAt": "首次發佈於:"
+    },
+    "submit": {
+      "saving": "正在保存到數據庫...",
+      "update": "更新信息流條目",
+      "add": "添加到信息流引擎"
+    },
+    "openaiTest": {
+      "title": "🎨 OpenAI GPT-image-2 連通性",
+      "subtitle": "在生產環境切換 <code>use_storyboard_pipeline</code> 前,驗證已配置的 <code>openai_api_key</code> + 模型 + 尺寸組合是否可用。真實 OpenAI 調用 — 每次點擊消耗約 $0.04(標準)至 $0.17(HD)。",
+      "calling": "正在調用 OpenAI Images API…",
+      "networkError": "網絡錯誤:{{message}}",
+      "customPrompt": "自定義測試 Prompt(可選)",
+      "customPromptPlaceholder": "留空將使用默認極簡 Prompt(木桌上的紅蘋果)。在此覆蓋以測試特定場景描述。",
+      "generating": "生成中…",
+      "testBtn": "🚀 測試 OpenAI 圖片生成",
+      "usesLive": "使用你當前已配置的模型 + 尺寸 + 質量。",
+      "model": "模型:",
+      "size": "尺寸:",
+      "quality": "質量:",
+      "latency": "延遲:",
+      "fileSize": "文件大小:",
+      "cost": "成本:",
+      "preview": "預覽",
+      "revisedPrompt": "▶ 修訂後的 Prompt(OpenAI 內部會重寫 Prompt)",
+      "safeToFlip": "💡 現在可以安全地在「運行時配置」中將 <code>use_storyboard_pipeline = true</code>。",
+      "hintLabel": "提示:"
+    },
+    "byteplusTest": {
+      "title": "🗂️ BytePlus 可信素材庫",
+      "subtitle": "驗證已配置的 <code>byteplus_ark_ak</code> / <code>byteplus_ark_sk</code> / <code>byteplus_asset_project</code> 組合是否可用。切換 BytePlus 賬號後請運行此項 — 最常見的失敗是「AK 已輪換但項目名仍指向舊賬號」。",
+      "roundTripping": "正在往返 BytePlus 素材庫(ListGroups → CreateAsset → 輪詢 Active)…",
+      "networkError": "網絡錯誤:{{message}}",
+      "customImage": "自定義測試圖片 URL(可選)",
+      "customImagePlaceholder": "https://...(必須能被 BytePlus 服務器公開抓取)。默認:uvera.ai/styles/ghibli.jpg",
+      "testing": "測試中…",
+      "testBtn": "🚀 測試素材庫上傳",
+      "usesLive": "使用你當前的 AK/SK + 項目名。",
+      "project": "項目:",
+      "ak": "AK:",
+      "latency": "延遲:",
+      "assetId": "素材 ID:",
+      "assetUri": "▶ 素材 URI(在 Seedance API 中作為 image_url 使用)",
+      "fallbackNote": "💡 真人參考兜底路徑將可用 — 當 Seedance 拒絕原始 URL 時,worker 會自動上傳到此素材庫並用 <code>asset://</code> URI 重試。",
+      "hintLabel": "提示:"
+    }
+  },
+  "runtime": {
+    "title": "⚙️ 運行時配置",
+    "subtitle": "值存儲在 <code>public.system_settings</code> 中。改動約 1 分鐘內全局生效(Worker isolate 緩存 TTL)。",
+    "empty": "暫無設置。運行遷移 <code>20260514_system_settings.up.sql</code> 以初始化默認值。",
+    "configured": "✓ 已配置",
+    "notSet": "⚠ 未設置(使用 Cloudflare env 兜底)",
+    "current": "當前:",
+    "setOn": "(設置於 {{date}})",
+    "saving": "保存中…",
+    "saved": "✓ 已保存",
+    "rotate": "輪換",
+    "saveFailed": "{{key}} 保存失敗:{{message}}",
+    "lastUpdated": "最近更新 {{when}}",
+    "byUser": "· 由 {{user}}",
+    "groupLabel": {
+      "litePricing": "Lite 定價",
+      "videoOutput": "視頻輸出",
+      "bytePlusSecrets": "BytePlus 密鑰",
+      "openaiStoryboard": "OpenAI 分鏡",
+      "dramaPaywall": "劇集付費",
+      "other": "其他"
+    },
+    "settings": {
+      "lite_price_cooldown_hours": {
+        "title": "Lite 價格冷卻",
+        "suffix": "小時",
+        "help": "在無 Lite 購買這麼多小時後,價格降一檔($7.99 → $5.99 → $3.99)。設為 0 可禁用降價(價格只會上漲,上限 $7.99)。"
+      },
+      "stream_watermark_uid": {
+        "title": "CF Stream 水印 UID",
+        "help": "應用於免費/Lite 等級視頻輸出(燒錄)的 Cloudflare Stream 水印 UID。32 位小寫十六進制。通過 scripts/setup-stream-watermark.mjs 生成。",
+        "placeholder": "32 位十六進制 UID"
+      },
+      "seedance_fast_endpoint": {
+        "title": "Seedance 2.0 Fast 端點",
+        "help": "Fast 模型的 BytePlus 模型端點 ID。免費等級鎖定此項。格式:ep-<14位時間戳>-<hash>。"
+      },
+      "seedance_standard_endpoint": {
+        "title": "Seedance 2.0 Standard 端點",
+        "help": "Standard / Pro 模型的 BytePlus 模型端點 ID。付費等級可選用。格式:ep-<14位時間戳>-<hash>。"
+      },
+      "byteplus_ark_api_key": {
+        "title": "BytePlus ARK API key",
+        "help": "ark.ap-southeast.bytepluses.com(視頻生成)的 Bearer token。從 BytePlus 控制台 → API Keys 獲取。若此處未設置,會兜底到 Cloudflare env ARK_API_KEY。",
+        "placeholder": "粘貼新 key 以輪換"
+      },
+      "byteplus_ark_ak": {
+        "title": "BytePlus 可信素材庫 — AK",
+        "help": "可信素材庫(真人上傳兜底)的 Access Key ID。從 BytePlus 控制台 → IAM → Access Keys 獲取。兜底到 Cloudflare env ARK_AK。",
+        "placeholder": "粘貼新 AK 以輪換"
+      },
+      "byteplus_ark_sk": {
+        "title": "BytePlus 可信素材庫 — SK",
+        "help": "可信素材庫的 Secret Access Key。與上方 AK 配對。兜底到 Cloudflare env ARK_SK。",
+        "placeholder": "粘貼新 SK 以輪換"
+      },
+      "byteplus_asset_project": {
+        "title": "BytePlus 素材庫項目名",
+        "help": "AK/SK 有權限的 BytePlus IAM 項目名(即 trn:iam::project/<name> 資源)。默認 HKBAIZE-005。若真人兜底失敗並報 \"AccessDenied on resource trn:iam::project/X\",請將此處改為與錯誤中的 X 匹配。"
+      },
+      "openai_api_key": {
+        "title": "OpenAI API key (GPT-image-2 分鏡)",
+        "help": "OpenAI Images API 的 Bearer token。從 https://platform.openai.com/api-keys 獲取,需權限:Models:Read + Image generation。新分鏡流程(圖生視頻短流)所需。",
+        "placeholder": "粘貼 OpenAI sk-... key 以輪換"
+      },
+      "openai_image_model": {
+        "title": "OpenAI 圖片模型",
+        "help": "傳給 OpenAI Images API 的模型名。默認:gpt-image-2。兜底:gpt-image-1、dall-e-3。若所選模型返回 \"model not found\",在此切換以即時回滾。"
+      },
+      "openai_image_quality": {
+        "title": "OpenAI 圖片質量",
+        "help": "gpt-image-2 枚舉:low ($0.011) | medium ($0.042) | high ($0.167) | auto(模型自選)。電影感用 \"high\" — 對應舊 \"hd\" 意圖,並契合 草帽小蔡 的寬幅偏好。(舊版 gpt-image-1 用 \"standard\"/\"hd\" — 對 gpt-image-2 會報錯。)"
+      },
+      "openai_image_size": {
+        "title": "OpenAI 圖片尺寸",
+        "suffix": "像素",
+        "help": "輸出尺寸。默認 1792x1024(寬幅電影感)— 按 草帽小蔡 觸發電影感偏好。其他選項:1024x1024、1024x1792(短視頻豎版)。"
+      },
+      "use_storyboard_pipeline": {
+        "title": "使用分鏡流程(功能開關)",
+        "help": "true(自 2026-05-22 起默認)→ GPT-image-2 分鏡流程 = 主流程。false → 舊版 Gemini 概念圖回滾路徑。若 OpenAI 配額/key 出問題且需即時回滾到舊 Gemini 流程,改為 false。"
+      },
+      "default_revenue_share_pct": {
+        "title": "創作者分成默認 %",
+        "help": "月度結算中支付給內容創作者的可分配收入默認百分比。可通過 DramaAdminViews → 編輯劇集配置 → 分成比例 做單劇覆蓋。範圍 0-100。"
+      },
+      "default_channel_fee_pct_web": {
+        "title": "渠道費 % (Web/Stripe)",
+        "help": "分賬前從 GMV 中扣除的渠道處理費。Stripe ≈ 3%(默認)。iOS App Store 為 30%;上線移動端時按渠道單獨配置一個 key。"
+      },
+      "default_platform_service_pct": {
+        "title": "平臺服務費 %",
+        "help": "從 GMV 中抽取的平臺服務費(獨立於渠道費 + 分成)。全部計入每條結算記錄的 platform_earnings_cents。"
+      },
+      "ucoins_to_usd_cents": {
+        "title": "Tokens → USD 匯率 (cents)",
+        "suffix": "每 Token 美分",
+        "help": "結算計算的轉換匯率(gmv_cents = tokens_consumed × 匯率)。§2026-06-09 貨幣合併:現值 5 = 1 Token 值 5¢,即 $1 = 20 Tokens。此處修改會影響所有未來結算;歷史結算在生成時鎖定其匯率。"
+      },
+      "default_include_acquisition_cost": {
+        "title": "結算時扣除投流成本 (true/false)",
+        "help": "為 true 時,月度結算從可分配額中扣除 series_acquisition_costs.amount_usd_cents。為 false 時,投流成本僅用於 ROI 報表追蹤。自 2026-05-25 起默認 true。"
+      },
+      "ucoins_packages": {
+        "title": "Tokens 充值檔位 (JSON)",
+        "help": "{id, price_cents, ucoins, bonus?, first_charge?, label?} 的 JSON 數組(字段名沿用 ucoins,值現為 Token,$1 = 20 Tokens)。每項成為 Wallet「Top up」中的一個 Stripe 結賬按鈕。示例:[{\"id\":\"pkg_099\",\"price_cents\":99,\"ucoins\":40,\"bonus\":20,\"first_charge\":true,\"label\":\"$0.99 首充翻倍\"}]"
+      },
+      "drama_member_tiers": {
+        "title": "會員免費觀看 — 等級白名單 (JSON)",
+        "help": "當劇集 member_free=true 時可免費訪問的等級名 JSON 數組。默認 [\"starter\",\"creator\",\"studio\"]。不在此列表內的等級仍需 Tokens。"
+      },
+      "llm_token_prices": {
+        "title": "LLM token 單價 (JSON, 每百萬)",
+        "help": "模型 → {input_per_million_usd, output_per_million_usd} 的 JSON 映射。供生成日誌 cost_usd 使用。廠商價格變動時更新。示例:{\"gemini-3-flash-preview\":{\"input_per_million_usd\":0.075,\"output_per_million_usd\":0.30}}"
+      }
+    }
+  },
+  "migrate": {
+    "title": "🎬 遷移舊視頻 → Cloudflare Stream",
+    "subtitle": "拉取所有 <code>video</code> 字段位於 R2(<codePlain>asset.uvera.ai</codePlain>)或火山引擎(<codePlain>volces.com</codePlain>)的 <code>recommended_content</code> 行,通過 Stream 的 copy-from-URL API 遷移到 Cloudflare Stream。CF Stream 直接拉取源 — 此 worker 零帶寬。數據庫 <code>video</code> 列立即更新為 <codePlain>iframe.cloudflarestream.com/&lt;uid&gt;</codePlain> URL。Stream 異步轉碼(1-3 分鐘);舊播放 URL 在就緒前返回 \"processing\"。",
+    "notLoggedIn": "未登錄或會話已過期。請刷新並重新登錄。",
+    "previewBtn": "🔍 預覽候選(試運行)",
+    "startBtn": "▶️ 開始遷移",
+    "diagnoseBtn": "🏥 診斷 Stream URL",
+    "diagnoseTitle": "檢查哪些已遷移的 Stream URL 現在確實可播放",
+    "checkingStatus": "正在檢查已遷移視頻的 Stream 狀態...",
+    "statusChecked": "已檢查:",
+    "statusReady": "✓ 就緒:",
+    "statusProcessing": "⏳ 處理中:",
+    "statusErrored": "✘ 出錯:",
+    "noTitle": "(無標題)",
+    "loadingCandidates": "加載候選中...",
+    "migratingBatch": "遷移批次 {{batch}}...({{done}} 完成,{{failed}} 失敗)",
+    "elapsed": "· 已用時 {{seconds}} 秒",
+    "tooLong": "· 此批次耗時超出預期",
+    "previewNone": "✓ 預覽:<b>0 個候選</b> — 所有視頻已在 Cloudflare Stream 上,無需遷移。",
+    "previewSkipped": "(跳過 {{count}} 行已在 Stream 上的記錄。)",
+    "candidatesFound": "個候選",
+    "skippedOnStream": "· {{count}} 個已在 Stream 上(已跳過)",
+    "moreItems": "+還有 {{count}} 個...",
+    "migrateCount": "▶️ 遷移 {{count}} 個視頻",
+    "dismiss": "關閉",
+    "completeNone": "✓ 遷移完成 — <b>遷移了 0 個視頻</b>。所有視頻已在 Cloudflare Stream 上,無事可做。",
+    "batchesLabel": "批次:",
+    "migratedLabel": "✓ 已遷移:",
+    "failedLabel": "✘ 失敗:",
+    "transcoding": "(轉碼中...)",
+    "doneRunAgain": "完成 · 再運行一次"
+  },
+  "system": {
+    "arkTest": {
+      "title": "🔑 BytePlus ARK API Key",
+      "subtitle": "該 key 僅存儲為 Cloudflare Worker secret。無法在此查看或編輯 — 這是有意為之,以將密鑰隔離於任何管理員會話之外。如需輪換,請在項目根目錄運行 <code>npx wrangler secret put ARK_API_KEY</code>。",
+      "submitting": "⏳ 正在向 BytePlus Dreamina Seedance 2.0 提交一個微型測試任務…",
+      "success": "✅ Worker secret 已配置且 BytePlus 已接受該任務。任務 ID:{{taskId}}",
+      "failed": "❌ 測試失敗:{{error}}",
+      "networkError": "❌ 網絡錯誤:{{message}}",
+      "testing": "測試中…",
+      "testBtn": "🚀 測試連通性",
+      "note": "提交一個 5 秒 480p 測試渲染以驗證已部署的 key 是否可用。"
+    },
+    "configInfo": {
+      "title": "當前視頻生成配置",
+      "model": "模型",
+      "resolution": "分辨率",
+      "duration": "時長",
+      "aspectRatio": "寬高比",
+      "audio": "音頻",
+      "imageModel": "圖片模型",
+      "imageRelay": "圖片中繼",
+      "videoStorage": "視頻存儲",
+      "editNote": "如需更改分辨率 / 時長 / 等,請直接編輯 <code>StoryGeneratorPage.jsx</code> 和 <code>_worker.js</code>。"
+    }
+  }
+}

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useTranslation, Trans } from 'react-i18next';
 
 /* §2026-05-29 Leon round-104 — admin tab URL persistence (whitelist 校验,
  * 防 URL 注入无效 tab 渲染空白)。 */
 const VALID_ADMIN_TABS = new Set([
   'users', 'admins', 'orders', 'credits', 'beta', 'videos', 'reports',
-  'logs', 'help', 'delivery-docs', 'devlog', 'chat', 'config', 'works', 'system',
+  'logs', 'help', 'config', 'works', 'system',
   'drama-revenue', 'drama-series', 'drama-settlements', 'drama-ledger', 'drama-acquisition',
 ]);
 import { SignOut, Users, GearSix, Database, CreditCard, PlayCircle, Trash, Plus, X, UploadSimple, WarningCircle, CheckCircle, Star, DotsSixVertical, ArrowsClockwise, PaintBrush, Check, XCircle, Coins, VideoCamera, ChartBar, DownloadSimple, Flag, ArrowSquareOut, MagnifyingGlass, ArrowCounterClockwise, Prohibit, Receipt, Question, PencilSimple, Eye, EyeSlash, ShieldCheck, FileText, Tag, ChatCircleDots, Robot, PaperPlaneTilt, Terminal, CircleNotch, Copy, SquaresFour, Rows } from '@phosphor-icons/react';
@@ -27,11 +28,32 @@ import { VIDEO_TAGS as TAG_OPTIONS } from '../../data/videoTags';
 //   AdminDashboard.jsx from growing past 8k lines).
 import { DramaRevenueView, DramaSeriesView, SettlementsView, PaymentLedgerView, AcquisitionCostsView } from './DramaAdminViews';
 import { Coin as DramaCoin, FilmReel, Receipt as ReceiptIcon, Wallet as WalletIcon, Megaphone } from '@phosphor-icons/react';
-// §2026-06-11 — 甲方交付文档内置查看器
-import DeliveryDocsView from './DeliveryDocsView';
-import { BookOpen as DeliveryDocsIcon } from '@phosphor-icons/react';
+// §2026-06-16 — 全局语言切换(en / zh-CN / zh-TW),写回 uvera_lang,与 Settings
+//   下拉 / header 地球菜单同源,全站生效(非孤立页内开关)。
+import { setUserLang, useUserLang, SUPPORTED_LANGS } from '../../utils/i18n';
 
 // Reusable components
+
+/* §2026-06-16 — admin 顶栏语言切换器。复用全站 uvera_lang 机制(setUserLang/
+ *   useUserLang),样式贴合 admin 深色顶栏(与 Refresh Data 按钮一致)。
+ *   注意:admin 自身 chrome 文案多为硬编码,切换主要影响 i18n 接线的界面
+ *   (主站 / 交付文档 viewer 的 zh-TW 实时繁化等)。 */
+const ADMIN_LANG_LABELS = { en: 'English', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' };
+const AdminLangSwitch = () => {
+  const lang = useUserLang();
+  return (
+    <select
+      value={lang}
+      onChange={(e) => setUserLang(e.target.value)}
+      aria-label="Language"
+      className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm font-medium transition-colors border border-zinc-800 cursor-pointer focus:outline-none focus:border-zinc-600"
+    >
+      {SUPPORTED_LANGS.map((l) => (
+        <option key={l} value={l} className="bg-zinc-900 text-zinc-200">{ADMIN_LANG_LABELS[l]}</option>
+      ))}
+    </select>
+  );
+};
 const StatCard = ({ title, value, icon: Icon, color }) => (
   <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 flex items-center justify-between">
     <div>
@@ -77,6 +99,7 @@ import { supabase } from '../../api/supabaseClient';
  * looks coherent.
  */
 const AdminPagination = ({ page, perPage, total, onChange, label = 'items' }) => {
+  const { t } = useTranslation('admin');
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   if (totalPages <= 1) {
     // Single page — still show a quiet count so admin knows total.
@@ -91,8 +114,8 @@ const AdminPagination = ({ page, perPage, total, onChange, label = 'items' }) =>
   return (
     <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 flex items-center justify-between text-[11px] text-zinc-500 gap-3 flex-wrap">
       <div>
-        Showing <span className="text-zinc-300">{from}–{to}</span> of <span className="text-zinc-300">{total}</span> {label}
-        <span className="ml-3 text-zinc-600">· Page {page} of {totalPages}</span>
+        {t('common.pagination.showing')} <span className="text-zinc-300">{from}–{to}</span> {t('common.pagination.of')} <span className="text-zinc-300">{total}</span> {label}
+        <span className="ml-3 text-zinc-600">· {t('common.pagination.page', { page, totalPages })}</span>
       </div>
       <div className="flex gap-1">
         <button
@@ -100,7 +123,7 @@ const AdminPagination = ({ page, perPage, total, onChange, label = 'items' }) =>
           onClick={() => onChange(1)}
           disabled={page === 1}
           className="px-2 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-          title="First page"
+          title={t('common.pagination.firstPage')}
         >
           ‹‹
         </button>
@@ -110,7 +133,7 @@ const AdminPagination = ({ page, perPage, total, onChange, label = 'items' }) =>
           disabled={page === 1}
           className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          ‹ Prev
+          ‹ {t('common.pagination.prev')}
         </button>
         <button
           type="button"
@@ -118,14 +141,14 @@ const AdminPagination = ({ page, perPage, total, onChange, label = 'items' }) =>
           disabled={page === totalPages}
           className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next ›
+          {t('common.pagination.next')} ›
         </button>
         <button
           type="button"
           onClick={() => onChange(totalPages)}
           disabled={page === totalPages}
           className="px-2 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Last page"
+          title={t('common.pagination.lastPage')}
         >
           ››
         </button>
@@ -159,6 +182,7 @@ const useAdminPagination = (items, perPage = 50) => {
  * credit_grants — admins (and the recipient user) can see the trail.
  */
 const CreditGrantsView = () => {
+  const { t } = useTranslation('admin');
   const [grants, setGrants] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -242,11 +266,11 @@ const CreditGrantsView = () => {
   const handleAutoFix = async (order) => {
     const tier = inferTier(order.subject);
     if (!tier) {
-      alert(`Cannot auto-resolve tier from subject "${order.subject}". Use the form above to grant manually.`);
+      alert(t('credits.alert.cannotResolve', { subject: order.subject }));
       return;
     }
     const credits = TIER_CREDITS[tier];
-    if (!confirm(`Grant ${credits} credits + set tier=${tier} for invoice ${order.orderNo}?`)) return;
+    if (!confirm(t('credits.confirm.autoFix', { credits, tier, invoice: order.orderNo }))) return;
 
     setFixingId(order.orderNo);
     try {
@@ -269,7 +293,7 @@ const CreditGrantsView = () => {
       if (!data.success) throw new Error(data.errMessage);
       setMessage({
         type: 'success',
-        text: `✅ Fixed ${order.orderNo}: granted ${credits} credits to ${data.userEmail}.`,
+        text: t('credits.msg.fixed', { invoice: order.orderNo, credits, email: data.userEmail }),
       });
       loadGrants();
       loadReconciliation();
@@ -287,7 +311,7 @@ const CreditGrantsView = () => {
     setMessage(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
 
       const res = await fetch('/api/admin/grant-credits', {
         method: 'POST',
@@ -304,11 +328,12 @@ const CreditGrantsView = () => {
         }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.errMessage || 'Grant failed');
+      if (!data.success) throw new Error(data.errMessage || t('credits.grantFailed'));
 
       setMessage({
         type: 'success',
-        text: `✅ Granted ${form.credits} credits to ${data.userEmail}. New balance: ${data.newCredits}.${data.newTier ? ' Tier set to ' + data.newTier + '.' : ''}`,
+        text: t('credits.msg.granted', { credits: form.credits, email: data.userEmail, balance: data.newCredits })
+          + (data.newTier ? ' ' + t('credits.msg.tierSet', { tier: data.newTier }) : ''),
       });
       setForm({ userEmail: '', credits: '', tier: '', reason: '', stripeInvoiceId: '' });
       loadGrants();
@@ -325,16 +350,16 @@ const CreditGrantsView = () => {
       {/* Form */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
-          <h3 className="text-lg font-medium text-white">Grant credits</h3>
+          <h3 className="text-lg font-medium text-white">{t('credits.form.title')}</h3>
           <p className="text-sm text-zinc-400 mt-1">
-            Adds credits to a user's balance and (optionally) sets their tier. Every grant is logged below for reconciliation against Stripe.
+            {t('credits.form.subtitle')}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">User email</label>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">{t('credits.form.userEmail')}</label>
               <input
                 type="email"
                 value={form.userEmail}
@@ -345,7 +370,7 @@ const CreditGrantsView = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Credits to add</label>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">{t('credits.form.creditsToAdd')}</label>
               <input
                 type="number"
                 min="1"
@@ -357,13 +382,13 @@ const CreditGrantsView = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Tier <span className="text-zinc-600">(optional)</span></label>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">{t('credits.form.tier')} <span className="text-zinc-600">{t('credits.form.optional')}</span></label>
               <select
                 value={form.tier}
                 onChange={e => setForm(f => ({ ...f, tier: e.target.value }))}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
               >
-                <option value="">— Don't change tier —</option>
+                <option value="">{t('credits.form.dontChangeTier')}</option>
                 <option value="free">free</option>
                 <option value="starter">starter</option>
                 <option value="creator">creator</option>
@@ -371,7 +396,7 @@ const CreditGrantsView = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Stripe invoice ID <span className="text-zinc-600">(optional, for reconciliation)</span></label>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">{t('credits.form.stripeInvoiceId')} <span className="text-zinc-600">{t('credits.form.optionalReconciliation')}</span></label>
               <input
                 type="text"
                 value={form.stripeInvoiceId}
@@ -381,12 +406,12 @@ const CreditGrantsView = () => {
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Reason</label>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">{t('credits.form.reason')}</label>
               <textarea
                 value={form.reason}
                 onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}
                 rows={2}
-                placeholder="Compensating Starter Monthly $25 — webhook missed (Stripe live mode webhook not configured at the time)"
+                placeholder={t('credits.form.reasonPlaceholder')}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-blue-500 resize-none"
               />
             </div>
@@ -408,7 +433,7 @@ const CreditGrantsView = () => {
               disabled={submitting || !form.userEmail || !form.credits}
               className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg transition-colors"
             >
-              {submitting ? 'Granting…' : 'Grant credits'}
+              {submitting ? t('credits.form.granting') : t('credits.form.grantBtn')}
             </button>
           </div>
         </form>
@@ -419,36 +444,36 @@ const CreditGrantsView = () => {
         <div className="p-5 border-b border-zinc-800 flex items-center justify-between">
           <div>
             <h3 className="text-base font-medium text-white flex items-center gap-2">
-              Reconciliation
+              {t('credits.recon.title')}
               {!reconLoading && unreconciled.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-red-500/15 text-red-400 border border-red-500/30">
-                  {unreconciled.length} missing
+                  {t('credits.recon.missing', { count: unreconciled.length })}
                 </span>
               )}
               {!reconLoading && unreconciled.length === 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  All clear
+                  {t('credits.recon.allClear')}
                 </span>
               )}
             </h3>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Stripe payments without a corresponding credit grant. Click <span className="text-white">Auto-fix</span> to issue the matching credits + tier in one step.
+              {t('credits.recon.subtitlePre')} <span className="text-white">{t('credits.recon.autoFix')}</span> {t('credits.recon.subtitlePost')}
             </p>
           </div>
           <button
             onClick={loadReconciliation}
             className="text-zinc-400 hover:text-white p-2 rounded-lg hover:bg-zinc-800 transition-colors"
-            title="Refresh reconciliation"
+            title={t('credits.recon.refresh')}
           >
             <ArrowsClockwise size={16} />
           </button>
         </div>
 
-        {reconLoading && <div className="text-zinc-400 p-6 text-sm">Checking…</div>}
+        {reconLoading && <div className="text-zinc-400 p-6 text-sm">{t('credits.recon.checking')}</div>}
 
         {!reconLoading && unreconciled.length === 0 && (
           <div className="text-zinc-500 p-6 text-sm text-center">
-            ✓ Every payment has a matching credit grant. Nothing to reconcile.
+            {t('credits.recon.empty')}
           </div>
         )}
 
@@ -456,12 +481,12 @@ const CreditGrantsView = () => {
           <table className="w-full text-left text-sm text-zinc-300">
             <thead className="bg-zinc-950 text-zinc-500 text-xs uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3 font-medium">Stripe invoice</th>
-                <th className="px-4 py-3 font-medium">Subject</th>
-                <th className="px-4 py-3 font-medium">User</th>
-                <th className="px-4 py-3 font-medium">Paid</th>
-                <th className="px-4 py-3 font-medium">When</th>
-                <th className="px-4 py-3 font-medium text-right">Action</th>
+                <th className="px-4 py-3 font-medium">{t('credits.recon.th.invoice')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.recon.th.subject')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.recon.th.user')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.recon.th.paid')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.recon.th.when')}</th>
+                <th className="px-4 py-3 font-medium text-right">{t('credits.recon.th.action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800">
@@ -482,12 +507,12 @@ const CreditGrantsView = () => {
                           onClick={() => handleAutoFix(o)}
                           disabled={fixing}
                           className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-medium rounded transition-colors"
-                          title={`Grant ${credits} credits + set tier=${tier}`}
+                          title={t('credits.recon.autoFixTitle', { credits, tier })}
                         >
-                          {fixing ? 'Fixing…' : `Auto-fix (+${credits})`}
+                          {fixing ? t('credits.recon.fixing') : t('credits.recon.autoFixBtn', { credits })}
                         </button>
                       ) : (
-                        <span className="text-xs text-zinc-600">Manual (subject not parsable)</span>
+                        <span className="text-xs text-zinc-600">{t('credits.recon.manual')}</span>
                       )}
                     </td>
                   </tr>
@@ -501,7 +526,7 @@ const CreditGrantsView = () => {
           perPage={unreconciledPagination.perPage}
           total={unreconciledPagination.total}
           onChange={unreconciledPagination.setPage}
-          label="unreconciled orders"
+          label={t('credits.recon.paginationLabel')}
         />
       </div>
 
@@ -509,23 +534,23 @@ const CreditGrantsView = () => {
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-5 border-b border-zinc-800 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-medium text-white">Recent grants</h3>
-            <p className="text-xs text-zinc-500 mt-0.5">Audit log — {grants.length} entries shown</p>
+            <h3 className="text-base font-medium text-white">{t('credits.audit.title')}</h3>
+            <p className="text-xs text-zinc-500 mt-0.5">{t('credits.audit.subtitle', { count: grants.length })}</p>
           </div>
           <button
             onClick={loadGrants}
             className="text-zinc-400 hover:text-white p-2 rounded-lg hover:bg-zinc-800 transition-colors"
-            title="Refresh"
+            title={t('common.refresh')}
           >
             <ArrowsClockwise size={16} />
           </button>
         </div>
 
-        {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
-        {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+        {loading && <div className="text-zinc-400 p-6 text-sm">{t('common.loading')}</div>}
+        {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
         {!loading && !error && grants.length === 0 && (
           <div className="text-zinc-500 p-6 text-sm text-center">
-            No grants yet. Use the form above to issue your first.
+            {t('credits.audit.empty')}
           </div>
         )}
 
@@ -533,12 +558,12 @@ const CreditGrantsView = () => {
           <table className="w-full text-left text-sm text-zinc-300">
             <thead className="bg-zinc-950 text-zinc-500 text-xs uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3 font-medium">When</th>
-                <th className="px-4 py-3 font-medium">User</th>
-                <th className="px-4 py-3 font-medium text-right">+Credits</th>
-                <th className="px-4 py-3 font-medium">Tier</th>
-                <th className="px-4 py-3 font-medium">Stripe invoice</th>
-                <th className="px-4 py-3 font-medium">Reason</th>
+                <th className="px-4 py-3 font-medium">{t('credits.audit.th.when')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.audit.th.user')}</th>
+                <th className="px-4 py-3 font-medium text-right">{t('credits.audit.th.credits')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.audit.th.tier')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.audit.th.invoice')}</th>
+                <th className="px-4 py-3 font-medium">{t('credits.audit.th.reason')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800">
@@ -560,7 +585,7 @@ const CreditGrantsView = () => {
           perPage={grantsPagination.perPage}
           total={grantsPagination.total}
           onChange={grantsPagination.setPage}
-          label="grants"
+          label={t('credits.audit.paginationLabel')}
         />
       </div>
     </div>
@@ -568,6 +593,7 @@ const CreditGrantsView = () => {
 };
 
 const BetaRequestsView = () => {
+  const { t } = useTranslation('admin');
   const [requests, setRequests] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -606,18 +632,18 @@ const BetaRequestsView = () => {
       if (error) throw error;
       setRequests(prev => prev.map(r => (r.id === id ? { ...r, status } : r)));
     } catch (e) {
-      alert('Could not update status: ' + e.message);
+      alert(t('beta.alert.updateFailed') + ' ' + e.message);
     }
   };
 
-  if (loading) return <div className="text-zinc-400 p-6">Loading…</div>;
-  if (error) return <div className="text-red-400 p-6">Failed: {error}</div>;
+  if (loading) return <div className="text-zinc-400 p-6">{t('common.loading')}</div>;
+  if (error) return <div className="text-red-400 p-6">{t('common.failed')}: {error}</div>;
   if (requests.length === 0) {
     return (
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
         <PaintBrush size={32} className="mx-auto text-zinc-600 mb-3" />
-        <p className="text-zinc-400 text-sm">No beta requests yet.</p>
-        <p className="text-zinc-500 text-xs mt-1">Users can request access from the Create page → Creative Canvas card.</p>
+        <p className="text-zinc-400 text-sm">{t('beta.empty.title')}</p>
+        <p className="text-zinc-500 text-xs mt-1">{t('beta.empty.hint')}</p>
       </div>
     );
   }
@@ -633,11 +659,11 @@ const BetaRequestsView = () => {
       <table className="w-full text-left text-sm text-zinc-300">
         <thead className="bg-zinc-950 text-zinc-500 text-xs uppercase tracking-wider">
           <tr>
-            <th className="px-6 py-4 font-medium">User ID</th>
-            <th className="px-6 py-4 font-medium">Feature</th>
-            <th className="px-6 py-4 font-medium">Requested</th>
-            <th className="px-6 py-4 font-medium">Status</th>
-            <th className="px-6 py-4 font-medium text-right">Actions</th>
+            <th className="px-6 py-4 font-medium">{t('beta.th.userId')}</th>
+            <th className="px-6 py-4 font-medium">{t('beta.th.feature')}</th>
+            <th className="px-6 py-4 font-medium">{t('beta.th.requested')}</th>
+            <th className="px-6 py-4 font-medium">{t('beta.th.status')}</th>
+            <th className="px-6 py-4 font-medium text-right">{t('beta.th.actions')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-800">
@@ -657,16 +683,16 @@ const BetaRequestsView = () => {
                     <button
                       onClick={() => updateStatus(r.id, 'approved')}
                       className="px-2 py-1 text-xs bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 rounded transition-colors flex items-center gap-1"
-                      title="Approve"
+                      title={t('beta.action.approve')}
                     >
-                      <Check size={12} weight="bold" /> Approve
+                      <Check size={12} weight="bold" /> {t('beta.action.approve')}
                     </button>
                     <button
                       onClick={() => updateStatus(r.id, 'declined')}
                       className="px-2 py-1 text-xs bg-red-500/20 text-red-300 hover:bg-red-500/30 rounded transition-colors flex items-center gap-1"
-                      title="Decline"
+                      title={t('beta.action.decline')}
                     >
-                      <XCircle size={12} weight="bold" /> Decline
+                      <XCircle size={12} weight="bold" /> {t('beta.action.decline')}
                     </button>
                   </div>
                 )}
@@ -674,9 +700,9 @@ const BetaRequestsView = () => {
                   <button
                     onClick={() => updateStatus(r.id, 'pending')}
                     className="px-2 py-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-                    title="Reset to pending"
+                    title={t('beta.action.resetTitle')}
                   >
-                    Reset
+                    {t('beta.action.reset')}
                   </button>
                 )}
               </td>
@@ -689,7 +715,7 @@ const BetaRequestsView = () => {
         perPage={pagination.perPage}
         total={pagination.total}
         onChange={pagination.setPage}
-        label="beta requests"
+        label={t('beta.paginationLabel')}
       />
     </div>
   );
@@ -707,6 +733,7 @@ const BetaRequestsView = () => {
  * Schema: migrations/20260507_user_video_uploads.up.sql
  */
 const UserVideosReviewView = () => {
+  const { t } = useTranslation('admin');
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -719,7 +746,7 @@ const UserVideosReviewView = () => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch(`/api/admin/user-videos/list?status=${filter}`, {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
@@ -738,12 +765,12 @@ const UserVideosReviewView = () => {
   const review = async (id, action) => {
     let rejectionReason = null;
     if (action === 'reject') {
-      rejectionReason = window.prompt('Reason for rejection (visible to the user):');
+      rejectionReason = window.prompt(t('videos.prompt.rejectReason'));
       if (!rejectionReason || rejectionReason.trim().length < 5) {
-        if (rejectionReason !== null) alert('Reason must be at least 5 characters.');
+        if (rejectionReason !== null) alert(t('videos.alert.reasonTooShort'));
         return;
       }
-    } else if (!window.confirm('Approve this video and publish it to Discover?')) {
+    } else if (!window.confirm(t('videos.confirm.approve'))) {
       return;
     }
 
@@ -765,17 +792,17 @@ const UserVideosReviewView = () => {
       // small delay to let DB settle, then reload counts
       setTimeout(() => load(), 250);
     } catch (e) {
-      alert(`Review failed: ${e.message}`);
+      alert(t('videos.alert.reviewFailed', { message: e.message }));
     } finally {
       setReviewingId(null);
     }
   };
 
   const FILTERS = [
-    { id: 'pending_review', label: 'Pending' },
-    { id: 'approved',       label: 'Approved' },
-    { id: 'rejected',       label: 'Rejected' },
-    { id: 'all',            label: 'All' },
+    { id: 'pending_review', label: t('videos.filter.pending') },
+    { id: 'approved',       label: t('videos.filter.approved') },
+    { id: 'rejected',       label: t('videos.filter.rejected') },
+    { id: 'all',            label: t('videos.filter.all') },
   ];
 
   return (
@@ -797,16 +824,16 @@ const UserVideosReviewView = () => {
           onClick={load}
           className="ml-auto px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-lg transition-colors"
         >
-          Refresh
+          {t('common.refresh')}
         </button>
       </div>
 
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('common.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
       {!loading && !error && items.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <VideoCamera size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No videos in this queue.</p>
+          <p className="text-zinc-400 text-sm">{t('videos.empty')}</p>
         </div>
       )}
 
@@ -830,7 +857,7 @@ const UserVideosReviewView = () => {
                 </div>
               ) : (
                 <div className="aspect-video bg-black flex items-center justify-center text-zinc-600 text-xs">
-                  (Stream UID not yet assigned)
+                  {t('videos.noStreamUid')}
                 </div>
               )}
 
@@ -852,13 +879,13 @@ const UserVideosReviewView = () => {
                 )}
 
                 <div className="text-[11px] text-zinc-500 space-y-0.5 pt-2 border-t border-zinc-800">
-                  <div><span className="text-zinc-600">Submitter:</span> {item.user_email || item.user_id}</div>
-                  <div><span className="text-zinc-600">Size:</span> {sizeMB} MB · <span className="text-zinc-600">Filename:</span> {item.original_filename || '—'}</div>
-                  <div><span className="text-zinc-600">Submitted:</span> {new Date(item.created_at).toLocaleString()}</div>
-                  <div><span className="text-zinc-600">Copyright ack:</span> {new Date(item.copyright_acknowledged_at).toLocaleString()} <span className="text-zinc-600">({item.copyright_text_version})</span></div>
-                  {item.submitter_ip && <div><span className="text-zinc-600">IP:</span> {item.submitter_ip}</div>}
+                  <div><span className="text-zinc-600">{t('videos.meta.submitter')}</span> {item.user_email || item.user_id}</div>
+                  <div><span className="text-zinc-600">{t('videos.meta.size')}</span> {sizeMB} MB · <span className="text-zinc-600">{t('videos.meta.filename')}</span> {item.original_filename || '—'}</div>
+                  <div><span className="text-zinc-600">{t('videos.meta.submitted')}</span> {new Date(item.created_at).toLocaleString()}</div>
+                  <div><span className="text-zinc-600">{t('videos.meta.copyrightAck')}</span> {new Date(item.copyright_acknowledged_at).toLocaleString()} <span className="text-zinc-600">({item.copyright_text_version})</span></div>
+                  {item.submitter_ip && <div><span className="text-zinc-600">{t('videos.meta.ip')}</span> {item.submitter_ip}</div>}
                   {item.rejection_reason && (
-                    <div className="text-red-400 mt-1"><span className="text-zinc-600">Rejection:</span> {item.rejection_reason}</div>
+                    <div className="text-red-400 mt-1"><span className="text-zinc-600">{t('videos.meta.rejection')}</span> {item.rejection_reason}</div>
                   )}
                 </div>
 
@@ -869,14 +896,14 @@ const UserVideosReviewView = () => {
                       disabled={isReviewing}
                       className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
                     >
-                      <Check size={14} weight="bold" /> Approve & Publish
+                      <Check size={14} weight="bold" /> {t('videos.action.approvePublish')}
                     </button>
                     <button
                       onClick={() => review(item.id, 'reject')}
                       disabled={isReviewing}
                       className="flex-1 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
                     >
-                      <XCircle size={14} weight="bold" /> Reject
+                      <XCircle size={14} weight="bold" /> {t('videos.action.reject')}
                     </button>
                   </div>
                 )}
@@ -890,7 +917,7 @@ const UserVideosReviewView = () => {
         perPage={pagination.perPage}
         total={pagination.total}
         onChange={pagination.setPage}
-        label="user videos"
+        label={t('videos.paginationLabel')}
       />
     </div>
   );
@@ -914,6 +941,7 @@ const UserVideosReviewView = () => {
  * needed. Default page size 200; admin can bump via "Load more" if needed.
  */
 const GenerationLogsView = () => {
+  const { t } = useTranslation('admin');
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -968,48 +996,48 @@ const GenerationLogsView = () => {
   // Windows opens Chinese characters correctly without manual import.
   const exportCsv = () => {
     const columns = [
-      { key: 'started_at',           label: 'Started At' },
-      { key: 'finished_at',          label: 'Finished At' },
-      { key: 'duration_ms',          label: 'Duration (ms)' },
-      { key: 'status',               label: 'Status' },
-      { key: 'http_status',          label: 'HTTP Status' },
-      { key: 'user_email',           label: 'User Email' },
-      { key: 'generation_type',      label: 'Type' },
-      { key: 'endpoint',             label: 'Endpoint' },
-      { key: 'vendor',               label: 'Vendor' },
-      { key: 'model',                label: 'Model' },
-      { key: 'task_id',              label: 'Task ID' },
-      { key: 'resolution',           label: 'Resolution' },
-      { key: 'duration_seconds',     label: 'Duration (s)' },
-      { key: 'ratio',                label: 'Ratio' },
-      { key: 'reference_image_count',label: 'Ref Images' },
-      { key: 'has_video_reference',  label: 'Has Video Ref' },
-      { key: 'credits_charged',      label: 'Tokens Charged' },
+      { key: 'started_at',           label: t('logs.csv.startedAt') },
+      { key: 'finished_at',          label: t('logs.csv.finishedAt') },
+      { key: 'duration_ms',          label: t('logs.csv.durationMs') },
+      { key: 'status',               label: t('logs.csv.status') },
+      { key: 'http_status',          label: t('logs.csv.httpStatus') },
+      { key: 'user_email',           label: t('logs.csv.userEmail') },
+      { key: 'generation_type',      label: t('logs.csv.type') },
+      { key: 'endpoint',             label: t('logs.csv.endpoint') },
+      { key: 'vendor',               label: t('logs.csv.vendor') },
+      { key: 'model',                label: t('logs.csv.model') },
+      { key: 'task_id',              label: t('logs.csv.taskId') },
+      { key: 'resolution',           label: t('logs.csv.resolution') },
+      { key: 'duration_seconds',     label: t('logs.csv.durationS') },
+      { key: 'ratio',                label: t('logs.csv.ratio') },
+      { key: 'reference_image_count',label: t('logs.csv.refImages') },
+      { key: 'has_video_reference',  label: t('logs.csv.hasVideoRef') },
+      { key: 'credits_charged',      label: t('logs.csv.tokensCharged') },
       // §2026-06-06 fei — 失败退款标记(退款本体在 credit_tx,这里是 generation_logs 行上的镜像)
-      { key: 'refunded',             label: 'Refunded' },
-      { key: 'refunded_credits',     label: 'Refunded Credits' },
-      { key: 'cost_usd',             label: 'Cost USD' },
+      { key: 'refunded',             label: t('logs.csv.refunded') },
+      { key: 'refunded_credits',     label: t('logs.csv.refundedCredits') },
+      { key: 'cost_usd',             label: t('logs.csv.costUsd') },
       // §2026-05-31 fei — cost_basis + BytePlus actuals so CSV can
       //   distinguish estimated vs reconciled rows for invoice matching.
-      { key: 'cost_basis',                     label: 'Cost Basis' },
-      { key: 'actual_completion_tokens',       label: 'Actual Tokens' },
-      { key: 'actual_video_duration_seconds',  label: 'Actual Duration (s)' },
+      { key: 'cost_basis',                     label: t('logs.csv.costBasis') },
+      { key: 'actual_completion_tokens',       label: t('logs.csv.actualTokens') },
+      { key: 'actual_video_duration_seconds',  label: t('logs.csv.actualDurationS') },
       // §2026-05-30 fei Bug 4 — admin can sort/filter CSV by session_id
       //   to compute total cost per render in Excel.
-      { key: 'render_session_id',    label: 'Render Session' },
+      { key: 'render_session_id',    label: t('logs.csv.renderSession') },
       // §2026-05-26 fei — per-call token usage (NULL for non-LLM rows)
-      { key: 'input_tokens',         label: 'Input Tokens' },
-      { key: 'output_tokens',        label: 'Output Tokens' },
-      { key: 'response_size_bytes',  label: 'Response Bytes' },
-      { key: 'prompt_length',        label: 'Prompt Length' },
-      { key: 'prompt',               label: 'Prompt' },
+      { key: 'input_tokens',         label: t('logs.csv.inputTokens') },
+      { key: 'output_tokens',        label: t('logs.csv.outputTokens') },
+      { key: 'response_size_bytes',  label: t('logs.csv.responseBytes') },
+      { key: 'prompt_length',        label: t('logs.csv.promptLength') },
+      { key: 'prompt',               label: t('logs.csv.prompt') },
       // request_params is JSONB — flatten to a JSON string for CSV
-      { key: 'request_params',       label: 'Request Params (JSON)',
+      { key: 'request_params',       label: t('logs.csv.requestParams'),
         format: (v) => v ? JSON.stringify(v) : '' },
-      { key: 'output_url',           label: 'Output URL' },
-      { key: 'error_message',        label: 'Error' },
-      { key: 'client_ip',            label: 'IP' },
-      { key: 'user_agent',           label: 'User Agent' },
+      { key: 'output_url',           label: t('logs.csv.outputUrl') },
+      { key: 'error_message',        label: t('logs.csv.error') },
+      { key: 'client_ip',            label: t('logs.csv.ip') },
+      { key: 'user_agent',           label: t('logs.csv.userAgent') },
     ];
 
     const escapeCell = (v) => {
@@ -1069,26 +1097,26 @@ const GenerationLogsView = () => {
   }, [items]);
 
   const STATUS_FILTERS = [
-    { id: 'all',          label: 'All' },
-    { id: 'started',      label: 'Running' },
-    { id: 'succeeded',    label: 'Succeeded' },
-    { id: 'failed',       label: 'Failed' },
-    { id: 'timeout',      label: 'Timeout' },
+    { id: 'all',          label: t('logs.statusFilter.all') },
+    { id: 'started',      label: t('logs.statusFilter.running') },
+    { id: 'succeeded',    label: t('logs.statusFilter.succeeded') },
+    { id: 'failed',       label: t('logs.statusFilter.failed') },
+    { id: 'timeout',      label: t('logs.statusFilter.timeout') },
   ];
 
   // Mirrors the generation_type CHECK constraint in
   // migrations/20260509_generation_logs_extend.up.sql
   // + 20260522_generation_logs_storyboard_type.up.sql (storyboard_image).
   const TYPE_FILTERS = [
-    { id: 'all',                label: 'All types' },
-    { id: 'video',              label: 'Video gen' },
-    { id: 'storyboard_image',   label: 'Storyboard (GPT-image-2)' },
-    { id: 'concept_image',      label: 'Concept img (Gemini legacy)' },
-    { id: 'asset_describe',     label: 'Describe' },
-    { id: 'optimize_prompt',    label: 'Optimize prompt' },
-    { id: 'random_ideas',       label: 'Ideas' },
-    { id: 'script',             label: 'Script' },
-    { id: 'user_video_upload',  label: 'User upload' },
+    { id: 'all',                label: t('logs.typeFilter.all') },
+    { id: 'video',              label: t('logs.typeFilter.video') },
+    { id: 'storyboard_image',   label: t('logs.typeFilter.storyboard') },
+    { id: 'concept_image',      label: t('logs.typeFilter.conceptImage') },
+    { id: 'asset_describe',     label: t('logs.typeFilter.describe') },
+    { id: 'optimize_prompt',    label: t('logs.typeFilter.optimizePrompt') },
+    { id: 'random_ideas',       label: t('logs.typeFilter.ideas') },
+    { id: 'script',             label: t('logs.typeFilter.script') },
+    { id: 'user_video_upload',  label: t('logs.typeFilter.userUpload') },
   ];
 
   const DAYS_FILTERS = [1, 7, 30, 90, 0];  // 0 = all-time
@@ -1098,28 +1126,28 @@ const GenerationLogsView = () => {
       {/* ─── Summary cards ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Total Generations</div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">{t('logs.summary.totalGenerations')}</div>
           <div className="text-2xl font-bold text-white mt-1">{stats.total}</div>
           <div className="text-[11px] text-zinc-500 mt-1">
-            {stats.succeededCount} ✓ · {stats.failedCount} ✗ · {stats.successRate}% success
+            {t('logs.summary.successBreakdown', { ok: stats.succeededCount, fail: stats.failedCount, rate: stats.successRate })}
           </div>
         </div>
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Cost (USD)</div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">{t('logs.summary.cost')}</div>
           <div className="text-2xl font-bold text-emerald-400 mt-1">${stats.totalCostUsd.toFixed(2)}</div>
-          <div className="text-[11px] text-zinc-500 mt-1">estimated, hard rates</div>
+          <div className="text-[11px] text-zinc-500 mt-1">{t('logs.summary.costNote')}</div>
         </div>
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Tokens Charged</div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">{t('logs.summary.tokensCharged')}</div>
           <div className="text-2xl font-bold text-blue-400 mt-1">{stats.totalCredits.toLocaleString()}</div>
-          <div className="text-[11px] text-zinc-500 mt-1">{stats.totalSeconds}s total render</div>
+          <div className="text-[11px] text-zinc-500 mt-1">{t('logs.summary.totalRender', { seconds: stats.totalSeconds })}</div>
         </div>
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase tracking-wider text-zinc-500">Avg Render Time</div>
+          <div className="text-[11px] uppercase tracking-wider text-zinc-500">{t('logs.summary.avgRenderTime')}</div>
           <div className="text-2xl font-bold text-purple-400 mt-1">
             {stats.avgRenderMs != null ? `${(stats.avgRenderMs / 1000).toFixed(1)}s` : '—'}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-1">succeeded only</div>
+          <div className="text-[11px] text-zinc-500 mt-1">{t('logs.summary.succeededOnly')}</div>
         </div>
       </div>
 
@@ -1161,13 +1189,13 @@ const GenerationLogsView = () => {
                 daysFilter === d ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
               }`}
             >
-              {d === 0 ? 'All time' : `Last ${d}d`}
+              {d === 0 ? t('logs.daysFilter.allTime') : t('logs.daysFilter.lastDays', { days: d })}
             </button>
           ))}
         </div>
         <input
           type="text"
-          placeholder="Filter by user email…"
+          placeholder={t('logs.emailFilterPlaceholder')}
           value={emailFilter}
           onChange={(e) => setEmailFilter(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') load(); }}
@@ -1188,25 +1216,25 @@ const GenerationLogsView = () => {
           onClick={load}
           className="px-3 py-1 text-xs font-medium bg-zinc-900 text-zinc-300 hover:text-white rounded-md transition-colors flex items-center gap-1"
         >
-          <ArrowsClockwise size={12} /> Refresh
+          <ArrowsClockwise size={12} /> {t('common.refresh')}
         </button>
         <button
           onClick={exportCsv}
           disabled={items.length === 0}
           className="ml-auto px-3 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md transition-colors flex items-center gap-1"
         >
-          <DownloadSimple size={14} /> Export CSV ({items.length})
+          <DownloadSimple size={14} /> {t('logs.exportCsv', { count: items.length })}
         </button>
       </div>
 
       {/* ─── Table ─────────────────────────────────────────────────────── */}
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('common.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
       {!loading && !error && items.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <ChartBar size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No generation logs in this window.</p>
-          <p className="text-zinc-500 text-xs mt-1">Try widening the date range or removing filters.</p>
+          <p className="text-zinc-400 text-sm">{t('logs.empty.title')}</p>
+          <p className="text-zinc-500 text-xs mt-1">{t('logs.empty.hint')}</p>
         </div>
       )}
 
@@ -1216,15 +1244,15 @@ const GenerationLogsView = () => {
             <table className="w-full text-xs">
               <thead className="bg-zinc-950 border-b border-zinc-800">
                 <tr className="text-zinc-500 uppercase tracking-wider text-[10px]">
-                  <th className="px-3 py-2 text-left font-medium">Started</th>
-                  <th className="px-3 py-2 text-left font-medium">Status</th>
-                  <th className="px-3 py-2 text-left font-medium">Type</th>
-                  <th className="px-3 py-2 text-left font-medium">Endpoint</th>
-                  <th className="px-3 py-2 text-left font-medium">User</th>
-                  <th className="px-3 py-2 text-left font-medium">Model</th>
-                  <th className="px-3 py-2 text-right font-medium">USD</th>
-                  <th className="px-3 py-2 text-right font-medium">Render</th>
-                  <th className="px-3 py-2 text-left font-medium">Prompt / Params</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.started')}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.status')}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.type')}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.endpoint')}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.user')}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.model')}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t('logs.table.usd')}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t('logs.table.render')}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t('logs.table.promptParams')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
@@ -1257,8 +1285,8 @@ const GenerationLogsView = () => {
                         {/* §2026-06-06 fei — 失败已退款标记,FAILED 行直接可见(退款本体在 credit_tx) */}
                         {r.refunded && (
                           <div className="text-[9px] text-blue-300/90 mt-0.5 font-semibold uppercase tracking-wider"
-                               title={`失败已退还 ${r.refunded_credits || 0} 积分${r.refunded_at ? ' @ ' + new Date(r.refunded_at).toLocaleString() : ''}`}>
-                            已退款 {r.refunded_credits || 0}
+                               title={t('logs.row.refundedTitle', { credits: r.refunded_credits || 0 }) + (r.refunded_at ? ' @ ' + new Date(r.refunded_at).toLocaleString() : '')}>
+                            {t('logs.row.refundedBadge', { credits: r.refunded_credits || 0 })}
                           </div>
                         )}
                       </td>
@@ -1278,7 +1306,7 @@ const GenerationLogsView = () => {
                         {r.endpoint || '—'}
                       </td>
                       <td className="px-3 py-2 text-zinc-400 max-w-[160px] truncate" title={r.user_email || r.user_id}>
-                        {r.user_email || (r.user_id ? r.user_id.substring(0, 8) + '…' : <span className="italic text-zinc-600">anon</span>)}
+                        {r.user_email || (r.user_id ? r.user_id.substring(0, 8) + '…' : <span className="italic text-zinc-600">{t('logs.row.anon')}</span>)}
                       </td>
                       <td className="px-3 py-2 text-zinc-400 max-w-[140px] truncate text-[10px]" title={r.model || ''}>
                         {r.model ? (r.model.length > 24 ? r.model.substring(0, 22) + '…' : r.model) : '—'}
@@ -1298,18 +1326,18 @@ const GenerationLogsView = () => {
                             'estimate' (zinc) = pre-render rate-table estimate
                             null = older row pre-reconciliation feature */}
                         {r.cost_basis === 'actual' && (
-                          <div className="text-[9px] text-emerald-500/80 mt-0.5 uppercase tracking-wider font-semibold" title="cost_usd reconciled from BytePlus actual_completion_tokens × per-million rate">
-                            Actual
+                          <div className="text-[9px] text-emerald-500/80 mt-0.5 uppercase tracking-wider font-semibold" title={t('logs.row.actualTitle')}>
+                            {t('logs.row.actual')}
                           </div>
                         )}
                         {r.cost_basis === 'estimate' && (
-                          <div className="text-[9px] text-zinc-500 mt-0.5 uppercase tracking-wider" title="cost_usd is estimated from rate table × requested duration × model multiplier. Not yet reconciled with BytePlus actual usage.">
-                            Estimate
+                          <div className="text-[9px] text-zinc-500 mt-0.5 uppercase tracking-wider" title={t('logs.row.estimateTitle')}>
+                            {t('logs.row.estimate')}
                           </div>
                         )}
                         {/* §2026-05-31 fei — actual usage numbers (BytePlus) */}
                         {(r.actual_completion_tokens != null || r.actual_video_duration_seconds != null) && (
-                          <div className="text-[9px] text-cyan-400/80 mt-0.5" title="Actual BytePlus usage from task status response">
+                          <div className="text-[9px] text-cyan-400/80 mt-0.5" title={t('logs.row.actualUsageTitle')}>
                             {r.actual_completion_tokens != null && (
                               <span>{Number(r.actual_completion_tokens).toLocaleString()}tk</span>
                             )}
@@ -1320,8 +1348,8 @@ const GenerationLogsView = () => {
                           </div>
                         )}
                         {Number(r.cost_usd || 0) > 0 && (r.credits_charged == null || Number(r.credits_charged) === 0) && (
-                          <div className="text-[9px] text-amber-400 mt-0.5 uppercase tracking-wider font-semibold" title="Platform pays vendor; user not charged (intentional subsidy)">
-                            Subsidized
+                          <div className="text-[9px] text-amber-400 mt-0.5 uppercase tracking-wider font-semibold" title={t('logs.row.subsidizedTitle')}>
+                            {t('logs.row.subsidized')}
                           </div>
                         )}
                         {(r.input_tokens != null || r.output_tokens != null) && (
@@ -1332,7 +1360,7 @@ const GenerationLogsView = () => {
                         {r.render_session_id && (
                           <div
                             className="text-[9px] text-indigo-400/80 mt-0.5 font-mono cursor-help"
-                            title={`Render session: ${r.render_session_id}\n(All rows with this ID came from one Quick Mode render — char board + storyboard + video segments.)`}
+                            title={t('logs.row.renderSessionTitle', { id: r.render_session_id })}
                           >
                             ↔ {r.render_session_id.substring(0, 6)}
                           </div>
@@ -1344,8 +1372,8 @@ const GenerationLogsView = () => {
                             标 "Tokens" 与上方 USD 列里的厂商算力 token(input/output "tok" /
                             BytePlus "tk")区分,避免混淆。数据列仍是 credits_charged。 */}
                         {r.credits_charged != null && Number(r.credits_charged) > 0 && (
-                          <div className="text-[9px] text-blue-400 mt-0.5 font-medium" title="本次生成扣除的用户 Tokens（credits_charged），区别于厂商算力 token（input/output/completion）">
-                            {Number(r.credits_charged).toLocaleString()} Tokens
+                          <div className="text-[9px] text-blue-400 mt-0.5 font-medium" title={t('logs.row.tokensTitle')}>
+                            {t('logs.row.tokensCharged', { count: Number(r.credits_charged).toLocaleString() })}
                           </div>
                         )}
                       </td>
@@ -1363,10 +1391,10 @@ const GenerationLogsView = () => {
             perPage={pagination.perPage}
             total={pagination.total}
             onChange={pagination.setPage}
-            label="generation logs"
+            label={t('logs.paginationLabel')}
           />
           <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
-            {items.length} rows fetched from server (cap: {pageSize}) · click any row for full request/response detail · "Export CSV" for the entire batch
+            {t('logs.footerNote', { count: items.length, cap: pageSize })}
           </div>
         </div>
       )}
@@ -1384,7 +1412,7 @@ const GenerationLogsView = () => {
             <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3 flex items-center justify-between z-10">
               <div className="flex items-center gap-2">
                 <ChartBar size={16} className="text-zinc-500" />
-                <h3 className="text-sm font-medium text-white">API call detail</h3>
+                <h3 className="text-sm font-medium text-white">{t('logs.detail.title')}</h3>
               </div>
               <button
                 onClick={() => setDetail(null)}
@@ -1416,43 +1444,43 @@ const GenerationLogsView = () => {
 
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Started</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('logs.detail.started')}</div>
                   <div className="text-zinc-300 mt-1">{new Date(detail.started_at).toLocaleString()}</div>
                 </div>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Finished</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('logs.detail.finished')}</div>
                   <div className="text-zinc-300 mt-1">{detail.finished_at ? new Date(detail.finished_at).toLocaleString() : <span className="italic text-zinc-600">—</span>}</div>
                 </div>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Duration</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('logs.detail.duration')}</div>
                   <div className="text-zinc-300 mt-1 tabular-nums">
                     {detail.duration_ms != null ? `${detail.duration_ms} ms (${(detail.duration_ms / 1000).toFixed(2)}s)` : '—'}
                   </div>
                 </div>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Cost / Tokens</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('logs.detail.costTokens')}</div>
                   <div className="text-zinc-300 mt-1 tabular-nums">
                     <span className="text-emerald-400">${Number(detail.cost_usd || 0).toFixed(6)}</span>
-                    {detail.credits_charged != null && <span className="text-blue-400 ml-2" title="本次生成扣除的用户 Tokens（credits_charged）">{Number(detail.credits_charged).toLocaleString()} Tokens</span>}
+                    {detail.credits_charged != null && <span className="text-blue-400 ml-2" title={t('logs.detail.creditsChargedTitle')}>{t('logs.row.tokensCharged', { count: Number(detail.credits_charged).toLocaleString() })}</span>}
                     {/* §2026-05-31 fei — cost_basis badge */}
-                    {detail.cost_basis === 'actual' && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px] uppercase tracking-wider font-semibold" title="Reconciled from BytePlus actual_completion_tokens × token rate">actual</span>}
-                    {detail.cost_basis === 'estimate' && <span className="ml-2 px-1.5 py-0.5 rounded bg-zinc-500/15 text-zinc-400 text-[9px] uppercase tracking-wider" title="Pre-render rate-table estimate, not yet reconciled with BytePlus">estimate</span>}
+                    {detail.cost_basis === 'actual' && <span className="ml-2 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px] uppercase tracking-wider font-semibold" title={t('logs.detail.actualBadgeTitle')}>{t('logs.detail.actualBadge')}</span>}
+                    {detail.cost_basis === 'estimate' && <span className="ml-2 px-1.5 py-0.5 rounded bg-zinc-500/15 text-zinc-400 text-[9px] uppercase tracking-wider" title={t('logs.detail.estimateBadgeTitle')}>{t('logs.detail.estimateBadge')}</span>}
                   </div>
                   {/* §2026-05-26 fei — explicit token breakdown for LLM rows */}
                   {(detail.input_tokens != null || detail.output_tokens != null) && (
                     <div className="text-[10px] text-zinc-500 mt-1 tabular-nums">
-                      in: {Number(detail.input_tokens || 0).toLocaleString()} · out: {Number(detail.output_tokens || 0).toLocaleString()} tok
+                      {t('logs.detail.inOut', { in: Number(detail.input_tokens || 0).toLocaleString(), out: Number(detail.output_tokens || 0).toLocaleString() })}
                     </div>
                   )}
                   {/* §2026-05-31 fei — BytePlus actual usage for video rows */}
                   {(detail.actual_completion_tokens != null || detail.actual_video_duration_seconds != null) && (
                     <div className="text-[10px] text-cyan-400/90 mt-1 tabular-nums">
                       {detail.actual_completion_tokens != null && (
-                        <span title="BytePlus usage.completion_tokens">BytePlus tokens: {Number(detail.actual_completion_tokens).toLocaleString()}</span>
+                        <span title={t('logs.detail.bytePlusTokensTitle')}>{t('logs.detail.bytePlusTokens', { count: Number(detail.actual_completion_tokens).toLocaleString() })}</span>
                       )}
                       {detail.actual_completion_tokens != null && detail.actual_video_duration_seconds != null && ' · '}
                       {detail.actual_video_duration_seconds != null && (
-                        <span title="BytePlus content.duration (rendered video length)">actual {Number(detail.actual_video_duration_seconds).toFixed(2)}s</span>
+                        <span title={t('logs.detail.bytePlusDurationTitle')}>{t('logs.detail.bytePlusDuration', { seconds: Number(detail.actual_video_duration_seconds).toFixed(2) })}</span>
                       )}
                     </div>
                   )}
@@ -1464,7 +1492,7 @@ const GenerationLogsView = () => {
                   authoritative BytePlus side of the equation. */}
               {detail.byteplus_response && (
                 <details className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <summary className="cursor-pointer text-[10px] uppercase tracking-wider text-zinc-500">BytePlus raw response</summary>
+                  <summary className="cursor-pointer text-[10px] uppercase tracking-wider text-zinc-500">{t('logs.detail.bytePlusRaw')}</summary>
                   <pre className="mt-2 text-zinc-300 text-[10px] font-mono overflow-x-auto whitespace-pre-wrap break-all">
                     {JSON.stringify(detail.byteplus_response, null, 2)}
                   </pre>
@@ -1472,16 +1500,16 @@ const GenerationLogsView = () => {
               )}
 
               <div className="space-y-1.5 text-[11px]">
-                <div><span className="text-zinc-600">Caller:</span> {detail.user_email || (detail.user_id ? <code className="font-mono">{detail.user_id}</code> : <span className="italic text-zinc-600">anonymous</span>)}</div>
-                {detail.client_ip && <div><span className="text-zinc-600">IP:</span> {detail.client_ip}</div>}
-                <div><span className="text-zinc-600">Vendor:</span> {detail.vendor || '—'} · <span className="text-zinc-600">Model:</span> <span className="font-mono text-[10px]">{detail.model || '—'}</span></div>
-                {detail.task_id && <div><span className="text-zinc-600">Task ID:</span> <code className="font-mono text-[10px]">{detail.task_id}</code></div>}
-                {detail.response_size_bytes != null && <div><span className="text-zinc-600">Response size:</span> {detail.response_size_bytes.toLocaleString()} bytes</div>}
+                <div><span className="text-zinc-600">{t('logs.detail.caller')}</span> {detail.user_email || (detail.user_id ? <code className="font-mono">{detail.user_id}</code> : <span className="italic text-zinc-600">{t('logs.detail.anonymous')}</span>)}</div>
+                {detail.client_ip && <div><span className="text-zinc-600">{t('logs.detail.ip')}</span> {detail.client_ip}</div>}
+                <div><span className="text-zinc-600">{t('logs.detail.vendor')}</span> {detail.vendor || '—'} · <span className="text-zinc-600">{t('logs.detail.model')}</span> <span className="font-mono text-[10px]">{detail.model || '—'}</span></div>
+                {detail.task_id && <div><span className="text-zinc-600">{t('logs.detail.taskId')}</span> <code className="font-mono text-[10px]">{detail.task_id}</code></div>}
+                {detail.response_size_bytes != null && <div><span className="text-zinc-600">{t('logs.detail.responseSize')}</span> {t('logs.detail.bytes', { count: detail.response_size_bytes.toLocaleString() })}</div>}
               </div>
 
               {detail.prompt && (
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Prompt ({detail.prompt_length || detail.prompt.length} chars)</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('logs.detail.promptHeader', { count: detail.prompt_length || detail.prompt.length })}</div>
                   <div className="bg-zinc-950 border border-zinc-800 rounded p-2 text-zinc-300 leading-relaxed whitespace-pre-wrap break-words max-h-48 overflow-y-auto text-[11px]">
                     {detail.prompt}
                   </div>
@@ -1490,14 +1518,14 @@ const GenerationLogsView = () => {
 
               {detail.request_params && Object.keys(detail.request_params).length > 0 && (
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Request params</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('logs.detail.requestParams')}</div>
                   <pre className="bg-zinc-950 border border-zinc-800 rounded p-2 text-zinc-300 text-[10px] font-mono overflow-x-auto">{JSON.stringify(detail.request_params, null, 2)}</pre>
                 </div>
               )}
 
               {detail.output_url && (
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Output</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('logs.detail.output')}</div>
                   <a href={detail.output_url} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:opacity-80 break-all text-[11px]">
                     {detail.output_url}
                   </a>
@@ -1506,7 +1534,7 @@ const GenerationLogsView = () => {
 
               {detail.error_message && (
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">Error</div>
+                  <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">{t('logs.detail.error')}</div>
                   <div className="bg-red-500/10 border border-red-500/30 rounded p-2 text-red-300 text-[11px] whitespace-pre-wrap break-words">
                     {detail.error_message}
                   </div>
@@ -1514,7 +1542,7 @@ const GenerationLogsView = () => {
               )}
 
               <div className="text-[10px] text-zinc-600 pt-2 border-t border-zinc-800">
-                Log id: <code className="font-mono">{detail.id}</code>
+                {t('logs.detail.logId')} <code className="font-mono">{detail.id}</code>
               </div>
             </div>
           </div>
@@ -1541,6 +1569,7 @@ const GenerationLogsView = () => {
  * Schema: migrations/20260508_content_reports.up.sql
  */
 const ContentReportsView = () => {
+  const { t } = useTranslation('admin');
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -1573,10 +1602,10 @@ const ContentReportsView = () => {
     let resolutionNote = null;
     let actionTaken = null;
     if (status === 'resolved') {
-      actionTaken = window.prompt('What action did you take? (e.g. unpublished, archived, no_action)') || 'no_action';
-      resolutionNote = window.prompt('Resolution note (optional, visible to reporter):') || null;
+      actionTaken = window.prompt(t('reports.prompt.actionTaken')) || 'no_action';
+      resolutionNote = window.prompt(t('reports.prompt.resolutionNote')) || null;
     } else if (status === 'dismissed') {
-      resolutionNote = window.prompt('Why dismissing? (optional, visible to reporter):') || null;
+      resolutionNote = window.prompt(t('reports.prompt.dismissReason')) || null;
     }
 
     setResolvingId(id);
@@ -1595,27 +1624,27 @@ const ContentReportsView = () => {
       setItems(prev => prev.filter(i => i.id !== id));
       setTimeout(() => load(), 250);
     } catch (e) {
-      alert(`Action failed: ${e.message}`);
+      alert(t('reports.alert.actionFailed', { message: e.message }));
     } finally {
       setResolvingId(null);
     }
   };
 
   const FILTERS = [
-    { id: 'open',          label: 'Open' },
-    { id: 'investigating', label: 'Investigating' },
-    { id: 'resolved',      label: 'Resolved' },
-    { id: 'dismissed',     label: 'Dismissed' },
-    { id: 'all',           label: 'All' },
+    { id: 'open',          label: t('reports.filter.open') },
+    { id: 'investigating', label: t('reports.filter.investigating') },
+    { id: 'resolved',      label: t('reports.filter.resolved') },
+    { id: 'dismissed',     label: t('reports.filter.dismissed') },
+    { id: 'all',           label: t('reports.filter.all') },
   ];
 
   const REASON_LABEL = {
-    copyright:     'Copyright',
-    inappropriate: 'Inappropriate',
-    impersonation: 'Impersonation',
-    spam:          'Spam',
-    dangerous:     'Dangerous',
-    other:         'Other',
+    copyright:     t('reports.reason.copyright'),
+    inappropriate: t('reports.reason.inappropriate'),
+    impersonation: t('reports.reason.impersonation'),
+    spam:          t('reports.reason.spam'),
+    dangerous:     t('reports.reason.dangerous'),
+    other:         t('reports.reason.other'),
   };
 
   return (
@@ -1636,16 +1665,16 @@ const ContentReportsView = () => {
           onClick={load}
           className="ml-auto px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-lg transition-colors flex items-center gap-1"
         >
-          <ArrowsClockwise size={12} /> Refresh
+          <ArrowsClockwise size={12} /> {t('common.refresh')}
         </button>
       </div>
 
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('common.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
       {!loading && !error && items.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <Flag size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No reports in this queue.</p>
+          <p className="text-zinc-400 text-sm">{t('reports.empty')}</p>
         </div>
       )}
 
@@ -1690,7 +1719,7 @@ const ContentReportsView = () => {
                   <div className="text-[11px] text-zinc-500">
                     {r.content_type} · id <code className="font-mono">{r.reported_content_id?.substring(0, 12)}…</code>
                     {targetLink && (
-                      <> · <a href={targetLink} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">view content ↗</a></>
+                      <> · <a href={targetLink} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">{t('reports.viewContent')} ↗</a></>
                     )}
                   </div>
                 </div>
@@ -1704,18 +1733,18 @@ const ContentReportsView = () => {
 
               <div className="text-[11px] text-zinc-500 space-y-0.5 mb-3 pt-2 border-t border-zinc-800">
                 <div>
-                  <span className="text-zinc-600">Reporter:</span>{' '}
-                  {r.reporter_email || (r.reporter_user_id ? r.reporter_user_id.substring(0, 8) + '…' : <span className="italic">anonymous</span>)}
+                  <span className="text-zinc-600">{t('reports.meta.reporter')}</span>{' '}
+                  {r.reporter_email || (r.reporter_user_id ? r.reporter_user_id.substring(0, 8) + '…' : <span className="italic">{t('reports.meta.anonymous')}</span>)}
                 </div>
-                {r.reporter_ip && <div><span className="text-zinc-600">IP:</span> {r.reporter_ip}</div>}
+                {r.reporter_ip && <div><span className="text-zinc-600">{t('reports.meta.ip')}</span> {r.reporter_ip}</div>}
                 {r.reported_url && (
-                  <div className="truncate"><span className="text-zinc-600">From:</span> <span title={r.reported_url}>{r.reported_url}</span></div>
+                  <div className="truncate"><span className="text-zinc-600">{t('reports.meta.from')}</span> <span title={r.reported_url}>{r.reported_url}</span></div>
                 )}
                 {r.resolution_note && (
-                  <div className="text-zinc-400 mt-1"><span className="text-zinc-600">Resolution:</span> {r.resolution_note}</div>
+                  <div className="text-zinc-400 mt-1"><span className="text-zinc-600">{t('reports.meta.resolution')}</span> {r.resolution_note}</div>
                 )}
                 {r.action_taken && (
-                  <div className="text-zinc-400"><span className="text-zinc-600">Action:</span> <code className="font-mono">{r.action_taken}</code></div>
+                  <div className="text-zinc-400"><span className="text-zinc-600">{t('reports.meta.action')}</span> <code className="font-mono">{r.action_taken}</code></div>
                 )}
               </div>
 
@@ -1727,7 +1756,7 @@ const ContentReportsView = () => {
                       disabled={isResolving}
                       className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors"
                     >
-                      Investigating
+                      {t('reports.action.investigating')}
                     </button>
                   )}
                   <button
@@ -1735,14 +1764,14 @@ const ContentReportsView = () => {
                     disabled={isResolving}
                     className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
                   >
-                    <Check size={12} weight="bold" /> Resolve
+                    <Check size={12} weight="bold" /> {t('reports.action.resolve')}
                   </button>
                   <button
                     onClick={() => resolve(r.id, 'dismissed')}
                     disabled={isResolving}
                     className="flex-1 py-2 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-300 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1"
                   >
-                    <XCircle size={12} weight="bold" /> Dismiss
+                    <XCircle size={12} weight="bold" /> {t('reports.action.dismiss')}
                   </button>
                 </div>
               )}
@@ -1755,7 +1784,7 @@ const ContentReportsView = () => {
         perPage={pagination.perPage}
         total={pagination.total}
         onChange={pagination.setPage}
-        label="reports"
+        label={t('reports.paginationLabel')}
       />
     </div>
   );
@@ -1777,6 +1806,7 @@ const ContentReportsView = () => {
  * caller can patch its row state in-place without a full refetch.
  */
 const TokenAdjustModal = ({ user, onClose, onDone }) => {
+  const { t } = useTranslation('admin');
   const [amount, setAmount] = React.useState('');
   const [tier, setTier] = React.useState('');
   const [reason, setReason] = React.useState('');
@@ -1787,11 +1817,11 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
   if (!user) return null;
 
   const PRESETS = [
-    { amount: 500,  tier: 'starter', label: '+500',  sub: 'Starter ($25)' },
-    { amount: 1500, tier: 'creator', label: '+1500', sub: 'Creator ($69)' },
-    { amount: 5000, tier: 'studio',  label: '+5000', sub: 'Studio ($189)' },
-    { amount: 100,  tier: '',        label: '+100',  sub: 'Promo' },
-    { amount: 50,   tier: '',        label: '+50',   sub: 'Goodwill' },
+    { amount: 500,  tier: 'starter', label: '+500',  sub: t('users.tokenModal.presetStarter') },
+    { amount: 1500, tier: 'creator', label: '+1500', sub: t('users.tokenModal.presetCreator') },
+    { amount: 5000, tier: 'studio',  label: '+5000', sub: t('users.tokenModal.presetStudio') },
+    { amount: 100,  tier: '',        label: '+100',  sub: t('users.tokenModal.presetPromo') },
+    { amount: 50,   tier: '',        label: '+50',   sub: t('users.tokenModal.presetGoodwill') },
   ];
 
   const applyPreset = (p) => {
@@ -1802,14 +1832,14 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
   const submit = async () => {
     const n = Number(amount);
     if (!Number.isFinite(n) || n <= 0) {
-      setError('Enter a positive number of tokens.');
+      setError(t('users.tokenModal.errorPositive'));
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch('/api/admin/grant-credits', {
         method: 'POST',
         headers: {
@@ -1849,7 +1879,7 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
         <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-medium text-white flex items-center gap-2">
-              <Coins size={16} weight="fill" className="text-amber-400" /> Adjust tokens
+              <Coins size={16} weight="fill" className="text-amber-400" /> {t('users.tokenModal.title')}
             </h3>
             <p className="text-[11px] text-zinc-500 mt-0.5 truncate max-w-[400px]">{user.email || user.id}</p>
           </div>
@@ -1861,16 +1891,16 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
         <div className="p-5 space-y-4">
           {/* Current state */}
           <div className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
-            <div className="text-zinc-400">Current</div>
+            <div className="text-zinc-400">{t('users.tokenModal.current')}</div>
             <div className="flex items-center gap-3">
-              <span className="text-zinc-300">tier <span className="text-white font-medium">{user.tier || 'free'}</span></span>
-              <span className="text-zinc-300">tokens <span className="text-blue-400 font-medium tabular-nums">{user.credits ?? 0}</span></span>
+              <span className="text-zinc-300">{t('users.tokenModal.tier')} <span className="text-white font-medium">{user.tier || 'free'}</span></span>
+              <span className="text-zinc-300">{t('users.tokenModal.tokens')} <span className="text-blue-400 font-medium tabular-nums">{user.credits ?? 0}</span></span>
             </div>
           </div>
 
           {/* Presets */}
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">Quick presets</div>
+            <div className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">{t('users.tokenModal.quickPresets')}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {PRESETS.map(p => (
                 <button
@@ -1889,33 +1919,33 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
 
           {/* Custom amount */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Amount (tokens to add)</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('users.tokenModal.amountLabel')}</label>
             <input
               type="number"
               min="1"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="e.g. 500"
+              placeholder={t('users.tokenModal.amountPlaceholder')}
               disabled={submitting}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 tabular-nums"
             />
             {projectedNew !== null && (
               <div className="text-[11px] text-zinc-500 mt-1.5">
-                After grant: <span className="text-blue-400 tabular-nums font-medium">{projectedNew}</span> tokens
+                {t('users.tokenModal.afterGrantPre')} <span className="text-blue-400 tabular-nums font-medium">{projectedNew}</span> {t('users.tokenModal.afterGrantPost')}
               </div>
             )}
           </div>
 
           {/* Tier override */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Set tier (optional)</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('users.tokenModal.setTierLabel')}</label>
             <select
               value={tier}
               onChange={(e) => setTier(e.target.value)}
               disabled={submitting}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 disabled:opacity-50"
             >
-              <option value="">— don't change ({user.tier || 'free'}) —</option>
+              <option value="">{t('users.tokenModal.dontChangeTier', { tier: user.tier || 'free' })}</option>
               <option value="free">free</option>
               <option value="starter">starter</option>
               <option value="creator">creator</option>
@@ -1925,12 +1955,12 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
 
           {/* Reason */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Reason (audit log)</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('users.tokenModal.reasonLabel')}</label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Stripe webhook failed — manual reconciliation"
+              placeholder={t('users.tokenModal.reasonPlaceholder')}
               disabled={submitting}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
             />
@@ -1938,12 +1968,12 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
 
           {/* Stripe invoice ID — for reconciliation */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Stripe invoice ID (optional)</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('users.tokenModal.invoiceLabel')}</label>
             <input
               type="text"
               value={stripeInvoiceId}
               onChange={(e) => setStripeInvoiceId(e.target.value)}
-              placeholder="in_1ABC… (links this grant to a Stripe payment)"
+              placeholder={t('users.tokenModal.invoicePlaceholder')}
               disabled={submitting}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono text-xs"
             />
@@ -1963,14 +1993,14 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
             disabled={submitting}
             className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={submit}
             disabled={submitting || !amount || Number(amount) <= 0}
             className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
           >
-            {submitting ? <><ArrowsClockwise size={12} className="animate-spin" /> Granting…</> : <><Check size={12} weight="bold" /> Grant tokens</>}
+            {submitting ? <><ArrowsClockwise size={12} className="animate-spin" /> {t('users.tokenModal.granting')}</> : <><Check size={12} weight="bold" /> {t('users.tokenModal.grantBtn')}</>}
           </button>
         </div>
       </div>
@@ -1999,6 +2029,7 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
  * isn't allowed to perform.
  */
 const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users' }) => {
+  const { t } = useTranslation('admin');
   /* 2026-05-12 mode prop:
    *   mode='users' (default) — 完整 user list,filter pills 含 All/Paid/Admins/Banned
    *   mode='admins'           — 只显示 admin/super_admin,filter pills 简化为
@@ -2031,7 +2062,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
     setError(null);
     try {
       const { data: { session, user } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       setCallerIsSuperAdmin(user?.user_metadata?.is_super_admin === true);
       setCallerId(user?.id || null);
 
@@ -2053,11 +2084,11 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
       }
       if (!r.ok) {
         if (r.status === 401) {
-          throw new Error('Session expired — please sign out and sign back in.');
+          throw new Error(t('users.error.sessionExpired'));
         }
         throw new Error(data.errMessage || `HTTP ${r.status}${rawText ? '' : ' (empty body)'}`);
       }
-      if (!data.success) throw new Error(data.errMessage || 'API returned non-success status');
+      if (!data.success) throw new Error(data.errMessage || t('users.error.nonSuccess'));
       setItems(data.users || []);
     } catch (e) {
       setError(e.message);
@@ -2102,8 +2133,12 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
   };
 
   const setRole = async (userId, role) => {
-    const labels = { super_admin: 'super admin', admin: 'admin', user: 'regular user' };
-    if (!window.confirm(`Set this user's role to "${labels[role]}"?\n\nNote: the user must log out and log back in to refresh their session token before the change takes effect.`)) return;
+    const labels = {
+      super_admin: t('users.role.superAdmin'),
+      admin: t('users.role.admin'),
+      user: t('users.role.regularUser'),
+    };
+    if (!window.confirm(t('users.confirm.setRole', { role: labels[role] }))) return;
     setActing({ id: userId, action: 'role' });
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -2123,7 +2158,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
         is_super_admin: role === 'super_admin',
       } : u));
     } catch (e) {
-      alert(`Role change failed: ${e.message}`);
+      alert(t('users.alert.roleChangeFailed', { message: e.message }));
     } finally {
       setActing(null);
     }
@@ -2133,17 +2168,22 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
     let reason = null;
     let durationHours = null;
     if (banned) {
-      reason = window.prompt('Reason for ban (visible to ops; not shown to the user):');
+      reason = window.prompt(t('users.prompt.banReason'));
       if (reason === null) return; // user cancelled
-      const dur = window.prompt('Ban duration in hours (leave empty for permanent):', '');
+      const dur = window.prompt(t('users.prompt.banDuration'), '');
       if (dur && dur.trim()) {
         const n = parseInt(dur, 10);
         if (Number.isFinite(n) && n > 0) durationHours = n;
       }
-      const finalConfirm = window.confirm(`Ban this user${durationHours ? ` for ${durationHours} hours` : ' permanently'}?\n\nThe user will be unable to log in. Existing sessions remain valid until JWT expiry (~1h). Existing content is NOT removed — handle takedown separately if needed.`);
+      const finalConfirm = window.confirm(
+        (durationHours
+          ? t('users.confirm.banTemporary', { hours: durationHours })
+          : t('users.confirm.banPermanent'))
+        + t('users.confirm.banSuffix')
+      );
       if (!finalConfirm) return;
     } else {
-      if (!window.confirm('Unban this user? They will be able to log in again.')) return;
+      if (!window.confirm(t('users.confirm.unban'))) return;
     }
     setActing({ id: userId, action: 'ban' });
     try {
@@ -2160,7 +2200,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
       if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
       setItems(prev => prev.map(u => u.id === userId ? { ...u, banned, ban_reason: banned ? reason : null } : u));
     } catch (e) {
-      alert(`${banned ? 'Ban' : 'Unban'} failed: ${e.message}`);
+      alert(t('users.alert.banFailed', { action: banned ? t('users.action.ban') : t('users.action.unban'), message: e.message }));
     } finally {
       setActing(null);
     }
@@ -2171,25 +2211,25 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
     const ms = Date.now() - new Date(iso).getTime();
     if (ms < 0) return new Date(iso).toLocaleDateString();
     const min = Math.floor(ms / 60000);
-    if (min < 60) return `${min}m ago`;
+    if (min < 60) return t('users.timeAgo.minutes', { count: min });
     const h = Math.floor(min / 60);
-    if (h < 48) return `${h}h ago`;
+    if (h < 48) return t('users.timeAgo.hours', { count: h });
     const d = Math.floor(h / 24);
-    if (d < 30) return `${d}d ago`;
+    if (d < 30) return t('users.timeAgo.days', { count: d });
     return new Date(iso).toLocaleDateString();
   };
 
   const FILTERS = isAdminsMode
     ? [
-        { id: 'all',            label: 'All admins' },
-        { id: 'super',          label: 'Super' },
-        { id: 'regular-admin',  label: 'Admin' },
+        { id: 'all',            label: t('users.filter.allAdmins') },
+        { id: 'super',          label: t('users.filter.super') },
+        { id: 'regular-admin',  label: t('users.filter.admin') },
       ]
     : [
-        { id: 'all',    label: 'All' },
-        { id: 'paid',   label: 'Paid' },
-        { id: 'admin',  label: 'Admins' },
-        { id: 'banned', label: 'Banned' },
+        { id: 'all',    label: t('users.filter.all') },
+        { id: 'paid',   label: t('users.filter.paid') },
+        { id: 'admin',  label: t('users.filter.admins') },
+        { id: 'banned', label: t('users.filter.banned') },
       ];
 
   return (
@@ -2198,7 +2238,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
       <div className="flex flex-wrap items-center gap-2 bg-zinc-950 border border-zinc-900 rounded-xl p-3">
         <input
           type="text"
-          placeholder="Search email / name / id…"
+          placeholder={t('users.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') load(); }}
@@ -2222,16 +2262,16 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
           onClick={load}
           className="ml-auto px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1"
         >
-          <ArrowsClockwise size={12} /> Refresh
+          <ArrowsClockwise size={12} /> {t('common.refresh')}
         </button>
       </div>
 
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading users…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('users.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
       {!loading && !error && filtered.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <Users size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No users in this filter.</p>
+          <p className="text-zinc-400 text-sm">{t('users.empty')}</p>
         </div>
       )}
 
@@ -2241,15 +2281,15 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-950 text-zinc-500 uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">User</th>
-                  <th className="px-3 py-2 font-medium">Tier</th>
-                  <th className="px-3 py-2 font-medium text-right">Tokens</th>
-                  <th className="px-3 py-2 font-medium">Registered</th>
-                  <th className="px-3 py-2 font-medium">Last Login</th>
-                  <th className="px-3 py-2 font-medium text-right">Videos</th>
-                  <th className="px-3 py-2 font-medium text-right">Orders</th>
-                  <th className="px-3 py-2 font-medium">Role / Status</th>
-                  <th className="px-3 py-2 font-medium text-right">Actions</th>
+                  <th className="px-3 py-2 font-medium">{t('users.th.user')}</th>
+                  <th className="px-3 py-2 font-medium">{t('users.th.tier')}</th>
+                  <th className="px-3 py-2 font-medium text-right">{t('users.th.tokens')}</th>
+                  <th className="px-3 py-2 font-medium">{t('users.th.registered')}</th>
+                  <th className="px-3 py-2 font-medium">{t('users.th.lastLogin')}</th>
+                  <th className="px-3 py-2 font-medium text-right">{t('users.th.videos')}</th>
+                  <th className="px-3 py-2 font-medium text-right">{t('users.th.orders')}</th>
+                  <th className="px-3 py-2 font-medium">{t('users.th.roleStatus')}</th>
+                  <th className="px-3 py-2 font-medium text-right">{t('users.th.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
@@ -2301,21 +2341,21 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
                         <div className="flex flex-col gap-1">
                           {u.is_super_admin && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 inline-block w-fit">
-                              ⚡ Super
+                              ⚡ {t('users.badge.super')}
                             </span>
                           )}
                           {u.is_admin && !u.is_super_admin && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 inline-block w-fit">
-                              Admin
+                              {t('users.badge.admin')}
                             </span>
                           )}
                           {u.banned && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider font-semibold bg-red-500/15 text-red-300 border border-red-500/30 inline-block w-fit" title={u.ban_reason || ''}>
-                              Banned
+                              {t('users.badge.banned')}
                             </span>
                           )}
                           {!u.is_admin && !u.banned && (
-                            <span className="text-[10px] text-zinc-600">active</span>
+                            <span className="text-[10px] text-zinc-600">{t('users.badge.active')}</span>
                           )}
                         </div>
                       </td>
@@ -2328,20 +2368,20 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
                               onChange={(e) => setRole(u.id, e.target.value)}
                               disabled={isActing}
                               className="px-2 py-1 bg-zinc-950 border border-zinc-800 text-zinc-300 rounded text-[10px] disabled:opacity-50 focus:outline-none focus:border-blue-600"
-                              title="Change user role"
+                              title={t('users.action.changeRole')}
                             >
-                              <option value="user">User</option>
-                              <option value="admin">Admin</option>
-                              <option value="super_admin">Super Admin</option>
+                              <option value="user">{t('users.roleOption.user')}</option>
+                              <option value="admin">{t('users.roleOption.admin')}</option>
+                              <option value="super_admin">{t('users.roleOption.superAdmin')}</option>
                             </select>
                           )}
                           <button
                             onClick={() => setTokenUser(u)}
                             disabled={isActing}
                             className="px-2 py-1 rounded text-[10px] font-medium bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-                            title="Adjust this user's tokens / tier (audit-logged)"
+                            title={t('users.action.adjustTokensTitle')}
                           >
-                            <Coins size={10} weight="fill" /> Tokens
+                            <Coins size={10} weight="fill" /> {t('users.action.tokens')}
                           </button>
                           <button
                             onClick={() => setBan(u.id, !u.banned)}
@@ -2351,9 +2391,9 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
                                 ? 'bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-600/40'
                                 : 'bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-600/40'
                             }`}
-                            title={u.id === callerId ? 'Refusing to ban yourself' : (u.banned ? 'Unban this user' : 'Ban this user')}
+                            title={u.id === callerId ? t('users.action.refuseSelfBan') : (u.banned ? t('users.action.unbanTitle') : t('users.action.banTitle'))}
                           >
-                            {u.banned ? 'Unban' : 'Ban'}
+                            {u.banned ? t('users.action.unban') : t('users.action.ban')}
                           </button>
                         </div>
                       </td>
@@ -2368,11 +2408,11 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
             perPage={pagination.perPage}
             total={pagination.total}
             onChange={pagination.setPage}
-            label="users"
+            label={t('users.paginationLabel')}
           />
           {items.length === 200 && (
             <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
-              Server fetch capped at 200 — refine search if a specific user is missing.
+              {t('users.fetchCapNote')}
             </div>
           )}
         </div>
@@ -2389,7 +2429,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3 flex items-center justify-between z-10">
-              <h3 className="text-sm font-medium text-white">User detail</h3>
+              <h3 className="text-sm font-medium text-white">{t('users.detail.title')}</h3>
               <button
                 onClick={() => setDetailUser(null)}
                 className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors"
@@ -2415,41 +2455,41 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Tier</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('users.detail.tier')}</div>
                   <div className="text-white font-medium mt-1">{detailUser.tier || 'free'}</div>
                 </div>
                 <button
                   onClick={() => setTokenUser(detailUser)}
                   className="bg-zinc-950 border border-zinc-800 hover:border-amber-500/50 hover:bg-amber-500/5 rounded p-2 text-left transition-colors group"
-                  title="Adjust tokens / tier"
+                  title={t('users.detail.adjustTokensTitle')}
                 >
                   <div className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center justify-between">
-                    Tokens
+                    {t('users.detail.tokens')}
                     <Coins size={10} weight="fill" className="text-zinc-600 group-hover:text-amber-400 transition-colors" />
                   </div>
                   <div className="text-blue-400 font-medium mt-1 tabular-nums">{detailUser.credits ?? '—'}</div>
                 </button>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Videos</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('users.detail.videos')}</div>
                   <div className="text-white font-medium mt-1 tabular-nums">{detailUser.video_count}</div>
                 </div>
                 <div className="bg-zinc-950 border border-zinc-800 rounded p-2">
-                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">Orders</div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('users.detail.orders')}</div>
                   <div className="text-white font-medium mt-1 tabular-nums">{detailUser.order_count}</div>
                 </div>
               </div>
 
               <div className="space-y-1.5 text-[11px] text-zinc-400">
-                <div><span className="text-zinc-600">User ID:</span> <code className="font-mono text-zinc-300">{detailUser.id}</code></div>
-                <div><span className="text-zinc-600">Provider:</span> {detailUser.provider || '—'}</div>
-                <div><span className="text-zinc-600">Email confirmed:</span> {detailUser.email_confirmed_at ? new Date(detailUser.email_confirmed_at).toLocaleString() : '— never'}</div>
-                <div><span className="text-zinc-600">Registered:</span> {detailUser.created_at ? new Date(detailUser.created_at).toLocaleString() : '—'}</div>
-                <div><span className="text-zinc-600">Last login:</span> {detailUser.last_sign_in_at ? new Date(detailUser.last_sign_in_at).toLocaleString() : '— never'}</div>
-                <div><span className="text-zinc-600">Last generation:</span> {detailUser.last_generation_at ? new Date(detailUser.last_generation_at).toLocaleString() : '—'}</div>
+                <div><span className="text-zinc-600">{t('users.detail.userId')}</span> <code className="font-mono text-zinc-300">{detailUser.id}</code></div>
+                <div><span className="text-zinc-600">{t('users.detail.provider')}</span> {detailUser.provider || '—'}</div>
+                <div><span className="text-zinc-600">{t('users.detail.emailConfirmed')}</span> {detailUser.email_confirmed_at ? new Date(detailUser.email_confirmed_at).toLocaleString() : t('users.detail.never')}</div>
+                <div><span className="text-zinc-600">{t('users.detail.registered')}</span> {detailUser.created_at ? new Date(detailUser.created_at).toLocaleString() : '—'}</div>
+                <div><span className="text-zinc-600">{t('users.detail.lastLogin')}</span> {detailUser.last_sign_in_at ? new Date(detailUser.last_sign_in_at).toLocaleString() : t('users.detail.never')}</div>
+                <div><span className="text-zinc-600">{t('users.detail.lastGeneration')}</span> {detailUser.last_generation_at ? new Date(detailUser.last_generation_at).toLocaleString() : '—'}</div>
                 {detailUser.banned && (
                   <>
-                    <div className="text-red-400 mt-2"><span className="text-zinc-600">Banned until:</span> {detailUser.banned_until ? new Date(detailUser.banned_until).toLocaleString() : '—'}</div>
-                    {detailUser.ban_reason && <div className="text-red-400"><span className="text-zinc-600">Reason:</span> {detailUser.ban_reason}</div>}
+                    <div className="text-red-400 mt-2"><span className="text-zinc-600">{t('users.detail.bannedUntil')}</span> {detailUser.banned_until ? new Date(detailUser.banned_until).toLocaleString() : '—'}</div>
+                    {detailUser.ban_reason && <div className="text-red-400"><span className="text-zinc-600">{t('users.detail.reason')}</span> {detailUser.ban_reason}</div>}
                   </>
                 )}
               </div>
@@ -2484,6 +2524,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
  * refunded — the modal refuses with a hint to use Void instead.
  */
 const RefundModal = ({ order, onClose, onDone }) => {
+  const { t } = useTranslation('admin');
   const [amount, setAmount] = React.useState('');         // empty = full refund
   const [reason, setReason] = React.useState('');
   const [stripeReason, setStripeReason] = React.useState('requested_by_customer');
@@ -2518,7 +2559,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
       setContextLoading(true);
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('Not signed in');
+        if (!session) throw new Error(t('common.notSignedIn'));
         const r = await fetch(`/api/admin/orders/refund-context?orderNo=${encodeURIComponent(order.orderNo)}`, {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
@@ -2562,21 +2603,21 @@ const RefundModal = ({ order, onClose, onDone }) => {
 
   const submit = async () => {
     if (!isStripeOrder) {
-      setError('This is a manual order — use Void instead of Refund.');
+      setError(t('orders.refund.errorManual'));
       return;
     }
     if (!reason.trim()) {
-      setError('Reason is required for the audit log.');
+      setError(t('orders.refund.errorReasonRequired'));
       return;
     }
     if (amount.trim() !== '') {
       const n = Number(amount);
       if (!Number.isFinite(n) || n <= 0) {
-        setError('Amount must be a positive number.');
+        setError(t('orders.refund.errorPositive'));
         return;
       }
       if (n > fullAmount) {
-        setError(`Amount exceeds order total ($${fullAmount.toFixed(2)}).`);
+        setError(t('orders.refund.errorExceeds', { total: fullAmount.toFixed(2) }));
         return;
       }
     }
@@ -2584,7 +2625,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch('/api/admin/orders/refund', {
         method: 'POST',
         headers: {
@@ -2622,7 +2663,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
         <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-medium text-white flex items-center gap-2">
-              <Receipt size={16} weight="fill" className="text-red-400" /> Refund payment
+              <Receipt size={16} weight="fill" className="text-red-400" /> {t('orders.refund.title')}
             </h3>
             <p className="text-[11px] text-zinc-500 mt-0.5 truncate max-w-[400px] font-mono">{order.orderNo}</p>
           </div>
@@ -2635,7 +2676,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
           {!isStripeOrder && (
             <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs rounded-md px-3 py-2 flex items-start gap-2">
               <WarningCircle size={14} className="flex-shrink-0 mt-0.5" />
-              <span>Manual orders (ORD-xxx) have no Stripe payment to refund. Use the <strong>Void</strong> action instead — it removes the order from KPIs without touching payment systems.</span>
+              <span><Trans i18nKey="orders.refund.manualWarning" t={t} components={{ strong: <strong /> }} /></span>
             </div>
           )}
 
@@ -2646,7 +2687,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
           {contextLoading && isStripeOrder && (
             <div className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-500 flex items-center gap-2">
               <ArrowsClockwise size={12} className="animate-spin" />
-              Loading usage signals…
+              {t('orders.refund.loadingSignals')}
             </div>
           )}
 
@@ -2663,36 +2704,36 @@ const RefundModal = ({ order, onClose, onDone }) => {
               }`}>
                 <span className="flex items-center gap-1.5">
                   {context.riskLevel === 'high'
-                    ? <><WarningCircle size={12} weight="fill" /> High refund-abuse risk</>
+                    ? <><WarningCircle size={12} weight="fill" /> {t('orders.refund.riskHigh')}</>
                     : context.riskLevel === 'medium'
-                      ? <><WarningCircle size={12} /> Review carefully</>
-                      : <><CheckCircle size={12} /> Low risk — safe to refund</>
+                      ? <><WarningCircle size={12} /> {t('orders.refund.riskMedium')}</>
+                      : <><CheckCircle size={12} /> {t('orders.refund.riskLow')}</>
                   }
                 </span>
                 {context.usagePct > 0 && (
-                  <span className="font-mono tabular-nums">{Math.round(context.usagePct * 100)}% used</span>
+                  <span className="font-mono tabular-nums">{t('orders.refund.usedPct', { pct: Math.round(context.usagePct * 100) })}</span>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
-                <div className="text-zinc-400">Granted by this order</div>
-                <div className="text-white text-right tabular-nums">{context.grantedTokens.toLocaleString()} tokens ({context.tier || '—'})</div>
+                <div className="text-zinc-400">{t('orders.refund.grantedByOrder')}</div>
+                <div className="text-white text-right tabular-nums">{t('orders.refund.tokensWithTier', { count: context.grantedTokens.toLocaleString(), tier: context.tier || '—' })}</div>
 
-                <div className="text-zinc-400">Used since purchase</div>
+                <div className="text-zinc-400">{t('orders.refund.usedSincePurchase')}</div>
                 <div className={`text-right tabular-nums ${
                   context.usagePct >= 0.7 ? 'text-red-300' :
                   context.usagePct >= 0.3 ? 'text-amber-300' :
                                             'text-zinc-200'
                 }`}>
-                  {context.usageTokens.toLocaleString()} tokens · {context.generationCount} generations
+                  {t('orders.refund.usageBreakdown', { tokens: context.usageTokens.toLocaleString(), gens: context.generationCount })}
                 </div>
 
-                <div className="text-zinc-400">Current balance</div>
-                <div className="text-white text-right tabular-nums">{context.currentBalance.toLocaleString()} tokens</div>
+                <div className="text-zinc-400">{t('orders.refund.currentBalance')}</div>
+                <div className="text-white text-right tabular-nums">{t('orders.refund.tokensCount', { count: context.currentBalance.toLocaleString() })}</div>
 
                 {context.priorRefunds > 0 && (
                   <>
-                    <div className="text-zinc-400">Prior refunds by this user</div>
+                    <div className="text-zinc-400">{t('orders.refund.priorRefunds')}</div>
                     <div className={`text-right tabular-nums font-medium ${context.priorRefunds >= 2 ? 'text-red-300' : 'text-amber-300'}`}>
                       {context.priorRefunds} ⚠
                     </div>
@@ -2713,7 +2754,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
                     onClick={() => setAmount(String(context.suggestedRefundUsd))}
                     className="text-[11px] font-medium text-blue-400 hover:text-blue-300 underline cursor-pointer"
                   >
-                    Use suggested refund: ${context.suggestedRefundUsd.toFixed(2)} (unused portion only)
+                    {t('orders.refund.useSuggested', { amount: context.suggestedRefundUsd.toFixed(2) })}
                   </button>
                 </div>
               )}
@@ -2723,15 +2764,15 @@ const RefundModal = ({ order, onClose, onDone }) => {
           {/* Order summary */}
           <div className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-zinc-400">Customer</span>
+              <span className="text-zinc-400">{t('orders.refund.customer')}</span>
               <span className="text-white truncate max-w-[280px]">{order.userEmail || order.userId || '—'}</span>
             </div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-zinc-400">Subject</span>
+              <span className="text-zinc-400">{t('orders.refund.subject')}</span>
               <span className="text-white truncate max-w-[280px]">{order.subject}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-zinc-400">Total paid</span>
+              <span className="text-zinc-400">{t('orders.refund.totalPaid')}</span>
               <span className="text-emerald-400 font-medium tabular-nums">${fullAmount.toFixed(2)}</span>
             </div>
           </div>
@@ -2739,7 +2780,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
           {/* Refund amount */}
           <div>
             <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
-              Refund amount (USD) — leave empty for full refund
+              {t('orders.refund.amountLabel')}
             </label>
             <input
               type="number"
@@ -2748,43 +2789,43 @@ const RefundModal = ({ order, onClose, onDone }) => {
               max={fullAmount}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder={`Default: $${fullAmount.toFixed(2)} (full)`}
+              placeholder={t('orders.refund.amountPlaceholder', { amount: fullAmount.toFixed(2) })}
               disabled={submitting || !isStripeOrder}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-red-600 disabled:opacity-50 tabular-nums"
             />
             <div className="text-[11px] text-zinc-500 mt-1.5">
               {amount.trim() === ''
-                ? <>Full refund: <span className="text-red-400 tabular-nums font-medium">${fullAmount.toFixed(2)}</span></>
+                ? <>{t('orders.refund.fullRefund')} <span className="text-red-400 tabular-nums font-medium">${fullAmount.toFixed(2)}</span></>
                 : isPartial
-                  ? <>Partial refund: <span className="text-red-400 tabular-nums font-medium">${refundAmt.toFixed(2)}</span> of ${fullAmount.toFixed(2)} ({Math.round((refundAmt / fullAmount) * 100)}%)</>
-                  : <>Full refund: <span className="text-red-400 tabular-nums font-medium">${refundAmt.toFixed(2)}</span></>
+                  ? <>{t('orders.refund.partialRefund')} <span className="text-red-400 tabular-nums font-medium">${refundAmt.toFixed(2)}</span> {t('orders.refund.ofTotal', { total: fullAmount.toFixed(2), pct: Math.round((refundAmt / fullAmount) * 100) })}</>
+                  : <>{t('orders.refund.fullRefund')} <span className="text-red-400 tabular-nums font-medium">${refundAmt.toFixed(2)}</span></>
               }
             </div>
           </div>
 
           {/* Stripe reason */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Stripe-side reason (for chargeback protection)</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('orders.refund.stripeReasonLabel')}</label>
             <select
               value={stripeReason}
               onChange={(e) => setStripeReason(e.target.value)}
               disabled={submitting || !isStripeOrder}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-red-600 disabled:opacity-50"
             >
-              <option value="requested_by_customer">Requested by customer</option>
-              <option value="duplicate">Duplicate charge</option>
-              <option value="fraudulent">Fraudulent</option>
+              <option value="requested_by_customer">{t('orders.refund.stripeReason.requested')}</option>
+              <option value="duplicate">{t('orders.refund.stripeReason.duplicate')}</option>
+              <option value="fraudulent">{t('orders.refund.stripeReason.fraudulent')}</option>
             </select>
           </div>
 
           {/* Internal reason */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Internal reason (audit log)</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('orders.refund.internalReasonLabel')}</label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Customer reported double-charge from old account"
+              placeholder={t('orders.refund.internalReasonPlaceholder')}
               disabled={submitting || !isStripeOrder}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-red-600 disabled:opacity-50"
             />
@@ -2800,7 +2841,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
                 disabled={submitting || !isStripeOrder}
                 className="accent-red-600"
               />
-              <span className="text-xs text-white">Also deduct tokens from this user</span>
+              <span className="text-xs text-white">{t('orders.refund.alsoDeduct')}</span>
             </label>
             {deductCredits && (
               <div className="pl-6">
@@ -2814,12 +2855,12 @@ const RefundModal = ({ order, onClose, onDone }) => {
                 />
                 <span className="text-[11px] text-zinc-500 ml-2">
                   {grantedTokens > 0
-                    ? <>Suggested: {amount.trim() === '' ? grantedTokens : Math.ceil((Number(amount) / fullAmount) * grantedTokens)} (full {tierFromSubject || ''} grant {amount.trim() !== '' ? `× ${Math.round((Number(amount) / fullAmount) * 100)}%` : ''})</>
-                    : <>Couldn't auto-detect tier from subject</>
+                    ? t('orders.refund.suggestedDeduct', { amount: amount.trim() === '' ? grantedTokens : Math.ceil((Number(amount) / fullAmount) * grantedTokens), tier: tierFromSubject || '', pct: amount.trim() !== '' ? `× ${Math.round((Number(amount) / fullAmount) * 100)}%` : '' })
+                    : t('orders.refund.cantDetectTier')
                   }
                 </span>
                 <div className="text-[11px] text-zinc-500 mt-1">
-                  Clamped to {">"}= 0 — never makes the user's balance go negative.
+                  {t('orders.refund.clampedNote')}
                 </div>
               </div>
             )}
@@ -2839,7 +2880,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
             disabled={submitting}
             className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={submit}
@@ -2847,8 +2888,8 @@ const RefundModal = ({ order, onClose, onDone }) => {
             className="px-4 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-500 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
           >
             {submitting
-              ? <><ArrowsClockwise size={12} className="animate-spin" /> Refunding…</>
-              : <><Receipt size={12} weight="bold" /> Refund ${(amount.trim() === '' ? fullAmount : refundAmt).toFixed(2)}</>
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> {t('orders.refund.refunding')}</>
+              : <><Receipt size={12} weight="bold" /> {t('orders.refund.refundBtn', { amount: (amount.trim() === '' ? fullAmount : refundAmt).toFixed(2) })}</>
             }
           </button>
         </div>
@@ -2876,6 +2917,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
  *   - Raw JSON expandable for power users
  */
 const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) => {
+  const { t } = useTranslation('admin');
   const [data, setData] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -2889,7 +2931,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
       setError(null);
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('Not signed in');
+        if (!session) throw new Error(t('common.notSignedIn'));
         const r = await fetch(`/api/admin/orders/details?orderNo=${encodeURIComponent(orderNo)}`, {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
@@ -2927,7 +2969,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
         {/* Header */}
         <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3 flex items-center justify-between z-10">
           <div className="min-w-0">
-            <h3 className="text-sm font-medium text-white">Order detail</h3>
+            <h3 className="text-sm font-medium text-white">{t('orders.detail.title')}</h3>
             <p className="text-[11px] text-zinc-500 font-mono truncate max-w-[400px]">{orderNo}</p>
           </div>
           <button onClick={onClose} className="p-1.5 text-zinc-500 hover:text-white rounded transition-colors">
@@ -2937,14 +2979,14 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
 
         {loading && (
           <div className="px-5 py-12 text-center text-sm text-zinc-400 flex items-center justify-center gap-2">
-            <ArrowsClockwise size={14} className="animate-spin" /> Loading…
+            <ArrowsClockwise size={14} className="animate-spin" /> {t('common.loading')}
           </div>
         )}
 
         {error && !loading && (
           <div className="px-5 py-8 text-center">
             <XCircle size={28} className="text-red-400 mx-auto mb-2" />
-            <p className="text-sm text-red-300 mb-1">Failed to load detail</p>
+            <p className="text-sm text-red-300 mb-1">{t('orders.detail.loadFailed')}</p>
             <p className="text-xs text-zinc-500">{error}</p>
           </div>
         )}
@@ -2957,92 +2999,92 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                 isStripe
                   ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
                   : 'bg-zinc-700/30 text-zinc-400 border-zinc-700'
-              }`}>{isStripe ? 'Stripe' : 'Manual'}</span>
+              }`}>{isStripe ? 'Stripe' : t('orders.detail.manual')}</span>
               {order?.refunded_at ? (
                 <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-red-500/10 text-red-300 border-red-500/30">
-                  Refunded {Number(order.refunded_amount) < Number(order.amount) ? '(partial)' : ''}
+                  {Number(order.refunded_amount) < Number(order.amount) ? t('orders.detail.refundedPartial') : t('orders.detail.refunded')}
                 </span>
               ) : order?.voided_at ? (
                 <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-zinc-800/50 text-zinc-500 border-zinc-700">
-                  Voided
+                  {t('orders.detail.voided')}
                 </span>
               ) : Number(order?.status) === 1 ? (
-                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-emerald-400/10 text-emerald-400 border-emerald-500/20">Paid</span>
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-emerald-400/10 text-emerald-400 border-emerald-500/20">{t('orders.detail.paid')}</span>
               ) : (
-                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-amber-400/10 text-amber-400 border-amber-500/20">Pending</span>
+                <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-amber-400/10 text-amber-400 border-amber-500/20">{t('orders.detail.pending')}</span>
               )}
               {stripe?.payment_intent?.status && (
                 <span className="px-1.5 py-0.5 rounded uppercase tracking-wider font-semibold border bg-zinc-800 text-zinc-400 border-zinc-700 font-mono">
-                  PI: {stripe.payment_intent.status}
+                  {t('orders.detail.piStatus')} {stripe.payment_intent.status}
                 </span>
               )}
             </div>
 
             {/* Customer */}
-            <Section title="Customer">
+            <Section title={t('orders.detail.customer')}>
               {user ? (
-                <Row label="Name">{user.name || '—'}</Row>
+                <Row label={t('orders.detail.name')}>{user.name || '—'}</Row>
               ) : null}
-              {user ? <Row label="Email">{user.email || '—'}</Row> : null}
-              {user ? <Row label="UVERA tier">{user.tier}</Row> : null}
-              {user ? <Row label="Tokens balance">{user.credits?.toLocaleString() || 0}</Row> : null}
-              {user ? <Row label="User ID"><code className="font-mono text-[10px] text-zinc-400">{user.id}</code></Row> : null}
+              {user ? <Row label={t('orders.detail.email')}>{user.email || '—'}</Row> : null}
+              {user ? <Row label={t('orders.detail.uveraTier')}>{user.tier}</Row> : null}
+              {user ? <Row label={t('orders.detail.tokensBalance')}>{user.credits?.toLocaleString() || 0}</Row> : null}
+              {user ? <Row label={t('orders.detail.userId')}><code className="font-mono text-[10px] text-zinc-400">{user.id}</code></Row> : null}
               {stripe?.customer?.id && stripe.customer.id !== user?.id && (
-                <Row label="Stripe customer">
+                <Row label={t('orders.detail.stripeCustomer')}>
                   <code className="font-mono text-[10px] text-zinc-400">{stripe.customer.id}</code>
                 </Row>
               )}
               {stripe?.customer?.email && stripe.customer.email !== user?.email && (
-                <Row label="Stripe email">{stripe.customer.email}</Row>
+                <Row label={t('orders.detail.stripeEmail')}>{stripe.customer.email}</Row>
               )}
             </Section>
 
             {/* Money */}
-            <Section title="Money">
-              <Row label="Subject">{order?.subject}</Row>
-              <Row label="Amount paid">
+            <Section title={t('orders.detail.money')}>
+              <Row label={t('orders.detail.subject')}>{order?.subject}</Row>
+              <Row label={t('orders.detail.amountPaid')}>
                 <span className="text-emerald-400 tabular-nums">${Number(order?.amount || 0).toFixed(2)}</span>
               </Row>
               {order?.refunded_amount > 0 && (
-                <Row label="Refunded">
+                <Row label={t('orders.detail.refundedLabel')}>
                   <span className="text-red-300 tabular-nums">−${Number(order.refunded_amount).toFixed(2)}</span>
                 </Row>
               )}
               {order?.refunded_amount > 0 && (
-                <Row label="Net">
+                <Row label={t('orders.detail.net')}>
                   <span className="text-white tabular-nums font-medium">
                     ${(Number(order.amount) - Number(order.refunded_amount)).toFixed(2)}
                   </span>
                 </Row>
               )}
               {order?.credits_deducted > 0 && (
-                <Row label="Credits deducted">
-                  <span className="text-amber-300 tabular-nums">−{order.credits_deducted.toLocaleString()} tokens</span>
+                <Row label={t('orders.detail.creditsDeducted')}>
+                  <span className="text-amber-300 tabular-nums">−{order.credits_deducted.toLocaleString()} {t('orders.detail.tokensUnit')}</span>
                 </Row>
               )}
-              <Row label="Created">{order?.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</Row>
+              <Row label={t('orders.detail.created')}>{order?.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</Row>
             </Section>
 
             {/* Payment method (Stripe only) */}
             {pm && (
-              <Section title="Payment method">
-                <Row label="Type">{pm.type || '—'}</Row>
+              <Section title={t('orders.detail.paymentMethod')}>
+                <Row label={t('orders.detail.type')}>{pm.type || '—'}</Row>
                 {pm.brand && (
-                  <Row label="Card">
+                  <Row label={t('orders.detail.card')}>
                     <span className="uppercase">{pm.brand}</span>
                     {pm.last4 && <span className="ml-1.5 text-zinc-400">· · · · {pm.last4}</span>}
                   </Row>
                 )}
                 {pm.exp_month && pm.exp_year && (
-                  <Row label="Expires">{String(pm.exp_month).padStart(2, '0')} / {pm.exp_year}</Row>
+                  <Row label={t('orders.detail.expires')}>{String(pm.exp_month).padStart(2, '0')} / {pm.exp_year}</Row>
                 )}
-                {pm.country && <Row label="Country">{pm.country}</Row>}
-                {pm.funding && <Row label="Funding">{pm.funding}</Row>}
+                {pm.country && <Row label={t('orders.detail.country')}>{pm.country}</Row>}
+                {pm.funding && <Row label={t('orders.detail.funding')}>{pm.funding}</Row>}
                 {stripe?.receipt_url && (
-                  <Row label="Receipt">
+                  <Row label={t('orders.detail.receipt')}>
                     <a href={stripe.receipt_url} target="_blank" rel="noopener noreferrer"
                        className="text-blue-400 hover:underline inline-flex items-center gap-1">
-                      View receipt <ArrowSquareOut size={10} />
+                      {t('orders.detail.viewReceipt')} <ArrowSquareOut size={10} />
                     </a>
                   </Row>
                 )}
@@ -3051,7 +3093,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
 
             {/* Refund history (Stripe only) */}
             {stripe?.refunds?.length > 0 && (
-              <Section title={`Stripe refunds (${stripe.refunds.length})`}>
+              <Section title={t('orders.detail.stripeRefunds', { count: stripe.refunds.length })}>
                 <div className="space-y-2">
                   {stripe.refunds.map(rf => (
                     <div key={rf.id} className="bg-zinc-950 border border-zinc-800 rounded-md p-2.5 text-xs">
@@ -3064,16 +3106,16 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                         </span>
                       </div>
                       <div className="text-[11px] text-zinc-400">
-                        Status: <span className="text-zinc-200">{rf.status}</span>
+                        {t('orders.detail.statusLabel')} <span className="text-zinc-200">{rf.status}</span>
                       </div>
                       {rf.reason && (
                         <div className="text-[11px] text-zinc-400">
-                          Reason: <span className="text-zinc-200">{rf.reason}</span>
+                          {t('orders.detail.reasonLabel')} <span className="text-zinc-200">{rf.reason}</span>
                         </div>
                       )}
                       {rf.metadata?.uvera_reason && (
                         <div className="text-[11px] text-zinc-400">
-                          UVERA reason: <span className="text-zinc-200">{rf.metadata.uvera_reason}</span>
+                          {t('orders.detail.uveraReasonLabel')} <span className="text-zinc-200">{rf.metadata.uvera_reason}</span>
                         </div>
                       )}
                       <code className="block mt-1 text-[10px] text-zinc-500 font-mono">{rf.id}</code>
@@ -3085,21 +3127,21 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
 
             {/* Admin actions audit */}
             {(order?.voided_at || order?.refunded_at) && (
-              <Section title="Admin actions">
+              <Section title={t('orders.detail.adminActions')}>
                 {order?.voided_at && (
                   <>
-                    <Row label="Voided at">{new Date(order.voided_at).toLocaleString()}</Row>
-                    {data?.voidedBy?.email && <Row label="Voided by">{data.voidedBy.email}</Row>}
-                    {order.voided_reason && <Row label="Reason">{order.voided_reason}</Row>}
+                    <Row label={t('orders.detail.voidedAt')}>{new Date(order.voided_at).toLocaleString()}</Row>
+                    {data?.voidedBy?.email && <Row label={t('orders.detail.voidedBy')}>{data.voidedBy.email}</Row>}
+                    {order.voided_reason && <Row label={t('orders.detail.reasonRow')}>{order.voided_reason}</Row>}
                   </>
                 )}
                 {order?.refunded_at && (
                   <>
-                    <Row label="Refunded at">{new Date(order.refunded_at).toLocaleString()}</Row>
-                    {data?.refundedBy?.email && <Row label="Refunded by">{data.refundedBy.email}</Row>}
-                    {order.refunded_reason && <Row label="Reason">{order.refunded_reason}</Row>}
+                    <Row label={t('orders.detail.refundedAt')}>{new Date(order.refunded_at).toLocaleString()}</Row>
+                    {data?.refundedBy?.email && <Row label={t('orders.detail.refundedBy')}>{data.refundedBy.email}</Row>}
+                    {order.refunded_reason && <Row label={t('orders.detail.reasonRow')}>{order.refunded_reason}</Row>}
                     {order.stripe_refund_id && (
-                      <Row label="Refund ID">
+                      <Row label={t('orders.detail.refundId')}>
                         <code className="font-mono text-[10px] text-zinc-400">{order.stripe_refund_id}</code>
                       </Row>
                     )}
@@ -3120,7 +3162,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                   onClick={() => { onRefund(order); onClose(); }}
                   className="px-3 py-2 text-xs font-medium bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-lg transition-colors flex items-center justify-center gap-1.5"
                 >
-                  <Receipt size={12} weight="bold" /> Refund payment
+                  <Receipt size={12} weight="bold" /> {t('orders.detail.refundPaymentBtn')}
                 </button>
               )}
               {!order?.refunded_at && !order?.voided_at && onVoid && (
@@ -3128,7 +3170,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                   onClick={() => { onVoid(order); onClose(); }}
                   className="px-3 py-2 text-xs font-medium bg-zinc-600/20 hover:bg-zinc-600/40 text-zinc-200 border border-zinc-600/40 rounded-lg transition-colors flex items-center justify-center gap-1.5"
                 >
-                  <Prohibit size={12} weight="bold" /> Void order
+                  <Prohibit size={12} weight="bold" /> {t('orders.detail.voidOrderBtn')}
                 </button>
               )}
               {order?.voided_at && onRestore && (
@@ -3136,7 +3178,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                   onClick={() => { onRestore(order); onClose(); }}
                   className="px-3 py-2 text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-600/40 rounded-lg transition-colors flex items-center justify-center gap-1.5 col-span-2"
                 >
-                  <ArrowCounterClockwise size={12} weight="bold" /> Restore voided order
+                  <ArrowCounterClockwise size={12} weight="bold" /> {t('orders.detail.restoreOrderBtn')}
                 </button>
               )}
             </div>
@@ -3159,7 +3201,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                 rel="noopener noreferrer"
                 className="block text-center px-4 py-2.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 rounded-lg text-sm font-medium transition-colors"
               >
-                Open in Stripe Dashboard →
+                {t('orders.detail.openInStripe')} →
               </a>
             )}
 
@@ -3169,7 +3211,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
                 onClick={() => setShowRaw(!showRaw)}
                 className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
               >
-                {showRaw ? '▼' : '▶'} Raw Stripe data (for debugging)
+                {showRaw ? '▼' : '▶'} {t('orders.detail.rawStripeData')}
               </button>
               {showRaw && (
                 <pre className="mt-2 p-3 bg-zinc-950 border border-zinc-800 rounded-md text-[10px] text-zinc-400 overflow-auto max-h-[400px] font-mono">
@@ -3209,6 +3251,7 @@ const Row = ({ label, children }) => (
  * subscriptions can all swallow a real payment. This is the safety net.
  */
 const ReconcileModal = ({ open, onClose, onImported }) => {
+  const { t } = useTranslation('admin');
   const [days, setDays] = React.useState(30);
   const [loading, setLoading] = React.useState(false);
   const [data, setData] = React.useState(null);   // { missingOneTime, missingInvoices, summary }
@@ -3221,7 +3264,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch(`/api/admin/stripe/reconcile?days=${days}`, {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
@@ -3261,8 +3304,8 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
         [id]: {
           success: true,
           message: d.alreadyExisted
-            ? 'Already in DB'
-            : `+${d.creditsGranted} tokens, balance ${d.newBalance.toLocaleString()}`,
+            ? t('orders.reconcile.alreadyInDb')
+            : t('orders.reconcile.importedResult', { credits: d.creditsGranted, balance: d.newBalance.toLocaleString() }),
         },
       }));
       if (onImported) onImported();
@@ -3278,7 +3321,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
     const all = [...(data.missingOneTime || []), ...(data.missingInvoices || [])];
     const remaining = all.filter(item => !importResults[item.id]?.success);
     if (remaining.length === 0) return;
-    if (!window.confirm(`Import all ${remaining.length} missing orders? Each will grant tokens and email the user. Idempotent — safe to re-run if interrupted.`)) return;
+    if (!window.confirm(t('orders.reconcile.confirmImportAll', { count: remaining.length }))) return;
     for (const item of remaining) {
       // Sequential to keep Stripe API rate limits + audit logs ordered
       // eslint-disable-next-line no-await-in-loop
@@ -3299,10 +3342,10 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
           <div>
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <ArrowsClockwise size={16} weight="bold" className="text-indigo-400" />
-              Reconcile with Stripe
+              {t('orders.reconcile.title')}
             </h2>
             <p className="text-[11px] text-zinc-500 mt-0.5">
-              Find paid Stripe payments not yet in this database, then one-click import.
+              {t('orders.reconcile.subtitle')}
             </p>
           </div>
           <button onClick={onClose} className="text-zinc-500 hover:text-white transition-colors">
@@ -3312,24 +3355,24 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
 
         {/* Controls */}
         <div className="px-5 py-3 border-b border-zinc-900 flex items-center gap-3 flex-wrap">
-          <label className="text-[11px] text-zinc-500">Look back:</label>
+          <label className="text-[11px] text-zinc-500">{t('orders.reconcile.lookBack')}</label>
           <select
             value={days}
             onChange={(e) => setDays(parseInt(e.target.value, 10))}
             disabled={loading}
             className="px-2.5 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md disabled:opacity-50"
           >
-            <option value="7">7 days</option>
-            <option value="30">30 days</option>
-            <option value="90">90 days</option>
-            <option value="180">180 days (max)</option>
+            <option value="7">{t('orders.reconcile.days7')}</option>
+            <option value="30">{t('orders.reconcile.days30')}</option>
+            <option value="90">{t('orders.reconcile.days90')}</option>
+            <option value="180">{t('orders.reconcile.days180')}</option>
           </select>
           <button
             onClick={load}
             disabled={loading}
             className="px-2.5 py-1 text-xs bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-md disabled:opacity-50 flex items-center gap-1"
           >
-            <ArrowsClockwise size={11} /> Reload
+            <ArrowsClockwise size={11} /> {t('orders.reconcile.reload')}
           </button>
           {data && all.length > 0 && (
             <button
@@ -3338,7 +3381,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
               className="ml-auto px-3 py-1 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-md disabled:opacity-50 flex items-center gap-1"
             >
               <DownloadSimple size={11} weight="bold" />
-              Import all {importedCount > 0 ? `(${all.length - importedCount} left)` : `(${all.length})`}
+              {importedCount > 0 ? t('orders.reconcile.importAllLeft', { count: all.length - importedCount }) : t('orders.reconcile.importAll', { count: all.length })}
             </button>
           )}
         </div>
@@ -3347,19 +3390,19 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
         {data && (
           <div className="px-5 py-3 border-b border-zinc-900 grid grid-cols-4 gap-3 text-center">
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Stripe one-time</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('orders.reconcile.summaryOneTime')}</div>
               <div className="text-lg font-semibold text-white">{data.summary.stripeOneTime}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Stripe invoices</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('orders.reconcile.summaryInvoices')}</div>
               <div className="text-lg font-semibold text-white">{data.summary.stripeInvoices}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Matched in DB</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('orders.reconcile.summaryMatched')}</div>
               <div className="text-lg font-semibold text-emerald-400">{data.summary.dbMatched}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500">Missing</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">{t('orders.reconcile.summaryMissing')}</div>
               <div className={`text-lg font-semibold ${data.summary.missingTotal > 0 ? 'text-amber-400' : 'text-zinc-500'}`}>
                 {data.summary.missingTotal}
               </div>
@@ -3370,19 +3413,19 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
         {/* Body */}
         <div className="px-5 py-4 max-h-[60vh] overflow-y-auto">
           {loading && (
-            <div className="text-zinc-400 text-sm py-8 text-center">Scanning Stripe (last {days} days)…</div>
+            <div className="text-zinc-400 text-sm py-8 text-center">{t('orders.reconcile.scanning', { days })}</div>
           )}
           {error && (
             <div className="bg-red-950/40 border border-red-900 rounded-md p-3 text-xs text-red-300">
-              Failed: {error}
+              {t('common.failed')}: {error}
             </div>
           )}
           {!loading && !error && data && all.length === 0 && (
             <div className="text-center py-8">
               <CheckCircle size={32} className="mx-auto text-emerald-500 mb-3" />
-              <p className="text-sm text-zinc-300">All caught up.</p>
+              <p className="text-sm text-zinc-300">{t('orders.reconcile.allCaughtUp')}</p>
               <p className="text-[11px] text-zinc-500 mt-1">
-                No paid Stripe charges in the last {days} days are missing from this database.
+                {t('orders.reconcile.allCaughtUpHint', { days })}
               </p>
             </div>
           )}
@@ -3390,12 +3433,12 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-[10px] uppercase tracking-wider text-zinc-500 border-b border-zinc-900">
-                  <th className="text-left px-2 py-2">Date</th>
-                  <th className="text-left px-2 py-2">Type</th>
-                  <th className="text-left px-2 py-2">ID</th>
-                  <th className="text-right px-2 py-2">Amount</th>
-                  <th className="text-left px-2 py-2">Customer</th>
-                  <th className="text-right px-2 py-2">Action</th>
+                  <th className="text-left px-2 py-2">{t('orders.reconcile.th.date')}</th>
+                  <th className="text-left px-2 py-2">{t('orders.reconcile.th.type')}</th>
+                  <th className="text-left px-2 py-2">{t('orders.reconcile.th.id')}</th>
+                  <th className="text-right px-2 py-2">{t('orders.reconcile.th.amount')}</th>
+                  <th className="text-left px-2 py-2">{t('orders.reconcile.th.customer')}</th>
+                  <th className="text-right px-2 py-2">{t('orders.reconcile.th.action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -3413,9 +3456,9 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
                       </td>
                       <td className="px-2 py-2">
                         {item.type === 'checkout_session' ? (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-blue-500/15 text-blue-300 rounded uppercase">one-time</span>
+                          <span className="text-[10px] px-1.5 py-0.5 bg-blue-500/15 text-blue-300 rounded uppercase">{t('orders.reconcile.badgeOneTime')}</span>
                         ) : (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-violet-500/15 text-violet-300 rounded uppercase">sub</span>
+                          <span className="text-[10px] px-1.5 py-0.5 bg-violet-500/15 text-violet-300 rounded uppercase">{t('orders.reconcile.badgeSub')}</span>
                         )}
                       </td>
                       <td className="px-2 py-2 text-zinc-500 font-mono text-[10px]" title={item.id}>
@@ -3426,7 +3469,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
                       </td>
                       <td className="px-2 py-2 text-zinc-300">
                         {item.customerName || item.customerEmail || (
-                          <span className="text-zinc-600 italic">unknown</span>
+                          <span className="text-zinc-600 italic">{t('orders.reconcile.unknownCustomer')}</span>
                         )}
                         {item.customerEmail && item.customerName && (
                           <div className="text-[10px] text-zinc-500">{item.customerEmail}</div>
@@ -3444,7 +3487,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
                             className="px-2 py-1 text-[10px] font-medium bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 rounded transition-colors"
                             title={result.message}
                           >
-                            Retry
+                            {t('orders.reconcile.retry')}
                           </button>
                         ) : (
                           <button
@@ -3452,7 +3495,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
                             disabled={isImporting || importingId !== null}
                             className="px-2 py-1 text-[10px] font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded disabled:opacity-50"
                           >
-                            {isImporting ? 'Importing…' : 'Import'}
+                            {isImporting ? t('orders.reconcile.importing') : t('orders.reconcile.import')}
                           </button>
                         )}
                       </td>
@@ -3477,13 +3520,13 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
         {/* Footer */}
         <div className="px-5 py-3 border-t border-zinc-800 flex justify-between items-center">
           <p className="text-[10px] text-zinc-500">
-            Idempotent — already-imported orders are skipped. Receipt emails are sent on first import.
+            {t('orders.reconcile.footerNote')}
           </p>
           <button
             onClick={onClose}
             className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
           >
-            Close
+            {t('common.close')}
           </button>
         </div>
       </div>
@@ -3508,6 +3551,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
  * — restorable, and excluded from KPIs.
  */
 const OrdersView = ({ onTotalsChange, onDataChanged }) => {
+  const { t } = useTranslation('admin');
   const [items, setItems] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -3536,7 +3580,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
 
       const { from, to } = dateRange();
       const params = new URLSearchParams();
@@ -3569,7 +3613,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     setExporting(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const { from, to } = dateRange();
       const EXPORT_PER_PAGE = 200;
       let pageN = 1, all = [], grandTotal = Infinity;
@@ -3595,29 +3639,29 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       }
 
       const statusLabel = (o) =>
-        o.voided_at ? 'Voided'
-        : (o.refunded_at || o.refunded_amount) ? (Number(o.refunded_amount) < Number(o.amount) ? 'Refunded (partial)' : 'Refunded')
-        : Number(o.status) === 1 ? 'Paid'
-        : 'Pending';
+        o.voided_at ? t('orders.detail.voided')
+        : (o.refunded_at || o.refunded_amount) ? (Number(o.refunded_amount) < Number(o.amount) ? t('orders.detail.refundedPartial') : t('orders.detail.refunded'))
+        : Number(o.status) === 1 ? t('orders.detail.paid')
+        : t('orders.detail.pending');
       const fmtDate = (v) => v ? new Date(v).toLocaleString() : '';
       const columns = [
-        { key: 'orderNo',          label: 'Order No' },
-        { key: 'createdAt',        label: 'Date',           format: fmtDate },
-        { key: 'userName',         label: 'Payer Name' },
-        { key: 'userEmail',        label: 'Payer Email' },
-        { key: 'userId',           label: 'User ID' },
-        { key: 'subject',          label: 'Subject / Plan' },
-        { key: 'amount',           label: 'Amount (USD)',    format: (v) => Number(v || 0).toFixed(2) },
-        { key: '_status',          label: 'Status',          format: (_, o) => statusLabel(o) },
-        { key: 'source',           label: 'Source' },
-        { key: 'refunded_amount',  label: 'Refunded (USD)',  format: (v) => (v != null && v !== '') ? Number(v).toFixed(2) : '' },
-        { key: 'refunded_at',      label: 'Refunded At',     format: fmtDate },
-        { key: 'refunded_reason',  label: 'Refund Reason' },
-        { key: 'refundedByEmail',  label: 'Refunded By' },
-        { key: 'voided_at',        label: 'Voided At',       format: fmtDate },
-        { key: 'voided_reason',    label: 'Void Reason' },
-        { key: 'voidedByEmail',    label: 'Voided By' },
-        { key: 'credits_deducted', label: 'Tokens Deducted' },
+        { key: 'orderNo',          label: t('orders.csv.orderNo') },
+        { key: 'createdAt',        label: t('orders.csv.date'),           format: fmtDate },
+        { key: 'userName',         label: t('orders.csv.payerName') },
+        { key: 'userEmail',        label: t('orders.csv.payerEmail') },
+        { key: 'userId',           label: t('orders.csv.userId') },
+        { key: 'subject',          label: t('orders.csv.subjectPlan') },
+        { key: 'amount',           label: t('orders.csv.amountUsd'),    format: (v) => Number(v || 0).toFixed(2) },
+        { key: '_status',          label: t('orders.csv.status'),          format: (_, o) => statusLabel(o) },
+        { key: 'source',           label: t('orders.csv.source') },
+        { key: 'refunded_amount',  label: t('orders.csv.refundedUsd'),  format: (v) => (v != null && v !== '') ? Number(v).toFixed(2) : '' },
+        { key: 'refunded_at',      label: t('orders.csv.refundedAt'),     format: fmtDate },
+        { key: 'refunded_reason',  label: t('orders.csv.refundReason') },
+        { key: 'refundedByEmail',  label: t('orders.csv.refundedBy') },
+        { key: 'voided_at',        label: t('orders.csv.voidedAt'),       format: fmtDate },
+        { key: 'voided_reason',    label: t('orders.csv.voidReason') },
+        { key: 'voidedByEmail',    label: t('orders.csv.voidedBy') },
+        { key: 'credits_deducted', label: t('orders.csv.tokensDeducted') },
       ];
       const escapeCell = (v) => {
         if (v === null || v === undefined) return '';
@@ -3640,7 +3684,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert('导出失败: ' + e.message);
+      alert(t('orders.exportFailed') + ' ' + e.message);
     } finally {
       setExporting(false);
     }
@@ -3648,8 +3692,8 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
 
   // Reload when filters change (debounce search)
   React.useEffect(() => {
-    const t = setTimeout(load, search ? 350 : 0);
-    return () => clearTimeout(t);
+    const timer = setTimeout(load, search ? 350 : 0);
+    return () => clearTimeout(timer);
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [search, statusFilter, dateFrom, dateTo, showVoided, page]);
 
@@ -3675,7 +3719,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
   const handleVoid = async (order) => {
     if (order.voided_at) {
       // Unvoid path — just confirm
-      if (!window.confirm(`Restore order ${order.orderNo}?\n\nIt will be re-counted in revenue and KPIs.`)) return;
+      if (!window.confirm(t('orders.confirm.restore', { orderNo: order.orderNo }))) return;
       setActing(order.orderNo);
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -3688,7 +3732,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
         if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
         load();
       } catch (e) {
-        alert(`Restore failed: ${e.message}`);
+        alert(t('orders.alert.restoreFailed', { message: e.message }));
       } finally {
         setActing(null);
       }
@@ -3696,10 +3740,10 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     }
     // Void path — require reason
     const reason = window.prompt(
-      `Void order ${order.orderNo}?\n\nThis is a soft-delete: the row stays in the database (audit trail) but is excluded from revenue and KPIs.\n\nReason (required, e.g. "test charge", "duplicate", "refunded out-of-band"):`
+      t('orders.prompt.void', { orderNo: order.orderNo })
     );
     if (reason === null) return;
-    if (!reason.trim()) { alert('A reason is required.'); return; }
+    if (!reason.trim()) { alert(t('orders.alert.reasonRequired')); return; }
     setActing(order.orderNo);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -3712,17 +3756,17 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       if (!r.ok || !data.success) throw new Error(data.errMessage || `HTTP ${r.status}`);
       load();
     } catch (e) {
-      alert(`Void failed: ${e.message}`);
+      alert(t('orders.alert.voidFailed', { message: e.message }));
     } finally {
       setActing(null);
     }
   };
 
   const STATUS_FILTERS = [
-    { id: 'all',      label: 'All' },
-    { id: 'paid',     label: 'Paid' },
-    { id: 'pending',  label: 'Pending' },
-    { id: 'refunded', label: 'Refunded' },
+    { id: 'all',      label: t('orders.filter.all') },
+    { id: 'paid',     label: t('orders.filter.paid') },
+    { id: 'pending',  label: t('orders.filter.pending') },
+    { id: 'refunded', label: t('orders.filter.refunded') },
   ];
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
@@ -3735,7 +3779,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
           <MagnifyingGlass size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
           <input
             type="text"
-            placeholder="Search orderNo / subject / email…"
+            placeholder={t('orders.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-7 pr-3 py-1.5 text-xs bg-zinc-900 border border-zinc-800 text-white rounded-md placeholder:text-zinc-500 focus:outline-none focus:border-blue-600 w-72"
@@ -3762,23 +3806,23 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
             max={dateTo || undefined}
             onChange={(e) => setDateFrom(e.target.value)}
             className="px-2 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md focus:outline-none focus:border-blue-600 [color-scheme:dark] cursor-pointer"
-            title="起始日期"
+            title={t('orders.dateFromTitle')}
           />
-          <span className="text-zinc-500 text-xs">至</span>
+          <span className="text-zinc-500 text-xs">{t('orders.dateRangeTo')}</span>
           <input
             type="date"
             value={dateTo}
             min={dateFrom || undefined}
             onChange={(e) => setDateTo(e.target.value)}
             className="px-2 py-1 text-xs bg-zinc-900 border border-zinc-800 text-zinc-300 rounded-md focus:outline-none focus:border-blue-600 [color-scheme:dark] cursor-pointer"
-            title="结束日期"
+            title={t('orders.dateToTitle')}
           />
           {(dateFrom || dateTo) && (
             <button
               onClick={() => { setDateFrom(''); setDateTo(''); }}
               className="text-zinc-500 hover:text-white cursor-pointer p-0.5"
-              title="清除日期"
-              aria-label="清除日期"
+              title={t('orders.clearDate')}
+              aria-label={t('orders.clearDate')}
             >
               <X size={12} />
             </button>
@@ -3791,39 +3835,39 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
             onChange={(e) => setShowVoided(e.target.checked)}
             className="accent-blue-600"
           />
-          Show voided
+          {t('orders.showVoided')}
         </label>
         <button
           onClick={() => setShowReconcile(true)}
           className="ml-auto px-3 py-1 text-xs font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-600/40 rounded-md transition-colors flex items-center gap-1"
-          title="Find Stripe payments missing from this list and one-click import them"
+          title={t('orders.reconcileBtnTitle')}
         >
-          <ArrowsClockwise size={12} /> Reconcile w/ Stripe
+          <ArrowsClockwise size={12} /> {t('orders.reconcileBtn')}
         </button>
         <button
           onClick={exportOrders}
           disabled={exporting}
           className="px-3 py-1 text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-600/40 rounded-md transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          title="按当前筛选条件导出全部订单为 Excel(CSV/UTF-8)"
+          title={t('orders.exportBtnTitle')}
         >
           {exporting
-            ? <><CircleNotch size={12} className="animate-spin" /> 导出中…</>
-            : <><DownloadSimple size={12} /> 导出 Excel</>}
+            ? <><CircleNotch size={12} className="animate-spin" /> {t('orders.exporting')}</>
+            : <><DownloadSimple size={12} /> {t('orders.exportBtn')}</>}
         </button>
         <button
           onClick={load}
           className="px-3 py-1 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 rounded-md transition-colors flex items-center gap-1 cursor-pointer"
         >
-          <ArrowsClockwise size={12} /> Refresh
+          <ArrowsClockwise size={12} /> {t('common.refresh')}
         </button>
       </div>
 
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading orders…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('orders.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
       {!loading && !error && items.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <CreditCard size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No orders match these filters.</p>
+          <p className="text-zinc-400 text-sm">{t('orders.empty')}</p>
         </div>
       )}
 
@@ -3833,13 +3877,13 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-950 text-zinc-500 uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Order</th>
-                  <th className="px-3 py-2 font-medium">Payer</th>
-                  <th className="px-3 py-2 font-medium">Subject</th>
-                  <th className="px-3 py-2 font-medium text-right">Amount</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium text-right">Actions</th>
+                  <th className="px-3 py-2 font-medium">{t('orders.th.order')}</th>
+                  <th className="px-3 py-2 font-medium">{t('orders.th.payer')}</th>
+                  <th className="px-3 py-2 font-medium">{t('orders.th.subject')}</th>
+                  <th className="px-3 py-2 font-medium text-right">{t('orders.th.amount')}</th>
+                  <th className="px-3 py-2 font-medium">{t('orders.th.status')}</th>
+                  <th className="px-3 py-2 font-medium">{t('orders.th.date')}</th>
+                  <th className="px-3 py-2 font-medium text-right">{t('orders.th.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
@@ -3854,14 +3898,14 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
                           type="button"
                           onClick={() => setDetailOrderNo(o.orderNo)}
                           className="flex items-center gap-2 text-left hover:opacity-80 transition-opacity cursor-pointer"
-                          title="Open order detail"
+                          title={t('orders.openDetailTitle')}
                         >
                           <span className={`px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-semibold ${
                             o.source === 'stripe'
                               ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
                               : 'bg-zinc-700/30 text-zinc-400 border border-zinc-700'
                           }`}>
-                            {o.source === 'stripe' ? 'Stripe' : 'Manual'}
+                            {o.source === 'stripe' ? 'Stripe' : t('orders.detail.manual')}
                           </span>
                           <span className="font-mono text-zinc-300 hover:text-white text-[11px] truncate max-w-[180px] underline-offset-2 hover:underline" title={o.orderNo}>
                             {o.orderNo}
@@ -3893,20 +3937,20 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
                       <td className="px-3 py-2 text-emerald-400 text-right tabular-nums font-medium">${Number(o.amount || 0).toFixed(2)}</td>
                       <td className="px-3 py-2">
                         {isVoided ? (
-                          <span className="text-zinc-500 text-[10px] px-1.5 py-0.5 bg-zinc-800/50 rounded uppercase tracking-wider font-semibold border border-zinc-700" title={`Voided ${new Date(o.voided_at).toLocaleString()}${o.voidedByEmail ? ' by ' + o.voidedByEmail : ''}${o.voided_reason ? ': ' + o.voided_reason : ''}`}>
-                            Voided
+                          <span className="text-zinc-500 text-[10px] px-1.5 py-0.5 bg-zinc-800/50 rounded uppercase tracking-wider font-semibold border border-zinc-700" title={t('orders.voidedTitle', { when: new Date(o.voided_at).toLocaleString() }) + (o.voidedByEmail ? ' ' + t('orders.byUser', { user: o.voidedByEmail }) : '') + (o.voided_reason ? ': ' + o.voided_reason : '')}>
+                            {t('orders.detail.voided')}
                           </span>
                         ) : isRefunded ? (
                           <span
                             className="text-red-300 text-[10px] px-1.5 py-0.5 bg-red-500/10 rounded uppercase tracking-wider font-semibold border border-red-500/30"
-                            title={`Refunded $${Number(o.refunded_amount || 0).toFixed(2)} on ${new Date(o.refunded_at).toLocaleString()}${o.refundedByEmail ? ' by ' + o.refundedByEmail : ''}${o.refunded_reason ? ': ' + o.refunded_reason : ''}${o.credits_deducted ? ' · ' + o.credits_deducted + ' tokens deducted' : ''}`}
+                            title={t('orders.refundedTitle', { amount: Number(o.refunded_amount || 0).toFixed(2), when: new Date(o.refunded_at).toLocaleString() }) + (o.refundedByEmail ? ' ' + t('orders.byUser', { user: o.refundedByEmail }) : '') + (o.refunded_reason ? ': ' + o.refunded_reason : '') + (o.credits_deducted ? ' · ' + t('orders.tokensDeductedSuffix', { count: o.credits_deducted }) : '')}
                           >
-                            Refunded {Number(o.refunded_amount) < Number(o.amount) ? '(partial)' : ''}
+                            {Number(o.refunded_amount) < Number(o.amount) ? t('orders.detail.refundedPartial') : t('orders.detail.refunded')}
                           </span>
                         ) : Number(o.status) === 1 ? (
-                          <span className="text-emerald-400 text-[10px] px-1.5 py-0.5 bg-emerald-400/10 rounded uppercase tracking-wider font-semibold border border-emerald-500/20">Paid</span>
+                          <span className="text-emerald-400 text-[10px] px-1.5 py-0.5 bg-emerald-400/10 rounded uppercase tracking-wider font-semibold border border-emerald-500/20">{t('orders.detail.paid')}</span>
                         ) : (
-                          <span className="text-amber-400 text-[10px] px-1.5 py-0.5 bg-amber-400/10 rounded uppercase tracking-wider font-semibold border border-amber-500/20">Pending</span>
+                          <span className="text-amber-400 text-[10px] px-1.5 py-0.5 bg-amber-400/10 rounded uppercase tracking-wider font-semibold border border-amber-500/20">{t('orders.detail.pending')}</span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-zinc-400" title={o.createdAt}>{o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—'}</td>
@@ -3925,7 +3969,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2 py-1 rounded text-[10px] font-medium bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center gap-1"
-                              title="Open in Stripe Dashboard"
+                              title={t('orders.openInStripeTitle')}
                             >
                               <ArrowSquareOut size={10} weight="bold" /> Stripe
                             </a>
@@ -3936,9 +3980,9 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
                               onClick={() => setRefundOrder(o)}
                               disabled={isActing}
                               className="px-2 py-1 rounded text-[10px] font-medium bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-                              title="Issue a Stripe refund for this payment"
+                              title={t('orders.refundBtnTitle')}
                             >
-                              <Receipt size={10} weight="bold" /> Refund
+                              <Receipt size={10} weight="bold" /> {t('orders.refundAction')}
                             </button>
                           )}
                           <button
@@ -3950,12 +3994,12 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
                                 : 'bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-600/40'
                             }`}
                             title={
-                              isRefunded ? 'Refunded orders cannot be voided (refund is the source of truth)' :
-                              isVoided ? 'Restore this order (re-count in KPIs)' :
-                              'Void this order (soft-delete with audit trail — does NOT touch Stripe)'
+                              isRefunded ? t('orders.voidTitleRefunded') :
+                              isVoided ? t('orders.restoreTitle') :
+                              t('orders.voidTitle')
                             }
                           >
-                            {isVoided ? <><ArrowCounterClockwise size={10} weight="bold" /> Restore</> : <><Prohibit size={10} weight="bold" /> Void</>}
+                            {isVoided ? <><ArrowCounterClockwise size={10} weight="bold" /> {t('orders.restoreAction')}</> : <><Prohibit size={10} weight="bold" /> {t('orders.voidAction')}</>}
                           </button>
                         </div>
                       </td>
@@ -3966,11 +4010,11 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
               <tfoot className="bg-zinc-950 border-t border-zinc-800">
                 <tr>
                   <td colSpan="3" className="px-3 py-2 text-[11px] text-zinc-500">
-                    Showing {items.length} of {total} · {totals.activeCount} active, {totals.voidedCount} voided on this page
+                    {t('orders.footerSummary', { count: items.length, total, active: totals.activeCount, voided: totals.voidedCount })}
                   </td>
                   <td className="px-3 py-2 text-emerald-400 text-right tabular-nums font-medium text-xs">${totals.paidSum.toFixed(2)}</td>
                   <td colSpan="3" className="px-3 py-2 text-[11px] text-zinc-500">
-                    paid this page
+                    {t('orders.paidThisPage')}
                   </td>
                 </tr>
               </tfoot>
@@ -3980,21 +4024,21 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="bg-zinc-950 border-t border-zinc-800 px-4 py-2 flex items-center justify-between text-[11px] text-zinc-500">
-              <div>Page {page} of {totalPages}</div>
+              <div>{t('common.pagination.page', { page, totalPages })}</div>
               <div className="flex gap-1">
                 <button
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1 || loading}
                   className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  ‹ Prev
+                  ‹ {t('common.pagination.prev')}
                 </button>
                 <button
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages || loading}
                   className="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  Next ›
+                  {t('common.pagination.next')} ›
                 </button>
               </div>
             </div>
@@ -4047,6 +4091,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
 };
 
 const CloudflareStreamUploader = () => {
+  const { t } = useTranslation('admin');
   const [file, setFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -4069,7 +4114,7 @@ const CloudflareStreamUploader = () => {
       
       const ticketData = await ticketRes.json();
       if (!ticketData.success || !ticketData.result || !ticketData.result.uploadURL) {
-        throw new Error('Failed to obtain secure Stream upload ticket');
+        throw new Error(t('works.uploader.errorTicket'));
       }
 
       const { uploadURL, uid } = ticketData.result;
@@ -4092,11 +4137,11 @@ const CloudflareStreamUploader = () => {
             setUploadResult(uid);
             resolve();
           } else {
-            reject(new Error(`Upload failed with status: ${xhr.status}`));
+            reject(new Error(t('works.uploader.errorStatus', { status: xhr.status })));
           }
         };
 
-        xhr.onerror = () => reject(new Error('Network error during upload'));
+        xhr.onerror = () => reject(new Error(t('works.uploader.errorNetwork')));
 
         xhr.open('POST', uploadURL, true);
         const formData = new FormData();
@@ -4122,14 +4167,14 @@ const CloudflareStreamUploader = () => {
           <UploadSimple size={24} weight="bold" />
         </div>
         <div>
-          <h3 className="text-lg font-semibold">Upload to Cloudflare Stream</h3>
-          <p className="text-sm text-zinc-400">Directly bypass server limits for large video files</p>
+          <h3 className="text-lg font-semibold">{t('works.uploader.title')}</h3>
+          <p className="text-sm text-zinc-400">{t('works.uploader.subtitle')}</p>
         </div>
       </div>
 
       <div className="flex items-end gap-4 mt-6">
         <div className="flex-1">
-          <label className="block text-xs font-medium text-zinc-400 mb-2">Select Video (.mp4, .mov)</label>
+          <label className="block text-xs font-medium text-zinc-400 mb-2">{t('works.uploader.selectVideo')}</label>
           <input
             type="file"
             accept="video/*"
@@ -4149,7 +4194,7 @@ const CloudflareStreamUploader = () => {
           disabled={!file || isUploading}
           className="px-6 py-2.5 h-[42px] bg-blue-600 hover:bg-blue-500 text-white font-medium text-sm rounded-lg transition-colors flex items-center justify-center min-w-[120px] disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isUploading ? 'Uploading...' : 'Start Upload'}
+          {isUploading ? t('works.uploader.uploading') : t('works.uploader.startUpload')}
         </button>
       </div>
 
@@ -4164,16 +4209,16 @@ const CloudflareStreamUploader = () => {
         <div className="mt-6 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
           <div className="flex items-center justify-between mb-2">
             <span className="text-emerald-400 font-semibold text-sm flex items-center gap-2">
-              <CheckCircle size={16} weight="fill" /> Upload Successful
+              <CheckCircle size={16} weight="fill" /> {t('works.uploader.success')}
             </span>
           </div>
           <div className="flex flex-col gap-2 font-mono text-xs">
             <div className="flex justify-between items-center bg-black/30 p-2 rounded">
-              <span className="text-zinc-500">Stream UID</span>
+              <span className="text-zinc-500">{t('works.uploader.streamUid')}</span>
               <span className="text-white select-all">{uploadResult}</span>
             </div>
             <div className="flex justify-between items-center bg-black/30 p-2 rounded">
-              <span className="text-zinc-500">Iframe HLS URL</span>
+              <span className="text-zinc-500">{t('works.uploader.iframeUrl')}</span>
               <span className="text-white select-all text-right max-w-full overflow-hidden text-ellipsis truncate ml-4">
                 https://iframe.videodelivery.net/{uploadResult}
               </span>
@@ -4197,6 +4242,7 @@ const CloudflareStreamUploader = () => {
 };
 
 const WorksView = ({ works, onDelete, onTogglePublish }) => {
+  const { t } = useTranslation('admin');
   const [filter, setFilter] = useState('All');                 // All | Image | Video
   const [statusFilter, setStatusFilter] = useState('all');     // all | published | draft
   const [search, setSearch] = useState('');                    // 模糊搜索:标题 / 用户 / ID
@@ -4222,10 +4268,10 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
       if (!hay.includes(q)) return false;
     }
     if (fromTs != null || toTs != null) {
-      const t = item.createdAt ? new Date(item.createdAt).getTime() : NaN;
-      if (Number.isNaN(t)) return false;          // 无创建时间的,时间过滤生效时排除
-      if (fromTs != null && t < fromTs) return false;
-      if (toTs != null && t > toTs) return false;
+      const ts = item.createdAt ? new Date(item.createdAt).getTime() : NaN;
+      if (Number.isNaN(ts)) return false;          // 无创建时间的,时间过滤生效时排除
+      if (fromTs != null && ts < fromTs) return false;
+      if (toTs != null && ts > toTs) return false;
     }
     return true;
   });
@@ -4246,13 +4292,13 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
               onClick={() => setFilter(f)}
               className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${filter === f ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
             >
-              {f === 'All' ? 'All Works' : f + 's'}
+              {f === 'All' ? t('works.typeFilter.all') : f === 'Image' ? t('works.typeFilter.images') : t('works.typeFilter.videos')}
             </button>
           ))}
         </div>
         {/* 状态过滤 */}
         <div className="flex shrink-0 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
-          {[{ id: 'all', label: 'All Status' }, { id: 'published', label: 'Published' }, { id: 'draft', label: 'Draft' }].map(s => (
+          {[{ id: 'all', label: t('works.statusFilter.all') }, { id: 'published', label: t('works.statusFilter.published') }, { id: 'draft', label: t('works.statusFilter.draft') }].map(s => (
             <button
               key={s.id}
               onClick={() => setStatusFilter(s.id)}
@@ -4269,14 +4315,14 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="搜索标题 / 用户 / ID…"
+            placeholder={t('works.searchPlaceholder')}
             className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-8 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
           {search && (
             <button
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white cursor-pointer"
-              aria-label="清除搜索"
+              aria-label={t('works.clearSearch')}
             >
               <X size={14} />
             </button>
@@ -4290,23 +4336,23 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
             max={dateTo || undefined}
             onChange={e => setDateFrom(e.target.value)}
             className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark] cursor-pointer"
-            title="创建时间起"
+            title={t('works.createdFromTitle')}
           />
-          <span className="text-zinc-500 text-sm">至</span>
+          <span className="text-zinc-500 text-sm">{t('works.dateRangeTo')}</span>
           <input
             type="date"
             value={dateTo}
             min={dateFrom || undefined}
             onChange={e => setDateTo(e.target.value)}
             className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 [color-scheme:dark] cursor-pointer"
-            title="创建时间止"
+            title={t('works.createdToTitle')}
           />
           {(dateFrom || dateTo) && (
             <button
               onClick={() => { setDateFrom(''); setDateTo(''); }}
               className="text-zinc-500 hover:text-white cursor-pointer p-1"
-              aria-label="清除时间范围"
-              title="清除时间范围"
+              aria-label={t('works.clearDateRange')}
+              title={t('works.clearDateRange')}
             >
               <X size={14} />
             </button>
@@ -4314,13 +4360,13 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
         </div>
         {/* 视图模式切换:缩略图 / 文件列表 */}
         <div className="flex shrink-0 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
-          {[{ id: 'grid', label: '缩略图', Icon: SquaresFour }, { id: 'list', label: '文件列表', Icon: Rows }].map(v => (
+          {[{ id: 'grid', label: t('works.viewMode.grid'), Icon: SquaresFour }, { id: 'list', label: t('works.viewMode.list'), Icon: Rows }].map(v => (
             <button
               key={v.id}
               onClick={() => setViewMode(v.id)}
               className={`flex items-center justify-center px-2.5 py-1.5 rounded-md transition-colors cursor-pointer ${viewMode === v.id ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'}`}
-              title={v.label + '模式'}
-              aria-label={v.label + '模式'}
+              title={t('works.viewMode.suffix', { mode: v.label })}
+              aria-label={t('works.viewMode.suffix', { mode: v.label })}
             >
               <v.Icon size={18} weight={viewMode === v.id ? 'fill' : 'regular'} />
             </button>
@@ -4332,7 +4378,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
       
       {filteredWorks.length === 0 ? (
         <div className="py-12 text-center text-zinc-500">
-          No works match the current search / filter.
+          {t('works.empty')}
         </div>
       ) : viewMode === 'grid' ? (
       /* ─── 缩略图模式 ─── */
@@ -4362,11 +4408,11 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
           <div className="p-4 flex flex-col justify-between">
             <div className="flex justify-between items-start gap-2">
               <div className="min-w-0 flex-1">
-                <h4 className="text-white font-medium truncate mb-1">{item.title || 'Untitled Work'}</h4>
-                <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
+                <h4 className="text-white font-medium truncate mb-1">{item.title || t('works.untitled')}</h4>
+                <p className="text-zinc-400 text-sm truncate">{item.artist || t('works.unknownUser')}</p>
                 <div className="flex mt-2 justify-between items-center text-xs">
                   <span className={`px-2 py-0.5 rounded ${item.status === 'published' ? 'bg-blue-500/10 text-blue-400' : 'bg-zinc-500/10 text-zinc-400'}`}>
-                    {item.status === 'published' ? 'Published' : 'Draft'}
+                    {item.status === 'published' ? t('works.statusFilter.published') : t('works.statusFilter.draft')}
                   </span>
                   <span className="text-zinc-600">{new Date(item.createdAt).toLocaleDateString()}</span>
                 </div>
@@ -4375,7 +4421,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                 <button 
                   onClick={(e) => { e.stopPropagation(); onDelete(item); }}
                   className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors flex-shrink-0 mt-1"
-                  title={`Delete ${item.category || 'Work'}`}
+                  title={t('works.deleteTitle', { type: item.category || t('works.workFallback') })}
                 >
                   <Trash size={16} />
                 </button>
@@ -4391,14 +4437,14 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
         <table className="w-full text-sm">
           <thead className="text-zinc-500 text-xs border-b border-zinc-800">
             <tr className="text-left">
-              <th className="px-3 py-2.5 font-medium w-20">封面</th>
-              <th className="px-3 py-2.5 font-medium">作品ID</th>
-              <th className="px-3 py-2.5 font-medium">名称</th>
-              <th className="px-3 py-2.5 font-medium">创建者</th>
-              <th className="px-3 py-2.5 font-medium">类型</th>
-              <th className="px-3 py-2.5 font-medium">状态</th>
-              <th className="px-3 py-2.5 font-medium">创建时间</th>
-              <th className="px-3 py-2.5 font-medium text-right">操作</th>
+              <th className="px-3 py-2.5 font-medium w-20">{t('works.th.cover')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('works.th.id')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('works.th.name')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('works.th.creator')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('works.th.type')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('works.th.status')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('works.th.createdAt')}</th>
+              <th className="px-3 py-2.5 font-medium text-right">{t('works.th.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">
@@ -4430,7 +4476,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                   </td>
                   {/* 名称 */}
                   <td className="px-3 py-2 max-w-[200px]">
-                    <div className="text-white truncate" title={item.title}>{item.title || 'Untitled Work'}</div>
+                    <div className="text-white truncate" title={item.title}>{item.title || t('works.untitled')}</div>
                   </td>
                   {/* 创建者 — Display Name + copy id + 跳主页 */}
                   <td className="px-3 py-2">
@@ -4448,7 +4494,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                   <td className="px-3 py-2">
                     {isVideo ? (
                       <span className={`text-[11px] px-2 py-0.5 rounded ${isPub ? 'bg-blue-500/10 text-blue-400' : 'bg-zinc-500/10 text-zinc-400'}`}>
-                        {isPub ? 'Published' : 'Draft'}
+                        {isPub ? t('works.statusFilter.published') : t('works.statusFilter.draft')}
                       </span>
                     ) : (
                       <span className="text-[11px] px-2 py-0.5 rounded bg-zinc-500/10 text-zinc-400 capitalize">{item.status || '—'}</span>
@@ -4465,9 +4511,9 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                         <button
                           onClick={(e) => { e.stopPropagation(); setPlayingVideo(item.videoUrl); }}
                           className="px-2 py-1 rounded text-[11px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors cursor-pointer flex items-center gap-1"
-                          title="播放"
+                          title={t('works.play')}
                         >
-                          <PlayCircle size={13} weight="fill" /> 播放
+                          <PlayCircle size={13} weight="fill" /> {t('works.play')}
                         </button>
                       )}
                       {isVideo && onTogglePublish && (
@@ -4478,16 +4524,16 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                               ? 'bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
                               : 'bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-600/40'
                           }`}
-                          title={isPub ? '下架(从 Discover 隐藏)' : '上架(发布到 Discover)'}
+                          title={isPub ? t('works.unpublishTitle') : t('works.publishTitle')}
                         >
-                          {isPub ? '下架' : '上架'}
+                          {isPub ? t('works.unpublish') : t('works.publish')}
                         </button>
                       )}
                       {onDelete && (
                         <button
                           onClick={(e) => { e.stopPropagation(); onDelete(item); }}
                           className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors cursor-pointer"
-                          title={`删除${item.category || 'Work'}`}
+                          title={t('works.deleteTitleZh', { type: item.category || t('works.workFallback') })}
                         >
                           <Trash size={15} />
                         </button>
@@ -4509,7 +4555,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
             perPage={pagination.perPage}
             total={pagination.total}
             onChange={pagination.setPage}
-            label="works"
+            label={t('works.paginationLabel')}
           />
         </div>
       )}
@@ -4532,7 +4578,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                 <button
                   className="p-2 bg-black/60 hover:bg-black/80 backdrop-blur-md text-white rounded-full transition-colors cursor-pointer"
                   onClick={() => setPlayingVideo(null)}
-                  aria-label="Close video"
+                  aria-label={t('works.closeVideo')}
                 >
                   <X size={20} weight="bold" />
                 </button>
@@ -4655,6 +4701,7 @@ const EMPTY_FORM = {
  * user-facing endpoint, and admin uses service-role for unpublished too.
  */
 const HelpArticlesView = () => {
+  const { t } = useTranslation('admin');
   const [articles, setArticles] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -4710,14 +4757,14 @@ const HelpArticlesView = () => {
       setEditing(null);
       await load();
     } catch (e) {
-      alert(`Save failed: ${e.message}`);
+      alert(t('help.alert.saveFailed', { message: e.message }));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (id, title) => {
-    if (!window.confirm(`Delete help article "${title}"?\n\nThis is a hard delete — there's no undo. If you just want to hide it, edit and uncheck "Published" instead.`)) return;
+    if (!window.confirm(t('help.confirm.delete', { title }))) return;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(`/api/admin/help/articles/${id}`, {
@@ -4728,7 +4775,7 @@ const HelpArticlesView = () => {
       if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
       await load();
     } catch (e) {
-      alert(`Delete failed: ${e.message}`);
+      alert(t('help.alert.deleteFailed', { message: e.message }));
     }
   };
 
@@ -4750,8 +4797,8 @@ const HelpArticlesView = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium text-white mb-1">Help articles</h3>
-          <p className="text-xs text-zinc-500">CRUD knowledge base entries shown in user Settings → Support.</p>
+          <h3 className="text-lg font-medium text-white mb-1">{t('help.title')}</h3>
+          <p className="text-xs text-zinc-500">{t('help.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -4759,25 +4806,25 @@ const HelpArticlesView = () => {
             disabled={loading}
             className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-md transition-colors flex items-center gap-1.5"
           >
-            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> {t('common.refresh')}
           </button>
           <button
             onClick={() => setEditing({ category: '', title: '', body: '', sort_order: 0, published: true })}
             className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors flex items-center gap-1.5"
           >
-            <Plus size={12} weight="bold" /> Add article
+            <Plus size={12} weight="bold" /> {t('help.addArticle')}
           </button>
         </div>
       </div>
 
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading articles…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('help.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
 
       {!loading && !error && articles.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <Question size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No help articles yet.</p>
-          <p className="text-zinc-600 text-xs mt-1">Click "Add article" to create the first one.</p>
+          <p className="text-zinc-400 text-sm">{t('help.empty.title')}</p>
+          <p className="text-zinc-600 text-xs mt-1">{t('help.empty.hint')}</p>
         </div>
       )}
 
@@ -4796,30 +4843,30 @@ const HelpArticlesView = () => {
                     <span className="text-sm font-medium text-white truncate">{article.title}</span>
                     {!article.published && (
                       <span className="text-[9px] uppercase tracking-wider font-semibold text-zinc-500 bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 rounded">
-                        Hidden
+                        {t('help.hidden')}
                       </span>
                     )}
                     <span className="text-[10px] text-zinc-600 tabular-nums">#{article.sort_order}</span>
                   </div>
                   <p className="text-[11px] text-zinc-500 line-clamp-2 leading-relaxed">{article.body}</p>
                   <p className="text-[10px] text-zinc-600 mt-1">
-                    Updated {article.updated_at ? new Date(article.updated_at).toLocaleString() : '—'}
+                    {t('help.updated', { when: article.updated_at ? new Date(article.updated_at).toLocaleString() : '—' })}
                   </p>
                 </div>
                 <div className="flex gap-1 flex-shrink-0">
                   <button
                     onClick={() => setEditing(article)}
                     className="px-2 py-1 text-[10px] font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded transition-colors flex items-center gap-1"
-                    title="Edit"
+                    title={t('common.edit')}
                   >
-                    <PencilSimple size={10} /> Edit
+                    <PencilSimple size={10} /> {t('common.edit')}
                   </button>
                   <button
                     onClick={() => handleDelete(article.id, article.title)}
                     className="px-2 py-1 text-[10px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded transition-colors flex items-center gap-1"
-                    title="Delete (hard)"
+                    title={t('help.deleteHardTitle')}
                   >
-                    <Trash size={10} /> Delete
+                    <Trash size={10} /> {t('common.delete')}
                   </button>
                 </div>
               </div>
@@ -4835,7 +4882,7 @@ const HelpArticlesView = () => {
             perPage={pagination.perPage}
             total={pagination.total}
             onChange={pagination.setPage}
-            label="articles"
+            label={t('help.paginationLabel')}
           />
         </div>
       )}
@@ -4855,6 +4902,7 @@ const HelpArticlesView = () => {
 
 /* HelpArticleEditor — modal form. */
 const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
+  const { t } = useTranslation('admin');
   const [form, setForm] = React.useState({
     id: initial.id,
     category: initial.category || '',
@@ -4869,7 +4917,7 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
   const submit = (e) => {
     e.preventDefault();
     if (!form.category.trim() || !form.title.trim() || !form.body.trim()) {
-      alert('Category, title and body are all required.');
+      alert(t('help.editor.requiredAlert'));
       return;
     }
     onSave(form);
@@ -4886,7 +4934,7 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
       >
         <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between flex-shrink-0">
           <h3 className="text-sm font-medium text-white">
-            {form.id ? 'Edit help article' : 'New help article'}
+            {form.id ? t('help.editor.editTitle') : t('help.editor.newTitle')}
           </h3>
           <button onClick={onCancel} className="p-1.5 text-zinc-500 hover:text-white rounded">
             <X size={14} weight="bold" />
@@ -4897,19 +4945,19 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
           {/* Category + Sort order side by side */}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Category</label>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('help.editor.category')}</label>
               <input
                 type="text"
                 value={form.category}
                 onChange={(e) => update({ category: e.target.value })}
-                placeholder="e.g. getting-started, billing, troubleshooting"
+                placeholder={t('help.editor.categoryPlaceholder')}
                 disabled={submitting}
                 className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
               />
-              <p className="text-[10px] text-zinc-600 mt-1">Free-text. Lowercase + hyphens. Articles are grouped by this.</p>
+              <p className="text-[10px] text-zinc-600 mt-1">{t('help.editor.categoryHint')}</p>
             </div>
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Sort order</label>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('help.editor.sortOrder')}</label>
               <input
                 type="number"
                 value={form.sort_order}
@@ -4917,18 +4965,18 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
                 disabled={submitting}
                 className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 tabular-nums"
               />
-              <p className="text-[10px] text-zinc-600 mt-1">Lower = higher in list.</p>
+              <p className="text-[10px] text-zinc-600 mt-1">{t('help.editor.sortOrderHint')}</p>
             </div>
           </div>
 
           {/* Title */}
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Title</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('help.editor.titleLabel')}</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => update({ title: e.target.value })}
-              placeholder="e.g. How do I cancel my subscription?"
+              placeholder={t('help.editor.titlePlaceholder')}
               disabled={submitting}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
             />
@@ -4937,12 +4985,12 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
           {/* Body */}
           <div>
             <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
-              Body <span className="text-zinc-600">(markdown — **bold**, [link](url), bullet lists, paragraphs)</span>
+              {t('help.editor.body')} <span className="text-zinc-600">{t('help.editor.bodyHint')}</span>
             </label>
             <textarea
               value={form.body}
               onChange={(e) => update({ body: e.target.value })}
-              placeholder="Step 1. ...\n\nStep 2. ..."
+              placeholder={t('help.editor.bodyPlaceholder')}
               disabled={submitting}
               rows={14}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono leading-relaxed"
@@ -4961,8 +5009,8 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
               />
               <span className="text-sm text-white flex items-center gap-1.5">
                 {form.published
-                  ? <><Eye size={14} className="text-emerald-400" /> Published (visible to users)</>
-                  : <><EyeSlash size={14} className="text-zinc-500" /> Hidden (admin only)</>
+                  ? <><Eye size={14} className="text-emerald-400" /> {t('help.editor.publishedLabel')}</>
+                  : <><EyeSlash size={14} className="text-zinc-500" /> {t('help.editor.hiddenLabel')}</>
                 }
               </span>
             </label>
@@ -4975,7 +5023,7 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
             disabled={submitting}
             className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={submit}
@@ -4983,8 +5031,8 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
             className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md disabled:opacity-50 flex items-center gap-1.5"
           >
             {submitting
-              ? <><ArrowsClockwise size={12} className="animate-spin" /> Saving…</>
-              : <><Check size={12} weight="bold" /> {form.id ? 'Update' : 'Create'}</>
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> {t('help.editor.saving')}</>
+              : <><Check size={12} weight="bold" /> {form.id ? t('help.editor.update') : t('help.editor.create')}</>
             }
           </button>
         </div>
@@ -5003,6 +5051,7 @@ const HelpArticleEditor = ({ initial, submitting, onCancel, onSave }) => {
  * (⚠️ re-running the seed overwrites admin edits for seeded slugs).
  */
 const LegalDocsView = () => {
+  const { t } = useTranslation('admin');
   const [docs, setDocs] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -5055,14 +5104,14 @@ const LegalDocsView = () => {
       setEditing(null);
       await load();
     } catch (e) {
-      alert(`Save failed: ${e.message}`);
+      alert(t('legal.alert.saveFailed', { message: e.message }));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (id, title) => {
-    if (!window.confirm(`Delete legal doc "${title}"?\n\nThis is a hard delete — no undo. To hide it from users instead, edit and uncheck "Published".`)) return;
+    if (!window.confirm(t('legal.confirm.delete', { title }))) return;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(`/api/admin/legal/docs/${id}`, {
@@ -5073,7 +5122,7 @@ const LegalDocsView = () => {
       if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
       await load();
     } catch (e) {
-      alert(`Delete failed: ${e.message}`);
+      alert(t('legal.alert.deleteFailed', { message: e.message }));
     }
   };
 
@@ -5092,10 +5141,9 @@ const LegalDocsView = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium text-white mb-1">Terms &amp; Legal documents</h3>
+          <h3 className="text-lg font-medium text-white mb-1">{t('legal.title')}</h3>
           <p className="text-xs text-zinc-500">
-            Lawyer doc library (en/zh pairs share a slug) — shown in user Settings → Support → Terms &amp; Legal and at /legal/&lt;slug&gt;.
-            繁體中文不单独维护:前台由简体版 OpenCC 实时转换(改 zh 版即同步生效)。
+            {t('legal.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -5104,25 +5152,25 @@ const LegalDocsView = () => {
             disabled={loading}
             className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 rounded-md transition-colors flex items-center gap-1.5"
           >
-            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+            <ArrowsClockwise size={12} className={loading ? 'animate-spin' : ''} /> {t('common.refresh')}
           </button>
           <button
             onClick={() => setEditing({ slug: '', lang: 'en', doc_no: 0, title: '', body: '', published: true })}
             className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md transition-colors flex items-center gap-1.5"
           >
-            <Plus size={12} weight="bold" /> Add document
+            <Plus size={12} weight="bold" /> {t('legal.addDocument')}
           </button>
         </div>
       </div>
 
-      {loading && <div className="text-zinc-400 p-6 text-sm">Loading legal docs…</div>}
-      {error && <div className="text-red-400 p-6 text-sm">Failed: {error}</div>}
+      {loading && <div className="text-zinc-400 p-6 text-sm">{t('legal.loading')}</div>}
+      {error && <div className="text-red-400 p-6 text-sm">{t('common.failed')}: {error}</div>}
 
       {!loading && !error && docs.length === 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <FileText size={32} className="mx-auto text-zinc-600 mb-3" />
-          <p className="text-zinc-400 text-sm">No legal documents yet.</p>
-          <p className="text-zinc-600 text-xs mt-1">Seed via scripts/seed-legal-docs.mjs or click "Add document".</p>
+          <p className="text-zinc-400 text-sm">{t('legal.empty.title')}</p>
+          <p className="text-zinc-600 text-xs mt-1">{t('legal.empty.hint')}</p>
         </div>
       )}
 
@@ -5135,7 +5183,7 @@ const LegalDocsView = () => {
               href={`/legal/${group.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              title="View as user"
+              title={t('legal.viewAsUser')}
               className="text-zinc-600 hover:text-zinc-300 transition-colors"
             >
               <ArrowSquareOut size={11} />
@@ -5156,29 +5204,29 @@ const LegalDocsView = () => {
                     <span className="text-sm font-medium text-white truncate">{doc.title}</span>
                     {!doc.published && (
                       <span className="text-[9px] uppercase tracking-wider font-semibold text-zinc-500 bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 rounded">
-                        Hidden
+                        {t('legal.hidden')}
                       </span>
                     )}
                   </div>
                   <p className="text-[11px] text-zinc-500 line-clamp-1 leading-relaxed">{doc.body}</p>
                   <p className="text-[10px] text-zinc-600 mt-1">
-                    {(doc.body || '').length.toLocaleString()} chars · Updated {doc.updated_at ? new Date(doc.updated_at).toLocaleString() : '—'}
+                    {t('legal.charsUpdated', { chars: (doc.body || '').length.toLocaleString(), when: doc.updated_at ? new Date(doc.updated_at).toLocaleString() : '—' })}
                   </p>
                 </div>
                 <div className="flex gap-1 flex-shrink-0">
                   <button
                     onClick={() => setEditing(doc)}
                     className="px-2 py-1 text-[10px] font-medium text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded transition-colors flex items-center gap-1"
-                    title="Edit"
+                    title={t('common.edit')}
                   >
-                    <PencilSimple size={10} /> Edit
+                    <PencilSimple size={10} /> {t('common.edit')}
                   </button>
                   <button
                     onClick={() => handleDelete(doc.id, doc.title)}
                     className="px-2 py-1 text-[10px] font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded transition-colors flex items-center gap-1"
-                    title="Delete (hard)"
+                    title={t('legal.deleteHardTitle')}
                   >
-                    <Trash size={10} /> Delete
+                    <Trash size={10} /> {t('common.delete')}
                   </button>
                 </div>
               </div>
@@ -5201,6 +5249,7 @@ const LegalDocsView = () => {
 
 /* LegalDocEditor — modal form for one legal_docs row. */
 const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
+  const { t } = useTranslation('admin');
   const [form, setForm] = React.useState({
     id: initial.id,
     slug: initial.slug || '',
@@ -5216,11 +5265,11 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
   const submit = (e) => {
     e.preventDefault();
     if (!/^[a-z0-9-]+$/.test(form.slug.trim())) {
-      alert('Slug is required: lowercase letters, digits and hyphens only (e.g. privacy-policy).');
+      alert(t('legal.editor.slugAlert'));
       return;
     }
     if (!form.title.trim() || !form.body.trim()) {
-      alert('Title and body are required.');
+      alert(t('legal.editor.titleBodyAlert'));
       return;
     }
     onSave(form);
@@ -5237,7 +5286,7 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
       >
         <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between flex-shrink-0">
           <h3 className="text-sm font-medium text-white">
-            {form.id ? 'Edit legal document' : 'New legal document'}
+            {form.id ? t('legal.editor.editTitle') : t('legal.editor.newTitle')}
           </h3>
           <button onClick={onCancel} className="p-1.5 text-zinc-500 hover:text-white rounded">
             <X size={14} weight="bold" />
@@ -5247,19 +5296,19 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
         <form onSubmit={submit} className="p-5 space-y-4 flex-1 overflow-y-auto">
           <div className="grid grid-cols-4 gap-3">
             <div className="col-span-2">
-              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Slug</label>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('legal.editor.slug')}</label>
               <input
                 type="text"
                 value={form.slug}
                 onChange={(e) => update({ slug: e.target.value })}
-                placeholder="e.g. privacy-policy"
+                placeholder={t('legal.editor.slugPlaceholder')}
                 disabled={submitting}
                 className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50 font-mono"
               />
-              <p className="text-[10px] text-zinc-600 mt-1">Stable link key — en/zh pair must share it. Changing it breaks existing links.</p>
+              <p className="text-[10px] text-zinc-600 mt-1">{t('legal.editor.slugHint')}</p>
             </div>
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Language</label>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('legal.editor.language')}</label>
               <select
                 value={form.lang}
                 onChange={(e) => update({ lang: e.target.value })}
@@ -5271,7 +5320,7 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
               </select>
             </div>
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Doc №</label>
+              <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('legal.editor.docNo')}</label>
               <input
                 type="number"
                 value={form.doc_no}
@@ -5279,17 +5328,17 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
                 disabled={submitting}
                 className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm focus:outline-none focus:border-blue-600 tabular-nums"
               />
-              <p className="text-[10px] text-zinc-600 mt-1">Lawyer numbering — list order.</p>
+              <p className="text-[10px] text-zinc-600 mt-1">{t('legal.editor.docNoHint')}</p>
             </div>
           </div>
 
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">Title</label>
+            <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">{t('legal.editor.titleLabel')}</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => update({ title: e.target.value })}
-              placeholder="e.g. Uvera Privacy Policy"
+              placeholder={t('legal.editor.titlePlaceholder')}
               disabled={submitting}
               className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 text-white rounded-md text-sm placeholder:text-zinc-600 focus:outline-none focus:border-blue-600 disabled:opacity-50"
             />
@@ -5297,7 +5346,7 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
 
           <div>
             <label className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1 block">
-              Body <span className="text-zinc-600">(markdown)</span>
+              {t('legal.editor.body')} <span className="text-zinc-600">{t('legal.editor.bodyHint')}</span>
             </label>
             <textarea
               value={form.body}
@@ -5319,8 +5368,8 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
               />
               <span className="text-sm text-white flex items-center gap-1.5">
                 {form.published
-                  ? <><Eye size={14} className="text-emerald-400" /> Published (visible to users)</>
-                  : <><EyeSlash size={14} className="text-zinc-500" /> Hidden (admin only)</>
+                  ? <><Eye size={14} className="text-emerald-400" /> {t('legal.editor.publishedLabel')}</>
+                  : <><EyeSlash size={14} className="text-zinc-500" /> {t('legal.editor.hiddenLabel')}</>
                 }
               </span>
             </label>
@@ -5333,7 +5382,7 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
             disabled={submitting}
             className="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-white bg-zinc-950 border border-zinc-800 rounded-md disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={submit}
@@ -5341,8 +5390,8 @@ const LegalDocEditor = ({ initial, submitting, onCancel, onSave }) => {
             className="px-4 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-md disabled:opacity-50 flex items-center gap-1.5"
           >
             {submitting
-              ? <><ArrowsClockwise size={12} className="animate-spin" /> Saving…</>
-              : <><Check size={12} weight="bold" /> {form.id ? 'Update' : 'Create'}</>
+              ? <><ArrowsClockwise size={12} className="animate-spin" /> {t('legal.editor.saving')}</>
+              : <><Check size={12} weight="bold" /> {form.id ? t('legal.editor.update') : t('legal.editor.create')}</>
             }
           </button>
         </div>
@@ -6324,6 +6373,7 @@ const ChatMessageRow = ({ message, isMe, meId, onSetStatus }) => {
 };
 
 const ConfigView = ({ items, setItems }) => {
+  const { t } = useTranslation('admin');
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -6373,12 +6423,12 @@ const ConfigView = ({ items, setItems }) => {
 
   const handleDelete = async (id, e) => {
     e.stopPropagation();
-    if (!window.confirm('Delete this item completely from the database?')) return;
+    if (!window.confirm(t('config.confirm.delete'))) return;
     try {
       const next = await deleteRecommendedContent(id);
       setItems(next);
     } catch(err) {
-      alert("Failed to delete: " + err.message);
+      alert(t('config.alert.deleteFailed') + ' ' + err.message);
     }
   };
 
@@ -6391,11 +6441,11 @@ const ConfigView = ({ items, setItems }) => {
     const ctaLabel = (formData.cta_label || '').trim();
     const ctaUrl   = (formData.cta_url   || '').trim();
     if (ctaLabel && !ctaUrl) {
-      alert('CTA Label is set but CTA URL is empty. Please fill both or clear both.');
+      alert(t('config.alert.ctaLabelNoUrl'));
       return;
     }
     if (!ctaLabel && ctaUrl) {
-      alert('CTA URL is set but CTA Label is empty. Please fill both or clear both.');
+      alert(t('config.alert.ctaUrlNoLabel'));
       return;
     }
 
@@ -6438,7 +6488,7 @@ const ConfigView = ({ items, setItems }) => {
       }
       resetForm();
     } catch (err) {
-      alert("Failed to save: " + err.message);
+      alert(t('config.alert.saveFailed') + ' ' + err.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -6470,22 +6520,22 @@ const ConfigView = ({ items, setItems }) => {
             const res = JSON.parse(xhr.responseText);
             resolve(res.url);
           } else {
-            reject(new Error('Upload failed'));
+            reject(new Error(t('config.upload.uploadFailed')));
           }
         };
-        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.onerror = () => reject(new Error(t('config.upload.networkError')));
         xhr.open('PUT', `${workerDomain}/upload/${objectKey}`, true);
         xhr.setRequestHeader('Content-Type', file.type || 'image/jpeg');
         xhr.send(file);
       });
-      
+
       setFormData(prev => ({
         ...prev,
         cover: publicUrl,
         aspect_ratio: prev.aspect_ratio || probedAR,  // 仅 Default 时填实测值
       }));
     } catch(err) {
-      alert("Cover upload failed: " + err.message);
+      alert(t('config.alert.coverUploadFailed') + ' ' + err.message);
     } finally {
       setIsUploadingCover(false);
     }
@@ -6508,8 +6558,8 @@ const ConfigView = ({ items, setItems }) => {
       const workerDomain = '/api';
       const ticketRes = await fetch(`${workerDomain}/stream/direct_upload`, { method: 'POST' });
       const ticketData = await ticketRes.json();
-      if (!ticketData.success) throw new Error('Could not get upload ticket');
-      
+      if (!ticketData.success) throw new Error(t('config.upload.noTicket'));
+
       const { uploadURL, uid } = ticketData.result;
       setVideoProgress(30);
 
@@ -6522,10 +6572,10 @@ const ConfigView = ({ items, setItems }) => {
           if (xhr.status >= 200 && xhr.status < 300) {
              resolve();
           } else {
-             reject(new Error('Upload failed'));
+             reject(new Error(t('config.upload.uploadFailed')));
           }
         };
-        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.onerror = () => reject(new Error(t('config.upload.networkError')));
         xhr.open('POST', uploadURL, true);
         const fd = new FormData();
         fd.append('file', file);
@@ -6543,7 +6593,7 @@ const ConfigView = ({ items, setItems }) => {
         };
       });
     } catch (err) {
-      alert("Video upload failed: " + err.message);
+      alert(t('config.alert.videoUploadFailed') + ' ' + err.message);
     } finally {
       setIsUploadingVideo(false);
     }
@@ -6552,14 +6602,14 @@ const ConfigView = ({ items, setItems }) => {
   return (
     <div className="space-y-4 relative">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-medium text-white">Frontend Feed Content ({items.length})</h3>
-        <button 
+        <h3 className="text-lg font-medium text-white">{t('config.heading', { count: items.length })}</h3>
+        <button
           onClick={handleAddNew}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer z-10 relative"
           style={{pointerEvents: 'auto'}}
         >
           <Plus size={16} />
-          Add New Content
+          {t('config.addNew')}
         </button>
       </div>
       
@@ -6584,9 +6634,9 @@ const ConfigView = ({ items, setItems }) => {
                 ) : (
                   <span
                     className="px-2 py-1 bg-black/20 backdrop-blur-md rounded text-[10px] font-medium text-amber-300/70 border border-dashed border-amber-300/40 tracking-wide"
-                    title="此卡片未设置 #tag — 点击进入编辑器添加"
+                    title={t('config.card.noTagTitle')}
                   >
-                    no tag
+                    {t('config.card.noTag')}
                   </span>
                 )}
                 <span className="px-2 py-0.5 bg-black/30 backdrop-blur-md rounded text-[10px] font-medium text-zinc-300 tracking-wide">
@@ -6595,11 +6645,11 @@ const ConfigView = ({ items, setItems }) => {
               </div>
             </div>
             <div className="p-4">
-              <h4 className="text-white font-medium truncate mb-1">{item.title || 'Untitled'}</h4>
-              <p className="text-zinc-400 text-sm truncate">{item.artist || 'Unknown User'}</p>
-              
+              <h4 className="text-white font-medium truncate mb-1">{item.title || t('config.card.untitled')}</h4>
+              <p className="text-zinc-400 text-sm truncate">{item.artist || t('config.card.unknownUser')}</p>
+
               <div className="flex mt-4 pt-4 border-t border-zinc-800 justify-between items-center">
-                <span className="text-xs text-zinc-500 truncate w-32">ID: {item.id}</span>
+                <span className="text-xs text-zinc-500 truncate w-32">{t('config.card.idLabel')} {item.id}</span>
                 <button 
                   onClick={(e) => handleDelete(item.id, e)}
                   className="text-zinc-500 hover:text-red-400 p-1 rounded-md hover:bg-red-500/10 transition-colors"
@@ -6619,7 +6669,7 @@ const ConfigView = ({ items, setItems }) => {
             perPage={pagination.perPage}
             total={pagination.total}
             onChange={pagination.setPage}
-            label="feed items"
+            label={t('config.paginationLabel')}
           />
         </div>
       )}
@@ -6628,7 +6678,7 @@ const ConfigView = ({ items, setItems }) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-[448px] overflow-hidden my-auto max-h-[90vh] flex flex-col shadow-2xl">
             <div className="flex justify-between items-center p-6 border-b border-zinc-800 shrink-0">
-              <h3 className="text-lg font-medium text-white">{editingId ? 'Edit Content' : 'Add New Content'}</h3>
+              <h3 className="text-lg font-medium text-white">{editingId ? t('config.modal.editTitle') : t('config.modal.newTitle')}</h3>
               <button 
                 onClick={() => setShowModal(false)}
                 className="text-zinc-400 hover:text-white transition-colors"
@@ -6638,32 +6688,32 @@ const ConfigView = ({ items, setItems }) => {
             </div>
             <form onSubmit={handleFormSubmit} className="p-6 space-y-4 overflow-y-auto min-h-0 flex-1">
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Title</label>
-                <input 
-                  type="text" 
+                <label className="block text-sm font-medium text-zinc-400 mb-1">{t('config.field.title')}</label>
+                <input
+                  type="text"
                   required
                   value={formData.title}
                   onChange={e => setFormData(p => ({ ...p, title: e.target.value }))}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-3 text-white focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. Cyberpunk City Walk"
+                  placeholder={t('config.field.titlePlaceholder')}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-1">Artist / User Name</label>
-                <input 
-                  type="text" 
+                <label className="block text-sm font-medium text-zinc-400 mb-1">{t('config.field.artist')}</label>
+                <input
+                  type="text"
                   required
                   value={formData.artist}
                   onChange={e => setFormData(p => ({ ...p, artist: e.target.value }))}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-3 text-white focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. Studio_K"
+                  placeholder={t('config.field.artistPlaceholder')}
                 />
               </div>
 
               {/* Cover Image Uploader */}
               <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur">
                 <label className="block text-sm font-medium text-white mb-2 flex justify-between items-center">
-                  <span>Cover Image</span>
+                  <span>{t('config.field.coverImage')}</span>
                   {isUploadingCover && <span className="text-xs text-blue-400">{coverProgress}%</span>}
                 </label>
                 {formData.cover && (
@@ -6680,41 +6730,41 @@ const ConfigView = ({ items, setItems }) => {
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
                   />
                   <div className={`w-full py-2.5 px-4 text-sm text-center rounded-full border border-dashed transition-colors ${isUploadingCover ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-blue-500/10 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'}`}>
-                    {isUploadingCover ? 'Uploading Cover...' : formData.cover ? 'Change Cover Image' : 'Select Cover Image'}
+                    {isUploadingCover ? t('config.field.uploadingCover') : formData.cover ? t('config.field.changeCover') : t('config.field.selectCover')}
                   </div>
                 </div>
                 {/* Fallback manual URL input */}
-                <input 
-                  type="url" 
+                <input
+                  type="url"
                   value={formData.cover}
                   onChange={e => setFormData(p => ({ ...p, cover: e.target.value }))}
                   className="w-full mt-2 bg-black border border-zinc-800 rounded px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
-                  placeholder="Or paste Direct Image URL..."
+                  placeholder={t('config.field.coverUrlPlaceholder')}
                 />
                 
                 {/* Cloudflare Stream Video Frame Extractor Helper */}
                 {formData.cover && formData.cover.includes('videodelivery.net') && (
                   <div className="flex items-center gap-2 mt-3 p-2 bg-black/30 rounded-lg border border-zinc-800/80">
-                     <span className="text-xs text-zinc-400 whitespace-nowrap">Extract Frame at:</span>
+                     <span className="text-xs text-zinc-400 whitespace-nowrap">{t('config.field.extractFrame')}</span>
                      <input 
                        type="number"
                        min="0"
                        step="0.1"
                        value={formData.cover.match(/time=([0-9.]+)s/)?.[1] || "0"}
                        onChange={(e) => {
-                         const t = e.target.value;
-                         if (t || t === '0') {
-                           setFormData(p => ({ 
-                             ...p, 
-                             cover: p.cover.includes('time=') 
-                               ? p.cover.replace(/time=[0-9.]+s/, `time=${t}s`)
-                               : `${p.cover}${p.cover.includes('?') ? '&' : '?'}time=${t}s` 
+                         const tv = e.target.value;
+                         if (tv || tv === '0') {
+                           setFormData(p => ({
+                             ...p,
+                             cover: p.cover.includes('time=')
+                               ? p.cover.replace(/time=[0-9.]+s/, `time=${tv}s`)
+                               : `${p.cover}${p.cover.includes('?') ? '&' : '?'}time=${tv}s`
                            }));
                          }
                        }}
                        className="bg-transparent border-b border-zinc-700 text-white text-xs w-16 text-center focus:outline-none focus:border-blue-500"
                      />
-                     <span className="text-xs text-zinc-500">seconds</span>
+                     <span className="text-xs text-zinc-500">{t('config.field.seconds')}</span>
                   </div>
                 )}
               </div>
@@ -6722,7 +6772,7 @@ const ConfigView = ({ items, setItems }) => {
               {/* Video Media Uploader */}
               <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur">
                 <label className="block text-sm font-medium text-white mb-2 flex justify-between items-center">
-                  <span>Source Video (Optional)</span>
+                  <span>{t('config.field.sourceVideo')}</span>
                   {isUploadingVideo && <span className="text-xs text-blue-400">{videoProgress}%</span>}
                 </label>
                 {formData.video && (
@@ -6739,16 +6789,16 @@ const ConfigView = ({ items, setItems }) => {
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
                   />
                   <div className={`w-full py-2.5 px-4 text-sm text-center rounded-full border border-dashed transition-colors ${isUploadingVideo ? 'bg-zinc-800 border-zinc-700 text-zinc-500' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'}`}>
-                    {isUploadingVideo ? 'Streaming to Cloudflare...' : formData.video ? 'Change Source Video' : 'Upload Video to Stream'}
+                    {isUploadingVideo ? t('config.field.streamingToCloudflare') : formData.video ? t('config.field.changeVideo') : t('config.field.uploadVideo')}
                   </div>
                 </div>
                 {/* Fallback manual URL input */}
-                <input 
-                  type="url" 
+                <input
+                  type="url"
                   value={formData.video}
                   onChange={e => setFormData(p => ({ ...p, video: e.target.value }))}
                   className="w-full mt-2 bg-black border border-zinc-800 rounded px-3 py-2 text-zinc-400 focus:outline-none focus:border-blue-500 text-xs"
-                  placeholder="Or paste M3U8 / MP4 URL..."
+                  placeholder={t('config.field.videoUrlPlaceholder')}
                 />
               </div>
 
@@ -6763,7 +6813,7 @@ const ConfigView = ({ items, setItems }) => {
                 return (
                   <div>
                     <label className="block text-sm font-medium text-zinc-400 mb-1">
-                      Display AR {isHeroSlot ? <span className="text-amber-400">· locked to 16:9 (hero slot)</span> : '(Optional override)'}
+                      {t('config.field.displayAr')} {isHeroSlot ? <span className="text-amber-400">{t('config.field.arLocked')}</span> : t('config.field.arOptional')}
                     </label>
                     <select
                       value={isHeroSlot ? '16/9' : formData.aspect_ratio}
@@ -6771,16 +6821,16 @@ const ConfigView = ({ items, setItems }) => {
                       disabled={isHeroSlot}
                       className={`w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-3 text-white focus:outline-none focus:border-blue-500 appearance-none ${isHeroSlot ? 'opacity-60 cursor-not-allowed' : ''}`}
                     >
-                      <option value="">Default — Match source</option>
-                      <option value="16/9">16:9 Horizontal (PC/TV)</option>
-                      <option value="9/16">9:16 Vertical (Mobile)</option>
-                      <option value="1/1">1:1 Square (Posts)</option>
-                      <option value="3/4">3:4 Portrait</option>
-                      <option value="4/3">4:3 Desktop</option>
+                      <option value="">{t('config.ar.default')}</option>
+                      <option value="16/9">{t('config.ar.horizontal')}</option>
+                      <option value="9/16">{t('config.ar.vertical')}</option>
+                      <option value="1/1">{t('config.ar.square')}</option>
+                      <option value="3/4">{t('config.ar.portrait')}</option>
+                      <option value="4/3">{t('config.ar.desktop')}</option>
                     </select>
                     {isHeroSlot && (
                       <p className="mt-1 text-[11px] text-zinc-500 leading-snug">
-                        Hero 卡（pin_order=1）统一 16:9，与瀑布流顶部 banner 几何一致。需其他比例请先取消 pin 或改 pin_order。
+                        {t('config.field.heroArHint')}
                       </p>
                     )}
                   </div>
@@ -6794,9 +6844,9 @@ const ConfigView = ({ items, setItems }) => {
 
               {/* ① Classification — media_kind + tags */}
               <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur space-y-3">
-                <label className="block text-sm font-medium text-white">Classification (v2)</label>
+                <label className="block text-sm font-medium text-white">{t('config.field.classification')}</label>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1">Media Kind</label>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">{t('config.field.mediaKind')}</label>
                   <select
                     value={formData.media_kind}
                     onChange={e => setFormData(p => ({ ...p, media_kind: e.target.value }))}
@@ -6809,7 +6859,7 @@ const ConfigView = ({ items, setItems }) => {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Tags (optional) · <span className="text-zinc-500">首个为卡片徽章（可拖拽重排）</span>
+                    {t('config.field.tags')} · <span className="text-zinc-500">{t('config.field.tagsHint')}</span>
                   </label>
 
                   {/* 已选 tags — 可拖拽重排，首个 = 卡片徽章，带 Star 角标 */}
@@ -6840,7 +6890,7 @@ const ConfigView = ({ items, setItems }) => {
                                 return { ...p, tags: next };
                               });
                             }}
-                            title={isPrimary ? '主标签（显示在卡片徽章上）— 拖拽可重排' : '拖到最前可设为主标签'}
+                            title={isPrimary ? t('config.tag.primaryTitle') : t('config.tag.secondaryTitle')}
                             className={`flex items-center gap-1 px-2 py-1 rounded-full border text-xs cursor-move select-none transition-colors ${
                               isPrimary
                                 ? 'bg-blue-500/30 border-blue-400 text-blue-100 ring-1 ring-blue-400/60'
@@ -6857,11 +6907,11 @@ const ConfigView = ({ items, setItems }) => {
                                 e.stopPropagation();
                                 setFormData(p => ({
                                   ...p,
-                                  tags: (p.tags || []).filter(t => t !== tag)
+                                  tags: (p.tags || []).filter(x => x !== tag)
                                 }));
                               }}
                               className="ml-0.5 text-blue-200/50 hover:text-red-400 transition-colors"
-                              aria-label={`Remove ${tag}`}
+                              aria-label={t('config.tag.remove', { tag })}
                             >
                               <X size={10} />
                             </button>
@@ -6870,7 +6920,7 @@ const ConfigView = ({ items, setItems }) => {
                       })}
                     </div>
                   ) : (
-                    <div className="mb-2 text-xs text-zinc-600 italic">暂无标签 — 从下方点击添加</div>
+                    <div className="mb-2 text-xs text-zinc-600 italic">{t('config.tag.empty')}</div>
                   )}
 
                   {/* 可添加 tags — 点击追加到末尾 */}
@@ -6892,7 +6942,7 @@ const ConfigView = ({ items, setItems }) => {
                         </button>
                       ))}
                     {TAG_OPTIONS.every(tag => Array.isArray(formData.tags) && formData.tags.includes(tag)) && (
-                      <span className="text-xs text-zinc-600 italic self-center">全部标签已添加</span>
+                      <span className="text-xs text-zinc-600 italic self-center">{t('config.tag.allAdded')}</span>
                     )}
                   </div>
                 </div>
@@ -6902,21 +6952,21 @@ const ConfigView = ({ items, setItems }) => {
               {(formData.media_kind === 'Video' || formData.media_kind === 'Image') && (
                 <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 backdrop-blur space-y-3">
                   <label className="block text-sm font-medium text-white">
-                    CTA (v2) <span className="text-zinc-500 font-normal text-xs">— optional, Video/Image only</span>
+                    {t('config.cta.heading')} <span className="text-zinc-500 font-normal text-xs">{t('config.cta.headingNote')}</span>
                   </label>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">CTA Label</label>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">{t('config.cta.label')}</label>
                     <input
                       type="text"
                       maxLength={32}
                       value={formData.cta_label}
                       onChange={e => setFormData(p => ({ ...p, cta_label: e.target.value }))}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
-                      placeholder="e.g. Watch Now"
+                      placeholder={t('config.cta.labelPlaceholder')}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">CTA URL</label>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">{t('config.cta.url')}</label>
                     <input
                       type="url"
                       value={formData.cta_url}
@@ -6926,14 +6976,14 @@ const ConfigView = ({ items, setItems }) => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">CTA Target</label>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">{t('config.cta.target')}</label>
                     <select
                       value={formData.cta_target}
                       onChange={e => setFormData(p => ({ ...p, cta_target: e.target.value }))}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-full px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 appearance-none"
                     >
-                      <option value="_self">Current tab (_self)</option>
-                      <option value="_blank">New tab (_blank)</option>
+                      <option value="_self">{t('config.cta.targetSelf')}</option>
+                      <option value="_blank">{t('config.cta.targetBlank')}</option>
                     </select>
                   </div>
                 </div>
@@ -6948,18 +6998,18 @@ const ConfigView = ({ items, setItems }) => {
                     onChange={e => setFormData(p => ({ ...p, pinned: e.target.checked }))}
                     className="h-4 w-4 accent-blue-500"
                   />
-                  Pin to top (v2)
+                  {t('config.pin.pinToTop')}
                 </label>
                 {formData.pinned && (
                   <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1">Pin Order <span className="text-zinc-600">(lower = earlier)</span></label>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1">{t('config.pin.pinOrder')} <span className="text-zinc-600">{t('config.pin.pinOrderHint')}</span></label>
                     <input
                       type="number"
                       min="0"
                       value={formData.pin_order}
                       onChange={e => setFormData(p => ({ ...p, pin_order: e.target.value }))}
                       className="w-full bg-zinc-950 border border-zinc-800 rounded px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
-                      placeholder="e.g. 1"
+                      placeholder={t('config.pin.pinOrderPlaceholder')}
                     />
                   </div>
                 )}
@@ -6974,11 +7024,11 @@ const ConfigView = ({ items, setItems }) => {
                     onChange={e => setFormData(p => ({ ...p, published: e.target.checked }))}
                     className="h-4 w-4 accent-emerald-500"
                   />
-                  Published (v2) <span className="text-zinc-500 font-normal text-xs">— unchecked rows only visible to admin</span>
+                  {t('config.publish.published')} <span className="text-zinc-500 font-normal text-xs">{t('config.publish.publishedNote')}</span>
                 </label>
                 {formData.published_at && (
                   <div className="text-xs text-zinc-500">
-                    First published at: <span className="font-mono">{formData.published_at}</span>
+                    {t('config.publish.firstPublishedAt')} <span className="font-mono">{formData.published_at}</span>
                   </div>
                 )}
               </div>
@@ -6989,7 +7039,7 @@ const ConfigView = ({ items, setItems }) => {
                   disabled={isSubmitting || isUploadingCover || isUploadingVideo}
                   className="w-full bg-white text-black font-semibold rounded-xl px-4 py-3 hover:bg-zinc-200 transition-colors disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Saving to Database...' : editingId ? 'Update Feed Item' : 'Add to Feed Engine'}
+                  {isSubmitting ? t('config.submit.saving') : editingId ? t('config.submit.update') : t('config.submit.add')}
                 </button>
               </div>
             </form>
@@ -7010,6 +7060,7 @@ const ConfigView = ({ items, setItems }) => {
  * VALIDATORS allow-list, then add a row here with a friendly label/help.
  */
 const RuntimeSettingsCard = () => {
+  const { t } = useTranslation('admin');
   const [settings, setSettings] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
@@ -7022,7 +7073,7 @@ const RuntimeSettingsCard = () => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch('/api/admin/system-settings', {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
@@ -7042,7 +7093,7 @@ const RuntimeSettingsCard = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   React.useEffect(() => { load(); }, [load]);
 
@@ -7064,7 +7115,7 @@ const RuntimeSettingsCard = () => {
       // Reload to see updated_by/updated_at refresh
       load();
     } catch (e) {
-      alert(`Save failed for ${key}: ${e.message}`);
+      alert(t('runtime.saveFailed', { key, message: e.message }));
     } finally {
       setSavingKey(null);
     }
@@ -7077,97 +7128,97 @@ const RuntimeSettingsCard = () => {
   const LABELS = {
     // ─── Lite pricing ─────────────────────────────────────────────
     lite_price_cooldown_hours: {
-      title: 'Lite price cooldown',
-      suffix: 'hours',
-      help: 'After this many hours of no Lite purchases, the price decays one tier ($7.99 → $5.99 → $3.99). Set to 0 to disable decay (price only ever goes up, capped at $7.99).',
+      title: t('runtime.settings.lite_price_cooldown_hours.title'),
+      suffix: t('runtime.settings.lite_price_cooldown_hours.suffix'),
+      help: t('runtime.settings.lite_price_cooldown_hours.help'),
       placeholder: '3',
       group: 'Lite pricing',
     },
     // ─── CF Stream watermark ─────────────────────────────────────
     stream_watermark_uid: {
-      title: 'CF Stream watermark UID',
+      title: t('runtime.settings.stream_watermark_uid.title'),
       suffix: '',
-      help: 'Cloudflare Stream watermark UID applied to free/lite tier video output (burn-in). 32-char lowercase hex. Generate via scripts/setup-stream-watermark.mjs.',
-      placeholder: '32-char hex UID',
+      help: t('runtime.settings.stream_watermark_uid.help'),
+      placeholder: t('runtime.settings.stream_watermark_uid.placeholder'),
       group: 'Video output',
     },
     // ─── BytePlus Seedance endpoints (non-secret model IDs) ──────
     seedance_fast_endpoint: {
-      title: 'Seedance 2.0 Fast endpoint',
+      title: t('runtime.settings.seedance_fast_endpoint.title'),
       suffix: '',
-      help: 'BytePlus model endpoint ID for the Fast model. Free tier is locked to this. Form: ep-<14-digit-timestamp>-<hash>.',
+      help: t('runtime.settings.seedance_fast_endpoint.help'),
       placeholder: 'ep-20260507183959-d7mr2',
       group: 'Video output',
     },
     seedance_standard_endpoint: {
-      title: 'Seedance 2.0 Standard endpoint',
+      title: t('runtime.settings.seedance_standard_endpoint.title'),
       suffix: '',
-      help: 'BytePlus model endpoint ID for the Standard / Pro model. Paid tier opt-in. Form: ep-<14-digit-timestamp>-<hash>.',
+      help: t('runtime.settings.seedance_standard_endpoint.help'),
       placeholder: 'ep-20260507184058-tpr79',
       group: 'Video output',
     },
     // ─── BytePlus secrets ────────────────────────────────────────
     byteplus_ark_api_key: {
-      title: 'BytePlus ARK API key',
+      title: t('runtime.settings.byteplus_ark_api_key.title'),
       suffix: '',
-      help: 'Bearer token for ark.ap-southeast.bytepluses.com (video gen). Get from BytePlus console → API Keys. Falls back to Cloudflare env ARK_API_KEY if unset here.',
-      placeholder: 'Paste new key to rotate',
+      help: t('runtime.settings.byteplus_ark_api_key.help'),
+      placeholder: t('runtime.settings.byteplus_ark_api_key.placeholder'),
       group: 'BytePlus secrets',
     },
     byteplus_ark_ak: {
-      title: 'BytePlus Trusted Asset Library — AK',
+      title: t('runtime.settings.byteplus_ark_ak.title'),
       suffix: '',
-      help: 'Access Key ID for Trusted Asset Library (real-person upload bypass). Get from BytePlus console → IAM → Access Keys. Falls back to Cloudflare env ARK_AK.',
-      placeholder: 'Paste new AK to rotate',
+      help: t('runtime.settings.byteplus_ark_ak.help'),
+      placeholder: t('runtime.settings.byteplus_ark_ak.placeholder'),
       group: 'BytePlus secrets',
     },
     byteplus_ark_sk: {
-      title: 'BytePlus Trusted Asset Library — SK',
+      title: t('runtime.settings.byteplus_ark_sk.title'),
       suffix: '',
-      help: 'Secret Access Key for Trusted Asset Library. Pairs with AK above. Falls back to Cloudflare env ARK_SK.',
-      placeholder: 'Paste new SK to rotate',
+      help: t('runtime.settings.byteplus_ark_sk.help'),
+      placeholder: t('runtime.settings.byteplus_ark_sk.placeholder'),
       group: 'BytePlus secrets',
     },
     byteplus_asset_project: {
-      title: 'BytePlus Asset Library project name',
+      title: t('runtime.settings.byteplus_asset_project.title'),
       suffix: '',
-      help: 'BytePlus IAM project name the AK/SK has scope on (the trn:iam::project/<name> resource). Default HKBAIZE-005. If real-person fallback fails with "AccessDenied on resource trn:iam::project/X", change this to match the X in the error.',
+      help: t('runtime.settings.byteplus_asset_project.help'),
       placeholder: 'HKBAIZE-005',
       group: 'BytePlus secrets',
     },
     // ─── OpenAI GPT-image-2 storyboard pipeline (§2026-05-21) ────────
     openai_api_key: {
-      title: 'OpenAI API key (GPT-image-2 storyboard)',
+      title: t('runtime.settings.openai_api_key.title'),
       suffix: '',
-      help: 'Bearer token for OpenAI Images API. Get from https://platform.openai.com/api-keys with permissions: Models:Read + Image generation. Required for the new storyboard pipeline (image-to-video short flow).',
-      placeholder: 'Paste OpenAI sk-... key to rotate',
+      help: t('runtime.settings.openai_api_key.help'),
+      placeholder: t('runtime.settings.openai_api_key.placeholder'),
       group: 'OpenAI storyboard',
     },
     openai_image_model: {
-      title: 'OpenAI image model',
+      title: t('runtime.settings.openai_image_model.title'),
       suffix: '',
-      help: 'Model name passed to OpenAI Images API. Default: gpt-image-2. Fallback: gpt-image-1, dall-e-3. Switch here for instant rollback if the chosen model returns "model not found".',
+      help: t('runtime.settings.openai_image_model.help'),
       placeholder: 'gpt-image-2',
       group: 'OpenAI storyboard',
     },
     openai_image_quality: {
-      title: 'OpenAI image quality',
+      title: t('runtime.settings.openai_image_quality.title'),
       suffix: '',
-      help: 'gpt-image-2 enum: low ($0.011) | medium ($0.042) | high ($0.167) | auto (model picks). Use "high" for cinematic — matches the old "hd" intent and aligns with 草帽小蔡 wide-format bias. (Legacy gpt-image-1 used "standard"/"hd" — those will error against gpt-image-2.)',
+      help: t('runtime.settings.openai_image_quality.help'),
       placeholder: 'high',
       group: 'OpenAI storyboard',
     },
     openai_image_size: {
-      title: 'OpenAI image size',
-      suffix: 'pixels',
-      help: 'Output dimensions. 1792x1024 (wide cinematic) is default — triggers cinematic bias per 草帽小蔡. Other options: 1024x1024, 1024x1792 (vertical for shorts).',
+      title: t('runtime.settings.openai_image_size.title'),
+      suffix: t('runtime.settings.openai_image_size.suffix'),
+      help: t('runtime.settings.openai_image_size.help'),
       placeholder: '1792x1024',
       group: 'OpenAI storyboard',
     },
     use_storyboard_pipeline: {
-      title: 'Use storyboard pipeline (feature flag)',
+      title: t('runtime.settings.use_storyboard_pipeline.title'),
       suffix: '',
-      help: 'true (default since 2026-05-22) → GPT-image-2 storyboard pipeline = canonical flow. false → legacy Gemini concept-image rollback path. Flip to false if OpenAI quota / key has issues and you need instant rollback to the old Gemini flow.',
+      help: t('runtime.settings.use_storyboard_pipeline.help'),
       placeholder: 'true',
       group: 'OpenAI storyboard',
     },
@@ -7179,58 +7230,58 @@ const RuntimeSettingsCard = () => {
     // llm_token_prices) are stored as JSON strings — paste/edit raw JSON
     // here; worker JSON.parse on read.
     default_revenue_share_pct: {
-      title: '创作者分成默认 %',
+      title: t('runtime.settings.default_revenue_share_pct.title'),
       suffix: '%',
-      help: 'Default percentage of distributable revenue paid to content creators in monthly settlements. Per-series override available via DramaAdminViews → 编辑剧集配置 → 分成比例. Range 0-100.',
+      help: t('runtime.settings.default_revenue_share_pct.help'),
       placeholder: '50',
       group: 'Drama paywall',
     },
     default_channel_fee_pct_web: {
-      title: '渠道费 % (Web/Stripe)',
+      title: t('runtime.settings.default_channel_fee_pct_web.title'),
       suffix: '%',
-      help: 'Channel processing fee deducted from GMV before split. Stripe ≈ 3% (default). iOS App Store would be 30%; configure a separate key per channel when shipping mobile.',
+      help: t('runtime.settings.default_channel_fee_pct_web.help'),
       placeholder: '3',
       group: 'Drama paywall',
     },
     default_platform_service_pct: {
-      title: '平台服务费 %',
+      title: t('runtime.settings.default_platform_service_pct.title'),
       suffix: '%',
-      help: 'Platform service fee skimmed from GMV (separate from channel fee + revenue share). Goes entirely to platform_earnings_cents in each settlement row.',
+      help: t('runtime.settings.default_platform_service_pct.help'),
       placeholder: '10',
       group: 'Drama paywall',
     },
     ucoins_to_usd_cents: {
-      title: 'Tokens → USD 汇率 (cents)',
-      suffix: 'cents per Token',
-      help: 'Conversion rate for settlement math (gmv_cents = tokens_consumed × rate). §2026-06-09 货币合并:现值 5 = 1 Token 值 5¢,即 $1 = 20 Tokens。Change here cascades through all FUTURE settlements; historical ones lock their rate at generation time.',
+      title: t('runtime.settings.ucoins_to_usd_cents.title'),
+      suffix: t('runtime.settings.ucoins_to_usd_cents.suffix'),
+      help: t('runtime.settings.ucoins_to_usd_cents.help'),
       placeholder: '5',
       group: 'Drama paywall',
     },
     default_include_acquisition_cost: {
-      title: '结算时扣除投流成本 (true/false)',
+      title: t('runtime.settings.default_include_acquisition_cost.title'),
       suffix: '',
-      help: 'When true, monthly settlements deduct series_acquisition_costs.amount_usd_cents from distributable. When false, acquisition costs are tracked only for ROI reporting. Default true since 2026-05-25.',
+      help: t('runtime.settings.default_include_acquisition_cost.help'),
       placeholder: 'true',
       group: 'Drama paywall',
     },
     ucoins_packages: {
-      title: 'Tokens 充值档位 (JSON)',
+      title: t('runtime.settings.ucoins_packages.title'),
       suffix: '',
-      help: 'JSON array of {id, price_cents, ucoins, bonus?, first_charge?, label?}(字段名沿用 ucoins,值现为 Token,$1 = 20 Tokens)。Each becomes a Stripe checkout button in Wallet「Top up」. Example: [{"id":"pkg_099","price_cents":99,"ucoins":40,"bonus":20,"first_charge":true,"label":"$0.99 首充翻倍"}]',
+      help: t('runtime.settings.ucoins_packages.help'),
       placeholder: '[{"id":"pkg_199","price_cents":199,"ucoins":40,"label":"$1.99"}, ...]',
       group: 'Drama paywall',
     },
     drama_member_tiers: {
-      title: '会员免费观看 — 等级白名单 (JSON)',
+      title: t('runtime.settings.drama_member_tiers.title'),
       suffix: '',
-      help: 'JSON array of tier names that get free access when a series has member_free=true. Default ["starter","creator","studio"]. Tiers outside this list still need Tokens.',
+      help: t('runtime.settings.drama_member_tiers.help'),
       placeholder: '["starter","creator","studio"]',
       group: 'Drama paywall',
     },
     llm_token_prices: {
-      title: 'LLM token 单价 (JSON, per million)',
+      title: t('runtime.settings.llm_token_prices.title'),
       suffix: '',
-      help: 'JSON map of model → {input_per_million_usd, output_per_million_usd}. Used by Generation Logs cost_usd. Update when vendor prices change. Example: {"gemini-3-flash-preview":{"input_per_million_usd":0.075,"output_per_million_usd":0.30}}',
+      help: t('runtime.settings.llm_token_prices.help'),
       placeholder: '{"default":{"input_per_million_usd":0.1,"output_per_million_usd":0.4}, ...}',
       group: 'Drama paywall',
     },
@@ -7240,20 +7291,19 @@ const RuntimeSettingsCard = () => {
     <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
       <div className="p-6 border-b border-zinc-800">
         <h3 className="text-lg font-medium text-white flex items-center gap-2">
-          ⚙️ Runtime configuration
+          {t('runtime.title')}
         </h3>
         <p className="text-sm text-zinc-400 mt-1">
-          Values stored in <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">public.system_settings</code>.
-          Changes take effect within ~1 minute globally (Worker isolate cache TTL).
+          <Trans i18nKey="runtime.subtitle" t={t} components={{ code: <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300" /> }} />
         </p>
       </div>
 
       <div className="p-6 space-y-5">
-        {loading && <div className="text-zinc-400 text-sm">Loading…</div>}
-        {error && <div className="text-red-400 text-sm">Failed: {error}</div>}
+        {loading && <div className="text-zinc-400 text-sm">{t('common.loading')}</div>}
+        {error && <div className="text-red-400 text-sm">{t('common.failed')}: {error}</div>}
         {!loading && !error && settings.length === 0 && (
           <div className="text-zinc-500 text-sm">
-            No settings yet. Run migration <code>20260514_system_settings.up.sql</code> to seed defaults.
+            <Trans i18nKey="runtime.empty" t={t} components={{ code: <code /> }} />
           </div>
         )}
         {!loading && !error && (() => {
@@ -7278,10 +7328,18 @@ const RuntimeSettingsCard = () => {
             return ai - bi;
           });
 
+          const GROUP_LABELS = {
+            'Lite pricing': t('runtime.groupLabel.litePricing'),
+            'Video output': t('runtime.groupLabel.videoOutput'),
+            'BytePlus secrets': t('runtime.groupLabel.bytePlusSecrets'),
+            'OpenAI storyboard': t('runtime.groupLabel.openaiStoryboard'),
+            'Drama paywall': t('runtime.groupLabel.dramaPaywall'),
+            'Other': t('runtime.groupLabel.other'),
+          };
           return sortedGroups.map(group => (
             <div key={group} className="space-y-4">
               <div className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 pt-2 border-t border-zinc-800/50 first:border-t-0 first:pt-0">
-                {group}
+                {GROUP_LABELS[group] || group}
               </div>
               {grouped[group].map(s => {
                 const meta = LABELS[s.key] || { title: s.key, suffix: '', help: s.description || '', placeholder: '' };
@@ -7304,11 +7362,11 @@ const RuntimeSettingsCard = () => {
                           {isSecret && (
                             isConfigured ? (
                               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                                ✓ configured
+                                {t('runtime.configured')}
                               </span>
                             ) : (
                               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40">
-                                ⚠ not set (using Cloudflare env fallback)
+                                {t('runtime.notSet')}
                               </span>
                             )
                           )}
@@ -7320,8 +7378,8 @@ const RuntimeSettingsCard = () => {
                       )}
                       {isSecret && isConfigured && (
                         <p className="text-[10px] text-zinc-500 mt-1 font-mono">
-                          Current: <span className="text-zinc-400">{s.value}</span>
-                          {s.updated_at && <span className="ml-2 text-zinc-600">(set {new Date(s.updated_at).toLocaleDateString()})</span>}
+                          {t('runtime.current')} <span className="text-zinc-400">{s.value}</span>
+                          {s.updated_at && <span className="ml-2 text-zinc-600">{t('runtime.setOn', { date: new Date(s.updated_at).toLocaleDateString() })}</span>}
                         </p>
                       )}
                       <div className="mt-2 flex items-center gap-2">
@@ -7349,16 +7407,16 @@ const RuntimeSettingsCard = () => {
                                 : 'bg-zinc-800 text-zinc-500'
                           }`}
                         >
-                          {isSaving ? 'Saving…' : justSaved ? '✓ Saved' : (isSecret && isConfigured ? 'Rotate' : 'Save')}
+                          {isSaving ? t('runtime.saving') : justSaved ? t('runtime.saved') : (isSecret && isConfigured ? t('runtime.rotate') : t('common.save'))}
                         </button>
                       </div>
                     </label>
                     <div className="text-[10px] text-zinc-600 flex items-center gap-2">
                       {s.updated_at && !isSecret && (
-                        <span>Last updated {new Date(s.updated_at).toLocaleString()}</span>
+                        <span>{t('runtime.lastUpdated', { when: new Date(s.updated_at).toLocaleString() })}</span>
                       )}
                       {s.updated_by_user && (
-                        <span>· by {s.updated_by_user.email || s.updated_by_user.name}</span>
+                        <span>{t('runtime.byUser', { user: s.updated_by_user.email || s.updated_by_user.name })}</span>
                       )}
                     </div>
                   </div>
@@ -7393,6 +7451,7 @@ const RuntimeSettingsCard = () => {
  * label includes a cost estimate so admin doesn't accidentally spam.
  */
 const OpenAITestCard = () => {
+  const { t } = useTranslation('admin');
   const [isTesting, setIsTesting] = React.useState(false);
   const [result, setResult] = React.useState(null);  // { success, message, imageUrl?, hint?, ... }
   const [customPrompt, setCustomPrompt] = React.useState('');
@@ -7400,10 +7459,10 @@ const OpenAITestCard = () => {
 
   const handleTest = async () => {
     setIsTesting(true);
-    setResult({ status: 'pending', message: 'Calling OpenAI Images API…' });
+    setResult({ status: 'pending', message: t('config.openaiTest.calling') });
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch('/api/admin/openai/test', {
         method: 'POST',
         headers: {
@@ -7415,7 +7474,7 @@ const OpenAITestCard = () => {
       const d = await r.json();
       setResult(d);
     } catch (e) {
-      setResult({ success: false, message: 'Network error: ' + e.message });
+      setResult({ success: false, message: t('config.openaiTest.networkError', { message: e.message }) });
     } finally {
       setIsTesting(false);
     }
@@ -7425,10 +7484,10 @@ const OpenAITestCard = () => {
     <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
       <div className="p-6 border-b border-zinc-800">
         <h3 className="text-lg font-medium text-white flex items-center gap-2">
-          🎨 OpenAI GPT-image-2 connectivity
+          {t('config.openaiTest.title')}
         </h3>
         <p className="text-sm text-zinc-400 mt-1">
-          Verifies the configured <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">openai_api_key</code> + model + size combo works before you flip <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">use_storyboard_pipeline</code> in production. Real OpenAI call — consumes ~$0.04 (standard) to ~$0.17 (HD) per click.
+          <Trans i18nKey="config.openaiTest.subtitle" t={t} components={{ code: <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300" /> }} />
         </p>
       </div>
 
@@ -7440,13 +7499,13 @@ const OpenAITestCard = () => {
             onClick={() => setShowPromptInput(s => !s)}
             className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
           >
-            {showPromptInput ? '▼' : '▶'} Custom test prompt (optional)
+            {showPromptInput ? '▼' : '▶'} {t('config.openaiTest.customPrompt')}
           </button>
           {showPromptInput && (
             <textarea
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="Leave blank to use the default minimalist prompt (red apple on wooden table). Override here to test a specific scene description."
+              placeholder={t('config.openaiTest.customPromptPlaceholder')}
               rows={3}
               className="mt-2 w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 font-mono"
             />
@@ -7460,10 +7519,10 @@ const OpenAITestCard = () => {
             disabled={isTesting}
             className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
           >
-            {isTesting ? 'Generating…' : '🚀 Test OpenAI image gen'}
+            {isTesting ? t('config.openaiTest.generating') : t('config.openaiTest.testBtn')}
           </button>
           <span className="text-xs text-zinc-500">
-            Uses your live configured model + size + quality.
+            {t('config.openaiTest.usesLive')}
           </span>
         </div>
 
@@ -7478,16 +7537,16 @@ const OpenAITestCard = () => {
           <div className="p-3 rounded-lg text-xs border bg-emerald-500/10 border-emerald-500/20 text-emerald-300 space-y-2">
             <div className="font-mono">✅ {result.message}</div>
             <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-emerald-200/80">
-              <div>Model: <span className="text-emerald-100">{result.model}</span></div>
-              <div>Size: <span className="text-emerald-100">{result.size}</span></div>
-              <div>Quality: <span className="text-emerald-100">{result.quality}</span></div>
-              <div>Latency: <span className="text-emerald-100">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>
-              <div>File size: <span className="text-emerald-100">{result.fileSizeKb} KB</span></div>
-              <div>Cost: <span className="text-emerald-100">~${result.costUsd?.toFixed(2)}</span></div>
+              <div>{t('config.openaiTest.model')} <span className="text-emerald-100">{result.model}</span></div>
+              <div>{t('config.openaiTest.size')} <span className="text-emerald-100">{result.size}</span></div>
+              <div>{t('config.openaiTest.quality')} <span className="text-emerald-100">{result.quality}</span></div>
+              <div>{t('config.openaiTest.latency')} <span className="text-emerald-100">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>
+              <div>{t('config.openaiTest.fileSize')} <span className="text-emerald-100">{result.fileSizeKb} KB</span></div>
+              <div>{t('config.openaiTest.cost')} <span className="text-emerald-100">~${result.costUsd?.toFixed(2)}</span></div>
             </div>
             {result.imageUrl && (
               <div className="mt-3">
-                <div className="text-[10px] uppercase tracking-wider text-emerald-400 mb-2">Preview</div>
+                <div className="text-[10px] uppercase tracking-wider text-emerald-400 mb-2">{t('config.openaiTest.preview')}</div>
                 <a
                   href={result.imageUrl}
                   target="_blank"
@@ -7507,14 +7566,14 @@ const OpenAITestCard = () => {
             )}
             {result.revisedPrompt && (
               <details className="mt-2">
-                <summary className="text-[10px] text-emerald-400 cursor-pointer hover:text-emerald-300">▶ Revised prompt (OpenAI rewrites prompts internally)</summary>
+                <summary className="text-[10px] text-emerald-400 cursor-pointer hover:text-emerald-300">{t('config.openaiTest.revisedPrompt')}</summary>
                 <div className="mt-1 text-[10px] font-mono text-emerald-200/70 bg-emerald-950/30 p-2 rounded">
                   {result.revisedPrompt}
                 </div>
               </details>
             )}
             <div className="mt-2 text-[10px] text-emerald-400/80">
-              💡 Safe to flip <code className="bg-emerald-950/40 px-1 rounded">use_storyboard_pipeline = true</code> in Runtime configuration now.
+              <Trans i18nKey="config.openaiTest.safeToFlip" t={t} components={{ code: <code className="bg-emerald-950/40 px-1 rounded" /> }} />
             </div>
           </div>
         )}
@@ -7528,14 +7587,14 @@ const OpenAITestCard = () => {
             </div>
             {result.hint && (
               <div className="mt-2 p-2 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
-                💡 <strong>Hint:</strong> {result.hint}
+                💡 <strong>{t('config.openaiTest.hintLabel')}</strong> {result.hint}
               </div>
             )}
             <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-red-300/60 mt-2">
-              {result.model && <div>Model: <span className="text-red-200">{result.model}</span></div>}
-              {result.size && <div>Size: <span className="text-red-200">{result.size}</span></div>}
-              {result.quality && <div>Quality: <span className="text-red-200">{result.quality}</span></div>}
-              {result.elapsedMs && <div>Latency: <span className="text-red-200">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>}
+              {result.model && <div>{t('config.openaiTest.model')} <span className="text-red-200">{result.model}</span></div>}
+              {result.size && <div>{t('config.openaiTest.size')} <span className="text-red-200">{result.size}</span></div>}
+              {result.quality && <div>{t('config.openaiTest.quality')} <span className="text-red-200">{result.quality}</span></div>}
+              {result.elapsedMs && <div>{t('config.openaiTest.latency')} <span className="text-red-200">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>}
             </div>
           </div>
         )}
@@ -7563,6 +7622,7 @@ const OpenAITestCard = () => {
  * you're shipping production at scale.
  */
 const BytePlusTestCard = () => {
+  const { t } = useTranslation('admin');
   const [isTesting, setIsTesting] = React.useState(false);
   const [result, setResult] = React.useState(null);
   const [customImageUrl, setCustomImageUrl] = React.useState('');
@@ -7570,10 +7630,10 @@ const BytePlusTestCard = () => {
 
   const handleTest = async () => {
     setIsTesting(true);
-    setResult({ status: 'pending', message: 'Round-tripping BytePlus Asset Library (ListGroups → CreateAsset → poll Active)…' });
+    setResult({ status: 'pending', message: t('config.byteplusTest.roundTripping') });
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Not signed in');
+      if (!session) throw new Error(t('common.notSignedIn'));
       const r = await fetch('/api/admin/byteplus/test', {
         method: 'POST',
         headers: {
@@ -7585,7 +7645,7 @@ const BytePlusTestCard = () => {
       const d = await r.json();
       setResult(d);
     } catch (e) {
-      setResult({ success: false, message: 'Network error: ' + e.message });
+      setResult({ success: false, message: t('config.byteplusTest.networkError', { message: e.message }) });
     } finally {
       setIsTesting(false);
     }
@@ -7595,10 +7655,10 @@ const BytePlusTestCard = () => {
     <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
       <div className="p-6 border-b border-zinc-800">
         <h3 className="text-lg font-medium text-white flex items-center gap-2">
-          🗂️ BytePlus Trusted Asset Library
+          {t('config.byteplusTest.title')}
         </h3>
         <p className="text-sm text-zinc-400 mt-1">
-          Verifies the configured <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">byteplus_ark_ak</code> / <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">byteplus_ark_sk</code> / <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">byteplus_asset_project</code> combo works. Run this after switching BytePlus accounts — the most common failure is "AK rotated but project name still pointing at the old account".
+          <Trans i18nKey="config.byteplusTest.subtitle" t={t} components={{ code: <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300" /> }} />
         </p>
       </div>
 
@@ -7610,14 +7670,14 @@ const BytePlusTestCard = () => {
             onClick={() => setShowImageInput(s => !s)}
             className="text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors"
           >
-            {showImageInput ? '▼' : '▶'} Custom test image URL (optional)
+            {showImageInput ? '▼' : '▶'} {t('config.byteplusTest.customImage')}
           </button>
           {showImageInput && (
             <input
               type="text"
               value={customImageUrl}
               onChange={(e) => setCustomImageUrl(e.target.value)}
-              placeholder="https://... (must be publicly fetchable by BytePlus servers). Default: uvera.ai/styles/ghibli.jpg"
+              placeholder={t('config.byteplusTest.customImagePlaceholder')}
               className="mt-2 w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 text-white rounded-md focus:outline-none focus:border-blue-600 font-mono"
             />
           )}
@@ -7630,10 +7690,10 @@ const BytePlusTestCard = () => {
             disabled={isTesting}
             className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
           >
-            {isTesting ? 'Testing…' : '🚀 Test asset library upload'}
+            {isTesting ? t('config.byteplusTest.testing') : t('config.byteplusTest.testBtn')}
           </button>
           <span className="text-xs text-zinc-500">
-            Uses your live AK/SK + project name.
+            {t('config.byteplusTest.usesLive')}
           </span>
         </div>
 
@@ -7648,19 +7708,19 @@ const BytePlusTestCard = () => {
           <div className="p-3 rounded-lg text-xs border bg-emerald-500/10 border-emerald-500/20 text-emerald-300 space-y-2">
             <div className="font-mono">✅ {result.message}</div>
             <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-emerald-200/80">
-              <div>Project: <span className="text-emerald-100">{result.project}</span></div>
-              <div>AK: <span className="text-emerald-100">{result.akPrefix}</span></div>
-              <div>Latency: <span className="text-emerald-100">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>
-              <div>Asset ID: <span className="text-emerald-100 break-all">{result.assetId}</span></div>
+              <div>{t('config.byteplusTest.project')} <span className="text-emerald-100">{result.project}</span></div>
+              <div>{t('config.byteplusTest.ak')} <span className="text-emerald-100">{result.akPrefix}</span></div>
+              <div>{t('config.byteplusTest.latency')} <span className="text-emerald-100">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>
+              <div>{t('config.byteplusTest.assetId')} <span className="text-emerald-100 break-all">{result.assetId}</span></div>
             </div>
             <details className="mt-2">
-              <summary className="text-[10px] text-emerald-400 cursor-pointer hover:text-emerald-300">▶ Asset URI (use as image_url in Seedance API)</summary>
+              <summary className="text-[10px] text-emerald-400 cursor-pointer hover:text-emerald-300">{t('config.byteplusTest.assetUri')}</summary>
               <div className="mt-1 text-[10px] font-mono text-emerald-200/70 bg-emerald-950/30 p-2 rounded break-all">
                 {result.assetUri}
               </div>
             </details>
             <div className="mt-2 text-[10px] text-emerald-400/80">
-              💡 Real-person reference fallback path will work — when Seedance rejects a raw URL, worker auto-uploads to this library and retries with <code className="bg-emerald-950/40 px-1 rounded">asset://</code> URI.
+              <Trans i18nKey="config.byteplusTest.fallbackNote" t={t} components={{ code: <code className="bg-emerald-950/40 px-1 rounded" /> }} />
             </div>
           </div>
         )}
@@ -7673,13 +7733,13 @@ const BytePlusTestCard = () => {
             </div>
             {result.hint && (
               <div className="mt-2 p-2 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
-                💡 <strong>Hint:</strong> {result.hint}
+                💡 <strong>{t('config.byteplusTest.hintLabel')}</strong> {result.hint}
               </div>
             )}
             <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-red-300/60 mt-2">
-              {result.project && <div>Project: <span className="text-red-200">{result.project}</span></div>}
-              {result.akPrefix && <div>AK: <span className="text-red-200">{result.akPrefix}</span></div>}
-              {result.elapsedMs && <div>Latency: <span className="text-red-200">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>}
+              {result.project && <div>{t('config.byteplusTest.project')} <span className="text-red-200">{result.project}</span></div>}
+              {result.akPrefix && <div>{t('config.byteplusTest.ak')} <span className="text-red-200">{result.akPrefix}</span></div>}
+              {result.elapsedMs && <div>{t('config.byteplusTest.latency')} <span className="text-red-200">{(result.elapsedMs / 1000).toFixed(1)}s</span></div>}
             </div>
           </div>
         )}
@@ -7706,6 +7766,7 @@ const BytePlusTestCard = () => {
  * happening.
  */
 const MigrateVideosCard = () => {
+  const { t } = useTranslation('admin');
   const [phase, setPhase] = useState('idle');  // idle | preview | running | done
   const [preview, setPreview] = useState(null);  // dry-run result
   const [progress, setProgress] = useState({ batches: 0, migrated: 0, failed: 0, items: [] });
@@ -7718,14 +7779,14 @@ const MigrateVideosCard = () => {
   const [, setTick] = useState(0);
   useEffect(() => {
     if (phase !== 'running' || !batchStartedAt) return;
-    const id = setInterval(() => setTick(t => t + 1), 1000);
+    const id = setInterval(() => setTick(n => n + 1), 1000);
     return () => clearInterval(id);
   }, [phase, batchStartedAt]);
 
   const getJwt = async () => {
     const { data, error: sessErr } = await supabase.auth.getSession();
     if (sessErr || !data?.session?.access_token) {
-      throw new Error('Not logged in or session expired. Please refresh and re-login.');
+      throw new Error(t('migrate.notLoggedIn'));
     }
     return data.session.access_token;
   };
@@ -7839,16 +7900,10 @@ const MigrateVideosCard = () => {
     <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
       <div className="p-6 border-b border-zinc-800">
         <h3 className="text-lg font-medium text-white flex items-center gap-2">
-          🎬 Migrate legacy videos → Cloudflare Stream
+          {t('migrate.title')}
         </h3>
         <p className="text-sm text-zinc-400 mt-1">
-          Pulls all <code className="text-amber-300 text-xs">recommended_content</code> rows whose
-          <code className="text-amber-300 text-xs"> video</code> field is on R2 (<code className="text-xs">asset.uvera.ai</code>) or
-          Volcengine (<code className="text-xs">volces.com</code>) and migrates them to Cloudflare Stream
-          via Stream's copy-from-URL API. CF Stream pulls the source directly — zero bandwidth through this worker.
-          DB <code className="text-amber-300 text-xs">video</code> column gets updated to the
-          <code className="text-xs"> iframe.cloudflarestream.com/&lt;uid&gt;</code> URL immediately.
-          Stream transcodes async (1-3 min); old playback URLs return "processing" until ready.
+          <Trans i18nKey="migrate.subtitle" t={t} components={{ code: <code className="text-amber-300 text-xs" />, codePlain: <code className="text-xs" /> }} />
         </p>
       </div>
 
@@ -7864,22 +7919,22 @@ const MigrateVideosCard = () => {
             disabled={phase === 'preview' || phase === 'running'}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
           >
-            🔍 Preview candidates (dry-run)
+            {t('migrate.previewBtn')}
           </button>
           <button
             onClick={runMigration}
             disabled={phase === 'preview' || phase === 'running'}
             className="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
           >
-            ▶️ Start migration
+            {t('migrate.startBtn')}
           </button>
           <button
             onClick={runStatusCheck}
             disabled={phase === 'preview' || phase === 'running' || streamStatus?.loading}
             className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
-            title="Check which of the already-migrated Stream URLs are actually playable right now"
+            title={t('migrate.diagnoseTitle')}
           >
-            🏥 Diagnose Stream URLs
+            {t('migrate.diagnoseBtn')}
           </button>
         </div>
 
@@ -7887,21 +7942,21 @@ const MigrateVideosCard = () => {
         {streamStatus?.loading && (
           <div className="text-sm text-zinc-300 flex items-center gap-2">
             <CircleNotch size={16} className="animate-spin text-zinc-400" />
-            Checking Stream status for migrated videos...
+            {t('migrate.checkingStatus')}
           </div>
         )}
         {streamStatus && !streamStatus.loading && (
           <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">
             <div className="text-sm text-zinc-300 mb-2">
-              Checked: <span className="text-blue-400">{streamStatus.checked}</span>
+              {t('migrate.statusChecked')} <span className="text-blue-400">{streamStatus.checked}</span>
               <span className="mx-2">·</span>
-              ✓ Ready: <span className="text-green-400">{streamStatus.ready}</span>
+              {t('migrate.statusReady')} <span className="text-green-400">{streamStatus.ready}</span>
               <span className="mx-2">·</span>
-              ⏳ Processing: <span className="text-amber-400">{streamStatus.processing}</span>
+              {t('migrate.statusProcessing')} <span className="text-amber-400">{streamStatus.processing}</span>
               {streamStatus.errored > 0 && (
                 <>
                   <span className="mx-2">·</span>
-                  ✘ Errored: <span className="text-red-400">{streamStatus.errored}</span>
+                  {t('migrate.statusErrored')} <span className="text-red-400">{streamStatus.errored}</span>
                 </>
               )}
             </div>
@@ -7916,7 +7971,7 @@ const MigrateVideosCard = () => {
                 return (
                   <div key={item.id} className={color}>
                     {icon} {item.id.slice(0, 8)}{' '}
-                    <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                    <span className="text-zinc-400">{item.title || t('migrate.noTitle')}</span>{' '}
                     <span className="text-zinc-600">{item.uid?.slice(0, 12)}... [{item.state}]</span>
                     {item.errorReason && <span className="text-red-500"> · {item.errorReason}</span>}
                     {item.pctComplete != null && item.state !== 'ready' && (
@@ -7930,7 +7985,7 @@ const MigrateVideosCard = () => {
               onClick={() => setStreamStatus(null)}
               className="mt-3 px-3 py-1.5 bg-zinc-700 hover:bg-zinc-600 text-white rounded text-xs font-medium transition-colors"
             >
-              Close
+              {t('common.close')}
             </button>
           </div>
         )}
@@ -7938,7 +7993,7 @@ const MigrateVideosCard = () => {
         {phase === 'preview' && (
           <div className="text-sm text-zinc-300 flex items-center gap-2">
             <CircleNotch size={16} className="animate-spin text-blue-400" />
-            Loading candidates...
+            {t('migrate.loadingCandidates')}
           </div>
         )}
 
@@ -7951,9 +8006,9 @@ const MigrateVideosCard = () => {
           return (
             <div className={`text-sm flex items-center gap-2 ${tooLong ? 'text-red-300' : 'text-zinc-300'}`}>
               <CircleNotch size={16} className={`animate-spin ${tooLong ? 'text-red-400' : 'text-amber-400'}`} />
-              Migrating batch {progress.batches + 1}... ({progress.migrated} done, {progress.failed} failed)
-              <span className="text-zinc-500 ml-1">· {elapsed}s elapsed</span>
-              {tooLong && <span className="text-red-400 ml-1">· batch taking longer than expected</span>}
+              {t('migrate.migratingBatch', { batch: progress.batches + 1, done: progress.migrated, failed: progress.failed })}
+              <span className="text-zinc-500 ml-1">{t('migrate.elapsed', { seconds: elapsed })}</span>
+              {tooLong && <span className="text-red-400 ml-1">{t('migrate.tooLong')}</span>}
             </div>
           );
         })()}
@@ -7963,24 +8018,24 @@ const MigrateVideosCard = () => {
           <div className={`border rounded-lg p-4 ${preview.processed === 0 ? 'bg-emerald-950/30 border-emerald-900' : 'bg-zinc-950 border-zinc-800'}`}>
             {preview.processed === 0 ? (
               <div className="text-sm text-emerald-300">
-                ✓ Preview: <span className="font-medium">0 candidates</span> — all videos are already on Cloudflare Stream, nothing to migrate.
-                {preview.skipped > 0 && <span className="text-emerald-400/70"> ({preview.skipped} already-on-Stream rows skipped.)</span>}
+                <Trans i18nKey="migrate.previewNone" t={t} components={{ b: <span className="font-medium" /> }} />
+                {preview.skipped > 0 && <span className="text-emerald-400/70"> {t('migrate.previewSkipped', { count: preview.skipped })}</span>}
               </div>
             ) : (
               <>
                 <div className="text-sm text-zinc-300 mb-2">
-                  <span className="text-blue-400 font-medium">{preview.processed}</span> candidates found
-                  {preview.skipped > 0 && <span className="text-zinc-500"> · {preview.skipped} already on Stream (skipped)</span>}
+                  <span className="text-blue-400 font-medium">{preview.processed}</span> {t('migrate.candidatesFound')}
+                  {preview.skipped > 0 && <span className="text-zinc-500"> {t('migrate.skippedOnStream', { count: preview.skipped })}</span>}
                 </div>
                 <div className="text-xs text-zinc-500 max-h-40 overflow-y-auto space-y-0.5">
                   {(preview.items || []).slice(0, 20).map(item => (
                     <div key={item.id} className="font-mono">
                       <span className="text-zinc-600">{item.id.slice(0, 8)}</span>{' '}
-                      <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                      <span className="text-zinc-400">{item.title || t('migrate.noTitle')}</span>{' '}
                       <span className="text-zinc-600">→ {item.oldUrl.slice(0, 50)}…</span>
                     </div>
                   ))}
-                  {preview.items?.length > 20 && <div className="text-zinc-600 italic">+{preview.items.length - 20} more...</div>}
+                  {preview.items?.length > 20 && <div className="text-zinc-600 italic">{t('migrate.moreItems', { count: preview.items.length - 20 })}</div>}
                 </div>
                 <div className="flex gap-2 mt-3">
                   <button
@@ -7988,13 +8043,13 @@ const MigrateVideosCard = () => {
                     disabled={phase === 'running'}
                     className="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white rounded-lg text-sm font-medium transition-colors"
                   >
-                    ▶️ Migrate {preview.processed} videos
+                    {t('migrate.migrateCount', { count: preview.processed })}
                   </button>
                   <button
                     onClick={() => setPreview(null)}
                     className="px-3 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
                   >
-                    Dismiss
+                    {t('migrate.dismiss')}
                   </button>
                 </div>
               </>
@@ -8006,14 +8061,13 @@ const MigrateVideosCard = () => {
         {phase === 'done' && progress.items.length === 0 && (
           <div className="bg-emerald-950/30 border border-emerald-900 rounded-lg p-4">
             <div className="text-sm text-emerald-300 mb-3">
-              ✓ Migration complete — <span className="font-medium">0 videos migrated</span>.
-              All videos are already on Cloudflare Stream, nothing left to do.
+              <Trans i18nKey="migrate.completeNone" t={t} components={{ b: <span className="font-medium" /> }} />
             </div>
             <button
               onClick={() => { setPhase('idle'); setProgress({ batches: 0, migrated: 0, failed: 0, items: [] }); setPreview(null); }}
               className="px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
             >
-              Dismiss
+              {t('migrate.dismiss')}
             </button>
           </div>
         )}
@@ -8021,13 +8075,13 @@ const MigrateVideosCard = () => {
         {(phase === 'running' || phase === 'done') && progress.items.length > 0 && (
           <div className="bg-zinc-950 border border-zinc-800 rounded-lg p-4">
             <div className="text-sm text-zinc-300 mb-2">
-              Batches: <span className="text-blue-400">{progress.batches}</span>
+              {t('migrate.batchesLabel')} <span className="text-blue-400">{progress.batches}</span>
               <span className="mx-2">·</span>
-              ✓ Migrated: <span className="text-green-400">{progress.migrated}</span>
+              {t('migrate.migratedLabel')} <span className="text-green-400">{progress.migrated}</span>
               {progress.failed > 0 && (
                 <>
                   <span className="mx-2">·</span>
-                  ✘ Failed: <span className="text-red-400">{progress.failed}</span>
+                  {t('migrate.failedLabel')} <span className="text-red-400">{progress.failed}</span>
                 </>
               )}
             </div>
@@ -8048,10 +8102,10 @@ const MigrateVideosCard = () => {
                 return (
                   <div key={item.id} className={color}>
                     {icon} {item.id.slice(0, 8)}{' '}
-                    <span className="text-zinc-400">{item.title || '(no title)'}</span>{' '}
+                    <span className="text-zinc-400">{item.title || t('migrate.noTitle')}</span>{' '}
                     {item.status === 'failed'
                       ? <span className="text-red-500">{item.error?.slice(0, 80)}</span>
-                      : <span className="text-zinc-600">→ {item.uid}{item.status === 'patched-while-processing' ? ' (transcoding...)' : ''}</span>}
+                      : <span className="text-zinc-600">→ {item.uid}{item.status === 'patched-while-processing' ? ' ' + t('migrate.transcoding') : ''}</span>}
                   </div>
                 );
               })}
@@ -8061,7 +8115,7 @@ const MigrateVideosCard = () => {
                 onClick={() => { setPhase('idle'); setProgress({ batches: 0, migrated: 0, failed: 0, items: [] }); setPreview(null); }}
                 className="mt-3 px-4 py-2 bg-zinc-700 hover:bg-zinc-600 text-white rounded-lg text-sm font-medium transition-colors"
               >
-                Done · Run again
+                {t('migrate.doneRunAgain')}
               </button>
             )}
           </div>
@@ -8078,6 +8132,7 @@ const MigrateVideosCard = () => {
 };
 
 const SystemSettingsView = () => {
+  const { t } = useTranslation('admin');
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState('');
 
@@ -8090,7 +8145,7 @@ const SystemSettingsView = () => {
 
   const handleTest = async () => {
     setIsTesting(true);
-    setTestResult('⏳ Submitting a tiny test task to BytePlus Dreamina Seedance 2.0…');
+    setTestResult(t('system.arkTest.submitting'));
     try {
       const res = await fetch('/api/volcengine/video/submit', {
         method: 'POST',
@@ -8105,12 +8160,12 @@ const SystemSettingsView = () => {
       });
       const data = await res.json();
       if (data.success && data.taskId) {
-        setTestResult(`✅ Worker secret is configured and BytePlus accepted the task. Task ID: ${data.taskId}`);
+        setTestResult(t('system.arkTest.success', { taskId: data.taskId }));
       } else {
-        setTestResult('❌ Test failed: ' + (data.errMessage || JSON.stringify(data)));
+        setTestResult(t('system.arkTest.failed', { error: data.errMessage || JSON.stringify(data) }));
       }
     } catch (err) {
-      setTestResult('❌ Network error: ' + err.message);
+      setTestResult(t('system.arkTest.networkError', { message: err.message }));
     } finally {
       setIsTesting(false);
     }
@@ -8144,12 +8199,10 @@ const SystemSettingsView = () => {
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-zinc-800">
           <h3 className="text-lg font-medium text-white flex items-center gap-2">
-            🔑 BytePlus ARK API Key
+            {t('system.arkTest.title')}
           </h3>
           <p className="text-sm text-zinc-400 mt-1">
-            The key is stored only as a Cloudflare Worker secret. It cannot be viewed or edited here — that's intentional, to keep the secret out of any admin session. To rotate, run{' '}
-            <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300">npx wrangler secret put ARK_API_KEY</code>{' '}
-            from the project root.
+            <Trans i18nKey="system.arkTest.subtitle" t={t} components={{ code: <code className="bg-zinc-950 px-1.5 py-0.5 rounded text-zinc-300" /> }} />
           </p>
         </div>
 
@@ -8161,10 +8214,10 @@ const SystemSettingsView = () => {
               disabled={isTesting}
               className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
             >
-              {isTesting ? 'Testing…' : '🚀 Test connectivity'}
+              {isTesting ? t('system.arkTest.testing') : t('system.arkTest.testBtn')}
             </button>
             <span className="text-xs text-zinc-500">
-              Submits a 5s 480p test render to verify the deployed key works.
+              {t('system.arkTest.note')}
             </span>
           </div>
 
@@ -8178,28 +8231,26 @@ const SystemSettingsView = () => {
 
       {/* Config Info Card */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-3">
-        <h4 className="text-sm font-medium text-white">Current video generation config</h4>
+        <h4 className="text-sm font-medium text-white">{t('system.configInfo.title')}</h4>
         <div className="grid grid-cols-2 gap-3 text-xs">
           {[
-            ['Model',          'dreamina-seedance-2-0'],
-            ['Resolution',     '480p'],
-            ['Duration',       '5 s'],
-            ['Aspect ratio',   '16:9'],
-            ['Audio',          'off'],
-            ['Image model',    'gemini-3.1-flash-image-preview'],
-            ['Image relay',    'ga.neodomain.cn'],
-            ['Video storage',  'Cloudflare R2 (asset.uvera.ai)'],
-          ].map(([label, value]) => (
-            <div key={label} className="flex justify-between py-2 border-b border-zinc-800">
+            ['model',         t('system.configInfo.model'),        'dreamina-seedance-2-0'],
+            ['resolution',    t('system.configInfo.resolution'),   '480p'],
+            ['duration',      t('system.configInfo.duration'),     '5 s'],
+            ['aspectRatio',   t('system.configInfo.aspectRatio'),  '16:9'],
+            ['audio',         t('system.configInfo.audio'),        'off'],
+            ['imageModel',    t('system.configInfo.imageModel'),   'gemini-3.1-flash-image-preview'],
+            ['imageRelay',    t('system.configInfo.imageRelay'),   'ga.neodomain.cn'],
+            ['videoStorage',  t('system.configInfo.videoStorage'), 'Cloudflare R2 (asset.uvera.ai)'],
+          ].map(([key, label, value]) => (
+            <div key={key} className="flex justify-between py-2 border-b border-zinc-800">
               <span className="text-zinc-500">{label}</span>
               <span className="text-zinc-200 font-mono">{value}</span>
             </div>
           ))}
         </div>
         <p className="text-[11px] text-zinc-600 pt-1">
-          To change resolution / duration / etc., edit{' '}
-          <code className="text-zinc-400">StoryGeneratorPage.jsx</code> and{' '}
-          <code className="text-zinc-400">_worker.js</code> directly.
+          <Trans i18nKey="system.configInfo.editNote" t={t} components={{ code: <code className="text-zinc-400" /> }} />
         </p>
       </div>
     </div>
@@ -8209,6 +8260,7 @@ const SystemSettingsView = () => {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { t } = useTranslation('admin');
   /* §2026-05-29 Leon round-104 — activeTab 从 URL ?tab=X 同步,刷新不丢 state。
    * 'users' 是默认 tab,URL 不写参数即 'users' (干净的 /admin/dashboard URL)。
    * setActiveTab 保持原 signature ((next) => void),所有现有调用点不动。 */
@@ -8287,27 +8339,24 @@ export default function AdminDashboard() {
   // every other tab. The tab is also rendered conditionally below
   // so a stale `activeTab` state can't surface SystemSettingsView.
   const allMenuItems = [
-    { id: 'admins', label: 'Admins', icon: ShieldCheck },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'orders', label: 'Payments & Orders', icon: CreditCard },
-    { id: 'works', label: 'User Works', icon: PlayCircle },
-    { id: 'videos', label: 'User Videos (Review)', icon: VideoCamera },
-    { id: 'reports', label: 'Reports', icon: Flag },
-    { id: 'logs', label: 'Generation Logs', icon: ChartBar },
-    { id: 'config', label: 'Homepage Feed', icon: Database },
+    { id: 'admins', label: t('nav.admins'), icon: ShieldCheck },
+    { id: 'users', label: t('nav.users'), icon: Users },
+    { id: 'orders', label: t('nav.orders'), icon: CreditCard },
+    { id: 'works', label: t('nav.works'), icon: PlayCircle },
+    { id: 'videos', label: t('nav.videos'), icon: VideoCamera },
+    { id: 'reports', label: t('nav.reports'), icon: Flag },
+    { id: 'logs', label: t('nav.logs'), icon: ChartBar },
+    { id: 'config', label: t('nav.config'), icon: Database },
     // §2026-05-25 fei — Phase 1 / 2 短剧付费
-    { id: 'drama-revenue',     label: '剧集收益',   icon: DramaCoin },
-    { id: 'drama-series',      label: '剧集管理',   icon: FilmReel },
-    { id: 'drama-settlements', label: '分成结算',   icon: ReceiptIcon },
-    { id: 'drama-ledger',      label: '付费流水',   icon: WalletIcon },
-    { id: 'drama-acquisition', label: '投流 ROI',   icon: Megaphone },
-    { id: 'credits', label: 'Credit Grants', icon: Coins },
-    { id: 'beta', label: 'Beta Requests', icon: PaintBrush },
-    { id: 'help', label: 'Help Articles', icon: Question },
-    { id: 'delivery-docs', label: '交付文档', icon: DeliveryDocsIcon },
-    { id: 'devlog', label: 'Dev Log', icon: FileText },
-    { id: 'chat', label: 'Team Chat', icon: ChatCircleDots },
-    { id: 'system', label: 'System Settings', icon: GearSix, requiresSuper: true },
+    { id: 'drama-revenue',     label: t('nav.dramaRevenue'),     icon: DramaCoin },
+    { id: 'drama-series',      label: t('nav.dramaSeries'),      icon: FilmReel },
+    { id: 'drama-settlements', label: t('nav.dramaSettlements'), icon: ReceiptIcon },
+    { id: 'drama-ledger',      label: t('nav.dramaLedger'),      icon: WalletIcon },
+    { id: 'drama-acquisition', label: t('nav.dramaAcquisition'), icon: Megaphone },
+    { id: 'credits', label: t('nav.credits'), icon: Coins },
+    { id: 'beta', label: t('nav.beta'), icon: PaintBrush },
+    { id: 'help', label: t('nav.help'), icon: Question },
+    { id: 'system', label: t('nav.system'), icon: GearSix, requiresSuper: true },
   ];
   const menuItems = allMenuItems.filter(m => !m.requiresSuper || isSuperAdmin);
 
@@ -8321,7 +8370,7 @@ export default function AdminDashboard() {
       <aside className="w-64 border-r border-zinc-900 bg-zinc-950 flex flex-col">
         <div className="p-6">
           <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400">
-            Uvera Admin
+            {t('brand')}
           </h1>
         </div>
         
@@ -8353,7 +8402,7 @@ export default function AdminDashboard() {
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-red-400 hover:bg-red-400/10 transition-colors"
           >
             <SignOut size={18} />
-            Sign Out
+            {t('nav.signOut')}
           </button>
         </div>
       </aside>
@@ -8362,13 +8411,16 @@ export default function AdminDashboard() {
       <main className="flex-1 flex flex-col overflow-hidden relative">
         <header className="h-20 border-b border-zinc-900 bg-zinc-950/50 backdrop-blur flex items-center justify-between px-8 shrink-0">
           <h2 className="text-lg font-medium">{menuItems.find(i => i.id === activeTab)?.label}</h2>
-          <button
-            onClick={handleRefresh}
-            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm font-medium transition-colors border border-zinc-800"
-          >
-            <ArrowsClockwise size={16} />
-            Refresh Data
-          </button>
+          <div className="flex items-center gap-3">
+            <AdminLangSwitch />
+            <button
+              onClick={handleRefresh}
+              className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm font-medium transition-colors border border-zinc-800"
+            >
+              <ArrowsClockwise size={16} />
+              {t('header.refresh')}
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto p-8 relative">
@@ -8376,9 +8428,8 @@ export default function AdminDashboard() {
               Stripe webhook (public/_worker.js) inserts a row into `orders`
               on every successful invoice.payment_succeeded, so all
               currency-denominated stats reflect actual paid revenue.
-              §2026-06-11 Leon:交付文档 tab 用自己的「大类卡片」占据顶部一级,
-              不显示这排运营 KPI(避免甲方在文档页看到无关营收数字)。 */}
-          {activeTab !== 'delivery-docs' && (() => {
+              */}
+          {(() => {
             const now = Date.now();
             const D30 = 30 * 24 * 60 * 60 * 1000;
             const D35 = 35 * 24 * 60 * 60 * 1000;
@@ -8403,12 +8454,12 @@ export default function AdminDashboard() {
 
             return (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-                <StatCard title="Total Users"        value={users.length}                    icon={Users}      color="blue"    />
-                <StatCard title="Active Subscribers" value={activeSubscribers}                icon={Users}      color="blue"    />
-                <StatCard title="MRR (last 30d)"     value={`$${mrr.toFixed(2)}`}             icon={CreditCard} color="emerald" />
-                <StatCard title="Total Revenue"      value={`$${totalRevenue.toFixed(2)}`}    icon={CreditCard} color="emerald" />
-                <StatCard title="Total Assets"       value={works.length}                    icon={Database}   color="purple"  />
-                <StatCard title="Feed Items"         value={items.length}                    icon={PlayCircle} color="orange"  />
+                <StatCard title={t('stats.totalUsers')}        value={users.length}                    icon={Users}      color="blue"    />
+                <StatCard title={t('stats.activeSubscribers')} value={activeSubscribers}                icon={Users}      color="blue"    />
+                <StatCard title={t('stats.mrr')}               value={`$${mrr.toFixed(2)}`}             icon={CreditCard} color="emerald" />
+                <StatCard title={t('stats.totalRevenue')}      value={`$${totalRevenue.toFixed(2)}`}    icon={CreditCard} color="emerald" />
+                <StatCard title={t('stats.totalAssets')}       value={works.length}                    icon={Database}   color="purple"  />
+                <StatCard title={t('stats.feedItems')}         value={items.length}                    icon={PlayCircle} color="orange"  />
               </div>
             );
           })()}
@@ -8445,9 +8496,6 @@ export default function AdminDashboard() {
               <LegalDocsView />
             </div>
           )}
-          {activeTab === 'delivery-docs' && <DeliveryDocsView />}
-          {activeTab === 'devlog' && <DevLogView />}
-          {activeTab === 'chat' && <TeamChatView />}
           {activeTab === 'config' && <ConfigView items={items} setItems={setItems} />}
           {/* §2026-05-25 fei — Phase 1 / 2 短剧付费 admin views */}
           {activeTab === 'drama-revenue' && <DramaRevenueView />}
@@ -8459,12 +8507,12 @@ export default function AdminDashboard() {
             <WorksView
               works={works}
               onDelete={async (id) => {
-                if (window.confirm("Are you sure you want to completely delete this character/work? This cannot be undone.")) {
+                if (window.confirm(t('works.confirmDelete'))) {
                   try {
                     const nextWorks = await deleteUserWork(id);
                     setWorks(nextWorks);
                   } catch(e) {
-                    alert('Failed to delete character: ' + e.message);
+                    alert(t('works.deleteFailed') + ' ' + e.message);
                   }
                 }
               }}
@@ -8478,7 +8526,7 @@ export default function AdminDashboard() {
                     ? { ...w, status: makePub ? 'published' : 'draft', published: makePub }
                     : w));
                 } catch (e) {
-                  alert('更新上架状态失败: ' + e.message);
+                  alert(t('works.togglePublishFailed') + ' ' + e.message);
                 }
               }}
             />
