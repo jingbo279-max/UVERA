@@ -21,6 +21,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '../../api/supabaseClient';
 import {
   Coin, CircleNotch, Users, ChartBar, ArrowsClockwise, Trophy,
@@ -33,13 +34,14 @@ import {
  * ─────────────────────────────────────────────────────────────────────── */
 
 const RANGE_PRESETS = [
-  { id: 'today', label: '今日',  days: 1 },
-  { id: '7d',    label: '近 7 日', days: 7 },
-  { id: '30d',   label: '近 30 日', days: 30 },
-  { id: 'all',   label: '全部',  days: null },
+  { id: 'today', days: 1 },
+  { id: '7d',    days: 7 },
+  { id: '30d',   days: 30 },
+  { id: 'all',   days: null },
 ];
 
 export function DramaRevenueView() {
+  const { t } = useTranslation('adminDrama');
   const [range, setRange] = useState('30d');
   const [loading, setLoading] = useState(true);
   const [ucoinsOrders, setUcoinsOrders] = useState([]);
@@ -178,8 +180,8 @@ export function DramaRevenueView() {
      *   Tokens 单集解锁 vs 整剧买断 vs 会员分摊 (Phase 2 没接会员分摊,
      *   先显示前两类)。 */
     const compositionParts = [
-      { id: 'ucoins',     label: 'Tokens 充值', cents: succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#f59e0b' },
-      { id: 'bundle',     label: '整剧买断',     cents: succeededBundle.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#a855f7' },
+      { id: 'ucoins',     label: t('revenue.cards.ucoinsRevenue'), cents: succeededUcoins.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#f59e0b' },
+      { id: 'bundle',     label: t('revenue.cards.bundleRevenue'),     cents: succeededBundle.reduce((s, o) => s + o.amount_usd_cents, 0), color: '#a855f7' },
       // { id: 'member',  label: '会员分摊',     cents: 0, color: '#3b82f6' },  // Phase 3
     ];
     const compositionTotal = compositionParts.reduce((s, p) => s + p.cents, 0);
@@ -189,7 +191,7 @@ export function DramaRevenueView() {
       bundleRevenue, refundRate, topSeries, trendDays, trendMaxCents,
       compositionParts, compositionTotal,
     };
-  }, [ucoinsOrders, bundleOrders, seriesById, range]);
+  }, [ucoinsOrders, bundleOrders, seriesById, range, t]);
 
   return (
     <div className="space-y-6">
@@ -204,7 +206,7 @@ export function DramaRevenueView() {
                 range === p.id ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-zinc-400 hover:text-white'
               }`}
             >
-              {p.label}
+              {t(`revenue.range.${p.id}`)}
             </button>
           ))}
         </div>
@@ -212,13 +214,13 @@ export function DramaRevenueView() {
           onClick={loadData}
           className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm transition-colors"
         >
-          <ArrowsClockwise size={14} /> 刷新
+          <ArrowsClockwise size={14} /> {t('common.refresh')}
         </button>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-20 text-zinc-500">
-          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+          <CircleNotch size={28} className="animate-spin mr-2" /> {t('common.loading')}
         </div>
       ) : (
         <>
@@ -226,58 +228,58 @@ export function DramaRevenueView() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <MetricCard
               icon={Coin}
-              label="总流水 GMV"
+              label={t('revenue.cards.gmv')}
               value={`$${metrics.gmvUsd.toFixed(2)}`}
-              hint="已扣退款"
+              hint={t('revenue.cards.gmvHint')}
               color="emerald"
             />
             <MetricCard
               icon={ChartBar}
-              label="净收入"
+              label={t('revenue.cards.net')}
               value={`$${metrics.netUsd.toFixed(2)}`}
-              hint="GMV × 97% (Stripe)"
+              hint={t('revenue.cards.netHint')}
               color="blue"
             />
             <MetricCard
               icon={Users}
-              label="付费用户数"
+              label={t('revenue.cards.payingUsers')}
               value={metrics.payingUsers}
-              hint="去重"
+              hint={t('revenue.cards.payingUsersHint')}
               color="indigo"
             />
             <MetricCard
               icon={CheckCircle}
-              label="付费订单数"
+              label={t('revenue.cards.orderCount')}
               value={metrics.orderCount}
-              hint="充值 + 买断"
+              hint={t('revenue.cards.orderCountHint')}
               color="violet"
             />
             <MetricCard
               icon={Trophy}
-              label="ARPU"
+              label={t('revenue.cards.arpu')}
               value={`$${metrics.arpu.toFixed(2)}`}
-              hint="GMV ÷ 付费用户"
+              hint={t('revenue.cards.arpuHint')}
               color="amber"
             />
             <MetricCard
               icon={Coin}
-              label="Tokens 充值"
+              label={t('revenue.cards.ucoinsRevenue')}
               value={`$${metrics.ucoinsRevenue.toFixed(2)}`}
-              hint="单集 / 充值"
+              hint={t('revenue.cards.ucoinsRevenueHint')}
               color="amber"
             />
             <MetricCard
               icon={Lock}
-              label="整剧买断"
+              label={t('revenue.cards.bundleRevenue')}
               value={`$${metrics.bundleRevenue.toFixed(2)}`}
-              hint="一次性"
+              hint={t('revenue.cards.bundleRevenueHint')}
               color="rose"
             />
             <MetricCard
               icon={ArrowsClockwise}
-              label="退款率"
+              label={t('revenue.cards.refundRate')}
               value={`${metrics.refundRate.toFixed(2)}%`}
-              hint="退款 ÷ GMV"
+              hint={t('revenue.cards.refundRateHint')}
               color="zinc"
             />
           </div>
@@ -287,14 +289,14 @@ export function DramaRevenueView() {
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6 lg:col-span-2">
               <h3 className="text-base font-medium text-white mb-4 flex items-center gap-2">
                 <ChartBar size={18} className="text-emerald-400" />
-                按日 GMV 趋势 ({metrics.trendDays.length} 天)
+                {t('revenue.trendTitle', { count: metrics.trendDays.length })}
               </h3>
               <DailyTrendChart days={metrics.trendDays} maxCents={metrics.trendMaxCents} />
             </div>
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <h3 className="text-base font-medium text-white mb-4 flex items-center gap-2">
                 <Coin size={18} className="text-amber-400" />
-                收入构成
+                {t('revenue.compositionTitle')}
               </h3>
               <CompositionDonut parts={metrics.compositionParts} total={metrics.compositionTotal} />
             </div>
@@ -304,10 +306,10 @@ export function DramaRevenueView() {
           <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
             <h3 className="text-base font-medium text-white mb-4 flex items-center gap-2">
               <Trophy size={18} className="text-amber-400" />
-              剧集买断收入排行 (Top 10)
+              {t('revenue.leaderboardTitle')}
             </h3>
             {metrics.topSeries.length === 0 ? (
-              <p className="text-sm text-zinc-500 text-center py-8">本期内无买断订单</p>
+              <p className="text-sm text-zinc-500 text-center py-8">{t('revenue.leaderboardEmpty')}</p>
             ) : (
               <div className="space-y-2">
                 {metrics.topSeries.map((s, idx) => (
@@ -325,7 +327,7 @@ export function DramaRevenueView() {
 
           {/* Compliance reminder */}
           <p className="text-xs text-zinc-500 text-center">
-            数据基于 ucoins_orders + series_purchases 表实时聚合。会员订阅分摊 (PDF §4.2) 在 Phase 2 上线。
+            {t('revenue.complianceNote')}
           </p>
         </>
       )}
@@ -362,15 +364,16 @@ function MetricCard({ icon: Icon, label, value, hint, color = 'zinc' }) {
  * ─────────────────────────────────────────────────────────────────────── */
 
 const LIFECYCLE_LABELS = {
-  draft:          { label: '草稿',    color: 'bg-zinc-700' },
-  pending_review: { label: '待审核',  color: 'bg-amber-600' },
-  approved:       { label: '已审核',  color: 'bg-blue-600' },
-  live:           { label: '已上架',  color: 'bg-emerald-600' },
-  off_shelf:      { label: '已下架',  color: 'bg-zinc-600' },
-  archived:       { label: '归档',    color: 'bg-zinc-800' },
+  draft:          { color: 'bg-zinc-700' },
+  pending_review: { color: 'bg-amber-600' },
+  approved:       { color: 'bg-blue-600' },
+  live:           { color: 'bg-emerald-600' },
+  off_shelf:      { color: 'bg-zinc-600' },
+  archived:       { color: 'bg-zinc-800' },
 };
 
 export function DramaSeriesView() {
+  const { t } = useTranslation('adminDrama');
   const [loading, setLoading] = useState(true);
   const [series, setSeries] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -386,7 +389,7 @@ export function DramaSeriesView() {
       setSeries(data || []);
     } catch (err) {
       console.error('[DramaSeriesView] load failed:', err);
-      alert('加载失败: ' + err.message);
+      alert(t('series.loadFailed', { message: err.message }));
     } finally {
       setLoading(false);
     }
@@ -397,37 +400,37 @@ export function DramaSeriesView() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-medium text-white">剧集管理 ({series.length})</h3>
+        <h3 className="text-base font-medium text-white">{t('series.title', { count: series.length })}</h3>
         <button
           onClick={load}
           className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm"
         >
-          <ArrowsClockwise size={14} /> 刷新
+          <ArrowsClockwise size={14} /> {t('common.refresh')}
         </button>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-20 text-zinc-500">
-          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+          <CircleNotch size={28} className="animate-spin mr-2" /> {t('common.loading')}
         </div>
       ) : series.length === 0 ? (
         <p className="text-sm text-zinc-500 text-center py-12 border border-dashed border-zinc-800 rounded-xl">
-          尚无剧集数据
+          {t('series.empty')}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
           <table className="w-full text-sm">
             <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
               <tr>
-                <th className="text-left px-4 py-3">标题</th>
-                <th className="text-left px-4 py-3">状态</th>
-                <th className="text-left px-4 py-3">免费集</th>
-                <th className="text-left px-4 py-3">单集价</th>
-                <th className="text-left px-4 py-3">买断价</th>
-                <th className="text-left px-4 py-3">分成</th>
-                <th className="text-left px-4 py-3">标记</th>
-                <th className="text-left px-4 py-3">排期</th>
-                <th className="text-left px-4 py-3">操作</th>
+                <th className="text-left px-4 py-3">{t('series.table.title')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.status')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.freeEpisodes')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.episodePrice')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.bundlePrice')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.share')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.flags')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.schedule')}</th>
+                <th className="text-left px-4 py-3">{t('series.table.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/50">
@@ -441,10 +444,10 @@ export function DramaSeriesView() {
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white ${lc.color}`}>
-                        {lc.label}
+                        {t(`series.lifecycle.${s.lifecycle_status}`, { defaultValue: t('series.lifecycle.draft') })}
                       </span>
                     </td>
-                    <td className="px-4 py-3 tabular-nums">前 {s.free_episodes_count}</td>
+                    <td className="px-4 py-3 tabular-nums">{t('series.freeEpisodesPrefix', { count: s.free_episodes_count })}</td>
                     <td className="px-4 py-3 tabular-nums flex items-center gap-1">
                       <Coin size={12} weight="fill" className="text-amber-500" />
                       {s.ucoins_per_episode}
@@ -453,12 +456,12 @@ export function DramaSeriesView() {
                       {s.bundle_price_usd_cents ? `$${(s.bundle_price_usd_cents / 100).toFixed(2)}` : '—'}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-zinc-400">
-                      {s.revenue_share_pct != null ? `${s.revenue_share_pct}%` : '默认'}
+                      {s.revenue_share_pct != null ? `${s.revenue_share_pct}%` : t('series.shareDefault')}
                     </td>
                     <td className="px-4 py-3 space-x-1">
-                      {s.member_free && <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">会员免</span>}
-                      {s.is_premiere && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">首发</span>}
-                      {s.is_recommended && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">推荐</span>}
+                      {s.member_free && <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400">{t('series.flagMemberFree')}</span>}
+                      {s.is_premiere && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">{t('series.flagPremiere')}</span>}
+                      {s.is_recommended && <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">{t('series.flagRecommended')}</span>}
                     </td>
                     <td className="px-4 py-3 text-xs text-zinc-400">
                       {s.scheduled_publish_at
@@ -470,7 +473,7 @@ export function DramaSeriesView() {
                         onClick={() => setEditing(s)}
                         className="flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs transition-colors"
                       >
-                        <PencilSimple size={12} /> 编辑
+                        <PencilSimple size={12} /> {t('common.edit')}
                       </button>
                     </td>
                   </tr>
@@ -495,6 +498,7 @@ export function DramaSeriesView() {
 /* ── SeriesEditModal — 剧集配置弹层 ───────────────────────────────── */
 
 function SeriesEditModal({ series, onClose, onSaved }) {
+  const { t } = useTranslation('adminDrama');
   const [form, setForm] = useState({
     lifecycle_status: series.lifecycle_status || 'draft',
     free_episodes_count: series.free_episodes_count ?? 5,
@@ -549,7 +553,7 @@ function SeriesEditModal({ series, onClose, onSaved }) {
       onSaved();
     } catch (err) {
       console.error('[SeriesEditModal] save failed:', err);
-      setError(err.message || 'Save failed');
+      setError(err.message || t('common.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -560,7 +564,7 @@ function SeriesEditModal({ series, onClose, onSaved }) {
       <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-medium text-white">编辑剧集配置</h3>
+            <h3 className="text-base font-medium text-white">{t('series.modal.title')}</h3>
             <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-md">{series.title}</p>
           </div>
           <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
@@ -568,21 +572,21 @@ function SeriesEditModal({ series, onClose, onSaved }) {
 
         <div className="p-6 space-y-4">
           {/* Lifecycle */}
-          <Field label="生命周期状态">
+          <Field label={t('series.modal.lifecycleLabel')}>
             <select
               value={form.lifecycle_status}
               onChange={e => update('lifecycle_status', e.target.value)}
               className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
             >
-              {Object.entries(LIFECYCLE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
+              {Object.keys(LIFECYCLE_LABELS).map(k => (
+                <option key={k} value={k}>{t(`series.lifecycle.${k}`)}</option>
               ))}
             </select>
           </Field>
 
           {/* Pricing */}
           <div className="grid grid-cols-2 gap-3">
-            <Field label="免费集数 (前 N 集)">
+            <Field label={t('series.modal.freeEpisodesLabel')}>
               <input
                 type="number" min="0"
                 value={form.free_episodes_count}
@@ -590,7 +594,7 @@ function SeriesEditModal({ series, onClose, onSaved }) {
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
               />
             </Field>
-            <Field label="每集售价 (Tokens)">
+            <Field label={t('series.modal.episodePriceLabel')}>
               <input
                 type="number" min="0"
                 value={form.ucoins_per_episode}
@@ -600,7 +604,7 @@ function SeriesEditModal({ series, onClose, onSaved }) {
             </Field>
           </div>
 
-          <Field label="整剧买断价 (USD,留空 = 不提供)">
+          <Field label={t('series.modal.bundlePriceLabel')}>
             <div className="flex items-center gap-2">
               <span className="text-zinc-500 text-sm">$</span>
               <input
@@ -612,7 +616,7 @@ function SeriesEditModal({ series, onClose, onSaved }) {
             </div>
           </Field>
 
-          <Field label="分成比例 % (留空 = 继承全局默认)">
+          <Field label={t('series.modal.shareLabel')}>
             <input
               type="number" step="0.01" min="0" max="100" placeholder="50"
               value={form.revenue_share_pct}
@@ -623,13 +627,13 @@ function SeriesEditModal({ series, onClose, onSaved }) {
 
           {/* Flags */}
           <div className="space-y-2">
-            <Toggle label="会员是否免费观看 (member_free)" checked={form.member_free} onChange={v => update('member_free', v)} />
-            <Toggle label="标记为首发 (is_premiere)"          checked={form.is_premiere} onChange={v => update('is_premiere', v)} />
-            <Toggle label="进首页推荐流 (is_recommended)"     checked={form.is_recommended} onChange={v => update('is_recommended', v)} />
+            <Toggle label={t('series.modal.memberFreeToggle')} checked={form.member_free} onChange={v => update('member_free', v)} />
+            <Toggle label={t('series.modal.premiereToggle')}          checked={form.is_premiere} onChange={v => update('is_premiere', v)} />
+            <Toggle label={t('series.modal.recommendedToggle')}     checked={form.is_recommended} onChange={v => update('is_recommended', v)} />
           </div>
 
           {/* Schedule */}
-          <Field label="排期上架时间 (留空 = 手动上架)">
+          <Field label={t('series.modal.scheduleLabel')}>
             <input
               type="datetime-local"
               value={form.scheduled_publish_at}
@@ -652,13 +656,13 @@ function SeriesEditModal({ series, onClose, onSaved }) {
         </div>
 
         <div className="sticky bottom-0 bg-zinc-950 border-t border-zinc-800 px-6 py-4 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">取消</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">{t('common.cancel')}</button>
           <button
             onClick={handleSave}
             disabled={saving}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
           >
-            {saving ? <><CircleNotch size={14} className="animate-spin" /> 保存中</> : <>保存</>}
+            {saving ? <><CircleNotch size={14} className="animate-spin" /> {t('common.saving')}</> : <>{t('common.save')}</>}
           </button>
         </div>
       </div>
@@ -702,6 +706,7 @@ function Toggle({ label, checked, onChange }) {
  * mistake surface.
  */
 function EpisodeOverridesEditor({ seriesId }) {
+  const { t } = useTranslation('adminDrama');
   const [eps, setEps] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState(null);
@@ -730,7 +735,7 @@ function EpisodeOverridesEditor({ seriesId }) {
       if (error) throw error;
       setEps(prev => prev.map(e => e.id === epId ? { ...e, ...patch } : e));
     } catch (err) {
-      alert('单集 override 保存失败: ' + (err.message || err));
+      alert(t('series.overrides.saveFailed', { message: err.message || err }));
     } finally {
       setSavingId(null);
     }
@@ -739,19 +744,19 @@ function EpisodeOverridesEditor({ seriesId }) {
   return (
     <div className="space-y-2">
       <label className="block text-xs text-zinc-400 mb-1.5">
-        单集 override
-        <span className="text-zinc-600 ml-1">(留空 = 继承本剧默认)</span>
+        {t('series.overrides.label')}
+        <span className="text-zinc-600 ml-1">{t('series.overrides.labelHint')}</span>
       </label>
       <div className="border border-zinc-800 rounded-lg divide-y divide-zinc-800/60 max-h-64 overflow-y-auto">
         {loading ? (
-          <div className="px-3 py-4 text-xs text-zinc-500 text-center">加载中…</div>
+          <div className="px-3 py-4 text-xs text-zinc-500 text-center">{t('series.overrides.loading')}</div>
         ) : eps.length === 0 ? (
-          <div className="px-3 py-4 text-xs text-zinc-500 text-center">本剧无可配置 episode</div>
+          <div className="px-3 py-4 text-xs text-zinc-500 text-center">{t('series.overrides.empty')}</div>
         ) : eps.map(ep => (
           <div key={ep.id} className="px-3 py-2 grid grid-cols-[2rem_1fr_5rem_5rem] gap-2 items-center text-xs">
             <div className="text-zinc-500 tabular-nums">#{ep.episode_no}</div>
             <div className="text-zinc-300 truncate" title={ep.title}>
-              {ep.title || `Episode ${ep.episode_no}`}
+              {ep.title || t('series.overrides.episodeFallback', { no: ep.episode_no })}
               {ep.status !== 'ready' && <span className="ml-2 text-amber-500 text-[10px]">{ep.status}</span>}
             </div>
             {/* is_free_override tri-state: yes / no / inherit */}
@@ -764,11 +769,11 @@ function EpisodeOverridesEditor({ seriesId }) {
                 patchEp(ep.id, { is_free_override: next });
               }}
               className="bg-zinc-900 border border-zinc-800 rounded px-1 py-1 text-[10px] text-white"
-              title="是否强制免费/付费"
+              title={t('series.overrides.freeSelectTitle')}
             >
-              <option value="inherit">继承</option>
-              <option value="yes">强制免费</option>
-              <option value="no">强制付费</option>
+              <option value="inherit">{t('series.overrides.inherit')}</option>
+              <option value="yes">{t('series.overrides.forceFree')}</option>
+              <option value="no">{t('series.overrides.forcePaid')}</option>
             </select>
             {/* ucoins_price_override: empty input = inherit */}
             <input
@@ -787,12 +792,12 @@ function EpisodeOverridesEditor({ seriesId }) {
                 patchEp(ep.id, { ucoins_price_override: next });
               }}
               className="bg-zinc-900 border border-zinc-800 rounded px-2 py-1 text-[10px] text-white w-full tabular-nums"
-              title="单集自定义价 (Tokens)。留空 = 继承本剧 ucoins_per_episode"
+              title={t('series.overrides.priceInputTitle')}
             />
           </div>
         ))}
       </div>
-      <p className="text-[10px] text-zinc-600">改动自动保存(改下拉立即保存,改价格在失焦后保存)</p>
+      <p className="text-[10px] text-zinc-600">{t('series.overrides.autoSaveNote')}</p>
     </div>
   );
 }
@@ -814,11 +819,11 @@ function EpisodeOverridesEditor({ seriesId }) {
  * ─────────────────────────────────────────────────────────────────────── */
 
 const SETTLEMENT_STATUS = {
-  pending_confirm:    { label: '待确认',    color: 'bg-zinc-600',     next: 'creator_confirmed' },
-  creator_confirmed:  { label: '已确认',    color: 'bg-blue-600',     next: 'paid' },
-  paid:               { label: '已打款',    color: 'bg-emerald-600',  next: null },
-  disputed:           { label: '争议中',    color: 'bg-amber-600',    next: null },
-  cancelled:          { label: '已取消',    color: 'bg-zinc-800',     next: null },
+  pending_confirm:    { color: 'bg-zinc-600',     next: 'creator_confirmed' },
+  creator_confirmed:  { color: 'bg-blue-600',     next: 'paid' },
+  paid:               { color: 'bg-emerald-600',  next: null },
+  disputed:           { color: 'bg-amber-600',    next: null },
+  cancelled:          { color: 'bg-zinc-800',     next: null },
 };
 
 const currentPeriod = () => {
@@ -839,6 +844,7 @@ const lastNPeriods = (n) => {
 const formatUsdCents = (cents) => `$${((cents || 0) / 100).toFixed(2)}`;
 
 export function SettlementsView() {
+  const { t } = useTranslation('adminDrama');
   const [period, setPeriod] = useState(currentPeriod());
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -861,7 +867,7 @@ export function SettlementsView() {
     try {
       const resp = await fetchAuthed(`/api/admin/settlements?period=${encodeURIComponent(p)}`);
       const json = await resp.json();
-      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || 'Failed to load settlements');
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || t('settlements.loadFailed'));
       setData({ summary: json.summary, rows: json.rows || [] });
     } catch (e) {
       console.error('[SettlementsView] load failed:', e);
@@ -875,7 +881,7 @@ export function SettlementsView() {
   useEffect(() => { loadPeriod(period); }, [period]);
 
   const handleGenerate = async () => {
-    if (!window.confirm(`重新生成 ${period} 月度结算?将按 PDF §4 公式重新计算每个剧的分成,已 paid 的状态不会被覆盖。`)) return;
+    if (!window.confirm(t('settlements.generateConfirm', { period }))) return;
     setGenerating(true);
     setError(null);
     try {
@@ -884,8 +890,8 @@ export function SettlementsView() {
         body: JSON.stringify({ period }),
       });
       const json = await resp.json();
-      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || '生成失败');
-      alert(`✅ 已生成 ${json.generated} 条结算单${json.message ? `\n${json.message}` : ''}`);
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || t('settlements.generateFailed'));
+      alert(`${t('settlements.generateSuccess', { count: json.generated })}${json.message ? `\n${json.message}` : ''}`);
       await loadPeriod(period);
     } catch (e) {
       console.error('[SettlementsView] generate failed:', e);
@@ -902,22 +908,22 @@ export function SettlementsView() {
       {/* Period selector + generate */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <label className="text-sm text-zinc-400">结算周期</label>
+          <label className="text-sm text-zinc-400">{t('settlements.periodLabel')}</label>
           <select
             value={period}
             onChange={e => setPeriod(e.target.value)}
             className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
           >
             {lastNPeriods(12).map(p => (
-              <option key={p} value={p}>{p}{p === currentPeriod() ? ' (本月)' : ''}</option>
+              <option key={p} value={p}>{p}{p === currentPeriod() ? t('settlements.currentMonthSuffix') : ''}</option>
             ))}
           </select>
           <button
             onClick={() => loadPeriod(period)}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm"
-            title="重新拉取该周期数据"
+            title={t('settlements.refreshTitle')}
           >
-            <ArrowsClockwise size={14} /> 刷新
+            <ArrowsClockwise size={14} /> {t('common.refresh')}
           </button>
         </div>
         <button
@@ -925,7 +931,7 @@ export function SettlementsView() {
           disabled={generating}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium disabled:opacity-50"
         >
-          {generating ? <><CircleNotch size={14} className="animate-spin" /> 生成中…</> : <><Hammer size={14} /> 生成 / 重新计算 {period} 结算</>}
+          {generating ? <><CircleNotch size={14} className="animate-spin" /> {t('settlements.generating')}</> : <><Hammer size={14} /> {t('settlements.generateButton', { period })}</>}
         </button>
       </div>
 
@@ -938,35 +944,35 @@ export function SettlementsView() {
       {/* Period summary cards */}
       {summary.row_count > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard icon={Coin}    label={`${period} GMV 总计`}        value={formatUsdCents(summary.total_gmv_cents)} hint={`${summary.row_count} 条结算单`} color="emerald" />
-          <MetricCard icon={Users}   label="内容方收益合计"               value={formatUsdCents(summary.total_creator_cents)} hint="所有内容方分成" color="amber" />
-          <MetricCard icon={ChartBar} label="平台收益合计"                 value={formatUsdCents(summary.total_platform_cents)} hint="可分配 × (1-n%) + 服务费" color="indigo" />
-          <MetricCard icon={Receipt}  label="渠道手续费"                   value={formatUsdCents(summary.total_channel_fee_cents)} hint="Apple/Google/Stripe" color="rose" />
+          <MetricCard icon={Coin}    label={t('settlements.cards.gmvTotal', { period })}        value={formatUsdCents(summary.total_gmv_cents)} hint={t('settlements.cards.gmvTotalHint', { count: summary.row_count })} color="emerald" />
+          <MetricCard icon={Users}   label={t('settlements.cards.creatorTotal')}               value={formatUsdCents(summary.total_creator_cents)} hint={t('settlements.cards.creatorTotalHint')} color="amber" />
+          <MetricCard icon={ChartBar} label={t('settlements.cards.platformTotal')}                 value={formatUsdCents(summary.total_platform_cents)} hint={t('settlements.cards.platformTotalHint')} color="indigo" />
+          <MetricCard icon={Receipt}  label={t('settlements.cards.channelFee')}                   value={formatUsdCents(summary.total_channel_fee_cents)} hint={t('settlements.cards.channelFeeHint')} color="rose" />
         </div>
       )}
 
       {/* Settlements table */}
       {loading ? (
         <div className="flex items-center justify-center py-20 text-zinc-500">
-          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+          <CircleNotch size={28} className="animate-spin mr-2" /> {t('common.loading')}
         </div>
       ) : data.rows.length === 0 ? (
         <p className="text-sm text-zinc-500 text-center py-12 border border-dashed border-zinc-800 rounded-xl">
-          {summary.row_count === 0 ? `${period} 月暂无结算单 — 点击上方"生成"按钮试算` : '该周期暂无符合条件的结算单'}
+          {summary.row_count === 0 ? t('settlements.emptyGenerate', { period }) : t('settlements.emptyFiltered')}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
           <table className="w-full text-sm">
             <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
               <tr>
-                <th className="text-left px-4 py-3">剧集</th>
-                <th className="text-left px-4 py-3">内容方</th>
-                <th className="text-right px-4 py-3">GMV</th>
-                <th className="text-right px-4 py-3">分成 %</th>
-                <th className="text-right px-4 py-3">内容方</th>
-                <th className="text-right px-4 py-3">平台</th>
-                <th className="text-left px-4 py-3">状态</th>
-                <th className="text-left px-4 py-3">操作</th>
+                <th className="text-left px-4 py-3">{t('settlements.table.series')}</th>
+                <th className="text-left px-4 py-3">{t('settlements.table.creator')}</th>
+                <th className="text-right px-4 py-3">{t('settlements.table.gmv')}</th>
+                <th className="text-right px-4 py-3">{t('settlements.table.sharePct')}</th>
+                <th className="text-right px-4 py-3">{t('settlements.table.creator2')}</th>
+                <th className="text-right px-4 py-3">{t('settlements.table.platform')}</th>
+                <th className="text-left px-4 py-3">{t('settlements.table.status')}</th>
+                <th className="text-left px-4 py-3">{t('settlements.table.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/50">
@@ -979,7 +985,7 @@ export function SettlementsView() {
                         {row.series?.title || row.series_id.slice(0, 8) + '…'}
                       </div>
                       <div className="text-[10px] text-zinc-500 mt-0.5">
-                        {row.unlock_count} 解锁 · {row.bundle_orders_count} 买断
+                        {t('settlements.rowMeta', { unlocks: row.unlock_count, bundles: row.bundle_orders_count })}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs text-zinc-400 truncate max-w-[12rem]">
@@ -991,7 +997,7 @@ export function SettlementsView() {
                     <td className="px-4 py-3 text-right tabular-nums text-indigo-400">{formatUsdCents(row.platform_earnings_cents)}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white ${status.color}`}>
-                        {status.label}
+                        {t(`settlements.status.${row.status}`, { defaultValue: t('settlements.status.pending_confirm') })}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -999,7 +1005,7 @@ export function SettlementsView() {
                         onClick={() => setSelected(row)}
                         className="flex items-center gap-1 px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs transition-colors"
                       >
-                        <Eye size={12} /> 查看
+                        <Eye size={12} /> {t('common.view')}
                       </button>
                     </td>
                   </tr>
@@ -1024,6 +1030,7 @@ export function SettlementsView() {
 /* ── SettlementDetailModal — 结算单详情 + 状态流转 ───────────────────── */
 
 function SettlementDetailModal({ settlement, onClose, onUpdated }) {
+  const { t } = useTranslation('adminDrama');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [paidRef, setPaidRef] = useState(settlement.paid_reference || '');
@@ -1054,7 +1061,7 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
         body: JSON.stringify(body),
       });
       const json = await resp.json();
-      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || 'PATCH failed');
+      if (!resp.ok || json?.success === false) throw new Error(json?.errMessage || t('settlements.detail.transitionFailed'));
       onUpdated();
     } catch (e) {
       console.error('[SettlementDetailModal] transition failed:', e);
@@ -1069,14 +1076,14 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
       <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-medium text-white">结算单 · {settlement.period}</h3>
+            <h3 className="text-base font-medium text-white">{t('settlements.detail.title', { period: settlement.period })}</h3>
             <p className="text-xs text-zinc-500 mt-0.5 truncate max-w-md">
               {settlement.series?.title || settlement.series_id} · {settlement.creator_email || settlement.content_creator_id.slice(0, 8) + '…'}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white ${status.color}`}>
-              {status.label}
+              {t(`settlements.status.${settlement.status}`, { defaultValue: t('settlements.status.pending_confirm') })}
             </span>
             <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
           </div>
@@ -1084,87 +1091,87 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
 
         <div className="p-6 space-y-6">
           {/* GMV breakdown */}
-          <Section title="GMV (总流水)">
-            <Row label="Tokens 单集解锁">
+          <Section title={t('settlements.detail.gmvSection')}>
+            <Row label={t('settlements.detail.ucoinsUnlock')}>
               <div className="text-right">
                 <div className="text-emerald-400 tabular-nums">{formatUsdCents(settlement.ucoins_gmv_cents)}</div>
-                <div className="text-[10px] text-zinc-500">{settlement.ucoins_consumed} Tokens × {formatUsdCents(settlement.ucoins_to_usd_cents)} = {settlement.unlock_count} 单</div>
+                <div className="text-[10px] text-zinc-500">{t('settlements.detail.ucoinsUnlockMeta', { ucoins: settlement.ucoins_consumed, rate: formatUsdCents(settlement.ucoins_to_usd_cents), count: settlement.unlock_count })}</div>
               </div>
             </Row>
-            <Row label="整剧买断">
+            <Row label={t('settlements.detail.bundle')}>
               <div className="text-right">
                 <div className="text-emerald-400 tabular-nums">{formatUsdCents(settlement.bundle_gmv_cents)}</div>
-                <div className="text-[10px] text-zinc-500">{settlement.bundle_orders_count} 笔订单</div>
+                <div className="text-[10px] text-zinc-500">{t('settlements.detail.bundleMeta', { count: settlement.bundle_orders_count })}</div>
               </div>
             </Row>
-            <Row label="GMV 合计" emphasize>
+            <Row label={t('settlements.detail.gmvTotal')} emphasize>
               <span className="text-emerald-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.gmv_cents)}</span>
             </Row>
           </Section>
 
           {/* Cost deductions */}
-          <Section title="成本扣除">
-            <Row label={`渠道支付手续费 (${settlement.channel_fee_pct}%)`}>
+          <Section title={t('settlements.detail.costSection')}>
+            <Row label={t('settlements.detail.channelFee', { pct: settlement.channel_fee_pct })}>
               <span className="text-rose-400 tabular-nums">− {formatUsdCents(settlement.channel_fee_cents)}</span>
             </Row>
-            <Row label={`平台技术服务费 (${settlement.service_fee_pct}%)`}>
+            <Row label={t('settlements.detail.serviceFee', { pct: settlement.service_fee_pct })}>
               <span className="text-zinc-400 tabular-nums">− {formatUsdCents(settlement.service_fee_cents)}</span>
             </Row>
-            <Row label="归因投流成本">
+            <Row label={t('settlements.detail.acquisitionCost')}>
               <span className="text-zinc-400 tabular-nums">− {formatUsdCents(settlement.acquisition_cost_cents)}</span>
             </Row>
-            <Row label="可分配收入" emphasize>
+            <Row label={t('settlements.detail.distributable')} emphasize>
               <span className="text-blue-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.distributable_cents)}</span>
             </Row>
           </Section>
 
           {/* Revenue split */}
-          <Section title={`分成 (内容方 ${settlement.revenue_share_pct}% / 平台 ${(100 - Number(settlement.revenue_share_pct)).toFixed(2)}%)`}>
-            <Row label="内容方收益" emphasize>
+          <Section title={t('settlements.detail.splitSection', { creatorPct: settlement.revenue_share_pct, platformPct: (100 - Number(settlement.revenue_share_pct)).toFixed(2) })}>
+            <Row label={t('settlements.detail.creatorEarnings')} emphasize>
               <span className="text-amber-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.creator_earnings_cents)}</span>
             </Row>
-            <Row label="平台收益 (含服务费)" emphasize>
+            <Row label={t('settlements.detail.platformEarnings')} emphasize>
               <span className="text-indigo-400 tabular-nums font-semibold text-lg">{formatUsdCents(settlement.platform_earnings_cents)}</span>
             </Row>
             <p className="text-[10px] text-zinc-600 px-4 pt-1">
-              校验:内容方 + 平台 + 渠道 + 投流 = {formatUsdCents(settlement.creator_earnings_cents + settlement.platform_earnings_cents + settlement.channel_fee_cents + settlement.acquisition_cost_cents)} (≈ GMV {formatUsdCents(settlement.gmv_cents)})
+              {t('settlements.detail.checkNote', { sum: formatUsdCents(settlement.creator_earnings_cents + settlement.platform_earnings_cents + settlement.channel_fee_cents + settlement.acquisition_cost_cents), gmv: formatUsdCents(settlement.gmv_cents) })}
             </p>
           </Section>
 
           {/* Timeline */}
-          <Section title="时间线">
-            <Row label="生成于">
+          <Section title={t('settlements.detail.timelineSection')}>
+            <Row label={t('settlements.detail.generatedAt')}>
               <span className="text-zinc-400 text-xs">{settlement.generated_at ? new Date(settlement.generated_at).toLocaleString('zh-CN') : '—'}</span>
             </Row>
-            <Row label="内容方确认">
+            <Row label={t('settlements.detail.confirmedAt')}>
               <span className="text-zinc-400 text-xs">{settlement.confirmed_at ? new Date(settlement.confirmed_at).toLocaleString('zh-CN') : '—'}</span>
             </Row>
-            <Row label="打款时间">
+            <Row label={t('settlements.detail.paidAt')}>
               <span className="text-zinc-400 text-xs">{settlement.paid_at ? new Date(settlement.paid_at).toLocaleString('zh-CN') : '—'}</span>
             </Row>
           </Section>
 
           {/* Paid reference + notes (editable when status allows) */}
-          <Section title="备注 (可编辑)">
+          <Section title={t('settlements.detail.notesSection')}>
             <div className="space-y-3 px-4 pb-2">
               <div>
-                <label className="block text-xs text-zinc-500 mb-1">打款流水号 (银行 ref / Stripe transfer id)</label>
+                <label className="block text-xs text-zinc-500 mb-1">{t('settlements.detail.paidRefLabel')}</label>
                 <input
                   type="text"
                   value={paidRef}
                   onChange={e => setPaidRef(e.target.value)}
-                  placeholder="例:tr_1Abc... 或 银行回单号"
+                  placeholder={t('settlements.detail.paidRefPlaceholder')}
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
                   disabled={settlement.status === 'paid' && !!settlement.paid_reference}
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-500 mb-1">备注</label>
+                <label className="block text-xs text-zinc-500 mb-1">{t('settlements.detail.notesLabel')}</label>
                 <textarea
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   rows={3}
-                  placeholder="备注内容…"
+                  placeholder={t('settlements.detail.notesPlaceholder')}
                   className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm resize-none"
                 />
               </div>
@@ -1187,7 +1194,7 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
                 disabled={saving}
                 className="px-3 py-1.5 text-xs text-amber-400 hover:bg-amber-500/10 rounded-lg disabled:opacity-50"
               >
-                标记争议
+                {t('settlements.detail.markDisputed')}
               </button>
             )}
             {settlement.status !== 'cancelled' && settlement.status !== 'paid' && (
@@ -1196,12 +1203,12 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
                 disabled={saving}
                 className="px-3 py-1.5 text-xs text-zinc-500 hover:bg-zinc-800 rounded-lg disabled:opacity-50"
               >
-                取消
+                {t('settlements.detail.cancel')}
               </button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">关闭</button>
+            <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">{t('settlements.detail.close')}</button>
             {nextStatus && (
               <button
                 onClick={() => handleTransition(nextStatus)}
@@ -1209,7 +1216,7 @@ function SettlementDetailModal({ settlement, onClose, onUpdated }) {
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
               >
                 {saving ? <CircleNotch size={14} className="animate-spin" /> : nextStatus === 'paid' ? <Bank size={14} /> : <ArrowRight size={14} />}
-                {nextStatus === 'creator_confirmed' ? '标记已确认' : nextStatus === 'paid' ? '标记已打款' : '推进'}
+                {nextStatus === 'creator_confirmed' ? t('settlements.detail.markConfirmed') : nextStatus === 'paid' ? t('settlements.detail.markPaid') : t('settlements.detail.advance')}
               </button>
             )}
           </div>
@@ -1259,22 +1266,15 @@ function Row({ label, children, emphasize }) {
  * ─────────────────────────────────────────────────────────────────────── */
 
 const TYPE_LABELS = {
-  charge:  { label: '充值',     color: 'text-amber-400',  bg: 'bg-amber-500/15'  },
-  bundle:  { label: '整剧买断', color: 'text-purple-400', bg: 'bg-purple-500/15' },
-  unlock:  { label: '解锁单集', color: 'text-blue-400',   bg: 'bg-blue-500/15'   },
-  member:  { label: '会员解锁', color: 'text-indigo-400', bg: 'bg-indigo-500/15' },
-  refund:  { label: '退款',     color: 'text-rose-400',   bg: 'bg-rose-500/15'   },
-};
-
-const ORDER_STATUS_LABEL = {
-  succeeded:  '成功',
-  pending:    '处理中',
-  refunded:   '退款',
-  failed:     '失败',
-  cancelled:  '已取消',
+  charge:  { color: 'text-amber-400',  bg: 'bg-amber-500/15'  },
+  bundle:  { color: 'text-purple-400', bg: 'bg-purple-500/15' },
+  unlock:  { color: 'text-blue-400',   bg: 'bg-blue-500/15'   },
+  member:  { color: 'text-indigo-400', bg: 'bg-indigo-500/15' },
+  refund:  { color: 'text-rose-400',   bg: 'bg-rose-500/15'   },
 };
 
 export function PaymentLedgerView() {
+  const { t } = useTranslation('adminDrama');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [days, setDays] = useState(30);
@@ -1347,15 +1347,14 @@ export function PaymentLedgerView() {
     const sourceTable = row.source_table;  // 'ucoins_orders' or 'series_purchases'
     const usd = (row.amount_cents / 100).toFixed(2);
     const reason = window.prompt(
-      `确认对此订单退款?\n\n` +
-      `类型: ${row.subject}\n` +
-      `金额: $${usd}\n` +
-      `用户: ${userEmails[row.user_id] || row.user_id.slice(0, 8)}\n\n` +
-      `操作将:\n` +
-      `· 调 Stripe API 把款退回用户支付方式\n` +
-      `· ${sourceTable === 'ucoins_orders' ? '从用户 wallet_balance 扣回 Tokens(余额不足时扣到 0)' : '撤销该用户对本剧的整剧解锁'}\n` +
-      `· 标记订单 status=refunded\n\n` +
-      `请输入退款原因 (审计用):`
+      t('ledger.refundConfirm', {
+        subject: row.subject,
+        usd,
+        user: userEmails[row.user_id] || row.user_id.slice(0, 8),
+        reversal: sourceTable === 'ucoins_orders'
+          ? t('ledger.refundReversalUcoins')
+          : t('ledger.refundReversalBundle'),
+      })
     );
     if (!reason || !reason.trim()) return;
     setRefundingId(row.ref_id);
@@ -1377,10 +1376,10 @@ export function PaymentLedgerView() {
       if (!resp.ok || !data.success) {
         throw new Error(data.errMessage || `HTTP ${resp.status}`);
       }
-      alert(`✅ 已退款 $${(data.refunded_amount_cents / 100).toFixed(2)}\nStripe refund id: ${data.refund_id}`);
+      alert(t('ledger.refundSuccess', { amount: (data.refunded_amount_cents / 100).toFixed(2), refundId: data.refund_id }));
       load();  // refetch
     } catch (err) {
-      alert('❌ 退款失败: ' + (err.message || err));
+      alert(t('ledger.refundFailed', { message: err.message || err }));
     } finally {
       setRefundingId(null);
     }
@@ -1396,7 +1395,9 @@ export function PaymentLedgerView() {
         type: 'charge',
         amount_cents: o.amount_usd_cents,
         ucoins_delta: o.status === 'succeeded' ? o.ucoins_to_credit : 0,
-        subject: `充值 ${o.ucoins_to_credit} Tokens${o.is_first_charge ? ' (首充)' : ''}`,
+        subject: o.is_first_charge
+          ? t('ledger.subjectChargeFirst', { ucoins: o.ucoins_to_credit })
+          : t('ledger.subjectCharge', { ucoins: o.ucoins_to_credit }),
         status: o.status,
         ref_id: o.id,
         source_table: 'ucoins_orders',
@@ -1409,7 +1410,7 @@ export function PaymentLedgerView() {
         type: 'bundle',
         amount_cents: o.amount_usd_cents,
         ucoins_delta: 0,
-        subject: `整剧买断:${seriesTitles[o.series_id] || o.series_id.slice(0, 8) + '…'}`,
+        subject: t('ledger.subjectBundle', { title: seriesTitles[o.series_id] || o.series_id.slice(0, 8) + '…' }),
         status: o.status,
         ref_id: o.id,
         source_table: 'series_purchases',
@@ -1422,14 +1423,14 @@ export function PaymentLedgerView() {
         type: u.unlock_type === 'member' ? 'member' : 'unlock',
         amount_cents: 0,                          // not a $ payment, Tokens spend or comp
         ucoins_delta: -(u.ucoins_paid || 0),
-        subject: `解锁 ${seriesTitles[u.series_id] || u.series_id.slice(0, 8) + '…'} (${u.unlock_type})`,
+        subject: t('ledger.subjectUnlock', { title: seriesTitles[u.series_id] || u.series_id.slice(0, 8) + '…', type: u.unlock_type }),
         status: 'succeeded',                      // unlocks are atomic on success
         ref_id: u.id,
         source_table: 'episode_unlocks',
       });
     }
     return all.sort((a, b) => new Date(b.ts) - new Date(a.ts));
-  }, [ucoinsOrders, bundles, unlocks, seriesTitles]);
+  }, [ucoinsOrders, bundles, unlocks, seriesTitles, t]);
 
   const filtered = useMemo(() => {
     return rows.filter(r => {
@@ -1455,7 +1456,7 @@ export function PaymentLedgerView() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="搜索 邮箱 / user_id / 主题"
+          placeholder={t('ledger.searchPlaceholder')}
           className="flex-1 min-w-[260px] bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
         />
         <select
@@ -1463,38 +1464,38 @@ export function PaymentLedgerView() {
           onChange={e => setTypeFilter(e.target.value)}
           className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
         >
-          <option value="all">全部类型</option>
-          <option value="charge">充值</option>
-          <option value="bundle">整剧买断</option>
-          <option value="unlock">Tokens 解锁</option>
-          <option value="member">会员解锁</option>
+          <option value="all">{t('ledger.filterAllTypes')}</option>
+          <option value="charge">{t('ledger.filterCharge')}</option>
+          <option value="bundle">{t('ledger.filterBundle')}</option>
+          <option value="unlock">{t('ledger.filterUnlock')}</option>
+          <option value="member">{t('ledger.filterMember')}</option>
         </select>
         <select
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
           className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
         >
-          <option value="all">全部状态</option>
-          <option value="succeeded">成功</option>
-          <option value="pending">处理中</option>
-          <option value="refunded">退款</option>
-          <option value="failed">失败</option>
+          <option value="all">{t('ledger.filterAllStatus')}</option>
+          <option value="succeeded">{t('ledger.filterSucceeded')}</option>
+          <option value="pending">{t('ledger.filterPending')}</option>
+          <option value="refunded">{t('ledger.filterRefunded')}</option>
+          <option value="failed">{t('ledger.filterFailed')}</option>
         </select>
         <select
           value={days}
           onChange={e => setDays(Number(e.target.value))}
           className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
         >
-          <option value={1}>近 1 天</option>
-          <option value={7}>近 7 天</option>
-          <option value={30}>近 30 天</option>
-          <option value={90}>近 90 天</option>
+          <option value={1}>{t('ledger.filterDays1')}</option>
+          <option value={7}>{t('ledger.filterDays7')}</option>
+          <option value={30}>{t('ledger.filterDays30')}</option>
+          <option value={90}>{t('ledger.filterDays90')}</option>
         </select>
         <button
           onClick={load}
           className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm"
         >
-          <ArrowsClockwise size={14} /> 刷新
+          <ArrowsClockwise size={14} /> {t('common.refresh')}
         </button>
       </div>
 
@@ -1504,31 +1505,31 @@ export function PaymentLedgerView() {
 
       {/* Summary */}
       <div className="text-xs text-zinc-500">
-        共 {filtered.length} 条记录 (近 {days} 天). 当前页 {page + 1} / {Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))}
+        {t('ledger.summary', { count: filtered.length, days, page: page + 1, pages: Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)) })}
       </div>
 
       {/* Ledger table */}
       {loading ? (
         <div className="flex items-center justify-center py-20 text-zinc-500">
-          <CircleNotch size={28} className="animate-spin mr-2" /> 加载中…
+          <CircleNotch size={28} className="animate-spin mr-2" /> {t('common.loading')}
         </div>
       ) : pageRows.length === 0 ? (
         <p className="text-sm text-zinc-500 text-center py-12 border border-dashed border-zinc-800 rounded-xl">
-          无匹配记录
+          {t('ledger.empty')}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
           <table className="w-full text-sm">
             <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
               <tr>
-                <th className="text-left px-4 py-3">时间</th>
-                <th className="text-left px-4 py-3">用户</th>
-                <th className="text-left px-4 py-3">类型</th>
-                <th className="text-left px-4 py-3">主题</th>
-                <th className="text-right px-4 py-3">金额</th>
-                <th className="text-right px-4 py-3">Tokens</th>
-                <th className="text-left px-4 py-3">状态</th>
-                <th className="text-left px-4 py-3">操作</th>
+                <th className="text-left px-4 py-3">{t('ledger.table.time')}</th>
+                <th className="text-left px-4 py-3">{t('ledger.table.user')}</th>
+                <th className="text-left px-4 py-3">{t('ledger.table.type')}</th>
+                <th className="text-left px-4 py-3">{t('ledger.table.subject')}</th>
+                <th className="text-right px-4 py-3">{t('ledger.table.amount')}</th>
+                <th className="text-right px-4 py-3">{t('ledger.table.tokens')}</th>
+                <th className="text-left px-4 py-3">{t('ledger.table.status')}</th>
+                <th className="text-left px-4 py-3">{t('ledger.table.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/50">
@@ -1543,14 +1544,14 @@ export function PaymentLedgerView() {
                       <button
                         onClick={() => setSelectedUserId(r.user_id)}
                         className="text-white hover:text-blue-400 truncate max-w-[14rem] block"
-                        title="查看该用户全部活动"
+                        title={t('ledger.userButtonTitle')}
                       >
                         {userEmails[r.user_id] || r.user_id.slice(0, 8) + '…'}
                       </button>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium ${tl.bg} ${tl.color}`}>
-                        {tl.label}
+                        {t(`ledger.type.${r.type}`, { defaultValue: t('ledger.type.charge') })}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-zinc-300 text-xs truncate max-w-[22rem]">{r.subject}</td>
@@ -1567,7 +1568,7 @@ export function PaymentLedgerView() {
                       : r.status === 'refunded' ? 'bg-rose-500/15 text-rose-400'
                       : 'bg-zinc-700/40 text-zinc-400'
                       }`}>
-                        {ORDER_STATUS_LABEL[r.status] || r.status}
+                        {t(`ledger.orderStatus.${r.status}`, { defaultValue: r.status })}
                       </span>
                     </td>
                     {/* §2026-05-26 fei (audit #10) — Refund button. Eligible
@@ -1582,9 +1583,9 @@ export function PaymentLedgerView() {
                           onClick={() => handleRefund(r)}
                           disabled={refundingId === r.ref_id}
                           className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-[10px] font-medium disabled:opacity-50"
-                          title="调 Stripe API 退款 + 反向 DB 操作"
+                          title={t('ledger.refundButtonTitle')}
                         >
-                          {refundingId === r.ref_id ? '处理中…' : '退款'}
+                          {refundingId === r.ref_id ? t('ledger.refundProcessing') : t('ledger.refundButton')}
                         </button>
                       ) : (
                         <span className="text-zinc-600 font-mono">{r.ref_id?.slice(0, 8)}…</span>
@@ -1606,7 +1607,7 @@ export function PaymentLedgerView() {
             disabled={page === 0}
             className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm disabled:opacity-40"
           >
-            上一页
+            {t('ledger.prevPage')}
           </button>
           <span className="text-sm text-zinc-400 tabular-nums">{page + 1} / {Math.ceil(filtered.length / PAGE_SIZE)}</span>
           <button
@@ -1614,7 +1615,7 @@ export function PaymentLedgerView() {
             disabled={(page + 1) * PAGE_SIZE >= filtered.length}
             className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm disabled:opacity-40"
           >
-            下一页
+            {t('ledger.nextPage')}
           </button>
         </div>
       )}
@@ -1633,6 +1634,7 @@ export function PaymentLedgerView() {
 
 /* ── UserPaymentDrawer — 单用户全部活动 + Tokens 余额 + 累计 LTV ─── */
 function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
+  const { t } = useTranslation('adminDrama');
   const [balance, setBalance] = useState(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
 
@@ -1672,7 +1674,7 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
       >
         <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-medium text-white">用户付费详情</h3>
+            <h3 className="text-base font-medium text-white">{t('ledger.drawer.title')}</h3>
             <p className="text-xs text-zinc-500 mt-0.5 font-mono">{userEmail || userId}</p>
           </div>
           <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
@@ -1682,47 +1684,47 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
           {/* Wallet balance card */}
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">当前余额</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('ledger.drawer.currentBalance')}</div>
               <div className="text-xl font-semibold text-amber-400 tabular-nums">
                 {balanceLoading ? '…' : `${balance?.ucoins_balance || 0}`}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">Tokens</div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">{t('ledger.drawer.tokens')}</div>
             </div>
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计充值</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('ledger.drawer.lifetimePurchased')}</div>
               <div className="text-xl font-semibold text-emerald-400 tabular-nums">
                 {balanceLoading ? '…' : `${balance?.ucoins_lifetime_purchased || 0}`}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">Tokens</div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">{t('ledger.drawer.tokens')}</div>
             </div>
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计消费</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('ledger.drawer.lifetimeSpent')}</div>
               <div className="text-xl font-semibold text-rose-400 tabular-nums">
                 {balanceLoading ? '…' : `${balance?.ucoins_lifetime_spent || 0}`}
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">Tokens</div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">{t('ledger.drawer.tokens')}</div>
             </div>
           </div>
 
           {/* LTV */}
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">累计付费 (LTV)</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('ledger.drawer.ltv')}</div>
               <div className="text-2xl font-semibold text-white tabular-nums">{formatUsdCents(ltv.charged)}</div>
-              <div className="text-[10px] text-zinc-500 mt-1">{ltv.succeeded} 笔成功</div>
+              <div className="text-[10px] text-zinc-500 mt-1">{t('ledger.drawer.ltvMeta', { count: ltv.succeeded })}</div>
             </div>
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
-              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">净付费 (扣退款)</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">{t('ledger.drawer.netPaid')}</div>
               <div className="text-2xl font-semibold text-emerald-400 tabular-nums">{formatUsdCents(ltv.net)}</div>
-              <div className="text-[10px] text-zinc-500 mt-1">退款 {formatUsdCents(ltv.refunded)}</div>
+              <div className="text-[10px] text-zinc-500 mt-1">{t('ledger.drawer.netPaidMeta', { amount: formatUsdCents(ltv.refunded) })}</div>
             </div>
           </div>
 
           {/* Full activity list */}
           <div>
-            <h4 className="text-xs uppercase tracking-wider text-zinc-500 mb-2">该用户全部活动 ({allRows.length})</h4>
+            <h4 className="text-xs uppercase tracking-wider text-zinc-500 mb-2">{t('ledger.drawer.activityTitle', { count: allRows.length })}</h4>
             {allRows.length === 0 ? (
-              <p className="text-sm text-zinc-500 text-center py-6 border border-dashed border-zinc-800 rounded-xl">无记录</p>
+              <p className="text-sm text-zinc-500 text-center py-6 border border-dashed border-zinc-800 rounded-xl">{t('ledger.drawer.activityEmpty')}</p>
             ) : (
               <div className="space-y-1">
                 {allRows.map(r => {
@@ -1731,7 +1733,7 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
                     <div key={`${r.source_table}-${r.ref_id}`} className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-900/40 border border-zinc-800/60">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mb-0.5">
-                          <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-medium ${tl.bg} ${tl.color}`}>{tl.label}</span>
+                          <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-medium ${tl.bg} ${tl.color}`}>{t(`ledger.type.${r.type}`, { defaultValue: t('ledger.type.charge') })}</span>
                           <span className="text-[10px] text-zinc-500">{r.ts && new Date(r.ts).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
                         <div className="text-xs text-zinc-300 truncate">{r.subject}</div>
@@ -1740,7 +1742,7 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
                         {r.amount_cents > 0 && <div className="text-xs text-emerald-400 tabular-nums">{formatUsdCents(r.amount_cents)}</div>}
                         {r.ucoins_delta !== 0 && (
                           <div className={`text-[10px] tabular-nums ${r.ucoins_delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {r.ucoins_delta > 0 ? '+' : ''}{r.ucoins_delta} Tokens
+                            {r.ucoins_delta > 0 ? '+' : ''}{r.ucoins_delta} {t('ledger.drawer.tokens')}
                           </div>
                         )}
                       </div>
@@ -1764,8 +1766,9 @@ function UserPaymentDrawer({ userId, userEmail, allRows, onClose }) {
  * renders at 60fps. Hover tooltip is CSS-only via group-hover.
  * ─────────────────────────────────────────────────────────────────────── */
 function DailyTrendChart({ days, maxCents }) {
+  const { t } = useTranslation('adminDrama');
   if (!days || days.length === 0) {
-    return <p className="text-sm text-zinc-500 text-center py-8">本期内无成交订单</p>;
+    return <p className="text-sm text-zinc-500 text-center py-8">{t('revenue.trendEmpty')}</p>;
   }
   const CHART_H = 180;
   const BAR_GAP = 2;
@@ -1799,7 +1802,7 @@ function DailyTrendChart({ days, maxCents }) {
             return (
               <g key={day.date} className="group cursor-default">
                 <title>
-                  {day.date}: ${(day.total / 100).toFixed(2)} (Tokens ${(day.ucoins / 100).toFixed(2)} + 买断 ${(day.bundle / 100).toFixed(2)})
+                  {t('revenue.trendTooltip', { date: day.date, total: (day.total / 100).toFixed(2), ucoins: (day.ucoins / 100).toFixed(2), bundle: (day.bundle / 100).toFixed(2) })}
                 </title>
                 {/* Bundle (top) */}
                 {bundleH > 0 && (
@@ -1832,11 +1835,11 @@ function DailyTrendChart({ days, maxCents }) {
       <div className="flex items-center justify-end gap-4 text-[11px] text-zinc-400 pt-2">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: '#f59e0b' }} />
-          Tokens 充值
+          {t('revenue.cards.ucoinsRevenue')}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: '#a855f7' }} />
-          整剧买断
+          {t('revenue.cards.bundleRevenue')}
         </span>
       </div>
     </div>
@@ -1851,11 +1854,12 @@ function DailyTrendChart({ days, maxCents }) {
  * via <title>. Empty state shows a flat ring.
  * ─────────────────────────────────────────────────────────────────────── */
 function CompositionDonut({ parts, total }) {
+  const { t } = useTranslation('adminDrama');
   if (total === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-8">
         <div className="w-32 h-32 rounded-full border-8 border-zinc-800" />
-        <p className="text-sm text-zinc-500">暂无收入</p>
+        <p className="text-sm text-zinc-500">{t('revenue.compositionEmpty')}</p>
       </div>
     );
   }
@@ -1895,7 +1899,7 @@ function CompositionDonut({ parts, total }) {
             <title>{arc.label}: ${(arc.cents / 100).toFixed(2)} ({(arc.ratio * 100).toFixed(1)}%)</title>
           </path>
         ))}
-        <text x={CX} y={CY - 4} textAnchor="middle" className="text-[10px] fill-zinc-500">总计</text>
+        <text x={CX} y={CY - 4} textAnchor="middle" className="text-[10px] fill-zinc-500">{t('revenue.compositionTotal2')}</text>
         <text x={CX} y={CY + 10} textAnchor="middle" className="text-[14px] fill-white font-semibold">
           ${(total / 100).toFixed(0)}
         </text>
@@ -1930,14 +1934,15 @@ function CompositionDonut({ parts, total }) {
  * ─────────────────────────────────────────────────────────────────────── */
 
 const ACQ_CHANNELS = [
-  { id: 'facebook',   label: 'Facebook / Meta' },
-  { id: 'google',     label: 'Google Ads' },
-  { id: 'tiktok',     label: 'TikTok Ads' },
-  { id: 'influencer', label: 'Influencer / KOL' },
-  { id: 'other',      label: 'Other' },
+  { id: 'facebook' },
+  { id: 'google' },
+  { id: 'tiktok' },
+  { id: 'influencer' },
+  { id: 'other' },
 ];
 
 export function AcquisitionCostsView() {
+  const { t } = useTranslation('adminDrama');
   const [period, setPeriod] = useState(currentPeriod());
   const [loading, setLoading] = useState(true);
   const [costs, setCosts] = useState([]);
@@ -1968,7 +1973,7 @@ export function AcquisitionCostsView() {
         fetchAuthed(`/api/admin/settlements?period=${encodeURIComponent(period)}`),
       ]);
       const cj = await costsResp.json();
-      if (!costsResp.ok || cj?.success === false) throw new Error(cj?.errMessage || 'Failed to load costs');
+      if (!costsResp.ok || cj?.success === false) throw new Error(cj?.errMessage || t('acquisition.loadFailed'));
       setCosts(cj.rows || []);
       setSeriesList(sList.data || []);
       const gj = await gmvResp.json();
@@ -2014,25 +2019,25 @@ export function AcquisitionCostsView() {
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <label className="text-sm text-zinc-400">周期</label>
+          <label className="text-sm text-zinc-400">{t('acquisition.periodLabel')}</label>
           <select
             value={period}
             onChange={e => setPeriod(e.target.value)}
             className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-white text-sm"
           >
             {lastNPeriods(12).map(p => (
-              <option key={p} value={p}>{p}{p === currentPeriod() ? ' (本月)' : ''}</option>
+              <option key={p} value={p}>{p}{p === currentPeriod() ? t('acquisition.currentMonthSuffix') : ''}</option>
             ))}
           </select>
           <button onClick={load} className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded-lg text-sm">
-            <ArrowsClockwise size={14} /> 刷新
+            <ArrowsClockwise size={14} /> {t('common.refresh')}
           </button>
         </div>
         <button
           onClick={() => { setEditingRow(null); setModalOpen(true); }}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium"
         >
-          <Coin size={14} weight="fill" /> 录入花费
+          <Coin size={14} weight="fill" /> {t('acquisition.recordButton')}
         </button>
       </div>
 
@@ -2044,38 +2049,38 @@ export function AcquisitionCostsView() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MetricCard icon={Coin}    label={`${period} 总投流`}  value={formatUsdCents(grandTotal)} hint={`${costs.length} 条记录`} color="rose" />
-        <MetricCard icon={ChartBar} label="同期 GMV (结算)"    value={formatUsdCents(grandGmv)}   hint={perSeries.length ? `${perSeries.length} 部剧` : '需先生成结算'} color="emerald" />
+        <MetricCard icon={Coin}    label={t('acquisition.cards.totalSpend', { period })}  value={formatUsdCents(grandTotal)} hint={t('acquisition.cards.totalSpendHint', { count: costs.length })} color="rose" />
+        <MetricCard icon={ChartBar} label={t('acquisition.cards.periodGmv')}    value={formatUsdCents(grandGmv)}   hint={perSeries.length ? t('acquisition.cards.periodGmvHintSeries', { count: perSeries.length }) : t('acquisition.cards.periodGmvHintEmpty')} color="emerald" />
         <MetricCard
           icon={Trophy}
-          label="整体 ROI"
+          label={t('acquisition.cards.overallRoi')}
           value={grandTotal > 0 ? `${(grandGmv / grandTotal).toFixed(2)}×` : '—'}
-          hint="GMV ÷ 投流花费"
+          hint={t('acquisition.cards.overallRoiHint')}
           color={grandTotal > 0 && grandGmv / grandTotal >= 1.5 ? 'emerald' : 'amber'}
         />
       </div>
 
       {/* Per-series ROI table */}
       <div>
-        <h3 className="text-sm font-medium text-zinc-300 mb-2">按剧 ROI</h3>
+        <h3 className="text-sm font-medium text-zinc-300 mb-2">{t('acquisition.roiTableTitle')}</h3>
         {loading ? (
           <div className="flex items-center justify-center py-12 text-zinc-500">
-            <CircleNotch size={24} className="animate-spin mr-2" /> 加载中…
+            <CircleNotch size={24} className="animate-spin mr-2" /> {t('common.loading')}
           </div>
         ) : perSeries.length === 0 ? (
           <p className="text-sm text-zinc-500 text-center py-8 border border-dashed border-zinc-800 rounded-xl">
-            该周期暂无投流记录。点击"录入花费"录入。
+            {t('acquisition.roiEmpty')}
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
             <table className="w-full text-sm">
               <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
                 <tr>
-                  <th className="text-left px-4 py-3">剧集</th>
-                  <th className="text-left px-4 py-3">渠道分布</th>
-                  <th className="text-right px-4 py-3">投流合计</th>
-                  <th className="text-right px-4 py-3">同期 GMV</th>
-                  <th className="text-right px-4 py-3">ROI</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.roiTable.series')}</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.roiTable.channelBreakdown')}</th>
+                  <th className="text-right px-4 py-3">{t('acquisition.roiTable.totalSpend')}</th>
+                  <th className="text-right px-4 py-3">{t('acquisition.roiTable.periodGmv')}</th>
+                  <th className="text-right px-4 py-3">{t('acquisition.roiTable.roi')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/50">
@@ -2108,18 +2113,18 @@ export function AcquisitionCostsView() {
 
       {/* Raw rows table */}
       <div>
-        <h3 className="text-sm font-medium text-zinc-300 mb-2">明细 ({costs.length})</h3>
+        <h3 className="text-sm font-medium text-zinc-300 mb-2">{t('acquisition.detailTitle', { count: costs.length })}</h3>
         {costs.length === 0 ? null : (
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
             <table className="w-full text-sm">
               <thead className="bg-zinc-900/60 text-zinc-400 text-xs uppercase tracking-wider">
                 <tr>
-                  <th className="text-left px-4 py-3">剧集</th>
-                  <th className="text-left px-4 py-3">渠道</th>
-                  <th className="text-right px-4 py-3">金额</th>
-                  <th className="text-left px-4 py-3">备注</th>
-                  <th className="text-left px-4 py-3">录入时间</th>
-                  <th className="text-left px-4 py-3">操作</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.detailTable.series')}</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.detailTable.channel')}</th>
+                  <th className="text-right px-4 py-3">{t('acquisition.detailTable.amount')}</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.detailTable.notes')}</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.detailTable.createdAt')}</th>
+                  <th className="text-left px-4 py-3">{t('acquisition.detailTable.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/50">
@@ -2136,14 +2141,14 @@ export function AcquisitionCostsView() {
                       </button>
                       <button
                         onClick={async () => {
-                          if (!window.confirm('删除该条投流记录?该周期结算需重新生成才能反映改动。')) return;
+                          if (!window.confirm(t('acquisition.deleteConfirm'))) return;
                           try {
                             const resp = await fetchAuthed(`/api/admin/acquisition-costs/${c.id}`, { method: 'DELETE' });
                             const j = await resp.json();
                             if (!resp.ok || j?.success === false) throw new Error(j?.errMessage || 'Delete failed');
                             load();
                           } catch (e) {
-                            alert('删除失败: ' + e.message);
+                            alert(t('acquisition.deleteFailed', { message: e.message }));
                           }
                         }}
                         className="px-2 py-1 bg-rose-900/40 hover:bg-rose-800/60 text-rose-400 rounded text-xs"
@@ -2170,13 +2175,14 @@ export function AcquisitionCostsView() {
       )}
 
       <p className="text-[10px] text-zinc-600 text-center">
-        投流花费纳入结算公式的 A (PDF §4.2)。需重新生成本月结算单才能反映改动 (分成结算 → 重新计算)。
+        {t('acquisition.footerNote')}
       </p>
     </div>
   );
 }
 
 function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose, onSaved }) {
+  const { t } = useTranslation('adminDrama');
   const [seriesId, setSeriesId] = useState(row?.series_id || '');
   const [period, setPeriod] = useState(row?.period || initialPeriod);
   const [channel, setChannel] = useState(row?.channel || 'facebook');
@@ -2201,8 +2207,8 @@ function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose,
     setError(null);
     try {
       const amount = Math.round(parseFloat(amountUsd) * 100);
-      if (isNaN(amount) || amount < 0) throw new Error('金额无效');
-      if (!seriesId) throw new Error('请选择剧集');
+      if (isNaN(amount) || amount < 0) throw new Error(t('acquisition.modal.invalidAmount'));
+      if (!seriesId) throw new Error(t('acquisition.modal.selectSeries'));
 
       let resp;
       if (isEdit) {
@@ -2217,7 +2223,7 @@ function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose,
         });
       }
       const j = await resp.json();
-      if (!resp.ok || j?.success === false) throw new Error(j?.errMessage || 'Save failed');
+      if (!resp.ok || j?.success === false) throw new Error(j?.errMessage || t('acquisition.modal.saveFailed'));
       onSaved();
     } catch (e) {
       setError(e.message);
@@ -2230,24 +2236,24 @@ function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose,
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
         <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
-          <h3 className="text-base font-medium text-white">{isEdit ? '编辑投流记录' : '录入投流花费'}</h3>
+          <h3 className="text-base font-medium text-white">{isEdit ? t('acquisition.modal.titleEdit') : t('acquisition.modal.titleNew')}</h3>
           <button onClick={onClose} className="text-zinc-500 hover:text-white"><X size={20} /></button>
         </div>
         <div className="p-6 space-y-4">
-          <Field label="剧集">
+          <Field label={t('acquisition.modal.seriesLabel')}>
             <select
               value={seriesId}
               onChange={e => setSeriesId(e.target.value)}
               disabled={isEdit}
               className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
             >
-              <option value="">选择剧集…</option>
+              <option value="">{t('acquisition.modal.seriesPlaceholder')}</option>
               {seriesList.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
             </select>
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="周期">
+            <Field label={t('acquisition.modal.periodLabel')}>
               <select
                 value={period}
                 onChange={e => setPeriod(e.target.value)}
@@ -2257,23 +2263,23 @@ function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose,
                 {lastNPeriods(12).map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </Field>
-            <Field label="渠道">
+            <Field label={t('acquisition.modal.channelLabel')}>
               <select
                 value={channel}
                 onChange={e => setChannel(e.target.value)}
                 disabled={isEdit}
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm disabled:opacity-50"
               >
-                {ACQ_CHANNELS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                {ACQ_CHANNELS.map(c => <option key={c.id} value={c.id}>{t(`acquisition.channels.${c.id}`)}</option>)}
               </select>
             </Field>
           </div>
 
-          <Field label="金额 (USD)">
+          <Field label={t('acquisition.modal.amountLabel')}>
             <div className="flex items-center gap-2">
               <span className="text-zinc-500 text-sm">$</span>
               <input
-                type="number" step="0.01" min="0" placeholder="1500.00"
+                type="number" step="0.01" min="0" placeholder={t('acquisition.modal.amountPlaceholder')}
                 value={amountUsd}
                 onChange={e => setAmountUsd(e.target.value)}
                 className="flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm"
@@ -2281,12 +2287,12 @@ function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose,
             </div>
           </Field>
 
-          <Field label="备注 (可选)">
+          <Field label={t('acquisition.modal.notesLabel')}>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
               rows={2}
-              placeholder="例:5/15-5/20 Meta 信息流 campaign A123"
+              placeholder={t('acquisition.modal.notesPlaceholder')}
               className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-white text-sm resize-none"
             />
           </Field>
@@ -2294,13 +2300,13 @@ function AcquisitionCostModal({ period: initialPeriod, seriesList, row, onClose,
           {error && <div className="px-3 py-2 rounded bg-red-500/10 border border-red-500/30 text-xs text-red-400">{error}</div>}
         </div>
         <div className="px-6 py-4 border-t border-zinc-800 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">取消</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-white">{t('common.cancel')}</button>
           <button
             onClick={handleSave}
             disabled={saving}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg disabled:opacity-50 flex items-center gap-2"
           >
-            {saving ? <><CircleNotch size={14} className="animate-spin" /> 保存中</> : '保存'}
+            {saving ? <><CircleNotch size={14} className="animate-spin" /> {t('common.saving')}</> : t('common.save')}
           </button>
         </div>
       </div>
