@@ -1341,30 +1341,39 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
   // The script generation now pauses at step 3 for user review.
 
-  // Initialize Random Ideas
+  // Initialize Random Ideas — §2026-06-12 也在切换界面语言时重算。
+  //   pills 存 state、只在进入 step 1 时算一次,所以页面内切语言不会刷新
+  //   (用户反馈 bug)。bubblesLangRef 记录 pills 当前是按哪个语言生成的:
+  //   语言变了(或首次)就重新本地化静态词 + 重取 AI 词;step 内重入同语言
+  //   则跳过,不重洗牌/不重复扣 AI。
+  const bubblesLangRef = useRef(null);
   useEffect(() => {
-    // Set up initial random bubbles when entering step 1
-    if (step === 1 && promptBubbles.length === 0) {
-      // 按界面语言取 inspiration 文本(数组),与 emoji 按下标配对。
-      const texts = t('inspiration', { returnObjects: true });
-      const localized = Array.isArray(texts)
-        ? STATIC_PROMPT_EMOJIS.map((emoji, i) => ({ emoji, text: texts[i] || '' }))
-        : [];
-      const shuffled = [...localized].sort(() => 0.5 - Math.random());
-      setPromptBubbles(shuffled.slice(0, 8));
+    if (step !== 1) return;
+    if (promptBubbles.length > 0 && bubblesLangRef.current === i18n.language) return;
+    const reqLang = i18n.language;
+    bubblesLangRef.current = reqLang;
 
-      // Async fetch new AI ideas in background — 按界面语言生成,避免混排。
-      generateRandomIdeas(i18n.language).then(newIdeas => {
-        if (newIdeas && newIdeas.length > 0) {
-          setPromptBubbles(prev => {
-            // Keep first 4 static, replace last 4 with AI generated
-            const keep = prev.slice(0, 4);
-            return [...newIdeas, ...keep];
-          });
-        }
-      });
-    }
-  }, [step]);
+    // 按界面语言取 inspiration 文本(数组),与 emoji 按下标配对。
+    const texts = t('inspiration', { returnObjects: true });
+    const localized = Array.isArray(texts)
+      ? STATIC_PROMPT_EMOJIS.map((emoji, i) => ({ emoji, text: texts[i] || '' }))
+      : [];
+    const shuffled = [...localized].sort(() => 0.5 - Math.random());
+    setPromptBubbles(shuffled.slice(0, 8));
+
+    // Async fetch new AI ideas in background — 按界面语言生成,避免混排。
+    generateRandomIdeas(reqLang).then(newIdeas => {
+      // in-flight 防竞态:语言又变了就丢弃过期响应。
+      if (bubblesLangRef.current !== reqLang) return;
+      if (newIdeas && newIdeas.length > 0) {
+        setPromptBubbles(prev => {
+          // Keep first 4 static, replace last 4 with AI generated
+          const keep = prev.slice(0, 4);
+          return [...newIdeas, ...keep];
+        });
+      }
+    });
+  }, [step, i18n.language]);
 
   // Auto-save Draft on State Changes
   useEffect(() => {

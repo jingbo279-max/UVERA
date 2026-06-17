@@ -724,7 +724,9 @@
 // v136 (2026-06-12): inspiration prompts follow UI language — 50 static
 //       prompts moved to create.json (en/zh-CN, zh-TW built), AI ideas
 //       endpoint (/api/generate-ideas) now generates in the request lang.
-const CACHE_NAME = 'uvera-v136';
+// v137 (2026-06-12): inspiration pills now re-localize on in-page language
+//       switch (were state-cached, only built once on step entry).
+const CACHE_NAME = 'uvera-v137';
 const VIDEO_SEGMENT_CACHE = 'uvera-video-segments-v1';
 const VIDEO_MANIFEST_CACHE = 'uvera-video-manifests-v1';
 const VIDEO_IMAGE_CACHE = 'uvera-video-images-v1';
