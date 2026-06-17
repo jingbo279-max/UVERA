@@ -214,6 +214,23 @@
       "step4": "4. 全球 CDN 部署",
       "done": "编辑完成"
     },
-    "editFailed": "编辑失败:{{message}}"
+    "editFailed": "编辑失败:{{message}}",
+    "seeds": {
+      "time": "第0-2秒",
+      "space": "左下角",
+      "target": "原有的杯子",
+      "desc": "一只可爱的发光史莱姆",
+      "extendDesc": "主角转身走向森林深处",
+      "trackPrompt": "镜头推近，时空穿梭特效"
+    },
+    "promptTpl": {
+      "add": "增加元素：在「视频1」的{{time}}{{space}}，增加{{desc}}。",
+      "delete": "删除元素：删除「视频1」中的{{target}}，视频其他内容保持不变。",
+      "modify": "修改元素：将「视频1」中的{{target}}，替换为{{desc}}。",
+      "extendForward": "向前延长「视频1」，{{desc}}",
+      "extendBackward": "向后延长「视频1」，{{desc}}",
+      "trackBase": "「视频1」",
+      "trackJoin": " + {{prompt}} + 接「视频{{n}}」"
+    }
   }
 }

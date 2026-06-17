@@ -719,7 +719,9 @@
 //   SW bump is required to force every user to re-fetch /index.html +
 //   /assets/* — otherwise the cached old index.html would point at
 //   old chunk hashes and mask all of the above.
-const CACHE_NAME = 'uvera-v134';
+// v135 (2026-06-12): VideoEditor prompt seeds + sentence templates follow
+//       UI language (zh keeps Chinese, en/zh-TW emit translated prompt).
+const CACHE_NAME = 'uvera-v135';
 const VIDEO_SEGMENT_CACHE = 'uvera-video-segments-v1';
 const VIDEO_MANIFEST_CACHE = 'uvera-video-manifests-v1';
 const VIDEO_IMAGE_CACHE = 'uvera-video-images-v1';

@@ -12,18 +12,21 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
   const [activeTab, setActiveTab] = useState('element'); // 'element' | 'extend' | 'track'
   
   // Element Mod state
+  // §2026-06-12 — 种子默认值 + 下方 prompt 模板均按界面语言出(t()):
+  //   中文 UI 保持原中文,英文 UI 出英文译文。这些值会拼进发给 Seedance
+  //   的 prompt,Leon 决策「prompt 跟随界面语言」。lazy init 取挂载时语言。
   const [elementAction, setElementAction] = useState('modify'); // 'add' | 'delete' | 'modify'
-  const [elementTime, setElementTime] = useState('第0-2秒');
-  const [elementSpace, setElementSpace] = useState('左下角');
-  const [elementTarget, setElementTarget] = useState('原有的杯子');
-  const [elementDesc, setElementDesc] = useState('一只可爱的发光史莱姆');
+  const [elementTime, setElementTime] = useState(() => t('videoEditor.seeds.time'));
+  const [elementSpace, setElementSpace] = useState(() => t('videoEditor.seeds.space'));
+  const [elementTarget, setElementTarget] = useState(() => t('videoEditor.seeds.target'));
+  const [elementDesc, setElementDesc] = useState(() => t('videoEditor.seeds.desc'));
 
   // Extend state
   const [extendDir, setExtendDir] = useState('backward'); // 'forward' | 'backward'
-  const [extendDesc, setExtendDesc] = useState('主角转身走向森林深处');
+  const [extendDesc, setExtendDesc] = useState(() => t('videoEditor.seeds.extendDesc'));
 
   // Track Fill state
-  const [trackPrompts, setTrackPrompts] = useState(['镜头推近，时空穿梭特效']);
+  const [trackPrompts, setTrackPrompts] = useState(() => [t('videoEditor.seeds.trackPrompt')]);
   const [trackVideos, setTrackVideos] = useState([]); // Up to 3 videos. The first is pre-filled from draft.
   // Wait, selecting multiple videos requires a library picker. For MVP, we'll let users paste a URL or just use the first video and mock the others if needed.
 
@@ -51,19 +54,22 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
     setRenderProgress(1); // Starting
     
     try {
+      // §2026-06-12 — prompt 句式模板按界面语言出(promptTpl.*),与种子默认值
+      //   同语言;发给 Seedance。中文 UI 原中文,英文 UI 英文。
       let finalPrompt = '';
       if (activeTab === 'element') {
-        if (elementAction === 'add') finalPrompt = `增加元素：在「视频1」的${elementTime}${elementSpace}，增加${elementDesc}。`;
-        else if (elementAction === 'delete') finalPrompt = `删除元素：删除「视频1」中的${elementTarget}，视频其他内容保持不变。`;
-        else finalPrompt = `修改元素：将「视频1」中的${elementTarget}，替换为${elementDesc}。`;
+        if (elementAction === 'add') finalPrompt = t('videoEditor.promptTpl.add', { time: elementTime, space: elementSpace, desc: elementDesc });
+        else if (elementAction === 'delete') finalPrompt = t('videoEditor.promptTpl.delete', { target: elementTarget });
+        else finalPrompt = t('videoEditor.promptTpl.modify', { target: elementTarget, desc: elementDesc });
       } else if (activeTab === 'extend') {
-        if (extendDir === 'forward') finalPrompt = `向前延长「视频1」，${extendDesc}`;
-        else finalPrompt = `向后延长「视频1」，${extendDesc}`;
+        finalPrompt = extendDir === 'forward'
+          ? t('videoEditor.promptTpl.extendForward', { desc: extendDesc })
+          : t('videoEditor.promptTpl.extendBackward', { desc: extendDesc });
       } else if (activeTab === 'track') {
-        // Build track prompt
-        let tp = `「视频1」`;
-        if (trackVideos.length > 1 && trackPrompts[0]) tp += ` + ${trackPrompts[0]} + 接「视频2」`;
-        if (trackVideos.length > 2 && trackPrompts[1]) tp += ` + ${trackPrompts[1]} + 接「视频3」`;
+        // Build track prompt — base + per-extra-video join clause (n = 2,3)
+        let tp = t('videoEditor.promptTpl.trackBase');
+        if (trackVideos.length > 1 && trackPrompts[0]) tp += t('videoEditor.promptTpl.trackJoin', { prompt: trackPrompts[0], n: 2 });
+        if (trackVideos.length > 2 && trackPrompts[1]) tp += t('videoEditor.promptTpl.trackJoin', { prompt: trackPrompts[1], n: 3 });
         finalPrompt = tp;
       }
       

@@ -214,6 +214,23 @@
       "step4": "4. Deploy to global CDN",
       "done": "Edit complete"
     },
-    "editFailed": "Edit failed: {{message}}"
+    "editFailed": "Edit failed: {{message}}",
+    "seeds": {
+      "time": "seconds 0–2",
+      "space": "bottom left",
+      "target": "the existing cup",
+      "desc": "a cute glowing slime",
+      "extendDesc": "the protagonist turns and walks deep into the forest",
+      "trackPrompt": "camera pushes in, time-warp transition effect"
+    },
+    "promptTpl": {
+      "add": "Add element: in \"Video 1\" at {{time}}, {{space}}, add {{desc}}.",
+      "delete": "Remove element: remove {{target}} from \"Video 1\", keep the rest of the video unchanged.",
+      "modify": "Modify element: replace {{target}} in \"Video 1\" with {{desc}}.",
+      "extendForward": "Extend \"Video 1\" backward in time (prequel): {{desc}}",
+      "extendBackward": "Extend \"Video 1\" forward (sequel): {{desc}}",
+      "trackBase": "\"Video 1\"",
+      "trackJoin": " + {{prompt}} + then \"Video {{n}}\""
+    }
   }
 }
