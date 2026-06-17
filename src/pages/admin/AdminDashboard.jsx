@@ -5,7 +5,7 @@ import { useTranslation, Trans } from 'react-i18next';
 /* §2026-05-29 Leon round-104 — admin tab URL persistence (whitelist 校验,
  * 防 URL 注入无效 tab 渲染空白)。 */
 const VALID_ADMIN_TABS = new Set([
-  'users', 'admins', 'orders', 'credits', 'beta', 'videos', 'reports',
+  'users', 'tags', 'admins', 'orders', 'credits', 'beta', 'videos', 'reports',
   'logs', 'help', 'config', 'works', 'system',
   'drama-revenue', 'drama-series', 'drama-settlements', 'drama-ledger', 'drama-acquisition',
 ]);
@@ -31,6 +31,11 @@ import { Coin as DramaCoin, FilmReel, Receipt as ReceiptIcon, Wallet as WalletIc
 // §2026-06-16 — 全局语言切换(en / zh-CN / zh-TW),写回 uvera_lang,与 Settings
 //   下拉 / header 地球菜单同源,全站生效(非孤立页内开关)。
 import { setUserLang, useUserLang, SUPPORTED_LANGS } from '../../utils/i18n';
+// §2026-06-16 — 标签管理(三级内容标签树)后台视图 + 作品打标签弹窗 + 标签数据源
+import TagManagementView from './TagManagementView';
+import TagAssignModal from './TagAssignModal';
+import { CONTENT_TAG_TREE, flattenAll } from '../../data/contentTags';
+import { fetchTagTree, fetchWorkTags, setWorkTags as apiSetWorkTags } from '../../api/tagService';
 
 // Reusable components
 
@@ -4241,7 +4246,36 @@ const CloudflareStreamUploader = () => {
   );
 };
 
-const WorksView = ({ works, onDelete, onTogglePublish }) => {
+/* §2026-06-16 — 作品上已打标签的 chips。超过 3 个只显示前 3 个 + 「…+N」
+ *   (hover title 列出其余),避免卡片/表格被标签撑爆。各 chip 带 L1/L2/L3 角标。 */
+const WorkTagChips = ({ tagIds, nodeById, onRemove, t, size = 'md' }) => {
+  const ids = tagIds || [];
+  const sm = size === 'sm';
+  if (ids.length === 0) return <span className={`${sm ? 'text-[10px]' : 'text-[11px]'} text-zinc-600 italic`}>{t('tags.untagged')}</span>;
+  const MAX = 3;
+  const shown = ids.slice(0, MAX);
+  const rest = ids.slice(MAX);
+  const chipCls = `inline-flex items-center gap-1 rounded-full bg-blue-600/15 text-blue-300 border border-blue-500/20 ${sm ? 'text-[10px] px-1.5 py-0.5' : 'text-[11px] px-2 py-0.5'}`;
+  return (
+    <>
+      {shown.map((id) => (
+        <span key={id} className={chipCls}>
+          <span className="text-blue-300/50 text-[8px]">L{nodeById[id]?.level || '?'}</span>
+          {nodeById[id]?.name || id}
+          <button onClick={(e) => { e.stopPropagation(); onRemove(id); }} className="text-blue-300/60 hover:text-red-300"><X size={sm ? 9 : 10} weight="bold" /></button>
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <span
+          className={`inline-flex items-center rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700 ${sm ? 'text-[10px] px-1.5 py-0.5' : 'text-[11px] px-2 py-0.5'}`}
+          title={rest.map((id) => nodeById[id]?.name || id).join('、')}
+        >…+{rest.length}</span>
+      )}
+    </>
+  );
+};
+
+const WorksView = ({ works, onDelete, onTogglePublish, tagTree = CONTENT_TAG_TREE }) => {
   const { t } = useTranslation('admin');
   const [filter, setFilter] = useState('All');                 // All | Image | Video
   const [statusFilter, setStatusFilter] = useState('all');     // all | published | draft
@@ -4250,6 +4284,45 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
   const [dateTo, setDateTo] = useState('');                    // 创建时间范围止 yyyy-mm-dd
   const [viewMode, setViewMode] = useState('grid');            // grid 缩略图模式 | list 文件列表模式
   const [playingVideo, setPlayingVideo] = useState(null);
+
+  // §2026-06-16 — 给视频打三级标签 + 按一/二/三级**各自独立**搜索。
+  //   前端预览:tagF* 是三个独立(非级联)筛选;workTags 是本地 workId→[l3 id]
+  //   映射(尚未持久化)。接后端时 workTags 改为读/写作品记录的 tag_ids。
+  const [tagF1, setTagF1] = useState('');
+  const [tagF2, setTagF2] = useState('');
+  const [tagF3, setTagF3] = useState('');
+  const [workTags, setWorkTags] = useState({});
+  const [assignFor, setAssignFor] = useState(null);
+  // 所有层级节点(L1/L2/L3),视频可打**任意级别**标签 → 名称查找 + 祖先筛选都用它
+  const allNodes = React.useMemo(() => flattenAll(tagTree), [tagTree]);
+  const nodeById = React.useMemo(() => Object.fromEntries(allNodes.map((x) => [x.id, x])), [allNodes]);
+  const tagOf = (id) => workTags[id] || [];
+  // 三个下拉各列出该层级**全部**标签(独立,不级联)
+  const l1Opts = tagTree.map((n) => ({ id: n.id, name: n.name }));
+  const l2Opts = tagTree.flatMap((l1) => (l1.children || []).map((l2) => ({ id: l2.id, name: l2.name, path: l1.name })));
+  const l3Opts = allNodes.filter((x) => x.level === 3).map((x) => ({ id: x.id, name: x.name, path: `${x.l1Name} · ${x.l2Name}` }));
+  // 计算「点了某标签后」该视频的新标签集合(纯前端 UX 规则;后端 work_set_tags 会再兜底校验)
+  const computeNextTags = (cur, tagId) => {
+    if (cur.includes(tagId)) {
+      // 取消某标签 → 连同其**下级**一并取消(取消二级,其三级也取消;取消一级清整支)。
+      const inSubtree = (x) => x === tagId || nodeById[x]?.l1Id === tagId || nodeById[x]?.l2Id === tagId;
+      return cur.filter((x) => !inSubtree(x));
+    }
+    const node = nodeById[tagId];
+    // 一个视频只归属**一个一级分支**:换分支清掉旧分支;并自动带上**上级**(所属一/二级)。
+    const base = cur.filter((x) => nodeById[x]?.l1Id === node?.l1Id);
+    const ancestors = [node?.l1Id, node?.l2Id].filter((a) => a && a !== tagId);
+    return [...new Set([...base, ...ancestors, tagId])];
+  };
+  // §2026-06-16 — 乐观更新本地 + 持久化(PUT work_set_tags),用后端校验后的最终集合回填;
+  //   失败保留乐观值(本地 dev 无 Worker 时正常)。
+  const toggleWorkTag = (workId, tagId) => {
+    const next = computeNextTags(workTags[workId] || [], tagId);
+    setWorkTags((m) => ({ ...m, [workId]: next }));
+    apiSetWorkTags(workId, next)
+      .then((finalIds) => setWorkTags((m) => ({ ...m, [workId]: finalIds })))
+      .catch((e) => console.warn('[tags] 保存视频标签失败(本地 dev 无 Worker 时正常,部署后生效):', e?.message));
+  };
 
   // §2026-06-02 甲方需求 — 媒体列表模糊搜索 + 过滤(类型 / 状态 / 创建时间范围)。
   const q = search.trim().toLowerCase();
@@ -4273,11 +4346,32 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
       if (fromTs != null && ts < fromTs) return false;
       if (toTs != null && ts > toTs) return false;
     }
+    // 标签筛选 — 三级各自独立:设了哪级就按那级 AND 过滤。
+    if (tagF1 || tagF2 || tagF3) {
+      const ids = workTags[item.id] || [];
+      // 任意级别标签:按节点祖先匹配。L1 filter 命中「该一级本身 或 其下二/三级」;
+      //   L2 filter 命中「该二级本身 或 其下三级」;L3 filter 命中该三级本身。
+      if (tagF3 && !ids.includes(tagF3)) return false;
+      if (tagF2 && !ids.some((id) => nodeById[id]?.l2Id === tagF2)) return false;
+      if (tagF1 && !ids.some((id) => nodeById[id]?.l1Id === tagF1)) return false;
+    }
     return true;
   });
   const pagination = useAdminPagination(filteredWorks, 50);
+  // §2026-06-16 — 批量拉取当前页作品已打的标签(失败保留已有;本地 dev 无 Worker 时为空)。
+  const pageWorkIdsKey = pagination.pageItems.map((x) => x.id).join(',');
+  React.useEffect(() => {
+    const ids = pagination.pageItems.map((x) => x.id).filter(Boolean);
+    if (!ids.length) return undefined;
+    let alive = true;
+    fetchWorkTags(ids)
+      .then((map) => { if (alive && map) setWorkTags((prev) => ({ ...prev, ...map })); })
+      .catch((e) => console.warn('[tags] 拉取作品标签失败(本地 dev 无 Worker 时正常):', e?.message));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageWorkIdsKey]);
   // 搜索/过滤变更回第 1 页(分页 hook 只在越界时回,这里显式回更直觉)。
-  React.useEffect(() => { pagination.setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, filter, statusFilter, dateFrom, dateTo]);
+  React.useEffect(() => { pagination.setPage(1); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search, filter, statusFilter, dateFrom, dateTo, tagF1, tagF2, tagF3]);
 
   return (
     <div>
@@ -4375,7 +4469,32 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
         {/* 结果计数 */}
         <span className="shrink-0 text-xs text-zinc-500 whitespace-nowrap tabular-nums">{filteredWorks.length} / {works.length}</span>
       </div>
-      
+
+      {/* §2026-06-16 — 标签筛选:一/二/三级**各自独立**(不级联),任意组合 AND 过滤 */}
+      <div className="flex flex-wrap items-center gap-2 mb-6 -mt-2">
+        <span className="text-xs text-zinc-500 flex items-center gap-1 shrink-0"><Tag size={13} /> {t('tags.filterLabel')}</span>
+        <select value={tagF1} onChange={(e) => setTagF1(e.target.value)} aria-label={t('tags.level1')}
+          className="text-sm px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-zinc-600 cursor-pointer">
+          <option value="">{`${t('tags.level1')} · ${t('tags.filterAll')}`}</option>
+          {l1Opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+        <select value={tagF2} onChange={(e) => setTagF2(e.target.value)} aria-label={t('tags.level2')}
+          className="text-sm px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-zinc-600 cursor-pointer">
+          <option value="">{`${t('tags.level2')} · ${t('tags.filterAll')}`}</option>
+          {l2Opts.map((o) => <option key={o.id} value={o.id}>{o.path ? `${o.path} · ${o.name}` : o.name}</option>)}
+        </select>
+        <select value={tagF3} onChange={(e) => setTagF3(e.target.value)} aria-label={t('tags.level3')}
+          className="text-sm px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-zinc-600 cursor-pointer">
+          <option value="">{`${t('tags.level3')} · ${t('tags.filterAll')}`}</option>
+          {l3Opts.map((o) => <option key={o.id} value={o.id}>{o.path ? `${o.path} · ${o.name}` : o.name}</option>)}
+        </select>
+        {(tagF1 || tagF2 || tagF3) && (
+          <button onClick={() => { setTagF1(''); setTagF2(''); setTagF3(''); }}
+            className="text-xs px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors">{t('tags.clearFilters')}</button>
+        )}
+        <span className="text-[11px] text-amber-300/70 ml-auto">{t('tags.worksPreviewNote')}</span>
+      </div>
+
       {filteredWorks.length === 0 ? (
         <div className="py-12 text-center text-zinc-500">
           {t('works.empty')}
@@ -4427,6 +4546,14 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                 </button>
               )}
             </div>
+            {/* §2026-06-16 — 三级标签 chips + 打标签 */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <WorkTagChips tagIds={tagOf(item.id)} nodeById={nodeById} onRemove={(id) => toggleWorkTag(item.id, id)} t={t} />
+              <button onClick={(e) => { e.stopPropagation(); setAssignFor(item.id); }}
+                className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors">
+                <Plus size={10} weight="bold" /> {t('tags.addTag')}
+              </button>
+            </div>
           </div>
         </div>
       ))}
@@ -4444,6 +4571,7 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
               <th className="px-3 py-2.5 font-medium">{t('works.th.type')}</th>
               <th className="px-3 py-2.5 font-medium">{t('works.th.status')}</th>
               <th className="px-3 py-2.5 font-medium">{t('works.th.createdAt')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('tags.column')}</th>
               <th className="px-3 py-2.5 font-medium text-right">{t('works.th.actions')}</th>
             </tr>
           </thead>
@@ -4503,6 +4631,16 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
                   {/* 创建时间 */}
                   <td className="px-3 py-2 text-xs text-zinc-500 tabular-nums whitespace-nowrap" title={item.createdAt}>
                     {item.createdAt ? new Date(item.createdAt).toLocaleString() : '—'}
+                  </td>
+                  {/* 标签:任意级别 chips + 打标签 */}
+                  <td className="px-3 py-2 max-w-[240px]">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <WorkTagChips tagIds={tagOf(item.id)} nodeById={nodeById} onRemove={(id) => toggleWorkTag(item.id, id)} t={t} size="sm" />
+                      <button onClick={(e) => { e.stopPropagation(); setAssignFor(item.id); }}
+                        className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition-colors">
+                        <Plus size={9} weight="bold" /> {t('tags.addTag')}
+                      </button>
+                    </div>
                   </td>
                   {/* 操作:播放 / 上架·下架(仅 Video)/ 删除 */}
                   <td className="px-3 py-2">
@@ -4586,6 +4724,17 @@ const WorksView = ({ works, onDelete, onTogglePublish }) => {
             />
           </div>
         </div>
+      )}
+
+      {/* §2026-06-16 — 给视频打三级标签弹窗(多选,按一级·二级分组) */}
+      {assignFor && (
+        <TagAssignModal
+          tree={tagTree}
+          title={works.find((w) => w.id === assignFor)?.title || t('works.untitled')}
+          selectedIds={workTags[assignFor] || []}
+          onToggle={(tagId) => toggleWorkTag(assignFor, tagId)}
+          onClose={() => setAssignFor(null)}
+        />
       )}
     </div>
   );
@@ -8261,6 +8410,20 @@ const SystemSettingsView = () => {
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const { t } = useTranslation('admin');
+  // §2026-06-16 — 标签树单一数据源:标签管理(增删改 + 上架/下架)与用户作品打标签
+  //   共享同一棵树,上/下架即时影响打标(下架标签在作品打标弹窗里被禁用)。
+  const [tagTree, setTagTree] = useState(CONTENT_TAG_TREE);
+  // §2026-06-16 — 从后端拉三级标签树覆盖种子;本地 dev 无 Worker 时拉取失败,保留种子树。
+  const reloadTags = useCallback(async () => {
+    try {
+      const tree = await fetchTagTree();
+      // 成功(即使为空)就以后端为准。若读被 RLS 拒 → 返回 [] → 显示空树,
+      //   而**不是**回退到种子树(否则会拿种子假 id 去写 → uuid 报错)。
+      if (Array.isArray(tree)) setTagTree(tree);
+    } catch (e) {
+      console.warn('[tags] 拉取标签树失败,保留本地种子:', e?.message);
+    }
+  }, []);
   /* §2026-05-29 Leon round-104 — activeTab 从 URL ?tab=X 同步,刷新不丢 state。
    * 'users' 是默认 tab,URL 不写参数即 'users' (干净的 /admin/dashboard URL)。
    * setActiveTab 保持原 signature ((next) => void),所有现有调用点不动。 */
@@ -8306,6 +8469,7 @@ export default function AdminDashboard() {
       setOrders(o);
       setWorks(w);
       setItems(feed);
+      reloadTags(); // 拉取标签树(后台持久化;失败保留种子)
     } catch (err) {
       console.error('Failed to load admin data', err);
     } finally {
@@ -8341,6 +8505,7 @@ export default function AdminDashboard() {
   const allMenuItems = [
     { id: 'admins', label: t('nav.admins'), icon: ShieldCheck },
     { id: 'users', label: t('nav.users'), icon: Users },
+    { id: 'tags', label: t('nav.tags'), icon: Tag },
     { id: 'orders', label: t('nav.orders'), icon: CreditCard },
     { id: 'works', label: t('nav.works'), icon: PlayCircle },
     { id: 'videos', label: t('nav.videos'), icon: VideoCamera },
@@ -8467,6 +8632,7 @@ export default function AdminDashboard() {
           {/* Conditional Views */}
           {activeTab === 'admins' && <UsersView mode="admins" />}
           {activeTab === 'users' && <UsersView users={users} setUsers={setUsers} mode="users" />}
+          {activeTab === 'tags' && <TagManagementView tree={tagTree} setTree={setTagTree} reload={reloadTags} />}
           {activeTab === 'orders' && (
             <OrdersView
               // Refetch parent's `orders` state after admin actions (reconcile
@@ -8506,6 +8672,7 @@ export default function AdminDashboard() {
           {activeTab === 'works' && (
             <WorksView
               works={works}
+              tagTree={tagTree}
               onDelete={async (id) => {
                 if (window.confirm(t('works.confirmDelete'))) {
                   try {
