@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { X, ArrowSquareOut, CircleNotch } from '@phosphor-icons/react';
 import { useUserLang } from '../utils/i18n';
 import { useZhText } from '../utils/zhConvert';
+import { apiUrl } from '../lib/apiBase';
 
 /**
  * LegalDocModal / LegalDocLink — reusable viewers for the legal_docs
@@ -39,7 +40,7 @@ const docCache = new Map(); // slug → { en?: doc, zh?: doc }
 
 export async function fetchLegalDoc(slug) {
   if (docCache.has(slug)) return docCache.get(slug);
-  const r = await fetch(`/api/legal/docs?slug=${encodeURIComponent(slug)}`);
+  const r = await fetch(apiUrl(`/api/legal/docs?slug=${encodeURIComponent(slug)}`));
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.success) throw new Error(d.errMessage || `HTTP ${r.status}`);
   const bySlugLang = {};

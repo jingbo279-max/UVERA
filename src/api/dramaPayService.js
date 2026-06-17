@@ -17,6 +17,7 @@
  */
 
 import { supabase } from './supabaseClient';
+import { apiUrl } from '../lib/apiBase';
 
 const authedHeaders = async (extra = {}) => {
   const { data: { session } } = await supabase.auth.getSession();
@@ -49,7 +50,7 @@ const handleJson = async (resp, fallbackMsg) => {
  * Returns zeros for users who never had a wallet row.
  */
 export const fetchWalletBalance = async () => {
-  const resp = await fetch('/api/wallet/balance', {
+  const resp = await fetch(apiUrl('/api/wallet/balance'), {
     method: 'GET',
     headers: await authedHeaders(),
   });
@@ -64,7 +65,7 @@ export const fetchWalletBalance = async () => {
  *              'pkg_1999' | 'pkg_4999'
  */
 export const createUcoinsCheckout = async ({ packageId }) => {
-  const resp = await fetch('/api/wallet/checkout', {
+  const resp = await fetch(apiUrl('/api/wallet/checkout'), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ package_id: packageId }),
@@ -77,7 +78,7 @@ export const createUcoinsCheckout = async ({ packageId }) => {
  * Throws with .already_owned=true if user already bought.
  */
 export const createBundleCheckout = async ({ seriesId }) => {
-  const resp = await fetch(`/api/series/${seriesId}/checkout-bundle`, {
+  const resp = await fetch(apiUrl(`/api/series/${seriesId}/checkout-bundle`), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
   });
@@ -91,7 +92,7 @@ export const createBundleCheckout = async ({ seriesId }) => {
  * too low — caller should route to the topup flow.
  */
 export const unlockEpisode = async ({ episodeId }) => {
-  const resp = await fetch(`/api/episodes/${episodeId}/unlock`, {
+  const resp = await fetch(apiUrl(`/api/episodes/${episodeId}/unlock`), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
   });
@@ -106,7 +107,7 @@ export const unlockEpisode = async ({ episodeId }) => {
  * When reason='locked', `locked` contains { price, balance }.
  */
 export const fetchEpisodeAccess = async ({ episodeId }) => {
-  const resp = await fetch(`/api/episodes/${episodeId}/access`, {
+  const resp = await fetch(apiUrl(`/api/episodes/${episodeId}/access`), {
     method: 'GET',
     headers: await authedHeaders(),
   });

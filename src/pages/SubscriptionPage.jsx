@@ -14,6 +14,7 @@ import TokenBalanceCard from '../components/TokenBalanceCard';
 /* §2026-05-25 fei — Tokens tab (drama-pay topup) lives on this page now */
 import { fetchWalletBalance, createUcoinsCheckout } from '../api/dramaPayService';
 import useUcoinsWallet from '../hooks/useUcoinsWallet';
+import { apiUrl } from '../lib/apiBase';
 
 /* ─── Pricing data ───
  * `price` is the per-month figure for both billings (yearly tab renders the
@@ -211,7 +212,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
-        const r = await fetch('/api/lite/next-price', {
+        const r = await fetch(apiUrl('/api/lite/next-price'), {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
         if (r.ok) {
@@ -280,7 +281,7 @@ export default function SubscriptionPage({ isSmallScreen, currentTier: initialTi
         setIsProcessing(false);
         return;
       }
-      const res = await fetch('/api/stripe/checkout', {
+      const res = await fetch(apiUrl('/api/stripe/checkout'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,

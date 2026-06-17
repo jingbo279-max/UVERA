@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react';
+import { apiUrl } from '../lib/apiBase';
 import { createPortal } from 'react-dom';
 // §2026-06-12 i18n — react-i18next 'create' namespace. The legacy
 //   utils/i18n keys (videoFailTitle / creditsRefunded / segmentFailTitle /
@@ -60,7 +61,7 @@ function ensureStreamPoster(uidOrUrl, accessToken, pct) {
     if (!m || !accessToken) return;
     const body = { uid: m[1] };
     if (typeof pct === 'number' && pct > 0 && pct < 1) body.pct = pct;
-    fetch('/api/stream/set-poster-frame', {
+    fetch(apiUrl('/api/stream/set-poster-frame'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(body),
@@ -1053,7 +1054,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         const headers = session ? { 'Authorization': `Bearer ${session.access_token}` } : {};
-        const r = await fetch('/api/video-models', { headers });
+        const r = await fetch(apiUrl('/api/video-models'), { headers });
         if (r.ok) {
           const data = await r.json();
           if (data.success && Array.isArray(data.models) && data.models.length > 0) {
@@ -3420,7 +3421,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     if (uid) {
       for (let attempt = 0; attempt < 20; attempt++) {
         try {
-          const res = await fetch('/api/stream/enable-download', {
+          const res = await fetch(apiUrl('/api/stream/enable-download'), {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ uid }),
           });
@@ -3721,7 +3722,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('You must be logged in to upload videos.');
 
-      const initResp = await fetch('/api/user-videos/init-upload', {
+      const initResp = await fetch(apiUrl('/api/user-videos/init-upload'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -3810,7 +3811,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       });
 
       // Step 3: finalize — flip status to pending_review
-      const finalizeResp = await fetch('/api/user-videos/finalize', {
+      const finalizeResp = await fetch(apiUrl('/api/user-videos/finalize'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -4371,7 +4372,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('You must be logged in to save a series.');
 
-      const res = await fetch('/api/series/save', {
+      const res = await fetch(apiUrl('/api/series/save'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -4438,7 +4439,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       // Step 1: ensure the series is saved (implicit save if first publish)
       let seriesIdToPublish = currentSeriesId;
       if (!seriesIdToPublish) {
-        const saveRes = await fetch('/api/series/save', {
+        const saveRes = await fetch(apiUrl('/api/series/save'), {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${session.access_token}`,
@@ -4462,7 +4463,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       } else {
         // Always re-save current state right before publishing to make
         // sure the published card reflects the latest edits.
-        await fetch('/api/series/save', {
+        await fetch(apiUrl('/api/series/save'), {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${session.access_token}`,
@@ -4480,7 +4481,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       }
 
       // Step 2: publish
-      const pubRes = await fetch('/api/series/publish', {
+      const pubRes = await fetch(apiUrl('/api/series/publish'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -4518,7 +4519,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('You must be logged in.');
-      const res = await fetch('/api/series/archive', {
+      const res = await fetch(apiUrl('/api/series/archive'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -4594,7 +4595,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error('You must be logged in to upload videos.');
 
-        const initResp = await fetch('/api/internal-video/init-upload', {
+        const initResp = await fetch(apiUrl('/api/internal-video/init-upload'), {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${session.access_token}`,

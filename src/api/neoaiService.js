@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient';
 import { STYLES } from '../data/styles';
+import { apiUrl } from '../lib/apiBase';
 
 /* 2026-05-13 Leon — 共享 helper: 给 fetch 加 Bearer token (匿名用户也兼容)
    修复 generation_logs 96 条 NULL user_id 孤儿 bug
@@ -14,7 +15,7 @@ const authedHeaders = async (extra = {}) => {
 };
 
 // Upload Worker URL (Cloudflare Worker with R2 binding — no CORS issues)
-const UPLOAD_WORKER_URL = window.location.hostname === 'localhost' ? "http://localhost:8787/upload" : "/api/upload";
+const UPLOAD_WORKER_URL = apiUrl('/api/upload');
 const CUSTOM_DOMAIN = "https://asset.uvera.ai";
 
 /**
@@ -46,7 +47,7 @@ const sanitizeNeoUrl = (rawUrl) => {
 const uploadImageToNeodomainOSS = async (imageUrl, accessToken) => {
   if (!imageUrl) return null;
   try {
-    const res = await fetch('/api/migrate-image', {
+    const res = await fetch(apiUrl('/api/migrate-image'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ imageUrl, accessToken })
@@ -78,7 +79,7 @@ const mirrorImageToR2 = async (sourceUrl, accessToken = null) => {
   try {
     // Route through Worker server-side endpoint to bypass browser CORS limitations.
     // This handles Neodomain's dify/dev/... paths that require server-side access.
-    const res = await fetch('/api/mirror-to-r2', {
+    const res = await fetch(apiUrl('/api/mirror-to-r2'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sourceUrl, accessToken })
@@ -230,7 +231,7 @@ export const uploadToSecureOSS = async (file, opts = {}) => {
  */
 export const describeAsset = async (imageUrl) => {
   try {
-    const res = await fetch('/api/describe-image', {
+    const res = await fetch(apiUrl('/api/describe-image'), {
       method: 'POST',
       headers: await authedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ imageUrl })
@@ -262,7 +263,7 @@ export const describeAsset = async (imageUrl) => {
 export const extractPhotoDemographics = async (imageUrl) => {
   if (!imageUrl) return { age: 'unclear', gender: 'unclear', confidence: 0 };
   try {
-    const res = await fetch('/api/extract-photo-demographics', {
+    const res = await fetch(apiUrl('/api/extract-photo-demographics'), {
       method: 'POST',
       headers: await authedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ imageUrl })
@@ -351,7 +352,7 @@ export const generateConceptDesign = async (payload) => {
 
   console.log('🚀 [generateConceptDesign] → /api/generate-storyboard (OpenAI GPT-image-2). Has reference:', !!payload.sourceImageUrl, 'custom-style:', isCustom);
 
-  const res = await fetch('/api/generate-storyboard', {
+  const res = await fetch(apiUrl('/api/generate-storyboard'), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
@@ -449,7 +450,7 @@ export const generateImageAsset = async (payload) => {
 
   console.log('🎨 [generateImageAsset] → /api/generate-image (gpt-image-2 multimodal). refs:', referenceImageUrls.length, 'quality:', payload.quality || 'medium', 'size:', payload.size || '1536x1024');
 
-  const res = await fetch('/api/generate-image', {
+  const res = await fetch(apiUrl('/api/generate-image'), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
@@ -511,7 +512,7 @@ export const generateCharacterBoard = async (payload) => {
 
   console.log('🎭 [generateCharacterBoard] → /api/generate-character-board. Has reference:', !!payload.sourceImageUrl, 'custom-style:', !!isCustom, 'has protagonist:', !!payload.protagonist);
 
-  const res = await fetch('/api/generate-character-board', {
+  const res = await fetch(apiUrl('/api/generate-character-board'), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
@@ -556,7 +557,7 @@ export const generateCharacterBoard = async (payload) => {
 
 export const generateRandomIdeas = async (lang) => {
   try {
-    const res = await fetch('/api/generate-ideas', {
+    const res = await fetch(apiUrl('/api/generate-ideas'), {
       method: 'POST',
       headers: { ...(await authedHeaders()), 'Content-Type': 'application/json' },
       // §2026-06-12 — 传界面语言,worker 让 Gemini 按该语言生成灵感词。
@@ -585,7 +586,7 @@ export const generateRandomIdeas = async (lang) => {
  *   Output shape: { summary, mood, totalDuration, shots, segments[] }
  */
 export const generateMultiSegmentScript = async (payload) => {
-  const res = await fetch('/api/generate-multi-segment-script', {
+  const res = await fetch(apiUrl('/api/generate-multi-segment-script'), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -610,7 +611,7 @@ export const generateMultiSegmentScript = async (payload) => {
  *   error to user — typically a config issue worth surfacing not silenting).
  */
 export const certifyAsset = async (assetUrl, assetType = 'Image') => {
-  const res = await fetch('/api/byteplus/certify-asset', {
+  const res = await fetch(apiUrl('/api/byteplus/certify-asset'), {
     method: 'POST',
     headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ assetUrl, assetType }),
@@ -631,7 +632,7 @@ export const certifyAsset = async (assetUrl, assetType = 'Image') => {
  */
 export const expandCharacterSeed = async (hint, context) => {
   try {
-    const res = await fetch('/api/expand-character-seed', {
+    const res = await fetch(apiUrl('/api/expand-character-seed'), {
       method: 'POST',
       headers: await authedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ hint, context: context || null }),
@@ -647,7 +648,7 @@ export const expandCharacterSeed = async (hint, context) => {
 
 export const optimizePrompt = async (prompt) => {
   try {
-    const res = await fetch('/api/optimize-prompt', {
+    const res = await fetch(apiUrl('/api/optimize-prompt'), {
       method: 'POST',
       headers: await authedHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ prompt })
@@ -680,7 +681,7 @@ export const generateVolcengineVideo = async (payload) => {
     if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
   } catch { /* anonymous fallback OK */ }
 
-  const res = await fetch('/api/volcengine/video/submit', {
+  const res = await fetch(apiUrl('/api/volcengine/video/submit'), {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -724,7 +725,7 @@ export const generateVolcengineVideo = async (payload) => {
  * status values: 'queued' | 'running' | 'succeeded' | 'failed'
  */
 export const pollVolcengineVideoStatus = async (taskId) => {
-  const res = await fetch(`/api/volcengine/video/status/${taskId}`, { method: 'GET' });
+  const res = await fetch(apiUrl(`/api/volcengine/video/status/${taskId}`), { method: 'GET' });
   const data = await res.json();
   if (!data.success) throw new Error('Volcengine status poll failed: ' + (data.errMessage || 'unknown'));
   return {
@@ -744,7 +745,7 @@ export const pollVolcengineVideoStatus = async (taskId) => {
  */
 export const reconcileStuckVideos = async () => {
   try {
-    const res = await fetch('/api/video/reconcile-stuck', {
+    const res = await fetch(apiUrl('/api/video/reconcile-stuck'), {
       method: 'POST',
       headers: await authedHeaders({ 'Content-Type': 'application/json' }),
     });
@@ -782,7 +783,7 @@ export const uploadUrlToCloudflareStream = async (videoUrl, opts = {}) => {
       if (session?.access_token) authHeader = { 'Authorization': `Bearer ${session.access_token}` };
     } catch { /* anon = free routing */ }
 
-    const res = await fetch('/api/stream/upload-from-url', {
+    const res = await fetch(apiUrl('/api/stream/upload-from-url'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeader },
       body: JSON.stringify({

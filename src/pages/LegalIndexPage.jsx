@@ -6,6 +6,7 @@ import Footer from '../components/Footer.jsx';
 import GlobalLangSwitch from '../components/GlobalLangSwitch.jsx';
 import { useLegalLang } from '../components/LegalDocModal.jsx';
 import { ZhText } from '../utils/zhConvert';
+import { apiUrl } from '../lib/apiBase';
 
 /**
  * Public index of the Terms & Legal library — routed at bare /legal.
@@ -24,7 +25,7 @@ export default function LegalIndexPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/legal/docs')
+    fetch(apiUrl('/api/legal/docs'))
       .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then((d) => {
         if (cancelled) return;

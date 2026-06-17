@@ -16,6 +16,7 @@ import { pickAndUploadProfilePicture, PROFILE_PICTURE_KEY } from './profile/uplo
 // 现拆成 Subscription / Ucoin 两个子 tab,见 <WalletChannel> below。
 import SubscriptionPage, { UcoinsTopupTab } from './SubscriptionPage';
 import LegalDocModal from '../components/LegalDocModal.jsx';
+import { apiUrl } from '../lib/apiBase';
 import { setUserLang, useUserLang } from '../utils/i18n';
 import { ZhText } from '../utils/zhConvert';
 import TokenBalanceCard from '../components/TokenBalanceCard';
@@ -332,7 +333,7 @@ function WalletView({ isSmallScreen, credits = 0, tier = 'free' }) {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { alert(t('wallet.pleaseSignIn')); return; }
-      const res = await fetch('/api/stripe/customer-portal', {
+      const res = await fetch(apiUrl('/api/stripe/customer-portal'), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${session.access_token}` },
       });
@@ -873,14 +874,14 @@ function HelpView() {
 
     // Fetch admin-managed help articles. The Worker endpoint is public
     // (only published rows) — no auth header needed.
-    fetch('/api/help/articles')
+    fetch(apiUrl('/api/help/articles'))
       .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
       .then((data) => { if (!cancelled && data.success) setArticles(data.articles || []); })
       .catch((e) => { if (!cancelled) setArticlesError(String(e)); });
 
     // Legal docs list (titles only). Failure is non-fatal — the section
     // just shows its empty state.
-    fetch('/api/legal/docs')
+    fetch(apiUrl('/api/legal/docs'))
       .then((r) => r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`))
       .then((data) => { if (!cancelled && data.success) setLegalDocs(data.docs || []); })
       .catch(() => {});

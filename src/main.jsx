@@ -8,6 +8,7 @@ import IndexPage from '../index.jsx'
 import AdminLogin from './pages/admin/AdminLogin.jsx'
 import AdminDashboard from './pages/admin/AdminDashboard.jsx'
 import HeroARTest from './pages/HeroARTest.jsx'
+import { isNative } from './lib/platform'  // App 内隐藏 admin 路由
 // Global version-update toast — was previously mounted only inside
 // IndexPage, which meant standalone routes (/series/:id, /my-series,
 // /admin, /terms, ...) never showed the prompt to refresh after deploys.
@@ -110,8 +111,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               fallback 走 catch-all 逻辑落到 discover，等 Session 3 加
               activeSection='user-profile' 处理 + 渲染 UserProfilePage。 */}
           <Route path="/u/:userId" element={<IndexPage />} />
-          <Route path="/admin" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          {/* admin 仅 web 可见;App(Capacitor native)内不注册,隐藏后台 */}
+          {!isNative() && <Route path="/admin" element={<AdminLogin />} />}
+          {!isNative() && <Route path="/admin/dashboard" element={<AdminDashboard />} />}
           {/* Legal docs — §2026-06-11 the lawyer doc set (legal_docs table,
               admin-edited at ?tab=help) renders at /legal/:slug; bare /legal
               lists the whole library (public). Old /terms /privacy deep links

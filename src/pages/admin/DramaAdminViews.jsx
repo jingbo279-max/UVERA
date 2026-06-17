@@ -23,6 +23,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../api/supabaseClient';
+import { apiUrl } from '../../lib/apiBase';
 import {
   Coin, CircleNotch, Users, ChartBar, ArrowsClockwise, Trophy,
   X, PencilSimple, CheckCircle, Lock, Calendar, ArrowRight, Eye, EyeSlash,
@@ -1360,7 +1361,7 @@ export function PaymentLedgerView() {
     setRefundingId(row.ref_id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const resp = await fetch('/api/admin/drama/refund', {
+      const resp = await fetch(apiUrl('/api/admin/drama/refund'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session?.access_token || ''}`,

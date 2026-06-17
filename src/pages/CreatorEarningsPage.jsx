@@ -27,6 +27,7 @@ import {
   Trophy, FilmReel, Bank, Wallet, ArrowRight, X,
 } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
+import { apiUrl } from '../lib/apiBase';
 
 const STATUS_LABEL = {
   pending_confirm:   { labelKey: 'earnings.status.pendingConfirm',   color: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
@@ -337,7 +338,7 @@ function SettlementDetailModal({ settlement, seriesTitle, onClose, onConfirmed }
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('earnings.detail.signInFirst'));
-      const resp = await fetch(`/api/creator/settlements/${settlement.id}/confirm`, {
+      const resp = await fetch(apiUrl(`/api/creator/settlements/${settlement.id}/confirm`), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${session.access_token}`,

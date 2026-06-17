@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Warning, Check, CircleNotch } from '@phosphor-icons/react';
 import { supabase } from '../api/supabaseClient';
+import { apiUrl } from '../lib/apiBase';
 
 /**
  * Generic report-content modal — used on Discover cards, series detail
@@ -82,7 +83,7 @@ export default function ReportContentModal({ open, onClose, contentType, content
         if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
       } catch { /* anonymous OK */ }
 
-      const res = await fetch('/api/content-reports/submit', {
+      const res = await fetch(apiUrl('/api/content-reports/submit'), {
         method: 'POST',
         headers,
         body: JSON.stringify({

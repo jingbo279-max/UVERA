@@ -36,6 +36,7 @@ import TagManagementView from './TagManagementView';
 import TagAssignModal from './TagAssignModal';
 import { CONTENT_TAG_TREE, flattenAll } from '../../data/contentTags';
 import { fetchTagTree, fetchWorkTags, setWorkTags as apiSetWorkTags } from '../../api/tagService';
+import { apiUrl } from '../../lib/apiBase';
 
 // Reusable components
 
@@ -280,7 +281,7 @@ const CreditGrantsView = () => {
     setFixingId(order.orderNo);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch('/api/admin/grant-credits', {
+      const res = await fetch(apiUrl('/api/admin/grant-credits'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -318,7 +319,7 @@ const CreditGrantsView = () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
 
-      const res = await fetch('/api/admin/grant-credits', {
+      const res = await fetch(apiUrl('/api/admin/grant-credits'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -752,7 +753,7 @@ const UserVideosReviewView = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch(`/api/admin/user-videos/list?status=${filter}`, {
+      const r = await fetch(apiUrl(`/api/admin/user-videos/list?status=${filter}`), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const data = await r.json();
@@ -782,7 +783,7 @@ const UserVideosReviewView = () => {
     setReviewingId(id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/user-videos/review', {
+      const r = await fetch(apiUrl('/api/admin/user-videos/review'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -1616,7 +1617,7 @@ const ContentReportsView = () => {
     setResolvingId(id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/content-reports/resolve', {
+      const r = await fetch(apiUrl('/api/admin/content-reports/resolve'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -1845,7 +1846,7 @@ const TokenAdjustModal = ({ user, onClose, onDone }) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch('/api/admin/grant-credits', {
+      const r = await fetch(apiUrl('/api/admin/grant-credits'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -2075,7 +2076,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
       if (search.trim()) params.set('search', search.trim());
       params.set('perPage', '200');
 
-      const r = await fetch(`/api/admin/users/list?${params.toString()}`, {
+      const r = await fetch(apiUrl(`/api/admin/users/list?${params.toString()}`), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       /* 2026-05-12 防御: r.json() 在 r.body 为空 (401/204/CF cold-start) 时
@@ -2147,7 +2148,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
     setActing({ id: userId, action: 'role' });
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/users/update-role', {
+      const r = await fetch(apiUrl('/api/admin/users/update-role'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -2193,7 +2194,7 @@ const UsersView = ({ users: legacyUsers, setUsers: setLegacyUsers, mode = 'users
     setActing({ id: userId, action: 'ban' });
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/users/ban', {
+      const r = await fetch(apiUrl('/api/admin/users/ban'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -2565,7 +2566,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error(t('common.notSignedIn'));
-        const r = await fetch(`/api/admin/orders/refund-context?orderNo=${encodeURIComponent(order.orderNo)}`, {
+        const r = await fetch(apiUrl(`/api/admin/orders/refund-context?orderNo=${encodeURIComponent(order.orderNo)}`), {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
         const data = await r.json();
@@ -2631,7 +2632,7 @@ const RefundModal = ({ order, onClose, onDone }) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch('/api/admin/orders/refund', {
+      const r = await fetch(apiUrl('/api/admin/orders/refund'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -2937,7 +2938,7 @@ const OrderDetailDrawer = ({ orderNo, onClose, onRefund, onVoid, onRestore }) =>
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error(t('common.notSignedIn'));
-        const r = await fetch(`/api/admin/orders/details?orderNo=${encodeURIComponent(orderNo)}`, {
+        const r = await fetch(apiUrl(`/api/admin/orders/details?orderNo=${encodeURIComponent(orderNo)}`), {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
         const d = await r.json();
@@ -3270,7 +3271,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch(`/api/admin/stripe/reconcile?days=${days}`, {
+      const r = await fetch(apiUrl(`/api/admin/stripe/reconcile?days=${days}`), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const d = await r.json();
@@ -3294,7 +3295,7 @@ const ReconcileModal = ({ open, onClose, onImported }) => {
     setImportingId(id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/stripe/reconcile/import', {
+      const r = await fetch(apiUrl('/api/admin/stripe/reconcile/import'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -3597,7 +3598,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       params.set('page', String(page));
       params.set('perPage', String(perPage));
 
-      const r = await fetch(`/api/admin/orders/list?${params.toString()}`, {
+      const r = await fetch(apiUrl(`/api/admin/orders/list?${params.toString()}`), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const data = await r.json();
@@ -3631,7 +3632,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
         if (showVoided) params.set('voided', 'include');
         params.set('page', String(pageN));
         params.set('perPage', String(EXPORT_PER_PAGE));
-        const r = await fetch(`/api/admin/orders/list?${params.toString()}`, {
+        const r = await fetch(apiUrl(`/api/admin/orders/list?${params.toString()}`), {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
         const data = await r.json();
@@ -3728,7 +3729,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
       setActing(order.orderNo);
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        const r = await fetch('/api/admin/orders/void', {
+        const r = await fetch(apiUrl('/api/admin/orders/void'), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ orderNo: order.orderNo, void: false })
@@ -3752,7 +3753,7 @@ const OrdersView = ({ onTotalsChange, onDataChanged }) => {
     setActing(order.orderNo);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/orders/void', {
+      const r = await fetch(apiUrl('/api/admin/orders/void'), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderNo: order.orderNo, void: true, reason: reason.trim() })
@@ -4863,7 +4864,7 @@ const HelpArticlesView = () => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/help/articles', {
+      const r = await fetch(apiUrl('/api/admin/help/articles'), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const d = await r.json();
@@ -4916,7 +4917,7 @@ const HelpArticlesView = () => {
     if (!window.confirm(t('help.confirm.delete', { title }))) return;
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`/api/admin/help/articles/${id}`, {
+      const r = await fetch(apiUrl(`/api/admin/help/articles/${id}`), {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
@@ -5212,7 +5213,7 @@ const LegalDocsView = () => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/legal/docs', {
+      const r = await fetch(apiUrl('/api/admin/legal/docs'), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const d = await r.json();
@@ -5263,7 +5264,7 @@ const LegalDocsView = () => {
     if (!window.confirm(t('legal.confirm.delete', { title }))) return;
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`/api/admin/legal/docs/${id}`, {
+      const r = await fetch(apiUrl(`/api/admin/legal/docs/${id}`), {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
@@ -5606,7 +5607,7 @@ const DevLogView = () => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/dev-log', {
+      const r = await fetch(apiUrl('/api/admin/dev-log'), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const d = await r.json();
@@ -5657,7 +5658,7 @@ const DevLogView = () => {
     if (!window.confirm(`Delete dev log entry "${entry.title}" (${entry.entry_date})?\n\nThis is a hard delete — no undo.`)) return;
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`/api/admin/dev-log/${entry.id}`, {
+      const r = await fetch(apiUrl(`/api/admin/dev-log/${entry.id}`), {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
@@ -5991,7 +5992,7 @@ const TeamChatView = () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error('Not signed in');
         if (!cancelled) setMeId(session.user.id);
-        const r = await fetch('/api/admin/team-chat/messages?limit=200', {
+        const r = await fetch(apiUrl('/api/admin/team-chat/messages?limit=200'), {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
         const d = await r.json();
@@ -6050,7 +6051,7 @@ const TeamChatView = () => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/team-chat/send', {
+      const r = await fetch(apiUrl('/api/admin/team-chat/send'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -6094,7 +6095,7 @@ const TeamChatView = () => {
     ));
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/team-chat/set-status', {
+      const r = await fetch(apiUrl('/api/admin/team-chat/set-status'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -6111,7 +6112,7 @@ const TeamChatView = () => {
       // Pessimistic reload to undo the optimistic update
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        const rr = await fetch('/api/admin/team-chat/messages?limit=200', {
+        const rr = await fetch(apiUrl('/api/admin/team-chat/messages?limit=200'), {
           headers: { 'Authorization': `Bearer ${session.access_token}` }
         });
         const dd = await rr.json();
@@ -6139,7 +6140,7 @@ const TeamChatView = () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
-        const r = await fetch('/api/admin/team-chat/mark-read', {
+        const r = await fetch(apiUrl('/api/admin/team-chat/mark-read'), {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${session.access_token}`,
@@ -6174,7 +6175,7 @@ const TeamChatView = () => {
     if (unread.length === 0) return;
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/team-chat/mark-read', {
+      const r = await fetch(apiUrl('/api/admin/team-chat/mark-read'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -7223,7 +7224,7 @@ const RuntimeSettingsCard = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch('/api/admin/system-settings', {
+      const r = await fetch(apiUrl('/api/admin/system-settings'), {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       const d = await r.json();
@@ -7250,7 +7251,7 @@ const RuntimeSettingsCard = () => {
     setSavingKey(key);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/admin/system-settings/update', {
+      const r = await fetch(apiUrl('/api/admin/system-settings/update'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -7612,7 +7613,7 @@ const OpenAITestCard = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch('/api/admin/openai/test', {
+      const r = await fetch(apiUrl('/api/admin/openai/test'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -7783,7 +7784,7 @@ const BytePlusTestCard = () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error(t('common.notSignedIn'));
-      const r = await fetch('/api/admin/byteplus/test', {
+      const r = await fetch(apiUrl('/api/admin/byteplus/test'), {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${session.access_token}`,
@@ -7941,7 +7942,7 @@ const MigrateVideosCard = () => {
   };
 
   const callBatch = async (jwt, opts) => {
-    const res = await fetch('/api/admin/migrate-videos-to-stream', {
+    const res = await fetch(apiUrl('/api/admin/migrate-videos-to-stream'), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(opts),
@@ -7965,7 +7966,7 @@ const MigrateVideosCard = () => {
     setStreamStatus({ loading: true });
     try {
       const jwt = await getJwt();
-      const res = await fetch('/api/admin/check-stream-status', {
+      const res = await fetch(apiUrl('/api/admin/check-stream-status'), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${jwt}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ limit: 50 }),
@@ -8296,7 +8297,7 @@ const SystemSettingsView = () => {
     setIsTesting(true);
     setTestResult(t('system.arkTest.submitting'));
     try {
-      const res = await fetch('/api/volcengine/video/submit', {
+      const res = await fetch(apiUrl('/api/volcengine/video/submit'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
