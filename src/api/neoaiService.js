@@ -554,11 +554,13 @@ export const generateCharacterBoard = async (payload) => {
 };
 
 
-export const generateRandomIdeas = async () => {
+export const generateRandomIdeas = async (lang) => {
   try {
     const res = await fetch('/api/generate-ideas', {
       method: 'POST',
-      headers: await authedHeaders()
+      headers: { ...(await authedHeaders()), 'Content-Type': 'application/json' },
+      // §2026-06-12 — 传界面语言,worker 让 Gemini 按该语言生成灵感词。
+      body: JSON.stringify({ lang: lang || 'en' })
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.errMessage);

@@ -188,57 +188,16 @@ const MOCK_SCRIPT = {
 };
 
 /* ── STATIC CREATIVE PROMPTS (50 items) ── */
-const STATIC_PROMPTS = [
-  { emoji: '☕', text: 'A barista pulls a perfect espresso in afternoon sunlight, then looks up and smiles' },
-  { emoji: '🌊', text: 'On a seaside cliff, a girl spreads her arms to the wind, dress fluttering' },
-  { emoji: '🍜', text: 'Late-night street food cart — the cook tosses noodles in a sizzling wok' },
-  { emoji: '🌸', text: 'Under cherry blossoms, a boy gently places a fallen petal in a girl\'s hair' },
-  { emoji: '🏙️', text: 'Neon-soaked city street — a lone detective lights a cigarette in the rain' },
-  { emoji: '🎻', text: 'In an empty concert hall, a violinist plays with closed eyes as tears fall' },
-  { emoji: '🚀', text: 'An astronaut steps onto an unknown planet, removes their helmet, breathes deep' },
-  { emoji: '🦊', text: 'Deep forest cabin — a witch brews potion as snow drifts past the window' },
-  { emoji: '⚔️', text: 'Ancient battlefield at dusk — a general unsheaths a battle-worn sword' },
-  { emoji: '🎭', text: 'Backstage at a theatre, a dancer adjusts her red dress one last time in the mirror' },
-  { emoji: '🌧️', text: 'A rainy bus stop at night — two strangers share a single broken umbrella' },
-  { emoji: '🐉', text: 'Between mountain peaks, a massive dragon roars and takes flight' },
-  { emoji: '🎸', text: 'Underground basement venue — a punk band tears through a furious set' },
-  { emoji: '📸', text: 'A war photographer crouches behind sandbags and captures the explosion' },
-  { emoji: '🐱', text: 'Sun-drenched balcony — an orange tabby stretches and topples a flowerpot' },
-  { emoji: '❄️', text: 'Beneath the aurora, a husky team pulls a sled across the snow at full speed' },
-  { emoji: '🚂', text: 'A steam train hisses smoke as it pulls into a magic academy platform' },
-  { emoji: '🔬', text: 'In a sterile lab, a scientist smiles at glowing cells under the microscope' },
-  { emoji: '🏴‍☠️', text: 'Storm-tossed seas — a pirate captain swings a cutlass and shouts orders' },
-  { emoji: '🏮', text: 'A small girl carries a paper rabbit lantern through a Lunar New Year festival crowd' },
-  { emoji: '🤖', text: 'Cyberpunk back-alley — a robot sheds a single luminous blue tear' },
-  { emoji: '🎪', text: 'Inside a circus tent, a clown removes his mask to reveal an exhausted face' },
-  { emoji: '🏹', text: 'Deep elven forest — an archer draws back her bow, aiming at unseen shadows' },
-  { emoji: '🛹', text: 'Skatepark at golden hour — a kid lands a perfect kickflip' },
-  { emoji: '🍷', text: 'Luxury cruise dinner — a socialite swirls red wine, her gaze drifting' },
-  { emoji: '🌋', text: 'On a volcano rim, an explorer wipes sweat as molten lava churns below' },
-  { emoji: '🎹', text: 'Amid post-war ruins, a soldier plays a lullaby on a battered piano' },
-  { emoji: '🧜‍♀️', text: 'A mermaid weaves through coral reefs and schools of bright fish' },
-  { emoji: '🚁', text: 'A helicopter hovers above a skyscraper as an agent rappels down' },
-  { emoji: '🌻', text: 'A girl in a straw hat runs through an endless field of sunflowers' },
-  { emoji: '🥋', text: 'A martial-arts dojo — students drenched in sweat practice spinning kicks' },
-  { emoji: '🧛‍♂️', text: 'Moonlit castle balcony — a vampire lord gazes over the sleeping village' },
-  { emoji: '🛸', text: 'A farmer stands stunned in a crop circle as a beam of light descends' },
-  { emoji: '🧗‍♀️', text: 'On a sheer snowy cliff, a climber strains to clip a safety carabiner' },
-  { emoji: '🎨', text: 'A street artist in Montmartre sketches a couple in love' },
-  { emoji: '🦈', text: 'Deep blue ocean — a diver passes within arm\'s reach of a great white shark' },
-  { emoji: '🏥', text: 'A weary surgeon finishes a ten-hour operation in a quiet ER' },
-  { emoji: '🧚‍♂️', text: 'A tiny fairy beats translucent wings, gathering dew from a leaf at dawn' },
-  { emoji: '🏎️', text: 'An F1 car screams across the finish line, the driver cheering in the cockpit' },
-  { emoji: '⛺', text: 'Travelers under a starry sky play guitar around the campfire and sing of home' },
-  { emoji: '🤠', text: 'Outside a Western saloon, a cowboy tips his hat and draws his revolver' },
-  { emoji: '🧶', text: 'A grandmother knits by a warm hearth, golden retriever asleep at her feet' },
-  { emoji: '🏜️', text: 'In a wasteland, a scavenger digs an old phone out of the yellow sand' },
-  { emoji: '🕵️‍♀️', text: 'In an antique-shop basement, a detective examines a cipher box with a magnifier' },
-  { emoji: '🏄‍♂️', text: 'A surfer threads the inside of a Hawaiian barrel wave' },
-  { emoji: '🥷', text: 'Deep bamboo grove — a ninja leaps spectrally through the canopy' },
-  { emoji: '🏺', text: 'Inside a pharaoh\'s tomb, an archaeologist\'s torch reveals mysterious murals' },
-  { emoji: '🏇', text: 'On the racetrack, a jockey leans low and sprints toward the finish' },
-  { emoji: '🎢', text: 'A rollercoaster crests the highest peak — every rider holds their breath' },
-  { emoji: '🧘‍♀️', text: 'In a misty temple courtyard at dawn, a monk strikes a deep ancient bell' }
+/* §2026-06-12 — 灵感提示词改 i18n:文本移入 create.json `inspiration` 数组
+ * (en/zh-CN 各 50,zh-TW 构建时 OpenCC 转),按界面语言出,避免与 AI 灯感词
+ * (worker /api/generate-ideas 也按 lang 生成)中英混排。此处只保留 emoji,
+ * 与 inspiration 数组按下标配对(顺序必须一致)。 */
+const STATIC_PROMPT_EMOJIS = [
+  '☕','🌊','🍜','🌸','🏙️','🎻','🚀','🦊','⚔️','🎭',
+  '🌧️','🐉','🎸','📸','🐱','❄️','🚂','🔬','🏴‍☠️','🏮',
+  '🤖','🎪','🏹','🛹','🍷','🌋','🎹','🧜‍♀️','🚁','🌻',
+  '🥋','🧛‍♂️','🛸','🧗‍♀️','🎨','🦈','🏥','🧚‍♂️','🏎️','⛺',
+  '🤠','🧶','🏜️','🕵️‍♀️','🏄‍♂️','🥷','🏺','🏇','🎢','🧘‍♀️'
 ];
 
 /**
@@ -1386,11 +1345,16 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
   useEffect(() => {
     // Set up initial random bubbles when entering step 1
     if (step === 1 && promptBubbles.length === 0) {
-      const shuffled = [...STATIC_PROMPTS].sort(() => 0.5 - Math.random());
+      // 按界面语言取 inspiration 文本(数组),与 emoji 按下标配对。
+      const texts = t('inspiration', { returnObjects: true });
+      const localized = Array.isArray(texts)
+        ? STATIC_PROMPT_EMOJIS.map((emoji, i) => ({ emoji, text: texts[i] || '' }))
+        : [];
+      const shuffled = [...localized].sort(() => 0.5 - Math.random());
       setPromptBubbles(shuffled.slice(0, 8));
-      
-      // Async fetch new AI ideas in background
-      generateRandomIdeas().then(newIdeas => {
+
+      // Async fetch new AI ideas in background — 按界面语言生成,避免混排。
+      generateRandomIdeas(i18n.language).then(newIdeas => {
         if (newIdeas && newIdeas.length > 0) {
           setPromptBubbles(prev => {
             // Keep first 4 static, replace last 4 with AI generated

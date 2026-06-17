@@ -721,7 +721,10 @@
 //   old chunk hashes and mask all of the above.
 // v135 (2026-06-12): VideoEditor prompt seeds + sentence templates follow
 //       UI language (zh keeps Chinese, en/zh-TW emit translated prompt).
-const CACHE_NAME = 'uvera-v135';
+// v136 (2026-06-12): inspiration prompts follow UI language — 50 static
+//       prompts moved to create.json (en/zh-CN, zh-TW built), AI ideas
+//       endpoint (/api/generate-ideas) now generates in the request lang.
+const CACHE_NAME = 'uvera-v136';
 const VIDEO_SEGMENT_CACHE = 'uvera-video-segments-v1';
 const VIDEO_MANIFEST_CACHE = 'uvera-video-manifests-v1';
 const VIDEO_IMAGE_CACHE = 'uvera-video-images-v1';
