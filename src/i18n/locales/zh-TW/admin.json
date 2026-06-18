@@ -54,6 +54,22 @@
       "next": "下一頁"
     }
   },
+  "login": {
+    "checkingSession": "正在檢查登錄狀態…",
+    "title": "管理後臺",
+    "subtitle": "請使用管理員賬號登錄",
+    "emailPlaceholder": "郵箱",
+    "passwordPlaceholder": "密碼",
+    "authenticating": "登錄中...",
+    "submit": "進入後臺"
+  },
+  "userChip": {
+    "copied": "已複製!",
+    "copyId": "複製用戶 ID:{{id}}",
+    "openProfileTitle": "在新標籤頁打開用戶主頁",
+    "unknown": "未知",
+    "openProfilePrefix": "打開主頁 · {{id}}"
+  },
   "credits": {
     "grantFailed": "發放失敗",
     "alert": {

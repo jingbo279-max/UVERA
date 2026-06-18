@@ -1,4 +1,5 @@
 import React, { useId, useState, useRef, forwardRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from '@phosphor-icons/react';
 
 /**
@@ -82,6 +83,7 @@ export const TextField = forwardRef(function TextField({
   onBlur,
   ...rest
 }, forwardedRef) {
+  const { t } = useTranslation('common');
   const autoId = useId();
   const inputId = id ?? autoId;
   const [isFocused, setIsFocused] = useState(false);
@@ -207,7 +209,7 @@ export const TextField = forwardRef(function TextField({
         <span className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7">
           <button
             type="button"
-            aria-label="Clear"
+            aria-label={t('actions.clear')}
             onClick={handleClear}
             onMouseDown={(e) => e.preventDefault()}
             tabIndex={-1}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { setUserLang, useUserLang, SUPPORTED_LANGS } from '../utils/i18n';
 
 /**
@@ -10,12 +11,13 @@ import { setUserLang, useUserLang, SUPPORTED_LANGS } from '../utils/i18n';
 const LABELS = { en: 'English', 'zh-CN': '简体中文', 'zh-TW': '繁體中文' };
 
 export default function GlobalLangSwitch({ className = '' }) {
+  const { t } = useTranslation('common');
   const lang = useUserLang();
   return (
     <select
       value={lang}
       onChange={(e) => setUserLang(e.target.value)}
-      aria-label="Language"
+      aria-label={t('nav.language')}
       className={`text-xs px-2 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 focus:outline-none focus:border-accent cursor-pointer ${className}`}
     >
       {SUPPORTED_LANGS.map((l) => (

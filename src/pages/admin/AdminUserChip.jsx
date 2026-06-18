@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Copy, Check, ArrowSquareOut } from '@phosphor-icons/react';
 import { supabase } from '../../api/supabaseClient';
 
@@ -67,6 +68,7 @@ function openProfile(userId) {
 }
 
 export function CopyIdButton({ id, size = 13, className = '' }) {
+  const { t } = useTranslation('admin');
   const [copied, setCopied] = useState(false);
   if (!id) return null;
   return (
@@ -81,7 +83,7 @@ export function CopyIdButton({ id, size = 13, className = '' }) {
         });
       }}
       className={`p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer flex-shrink-0 ${className}`}
-      title={copied ? 'Copied!' : `Copy user ID: ${id}`}
+      title={copied ? t('userChip.copied') : t('userChip.copyId', { id })}
     >
       {copied ? <Check size={size} className="text-emerald-400" /> : <Copy size={size} />}
     </button>
@@ -89,13 +91,14 @@ export function CopyIdButton({ id, size = 13, className = '' }) {
 }
 
 export function OpenProfileButton({ userId, size = 13, className = '' }) {
+  const { t } = useTranslation('admin');
   if (!userId) return null;
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); openProfile(userId); }}
       className={`p-1 rounded text-zinc-500 hover:text-blue-300 hover:bg-zinc-800 transition-colors cursor-pointer flex-shrink-0 ${className}`}
-      title="Open user profile in new tab"
+      title={t('userChip.openProfileTitle')}
     >
       <ArrowSquareOut size={size} />
     </button>
@@ -109,6 +112,7 @@ export default function AdminUserChip({
   variant = 'full',
   className = '',
 }) {
+  const { t } = useTranslation('admin');
   const resolved = useUsername(userId, displayName);
 
   if (variant === 'actions') {
@@ -121,7 +125,7 @@ export default function AdminUserChip({
   }
 
   const label = resolved || displayName
-    || (userId ? userId.slice(0, 8) + '…' : 'Unknown');
+    || (userId ? userId.slice(0, 8) + '…' : t('userChip.unknown'));
 
   return (
     <span className={`inline-flex items-center gap-1.5 min-w-0 ${className}`}>
@@ -133,7 +137,7 @@ export default function AdminUserChip({
         onClick={(e) => { e.stopPropagation(); openProfile(userId); }}
         disabled={!userId}
         className="text-sm text-zinc-200 hover:text-blue-300 truncate transition-colors cursor-pointer text-left disabled:cursor-default disabled:hover:text-zinc-200"
-        title={userId ? `Open profile · ${userId}` : ''}
+        title={userId ? t('userChip.openProfilePrefix', { id: userId }) : ''}
       >
         {label}
       </button>

@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useRef, useEffect, useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Play, CaretDown } from '@phosphor-icons/react';
 import UnifiedVideoPlayer from './UnifiedVideoPlayer';
 import { getMainPaddingLeft } from '../hooks/useSidebarState';
@@ -8,15 +9,17 @@ const Spline = lazy(() => import('@splinetool/react-spline'));
 /* ─── Hero slide definitions (background + text paired) ─── */
 const SEKO_VIDEO_URL = 'https://seko-resource.sensetime.com/STS/animo/dev/resource/publicVideo/videos/landing_video.mov';
 
+/* Text fields hold i18n keys (discover:hero.*) resolved via t() at render time;
+ * `title` for spline/sound is brand copy and stays literal. */
 const HERO_SLIDES = [
   {
     id: 'spline',
     type: 'spline',
     content: {
-      eyebrow:     'Dream with AI',
-      title:       'Universal Gateway',
-      description: 'to Hybrid Futures.',
-      cta: [{ label: "Share your inspiration, and the AI will craft content & generate videos for you.", input: true }],
+      eyebrowKey:     'hero.spline.eyebrow',
+      title:          'Universal Gateway',
+      descriptionKey: 'hero.spline.description',
+      cta: [{ labelKey: 'hero.spline.ctaPlaceholder', input: true }],
     },
   },
   {
@@ -24,10 +27,10 @@ const HERO_SLIDES = [
     type: 'video',
     src: SEKO_VIDEO_URL,
     content: {
-      eyebrow:     'AI Video',
-      title:       'Create Worlds',
-      description: 'Transform ideas into cinematic reality.',
-      cta: [{ label: "Describe your vision and let AI bring it to life.", input: true }],
+      eyebrowKey:     'hero.seko.eyebrow',
+      titleKey:       'hero.seko.title',
+      descriptionKey: 'hero.seko.description',
+      cta: [{ labelKey: 'hero.seko.ctaPlaceholder', input: true }],
     },
   },
   {
@@ -35,10 +38,10 @@ const HERO_SLIDES = [
     type: 'gradient',
     gradient: 'linear-gradient(135deg, #0c0c1d 0%, #1b1b3a 50%, #2d1b69 100%)',
     content: {
-      eyebrow:     'Sound Studio',
-      title:       'Hear the Future',
-      description: 'AI-powered music and sound design.',
-      cta: [{ label: "Hum a melody, describe a mood — AI composes the rest.", input: true }],
+      eyebrowKey:     'hero.sound.eyebrow',
+      title:          'Hear the Future',
+      descriptionKey: 'hero.sound.description',
+      cta: [{ labelKey: 'hero.sound.ctaPlaceholder', input: true }],
     },
   },
 ];
@@ -232,6 +235,12 @@ export function HeroContent({
   hero, sidebarMode, scrollContainer, onCtaClick, onScrollDown,
   activeSlide, setActiveSlide, totalSlides,
 }) {
+  const { t } = useTranslation('discover');
+  /* Resolve a slide field that may hold an i18n key (preferred) or a literal string. */
+  const resolveText = useCallback(
+    (keyVal, literalVal) => (keyVal ? t(keyVal) : (literalVal ?? '')),
+    [t],
+  );
   const { content } = hero ?? HOME_HERO;
   const isCarousel = !hero;
   /* For carousel: text comes from the active slide; for channel pages: static content */
@@ -354,49 +363,52 @@ export function HeroContent({
                 className="absolute inset-0 flex flex-col items-center justify-center transition-opacity duration-700 ease-in-out"
                 style={{ opacity: i === activeSlide ? 1 : 0, pointerEvents: i === activeSlide ? 'auto' : 'none' }}
               >
-                <p className="text-sm font-medium tracking-widest uppercase mb-3 opacity-80">{sc.eyebrow}</p>
+                <p className="text-sm font-medium tracking-widest uppercase mb-3 opacity-80">{resolveText(sc.eyebrowKey, sc.eyebrow)}</p>
                 <h2
                   className="text-7xl font-medium mb-4 tracking-tight whitespace-nowrap"
                   style={{ fontFamily: "'Crimson Pro', 'Georgia', serif", lineHeight: 1.1 }}
-                >{sc.title}</h2>
-                <p className="text-lg mb-8 opacity-80 max-w-[576px] leading-relaxed">{sc.description}</p>
+                >{resolveText(sc.titleKey, sc.title)}</h2>
+                <p className="text-lg mb-8 opacity-80 max-w-[576px] leading-relaxed">{resolveText(sc.descriptionKey, sc.description)}</p>
 
                 <div className="flex pointer-events-auto flex-row items-center justify-center gap-3 w-full max-w-[640px]">
-                  {sc.cta.map(({ label, input }) => input ? (
-                    <div
-                      key={label}
-                      onClick={() => onCtaClick?.(label)}
-                      className="cursor-pointer w-full"
-                      style={{
-                        display: 'flex', alignItems: 'center', borderRadius: '9999px',
-                        padding: '12px 24px', height: '48px', fontSize: '14px', lineHeight: '20px',
-                        color: 'rgba(255,255,255,0.45)',
-                        backgroundColor: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
-                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                      }}
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
-                    </div>
-                  ) : (
-                    <button
-                      key={label}
-                      onClick={() => onCtaClick?.(label)}
-                      style={{
-                        ...pillBase,
-                        backgroundColor: 'rgba(255,255,255,0.06)',
-                        color: 'rgba(255,255,255,0.85)',
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
-                      }}
-                      onMouseEnter={onSecondaryHover}
-                      onMouseLeave={offSecondaryHover}
-                    >
-                      <div data-hover-overlay style={pillHoverOverlay} />
-                      <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
-                    </button>
-                  ))}
+                  {sc.cta.map(({ label, labelKey, input }) => {
+                    const ctaLabel = resolveText(labelKey, label);
+                    return input ? (
+                      <div
+                        key={ctaLabel}
+                        onClick={() => onCtaClick?.(ctaLabel)}
+                        className="cursor-pointer w-full"
+                        style={{
+                          display: 'flex', alignItems: 'center', borderRadius: '9999px',
+                          padding: '12px 24px', height: '48px', fontSize: '14px', lineHeight: '20px',
+                          color: 'rgba(255,255,255,0.45)',
+                          backgroundColor: 'rgba(255,255,255,0.06)',
+                          border: '1px solid rgba(255,255,255,0.15)',
+                          backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }}
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{ctaLabel}</span>
+                      </div>
+                    ) : (
+                      <button
+                        key={ctaLabel}
+                        onClick={() => onCtaClick?.(ctaLabel)}
+                        style={{
+                          ...pillBase,
+                          backgroundColor: 'rgba(255,255,255,0.06)',
+                          color: 'rgba(255,255,255,0.85)',
+                          border: '1px solid rgba(255,255,255,0.2)',
+                          backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+                        }}
+                        onMouseEnter={onSecondaryHover}
+                        onMouseLeave={offSecondaryHover}
+                      >
+                        <div data-hover-overlay style={pillHoverOverlay} />
+                        <span style={{ position: 'relative', zIndex: 1 }}>{ctaLabel}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );

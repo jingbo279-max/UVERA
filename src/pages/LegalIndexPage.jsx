@@ -43,9 +43,9 @@ export default function LegalIndexPage() {
   }, []);
 
   useEffect(() => {
-    document.title = 'Terms & Legal · UVERA';
+    document.title = t('legal.indexDocTitle');
     return () => { document.title = 'UVERA'; };
-  }, []);
+  }, [t]);
 
   return (
     <div className="min-h-dvh flex flex-col bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200">

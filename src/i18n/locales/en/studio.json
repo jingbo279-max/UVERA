@@ -215,6 +215,8 @@
       "done": "Edit complete"
     },
     "editFailed": "Edit failed: {{message}}",
+    "errorTimeout": "Timed out",
+    "errorFailed": "Render failed",
     "seeds": {
       "time": "seconds 0–2",
       "space": "bottom left",

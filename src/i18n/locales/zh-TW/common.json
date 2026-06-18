@@ -36,5 +36,33 @@
       "creator": "升級 Studio",
       "studio": "升級 Business"
     }
+  },
+  "actions": {
+    "clear": "清除"
+  },
+  "player": {
+    "play": "播放",
+    "pause": "暫停",
+    "seek": "進度",
+    "repeat": "循環",
+    "repeatOne": "單曲循環",
+    "repeatAll": "列表循環",
+    "previous": "上一個",
+    "next": "下一個",
+    "autoplay": "自動播放",
+    "autoplayOn": "已開啟自動播放",
+    "autoplayOff": "已關閉自動播放",
+    "volume": "音量",
+    "mute": "靜音",
+    "unmute": "取消靜音",
+    "resolution": "清晰度",
+    "playbackSpeed": "播放速度",
+    "speed": "倍速",
+    "download": "下載",
+    "pip": "畫中畫",
+    "exitPip": "退出畫中畫",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出全屏",
+    "auto": "自動"
   }
 }

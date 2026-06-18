@@ -8527,7 +8527,7 @@ export default function AdminDashboard() {
   const menuItems = allMenuItems.filter(m => !m.requiresSuper || isSuperAdmin);
 
   if (loading) {
-    return <div className="min-h-screen bg-black flex items-center justify-center text-zinc-500">Loading dashboard...</div>;
+    return <div className="min-h-screen bg-black flex items-center justify-center text-zinc-500">{t('common.loading')}</div>;
   }
 
   return (

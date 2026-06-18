@@ -264,7 +264,11 @@
     "seedancePipelineFailedTitle": "Seedance render pipeline failed",
     "backToImageConfirm": "Returned to the image confirmation page. Confirm the image to retry the full render.",
     "noWorkId": "No work ID found. The video might not be saved yet.",
-    "publishFailed": "Publish failed: {{message}}"
+    "publishFailed": "Publish failed: {{message}}",
+    "imageGenFailed": "Image generation failed",
+    "videoTimedOut": "Video generation timed out",
+    "videoTimedOutLong": "Video generation timed out (over 30 minutes). Please retry or check system status.",
+    "segmentTimedOut": "Segment video timed out (over 30 minutes)."
   },
   "modes": {
     "quick": "Quick Mode",
@@ -319,7 +323,8 @@
     "tosLinkText": "Terms of Service",
     "agreeSuffix": ".",
     "reviewNote": "~48h review before publishing.",
-    "submitForReview": "Submit for review"
+    "submitForReview": "Submit for review",
+    "notSignedIn": "You must be logged in to upload videos."
   },
   "share": {
     "text": "Check out the cinematic video I generated on UVERA.ai: {{url}}",
@@ -381,7 +386,10 @@
     "publishing": "Publishing…",
     "republish": "Republish",
     "republishToDiscover": "Republish to Discover",
-    "publishToDiscover": "Publish to Discover"
+    "publishToDiscover": "Publish to Discover",
+    "notSignedInSave": "You must be logged in to save a series.",
+    "notSignedInPublish": "You must be logged in to publish.",
+    "notSignedIn": "You must be logged in."
   },
   "sequel": {
     "recasting": "Recasting {{title}}…",
@@ -419,7 +427,9 @@
     "noActorPrefix": "No Actor yet —",
     "createInLibrary": "create one in Library",
     "noActorSuffix": "first.",
-    "recentAssets": "Recent assets (tap to add)"
+    "recentAssets": "Recent assets (tap to add)",
+    "recognizing": "Recognizing…",
+    "videoAsset": "Video asset"
   },
   "timeline": {
     "title": "Segment timeline ({{count}})",

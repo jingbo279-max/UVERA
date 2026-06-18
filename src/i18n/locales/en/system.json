@@ -55,6 +55,7 @@
     "loading": "Loading…",
     "loadDocFailed": "Failed to load document: {{error}}",
     "indexTitle": "Terms & Legal",
+    "indexDocTitle": "Terms & Legal · UVERA",
     "indexSubtitle": "Platform policies and legal documents.",
     "loadListFailed": "Failed to load documents: {{error}}",
     "loadFailed": "Failed to load"

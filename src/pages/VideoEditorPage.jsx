@@ -94,11 +94,11 @@ export default function VideoEditorPage({ isSmallScreen, onBack, userTier }) {
       let outVideoUrl = '';
       const startTime = Date.now();
       while(!isDone) {
-         if (Date.now() - startTime > 30 * 60 * 1000) throw new Error('Timeout');
+         if (Date.now() - startTime > 30 * 60 * 1000) throw new Error(t('videoEditor.errorTimeout'));
          await new Promise(r => setTimeout(r, 6000));
          const status = await pollVolcengineVideoStatus(taskId);
          if (status.status === 'succeeded') { isDone = true; outVideoUrl = status.videoUrl; }
-         else if (status.status === 'failed') throw new Error(status.errorMessage || 'Failed');
+         else if (status.status === 'failed') throw new Error(status.errorMessage || t('videoEditor.errorFailed'));
       }
       
       setPreviewVideoUrl(outVideoUrl);

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Play, Pause,
   SpeakerHigh, SpeakerLow, SpeakerSlash,
@@ -80,6 +81,7 @@ export function PlayerActionBar({
   onDownload,
   className = '',
 }) {
+  const { t } = useTranslation('common');
   // ─────────────────────────────────────────────────────────────────────
   // 平台分路:pointer:fine = mouse/trackpad,无此 media query 的 mobile
   // 返回 null caller fallback 到 native controls。
@@ -649,7 +651,7 @@ export function PlayerActionBar({
             <button
               type="button"
               onClick={togglePlay}
-              aria-label="Play"
+              aria-label={t('player.play')}
               className="glass-hero w-20 h-20 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto"
             >
               <Play size={32} weight="fill" className="text-white ml-1" />
@@ -674,7 +676,7 @@ export function PlayerActionBar({
           onChange={handleSeek}
           className="uvera-player-slider flex-1 h-1 rounded-full appearance-none cursor-pointer"
           style={{ background: trackBg(seekPct, bufRangesPct) }}
-          aria-label="Seek"
+          aria-label={t('player.seek')}
         />
         <span className="text-[11px] text-white/80 tabular-nums shrink-0">{fmtTime(duration)}</span>
       </div>
@@ -688,11 +690,11 @@ export function PlayerActionBar({
           * ⏮⏭∞ caller-gated:onPrev/onNext 传才显 (单视频 caller 无下一项 → 不显)。 */}
         <div className="flex items-center gap-1">
           {/* 🔁 Repeat — off → all → one cycle */}
-          <Tooltip content={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat'}>
+          <Tooltip content={repeatMode === 'one' ? t('player.repeatOne') : repeatMode === 'all' ? t('player.repeatAll') : t('player.repeat')}>
             <button
               onClick={cycleRepeat}
               className={toggleBtn(repeatMode !== 'off')}
-              aria-label="Repeat"
+              aria-label={t('player.repeat')}
               aria-pressed={repeatMode !== 'off'}
             >
               {repeatMode === 'one'
@@ -703,19 +705,19 @@ export function PlayerActionBar({
 
           {/* ⏮ Prev (caller-gated) */}
           {onPrev && (
-            <Tooltip content="Previous">
-              <button onClick={onPrev} className={chipBtn} aria-label="Previous">
+            <Tooltip content={t('player.previous')}>
+              <button onClick={onPrev} className={chipBtn} aria-label={t('player.previous')}>
                 <SkipBack size={16} weight="fill" />
               </button>
             </Tooltip>
           )}
 
           {/* ▶/⏸ Play — 放大 36px (Apple Music hierarchy) */}
-          <Tooltip content={isPlaying ? 'Pause' : 'Play'}>
+          <Tooltip content={isPlaying ? t('player.pause') : t('player.play')}>
             <button
               onClick={togglePlay}
               className="w-9 h-9 flex items-center justify-center rounded-full text-white hover:bg-white/15 cursor-pointer transition-colors"
-              aria-label={isPlaying ? 'Pause' : 'Play'}
+              aria-label={isPlaying ? t('player.pause') : t('player.play')}
             >
               {isPlaying
                 ? <Pause size={22} weight="fill" />
@@ -725,8 +727,8 @@ export function PlayerActionBar({
 
           {/* ⏭ Next (caller-gated) */}
           {onNext && (
-            <Tooltip content="Next">
-              <button onClick={onNext} className={chipBtn} aria-label="Next">
+            <Tooltip content={t('player.next')}>
+              <button onClick={onNext} className={chipBtn} aria-label={t('player.next')}>
                 <SkipForward size={16} weight="fill" />
               </button>
             </Tooltip>
@@ -734,11 +736,11 @@ export function PlayerActionBar({
 
           {/* ∞ Autoplay (caller-gated:需 onNext 才有意义) */}
           {showAutoplay && onNext && (
-            <Tooltip content={autoplay ? 'Autoplay on' : 'Autoplay off'}>
+            <Tooltip content={autoplay ? t('player.autoplayOn') : t('player.autoplayOff')}>
               <button
                 onClick={() => onAutoplayChange?.(!autoplay)}
                 className={toggleBtn(autoplay)}
-                aria-label="Autoplay"
+                aria-label={t('player.autoplay')}
                 aria-pressed={autoplay}
               >
                 <InfinityIcon size={16} weight={autoplay ? 'bold' : 'regular'} />
@@ -767,12 +769,12 @@ export function PlayerActionBar({
             step={0.01}
             value={muted ? 0 : volume}
             onChange={handleVolumeChange}
-            aria-label="Volume"
+            aria-label={t('player.volume')}
             className="uvera-player-slider h-1 rounded-full appearance-none cursor-pointer origin-right transition-all duration-200 w-0 opacity-0 group-hover:w-16 group-hover:opacity-100 group-hover:mr-2"
             style={{ background: trackBg(volPct) }}
           />
-          <Tooltip content={muted ? 'Unmute' : 'Mute'}>
-            <button onClick={toggleMute} className={chipBtn} aria-label={muted ? 'Unmute' : 'Mute'}>
+          <Tooltip content={muted ? t('player.unmute') : t('player.mute')}>
+            <button onClick={toggleMute} className={chipBtn} aria-label={muted ? t('player.unmute') : t('player.mute')}>
               <VolIcon size={16} weight="fill" />
             </button>
           </Tooltip>
@@ -791,12 +793,12 @@ export function PlayerActionBar({
           *   round-83 改成只 levels>1 时渲染 → Leon "不见了" (单档 / Safari 隐藏)
           *   round-84 折中:始终可见且可点,内容 degrade gracefully */}
         {(levels.length > 0 || intrinsicHeight > 0) && (
-          <Tooltip content="Resolution">
+          <Tooltip content={t('player.resolution')}>
             <button
               ref={resBtnRef}
               onClick={() => setResMenuOpen(o => !o)}
               className={`${chipBtn} w-auto px-2 text-[11px] font-medium tabular-nums`}
-              aria-label="Resolution"
+              aria-label={t('player.resolution')}
               aria-expanded={resMenuOpen}
             >
               {resLabel}
@@ -805,12 +807,12 @@ export function PlayerActionBar({
         )}
 
         {/* ── Speed dropdown ── 无 CaretDown (Leon round-82 #3) */}
-        <Tooltip content="Playback speed">
+        <Tooltip content={t('player.playbackSpeed')}>
           <button
             ref={speedBtnRef}
             onClick={() => setSpeedMenuOpen(o => !o)}
             className={`${chipBtn} w-auto px-2 text-[11px] font-medium tabular-nums`}
-            aria-label="Speed"
+            aria-label={t('player.speed')}
             aria-expanded={speedMenuOpen}
           >
             {speed}×
@@ -825,11 +827,11 @@ export function PlayerActionBar({
           * caller 算 showDownload (isOwner || work.allow_download)。
           * onDownload 未传时用 browser 原生 <a download> fallback。 */}
         {showDownload && (
-          <Tooltip content="Download">
+          <Tooltip content={t('player.download')}>
             <button
               onClick={handleDownload}
               className={chipBtn}
-              aria-label="Download"
+              aria-label={t('player.download')}
             >
               <DownloadSimple size={16} weight="bold" />
             </button>
@@ -843,11 +845,11 @@ export function PlayerActionBar({
           * document.pictureInPictureEnabled === false 时整 button 隐藏。
           * caller 可传 showPiP={false} 隐藏 (e.g. fullscreen-locked context)。 */}
         {showPiP && pipSupported && (
-          <Tooltip content={isPiP ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}>
+          <Tooltip content={isPiP ? t('player.exitPip') : t('player.pip')}>
             <button
               onClick={togglePiP}
               className={`${chipBtn} ${isPiP ? 'bg-accent/30' : ''}`}
-              aria-label={isPiP ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}
+              aria-label={isPiP ? t('player.exitPip') : t('player.pip')}
               aria-pressed={isPiP}
             >
               <PictureInPicture size={16} weight="bold" />
@@ -856,11 +858,11 @@ export function PlayerActionBar({
         )}
 
         {/* ── Fullscreen ── */}
-        <Tooltip content={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}>
+        <Tooltip content={isFullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}>
           <button
             onClick={toggleFullscreen}
             className={chipBtn}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            aria-label={isFullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}
           >
             {isFullscreen
               ? <CornersIn size={16} weight="bold" />
@@ -915,7 +917,7 @@ export function PlayerActionBar({
                   onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; }}
                   onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
                 >
-                  Auto
+                  {t('player.auto')}
                 </button>
               );
             })()}

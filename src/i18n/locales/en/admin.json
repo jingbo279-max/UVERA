@@ -54,6 +54,22 @@
       "next": "Next"
     }
   },
+  "login": {
+    "checkingSession": "Checking session…",
+    "title": "Admin Portal",
+    "subtitle": "Sign in with your admin account",
+    "emailPlaceholder": "Email",
+    "passwordPlaceholder": "Password",
+    "authenticating": "Authenticating...",
+    "submit": "Enter Dashboard"
+  },
+  "userChip": {
+    "copied": "Copied!",
+    "copyId": "Copy user ID: {{id}}",
+    "openProfileTitle": "Open user profile in new tab",
+    "unknown": "Unknown",
+    "openProfilePrefix": "Open profile · {{id}}"
+  },
   "credits": {
     "grantFailed": "Grant failed",
     "alert": {

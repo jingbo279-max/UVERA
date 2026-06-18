@@ -36,5 +36,33 @@
       "creator": "Go Studio",
       "studio": "Go Business"
     }
+  },
+  "actions": {
+    "clear": "Clear"
+  },
+  "player": {
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Seek",
+    "repeat": "Repeat",
+    "repeatOne": "Repeat one",
+    "repeatAll": "Repeat all",
+    "previous": "Previous",
+    "next": "Next",
+    "autoplay": "Autoplay",
+    "autoplayOn": "Autoplay on",
+    "autoplayOff": "Autoplay off",
+    "volume": "Volume",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "resolution": "Resolution",
+    "playbackSpeed": "Playback speed",
+    "speed": "Speed",
+    "download": "Download",
+    "pip": "Picture-in-Picture",
+    "exitPip": "Exit Picture-in-Picture",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "auto": "Auto"
   }
 }

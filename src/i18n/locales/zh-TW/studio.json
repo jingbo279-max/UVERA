@@ -215,6 +215,8 @@
       "done": "編輯完成"
     },
     "editFailed": "編輯失敗:{{message}}",
+    "errorTimeout": "處理超時",
+    "errorFailed": "渲染失敗",
     "seeds": {
       "time": "第0-2秒",
       "space": "左下角",

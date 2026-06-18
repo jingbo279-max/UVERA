@@ -243,10 +243,11 @@ const buildAssetReference = (asset, allAssets) => {
   const sameType = allAssets.filter(a => a.isVideo === asset.isVideo);
   const idx = sameType.findIndex(a => a.id === asset.id) + 1;
   // Truncate description to keep tags compact. asset.name comes from
-  // describeAsset() and may be Chinese, English, or the placeholder
-  // "Recognizing…" — strip the latter so the tag stays clean.
+  // describeAsset() and may be Chinese, English, or the localized
+  // "Recognizing…" / "识别中…" placeholder — strip those so the tag stays clean.
   const rawName = (asset.name || '')
     .replace(/Recognizing…?/i, '')
+    .replace(/[识識][别別]中…?/, '')
     .replace(/[\n\r]/g, '')
     .trim();
   const desc = rawName.length > 10 ? rawName.slice(0, 10) + '…' : rawName;
@@ -2573,7 +2574,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const TIMEOUT_MS = 30 * 60 * 1000;
         const start = Date.now();
         while (true) {
-          if (Date.now() - start > TIMEOUT_MS) throw new Error('Segment video timed out (over 30 minutes).');
+          if (Date.now() - start > TIMEOUT_MS) throw new Error(t('errors.segmentTimedOut'));
           await new Promise(r => setTimeout(r, 6000));
           const status = await pollVolcengineVideoStatus(taskIdLocal);
           if (status.status === 'succeeded') return status.videoUrl;
@@ -3000,9 +3001,9 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         size: effectiveAssetSize,
       });
       const imageUrl = result.image_urls?.[0];
-      if (!imageUrl) throw new Error('Image generation failed');
+      if (!imageUrl) throw new Error(t('errors.imageGenFailed'));
       const assetId = generateAssetId(imageUrl);
-      const newAsset = { id: assetId, url: imageUrl, isVideo: false, name: 'Recognizing…' };
+      const newAsset = { id: assetId, url: imageUrl, isVideo: false, name: t('assets.recognizing') };
       setFreeAssets(prev => [...prev, newAsset]);
       // §2026-06-06 fei — 存进 Works(Image)+ 加进「已生成图」供下次选参考
       saveFreeImageToLibrary(imageUrl, generateAssetPrompt).then((row) => {
@@ -3281,7 +3282,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
         const TIMEOUT_MS = 30 * 60 * 1000;
         const startTime = Date.now();
         while (true) {
-          if (Date.now() - startTime > TIMEOUT_MS) throw new Error('Video generation timed out');
+          if (Date.now() - startTime > TIMEOUT_MS) throw new Error(t('errors.videoTimedOut'));
           await new Promise(r => setTimeout(r, 6000));
           const statusData = await pollVolcengineVideoStatus(taskIdLocal);
           if (statusData.status === 'succeeded') return { videoUrl: statusData.videoUrl, taskId: taskIdLocal };
@@ -3720,7 +3721,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       // Step 1: get session token + init upload
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('You must be logged in to upload videos.');
+      if (!session) throw new Error(t('upload.notSignedIn'));
 
       const initResp = await fetch(apiUrl('/api/user-videos/init-upload'), {
         method: 'POST',
@@ -3940,7 +3941,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
 
       while(!isDone) {
         if (Date.now() - startTime > TIMEOUT_MS) {
-          throw new Error('Video generation timed out (over 30 minutes). Please retry or check system status.');
+          throw new Error(t('errors.videoTimedOutLong'));
         }
 
         await new Promise(r => setTimeout(r, 6000));
@@ -4370,7 +4371,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsSavingSeries(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('You must be logged in to save a series.');
+      if (!session) throw new Error(t('series.notSignedInSave'));
 
       const res = await fetch(apiUrl('/api/series/save'), {
         method: 'POST',
@@ -4434,7 +4435,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsPublishingSeries(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('You must be logged in to publish.');
+      if (!session) throw new Error(t('series.notSignedInPublish'));
 
       // Step 1: ensure the series is saved (implicit save if first publish)
       let seriesIdToPublish = currentSeriesId;
@@ -4518,7 +4519,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
     setIsPublishingSeries(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('You must be logged in.');
+      if (!session) throw new Error(t('series.notSignedIn'));
       const res = await fetch(apiUrl('/api/series/archive'), {
         method: 'POST',
         headers: {
@@ -4593,7 +4594,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
       } else {
         // Big file: Stream tus protocol via internal-video endpoint.
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('You must be logged in to upload videos.');
+        if (!session) throw new Error(t('upload.notSignedIn'));
 
         const initResp = await fetch(apiUrl('/api/internal-video/init-upload'), {
           method: 'POST',
@@ -5698,7 +5699,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                             onClick={() => {
                               if (alreadyAdded || freeAssets.length >= 12) return;
                               const assetId = generateAssetId(char.photo_url);
-                              const newAsset = { id: assetId, url: char.photo_url, isVideo: false, name: 'Recognizing…' };
+                              const newAsset = { id: assetId, url: char.photo_url, isVideo: false, name: t('assets.recognizing') };
                               setFreeAssets(prev => [...prev, newAsset]);
                               describeAsset(char.photo_url).then(desc => {
                                 setFreeAssets(prev => prev.map(a => a.id === assetId ? { ...a, name: desc } : a));
@@ -6049,7 +6050,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                               const url = await uploadToSecureOSS(file, { maxVideoDurationSec: 15 });
                               const isVideo = file.type.startsWith('video/');
                               const assetId = generateAssetId(url);
-                              newAssets.push({ id: assetId, url, isVideo, name: 'Recognizing…' });
+                              newAssets.push({ id: assetId, url, isVideo, name: t('assets.recognizing') });
                             }
                             setFreeAssets(prev => [...prev, ...newAssets]);
                             for (const asset of newAssets) {
@@ -6058,7 +6059,7 @@ export default function StoryGeneratorPage({ isSmallScreen, onBack }) {
                                   setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: desc } : a));
                                 });
                               } else {
-                                setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: 'Video asset' } : a));
+                                setFreeAssets(prev => prev.map(a => a.id === asset.id ? { ...a, name: t('assets.videoAsset') } : a));
                               }
                             }
                           } catch(err) {

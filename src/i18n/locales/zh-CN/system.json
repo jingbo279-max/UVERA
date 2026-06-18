@@ -54,6 +54,7 @@
     "loading": "加载中…",
     "loadDocFailed": "文档加载失败:{{error}}",
     "indexTitle": "条款与法律",
+    "indexDocTitle": "条款与法律 · UVERA",
     "indexSubtitle": "平台政策与法律文书。",
     "loadListFailed": "文档列表加载失败:{{error}}",
     "loadFailed": "加载失败"

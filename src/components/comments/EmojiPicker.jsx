@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 const EMOJIS = [
   '😀','😂','🤣','😊','😍','🥰','😘','😎','🤩','🥳',
@@ -18,6 +19,7 @@ const EMOJIS = [
 ];
 
 export default function EmojiPicker({ onPick }) {
+  const { t } = useTranslation('spark');
   return (
     <div className="material-thick rounded-2xl p-2 shadow-xl border border-white/10"
          style={{ width: 280 }}>
@@ -28,7 +30,7 @@ export default function EmojiPicker({ onPick }) {
             type="button"
             onMouseDown={(ev) => { ev.preventDefault(); onPick(e); }}
             className="w-8 h-8 flex items-center justify-center rounded-lg text-lg hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label={`Insert ${e}`}
+            aria-label={t('comments.insertEmojiItemAria', { emoji: e })}
           >
             {e}
           </button>

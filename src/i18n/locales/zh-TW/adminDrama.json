@@ -90,7 +90,7 @@
       "labelHint": "(留空 = 繼承本劇默認)",
       "loading": "加載中…",
       "empty": "本劇無可配置 episode",
-      "episodeFallback": "Episode {{no}}",
+      "episodeFallback": "第 {{no}} 集",
       "freeSelectTitle": "是否強制免費/付費",
       "inherit": "繼承",
       "forceFree": "強制免費",
@@ -116,7 +116,7 @@
     "generateConfirm": "重新生成 {{period}} 月度結算?將按 PDF §4 公式重新計算每個劇的分成,已 paid 的狀態不會被覆蓋。",
     "generateFailed": "生成失敗",
     "generateSuccess": "✅ 已生成 {{count}} 條結算單",
-    "loadFailed": "Failed to load settlements",
+    "loadFailed": "加載結算數據失敗",
     "cards": {
       "gmvTotal": "{{period}} GMV 總計",
       "gmvTotalHint": "{{count}} 條結算單",
@@ -172,7 +172,7 @@
       "markConfirmed": "標記已確認",
       "markPaid": "標記已打款",
       "advance": "推進",
-      "transitionFailed": "PATCH failed"
+      "transitionFailed": "狀態流轉失敗"
     }
   },
   "ledger": {
@@ -253,7 +253,7 @@
       "google": "Google Ads",
       "tiktok": "TikTok Ads",
       "influencer": "Influencer / KOL",
-      "other": "Other"
+      "other": "其他"
     },
     "periodLabel": "週期",
     "currentMonthSuffix": " (本月)",
@@ -288,7 +288,7 @@
     "deleteConfirm": "刪除該條投流記錄?該週期結算需重新生成才能反映改動。",
     "deleteFailed": "刪除失敗: {{message}}",
     "footerNote": "投流花費納入結算公式的 A (PDF §4.2)。需重新生成本月結算單才能反映改動 (分成結算 → 重新計算)。",
-    "loadFailed": "Failed to load costs",
+    "loadFailed": "加載獲客成本失敗",
     "modal": {
       "titleEdit": "編輯投流記錄",
       "titleNew": "錄入投流花費",
@@ -302,7 +302,7 @@
       "notesPlaceholder": "例:5/15-5/20 Meta 信息流 campaign A123",
       "invalidAmount": "金額無效",
       "selectSeries": "請選擇劇集",
-      "saveFailed": "Save failed"
+      "saveFailed": "保存失敗"
     }
   }
 }

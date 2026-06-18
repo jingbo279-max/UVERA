@@ -13,19 +13,23 @@
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Smiley, At, CircleNotch } from '@phosphor-icons/react';
 import { searchUsers } from '../../api/commentService';
 import EmojiPicker from './EmojiPicker';
 
 export default function CommentComposer({
-  placeholder = 'Say something...',
+  placeholder,
   autoFocus = false,
   busy = false,
   compact = false,
-  submitLabel = 'Send',
+  submitLabel,
   onSubmit,
   onCancel,
 }) {
+  const { t } = useTranslation('spark');
+  const resolvedPlaceholder = placeholder ?? t('comments.placeholder');
+  const resolvedSubmitLabel = submitLabel ?? t('comments.send');
   const [value, setValue] = useState('');
   const [mentions, setMentions] = useState([]);       // [{username, userId}]
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -198,7 +202,7 @@ export default function CommentComposer({
         value={value}
         onChange={onChange}
         onKeyDown={onKeyDown}
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         rows={rows}
         className="surface-sunken w-full rounded-2xl px-4 py-2.5 text-sm text-vision-primary placeholder:text-vision-tertiary resize-none focus:outline-none transition-colors"
         style={{ minHeight: compact ? 56 : 80 }}
@@ -211,7 +215,7 @@ export default function CommentComposer({
             type="button"
             onClick={() => { setEmojiOpen((v) => !v); setMentionOpen(false); }}
             className="w-8 h-8 flex items-center justify-center rounded-full text-vision-secondary hover:text-vision-primary hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Insert emoji"
+            aria-label={t('comments.insertEmojiAria')}
           >
             <Smiley size={20} weight="regular" />
           </button>
@@ -219,7 +223,7 @@ export default function CommentComposer({
             type="button"
             onClick={triggerAt}
             className="w-8 h-8 flex items-center justify-center rounded-full text-vision-secondary hover:text-vision-primary hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Mention someone"
+            aria-label={t('comments.mentionAria')}
           >
             <At size={20} weight="regular" />
           </button>
@@ -232,7 +236,7 @@ export default function CommentComposer({
               onClick={() => { reset(); onCancel(); }}
               className="px-4 h-8 rounded-full text-vision-secondary text-xs font-medium hover:text-vision-primary transition-colors cursor-pointer"
             >
-              Cancel
+              {t('comments.cancel')}
             </button>
           )}
           <button
@@ -241,7 +245,7 @@ export default function CommentComposer({
             disabled={!value.trim() || busy}
             className="px-4 h-8 rounded-full bg-accent hover:bg-accent/90 text-white text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {busy ? `${submitLabel}…` : submitLabel}
+            {busy ? `${resolvedSubmitLabel}…` : resolvedSubmitLabel}
           </button>
         </div>
       </div>

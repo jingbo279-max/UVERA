@@ -1,4 +1,22 @@
 {
+  "hero": {
+    "spline": {
+      "eyebrow": "与 AI 共筑梦想",
+      "description": "通向虚实交融的未来。",
+      "ctaPlaceholder": "说出你的灵感,AI 帮你创作内容、生成视频。"
+    },
+    "seko": {
+      "eyebrow": "AI 视频",
+      "title": "创造世界",
+      "description": "把创意变为电影级现实。",
+      "ctaPlaceholder": "描述你的构想,让 AI 将它变为现实。"
+    },
+    "sound": {
+      "eyebrow": "声音工作室",
+      "description": "由 AI 驱动的音乐与声音设计。",
+      "ctaPlaceholder": "哼一段旋律、描述一种氛围,其余交给 AI。"
+    }
+  },
   "tabs": {
     "follow": "关注",
     "discover": "发现"

@@ -10,6 +10,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Heart, ChatCircle, Trash, CircleNotch, CaretDown, CaretUp } from '@phosphor-icons/react';
 import { formatCompactNumber } from '../../utils/formatNumber';
 import CommentComposer from './CommentComposer';
@@ -46,18 +47,18 @@ function renderBodyWithMentions(text, mentions, onUserProfile) {
   return out;
 }
 
-function relTime(iso) {
+function relTime(iso, t) {
   if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
   const diff = Date.now() - d.getTime();
   const min = Math.floor(diff / 60000);
-  if (min < 1)  return 'Just now';
-  if (min < 60) return `${min}m`;
+  if (min < 1)  return t('comments.time.justNow');
+  if (min < 60) return t('comments.time.minutes', { count: min });
   const hr = Math.floor(min / 60);
-  if (hr < 24)  return `${hr}h`;
+  if (hr < 24)  return t('comments.time.hours', { count: hr });
   const day = Math.floor(hr / 24);
-  if (day < 7)  return `${day}d`;
+  if (day < 7)  return t('comments.time.days', { count: day });
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
@@ -91,6 +92,7 @@ function CommentRow({
   comment, isReply, currentUserId, ownerId, onUserProfile,
   onLike, onDelete, onStartReply, busy,
 }) {
+  const { t } = useTranslation('spark');
   const canDelete = !comment.deleted && currentUserId &&
     (comment.authorId === currentUserId || (ownerId && currentUserId === ownerId));
   // 作者头像/名字链接到其主页(有 authorId + 回调 + 未软删时)
@@ -108,7 +110,7 @@ function CommentRow({
   return (
     <div className="flex gap-2.5" style={{ marginLeft: isReply ? 38 : 0 }}>
       {linkable ? (
-        <button onClick={goProfile} className="flex-shrink-0 cursor-pointer" aria-label={`View ${comment.authorName || 'creator'} profile`}>
+        <button onClick={goProfile} className="flex-shrink-0 cursor-pointer" aria-label={t('comments.viewProfileAria', { name: comment.authorName || t('comments.anonymous') })}>
           <CommentAvatar url={comment.authorAvatarUrl} name={comment.authorName} size={isReply ? 28 : 32} />
         </button>
       ) : (
@@ -118,17 +120,17 @@ function CommentRow({
         <div className="flex items-baseline gap-2">
           {linkable ? (
             <button onClick={goProfile} className="text-xs font-semibold text-vision-secondary truncate hover:underline underline-offset-2 cursor-pointer">
-              {comment.authorName || 'Anonymous'}
+              {comment.authorName || t('comments.anonymous')}
             </button>
           ) : (
             <span className="text-xs font-semibold text-vision-secondary truncate">
-              {comment.deleted ? 'Deleted' : (comment.authorName || 'Anonymous')}
+              {comment.deleted ? t('comments.deletedAuthor') : (comment.authorName || t('comments.anonymous'))}
             </span>
           )}
-          <span className="text-[11px] text-vision-tertiary flex-shrink-0">{relTime(comment.createdAt)}</span>
+          <span className="text-[11px] text-vision-tertiary flex-shrink-0">{relTime(comment.createdAt, t)}</span>
         </div>
         {comment.deleted ? (
-          <p className="text-sm text-vision-tertiary italic mt-0.5">[评论已删除]</p>
+          <p className="text-sm text-vision-tertiary italic mt-0.5">{t('comments.deletedPlaceholder')}</p>
         ) : (
           <p className="text-sm text-vision-primary mt-0.5 whitespace-pre-wrap break-words leading-snug">
             {comment.replyToAuthorId && comment.replyToName && (
@@ -147,7 +149,7 @@ function CommentRow({
                 onClick={() => setBodyExpanded((v) => !v)}
                 className="text-vision-secondary hover:text-vision-primary cursor-pointer font-medium whitespace-nowrap"
               >
-                {bodyExpanded ? 'less' : 'more'}
+                {bodyExpanded ? t('comments.showLess') : t('comments.showMore')}
               </button>
             )}
           </p>
@@ -160,7 +162,7 @@ function CommentRow({
               onClick={() => onLike(comment)}
               disabled={busy}
               className="flex items-center gap-1 text-vision-tertiary hover:text-vision-secondary transition-colors cursor-pointer disabled:cursor-not-allowed"
-              aria-label={comment.liked ? 'Unlike comment' : 'Like comment'}
+              aria-label={comment.liked ? t('comments.unlikeAria') : t('comments.likeAria')}
             >
               <Heart size={15} weight={comment.liked ? 'fill' : 'regular'}
                      className={comment.liked ? 'text-red-500' : ''} />
@@ -171,17 +173,17 @@ function CommentRow({
             <button
               onClick={() => onStartReply(comment)}
               className="flex items-center gap-1 text-vision-tertiary hover:text-vision-secondary transition-colors cursor-pointer text-[11px]"
-              aria-label="Reply"
+              aria-label={t('comments.replyAria')}
             >
               <ChatCircle size={15} weight="regular" />
-              Reply
+              {t('comments.reply')}
             </button>
             {canDelete && (
               <button
                 onClick={() => onDelete(comment)}
                 disabled={busy}
                 className="flex items-center gap-1 text-vision-tertiary hover:text-red-400 transition-colors cursor-pointer disabled:cursor-not-allowed text-[11px]"
-                aria-label="Delete comment"
+                aria-label={t('comments.deleteAria')}
               >
                 <Trash size={15} weight="regular" />
               </button>
@@ -215,6 +217,7 @@ export default function CommentList({
   currentUserId, ownerId, onUserProfile,
   onLike, onDelete, onReply, posting,
 }) {
+  const { t } = useTranslation('spark');
   const [replyTo, setReplyTo]   = useState(null);   // top-level comment 对象
   const [busyId, setBusyId]     = useState(null);
   const FIRST_PAGE = 3;   // 首次展开显示 3 条(保持 pane 紧凑)
@@ -262,14 +265,14 @@ export default function CommentList({
   if (error) {
     return (
       <div className="py-8 text-center text-vision-tertiary text-sm">
-        评论加载失败<br/>{error}
+        {t('comments.loadFailed')}<br/>{error}
       </div>
     );
   }
   if (comments.length === 0) {
     return (
       <div className="py-12 text-center text-vision-tertiary text-sm">
-        No comments yet.<br/>Be the first to comment.
+        {t('comments.emptyTitle')}<br/>{t('comments.emptyHint')}
       </div>
     );
   }
@@ -294,7 +297,7 @@ export default function CommentList({
           {replyCount > 0 && collapsed && (
             <ReplyToggle
               onClick={() => setVisibleFor(top.id, Math.min(FIRST_PAGE, replyCount))}
-              label={`View ${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`}
+              label={t('comments.viewReplies', { count: replyCount })}
               style={{ marginLeft: 42 }}
             />
           )}
@@ -315,12 +318,12 @@ export default function CommentList({
                 {remaining > 0 && (
                   <ReplyToggle
                     onClick={() => setVisibleFor(top.id, Math.min(visible + MORE_PAGE, replyCount))}
-                    label={`View ${remaining} more`}
+                    label={t('comments.viewMoreReplies', { count: remaining })}
                   />
                 )}
                 <ReplyToggle
                   onClick={() => setVisibleFor(top.id, 0)}
-                  label="Hide" up noLine={remaining > 0}
+                  label={t('comments.hideReplies')} up noLine={remaining > 0}
                 />
               </div>
             </>
@@ -333,8 +336,8 @@ export default function CommentList({
                 compact
                 autoFocus
                 busy={posting}
-                submitLabel="Reply"
-                placeholder={`Reply to ${replyTo.mentionName || top.authorName || 'comment'}...`}
+                submitLabel={t('comments.reply')}
+                placeholder={t('comments.replyToPlaceholder', { name: replyTo.mentionName || top.authorName || t('comments.replyToFallback') })}
                 onSubmit={async (body, mentions) => {
                   await onReply(body, replyTo.id, replyTo.mentionId || null, mentions);
                   setReplyTo(null);

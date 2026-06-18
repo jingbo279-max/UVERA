@@ -264,7 +264,11 @@
     "seedancePipelineFailedTitle": "Seedance 渲染管线失败",
     "backToImageConfirm": "已回到图片确认页。点击确认图后可重试整段渲染。",
     "noWorkId": "找不到作品 ID，视频可能还没保存。",
-    "publishFailed": "发布失败：{{message}}"
+    "publishFailed": "发布失败：{{message}}",
+    "imageGenFailed": "图片生成失败",
+    "videoTimedOut": "视频生成超时",
+    "videoTimedOutLong": "视频生成超时（超过 30 分钟）。请重试或检查系统状态。",
+    "segmentTimedOut": "片段视频生成超时（超过 30 分钟）。"
   },
   "modes": {
     "quick": "快速生成",
@@ -319,7 +323,8 @@
     "tosLinkText": "服务条款",
     "agreeSuffix": "。",
     "reviewNote": "发布前约 48 小时审核。",
-    "submitForReview": "提交审核"
+    "submitForReview": "提交审核",
+    "notSignedIn": "上传视频前请先登录。"
   },
   "share": {
     "text": "来看我在 UVERA.ai 生成的电影感视频：{{url}}",
@@ -381,7 +386,10 @@
     "publishing": "发布中…",
     "republish": "重新发布",
     "republishToDiscover": "重新发布到发现页",
-    "publishToDiscover": "发布到发现页"
+    "publishToDiscover": "发布到发现页",
+    "notSignedInSave": "保存剧集前请先登录。",
+    "notSignedInPublish": "发布前请先登录。",
+    "notSignedIn": "请先登录。"
   },
   "sequel": {
     "recasting": "正在 Recast {{title}}…",
@@ -419,7 +427,9 @@
     "noActorPrefix": "还没有演员 —",
     "createInLibrary": "先去 Library 创建一个",
     "noActorSuffix": "再回来选用。",
-    "recentAssets": "最近用过的素材（点按添加）"
+    "recentAssets": "最近用过的素材（点按添加）",
+    "recognizing": "识别中…",
+    "videoAsset": "视频素材"
   },
   "timeline": {
     "title": "片段时间线（{{count}}）",

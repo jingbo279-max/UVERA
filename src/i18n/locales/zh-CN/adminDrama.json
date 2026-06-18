@@ -90,7 +90,7 @@
       "labelHint": "(留空 = 继承本剧默认)",
       "loading": "加载中…",
       "empty": "本剧无可配置 episode",
-      "episodeFallback": "Episode {{no}}",
+      "episodeFallback": "第 {{no}} 集",
       "freeSelectTitle": "是否强制免费/付费",
       "inherit": "继承",
       "forceFree": "强制免费",
@@ -116,7 +116,7 @@
     "generateConfirm": "重新生成 {{period}} 月度结算?将按 PDF §4 公式重新计算每个剧的分成,已 paid 的状态不会被覆盖。",
     "generateFailed": "生成失败",
     "generateSuccess": "✅ 已生成 {{count}} 条结算单",
-    "loadFailed": "Failed to load settlements",
+    "loadFailed": "加载结算数据失败",
     "cards": {
       "gmvTotal": "{{period}} GMV 总计",
       "gmvTotalHint": "{{count}} 条结算单",
@@ -172,7 +172,7 @@
       "markConfirmed": "标记已确认",
       "markPaid": "标记已打款",
       "advance": "推进",
-      "transitionFailed": "PATCH failed"
+      "transitionFailed": "状态流转失败"
     }
   },
   "ledger": {
@@ -253,7 +253,7 @@
       "google": "Google Ads",
       "tiktok": "TikTok Ads",
       "influencer": "Influencer / KOL",
-      "other": "Other"
+      "other": "其他"
     },
     "periodLabel": "周期",
     "currentMonthSuffix": " (本月)",
@@ -288,7 +288,7 @@
     "deleteConfirm": "删除该条投流记录?该周期结算需重新生成才能反映改动。",
     "deleteFailed": "删除失败: {{message}}",
     "footerNote": "投流花费纳入结算公式的 A (PDF §4.2)。需重新生成本月结算单才能反映改动 (分成结算 → 重新计算)。",
-    "loadFailed": "Failed to load costs",
+    "loadFailed": "加载获客成本失败",
     "modal": {
       "titleEdit": "编辑投流记录",
       "titleNew": "录入投流花费",
@@ -302,7 +302,7 @@
       "notesPlaceholder": "例:5/15-5/20 Meta 信息流 campaign A123",
       "invalidAmount": "金额无效",
       "selectSeries": "请选择剧集",
-      "saveFailed": "Save failed"
+      "saveFailed": "保存失败"
     }
   }
 }
