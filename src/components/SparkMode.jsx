@@ -9,7 +9,7 @@ import {
 } from '@phosphor-icons/react';
 /* §2026-05-23 fei: <Stream> iframe import dropped — UnifiedVideoPlayer handles
  *   ALL playback now, both for visible slots and for branch-prefetch. */
-import UnifiedVideoPlayer, { labelForLevel } from './UnifiedVideoPlayer';
+import UnifiedVideoPlayer, { labelForLevel, warmHls } from './UnifiedVideoPlayer';
 import { deriveContentType } from '../utils/contentType';
 import { formatCompactNumber } from '../utils/formatNumber';
 import { isStreamUrl, extractStreamUid, streamUidToHlsUrl, canPlayHlsNatively } from '../utils/streamUrl';
@@ -1500,6 +1500,50 @@ export default function SparkMode({
                    Create dark BG (Canvas spotlight + dither + fog,见 index.jsx
                    line ~1438)。视频之外的 letterbox 空白自然继承同款 ambient。 */
                 style={{ position: 'relative', height: SH, background: 'transparent', overflow: 'hidden' }}
+                onPointerEnter={() => {
+                  try { warmHls(); } catch { /* ignore */ }
+                  try {
+                    if (slotItem?.video && isStreamUrl(slotItem.video)) {
+                      const hls = streamUidToHlsUrl(extractStreamUid(slotItem.video));
+                      (async () => {
+                        try {
+                          const u = new URL(hls);
+                          const origin = u.origin;
+                          if (typeof document !== 'undefined') {
+                            const existing = document.querySelector(`link[rel=preconnect][href="${origin}"]`);
+                            if (!existing) {
+                              const l = document.createElement('link');
+                              l.rel = 'preconnect';
+                              l.href = origin;
+                              l.crossOrigin = '';
+                              document.head.appendChild(l);
+                            }
+                          }
+                        } catch (_) {}
+                        try {
+                          const ac = new AbortController();
+                          const id = setTimeout(() => ac.abort(), 700);
+                          const r = await fetch(hls, { method: 'GET', signal: ac.signal, credentials: 'omit' });
+                          clearTimeout(id);
+                          if (!r?.ok) return;
+                          const txt = await r.text();
+                          const lines = txt.split(/\r?\n/);
+                          const segLine = lines.find(line => line && !line.startsWith('#'));
+                          if (!segLine) return;
+                          let segUrl;
+                          try { segUrl = new URL(segLine, hls).toString(); } catch { segUrl = segLine; }
+                          try {
+                            const ac2 = new AbortController();
+                            const id2 = setTimeout(() => ac2.abort(), 900);
+                            await fetch(segUrl, { method: 'GET', headers: { Range: 'bytes=0-65535' }, signal: ac2.signal, credentials: 'omit' });
+                            clearTimeout(id2);
+                          } catch (_) { }
+                        } catch (_) { }
+                      })();
+                    }
+                  } catch (_) { }
+                }}
+                onFocus={() => { try { warmHls(); } catch {} }}
               >
                 {/* §2026-06-16 fei — prev 槽位(pos=0)仍 poster-only;next 槽位(pos=2)
                  *   现在预挂一个静音 player 藏在封面背后预热首段(见下方 player 分支),
@@ -1824,6 +1868,12 @@ export default function SparkMode({
                       </span>
                     ))}
                   </div>
+                )}
+                {/* Description: show description if present (normalizer falls back to title) */}
+                {item.description && (
+                  <p style={{ color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 1.4, marginTop: 6, marginBottom: 8, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {item.description}
+                  </p>
                 )}
               </div>
 

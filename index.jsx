@@ -1823,12 +1823,14 @@ function IndexPage() {
          * Renders as a floating glass pill above the screen bottom edge.
          * Hidden on tablet/desktop where the sidebar handles navigation.
          * Hidden during SparkMode fullscreen+playing (immerseChromeVisible=false). */}
-        {isSmallScreen && immerseChromeVisible && (
+        
+        /* 这里注释掉底部工具栏,因为在 SparkMode 沉浸态下,底部工具栏会遮挡视频播放区域,影响用户体验。 */
+        {/* {isSmallScreen && immerseChromeVisible && (
           <BottomTabBar
             activeTab={activeBottomTab}
             onTabChange={handleBottomTab}
           />
-        )}
+        )} */}
         
         {activeSeriesTree && (
           <SeriesTreeOverlay

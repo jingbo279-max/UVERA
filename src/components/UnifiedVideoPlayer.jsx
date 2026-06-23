@@ -342,10 +342,10 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //   · Stream URL going through hls.js → undefined (hls.js attaches via MSE)
   //   · Stream URL on Safari native HLS path → use hlsUrl directly
   const videoSrc = !isStream
-    ? src
-    : useHlsJs
-      ? undefined  // hls.js will set the source via MSE
-      : hlsUrl;    // Safari native HLS
+    ? src : hlsUrl;
+    // : useHlsJs
+    //   ? undefined  // hls.js will set the source via MSE
+    //   : hlsUrl;    // Safari native HLS
 
   /* §2026-05-25 fei — mobile fullscreen landscape rotation.
    *
@@ -414,6 +414,54 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //   same reconciliation, same swipe-friendly behavior.
   useEffect(() => {
     if (!useHlsJs) return;
+
+    // Non-blocking manifest prefetch + aggressive first-fragment range
+    // fetch to warm both the playlist parse and the first bytes of the
+    // initial media segment. This is best-effort and uses short timeouts
+    // so it can't delay normal attachment on slow networks.
+    if (hlsUrl) {
+      (async () => {
+        try {
+          // inject preconnect for the manifest host to speed TLS/DNS
+          try {
+            const u = new URL(hlsUrl);
+            const origin = u.origin;
+            if (typeof document !== 'undefined') {
+              const existing = document.querySelector(`link[rel=preconnect][href="${origin}"]`);
+              if (!existing) {
+                const l = document.createElement('link');
+                l.rel = 'preconnect';
+                l.href = origin;
+                l.crossOrigin = '';
+                document.head.appendChild(l);
+              }
+            }
+          } catch (_) { /* ignore malformed URL */ }
+
+          const ac = new AbortController();
+          const id = setTimeout(() => ac.abort(), 800);
+          const res = await fetch(hlsUrl, { method: 'GET', signal: ac.signal, credentials: 'omit' });
+          clearTimeout(id);
+          if (!res || !res.ok) return;
+          const txt = await res.text();
+          // find first non-comment line (segment URL). Handles both
+          // absolute and relative URIs.
+          const lines = txt.split(/\r?\n/);
+          const segLine = lines.find(line => line && !line.startsWith('#'));
+          if (!segLine) return;
+          let segUrl;
+          try { segUrl = new URL(segLine, hlsUrl).toString(); } catch { segUrl = segLine; }
+          // head off a small range of the first segment to get initial
+          // bytes (moov/ftyp/partial fragments). Keep timeout small.
+          try {
+            const ac2 = new AbortController();
+            const id2 = setTimeout(() => ac2.abort(), 900);
+            await fetch(segUrl, { method: 'GET', headers: { Range: 'bytes=0-65535' }, signal: ac2.signal, credentials: 'omit' });
+            clearTimeout(id2);
+          } catch (_) { /* ignore range failures */ }
+        } catch (_) { /* best-effort, ignore any error */ }
+      })();
+    }
 
     let cancelled = false;
     loadHls().then((Hls) => {

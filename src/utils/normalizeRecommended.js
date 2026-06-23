@@ -97,6 +97,12 @@ function normalizeRecommendedItem(dbItem, idx = 0) {
     published:   dbItem.published   !== false,
     publishedAt: dbItem.published_at ?? null,
 
+    /* Optional human-readable description. Backfill: if backend hasn't
+     * provided a separate `description` column, fall back to the `title`
+     * field so callers that expect a descriptive paragraph still get useful
+     * text. */
+    description: dbItem.description ?? dbItem.title ?? null,
+
     /* Branch / Recast (2026-04-25 — see migrations/20260425_branch_recast_authorization.up.sql)
      * - allow*: author opt-in granted at publish time
      * - *OfId:  inverse pointer to source work (this row was branched/recast from it)

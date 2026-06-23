@@ -85,7 +85,7 @@ export default function BottomTabBar({ activeTab, onTabChange }) {
       {/* ── Right: Create CTA 独立圆按钮 ──────────────────────────
        * 独立圆给 Create 最高视觉权重（对标 TikTok 中部 + 号 / IG Reels post）。
        * inactive 也是 indigo outline，active 变 fill，恒现"创作"召唤。 */}
-      <button
+      {/* <button
         type="button"
         onClick={() => onTabChange('create')}
         aria-label={t('common:nav.create')}
@@ -98,7 +98,7 @@ export default function BottomTabBar({ activeTab, onTabChange }) {
           weight={activeTab === 'create' ? 'fill' : 'regular'}
           style={{ color: ACTIVE_COLOR }}
         />
-      </button>
+      </button> */}
     </nav>
   );
 }
