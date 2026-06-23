@@ -343,6 +343,8 @@ const UnifiedVideoPlayer = forwardRef(function UnifiedVideoPlayer(props, ref) {
   //   · Stream URL on Safari native HLS path → use hlsUrl directly
   const videoSrc = !isStream
     ? src : hlsUrl;
+    // const videoSrc = src;
+    // 这里主要是为了测试流畅度的问题
     // : useHlsJs
     //   ? undefined  // hls.js will set the source via MSE
     //   : hlsUrl;    // Safari native HLS
